@@ -114,6 +114,9 @@ internal class MapModel(
     /** The user's last position. */
     val lastLocation: Location? get() = myLocation
 
+    // A recovered workout's last journaled position, shown until the first fix.
+    private var resumedAt: Pair<Double, Double>? = null
+
     // The compass's look and the course of the way, smoothed by the core as on watchOS.
     private val positionHeading = PositionHeading()
 
@@ -380,6 +383,7 @@ internal class MapModel(
             showMyPosition()
             return
         }
+        resumedAt = lat to lon
         returning = null
         slide = null
         this.lat = lat
@@ -793,7 +797,11 @@ internal class MapModel(
     // looks by the compass; navigating while moving the arrow where the user goes, in place of the dot, without the
     // compass too (wearable::GetPositionMark, plan step 19).
     private fun positionMark(camera: MapCamera): PositionMark? {
-        val location = myLocation ?: return null
+        // Before the first fix of a recovered workout, its last journaled position, dimmed, as on watchOS (S11).
+        val location =
+            myLocation ?: return resumedAt?.let { (lat, lon) ->
+                PositionMark(lat, lon, accuracyMeters = 0.0, isWayArrow = false, angle = null, isDimmed = true)
+            }
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val look = shownLook.takeIf { compass.isRunning } ?: -1.0
         val mark =
@@ -816,6 +824,8 @@ internal class MapModel(
 
     /** The running workout's moving and lost, null once it ends; its way of travel for the tracker too. */
     fun setWorkoutMark(mark: WorkoutMark?) {
+        // The workout ended before a fix: its last journaled position is no longer the user's.
+        if (mark == null) resumedAt = null
         markTracker.setWorkoutMark(mark)
         moveShown()
     }

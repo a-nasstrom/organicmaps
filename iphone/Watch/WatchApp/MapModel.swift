@@ -299,6 +299,8 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
+  /// A recovered workout's last journaled position, shown until the first fix.
+  private var resumedAt: CLLocationCoordinate2D?
   /// The compass's look and the course of the way, smoothed by the core as on Wear OS.
   private let positionHeading = WatchHeading()
   /// Where the watch looks in degrees clockwise from the north, when the watch has a compass.
@@ -558,6 +560,7 @@ final class MapModel: NSObject, ObservableObject {
       showMyPosition()
       return
     }
+    resumedAt = coordinate
     returning = nil
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -1280,6 +1283,10 @@ final class MapModel: NSObject, ObservableObject {
   /// The running workout's moving and lost, nil once it ends; its way of travel for the tracker too.
   func setWorkoutMark(_ mark: WorkoutMark?) {
     workoutMark = mark
+    // The workout ended before a fix: its last journaled position is no longer the user's.
+    if mark == nil {
+      resumedAt = nil
+    }
     if let mark {
       positionTracker.setBicycle(mark.isBicycle)
     }
@@ -1409,6 +1416,11 @@ final class MapModel: NSObject, ObservableObject {
                                    angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    isDimmed: isPositionLost)
+    } else if myLocation == nil, let resumedAt {
+      // Before the first fix of a recovered workout, its last journaled position, dimmed, as on Wear OS (S11).
+      let point = screenPointPx(of: resumedAt, map: map, camera: camera)
+      position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), accuracyRadius: 0,
+                                   isDimmed: true)
     }
     if position != layer.position {
       layer.position = position
