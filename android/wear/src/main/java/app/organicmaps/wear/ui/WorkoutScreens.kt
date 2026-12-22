@@ -119,7 +119,7 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
         Text(
             when {
                 workout.isPositionLost -> stringResource(R.string.watch_waiting_for_gps)
-                workout.isPaused -> stringResource(R.string.watch_paused)
+                workout.isPaused -> stringResource(pauseTitle(workout))
                 else -> WorkoutTexts.elapsed(workout.seconds)
             },
             style = MaterialTheme.typography.titleSmall,
@@ -139,9 +139,13 @@ internal fun StopSign(workout: Workout) {
     if (workout.isPositionLost) {
         NoPositionSign()
     } else if (workout.isPaused) {
-        PausedSign()
+        PausedSign(isAuto = workout.pause != Workout.WorkoutPause.BY_USER)
     }
 }
+
+/** The user's pause told apart from the automatic one, as on watchOS. */
+internal fun pauseTitle(workout: Workout): Int =
+    if (workout.pause == Workout.WorkoutPause.BY_USER) R.string.watch_paused else R.string.watch_auto_pause
 
 @Composable
 internal fun NoPositionSign() {
@@ -154,10 +158,10 @@ internal fun NoPositionSign() {
 }
 
 @Composable
-internal fun PausedSign() {
+internal fun PausedSign(isAuto: Boolean = false) {
     Icon(
-        painterResource(R.drawable.ic_pause),
-        contentDescription = stringResource(R.string.watch_paused),
+        painterResource(if (isAuto) R.drawable.ic_pause_auto else R.drawable.ic_pause),
+        contentDescription = stringResource(if (isAuto) R.string.watch_auto_pause else R.string.watch_paused),
         tint = Metric.Tone.TIME.color,
         modifier = Modifier.size(PAUSE_ICON),
     )

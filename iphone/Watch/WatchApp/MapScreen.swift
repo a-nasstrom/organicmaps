@@ -459,7 +459,8 @@ struct MapScreen: View {
       } label: {
         RemainingView(details: details, heartRate: workout.metrics.heartRate,
                       heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
-                      isPaused: navigator.isPaused, isPositionLost: navigator.isPositionLost)
+                      isPaused: navigator.isPaused, isAutoPause: navigator.pause == .byItself,
+                      isPositionLost: navigator.isPositionLost)
       }
       .buttonStyle(.plain)
       .mainAction(app.path.isEmpty)

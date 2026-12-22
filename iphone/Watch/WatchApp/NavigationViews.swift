@@ -155,10 +155,13 @@ struct WorkoutPanel: View {
           .minimumScaleFactor(0.7)
           .layoutPriority(1)
       } else if navigator.isPaused {
-        // Auto-paused: the time stands.
-        Label(L("watch_paused"), systemImage: "pause.fill")
+        // The time stands: the user's pause told apart from the automatic one, as on Wear OS.
+        let isAuto = navigator.pause == .byItself
+        Label(L(isAuto ? "watch_auto_pause" : "watch_paused"), systemImage: isAuto ? "pause.circle" : "pause.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.yellow)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
       } else if let start = navigator.startTime {
         Text(timerInterval: start ... .distantFuture, countsDown: false)
           .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
@@ -372,8 +375,9 @@ struct RemainingView: View {
   var heartRate: Double?
   /// The heart's in its zone's color.
   var heartColor = Color.red
-  /// Auto-paused: told at the line's start.
+  /// Paused: told at the line's start, the automatic pause by its own sign.
   var isPaused = false
+  var isAutoPause = false
   /// No position for a while: told instead of a stop, the distance dimmed as the last one known.
   var isPositionLost = false
 
@@ -412,8 +416,9 @@ struct RemainingView: View {
         Image(systemName: "location.slash.fill")
           .foregroundStyle(.orange)
       } else if isPaused {
-        Image(systemName: "pause.fill")
+        Image(systemName: isAutoPause ? "pause.circle" : "pause.fill")
           .foregroundStyle(.yellow)
+          .accessibilityLabel(L(isAutoPause ? "watch_auto_pause" : "watch_paused"))
       }
       // On the approach: what is left to the route's start, in the approach's green.
       if details.toStart == true {
