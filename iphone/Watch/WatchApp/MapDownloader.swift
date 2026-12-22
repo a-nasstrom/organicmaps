@@ -127,8 +127,9 @@ final class MapDownloader: NSObject, ObservableObject {
           self.expectedBytes[id] = expected
           self.writtenBytes[id] = received
         }
-        await self.findKeptDownloads(running: Set(running.map(\.0)))
-        self.findFinishedDownloads(running: Set(running.map(\.0)))
+        let tasks = Set(running.map(\.0))
+        await self.findKeptDownloads(running: tasks)
+        self.findFinishedDownloads(tasks: tasks)
       }
     }
   }
@@ -366,21 +367,27 @@ final class MapDownloader: NSObject, ObservableObject {
     }
   }
 
-  /// Files the system finished while the app was not running, or that a relaunch left before installing them: taken
-  /// as Wear OS takes its partial files, checked against the catalog and installed (the core names them). Files of an
-  /// older scheme, and one of a download that goes on again, are deleted.
-  private func findFinishedDownloads(running: Set<String>) {
+  /// Files the system finished while the app was not running: taken as Wear OS takes its partial files, checked
+  /// against the catalog and installed (the core names them). Called once the session reported its tasks; the core
+  /// decides (LaunchFile): a file whose task the session still knows, running or finishing as the app launched, is
+  /// left to the session's own event, never deleted; only files of an older scheme are.
+  private func findFinishedDownloads(tasks: Set<String>) {
     let files = (try? FileManager.default.contentsOfDirectory(at: Self.downloadsDirectory,
                                                               includingPropertiesForKeys: nil)) ?? []
     for file in files where file.pathExtension != "resume" {
-      guard let id = WatchMapsCatalog.downloadId(ofFinished: file.lastPathComponent), !running.contains(id) else {
+      let taken = Set(states.keys)
+      switch WatchMapsCatalog.launchFile(named: file.lastPathComponent, tasks: tasks, taken: taken) {
+      case .adopt:
+        guard let id = WatchMapsCatalog.downloadId(ofFinished: file.lastPathComponent) else { continue }
+        logger.info("Adopting \(id), finished while the app was not running")
+        check(id, file: file, isAdopted: true)
+      case .leave:
+        continue
+      case .delete:
         try? FileManager.default.removeItem(at: file)
+      @unknown default:
         continue
       }
-      // Already taken by this run, from the session's own event.
-      guard states[id] == nil else { continue }
-      logger.info("Adopting \(id), finished while the app was not running")
-      check(id, file: file, isAdopted: true)
     }
   }
 
@@ -487,6 +494,11 @@ final class MapDownloader: NSObject, ObservableObject {
     // A download this run does not know was started before a relaunch: its file is taken, unless the user cancelled
     // it meanwhile.
     let isAdopted = states[id] == nil && !cancelled.contains(id) && file != nil
+    // The launch pass took this file already (its task finished as the app launched): one check installs it; a second
+    // one would install it twice.
+    if file != nil, states[id] == .checking {
+      return
+    }
     guard isActive(id) || isAdopted else {
       file.map { try? FileManager.default.removeItem(at: $0) }
       return

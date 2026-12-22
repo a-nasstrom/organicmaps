@@ -41,6 +41,13 @@ typedef NS_ENUM(NSInteger, MWMWatchDownloadFailure) {
 } NS_SWIFT_NAME(DownloadFailure);
 
 /// The values of wearable::map_download's DownloadState, Known, MapRow and Tap, as on Wear OS.
+/// The values of wearable::map_download::LaunchFile.
+typedef NS_ENUM(NSInteger, MWMWatchLaunchFile) {
+  MWMWatchLaunchFileAdopt = 0,
+  MWMWatchLaunchFileLeave = 1,
+  MWMWatchLaunchFileDelete = 2,
+} NS_SWIFT_NAME(LaunchFile);
+
 typedef NS_ENUM(NSInteger, MWMWatchDownloadState) {
   MWMWatchDownloadStateNone = 0,
   MWMWatchDownloadStateDownloading = 1,
@@ -114,6 +121,11 @@ NS_SWIFT_SENDABLE
 + (NSString *)finishedNameOf:(NSString *)downloadId NS_SWIFT_NAME(finishedName(of:));
 /// The download id of a finished file's name; nil for another file.
 + (nullable NSString *)downloadIdOfFinished:(NSString *)name NS_SWIFT_NAME(downloadId(ofFinished:));
+/// What a launch does with a file of the downloads folder, once the session reported its tasks: their download ids,
+/// and those this run took already.
++ (MWMWatchLaunchFile)launchFileNamed:(NSString *)name
+                                tasks:(NSSet<NSString *> *)taskIds
+                                taken:(NSSet<NSString *> *)takenIds NS_SWIFT_NAME(launchFile(named:tasks:taken:));
 /// Whether `written` crossed a percent of `total` since `writtenBefore`.
 + (BOOL)isNewPercent:(int64_t)writtenBefore
              written:(int64_t)written

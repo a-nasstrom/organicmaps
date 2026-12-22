@@ -398,6 +398,17 @@ std::optional<std::string> GetFinishedDownloadId(std::string const & name)
   return id;
 }
 
+LaunchFile GetLaunchFile(std::string const & name, std::set<std::string> const & taskIds,
+                         std::set<std::string> const & takenIds)
+{
+  auto const id = GetFinishedDownloadId(name);
+  if (!id)
+    return LaunchFile::Delete;
+  if (taskIds.contains(*id) || takenIds.contains(*id))
+    return LaunchFile::Leave;
+  return LaunchFile::Adopt;
+}
+
 uint64_t GetMissingBytes(uint64_t bytes, uint64_t freeBytes)
 {
   uint64_t const needed = bytes + kReserveBytes;
@@ -594,6 +605,17 @@ std::string DebugPrint(Tap tap)
   case Tap::Cancel: return "Cancel";
   case Tap::Dismiss: return "Dismiss";
   case Tap::AskDelete: return "AskDelete";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(LaunchFile file)
+{
+  switch (file)
+  {
+  case LaunchFile::Adopt: return "Adopt";
+  case LaunchFile::Leave: return "Leave";
+  case LaunchFile::Delete: return "Delete";
   }
   UNREACHABLE();
 }

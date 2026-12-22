@@ -136,6 +136,21 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   return id ? @(id->c_str()) : nil;
 }
 
++ (MWMWatchLaunchFile)launchFileNamed:(NSString *)name
+                                tasks:(NSSet<NSString *> *)taskIds
+                                taken:(NSSet<NSString *> *)takenIds
+{
+  auto const toSet = [](NSSet<NSString *> * ids)
+  {
+    std::set<std::string> result;
+    for (NSString * id in ids)
+      result.insert(id.UTF8String);
+    return result;
+  };
+  return static_cast<MWMWatchLaunchFile>(
+      wearable::map_download::GetLaunchFile(name.UTF8String, toSet(taskIds), toSet(takenIds)));
+}
+
 + (BOOL)stillFits:(int64_t)remainingBytes freeBytes:(int64_t)freeBytes
 {
   return wearable::map_download::StillFits(static_cast<uint64_t>(std::max<int64_t>(0, remainingBytes)),

@@ -233,6 +233,25 @@ UNIT_TEST(MapDownload_FinishedNames)
     TEST(!GetFinishedDownloadId(name), (name));
 }
 
+UNIT_TEST(MapDownload_LaunchFiles)
+{
+  using namespace wearable::map_download;
+  auto const map = GetFinishedName("Austria_Carinthia");
+  auto const block = GetFinishedName("terrain/N45E012");
+  // Finished while the app was gone, its task ended: taken.
+  TEST_EQUAL(GetLaunchFile(map, {}, {}), LaunchFile::Adopt, ());
+  TEST_EQUAL(GetLaunchFile(block, {"Austria_Carinthia"}, {}), LaunchFile::Adopt, ());
+  // Its task is still listed (it finished as the app launched, its event yet to come): left to that event, never
+  // deleted.
+  TEST_EQUAL(GetLaunchFile(map, {"Austria_Carinthia"}, {}), LaunchFile::Leave, ());
+  TEST_EQUAL(GetLaunchFile(block, {"terrain/N45E012"}, {}), LaunchFile::Leave, ());
+  // Taken by this run already, from the session's event: not checked twice.
+  TEST_EQUAL(GetLaunchFile(map, {}, {"Austria_Carinthia"}), LaunchFile::Leave, ());
+  // A file of an older scheme.
+  TEST_EQUAL(GetLaunchFile("Austria_Carinthia.tmp", {}, {}), LaunchFile::Delete, ());
+  TEST_EQUAL(GetLaunchFile("CFNetworkDownload_1.tmp", {"Austria_Carinthia"}, {}), LaunchFile::Delete, ());
+}
+
 UNIT_TEST(MapsCatalog_PartialNames)
 {
   MapsCatalog const catalog("en");
