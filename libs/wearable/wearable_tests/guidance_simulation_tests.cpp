@@ -1710,3 +1710,67 @@ UNIT_TEST(GuidanceSimulation_TrailReversed)
   TEST_ALMOST_EQUAL_ABS(LengthOf(round.m_track), LengthOf(loop), 1.0, ());
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Along a track as the watches build it from the user (no maps here: no approach is found, the route starts at the
+// user), walked to its end: how much of it was left at "Arrived"; all of it when never told.
+double LeftAtTheArrival(kml::TrackGeometry const & track, m2::PointD const & user, bool hasApproach)
+{
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route, approach;
+  TEST_EQUAL(hasApproach ? builder.BuildTrackWithApproach(VehicleType::Pedestrian, user, track, route, approach)
+                         : builder.BuildTrack(VehicleType::Pedestrian, user, track, route),
+             RouterResultCode::NoError, ());
+  TEST(!approach, ());
+  double const total = route->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  std::vector<m2::PointD> way = {user};
+  for (auto const & point : track)
+    way.push_back(point.GetPoint());
+  double walked = 0;
+  std::optional<m2::PointD> last;
+  for (auto const & fix : Simulate(way, 1.4, GpsSimulation()))
+  {
+    auto const position = mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+    walked += last ? mercator::DistanceOnEarth(*last, position) : 0;
+    last = position;
+    if (guidance.Update(fix).m_finished)
+      return total - walked;
+  }
+  return total;
+}
+
+// Review 9 P1-A: "Arrived" is told at the end of a round, not where the route first passes it, wherever it starts.
+UNIT_TEST(GuidanceSimulation_ArrivesAfterTheWholeRound)
+{
+  // A round of 3.8 km entered at its first point: the approach from 1 km away not found; the user 55 m from it, too
+  // near for one.
+  auto const round = ToLine({Offset(0, 0), Offset(0, 1500), Offset(400, 1500), Offset(400, 0), Offset(0, 0)});
+  for (double const away : {1000.0, 55.0, 10.0})
+    TEST_LESS(std::abs(LeftAtTheArrival(round, Offset(-away, 0), true)), 80, (away));
+
+  // An out-and-back entered at its 2.5th km, killed 500 m farther on the way out and recovered: it passes the entry on
+  // its way back, and ends there only after the start.
+  auto const entered = ChooseTrackEntry(ToLine({Offset(0, 0), Offset(0, 4000), Offset(10, 4000), Offset(10, 0)}),
+                                        Offset(200, 2500), false);
+  TEST(entered.m_entersAtNearest, ());
+  std::vector<ms::LatLon> line;
+  for (auto const & point : entered.m_track)
+    line.push_back(mercator::ToLatLon(point.GetPoint()));
+  auto const user = Offset(3, 3000);
+  auto const course =
+      GetResumeCourse(line, false /* byRoads */, false /* waitsForRoute */, 500, mercator::ToLatLon(user));
+  TEST(!course.m_hasApproach, ());
+  std::vector<m2::PointD> rest;
+  for (auto const & point : course.m_line)
+    rest.push_back(mercator::FromLatLon(point));
+  TEST_LESS(std::abs(LeftAtTheArrival(ToLine(rest), user, false)), 80, ());
+
+  // A last switchback, 120 m long and 15 m from the end at its beginning: stepping across, the user is there.
+  auto const switchback = ToLine({Offset(0, 0), Offset(0, 1000), Offset(60, 1008), Offset(0, 1015)});
+  double const left = LeftAtTheArrival(switchback, Offset(0, 0), false);
+  TEST_GREATER(left, 100, ());
+  TEST_LESS(left, 160, ());
+}
+}  // namespace guidance_simulation_tests
