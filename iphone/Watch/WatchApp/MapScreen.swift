@@ -122,7 +122,8 @@ struct RootScreen: View {
     }
     // The rebuilds gave up for now (wearable::RouteRebuild): told once over whatever screen is open, as on Wear OS;
     // the watch still tries as the user moves on.
-    .alert(L("watch_could_not_rebuild"), isPresented: isTellingRebuildFailure) {
+    .alert(L(navigator.isNoMapToRebuild ? "watch_no_map_to_rebuild" : "watch_could_not_rebuild"),
+           isPresented: isTellingRebuildFailure) {
       Button(L("try_again")) { navigator.retryRebuild() }
       Button(L("ok"), role: .cancel) {}
     }

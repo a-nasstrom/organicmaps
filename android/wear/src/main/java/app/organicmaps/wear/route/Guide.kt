@@ -42,6 +42,10 @@ internal class Guide(
      */
     var couldNotRebuild by mutableStateOf(false)
         private set
+
+    /** [couldNotRebuild] because the watch has no map here: "No map here: the route cannot be rebuilt". */
+    var isNoMapToRebuild by mutableStateOf(false)
+        private set
     var passing by mutableStateOf<Passing?>(null)
         private set
 
@@ -269,9 +273,17 @@ internal class Guide(
             RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
 
             RouterNative.REBUILD_COULD_NOT ->
-                Log.i(TAG, "No route back found six times: still trying after the longest pause and some way moved")
+                Log.i(
+                    TAG,
+                    if (RouterNative.nativeRebuildNoMap(rebuild)) {
+                        "No map here to rebuild the route"
+                    } else {
+                        "No route back found six times: still trying after the longest pause and some way moved"
+                    },
+                )
         }
         couldNotRebuild = RouterNative.nativeRebuildCouldNot(rebuild)
+        isNoMapToRebuild = couldNotRebuild && RouterNative.nativeRebuildNoMap(rebuild)
         onProgress?.invoke()
     }
 

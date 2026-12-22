@@ -378,7 +378,7 @@ typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
 NS_SWIFT_NAME(WatchRouteRebuild)
 @interface MWMWatchRouteRebuild : NSObject
 /// A position while guided; `offRoute`: off the followed route (or the approach) for sure.
-/// `hasMap`: the watch has the map at the position; without it only the first try of a run is built (watchos F14).
+/// `hasMap`: the watch has the map at the position; without it nothing is tried and that is told at once (run G1).
 - (MWMWatchRebuildAction)actionAt:(CLLocationCoordinate2D)position offRoute:(BOOL)offRoute hasMap:(BOOL)hasMap;
 - (void)didBuild:(BOOL)success;
 /// A new route followed.
@@ -387,6 +387,8 @@ NS_SWIFT_NAME(WatchRouteRebuild)
 - (void)retry;
 /// Since the failures were told, until a route is found, the user is back on the route or retries.
 @property(nonatomic, readonly) BOOL couldNotRebuild;
+/// Told because the watch has no map at the position (wearable::RouteRebuild::Reason::NoMap), not for no way found.
+@property(nonatomic, readonly) BOOL noMap;
 @end
 
 /// Active energy of a workout the watch does not measure, from the user's body and the way done, by

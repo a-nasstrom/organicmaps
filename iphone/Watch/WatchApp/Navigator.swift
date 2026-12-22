@@ -121,6 +121,8 @@ final class Navigator: ObservableObject {
   /// No way back was found six times in a row (wearable::RouteRebuild): still tried after the longest pause and some
   /// way moved; `retryRebuild` tries at once.
   @Published private(set) var couldNotRebuild = false
+  /// `couldNotRebuild` because the watch has no map here: "No map here: the route cannot be rebuilt" (run G1).
+  @Published private(set) var isNoMapToRebuild = false
   /// Going along the route the wrong way: "turn around" instead of the next turn.
   @Published private(set) var isWrongWay = false
   /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule, by the
@@ -1744,11 +1746,16 @@ final class Navigator: ObservableObject {
         rebuildPolicy.didBuild(false)
       }
     case .couldNotRebuild:
-      logger.info("No route back found six times: still trying after the longest pause and some way moved")
+      if rebuildPolicy.noMap {
+        logger.info("No map here to rebuild the route")
+      } else {
+        logger.info("No route back found six times: still trying after the longest pause and some way moved")
+      }
     default:
       break
     }
     couldNotRebuild = rebuildPolicy.couldNotRebuild
+    isNoMapToRebuild = couldNotRebuild && rebuildPolicy.noMap
   }
 
   /// The climbing left on the route: the core's, as every climb told along it (wearable::GetAscentLeft; D1).

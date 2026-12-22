@@ -1358,6 +1358,11 @@ NSDate * ToDate(int64_t wallMs)
 {
   return _rebuild.CouldNotRebuild();
 }
+
+- (BOOL)noMap
+{
+  return _rebuild.GetReason() == wearable::RouteRebuild::Reason::NoMap;
+}
 @end
 
 @implementation MWMWatchWorkoutEvent

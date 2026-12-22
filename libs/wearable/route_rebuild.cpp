@@ -14,13 +14,34 @@ RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const &
     // Back on the route: the next time off it starts with the short pause again.
     m_failures = 0;
     m_isTold = false;
+    m_waitsForMap = false;
     return Action::None;
   }
   if (m_isBuilding)
     return Action::None;
+  if (!hasMap && !m_isRetryAsked)
+  {
+    // Nothing to build from here: told at once, once; tried again on a map.
+    m_waitsForMap = true;
+    if (m_isTold)
+      return Action::None;
+    m_isTold = true;
+    m_reason = Reason::NoMap;
+    return Action::CouldNotRebuild;
+  }
+  if (m_waitsForMap && hasMap)
+  {
+    // On a map again: a try at once, as a new run.
+    m_waitsForMap = false;
+    m_isTold = false;
+    m_failures = 0;
+    m_lastEnd.reset();
+    m_lastPosition.reset();
+  }
   if (m_failures >= kMaxFailures && !m_isTold)
   {
     m_isTold = true;
+    m_reason = Reason::NoRoute;
     return Action::CouldNotRebuild;
   }
   if (m_lastEnd)
@@ -31,14 +52,7 @@ RouteRebuild::Action RouteRebuild::OnPosition(double monoNow, ms::LatLon const &
     if (m_failures > 0 && m_lastPosition && ms::DistanceOnEarth(*m_lastPosition, position) < kRetryMeters)
       return Action::None;
   }
-  if (!hasMap && m_failures > 0)
-  {
-    // It could not find a way here: not started, not said; a failure for the pauses.
-    m_lastEnd = monoNow;
-    m_lastPosition = position;
-    ++m_failures;
-    return Action::None;
-  }
+  m_isRetryAsked = false;
   m_isBuilding = true;
   m_buildPosition = position;
   return Action::Build;
@@ -65,6 +79,8 @@ void RouteRebuild::Retry()
 {
   m_failures = 0;
   m_isTold = false;
+  m_waitsForMap = false;
+  m_isRetryAsked = true;
   m_lastEnd.reset();
   m_lastPosition.reset();
 }
@@ -76,6 +92,16 @@ std::string DebugPrint(RouteRebuild::Action action)
   case RouteRebuild::Action::None: return "None";
   case RouteRebuild::Action::Build: return "Build";
   case RouteRebuild::Action::CouldNotRebuild: return "CouldNotRebuild";
+  }
+  return {};
+}
+
+std::string DebugPrint(RouteRebuild::Reason reason)
+{
+  switch (reason)
+  {
+  case RouteRebuild::Reason::NoRoute: return "NoRoute";
+  case RouteRebuild::Reason::NoMap: return "NoMap";
   }
   return {};
 }

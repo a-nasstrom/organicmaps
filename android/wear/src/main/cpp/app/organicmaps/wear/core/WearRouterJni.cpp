@@ -196,6 +196,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeReb
   return reinterpret_cast<wearable::RouteRebuild *>(handle)->CouldNotRebuild();
 }
 
+// Told because the watch has no map at the position (RouteRebuild::Reason::NoMap).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildNoMap(JNIEnv *, jclass,
+                                                                                          jlong handle)
+{
+  return reinterpret_cast<wearable::RouteRebuild *>(handle)->GetReason() == wearable::RouteRebuild::Reason::NoMap;
+}
+
 // The phone's route the watch takes over, the rest forward from the user (wearable::phone_route::GetHandOverLine):
 // lat, lon pairs; `metersLeft` negative when not known.
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(

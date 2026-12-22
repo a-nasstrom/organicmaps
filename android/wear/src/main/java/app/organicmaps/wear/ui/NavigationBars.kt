@@ -111,7 +111,9 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
         onDismissRequest = { isTold = true },
         title = {
             Text(
-                stringResource(R.string.watch_could_not_rebuild),
+                stringResource(
+                    if (guide.isNoMapToRebuild) R.string.watch_no_map_to_rebuild else R.string.watch_could_not_rebuild,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 maxLines = Int.MAX_VALUE,

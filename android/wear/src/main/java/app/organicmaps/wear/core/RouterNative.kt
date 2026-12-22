@@ -58,11 +58,18 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeRebuildCouldNot(rebuild: Long): Boolean
 
+    /** Told because the watch has no map at the position, not for no way found. */
+    @JvmStatic
+    external fun nativeRebuildNoMap(rebuild: Long): Boolean
+
     // wearable::RouteRebuild::Action, in its order.
     const val REBUILD_NONE = 0
     const val REBUILD_BUILD = 1
 
-    /** Six failures in a row: told once; the tries go on, after the longest pause and some way moved. */
+    /**
+     * Six failures in a row, or no map at the position: told once; the tries go on, after the longest pause and some
+     * way moved, at once on a map again.
+     */
     const val REBUILD_COULD_NOT = 2
 
     /** On the map's data (WearMapNative.nativeCreate's handle). */
