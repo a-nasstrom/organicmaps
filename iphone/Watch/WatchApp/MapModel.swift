@@ -1071,10 +1071,12 @@ final class MapModel: NSObject, ObservableObject {
 
   private func applyStyle() {
     guard map != nil else { return }
+    // Before the first position, by the sun over the map's last place: no light map in the night until it comes.
+    let place = myLocation?.coordinate ?? (hasSavedCenter ? center : nil)
     let dark = switch appearance {
     case .light: false
     case .dark: true
-    case .auto: myLocation.map { MWMWatchMap.isNight(at: $0.coordinate) } ?? false
+    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false
     }
     let outdoors = isOutdoors
     guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }

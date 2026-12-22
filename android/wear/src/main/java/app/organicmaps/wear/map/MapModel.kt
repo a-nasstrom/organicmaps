@@ -209,6 +209,7 @@ internal class MapModel(
         this.lon = lon
         this.zoom = zoom
         hasSavedCenter = true
+        applyStyle()
         publish()
     }
 
@@ -229,9 +230,10 @@ internal class MapModel(
         onButtonChanged?.invoke()
     }
 
-    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place.
+    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place, before the
+    // first position over the map's last one: no light map in the night until it comes.
     private fun applyStyle() {
-        isDarkMap = settings.isDark(myLocation)
+        isDarkMap = settings.isDark(myPosition() ?: (lat to lon).takeIf { hasSavedCenter })
         renderer.setLook(settings.look(isDarkMap))
     }
 
@@ -914,15 +916,10 @@ private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double
 /** Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel. */
 internal data class WorkoutMark(val isMoving: Boolean, val isLost: Boolean, val isBicycle: Boolean)
 
-// The light or dark style by the setting; automatic, dark while the sun is down at the user's place.
-private fun MapSettings.isDark(location: Location?): Boolean = when (appearance) {
+private fun MapSettings.isDark(place: Pair<Double, Double>?): Boolean = when (appearance) {
     Appearance.LIGHT -> false
-
     Appearance.DARK -> true
-
-    Appearance.AUTO ->
-        location != null &&
-            WearMapNative.nativeIsNight(location.latitude, location.longitude)
+    Appearance.AUTO -> place != null && WearMapNative.nativeIsNight(place.first, place.second)
 }
 
 private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
