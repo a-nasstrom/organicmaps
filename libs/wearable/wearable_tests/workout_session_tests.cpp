@@ -906,6 +906,66 @@ UNIT_TEST(WorkoutSession_BusWithoutSpeedFields)
   TEST_EQUAL(vehicle::CountPaused(reps), 0, (reps.m_events));
 }
 
+// Review 9 P2: a lap by hand inside a stretch held aside is what the screen shows then. A vehicle told after it takes
+// its part out of the summary's laps and the next one begins where the vehicle did: the laps add up to the way and the
+// moving time, as they do after a sprint. The moving time shown goes back in the same step as the distance (the one
+// time it does: it would stand still for a minute after the bus), live and in a replay alike.
+UNIT_TEST(WorkoutSession_LapAndTimeAroundAHeldStretch)
+{
+  for (bool const isBus : {true, false})
+  {
+    auto const path = TempPath("held_lap");
+    WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+    double east = 0;
+    int t = 0;
+    double shownBefore = 0;
+    auto const go = [&](int seconds, double speed)
+    {
+      for (int const end = t + seconds; t < end;)
+      {
+        ++t;
+        east += speed;
+        session.OnFix(t, At(east, 0, speed));
+        session.Tick(t, kWallStart + t * 1000);
+        auto const snapshot = session.GetSnapshot(t);
+        if (snapshot.m_state == State::Running)
+          shownBefore = snapshot.m_shownMovingSeconds;
+        else
+          TEST_ALMOST_EQUAL_ABS(snapshot.m_shownMovingSeconds, snapshot.m_movingSeconds, 1e-6, (t));
+      }
+    };
+    go(120, 1.4);
+    go(20, 10);
+    auto const lap = session.MarkLap(t);
+    // The way shown at the lap, the held part in it.
+    TEST_ALMOST_EQUAL_ABS(lap.m_meters, 1.4 * 120 + 200, 5.0, ());
+    TEST_ALMOST_EQUAL_ABS(lap.m_seconds, 140.0, 0.1, ());
+    if (isBus)
+    {
+      go(120, 10);
+      TEST_GREATER(shownBefore, 170, ());
+      TEST_ALMOST_EQUAL_ABS(session.GetSnapshot(t).m_shownMovingSeconds, 120.0, 5.0, ());
+    }
+    go(120, 1.4);
+    session.MarkLap(t);
+    session.End(t, kWallStart + t * 1000);
+    auto const summary = session.GetSummary();
+    TEST_EQUAL(summary.m_handLaps.size(), 2, ());
+    double meters = 0, seconds = 0;
+    for (auto const & l : summary.m_handLaps)
+    {
+      meters += l.m_meters;
+      seconds += l.m_seconds;
+    }
+    TEST_ALMOST_EQUAL_ABS(meters, summary.m_meters, 0.5, (isBus));
+    TEST_ALMOST_EQUAL_ABS(seconds, summary.m_movingSeconds, 0.5, (isBus));
+    TEST_ALMOST_EQUAL_ABS(summary.m_handLaps[0].m_meters, 1.4 * 120 + (isBus ? 0 : 200), 10.0, (isBus));
+    TEST_ALMOST_EQUAL_ABS(summary.m_handLaps[1].m_seconds, 120.0, 5.0, (isBus));
+    TEST_EQUAL(WorkoutSession::Replay(*Read(path))->GetSummary(), summary, (isBus));
+    std::filesystem::remove(path);
+  }
+}
+
 // What a person of the kind holds counts, without a word: a sprint of 15 s at 9 m/s, 800 m repeats at 6.7 m/s, a road
 // descent by bicycle at 22 m/s for 2 min; above 28 m/s, a descent the barometer tells (the height falling faster than
 // 5% of the speed). A train recorded as a ride at 25 m/s on the flat counts too: below what tells a vehicle by speed.

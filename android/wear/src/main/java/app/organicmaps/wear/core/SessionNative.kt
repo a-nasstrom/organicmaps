@@ -42,7 +42,7 @@ internal object SessionNative {
         /** 1 when the user moves by the workout's own stop (wearable::PositionQuality::IsMoving), 0 otherwise. */
         const val IS_MOVING = 12
 
-        /** What the screens show of the moving time: never less than shown before (Snapshot::m_shownMovingSeconds). */
+        /** What the screens show of the moving time: back only for a vehicle (Snapshot::m_shownMovingSeconds). */
         const val SHOWN_MOVING_SECONDS = 13
     }
 

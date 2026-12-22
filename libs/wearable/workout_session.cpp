@@ -555,9 +555,12 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     return;
   case UserAction::Lap:
   {
-    auto const lap = m_laps.Mark(m_route.GetDistanceMeters(), GetMovingSeconds(seconds));
+    // As shown, a held part of the way in it: taken out of the summary's lap if it was a vehicle's.
+    double const meters = m_route.GetDistanceMeters() + m_route.GetHeldMeters();
+    auto const lap = m_laps.Mark(meters, GetMovingSeconds(seconds));
     m_handLaps.push_back(lap);
     m_handLapSeconds.push_back(seconds);
+    m_handLapMeters.push_back(meters);
     m_events.push_back({Event::Type::Lap, seconds, true, lap, {}});
     return;
   }
@@ -719,6 +722,7 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     double const since = *m_fastSince;
     // Nothing of it in the way, the samples or the track.
     double const movingAtStart = GetMovingSeconds(since);
+    TakeBackLaps(since, m_route.GetDistanceMeters(), movingAtStart);
     std::erase_if(m_track, [since](TrackPoint const & p) { return p.m_seconds > since; });
     std::erase_if(m_samples, [movingAtStart](WorkoutPoint const & p) { return p.m_time > movingAtStart; });
     if (m_state == State::Running)
@@ -726,6 +730,9 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
       BeginPause(since);
       m_state = State::AutoPaused;
       m_events.push_back({Event::Type::Paused, since, false, {}, {}});
+      // Back with the way, in the same step.
+      m_shownMovingSeconds = std::min(m_shownMovingSeconds, movingAtStart);
+      m_journaledShownSeconds = std::min(m_journaledShownSeconds, movingAtStart);
     }
     return false;
   }
@@ -787,17 +794,26 @@ void WorkoutSession::PauseTheGap(double from, double to)
   m_events.push_back({Event::Type::Paused, from, false, {}, {}});
   m_events.push_back({Event::Type::Resumed, to, false, {}, {}});
   GoBackClimb(m_lastFixClimb);
-  // Laps by hand taken in the gap end where it began: each counted its time into the gap, less the lap before it there.
-  double counted = 0;
+  TakeBackLaps(from, m_route.GetDistanceMeters(), movingAtFrom);
+}
+
+void WorkoutSession::TakeBackLaps(double from, double meters, double moving)
+{
+  // Each lap counted its time and its way past `from`, less the lap's before it there.
+  double countedSeconds = 0;
+  double countedMeters = 0;
   for (size_t i = 0; i < m_handLaps.size(); ++i)
   {
     if (m_handLapSeconds[i] <= from)
       continue;
-    double const intoGap = m_handLapSeconds[i] - from;
-    m_handLaps[i].m_seconds -= intoGap - counted;
-    counted = intoGap;
+    double const secondsPast = m_handLapSeconds[i] - from;
+    double const metersPast = std::max(m_handLapMeters[i] - meters, 0.0);
+    m_handLaps[i].m_seconds -= secondsPast - countedSeconds;
+    m_handLaps[i].m_meters -= metersPast - countedMeters;
+    countedSeconds = secondsPast;
+    countedMeters = metersPast;
   }
-  m_laps.Rewind(movingAtFrom);
+  m_laps.Rewind(meters, moving);
 }
 
 void WorkoutSession::BeginPause(double seconds)

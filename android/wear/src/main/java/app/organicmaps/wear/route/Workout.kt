@@ -163,7 +163,7 @@ internal class Workout(
     var samples by mutableStateOf<List<Sample>>(emptyList())
         private set
 
-    /** The moving time shown: it never runs backwards (Snapshot::m_shownMovingSeconds). */
+    /** The moving time shown: back only when a vehicle is told, with its way (Snapshot::m_shownMovingSeconds). */
     val seconds: Double
         get() = if (session ==
             0L

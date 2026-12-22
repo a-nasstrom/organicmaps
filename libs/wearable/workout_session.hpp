@@ -104,7 +104,8 @@ public:
     double m_movingSeconds = 0;
     // What the screens show of the moving time (C0-8): never less than shown before. A stop told late is dated back
     // to its start, which takes seconds off the moving time; the shown one holds until the moving time catches up,
-    // rather than running backwards. The moving time itself, for the numbers, is m_movingSeconds.
+    // rather than running backwards. But for a vehicle: its minute goes back in one step, with its way (review 9 P2).
+    // The moving time itself, for the numbers, is m_movingSeconds.
     double m_shownMovingSeconds = 0;
     double m_totalSeconds = 0;
     double m_meters = 0;
@@ -316,6 +317,11 @@ private:
   std::vector<workout_events::Lap> m_handLaps;
   // When each lap by hand was taken, session seconds.
   std::vector<double> m_handLapSeconds;
+  // The way shown then, a held part in it.
+  std::vector<double> m_handLapMeters;
+  // From `from` it was a pause after all, the way and the moving time as given there: laps by hand taken since lose
+  // their part of it, and the next lap begins there.
+  void TakeBackLaps(double from, double meters, double moving);
   // A gap of the GPS crossed faster than the workout goes: a pause from its last position to the next.
   void PauseTheGap(double from, double to);
   // Where the climbs of both sources stand (review 9 P1-D: what carries the user is not climbed).
