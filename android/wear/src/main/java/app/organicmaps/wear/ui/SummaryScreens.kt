@@ -130,7 +130,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     LaunchedEffect(summary.id) { state.navigator.compositionOf(summary) { composition = it } }
     val isJustEnded = state.navigator.arrival?.id == summary.id
     val surfaces = WearStrings.localizedType("psurface")
-    ListScreen(stringResource(title(summary, isJustEnded))) {
+    ListScreen(stringResource(summaryTitle(summary))) {
         plain { Header(state, summary) }
         // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on watchOS. Not
         // when the user has just chosen to save it, answering the recovery question.
@@ -248,12 +248,12 @@ private fun ListRows.doneRow(onDone: () -> Unit) {
     }
 }
 
-// As the watchOS summary: a recording that just ended is one, an earlier free workout a workout, and so is an old one
-// of a kind gone from the watches.
-private fun title(summary: WorkoutSummary, isJustEnded: Boolean) = when {
+// As the watchOS summary: a recording is one in the history too; an old workout of a kind gone from the watches is a
+// workout.
+internal fun summaryTitle(summary: WorkoutSummary) = when {
     summary.isReached -> R.string.trip_finished
-    summary.offersSaving(isJustEnded) -> R.string.track_recording_title
-    summary.isFree || summary.type == null -> R.string.watch_workout
+    summary.isFree -> R.string.track_recording_title
+    summary.type == null -> R.string.watch_workout
     else -> R.string.watch_navigation_stopped
 }
 

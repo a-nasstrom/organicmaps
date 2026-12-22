@@ -60,6 +60,8 @@ struct WorkoutSummary: Codable, Identifiable {
   var pausedSeconds: Double?
   /// The laps marked by hand.
   var laps: [WorkoutLap]?
+  /// Recorded without a route; nil in older summaries, where it was not kept.
+  var isRecording: Bool?
 
   /// The track's stretches, the way not counted between them left out.
   var parts: [WatchPolyline] {
@@ -386,13 +388,14 @@ struct WorkoutSummaryScreen: View {
   /// Just ended, over the map: not a summary opened from the history.
   private var isJustEnded: Bool { onShowMap != nil }
 
-  /// An old workout of a kind gone from the watches is a workout, as on Wear OS.
+  /// A recording is one in the history too, as on Wear OS. A workout where nothing tells what it was: an older summary,
+  /// a kind gone from the watches.
   private var title: (key: String, image: String) {
     if summary.reached {
       ("trip_finished", "flag.checkered")
-    } else if offersSaving {
+    } else if summary.isRecording == true {
       ("track_recording_title", "record.circle")
-    } else if summary.type == nil {
+    } else if summary.isRecording == nil || summary.type == nil {
       ("watch_workout", "clock.arrow.circlepath")
     } else {
       ("watch_navigation_stopped", "stop.circle")
