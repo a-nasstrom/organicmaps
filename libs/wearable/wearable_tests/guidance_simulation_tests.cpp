@@ -1564,3 +1564,40 @@ UNIT_TEST(GuidanceSimulation_TrailEnteredAtItsNearestPoint)
   TEST_EQUAL(route->GetPoly().GetPoints().front(), trail.front(), ());
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G7: on the approach "left" and "time left" (m_leftMeters, m_leftSeconds) are the way to the start only, the
+// arrival the whole way; m_onApproach, which both watches publish, says which, so the tiles can say "to the start".
+// On the route all three are the route's.
+UNIT_TEST(GuidanceSimulation_ApproachNumbersAreToTheStart)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  double const approachTotal = approach->GetTotalDistanceMeters();
+  double const routeTotal = route->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  auto fixes = Simulate(*approach, simulation);
+  auto const along = Simulate(*route, simulation);
+  fixes.insert(fixes.end(), along.begin(), along.end());
+  bool wasOnApproach = false, wasOnRoute = false;
+  for (auto const & fix : fixes)
+  {
+    auto const state = guidance.Update(fix);
+    if (state.m_finished)
+      break;
+    if (state.m_onApproach)
+    {
+      wasOnApproach = true;
+      TEST_LESS_OR_EQUAL(state.m_leftMeters, approachTotal + 1, ());
+      // The arrival takes in the route after the start, 2.3 km on foot: well over "time left".
+      TEST_GREATER(state.m_arrivalSeconds, state.m_leftSeconds + 1000, ());
+      continue;
+    }
+    wasOnRoute = true;
+    TEST_LESS_OR_EQUAL(state.m_leftMeters, routeTotal + 1, ());
+    TEST_ALMOST_EQUAL_ABS(state.m_arrivalSeconds, state.m_leftSeconds, 1e-6, ("no rests asked"));
+  }
+  TEST(wasOnApproach && wasOnRoute, ());
+}
+}  // namespace guidance_simulation_tests

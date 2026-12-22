@@ -160,7 +160,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
-/// On the approach to the route's start: the state is the approach's.
+/// On the approach to the route's start: the state is the approach's, `leftMeters` and `leftSeconds` are to the
+/// start and `arrivalSeconds` the whole way; shown "to the start" (run G7).
 @property(nonatomic, readonly) BOOL onApproach;
 /// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
 @property(nonatomic, readonly) BOOL routeStarted;

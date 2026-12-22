@@ -82,7 +82,8 @@ public:
     bool m_stopReached = false;
     // On the route but going against it.
     bool m_wrongWay = false;
-    // On the approach to the route's start (Guidance): the state is the approach's.
+    // On the approach to the route's start (Guidance): the state is the approach's, m_leftMeters and m_leftSeconds
+    // are to the start, m_arrivalSeconds the whole way; the screens say "to the start" on those two (run G7).
     bool m_onApproach = false;
     // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
     // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
