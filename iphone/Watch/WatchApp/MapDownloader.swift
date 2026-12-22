@@ -108,7 +108,10 @@ final class MapDownloader: NSObject, ObservableObject {
   override private init() {
     super.init()
     pathMonitor.pathUpdateHandler = { path in
-      let isUsable = path.status == .satisfied && (Self.allowsCellular || !path.isExpensive)
+      // As the session's requests: any path, the phone's link included (an interface of type other, expensive when
+      // the phone is on mobile data), and the watch's own cellular one only when mobile data is allowed (review 9).
+      let isUsable = path.status == .satisfied
+        && (Self.allowsCellular || path.availableInterfaces.contains { $0.type != .cellular })
       Task { @MainActor in
         if self.hasNetwork != isUsable {
           self.hasNetwork = isUsable
