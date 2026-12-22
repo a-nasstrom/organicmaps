@@ -149,8 +149,6 @@
     <string name="button_layer_outdoor">Al aire llibre</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Grabar trayeutu</string>
-    <!-- Prompt for stopping a track recording. -->
-    <string name="stop_track_recording">Parar grabación del trayeutu</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Mapa</string>
 

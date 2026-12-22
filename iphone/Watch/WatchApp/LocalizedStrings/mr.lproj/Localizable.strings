@@ -124,6 +124,9 @@
 /********** Other translations **********/
 
 
+/* Warning message when doing search around current position */
+"unknown_current_position" = "तुमचे स्थान अद्याप निश्चित केलेले नाही";
+
 /* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
 "share" = "सामायिक";
 
@@ -330,9 +333,6 @@
 
 /* Prompt to start recording a track. */
 "start_track_recording" = "ट्रॅक रेकॉर्ड करा";
-
-/* Prompt for stopping a track recording. */
-"stop_track_recording" = "ट्रॅक रेकॉर्डिंग थांबवा";
 
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "ट्रॅक रेकॉर्डिंग";

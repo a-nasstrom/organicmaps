@@ -124,6 +124,9 @@
 /********** Other translations **********/
 
 
+/* Warning message when doing search around current position */
+"unknown_current_position" = "Encara no s’ha determinat la vostra ubicació";
+
 /* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
 "share" = "Comparteix";
 
@@ -330,9 +333,6 @@
 
 /* Prompt to start recording a track. */
 "start_track_recording" = "Enregistra el recorregut";
-
-/* Prompt for stopping a track recording. */
-"stop_track_recording" = "Atura l’enregistrament del recorregut";
 
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Enregistrament de trajecte";

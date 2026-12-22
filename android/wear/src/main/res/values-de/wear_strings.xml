@@ -82,6 +82,8 @@
     <string name="category_rv">Einrichtungen für Wohnmobile</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Warning message when doing search around current position -->
+    <string name="unknown_current_position">Dein Standort konnte noch nicht ermittelt werden</string>
     <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
     <string name="share">Teilen</string>
     <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
@@ -246,8 +248,6 @@
     <string name="zoom_out">Verkleinern</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Track aufnehmen</string>
-    <!-- Prompt for stopping a track recording. -->
-    <string name="stop_track_recording">Aufnahme des Tracks stoppen</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Track-Aufzeichnung</string>
     <!-- The track deletion confirmaion alert message. -->

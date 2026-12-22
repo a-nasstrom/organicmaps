@@ -45,6 +45,8 @@
     <string name="category_rv">Instalações para trailers</string>
 
     <!-- SECTION: Other translations -->
+    <!-- Warning message when doing search around current position -->
+    <string name="unknown_current_position">Sua localização ainda não foi determinada</string>
     <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
     <string name="share">Compartilhar</string>
     <!-- Email subject when sharing a place that has no name or address. -->
@@ -149,8 +151,6 @@
     <string name="zoom_out">Reduzir o zoom</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Gravar trilha</string>
-    <!-- Prompt for stopping a track recording. -->
-    <string name="stop_track_recording">Parar gravação de trilha</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Gravação de trilha</string>
     <!-- The track deletion confirmaion alert message. -->

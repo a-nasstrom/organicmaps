@@ -124,6 +124,9 @@
 /********** Other translations **********/
 
 
+/* Warning message when doing search around current position */
+"unknown_current_position" = "Η τοποθεσία σας δεν έχει προσδιοριστεί ακόμη";
+
 /* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
 "share" = "Κοινοποίηση";
 
@@ -330,9 +333,6 @@
 
 /* Prompt to start recording a track. */
 "start_track_recording" = "Εγγραφή διαδρομής";
-
-/* Prompt for stopping a track recording. */
-"stop_track_recording" = "Σταματήστε την εγγραφή διαδρομής";
 
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Καταγραφή διαδρομής";
