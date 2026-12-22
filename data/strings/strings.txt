@@ -11578,7 +11578,7 @@ pl = Ciemny
 pt = Tons escuros
 pt-BR = Escura
 ro = Întunecat
-ru = Темное
+ru = Тёмное
 sk = Tmavý
 sl = Temna
 sq = Errësirë
@@ -27660,7 +27660,7 @@ zh-Hant = 開車
 
 [routing_options_cycling]
 comment = Cycling profile in routing options settings.
-tags = android-app,apple-maps,apple-watch,qt
+tags = android-app,apple-maps,apple-watch,qt,android-wear
 en = Cycling
 af = Fietsry
 ar = ركوب الدراجة
@@ -27718,7 +27718,7 @@ zh-Hant = 騎單車
 
 [routing_options_walking]
 comment = Walking profile in routing options settings; also the label of a walking leg in transit route details.
-tags = android-app,apple-maps,apple-watch,qt
+tags = android-app,apple-maps,apple-watch,qt,android-wear
 en = Walking
 af = Stap
 ar = المشي
@@ -28171,7 +28171,7 @@ pl = Unikaj przepraw promowych
 pt = Evitar ferribotes
 pt-BR = Evitar balsas
 ro = Evită trecerile cu bac
-ru = Избегать паромы
+ru = Избегать паромов
 sk = Vyhnúť sa prechodom na trajekte
 sl = Izogibaj se trajektom
 sq = Shmang tragetet
@@ -44639,7 +44639,7 @@ tags = qt
 en = Select mode and use RMB to define selection box
 
 [ruler]
-tags = apple-watch,qt
+tags = apple-watch,qt,android-wear
 en = Ruler
 af = Liniaal
 ar = المسطرة

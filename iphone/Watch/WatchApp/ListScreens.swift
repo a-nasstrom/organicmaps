@@ -13,7 +13,8 @@ struct MenuScreen: View {
 
   /// Stop what goes on: a recording, a navigation; a route not started yet is only dropped.
   private var stopKey: String {
-    if navigator.phase == .idle, navigator.activity?.isRecording == true {
+    // Also a navigation whose route could not be restored: a recording now.
+    if navigator.phase == .idle, navigator.activity != nil {
       return "stop_track_recording"
     }
     return navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"

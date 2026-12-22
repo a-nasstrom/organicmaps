@@ -9,6 +9,8 @@
 
 #include "ge0/url_generator.hpp"
 
+#include "platform/distance.hpp"
+
 #include "indexer/map_style_reader.hpp"
 
 #include "coding/reader.hpp"
@@ -502,6 +504,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 + (void)setImperialUnits:(BOOL)imperial
 {
   wearable::WearableFramework::SetImperialUnits(imperial);
+}
+
++ (NSString *)formattedDistance:(double)meters
+{
+  return @(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark

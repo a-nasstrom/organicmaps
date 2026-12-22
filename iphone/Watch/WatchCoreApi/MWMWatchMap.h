@@ -143,6 +143,8 @@ NS_SWIFT_SENDABLE
 - (void)setNamePlacement:(MWMWatchNamePlacement)placement;
 /// Feet and miles for the contour lines and what the core formats.
 + (void)setImperialUnits:(BOOL)imperial;
+/// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
++ (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
 
 - (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
 /// Whether the sun is down there now, for the automatic dark style.

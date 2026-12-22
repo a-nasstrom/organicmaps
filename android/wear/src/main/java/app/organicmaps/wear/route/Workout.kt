@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  */
 internal enum class WorkoutKind(val code: Int, val icon: Int, val title: Int) {
     WALK(0, R.drawable.ic_route_pedestrian, R.string.watch_workout_walk),
-    RIDE(2, R.drawable.ic_route_bicycle, R.string.button_layer_cycling),
+    RIDE(2, R.drawable.ic_route_bicycle, R.string.routing_options_cycling),
     ;
 
     /** Its way of travel. */

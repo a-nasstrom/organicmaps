@@ -90,6 +90,8 @@ struct StatusPanel: View {
       if let systemImage {
         Image(systemName: systemImage)
           .rotationEffect(.degrees(imageRotation))
+          // The text says it; the symbol's own name ("Location North") would be read before it.
+          .accessibilityHidden(true)
       } else {
         ProgressView()
           .frame(width: 16, height: 16)
@@ -362,7 +364,8 @@ extension WatchWorkoutKind {
 
   var title: String {
     switch self {
-    case .ride: L("button_layer_cycling")
+    // The way of travel, not the trails' layer ("Cycling routes").
+    case .ride: L("routing_options_cycling")
     default: L("watch_workout_walk")
     }
   }
@@ -1900,9 +1903,9 @@ struct StopNavigationButton<Label: View>: View {
     }
   }
 
-  /// A track recording without a route to follow.
+  /// A recording: no route followed, also a navigation whose route could not be restored, as on Wear OS.
   private var isRecording: Bool {
-    navigator.phase == .idle && navigator.activity?.isRecording == true
+    navigator.phase == .idle && navigator.activity != nil
   }
 
   private func stop() {

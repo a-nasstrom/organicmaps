@@ -643,14 +643,8 @@ extension WatchDistance {
         .formatted(.measurement(width: .abbreviated, usage: .asProvided,
                                 numberFormatStyle: .number.precision(.fractionLength(0 ... 1))))
     }
-    let metric = !MapModel.isImperial
-    let measurement = Measurement(value: value, unit: UnitLength.meters)
-      .converted(to: metric ? (value < 1000 ? .meters : .kilometers) : (value < 1609 ? .feet : .miles))
-    let isSmall = measurement.unit == .meters || measurement.unit == .feet
-    let rounded = isSmall ? (measurement.value / 10).rounded() * 10 : (measurement.value * 10).rounded() / 10
-    return Measurement(value: rounded, unit: measurement.unit)
-      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                              numberFormatStyle: .number.precision(.fractionLength(isSmall ? 0 ... 0 : 0 ... 1))))
+    // The core's, the same as on Wear OS: a rounding of its own wrote 995 m "1 000 m" beside "1 km" in one list.
+    return MWMWatchMap.formattedDistance(value)
   }
 }
 

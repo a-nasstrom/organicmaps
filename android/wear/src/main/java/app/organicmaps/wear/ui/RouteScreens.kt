@@ -174,9 +174,10 @@ private fun TypePicker(navigator: Navigator) {
                         .clickable(role = Role.Button) { navigator.changeType(type) },
                 contentAlignment = Alignment.Center,
             ) {
+                // Its name read aloud, as on watchOS: the icons had none.
                 Icon(
                     painterResource(type.icon),
-                    contentDescription = null,
+                    contentDescription = stringResource(type.title),
                     tint = if (selected) ROUTE_BLUE else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(TYPE_ICON),
                 )
@@ -640,3 +641,12 @@ private val CLOSED_RED = Color(0xFFFF453A)
 // ElevationView.slopeColors: green to red.
 private val SLOPE_COLORS =
     listOf(Color(0xFF30D158), Color(0xFF99D933), Color(0xFFFFD60A), Color(0xFFFF9F0A), Color(0xFFFF453A))
+
+// The way of travel's name, as watchOS's WatchRouteType.title.
+private val RouteType.title: Int
+    get() =
+        when (this) {
+            RouteType.PEDESTRIAN -> R.string.routing_options_walking
+            RouteType.BICYCLE -> R.string.routing_options_cycling
+            RouteType.RULER -> R.string.ruler
+        }
