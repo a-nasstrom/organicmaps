@@ -62,10 +62,11 @@ double constexpr kFarOffAccuracyFactor = 3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
 // routing and Ferrostar's accuracy limit.
 double constexpr kMaxOffRouteAccuracyMeters = 50;
-// Back on the route within this share of the matching distance, not at its edge, for this many positions in
-// a row: the banner does not flicker there (our choice between OsmAnd's 0.3 of its alert distance and none).
+// Back on the route within this share of the matching distance, not at its edge: the banner does not flicker there
+// (our choice between OsmAnd's 0.3 of its alert distance and none). One such position is enough: a walker standing back
+// on the route gives no second one with a distance filter (run G4: "off the route 0 m" for 25 s).
 double constexpr kBackOnRouteShare = 0.75;
-uint32_t constexpr kBackOnRoutePositions = 2;
+uint32_t constexpr kBackOnRoutePositions = 1;
 // The alert of being off the route again after a minute, then after pauses 2.5 times longer each, as OsmAnd's
 // voice; the pauses start anew only after a minute back on the route, so that a way along the route's edge
 // does not buzz at every step off it.

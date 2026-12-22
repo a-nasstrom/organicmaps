@@ -1404,3 +1404,33 @@ UNIT_TEST(GuidanceSimulation_JoinsTheTrailFromAPark)
     TEST_EQUAL(walk.Join(at, offPrompts, rebuildsNear), join, (at));
 }
 }  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Run G4: after a detour of a kilometer, the position set back onto the route and held there, one position and then
+// none (a standing walker with the 5 m filter): "off the route" ends at that position, not at the next one.
+UNIT_TEST(GuidanceSimulation_BackOnTheRouteStanding)
+{
+  auto const route = MakeWalk();
+  {
+    Guidance guidance(route, VehicleType::Pedestrian);
+    GpsSimulation simulation;
+    simulation.m_noiseMeters = 2;
+    auto fixes = Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 300), Offset(1000, 300), Offset(1000, 600)},
+                          1.4, simulation);
+    bool wasOff = false;
+    for (auto const & fix : fixes)
+      wasOff |= guidance.Update(fix).m_offRoute;
+    TEST(wasOff, ());
+    // Set onto the route 600 m along it.
+    location::GpsInfo back = fixes.back();
+    auto const onRoute = mercator::ToLatLon(Offset(0, 600));
+    back.m_latitude = onRoute.m_lat;
+    back.m_longitude = onRoute.m_lon;
+    back.m_timestamp += 5;
+    back.m_speed = 0;
+    auto const state = guidance.Update(back);
+    TEST(!state.m_offRoute, ("at the position that shows it"));
+    TEST_EQUAL(state.m_notice, RouteFollower::Notice::BackOnRoute, ());
+  }
+}
+}  // namespace guidance_simulation_tests
