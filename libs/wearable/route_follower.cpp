@@ -284,14 +284,17 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
     m_recentPositions.clear();
     return;
   }
-  m_recentPositions.emplace_back(now, position);
+  // A fix too inaccurate to tell being off the route tells no move either.
+  if (info.m_horizontalAccuracy >= 0 && info.m_horizontalAccuracy <= kMaxOffRouteAccuracyMeters)
+    m_recentPositions.emplace_back(now, position);
   while (m_recentPositions.size() > 1 && now - m_recentPositions[1].first >= kStandingWindowSeconds)
     m_recentPositions.pop_front();
   state.m_rejoinPoint = GetRejoinPoint(position, state.m_rejoinRouteMeters);
   state.m_rejoinDistanceMeters = mercator::DistanceOnEarth(position, state.m_rejoinPoint);
   state.m_rejoinBearing = Bearing(position, state.m_rejoinPoint);
-  bool const isStanding = now - m_recentPositions.front().first >= kStandingWindowSeconds &&
-                          mercator::DistanceOnEarth(m_recentPositions.front().second, position) < kStandingMeters;
+  bool const isStanding =
+      !m_recentPositions.empty() && now - m_recentPositions.front().first >= kStandingWindowSeconds &&
+      mercator::DistanceOnEarth(m_recentPositions.front().second, m_recentPositions.back().second) < kStandingMeters;
   if (now >= m_nextOffRouteNoticeTime && !(m_offRouteNoticeGiven && isStanding))
   {
     state.m_notice = Notice::OffRoute;

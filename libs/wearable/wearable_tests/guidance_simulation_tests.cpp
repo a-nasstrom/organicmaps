@@ -1474,6 +1474,38 @@ UNIT_TEST(GuidanceSimulation_NoRepeatWhileStanding)
   }
   TEST_GREATER_OR_EQUAL(again, 1, ());
 }
+
+// Review 9: standing off a route by roads (a track takes no such fix), a position of 80 m thrown 60 m away now and
+// then says nothing of a move: no repeat still.
+UNIT_TEST(GuidanceSimulation_NoRepeatOverAnInaccurateFix)
+{
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<Route> route;
+  TEST_EQUAL(builder.BuildRuler({kWalkStart, Offset(0, 1000)}, route), RouterResultCode::NoError, ());
+  TEST(!route->IsTrack(), ());
+  RouteFollower follower(route, VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  size_t told = 0;
+  double t = 0;
+  for (auto const & fix :
+       Simulate(std::vector<m2::PointD>{kWalkStart, Offset(0, 200), Offset(150, 200)}, 1.4, simulation))
+  {
+    told += follower.Update(fix).m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+    t = fix.m_timestamp;
+  }
+  TEST_EQUAL(told, 1, ());
+  for (int i = 0; i < 100; ++i)
+  {
+    bool const isThrown = i % 5 == 4;
+    location::GpsInfo info = FixAt(isThrown ? Offset(210, 200) : Offset(150 + 4 * std::sin(i), 200), t + 3 * (i + 1));
+    info.m_horizontalAccuracy = isThrown ? 80 : 5;
+    auto const state = follower.Update(info);
+    TEST(state.m_offRoute, (i));
+    if (i * 3 >= 21)
+      TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::OffRoute, ("not while standing", i));
+  }
+}
 }  // namespace guidance_simulation_tests
 namespace guidance_simulation_tests
 {
