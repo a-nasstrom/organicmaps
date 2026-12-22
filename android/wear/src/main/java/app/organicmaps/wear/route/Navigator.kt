@@ -201,6 +201,14 @@ internal class Navigator(
     var recoveredWithoutRoute by mutableStateOf(false)
         private set
 
+    /**
+     * The recovered navigation's line as it was kept (latitude and longitude pairs), drawn from Continue until its
+     * route is built again at the first position; null otherwise (S11: watchOS builds it at once from the last known
+     * position).
+     */
+    var recoveredLine by mutableStateOf<FloatArray?>(null)
+        private set
+
     /** Whether Continue went on without the route ([recoveredWithoutRoute]); read once, then cleared. */
     fun takeRecoveredWithoutRoute(): Boolean = recoveredWithoutRoute.also { recoveredWithoutRoute = false }
 
@@ -350,6 +358,7 @@ internal class Navigator(
 
     private fun endWorkout(isReached: Boolean, routeMeters: Double?, routeAscent: Double?) {
         recoveredWithoutRoute = false
+        dropRecoveredLine()
         resumingRoute = null
         failedResume = null
         isRetryingResume = false
@@ -391,7 +400,14 @@ internal class Navigator(
         updateActive()
         pendingRoute = FollowedRoute.read(followedFile)?.takeIf { it.type.isNavigable }
         recoveredWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
+        recoveredLine = pendingRoute?.latLons?.also { renderer.setRoute(it, FloatArray(0)) }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
+    }
+
+    private fun dropRecoveredLine() {
+        if (recoveredLine == null) return
+        recoveredLine = null
+        if (route == null) renderer.setRoute(FloatArray(0), FloatArray(0))
     }
 
     /** Saved as it was at the kill, sent to the phone's Health Connect as any workout is. */
@@ -405,6 +421,7 @@ internal class Navigator(
     fun deleteRecovered() {
         recovered = null
         recoveredWithoutRoute = false
+        dropRecoveredLine()
         failedResume = null
         workout.sensorsLeftOver()
         workout.end()
@@ -801,6 +818,8 @@ internal class Navigator(
         val line = data.line
         destination = destination?.copy(lat = line[line.size - 2].toDouble(), lon = line[line.size - 1].toDouble())
         route = data
+        // Its route drawn instead from here.
+        recoveredLine = null
         entersAtNearest = result.entersAtNearest
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW

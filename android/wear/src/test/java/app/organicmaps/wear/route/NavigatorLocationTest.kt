@@ -6,11 +6,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
+import java.io.File
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -20,12 +24,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class NavigatorLocationTest {
     private val workout = mock(Workout::class.java).also { `when`(it.way).thenReturn(WayDone()) }
+    private val renderer = mock(MapRenderer::class.java)
     private var asked = 0
     private var retry: (() -> Unit)? = null
     private val navigator =
         Navigator(
             ApplicationProvider.getApplicationContext<Context>(),
-            mock(MapRenderer::class.java),
+            renderer,
             mock(MapModel::class.java),
             mock(TurnTaps::class.java),
             mock(VoiceGuide::class.java),
@@ -75,5 +80,21 @@ class NavigatorLocationTest {
             .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         checkNotNull(retry).invoke()
         assertEquals(1, resumed())
+    }
+
+    // S11: after Continue the recovered route's line is shown before the first position, as watchOS shows it.
+    @Test
+    fun recoveredLineIsShownBeforeTheFirstPosition() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        FollowedRoute(RouteType.PEDESTRIAN, "Lendweg", line).write(File(context.filesDir, "workout.route"))
+        navigator.resumeRecovered()
+        assertArrayEquals(line, navigator.recoveredLine, 0f)
+        verify(renderer).setRoute(line, FloatArray(0))
+
+        navigator.deleteRecovered()
+        assertNull(navigator.recoveredLine)
+        verify(renderer).setRoute(FloatArray(0), FloatArray(0))
     }
 }
