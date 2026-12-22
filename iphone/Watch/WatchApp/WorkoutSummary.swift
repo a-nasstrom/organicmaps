@@ -341,10 +341,12 @@ struct WorkoutSummaryScreen: View {
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
-  @State private var isSaved = false
   /// What the way went along, matched to the roads once the screen opens.
   @State private var composition: WatchRouteComposition?
   @State private var isDeleting = false
+
+  /// Just ended, over the map: not a summary opened from the history.
+  private var isJustEnded: Bool { onShowMap != nil }
 
   /// An old workout of a kind gone from the watches is a workout, as on Wear OS.
   private var title: (key: String, image: String) {
@@ -510,18 +512,10 @@ struct WorkoutSummaryScreen: View {
                       maxHeartRate: maxHeartRate)
         }
       }
-      if summary.track.latLons.count > 1 {
-        Section {
-          Button(L("search_show_on_map")) {
-            onShowMap?()
-            app.show(summary)
-          }
-        }
-      }
-      // After the summary, as the phone asks when its recording stops.
-      if offersSaving, !isSaved {
-        saving
-      }
+      ending
+    }
+    .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting) {
+      Button(L("delete"), role: .destructive, action: delete)
     }
     .task(id: summary.id) {
       guard summary.track.coordinates.count > 16 else { return }
@@ -576,32 +570,53 @@ struct WorkoutSummaryScreen: View {
     .padding(.top, WorkoutCharts.topPadding)
   }
 
-  /// Save or delete the recorded way, as the phone does when its track recording stops.
-  private var saving: some View {
+  /// The same end as on Wear OS: just ended, Done first and prominent (Save, as the phone asks when its track
+  /// recording stops, saves the way and is done); the way on the map; Delete, which asks once.
+  private var ending: some View {
     Section {
-      Group {
-        Button {
-          // The phone's name of a recorded track: when it was recorded.
-          let name = summary.start.formatted(date: .long, time: .shortened)
-          library.save(track: summary.track, name: name)
-          WKInterfaceDevice.current().play(.success)
-          isSaved = true
-        } label: {
-          MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
-        }
-        .tint(.green)
-        Button(role: .destructive) {
-          isDeleting = true
-        } label: {
-          Label(L("delete"), systemImage: "trash")
-        }
-        .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting) {
-          Button(L("delete"), role: .destructive) {
-            navigator.delete(summary)
+      if isJustEnded {
+        if offersSaving {
+          Button {
+            // The phone's name of a recorded track: when it was recorded.
+            let name = summary.start.formatted(date: .long, time: .shortened)
+            library.save(track: summary.track, name: name)
+            WKInterfaceDevice.current().play(.success)
             navigator.arrival = nil
+          } label: {
+            MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
           }
+          .buttonStyle(.borderedProminent)
+          .tint(.green)
+        } else {
+          Button {
+            navigator.arrival = nil
+          } label: {
+            MarqueeLabel(L("done"), systemImage: "checkmark")
+          }
+          .buttonStyle(.borderedProminent)
+          .tint(.green)
         }
       }
+      if summary.track.latLons.count > 1 {
+        Button(L("search_show_on_map")) {
+          onShowMap?()
+          app.show(summary)
+        }
+      }
+      Button(role: .destructive) {
+        isDeleting = true
+      } label: {
+        Label(L("delete"), systemImage: "trash")
+      }
+    }
+  }
+
+  private func delete() {
+    navigator.delete(summary)
+    navigator.arrival = nil
+    // From the history: back to its list.
+    if !isJustEnded, !app.path.isEmpty {
+      app.path.removeLast()
     }
   }
 

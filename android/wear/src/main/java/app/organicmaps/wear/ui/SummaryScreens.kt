@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
@@ -95,7 +96,7 @@ private fun whenStarted(context: Context, summary: WorkoutSummary): String =
 private fun minutes(seconds: Double) = (seconds / WorkoutTexts.SECONDS_PER_MINUTE).roundToInt()
 
 /** What the summary of a workout does besides telling it. */
-internal class SummaryActions(val onMap: () -> Unit, val onDelete: () -> Unit)
+internal class SummaryActions(val onMap: () -> Unit, val onDelete: () -> Unit, val onDone: () -> Unit)
 
 /**
  * What a workout did, as WorkoutSummaryScreen in the watchOS app: its totals, the charts, the zones, the surfaces, the
@@ -125,6 +126,13 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         if (analysis.splits.isNotEmpty()) {
             plain { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
         }
+        // The same end as on watchOS: just ended, Done first and prominent (Save, as the phone asks when its track
+        // recording stops, saves the way and is done); the way on the map; Delete, which asks once.
+        if (summary.offersSaving(isJustEnded)) {
+            saveRow(state, summary, actions.onDone)
+        } else if (isJustEnded) {
+            doneRow(actions.onDone)
+        }
         if (summary.track.isShown) {
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -135,9 +143,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
                 )
             }
         }
-        // As the phone asks when its recording stops; after the map, as on watchOS.
-        if (summary.offersSaving(isJustEnded)) saveRow(state, summary)
-        if (!isJustEnded || !summary.isShort) deleteRow { isDeleting = true }
+        deleteRow { isDeleting = true }
     }
     AlertDialog(
         visible = isDeleting,
@@ -159,25 +165,34 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     )
 }
 
-private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary) {
+private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: () -> Unit) {
     row { modifier, transformation ->
         val context = LocalContext.current
         val name = DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
-        val isSaved = state.library.myPlaces.tracks.any { it.name == name }
-        FilledTonalButton(
-            onClick = { state.library.saveTrack(summary.track.latLons, name) },
-            enabled = !isSaved,
+        Button(
+            onClick = {
+                state.library.saveTrack(summary.track.latLons, name)
+                onDone()
+            },
             modifier = modifier,
             transformation = transformation,
-            icon = {
-                Icon(
-                    painterResource(if (isSaved) R.drawable.ic_check else R.drawable.ic_bookmarks),
-                    contentDescription = null,
-                )
-            },
+            icon = { Icon(painterResource(R.drawable.ic_bookmarks), contentDescription = null) },
             label = { Marquee(stringResource(R.string.save)) },
             secondaryLabel = { Marquee(stringResource(R.string.core_my_places)) },
-            colors = ButtonDefaults.filledTonalButtonColors(iconColor = Metric.Tone.DISTANCE.color),
+            colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
+        )
+    }
+}
+
+private fun ListRows.doneRow(onDone: () -> Unit) {
+    row { modifier, transformation ->
+        Button(
+            onClick = onDone,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.done)) },
+            colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
         )
     }
 }
@@ -426,5 +441,6 @@ private val ZONE_WIDTH = 52.dp
 private val NUMBER_WIDTH = 34.dp
 private val BAR_HEIGHT = 6.dp
 private val DELETE_RED = Color(0xFFFF453A)
+private val DONE_GREEN = Color(0xFF30D158)
 private val FASTEST = Color(0xFFFF9F0A)
 private val MUTED = Color.White.copy(alpha = 0.7f)

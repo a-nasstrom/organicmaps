@@ -438,6 +438,7 @@ private fun NavGraphBuilder.workoutScreens(state: AppState, navController: NavHo
                     navController.popBackStack()
                     history.delete(summary)
                 },
+                onDone = { navController.popBackStack() },
             ),
         )
     }
