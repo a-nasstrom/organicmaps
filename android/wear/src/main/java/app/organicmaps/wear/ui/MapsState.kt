@@ -133,8 +133,7 @@ internal class MapsState(
     fun download(ids: List<String>, onRefused: ((Long) -> Unit)? = null) {
         val wanted = ids.filter(::isIdle).distinct()
         if (wanted.isEmpty()) return
-        val present =
-            maps.map { it.id }.filter(::isOnWatch).toSet() + downloads.states.filterValues { it.isActive() }.keys
+        val present = present()
         val pending = downloads.remainingBytes
         withCatalog({
             // The core's download set, as on watchOS: the world maps and the missing terrain come with a map, and a
@@ -150,6 +149,20 @@ internal class MapsState(
             set.sizes.filterKeys(::isIdle).forEach { (id, size) -> downloads.download(id, allowsMobileData(), size) }
         }
     }
+
+    /**
+     * The size each row of the catalog shows, by node id, as on watchOS: what a download of it would fetch and store,
+     * the world maps and the terrain with it (the core's download set, as the free-space check counts it).
+     */
+    fun shownSizes(ids: List<String>, onResult: (Map<String, Long>) -> Unit) {
+        if (ids.isEmpty()) return
+        val present = present()
+        withCatalog({ Catalog.shownSizes(ids.distinct(), present, terrainDir.path) }, onResult)
+    }
+
+    // What needs nothing: the maps usable on the watch and the downloads going on.
+    private fun present(): Set<String> =
+        maps.map { it.id }.filter(::isOnWatch).toSet() + downloads.states.filterValues { it.isActive() }.keys
 
     /** What a tap on a row of a map or a terrain block does about its download; asking to delete is the row's. */
     fun tap(id: String, tap: RowTap) {

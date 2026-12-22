@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import Network
 import os
 import WatchKit
 
@@ -55,10 +56,25 @@ final class MapDownloader: NSObject, ObservableObject {
   @Published private(set) var states: [String: State] = [:]
   /// Why each failed download failed.
   @Published private(set) var failures: [String: Failure] = [:]
+  /// A network the downloads may use: one at all, and not only mobile data when that is off. Without it a download
+  /// going on waits, told so (the core's state, the full run's A3).
+  @Published private(set) var hasNetwork = true
+  private let pathMonitor = NWPathMonitor()
   /// A downloaded and checked map file, by id, to install.
-  var onDownloaded: ((URL, String) -> Void)?
+  var onDownloaded: ((URL, String) -> Void)? {
+    didSet { adoptWaiting() }
+  }
+
   /// A downloaded and checked terrain file, to install.
-  var onTerrainDownloaded: ((URL, WatchTerrainBlock) -> Void)?
+  var onTerrainDownloaded: ((URL, WatchTerrainBlock) -> Void)? {
+    didSet { adoptWaiting() }
+  }
+
+  /// Files the system finished while the app was not running, found at the launch: adopted once the app can install
+  /// them (review 4 P2-9, the full run's F6).
+  private var finishedAtLaunch: [(id: String, file: URL)] = []
+  /// Downloads the user cancelled in this run: a file that still comes for one is dropped, not adopted.
+  private var cancelled: Set<String> = []
 
   /// Catalog work and hash checks run here.
   private let queue = DispatchQueue(label: "app.organicmaps.watch.catalog", qos: .userInitiated)
@@ -97,6 +113,15 @@ final class MapDownloader: NSObject, ObservableObject {
 
   override private init() {
     super.init()
+    pathMonitor.pathUpdateHandler = { path in
+      let isUsable = path.status == .satisfied && (Self.allowsCellular || !path.isExpensive)
+      Task { @MainActor in
+        if self.hasNetwork != isUsable {
+          self.hasNetwork = isUsable
+        }
+      }
+    }
+    pathMonitor.start(queue: DispatchQueue(label: "app.organicmaps.watch.network", qos: .utility))
     // Downloads started before the app was closed go on.
     session.getAllTasks { tasks in
       let running = tasks.compactMap { task in
@@ -109,6 +134,7 @@ final class MapDownloader: NSObject, ObservableObject {
           self.writtenBytes[id] = received
         }
         await self.findKeptDownloads(running: Set(running.map(\.0)))
+        self.findFinishedDownloads(running: Set(running.map(\.0)))
       }
     }
   }
@@ -199,6 +225,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// A map, or a terrain block by its download id; a failed one again, continued where it can be.
   func download(_ id: String) {
     guard !isActive(id) else { return }
+    cancelled.remove(id)
     states[id] = .downloading(progress: 0)
     failures[id] = nil
     attempts[id] = nil
@@ -209,6 +236,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// A download stopped; the session drops its partial file.
   func cancel(_ id: String) {
     forget(id)
+    cancelled.insert(id)
     session.getAllTasks { tasks in
       tasks.filter { $0.taskDescription == id }.forEach { $0.cancel() }
     }
@@ -238,6 +266,17 @@ final class MapDownloader: NSObject, ObservableObject {
       catalog.downloadSet(of: asked, present: busy, kept: kept, terrainDirectory: WatchLibrary.terrainDirectory.path)
     }
     return (set, WatchMapsCatalog.missingBytes(set.restBytes + pending, free: Self.freeBytes))
+  }
+
+  /// The size each row of the catalog shows, by node id: what a download of it would fetch and store, the world maps
+  /// and the terrain with it (the core's, as the free-space check counts it). `present`: the maps usable on the watch.
+  func shownSizes(of ids: [String], present: Set<String>) async -> [String: Int64] {
+    let busy = present.union(states.keys.filter(isActive))
+    return await withCatalog { catalog in
+      Dictionary(ids.map { ($0, catalog.shownSize(of: $0, present: busy,
+                                                  terrainDirectory: WatchLibrary.terrainDirectory.path)) },
+      uniquingKeysWith: { first, _ in first })
+    }
   }
 
   /// Starts the files of a download set that are not being downloaded.
@@ -333,6 +372,36 @@ final class MapDownloader: NSObject, ObservableObject {
     }
   }
 
+  /// Files the system finished while the app was not running, or that a relaunch left before installing them: taken
+  /// as Wear OS takes its partial files, checked against the catalog and installed (the core names them). Files of an
+  /// older scheme, and one of a download that goes on again, are deleted.
+  private func findFinishedDownloads(running: Set<String>) {
+    let files = (try? FileManager.default.contentsOfDirectory(at: Self.downloadsDirectory,
+                                                              includingPropertiesForKeys: nil)) ?? []
+    for file in files where file.pathExtension != "resume" {
+      guard let id = WatchMapsCatalog.downloadId(ofFinished: file.lastPathComponent), !running.contains(id) else {
+        try? FileManager.default.removeItem(at: file)
+        continue
+      }
+      // Already taken by this run, from the session's own event.
+      guard states[id] == nil else { continue }
+      logger.info("Adopting \(id), finished while the app was not running")
+      states[id] = .checking
+      finishedAtLaunch.append((id, file))
+    }
+    adoptWaiting()
+  }
+
+  /// The finished files found at the launch, once the app has said where to install them.
+  private func adoptWaiting() {
+    guard onDownloaded != nil, onTerrainDownloaded != nil, !finishedAtLaunch.isEmpty else { return }
+    let found = finishedAtLaunch
+    finishedAtLaunch.removeAll()
+    for (id, file) in found {
+      check(id, file: file, isAdopted: true)
+    }
+  }
+
   private func forget(_ id: String) {
     states[id] = nil
     failures[id] = nil
@@ -412,7 +481,10 @@ final class MapDownloader: NSObject, ObservableObject {
   }
 
   private func didDownload(_ id: String, file: URL?, httpStatus: Int, answer: DownloadAnswer) {
-    guard isActive(id) else {
+    // A download this run does not know was started before a relaunch: its file is taken, unless the user cancelled
+    // it meanwhile.
+    let isAdopted = states[id] == nil && !cancelled.contains(id) && file != nil
+    guard isActive(id) || isAdopted else {
       file.map { try? FileManager.default.removeItem(at: $0) }
       return
     }
@@ -428,6 +500,12 @@ final class MapDownloader: NSObject, ObservableObject {
       }
       return
     }
+    check(id, file: file, isAdopted: isAdopted)
+  }
+
+  /// A whole file checked against the catalog's hash, then installed. One adopted at a launch that is not the
+  /// catalog's file is deleted, the map left to be downloaded again; one just downloaded tries the next server.
+  private func check(_ id: String, file: URL, isAdopted: Bool) {
     states[id] = .checking
     Task {
       let path = file.path
@@ -443,11 +521,15 @@ final class MapDownloader: NSObject, ObservableObject {
       guard states[id] == .checking else { return }
       if isValid {
         states[id] = nil
+        // Without the app's installer (a background relaunch before it is made) the file waits for the next launch.
         if let block {
           onTerrainDownloaded?(file, block)
         } else {
           onDownloaded?(file, id)
         }
+      } else if isAdopted {
+        try? FileManager.default.removeItem(at: file)
+        states[id] = nil
       } else {
         // A whole answer that is not the catalog's file: the next server, from the start.
         try? FileManager.default.removeItem(at: file)
@@ -545,7 +627,8 @@ extension MapDownloader: URLSessionDownloadDelegate {
     if answer == .fromStart || answer == .continues {
       let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent(Constants.downloadsDirectory, isDirectory: true)
-      let url = directory.appendingPathComponent(id.replacingOccurrences(of: "/", with: "_")).appendingPathExtension("tmp")
+      // Named by the core, so that a launch after the app was gone finds it and installs it.
+      let url = directory.appendingPathComponent(WatchMapsCatalog.finishedName(of: id))
       do {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: url)
