@@ -63,22 +63,82 @@ Projection Project(routing::Route const & route, m2::PointD const & point, size_
 
 namespace
 {
-// The point of the line nearest to the user, and how far it is.
-std::pair<LineEntry, double> FindNearest(std::vector<m2::PointD> const & line, m2::PointD const & user)
+// The point of a line nearest to the user: the segment it is on (the line goes on from its end), how far it is from
+// the user and along the line.
+struct LinePoint
 {
-  LineEntry nearest;
-  double nearestMeters = std::numeric_limits<double>::max();
+  size_t m_segment = 0;
+  m2::PointD m_point;
+  double m_meters = std::numeric_limits<double>::max();
+  double m_alongMeters = 0;
+};
+
+LinePoint FindNearest(kml::TrackGeometry const & line, m2::PointD const & user)
+{
+  LinePoint nearest;
+  double along = 0;
   for (size_t i = 0; i + 1 < line.size(); ++i)
   {
-    m2::PointD const point = m2::ParametrizedSegment<m2::PointD>(line[i], line[i + 1]).ClosestPointTo(user);
+    m2::PointD const & begin = line[i].GetPoint();
+    m2::PointD const point = m2::ParametrizedSegment<m2::PointD>(begin, line[i + 1].GetPoint()).ClosestPointTo(user);
     double const meters = mercator::DistanceOnEarth(user, point);
-    if (meters < nearestMeters)
+    if (meters < nearest.m_meters)
+      nearest = {i, point, meters, along + mercator::DistanceOnEarth(begin, point)};
+    along += mercator::DistanceOnEarth(begin, line[i + 1].GetPoint());
+  }
+  return nearest;
+}
+
+double GetLength(kml::TrackGeometry const & line)
+{
+  double length = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+    length += mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint());
+  return length;
+}
+
+// The line from the point on: the point, with the height of its segment's beginning, then the rest.
+kml::TrackGeometry GetLineFrom(kml::TrackGeometry const & line, LinePoint const & entry)
+{
+  kml::TrackGeometry rest = {{entry.m_point, line[entry.m_segment].GetAltitude()}};
+  for (size_t i = entry.m_segment + 1; i < line.size(); ++i)
+    if (line[i].GetPoint() != rest.back().GetPoint())
+      rest.push_back(line[i]);
+  return rest;
+}
+
+// `lines[followed]` from its start, unless entered at the point of all the lines nearest to the user.
+LineToFollow ChooseEntry(std::vector<kml::TrackGeometry> lines, size_t followed, m2::PointD const & user,
+                         bool fromStart)
+{
+  ASSERT_LESS(followed, lines.size(), ());
+  LineToFollow none{lines[followed], false};
+  double const startMeters = mercator::DistanceOnEarth(user, lines[followed].front().GetPoint());
+  if (fromStart || startMeters < kEnterNearestMinGainMeters)
+    return none;
+  size_t best = 0;
+  LinePoint entry;
+  for (size_t i = 0; i < lines.size(); ++i)
+  {
+    auto const nearest = FindNearest(lines[i], user);
+    if (nearest.m_meters < entry.m_meters)
     {
-      nearestMeters = meters;
-      nearest = {i, point};
+      best = i;
+      entry = nearest;
     }
   }
-  return {nearest, nearestMeters};
+  if (!IsNearestEntryWorth(startMeters, entry.m_meters))
+    return none;
+  auto & line = lines[best];
+  if (best != followed && 2 * entry.m_alongMeters > GetLength(line))
+  {
+    std::reverse(line.begin(), line.end());
+    entry = FindNearest(line, entry.m_point);
+  }
+  auto track = GetLineFrom(line, entry);
+  if (track.size() < 2)
+    return none;
+  return {std::move(track), true};
 }
 }  // namespace
 
@@ -87,72 +147,25 @@ bool IsNearestEntryWorth(double startMeters, double nearestMeters)
   return startMeters > kEnterNearestRatio * nearestMeters && startMeters - nearestMeters >= kEnterNearestMinGainMeters;
 }
 
-std::optional<LineEntry> GetNearestEntry(std::vector<m2::PointD> const & line, m2::PointD const & user)
+LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const & user, bool fromStart)
 {
-  if (line.size() < 2)
-    return {};
-  auto const [nearest, nearestMeters] = FindNearest(line, user);
-  if (!IsNearestEntryWorth(mercator::DistanceOnEarth(user, line.front()), nearestMeters))
-    return {};
-  return nearest;
+  if (track.size() < 2)
+    return {track, false};
+  return ChooseEntry({track}, 0, user, fromStart);
 }
 
-std::vector<m2::PointD> GetLineFrom(std::vector<m2::PointD> const & line, LineEntry const & entry)
+LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart)
 {
-  std::vector<m2::PointD> rest = {entry.m_point};
-  rest.insert(rest.end(), line.begin() + static_cast<std::ptrdiff_t>(entry.m_segment) + 1, line.end());
-  return rest;
-}
-
-bool EnterTrailAtNearest(m2::PointD const & user, bool isReversed, TrailLines const & lines,
-                         BuildTrailFrom const & build, std::shared_ptr<routing::Route> & route,
-                         std::shared_ptr<routing::Route> & approach)
-{
-  auto const & followed = route->GetPoly().GetPoints();
-  double const startMeters = mercator::DistanceOnEarth(user, followed.front());
-  if (startMeters < kEnterNearestMinGainMeters)
-    return false;
-  std::optional<m2::PointD> entry;
-  double entryMeters = std::numeric_limits<double>::max();
-  for (auto const & line : lines())
+  ASSERT(!lines.empty(), ());
+  auto const longest =
+      std::max_element(lines.begin(), lines.end(), [](auto const & l, auto const & r) { return l.size() < r.size(); });
+  if (mercator::DistanceOnEarth(user, longest->back().GetPoint()) <
+      mercator::DistanceOnEarth(user, longest->front().GetPoint()))
   {
-    if (line.size() < 2)
-      continue;
-    std::vector<m2::PointD> points;
-    points.reserve(line.size());
-    for (auto const & point : line)
-      points.push_back(point.GetPoint());
-    auto const [nearest, meters] = FindNearest(points, user);
-    if (meters < entryMeters)
-    {
-      entryMeters = meters;
-      entry = nearest.m_point;
-    }
+    std::reverse(longest->begin(), longest->end());
   }
-  if (!entry || !IsNearestEntryWorth(startMeters, entryMeters))
-    return false;
-  auto const end = followed.back();
-  bool const isOnFollowed = FindNearest(followed, *entry).second <= kSameEndMeters;
-  std::shared_ptr<routing::Route> best, bestApproach;
-  for (bool const reversed : {isReversed, !isReversed})
-  {
-    std::shared_ptr<routing::Route> near, nearApproach;
-    if (!build(*entry, reversed, near, nearApproach) || !near)
-      continue;
-    if (isOnFollowed ? mercator::DistanceOnEarth(near->GetPoly().GetPoints().back(), end) <= kSameEndMeters
-                     : !best || near->GetTotalDistanceMeters() > best->GetTotalDistanceMeters())
-    {
-      best = std::move(near);
-      bestApproach = std::move(nearApproach);
-      if (isOnFollowed)
-        break;
-    }
-  }
-  if (!best)
-    return false;
-  route = std::move(best);
-  approach = std::move(bestApproach);
-  return true;
+  auto const followed = static_cast<size_t>(std::distance(lines.begin(), longest));
+  return ChooseEntry(std::move(lines), followed, user, fromStart);
 }
 
 Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,

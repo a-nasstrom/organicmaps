@@ -828,25 +828,25 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   auto const * floats = static_cast<float const *>(latLons.bytes);
   size_t const count = latLons.length / sizeof(float) / 2;
-  std::vector<m2::PointD> points;
-  points.reserve(count);
-  for (size_t i = 0; i < count; ++i)
-    points.push_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]));
-  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
-  // Far from its start, nearer its line: entered there (run G3), not for a recovered line (no approach).
-  auto const nearest = approach && !fromStart ? wearable::GetNearestEntry(points, user) : std::nullopt;
-  if (nearest)
-    points = wearable::GetLineFrom(points, *nearest);
   kml::TrackGeometry track;
-  track.reserve(points.size());
-  for (auto const & point : points)
-    track.emplace_back(point, geometry::kInvalidAltitude);
+  track.reserve(count);
+  for (size_t i = 0; i < count; ++i)
+    track.emplace_back(mercator::FromLatLon(floats[2 * i], floats[2 * i + 1]), geometry::kInvalidAltitude);
+  auto const user = mercator::FromLatLon(start.latitude, start.longitude);
   std::shared_ptr<routing::Route> route;
   std::shared_ptr<routing::Route> way;
-  auto const code = approach ? _builder->BuildTrackWithApproach(ToVehicle(type), user, track, route, way)
-                             : _builder->BuildTrack(ToVehicle(type), user, track, route);
+  if (!approach)
+  {
+    auto const code = _builder->BuildTrack(ToVehicle(type), user, track, route);
+    [self keepRoute:std::move(route) approach:nullptr type:type];
+    return ToResult(code);
+  }
+  // Where it is entered, chosen before the approach is built (wearable::ChooseTrackEntry); not for a recovered line
+  // (no approach).
+  auto const chosen = wearable::ChooseTrackEntry(track, user, fromStart);
+  auto const code = _builder->BuildTrackWithApproach(ToVehicle(type), user, chosen.m_track, route, way);
   [self keepRoute:std::move(route) approach:std::move(way) type:type];
-  _entersAtNearest = nearest && code == routing::RouterResultCode::NoError;
+  _entersAtNearest = chosen.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return ToResult(code);
 }
 
@@ -864,18 +864,21 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   std::shared_ptr<routing::Route> approach;
   auto const user = mercator::FromLatLon(start.latitude, start.longitude);
   auto const vehicle = ToVehicle(type);
-  auto const code = _builder->BuildTrailRoute(vehicle, user, trail.relation, entryPoint, reverse, route, &approach);
-  // Far from its start, nearer one of its lines: entered there (run G3), as WearRouter::FollowTrail.
-  auto const lines = [&] { return _builder->BuildTrail(trail.relation); };
-  auto const buildFrom = [&](m2::PointD const & point, bool reversed, auto & near, auto & nearApproach)
+  if (entryPoint)
   {
-    return _builder->BuildTrailRoute(vehicle, user, trail.relation, point, reversed, near, &nearApproach) ==
-           routing::RouterResultCode::NoError;
-  };
-  bool const entersAtNearest = code == routing::RouterResultCode::NoError && route && !entryPoint && !fromStart &&
-                               wearable::EnterTrailAtNearest(user, reverse, lines, buildFrom, route, approach);
+    auto const code = _builder->BuildTrailRoute(vehicle, user, trail.relation, entryPoint, reverse, route, &approach);
+    [self keepRoute:std::move(route) approach:std::move(approach) type:type];
+    return ToResult(code);
+  }
+  // Where it is entered, chosen before any approach is built (wearable::ChooseTrailEntry), as WearRouter::FollowTrail.
+  auto lines = _builder->BuildTrail(trail.relation);
+  std::erase_if(lines, [](auto const & line) { return line.size() < 2; });
+  if (lines.empty())
+    return ToResult(routing::RouterResultCode::RouteNotFound);
+  auto const line = wearable::ChooseTrailEntry(std::move(lines), user, fromStart);
+  auto const code = _builder->BuildTrackWithApproach(vehicle, user, line.m_track, route, approach);
   [self keepRoute:std::move(route) approach:std::move(approach) type:type];
-  _entersAtNearest = entersAtNearest;
+  _entersAtNearest = line.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return ToResult(code);
 }
 
