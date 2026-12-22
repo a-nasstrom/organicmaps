@@ -89,6 +89,33 @@ class SeaLevelTest {
         assertEquals(1, calls)
     }
 
+    /** Run report W8: a position without a height above the ellipsoid is not converted, and logs nothing. */
+    @Test
+    fun noConversionWithoutAltitude() {
+        val background = Queue()
+        var calls = 0
+        val seaLevel =
+            SeaLevel(
+                convert = { ++calls },
+                background = background,
+                main = Executor { it.run() },
+                sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            )
+        var came = false
+        seaLevel.fill(Location("network")) { came = true }
+        background.runAll()
+        assertTrue(came)
+        assertEquals(0, calls)
+    }
+
+    /** Review 8, follow-up 2: its thread ends with its navigator. */
+    @Test
+    fun closedWithItsNavigator() {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        SeaLevel({}, executor, Executor { it.run() }).close()
+        assertTrue(executor.isShutdown)
+    }
+
     @Test
     fun beforeApi34AsItCame() {
         val seaLevel =

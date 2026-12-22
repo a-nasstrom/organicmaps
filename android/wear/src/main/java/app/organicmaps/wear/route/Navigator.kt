@@ -709,6 +709,7 @@ internal class Navigator(
     fun release(onRouterGone: () -> Unit) {
         // Released only without a workout running, or with one recovered and not answered for yet.
         workout.release()
+        workout.seaLevel?.close()
         dropRoute()
         router.release(onRouterGone)
     }

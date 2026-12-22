@@ -231,7 +231,9 @@ internal class Workout(
         if (level == null) {
             addNow(location, isGuided, routeAltitude)
         } else {
-            level.fill(location) { addNow(it, isGuided, routeAltitude) }
+            // A position still queued when its workout ends does not reach the next one (review 8, follow-up 2).
+            val handle = session
+            level.fill(location) { if (session == handle) addNow(it, isGuided, routeAltitude) }
         }
     }
 
