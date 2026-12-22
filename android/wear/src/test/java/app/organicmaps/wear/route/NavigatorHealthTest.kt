@@ -41,14 +41,7 @@ class NavigatorHealthTest {
         ).apply {
             onWorkoutDone = { hold.hold(it) }
             // As AppSession.
-            onSummaryLeft = { id, isDeleted ->
-                val held = hold.take(id)
-                if (!isDeleted && held != null) {
-                    sent += held
-                } else if (isDeleted && held == null) {
-                    deleted += id
-                }
-            }
+            onSummaryLeft = { id, isDeleted -> hold.left(id, isDeleted, sent::add, deleted::add) }
         }
 
     private fun stopAfter(meters: Double): WorkoutSummary {
@@ -103,6 +96,20 @@ class NavigatorHealthTest {
         // Deleted later from the list, already sent: deleted on the phone.
         navigator.summaryLeft(summary.id, isDeleted = true)
         assertEquals(listOf(summary.id), deleted)
+    }
+
+    @Test
+    fun workoutKeptAndSentIsDeletedFromTheHistoryByItsId() {
+        val summary = stopAfter(meters = 2_000.0)
+        navigator.summaryLeft(summary.id, isDeleted = false)
+        assertEquals(1, sent.size)
+        // Opened again from the history, left, opened and deleted: once, though the screen is disposed after.
+        navigator.summaryLeft(summary.id, isDeleted = false)
+        assertEquals(emptyList<Long>(), deleted)
+        navigator.summaryLeft(summary.id, isDeleted = true)
+        navigator.summaryLeft(summary.id, isDeleted = false)
+        assertEquals(listOf(sent.single().startMillis), deleted)
+        assertEquals(1, sent.size)
     }
 
     @Test

@@ -41,17 +41,25 @@ internal object WatchWorkouts {
     fun saveAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !isAllowed(context)) return
         val client = Wearable.getDataClient(context)
-        val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(WearHealthData.PATH_WORKOUTS).build()
-        trying("The watch's workouts are not read") {
+        handleAll(client, { save(context, client, it) }, { delete(context, client, it) })
+    }
+
+    /**
+     * The workouts, then the deletions, each on its own: one that fails or is refused keeps none of the others, and no
+     * deletion.
+     */
+    internal fun handleAll(client: DataClient, save: (DataItem) -> Unit, delete: (DataItem) -> Unit) {
+        forEach(client, WearHealthData.PATH_WORKOUTS, "A workout is not written", save)
+        forEach(client, WearHealthData.PATH_DELETED, "A workout is not deleted", delete)
+    }
+
+    private fun forEach(client: DataClient, path: String, failure: String, action: (DataItem) -> Unit) {
+        // With the slash: PATH_WORKOUTS alone is a prefix of PATH_DELETED too.
+        val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path("$path/").build()
+        trying(failure) {
             val items = Tasks.await(client.getDataItems(uri, DataClient.FILTER_PREFIX))
             try {
-                // One that is not written keeps none of the others. Deletions share the prefix: after the writes.
-                val (deletions, workouts) = items.partition {
-                    it.uri.path?.startsWith(WearHealthData.PATH_DELETED) ==
-                        true
-                }
-                for (item in workouts) trying("A workout is not written") { save(context, client, item) }
-                for (item in deletions) trying("A workout is not deleted") { delete(context, client, item) }
+                for (item in items) trying(failure) { action(item) }
             } finally {
                 items.release()
             }
@@ -110,6 +118,9 @@ internal object WatchWorkouts {
         } catch (e: ExecutionException) {
             Log.w(TAG, failure, e)
         } catch (e: IOException) {
+            Log.w(TAG, failure, e)
+        } catch (e: IllegalArgumentException) {
+            // Health Connect refuses a record's values.
             Log.w(TAG, failure, e)
         }
     }

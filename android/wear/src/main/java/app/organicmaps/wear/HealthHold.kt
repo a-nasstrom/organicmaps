@@ -32,6 +32,19 @@ internal class HealthHold(private val dir: File) {
         return workout
     }
 
+    /**
+     * A summary is left. Its workout goes to the phone if it was held and kept; deleted, also later from the history,
+     * the phone deletes what it may have written of it, with the setting off by now too.
+     */
+    fun left(id: Long, isDeleted: Boolean, send: (WearWorkout) -> Unit, delete: (Long) -> Unit) {
+        val held = take(id)
+        if (isDeleted) {
+            if (held == null) delete(id)
+        } else if (held != null) {
+            send(held)
+        }
+    }
+
     /** All those held, taken out: a process killed before the choice left them. */
     fun takeAll(): List<WearWorkout> = dir
         .listFiles { file -> file.name.endsWith(EXTENSION) }
