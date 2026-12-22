@@ -313,11 +313,38 @@ final class WorkoutSession: NSObject, ObservableObject {
     self.builder = nil
     self.routeBuilder = nil
     isMeasuring = false
-    if session.state != .ended {
+    guard let builder else {
+      if session.state != .ended {
+        session.end()
+      }
+      return
+    }
+    // A workout is finished only once its session has ended (run report W5: a recovered session was asked to finish
+    // while still ending, "Unable to finish a workout that is not currently ended").
+    let ending = Ending(builder: builder, routeBuilder: routeBuilder, end: end)
+    if session.state == .ended {
+      save(ending)
+    } else {
+      endings[ObjectIdentifier(session)] = ending
       session.end()
     }
-    builder?.endCollection(withEnd: end) { [logger] _, _ in
-      builder?.finishWorkout { workout, error in
+  }
+
+  /// What a finished workout saves once its session has ended.
+  private struct Ending {
+    let builder: HKLiveWorkoutBuilder
+    let routeBuilder: HKWorkoutRouteBuilder?
+    let end: Date
+  }
+
+  /// The sessions asked to end, with what is saved when they have.
+  private var endings: [ObjectIdentifier: Ending] = [:]
+
+  private func save(_ ending: Ending) {
+    let builder = ending.builder
+    let routeBuilder = ending.routeBuilder
+    builder.endCollection(withEnd: ending.end) { [logger] _, _ in
+      builder.finishWorkout { workout, error in
         if let error {
           logger.warning("Workout not saved: \(error.localizedDescription)")
         }
@@ -546,7 +573,14 @@ extension WorkoutSession: HKWorkoutSessionDelegate {
       }
       return
     }
-    Task { @MainActor in self.systemEnded(session, at: date, error: nil) }
+    Task { @MainActor in
+      // Ended as the app asked: what it finished is saved now.
+      if state == .ended, let ending = self.endings.removeValue(forKey: ObjectIdentifier(session)) {
+        self.save(ending)
+        return
+      }
+      self.systemEnded(session, at: date, error: nil)
+    }
   }
 
   nonisolated func workoutSession(_ session: HKWorkoutSession, didFailWithError error: Error) {
