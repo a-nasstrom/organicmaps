@@ -1230,6 +1230,44 @@ private struct TrailRow: View {
     return meters > 0 ? meters : nil
   }
 
+  private var facts: some View {
+    HStack(spacing: 4) {
+      size
+      if length != nil {
+        Text("·")
+          .foregroundStyle(.secondary)
+      }
+      distance
+    }
+  }
+
+  /// The trail's length after a dot of how hard it is to walk or ride (by its heights).
+  @ViewBuilder private var size: some View {
+    if let length {
+      HStack(spacing: 4) {
+        if let difficulty {
+          Circle()
+            .fill(difficulty)
+            .frame(width: 7, height: 7)
+        }
+        Text(WatchDistance(value: length, unit: .meters).formatted)
+          .lineLimit(1)
+          .fixedSize()
+      }
+    }
+  }
+
+  /// How far it is from the user.
+  private var distance: some View {
+    HStack(spacing: 4) {
+      Image(systemName: "location")
+      Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
+        .lineLimit(1)
+        .fixedSize()
+    }
+    .foregroundStyle(.secondary)
+  }
+
   var body: some View {
     HStack(spacing: 8) {
       RouteThumbnail(lines: lines, color: Color(argb: trail.argb))
@@ -1246,27 +1284,17 @@ private struct TrailRow: View {
           MarqueeText(text: trail.name)
         }
         .font(.footnote.weight(.semibold))
-        // In one line: the trail's length, a dot of how hard it is to walk or ride (by its heights), and how
-        // far it is from the user.
-        HStack(spacing: 4) {
-          if let difficulty {
-            Circle()
-              .fill(difficulty)
-              .frame(width: 7, height: 7)
+        // In one line, smaller where it must be; in two with a large text on a small watch. A number is never cut.
+        ViewThatFits(in: .horizontal) {
+          facts
+          facts
+            .font(.system(size: 11))
+          VStack(alignment: .leading, spacing: 0) {
+            size
+            distance
           }
-          if let length {
-            Text(WatchDistance(value: length, unit: .meters).formatted)
-            Text("·")
-              .foregroundStyle(.secondary)
-          }
-          Image(systemName: "location")
-            .foregroundStyle(.secondary)
-          Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
-            .foregroundStyle(.secondary)
         }
         .font(.caption2)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
       }
     }
     .task(id: ObjectIdentifier(trail)) {

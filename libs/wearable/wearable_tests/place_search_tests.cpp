@@ -7,6 +7,7 @@
 #include "indexer/classificator.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
+#include "indexer/feature_algo.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
@@ -20,11 +21,15 @@
 #include "base/file_name_utils.hpp"
 #include "base/stl_helpers.hpp"
 
+#include <algorithm>
 #include <condition_variable>
+#include <cstdlib>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace place_search_tests
@@ -102,13 +107,112 @@ UNIT_TEST(PlaceSearch_NoBusShelters)
   }, framework.GetCountryMapsBounds(), scales::GetUpperScale());
   TEST(stop, ());
 
-  // Right at a bus stop: its shelter is the nearest one, and is not listed.
+  // Right at a bus stop: its shelter is the nearest one, and is not listed; in the user's language, and in English
+  // where the categories do not have it.
+  auto const viewport = mercator::RectByCenterXYAndSizeInMeters(*stop, 1000);
+  for (auto const & [locale, name] : {std::pair{"en", "Shelter "}, {"ru", "Укрытие "}, {"af", "Shelter "}})
+  {
+    PlaceSearch search(dataSource, locale);
+    search.OnMapsChanged();
+    for (auto const & place : Find(search, name, true /* isCategory */, viewport))
+      dataSource.ReadFeature([&](FeatureType & f) { TEST(!feature::TypesHolder(f).Has(bus), (locale, f.GetID())); },
+                             place.m_featureId);
+  }
+}
+
+UNIT_TEST(PlaceSearch_MeantByCategory)
+{
+  WearableFramework framework({});
+  using Paths = std::vector<base::StringIL>;
+  auto const isMeant = [](std::string const & key, Paths const & paths)
+  {
+    feature::TypesHolder types;
+    for (auto const & path : paths)
+      types.Add(classif().GetTypeByPath(path));
+    return IsMeantByCategory(key, types);
+  };
+
+  // As the maps have them (Carinthia, Andorra). Water: a place to fill a bottle.
+  TEST(isMeant("category_water", {{"amenity", "drinking_water"}}), ());
+  TEST(isMeant("category_water", {{"natural", "spring"}}), ());
+  TEST(isMeant("category_water", {{"amenity", "fountain"}, {"drinking_water", "yes"}}), ());
+  TEST(isMeant("category_water", {{"man_made", "water_tap"}, {"amenity", "drinking_water"}}), ());
+  TEST(!isMeant("category_water", {{"amenity", "fountain"}}), ());
+  TEST(!isMeant("category_water", {{"man_made", "water_well"}}), ());
+  TEST(!isMeant("category_water", {{"natural", "spring", "drinking_water_no"}, {"drinking_water", "no"}}), ());
+  TEST(!isMeant("category_water", {{"leisure", "dog_park"}, {"drinking_water", "yes"}}), ());
+  TEST(!isMeant("category_water", {{"tourism", "caravan_site"}, {"amenity", "water_point"}}), ());
+
+  TEST(isMeant("category_toilet", {{"amenity", "toilets"}}), ());
+  TEST(!isMeant("category_toilet", {{"amenity", "restaurant"}, {"toilets", "yes"}}), ());
+
+  TEST(isMeant("category_shelter", {{"amenity", "shelter"}, {"amenity", "bench"}}), ());
+  TEST(isMeant("category_shelter", {{"amenity", "shelter", "lean_to"}}), ());
+  TEST(isMeant("category_shelter", {{"tourism", "alpine_hut"}, {"amenity", "restaurant"}}), ());
+  TEST(!isMeant("category_shelter", {{"amenity", "shelter", "public_transport"}}), ());
+  TEST(!isMeant("category_shelter", {{"amenity", "shelter"}, {"highway", "bus_stop"}}), ());
+  TEST(!isMeant("category_shelter", {{"amenity", "shelter"}, {"railway", "platform"}}), ());
+  TEST(!isMeant("category_shelter", {{"amenity", "shelter"}, {"amenity", "hunting_stand"}}), ());
+
+  TEST(isMeant("category_food", {{"shop", "supermarket"}}), ());
+  TEST(!isMeant("category_food", {{"shop", "wine"}}), ());
+  // No rule: all that the search finds.
+  TEST(isMeant("category_bicycle", {{"shop", "bicycle"}}), ());
+}
+
+// On the real map (Carinthia or Andorra, OMIM_ROUTE_MAP): the first is the nearest of all on the map, none is of
+// another kind, each farther than the one before.
+UNIT_TEST(PlaceSearch_NearestOnRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  auto const at = std::string_view(path).contains("Andorra") ? mercator::FromLatLon(42.5063, 1.5218)
+                                                             : mercator::FromLatLon(46.6135, 14.2955);
+  auto & dataSource = framework.GetDataSource();
   PlaceSearch search(dataSource, "en");
   search.OnMapsChanged();
-  auto const viewport = mercator::RectByCenterXYAndSizeInMeters(*stop, 1000);
-  for (auto const & place : Find(search, "Shelter ", true /* isCategory */, viewport))
-    dataSource.ReadFeature([&](FeatureType & f) { TEST(!feature::TypesHolder(f).Has(bus), (f.GetID())); },
-                           place.m_featureId);
+  auto const viewport = mercator::RectByCenterXYAndSizeInMeters(at, 1000);
+
+  for (auto const & [key, name] : std::vector<std::pair<std::string, std::string>>{{"category_water", "Water"},
+                                                                                   {"category_toilet", "Toilet"},
+                                                                                   {"category_shelter", "Shelter"},
+                                                                                   {"category_eat", "Where to eat"},
+                                                                                   {"category_food", "Groceries"},
+                                                                                   {"category_bicycle", "Bicycle"}})
+  {
+    auto const categoryTypes = search::GetCategoryTypes(name, "en", GetDefaultCategories());
+    double nearest = std::numeric_limits<double>::max();
+    dataSource.ForEachInRect([&](FeatureType & f)
+    {
+      feature::TypesHolder const types(f);
+      if (IsMeantByCategory(key, types) && std::any_of(categoryTypes.begin(), categoryTypes.end(),
+                                                       [&](uint32_t type) { return types.HasWithSubclass(type); }))
+        nearest = std::min(nearest, mercator::DistanceOnEarth(at, feature::GetCenter(f)));
+    }, mercator::RectByCenterXYAndSizeInMeters(at, 3000), scales::GetUpperScale());
+
+    auto const found = Find(search, name + " ", true /* isCategory */, viewport);
+    TEST(!found.empty(), (key));
+    TEST_ALMOST_EQUAL_ABS(mercator::DistanceOnEarth(at, found.front().m_point), nearest, 1.0, (key));
+    double last = 0;
+    size_t parkings = 0;
+    for (auto const & place : found)
+    {
+      auto const distance = mercator::DistanceOnEarth(at, place.m_point);
+      TEST_GREATER_OR_EQUAL(distance, last, (key, place.m_name));
+      last = distance;
+      dataSource.ReadFeature([&](FeatureType & f)
+      {
+        feature::TypesHolder const types(f);
+        TEST(IsMeantByCategory(key, types), (key, types));
+        parkings += types.HasWithSubclass(classif().GetTypeByPath({"amenity", "bicycle_parking"}));
+      }, place.m_featureId);
+    }
+    if (key == "category_bicycle")
+      TEST_LESS(parkings, found.size(), ("Racks do not crowd the shops out"));
+  }
 }
 
 UNIT_TEST(PlaceSearch_ByNameAndCategory)

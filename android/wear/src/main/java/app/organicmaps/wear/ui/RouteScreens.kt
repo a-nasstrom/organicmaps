@@ -81,7 +81,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
-        if (navigator.canStart) startOrWait(navigator)
+        startOrWait(navigator)
         // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
         points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)
@@ -129,8 +129,16 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
     }
 }
 
-private fun ListRows.startOrWait(navigator: Navigator) =
-    if (navigator.isWaitingForPosition) positionWait(navigator) else startButton(navigator)
+// While the route is built anew (from the trail's start) the button stays, not usable: gone, it brought Cancel under
+// the finger.
+private fun ListRows.startOrWait(navigator: Navigator) {
+    val isBuilding = navigator.phase == Navigator.Phase.BUILDING && navigator.type.isNavigable
+    if (navigator.canStart && navigator.isWaitingForPosition) {
+        positionWait(navigator)
+    } else if (navigator.canStart || isBuilding) {
+        startButton(navigator)
+    }
+}
 
 // The main action, green as on the phone.
 private fun ListRows.startButton(navigator: Navigator) {
@@ -138,6 +146,7 @@ private fun ListRows.startButton(navigator: Navigator) {
         val main = rememberMainAction(R.string.p2p_start, navigator::start)
         FilledTonalButton(
             onClick = navigator::start,
+            enabled = navigator.canStart,
             modifier = modifier.then(main.modifier),
             transformation = transformation,
             icon = { main.Hint { Icon(painterResource(navigator.type.icon), contentDescription = null) } },
