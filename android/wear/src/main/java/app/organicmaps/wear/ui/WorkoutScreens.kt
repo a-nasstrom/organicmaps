@@ -114,23 +114,19 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
     // Read for the seconds to pass.
     rememberSecond()
     val heartRate = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
+    // A recovered route waits for a position too, though the workout has not lost one (run 2 N5).
+    val waitsForGps = workout.isPositionLost || workout.isPauseProvisional || state.navigator.isWaitingToResume
     BottomLens(onOpen, modifier, below = heartRate, isMain = true) {
-        StopSign(workout)
+        if (waitsForGps) NoPositionSign() else StopSign(workout)
         Text(
             when {
-                workout.isPositionLost || workout.isPauseProvisional -> stringResource(R.string.watch_waiting_for_gps)
+                waitsForGps -> stringResource(R.string.watch_waiting_for_gps)
                 workout.isPaused -> stringResource(pauseTitle(workout))
                 else -> WorkoutTexts.elapsed(workout.seconds)
             },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (workout.isPositionLost ||
-                workout.isPauseProvisional
-            ) {
-                NO_POSITION_COLOR
-            } else {
-                Metric.Tone.TIME.color
-            },
+            color = if (waitsForGps) NO_POSITION_COLOR else Metric.Tone.TIME.color,
             maxLines = 1,
             // The wait for the GPS runs along, the distance kept in sight.
             modifier = Modifier.weight(1f, fill = false).marquee(),

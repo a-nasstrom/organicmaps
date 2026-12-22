@@ -92,8 +92,8 @@ public:
                                  std::string const & language);
   // At the user's pace between two distances of the route.
   double GetSeconds(double fromMeters, double toMeters) const;
-  // The same with the user's rests: the time to get there, as to a place ahead.
-  double GetSecondsWithRests(double fromMeters, double toMeters) const;
+  // From the user to a place this far along the route (wearable::Guidance::GetWayTo); none without a route.
+  std::optional<wearable::Guidance::Way> GetWayTo(double routeMeters) const;
   // The workout's outing so far, before each position (wearable::RestRatio::GetOuting): the rests the arrival counts,
   // learned for the way of travel.
   void SetOuting(wearable::RestRatio::Outing const & outing);

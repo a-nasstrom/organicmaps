@@ -122,11 +122,15 @@ public:
   // The arrival of the route before it is followed: its time at the user's pace and the approach's by the router's,
   // with the rests (the route's overview, the sunset at the start).
   double GetPlannedArrivalSeconds() const;
-  // GetSeconds with the rests: the time to get there, as to a place ahead.
-  double GetSecondsWithRests(double fromMeters, double toMeters) const
+  // From the user to a place this far along the route: what is left (State::m_leftMeters, m_leftSeconds), the approach
+  // or the way back to the route included, with the route up to the place, and the user's rests (Ahead, run 2 N6). From
+  // the approach's beginning before the first position; 0 for a place passed.
+  struct Way
   {
-    return GetSeconds(fromMeters, toMeters) * (1 + m_restRatio);
-  }
+    double m_meters = 0;
+    double m_seconds = 0;
+  };
+  Way GetWayTo(double routeMeters) const;
 
 private:
   routing::VehicleType m_type;
@@ -152,6 +156,8 @@ private:
   // Moving seconds to the finish at the last position, the route after the approach included; 0 once finished, none
   // before the first position.
   std::optional<double> m_toFinishSeconds;
+  // What is left at the last position: to the route's start while on the approach, else to its end.
+  std::optional<Way> m_left;
 
   std::optional<double> m_firstTime;
   bool m_quietNoticeGiven = false;

@@ -195,6 +195,13 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// The way from the user to a place ahead.
+typedef struct
+{
+  double meters;
+  double seconds;
+} MWMWatchWay NS_SWIFT_NAME(WatchWay);
+
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
 /// one serial queue, not the main one, as building takes up to seconds. It reads the maps of `map`,
 /// which may draw on its own queue at the same time. Sendable to be passed to that queue.
@@ -332,9 +339,9 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) double routeTimeSeconds;
 /// The user's seconds between two distances along the kept route; may be called from any thread.
 - (double)personalSecondsFrom:(double)fromMeters to:(double)toMeters NS_SWIFT_NAME(personalSeconds(from:to:));
-/// The same with the user's rests: the time to get there, as to a place ahead; may be called from any thread.
-- (double)personalSecondsWithRestsFrom:(double)fromMeters
-                                    to:(double)toMeters NS_SWIFT_NAME(personalSecondsWithRests(from:to:));
+/// From the user to a place this far along the kept route (wearable::Guidance::GetWayTo): the user's pace and rests,
+/// the approach included while on it; 0 without a route. May be called from any thread.
+- (MWMWatchWay)wayTo:(double)routeMeters NS_SWIFT_NAME(way(to:));
 /// The workout's outing so far, before each position on the router's queue (nil without a workout): the rests the
 /// arrival counts, learned for the way of travel.
 - (void)setOuting:(nullable MWMWatchOuting *)outing NS_SWIFT_NAME(setOuting(_:));

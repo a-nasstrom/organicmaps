@@ -117,8 +117,8 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuti
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass, jlong,
                                                                                            jlong, jdouble, jdouble);
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(JNIEnv *, jclass, jlong,
-                                                                                             jdouble, jdouble);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(JNIEnv *, jclass, jlong,
+                                                                                       jdouble);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong, jdouble,
                                                                                     jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv *, jclass, jlong,
@@ -816,8 +816,12 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   wearable::RestRatio rides;
   rides.SetOuting(core);
   TEST_ALMOST_EQUAL_ABS(planned(), routeSeconds * (1 + rides.Get()), 1e-6, ());
+  auto const & way =
+      FakeJni::Doubles(Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(env, nullptr, handle, 500));
+  TEST_EQUAL(way.size(), 2, ());
+  TEST_EQUAL(way[0], 500, ());
   TEST_ALMOST_EQUAL_ABS(
-      Java_app_organicmaps_wear_core_RouterNative_nativeSecondsWithRests(env, nullptr, handle, 0, 500),
+      way[1],
       Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(env, nullptr, handle, 0, 500) * (1 + rides.Get()), 1e-9,
       ());
   TEST_EQUAL(FakeJni::Text(Java_app_organicmaps_wear_core_RouterNative_nativePace(env, nullptr, handle, true)),

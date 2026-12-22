@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace guidance_simulation_tests
@@ -1772,5 +1773,112 @@ UNIT_TEST(GuidanceSimulation_ArrivesAfterTheWholeRound)
   double const left = LeftAtTheArrival(switchback, Offset(0, 0), false);
   TEST_GREATER(left, 100, ());
   TEST_LESS(left, 160, ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Watchos run 2, N1: a track that turns back on itself, walked or ridden with no position just at the turn, is
+// followed on its way back: at a walk and by bicycle, with the precise GPS, the saving one, and positions that tell no
+// speed. Before, "turn around" was told and the distance left grew all the way back.
+UNIT_TEST(GuidanceSimulation_TurnsBackWithTheTrack)
+{
+  double const far = 2000;
+  auto const check = [&](std::vector<m2::PointD> const & track, bool hasApproach, double speed, bool hasSpeed,
+                         double step, double noise)
+  {
+    std::vector<double> const where = {
+        static_cast<double>(track.size()), track.front().y, speed, hasSpeed ? 1.0 : 0.0, step, noise};
+    m2::PointD const user = track.front() + Offset(-300, 0) - Offset(0, 0);
+    Guidance guidance(MakeTrack(track), VehicleType::Pedestrian,
+                      hasApproach ? MakeTrack({user, track.front()}) : nullptr);
+    double const total = guidance.GetRoute().GetTotalDistanceMeters();
+    std::vector<m2::PointD> way = track;
+    if (hasApproach)
+      way.insert(way.begin(), user);
+    double const before = hasApproach ? mercator::DistanceOnEarth(user, track.front()) : 0;
+    GpsSimulation simulation;
+    simulation.m_stepMeters = step;
+    simulation.m_noiseMeters = noise;
+    double finished = 0;
+    auto const fixes = Simulate(way, speed, simulation);
+    for (size_t i = 0; i < fixes.size() && finished == 0; ++i)
+    {
+      auto fix = fixes[i];
+      if (!hasSpeed)
+        fix.m_speed = fix.m_bearing = -1;
+      double const along = i * step - before;
+      auto const state = guidance.Update(fix);
+      TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::TurnAround, (where, along));
+      TEST(!state.m_offRoute, (where, along));
+      if (along < 50 || state.m_onApproach)
+        continue;
+      // At a turn two courses tell the way back, each after 10 m where the positions tell none.
+      TEST_LESS(std::abs(total - state.m_leftMeters - along), 4 * std::max(step, 15.0) + 20, (where, along));
+      if (state.m_finished)
+        finished = along;
+    }
+    TEST_GREATER(finished, total - 60, (where));
+  };
+  // From its start; entered 1400 m and 200 m before the far end, as in the run; the way back 10 m beside the way out.
+  std::vector<std::vector<m2::PointD>> const tracks = {
+      {Offset(0, 0), Offset(0, far), Offset(0, 0)},
+      {Offset(0, far - 1400), Offset(0, far), Offset(0, 0), Offset(0, far - 1400)},
+      {Offset(0, far - 200), Offset(0, far), Offset(0, 0), Offset(0, far - 200)},
+      {Offset(0, 0), Offset(0, far), Offset(10, far), Offset(10, 0)}};
+  for (auto const & track : tracks)
+    for (auto const [speed, step] : {std::pair{1.4, 5.0}, {2.0, 6.0}, {1.4, 20.0}, {5.0, 20.0}, {22.0, 22.0}})
+      for (bool const hasSpeed : {true, false})
+        for (double const noise : {0.0, 5.0})
+          check(track, noise == 0 /* hasApproach */, speed, hasSpeed, step, noise);
+}
+
+// A user who goes back before the turn is told so where the track's other leg is beside the path, not under it: a
+// hairpin with 25 m between its legs, left 30 m before its bend.
+UNIT_TEST(GuidanceSimulation_BackBeforeAHairpinIsWrongWay)
+{
+  Guidance guidance(MakeTrack({Offset(0, 0), Offset(0, 500), Offset(25, 500), Offset(25, 0)}), VehicleType::Pedestrian);
+  size_t told = 0;
+  RouteFollower::State state;
+  for (auto const & fix : Simulate(std::vector<m2::PointD>{Offset(0, 0), Offset(0, 470), Offset(0, 300)}, 1.4, {}))
+  {
+    state = guidance.Update(fix);
+    told += state.m_notice == RouteFollower::Notice::TurnAround;
+  }
+  TEST_EQUAL(told, 1, ());
+  TEST(state.m_wrongWay, ());
+}
+}  // namespace guidance_simulation_tests
+namespace guidance_simulation_tests
+{
+// Watchos run 2, N6: the way to a place ahead on a track (no heights here), the approach included while on it, as the
+// "left" and the arrival beside it.
+UNIT_TEST(GuidanceSimulation_WayToAPlaceAhead)
+{
+  auto const route = MakeTrack({Offset(0, 0), Offset(0, 1000)});
+  auto const approach = MakeTrack({Offset(-300, 0), Offset(0, 0)});
+  double const total = route->GetTotalDistanceMeters(), before = approach->GetTotalDistanceMeters();
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  guidance.SetRestRatio(0.2);
+  double const place = 600;
+  // Not moved yet: the whole approach and the route to it.
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, before + place, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_seconds, guidance.GetPlannedArrivalSeconds(), 1e-6, ());
+
+  auto state = guidance.Update(FixAt(Offset(-200, 0), 60));
+  TEST(state.m_onApproach, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, state.m_leftMeters + place, 1e-6, ());
+  // The finish is where the arrival tells.
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_seconds, state.m_arrivalSeconds, 1e-6, ());
+
+  double t = 200;
+  for (double north = 0; north <= 400; north += 10, t += 7)
+    state = guidance.Update(FixAt(Offset(0, north), t));
+  TEST(!state.m_onApproach, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, place - (total - state.m_leftMeters), 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(place).m_meters, 200.0, 10.0, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_meters, state.m_leftMeters, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetWayTo(total).m_seconds, state.m_arrivalSeconds, 1e-6, ());
+  TEST_EQUAL(guidance.GetWayTo(100).m_meters, 0, ("passed"));
+  TEST_EQUAL(guidance.GetWayTo(100).m_seconds, 0, ("passed"));
 }
 }  // namespace guidance_simulation_tests

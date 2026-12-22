@@ -169,7 +169,7 @@ struct WorkoutPanel: View {
     HStack(spacing: 6) {
       // No position for a while, or its first seconds (a pause not settled): not the user's stop. Whole on 40 mm,
       // before the distance.
-      if navigator.isPositionLost || navigator.isPauseProvisional {
+      if navigator.isPositionLost || navigator.isPauseProvisional || navigator.isWaitingToResume {
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
           .foregroundStyle(.orange)

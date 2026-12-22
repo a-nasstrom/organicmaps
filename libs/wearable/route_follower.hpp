@@ -135,6 +135,9 @@ private:
   // The point to rejoin the route: on it, ahead of the way done (a little behind allowed), the nearest one
   // counting the route it would skip, not the way back of a loop.
   m2::PointD GetRejoinPoint(m2::PointD const & point, double & routeMeters) const;
+  // Going against a track by this course where it turned back on itself just ahead: the point of its way back here.
+  std::optional<routing::FollowedPolyline::Iter> GetWayBack(m2::PointD const & position, double course,
+                                                            double accuracyMeters) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -174,6 +177,9 @@ private:
   std::optional<m2::PointD> m_wrongWayStart;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
+  // Meters along the route of the last position not going against it, and from the one before to it.
+  double m_forwardMeters = 0;
+  double m_forwardStepMeters = 0;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();

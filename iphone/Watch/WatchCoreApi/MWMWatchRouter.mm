@@ -713,10 +713,13 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   return _guidance ? _guidance->GetSeconds(fromMeters, toMeters) : 0;
 }
 
-- (double)personalSecondsWithRestsFrom:(double)fromMeters to:(double)toMeters
+- (MWMWatchWay)wayTo:(double)routeMeters
 {
   std::lock_guard lock(_paceMutex);
-  return _guidance ? _guidance->GetSecondsWithRests(fromMeters, toMeters) : 0;
+  if (!_guidance)
+    return {};
+  auto const way = _guidance->GetWayTo(routeMeters);
+  return {.meters = way.m_meters, .seconds = way.m_seconds};
 }
 
 - (NSArray<NSString *> *)missingMapsFrom:(CLLocationCoordinate2D)start
