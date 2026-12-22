@@ -288,14 +288,6 @@ internal class MapModel(
         handler.postDelayed(settle, ZOOM_SETTLE_MS)
     }
 
-    /** The +/- buttons: one level in or out, smoothly, as the phone's buttons zoom. */
-    fun zoomIn() = zoomStep(1.0)
-
-    fun zoomOut() = zoomStep(-1.0)
-
-    private fun zoomStep(step: Double) =
-        zoomTo((zoomTarget.roundToInt() + step).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
-
     /** The zoom the map goes to: the animation's end while one runs. */
     val zoomTarget: Double get() = zoomAnimation?.to ?: zoom
 
@@ -740,8 +732,7 @@ internal class MapModel(
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
-            val autoZooms = settings.autoZoom && WearMapNative.nativeMayAutoZoom((now - zoomedAt) / MS_PER_S)
-            if (isNavigating && autoZooms && speed >= 0) autoZoom(speed, zoom)?.let { zoom = it }
+            if (isNavigating && settings.autoZoom) autoZoom(speed, zoom, now - zoomedAt)?.let { zoom = it }
         }
         moveShown()
     }
@@ -947,7 +938,8 @@ private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
 
 // Navigating, the zoom by the speed: null while the current one is within a step of it, as the tiles are not redrawn
 // at every speed change.
-private fun autoZoom(speed: Double, zoom: Double): Double? {
+private fun autoZoom(speed: Double, zoom: Double, sinceZoomMs: Long): Double? {
+    if (speed < 0 || !WearMapNative.nativeMayAutoZoom(sinceZoomMs / MS_PER_S)) return null
     val target = AUTO_ZOOM_MAX - log2(max(speed, AUTO_ZOOM_BASE_SPEED) / AUTO_ZOOM_BASE_SPEED)
     val clamped = target.coerceIn(AUTO_ZOOM_MIN, AUTO_ZOOM_MAX)
     return if (abs(clamped - zoom) >= AUTO_ZOOM_STEP) (clamped / AUTO_ZOOM_STEP).roundToInt() * AUTO_ZOOM_STEP else null
