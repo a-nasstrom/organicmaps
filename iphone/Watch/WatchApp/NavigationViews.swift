@@ -1712,39 +1712,47 @@ extension WatchMetric {
   }
 }
 
-/// The controls of the navigation, as the Workout app's, in the order of Wear OS's: Stop, the pause by hand or the
-/// way on from it, a lap by hand, the way back to the start. Each in its own place of a grid: the way back, which
-/// comes later, is last, so that nothing moves under the finger when it comes (U5). Under them, why the workout stands:
-/// the user's pause or the automatic one. The voice is in the settings only, as on Wear OS (the user's choice).
+/// The controls of the navigation, as the Workout app's, in the core's order, the same as on Wear OS
+/// (wearable::screen::GetControls): Pause or Continue first and largest, used at every stop; then a lap by hand, Stop,
+/// the way back to the start. Pause is there from the start, waiting on the approach to a route's start (no workout
+/// counts yet), and the way back, which comes later, is last: nothing moves under the finger when they come (U5).
+/// Under them, why the workout stands: the user's pause or the automatic one. The voice is in the settings only, as on
+/// Wear OS (the user's choice).
 struct NavigationControls: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
 
+  private var controls: [WatchControl] {
+    WatchLists.controls(countsLaps: navigator.startTime != nil && navigator.countsLaps,
+                        canGoBackToStart: navigator.canGoBackToStart)
+      .compactMap { WatchControl(rawValue: $0.intValue) }
+  }
+
   var body: some View {
     VStack(spacing: 8) {
+      if let activity = navigator.activity, controls.first == .pause {
+        pauseButton(isWaiting: activity.waitsForRoute)
+      }
       LazyVGrid(columns: [GridItem(.flexible(), alignment: .top), GridItem(.flexible(), alignment: .top)],
                 spacing: 10) {
-        StopNavigationButton { ask in
-          control(L("navigation_stop_button"), "xmark", .red, action: ask)
-        }
-        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on Wear OS.
-        if let activity = navigator.activity, !activity.waitsForRoute {
-          if navigator.pause == .byUser {
-            control(L("continue_button"), "play.fill", .green) { navigator.setPausedByUser(false) }
-          } else {
-            control(L("watch_pause"), "pause.fill", .yellow) { navigator.setPausedByUser(true) }
-          }
-        }
-        if navigator.startTime != nil, navigator.countsLaps {
-          control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
-            navigator.markLap()
-          }
-        }
-        // As the Compass app's Backtrack.
-        if navigator.canGoBackToStart {
-          control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
-            isAskingWayBack = true
+        ForEach(controls.filter { $0 != .pause }, id: \.self) { control in
+          switch control {
+          case .lap:
+            self.control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+              navigator.markLap()
+            }
+          case .stop:
+            StopNavigationButton { ask in
+              self.control(L("navigation_stop_button"), "xmark", .red, action: ask)
+            }
+          // As the Compass app's Backtrack.
+          case .backToStart:
+            self.control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
+              isAskingWayBack = true
+            }
+          default:
+            EmptyView()
           }
         }
       }
@@ -1762,6 +1770,28 @@ struct NavigationControls: View {
       Button(L("watch_back_by_route")) { goBack(sameWay: false) }
       Button(L("cancel"), role: .cancel) {}
     }
+  }
+
+  /// The pause by hand, or the way on from it; the full width, as large as a gloved finger wants it.
+  private func pauseButton(isWaiting: Bool) -> some View {
+    let isPaused = navigator.pause == .byUser
+    let color: Color = isPaused ? .green : .yellow
+    let title = L(isPaused ? "continue_button" : "watch_pause")
+    return Button {
+      navigator.setPausedByUser(!isPaused)
+    } label: {
+      Label(title, systemImage: isPaused ? "play.fill" : "pause.fill")
+        .font(.headline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(.black)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .background(color, in: Capsule())
+    }
+    .buttonStyle(.plain)
+    .disabled(isWaiting)
+    .opacity(isWaiting ? 0.4 : 1)
+    .accessibilityLabel(title)
   }
 
   private func goBack(sameWay: Bool) {

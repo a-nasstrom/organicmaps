@@ -3,7 +3,9 @@ package app.organicmaps.wear.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -33,8 +36,8 @@ import app.organicmaps.wear.route.Workout
 
 /**
  * The navigation or the workout behind the map, as NavigationStatsScreen in the watchOS app, in one list rather than
- * its pages: the four main fields, the stop and the way back right under them, what matters most ahead, the other
- * fields, the heights with the position on them. Closed when the workout ends.
+ * its pages: Pause, the four main fields, the other controls under them, what matters most ahead, the other fields,
+ * the heights with the position on them. Closed when the workout ends.
  */
 @Composable
 internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Metric) -> Unit, onMap: () -> Unit) {
@@ -46,22 +49,25 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
     LaunchedEffect(isRunning) { if (!isRunning) onMap() }
     val fields = state.pages.fields(state.workoutKind, isNavigating)
     ListScreen(navigator.destination?.name?.ifEmpty { null } ?: stringResource(R.string.watch_workout)) {
+        // The controls in the core's order, as on watchOS (wearable::screen::GetControls): Pause first and largest,
+        // used at every stop, on the first screen of the smallest watch; above the fields, so that a press on a field
+        // never lands on it, nor on Stop, which comes after the fields and a gap.
+        val controls = ScreenLists.controls(navigator.workout.events.countsLaps, navigator.canGoBackToStart)
+        if (isRunning) pauseRow(navigator)
         plain { MetricTiles(state, fields.take(MAIN_FIELDS), onField) }
-        // Stop, the pause by hand, a lap, the way back to the start: the way back, which comes later, last.
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() },
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.navigation_stop_button)) },
-                colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED),
-            )
+        plain { Spacer(Modifier.height(CONTROLS_GAP)) }
+        controls.forEach { control ->
+            when (control) {
+                ScreenLists.Control.PAUSE -> Unit
+
+                ScreenLists.Control.LAP -> lapRow(navigator)
+
+                ScreenLists.Control.STOP ->
+                    stopRow { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() }
+
+                ScreenLists.Control.BACK_TO_START -> backToStartRow { isAskingBack = true }
+            }
         }
-        // Once the workout counts: on the approach to the route's start there is none to pause yet, as on watchOS.
-        if (isRunning && !navigator.workout.waitsForRoute) pauseRow(navigator)
-        if (navigator.workout.events.countsLaps) lapRow(navigator)
-        if (navigator.canGoBackToStart) backToStartRow { isAskingBack = true }
         // Why the workout stands, under its controls as on watchOS: above them it would move them under the finger.
         navigator.workout.pause?.let { pause -> plain { PauseStatus(pause) } }
         aheadPart(state, onAhead, onMap)
@@ -122,13 +128,16 @@ private fun PauseStatus(pause: Workout.WorkoutPause) {
     }
 }
 
-// The user's pause until the user goes on; Pause also over the automatic one, which then waits for the user.
+// The user's pause until the user goes on; Pause also over the automatic one, which then waits for the user. On the
+// approach to a route's start it waits too: no workout counts yet, as on watchOS.
 private fun ListRows.pauseRow(navigator: Navigator) {
     val isPausedByUser = navigator.workout.pause == Workout.WorkoutPause.BY_USER
+    val color = if (isPausedByUser) AHEAD_GREEN else PAUSE_YELLOW
     row { modifier, transformation ->
-        FilledTonalButton(
+        Button(
             onClick = { navigator.setPausedByUser(!isPausedByUser) },
-            modifier = modifier,
+            modifier = modifier.height(PAUSE_HEIGHT),
+            enabled = !navigator.workout.waitsForRoute,
             transformation = transformation,
             icon = {
                 Icon(
@@ -138,7 +147,24 @@ private fun ListRows.pauseRow(navigator: Navigator) {
             },
             label = { Marquee(stringResource(if (isPausedByUser) R.string.continue_button else R.string.watch_pause)) },
             colors =
-                ButtonDefaults.filledTonalButtonColors(iconColor = if (isPausedByUser) AHEAD_GREEN else PAUSE_YELLOW),
+                ButtonDefaults.buttonColors(
+                    containerColor = color,
+                    contentColor = Color.Black,
+                    iconColor = Color.Black,
+                ),
+        )
+    }
+}
+
+private fun ListRows.stopRow(onClick: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.navigation_stop_button)) },
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED),
         )
     }
 }
@@ -237,6 +263,10 @@ private fun ListRows.aheadPart(state: AppState, onAhead: () -> Unit, onMap: () -
 }
 
 private const val HINT_WIDTH_SHARE = 0.85f
+private val PAUSE_HEIGHT = 60.dp
+
+// Between the fields and the first control under them.
+private val CONTROLS_GAP = 12.dp
 
 // At a glance on the first screen, as the first page of the watchOS app.
 private const val MAIN_FIELDS = 4
