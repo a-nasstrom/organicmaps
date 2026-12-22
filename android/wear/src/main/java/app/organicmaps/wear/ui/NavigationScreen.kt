@@ -2,10 +2,14 @@ package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +69,7 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         pages(state, fields).forEach { pageRows(it, state, fields, links) }
         sensorsRow(state)
     }
+    LapNotice(navigator)
     StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
         isAsking = false
         navigator.stop()
@@ -74,6 +79,17 @@ internal fun NavigationScreen(state: AppState, onAhead: () -> Unit, onField: (Me
         isAskingBack = false
         onMap()
         navigator.backToStart(isSameWay, startName)
+    }
+}
+
+// A lap by hand is taken here, away from the map's banner: told here too, under the clock wherever the list is, not in
+// a row of it out of sight.
+@Composable
+private fun LapNotice(navigator: Navigator) {
+    val (number, lap) = navigator.workout.events.lapNotice ?: return
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val place = Modifier.padding(top = maxHeight * LAP_TOP_SHARE).width(maxWidth * LAP_WIDTH_SHARE)
+        LapPanel(number, lap, place)
     }
 }
 
@@ -252,8 +268,6 @@ private fun ListRows.controlRows(navigator: Navigator, onStop: () -> Unit, onBac
             ScreenLists.Control.BACK_TO_START -> backToStartRow(onBack)
         }
     }
-    // A lap by hand is taken here, away from the map's banner: told here too, as on watchOS.
-    navigator.workout.events.lapNotice?.let { (number, lap) -> plain { LapPanel(number, lap, Modifier) } }
     navigator.workout.pause?.let { pause -> plain { PauseStatus(pause, navigator.workout.isPauseProvisional) } }
 }
 
@@ -329,6 +343,8 @@ private fun ListRows.aheadPart(state: AppState, onAhead: () -> Unit, onMap: () -
     highlights.forEach { aheadRow(state, it, onMap) }
 }
 
+private const val LAP_TOP_SHARE = 0.125f
+private const val LAP_WIDTH_SHARE = 0.7f
 private const val HINT_WIDTH_SHARE = 0.85f
 private val PAUSE_HEIGHT = 60.dp
 
