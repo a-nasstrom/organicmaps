@@ -37,6 +37,10 @@
     <string name="category_children">Feriados em família</string>
     <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
     <string name="category_toilet">Banheiro</string>
+    <!-- Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! -->
+    <string name="category_shelter">Abrigo</string>
+    <!-- Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! -->
+    <string name="category_bicycle">Bicicleta</string>
     <!-- Search category for RV facilities; any changes should be duplicated in categories.txt @category_rv! -->
     <string name="category_rv">Instalações para trailers</string>
 

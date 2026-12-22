@@ -99,6 +99,12 @@
 /* Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! */
 "category_toilet" = "Komuna";
 
+/* Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! */
+"category_shelter" = "Babeslekua";
+
+/* Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! */
+"category_bicycle" = "Bizikleta";
+
 /* Search category for post offices; any changes should be duplicated in categories.txt @category_post! */
 "category_post" = "Posta bulegoa";
 

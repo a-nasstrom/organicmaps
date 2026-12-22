@@ -66,6 +66,10 @@
     <string name="category_hospital">Бальніца</string>
     <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
     <string name="category_toilet">Прыбіральня</string>
+    <!-- Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! -->
+    <string name="category_shelter">Прытулак</string>
+    <!-- Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! -->
+    <string name="category_bicycle">Ровар</string>
     <!-- Search category for post offices; any changes should be duplicated in categories.txt @category_post! -->
     <string name="category_post">Пошта</string>
     <!-- Search category for police; any changes should be duplicated in categories.txt @category_police! -->
