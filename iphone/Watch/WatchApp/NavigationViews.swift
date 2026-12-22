@@ -80,6 +80,7 @@ struct StatusPanel: View {
   let text: String
   let systemImage: String?
   let color: Color
+  var imageColor: Color = .white
   /// Turns the image, degrees clockwise: an arrow pointing a way.
   var imageRotation: Double = 0
   /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
@@ -90,6 +91,7 @@ struct StatusPanel: View {
       if let systemImage {
         Image(systemName: systemImage)
           .rotationEffect(.degrees(imageRotation))
+          .foregroundStyle(imageColor)
       } else {
         ProgressView()
           .frame(width: 16, height: 16)
@@ -1941,7 +1943,8 @@ struct NavigationControls: View {
   }
 }
 
-/// A lap ended: its number and moving time, for a few seconds.
+/// A lap ended: its number and moving time, for a few seconds. Dark, not of the laps' yellow: it also lies over the
+/// controls, Pause yellow among them.
 struct LapPanel: View {
   let lap: WatchLap
 
@@ -1949,7 +1952,7 @@ struct LapPanel: View {
     let time = Duration.seconds(lap.seconds)
       .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(time)", systemImage: "flag.2.crossed.fill",
-                color: .yellow.opacity(0.9))
+                color: Color(argb: 0xFF20_2124), imageColor: .yellow)
   }
 }
 
