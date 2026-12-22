@@ -452,4 +452,8 @@ internal object WearMapNative {
     /** The zoom a double tap on the map goes to from this one: two zooms (wearable::screen::GetDoubleTapZoom). */
     @JvmStatic
     external fun nativeDoubleTapZoom(zoom: Double): Double
+
+    /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
+    @JvmStatic
+    external fun nativeListSizes(): IntArray
 }

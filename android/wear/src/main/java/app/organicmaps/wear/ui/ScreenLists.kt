@@ -49,6 +49,13 @@ internal object ScreenLists {
 
     enum class Page { FIELDS, AHEAD, CONTROLS, MORE_FIELDS, ELEVATION, HEART_RATE }
 
+    // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
+    init {
+        val sizes = WearMapNative.nativeListSizes().toList()
+        val own = listOf(MenuEntry.entries.size, SettingsRow.entries.size, Control.entries.size, Page.entries.size)
+        check(sizes == own) { "The lists' enums differ from the core's: $own, not $sizes" }
+    }
+
     fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
         WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
 

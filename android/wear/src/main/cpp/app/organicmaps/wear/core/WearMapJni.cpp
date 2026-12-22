@@ -788,4 +788,13 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDou
 {
   return wearable::screen::GetDoubleTapZoom(zoom);
 }
+
+// The enums' sizes, by their last entries: Kotlin's enums follow them by number.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeListSizes(JNIEnv * env, jclass)
+{
+  using namespace wearable::screen;
+  std::vector<int> const sizes = {static_cast<int>(MenuEntry::Settings) + 1, static_cast<int>(SettingsRow::Version) + 1,
+                                  static_cast<int>(Control::BackToStart) + 1, static_cast<int>(Page::HeartRate) + 1};
+  return ToIntArray(env, sizes);
+}
 }  // extern "C"
