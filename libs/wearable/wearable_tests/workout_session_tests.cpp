@@ -2254,6 +2254,78 @@ UNIT_TEST(WorkoutSession_FloorAfterSilentStop)
   std::filesystem::remove(path);
 }
 
+ms::LatLon LatLonAt(double east, double north)
+{
+  auto const fix = At(east, north);
+  return {fix.m_lat, fix.m_lon};
+}
+
+// Marks belong to the outing: numbered in it, the same spot one mark, kept by a replay and by a recovery after a kill,
+// which goes on with their numbers.
+UNIT_TEST(WorkoutSession_Marks)
+{
+  auto const path = TempPath("marks");
+  auto const inputs = Walk();
+  Run run;
+  std::vector<WorkoutSession::Mark> marks;
+  {
+    WorkoutSession session(WalkConfig(), path, kMonoStart, kWallStart);
+    TEST(!session.GetLastPosition(), ());
+    Feed(session, inputs, 0, 300, kMonoStart, kWallStart, run);
+    TEST(session.GetLastPosition(), ());
+    auto const first = session.DropMark(kMonoStart + 300, LatLonAt(420, 0));
+    TEST(first && first->m_isNew, ());
+    TEST_EQUAL(first->m_mark.m_number, 1, ());
+    TEST_EQUAL(first->m_mark.m_seconds, 300, ());
+    // Pressed twice, the GPS 14 m off the second time: the same mark; 16 m off it is another.
+    auto const again = session.DropMark(kMonoStart + 301, LatLonAt(420, 14));
+    TEST(again && !again->m_isNew, ());
+    TEST_EQUAL(again->m_mark, first->m_mark, ());
+    TEST_EQUAL(session.GetMarks().size(), 1, ());
+    auto const second = session.DropMark(kMonoStart + 302, LatLonAt(420, 16));
+    TEST(second && second->m_isNew, ());
+    TEST_EQUAL(second->m_mark.m_number, 2, ());
+    // Back at the first after the second: a mark of its own, the way passes there again.
+    TEST(session.DropMark(kMonoStart + 303, LatLonAt(420, 0))->m_isNew, ());
+    // Paused as well.
+    Feed(session, inputs, 304, 400, kMonoStart, kWallStart, run);
+    session.SetPaused(kMonoStart + 400, true);
+    TEST(session.DropMark(kMonoStart + 410, LatLonAt(560, 0))->m_isNew, ());
+    marks = session.GetMarks();
+    TEST_EQUAL(marks.size(), 4, ());
+    // Killed here.
+  }
+  auto const contents = Read(path);
+  TEST(contents, ());
+  TEST(WorkoutSession::Replay(*contents)->GetMarks() == marks, ());
+  auto const recovered = WorkoutSession::Recover(path, 100, kWallStart + 500'000);
+  TEST(recovered, ());
+  TEST(recovered->GetMarks() == marks, ());
+  TEST(!recovered->DropMark(101, LatLonAt(560, 5))->m_isNew, ());
+  TEST_EQUAL(recovered->DropMark(102, LatLonAt(700, 0))->m_mark.m_number, 5, ());
+  recovered->End(110, kWallStart + 510'000);
+  TEST(!recovered->DropMark(111, LatLonAt(900, 0)), ());
+  std::filesystem::remove(path);
+}
+
+// A mark is no input of the workout's numbers.
+UNIT_TEST(WorkoutSession_MarksChangeNoNumbers)
+{
+  Run run, marked;
+  auto const plain = LiveWalk("", run);
+  WorkoutSession session(WalkConfig(), "", kMonoStart, kWallStart);
+  auto const inputs = Walk();
+  for (int t = 0; t < 1200; t += 100)
+  {
+    Feed(session, inputs, t, t + 99, kMonoStart, kWallStart, marked);
+    session.DropMark(kMonoStart + t + 99, LatLonAt(t, 100));
+  }
+  Feed(session, inputs, 1200, 1200, kMonoStart, kWallStart, marked);
+  session.End(kMonoStart + 1200, kWallStart + 1'200'000);
+  TEST_EQUAL(session.GetMarks().size(), 12, ());
+  TEST_EQUAL(session.GetSummary(), plain->GetSummary(), ());
+}
+
 // The committed journal of the walk: the format stays readable and replays to the same summary on every platform.
 UNIT_TEST(WorkoutSession_Fixture)
 {

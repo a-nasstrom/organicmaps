@@ -22,8 +22,9 @@ rebuilds.
 | `WearBridge_FixturesDrivenAsTheCore` | the Wear OS bridge's JNI functions (`WearSessionJni.cpp`, built for the host against the JDK's `jni.h`) driven as `Workout.kt` calls them show the same; `track_walk` also through the router's JNI as `Guide.kt` calls it; the raw values kept in `<name>.wear` |
 | `SessionParityTest.kt` (`android/wear/src/test/.../core`) | `<name>.wear` read with the app's layout constants and `NavigationState.read` is `<name>.expected` |
 | `WatchBridge_FixturesDrivenAsTheCore` | the watchOS bridge (`MWMWatchRouter.mm`, built for the Mac) driven as `Navigator.swift` calls it shows the same; its guidance states' conversion (`MWMWatchNavigationState`) on the guided fixtures |
-| `SidePanel_FixtureIsTheCore`, `*Bridge_SidePanelIsTheCore`, `SidePanelParityTest.kt` | the side panel, the cards and the notices: the core, both bridges and Kotlin's layouts give the committed answer to each input of `side_panel.expected` (every row and missing value on each screen size, and the minutes of five outings) |
+| `SidePanel_FixtureIsTheCore`, `*Bridge_SidePanelIsTheCore`, `SidePanelParityTest.kt` | the side panel and the notices: the core, both bridges and Kotlin's layouts give the committed answer to each input of `side_panel.expected` (every row and missing value on each screen size, and the minutes of five outings) |
 | `*Bridge_RebuildIsTheCore`, `*Bridge_HandOverAndResumeAreTheCore` | the rebuild, the hand-over line and the recovery's course pass through both bridges unchanged |
+| `*Bridge_CardsFollowTheWayBack` | the cards through both bridges for a session: Back enabled as `GetBackChoices` tells |
 | `RecoveryFlow_*` | the recovery flow both apps run on the core: nothing to adopt; Continue, Save, Delete; a second kill; a kill while saving |
 | `ResumeRealMap_*` | the resume and hand-over lines on the real map's geometry, committed as `real_walk.line` (no map needed) |
 
@@ -68,6 +69,7 @@ millisecond.
 | `saving_stand` | battery saving: a walk, a stand of ten minutes with jitter then the GPS's rest, on again |
 | `gps_lost` | the GPS lost for four minutes while the motion says moving: auto-paused 15 s in, the pause withdrawn when positions come back (no rest) |
 | `baro_walk` | a walk with the barometer: up a hill, a stand while the weather falls 1 hPa (no climb), down with the sensor silent for 150 s (the GPS's heights count meanwhile); the terrain's height under each position |
+| `back_walk` | a walk with three marks, one told twice at its spot, the GPS lost for five minutes, a kill and 150 m not recorded: the marks kept, what Back offers, the ways back to each with their breaks |
 | `walk_rests` | a guided walk with rests: a pause by hand of 5 min, a stop at a corner the motion tells still, a lunch of 20 min by hand (a rest of 15); the arrival counts them |
 
 After a deliberate change of the core's rules, write them anew and read the diff of the `.expected` files before

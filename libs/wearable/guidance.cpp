@@ -34,6 +34,9 @@ size_t constexpr kJoinPositions = 60;
 double constexpr kRoundMeters = 300;
 double constexpr kRoundLengthFactor = 4;
 
+// A user who takes another way than the one proposed over a break is last matched up to this before it.
+double constexpr kBreakMarginMeters = 25;
+
 // The nearest point of the route's segments [first, last) to the point.
 struct Projection
 {
@@ -267,7 +270,8 @@ uint32_t Guidance::GetOffRouteCount() const
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
-  state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
+  ApplyBreaks(state);
+  state.m_rebuilds = state.m_offRoute && (state.m_onApproach || state.m_isInBreak || !GetRoute().IsTrack());
   m_toFinishSeconds = 0.0;
   if (!state.m_finished)
   {
@@ -299,6 +303,25 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
   state.m_isTurnPanelDue = screen::IsTurnPanelDue(state.m_distanceToTurnMeters, m_type == routing::VehicleType::Bicycle,
                                                   info.m_timestamp - *m_turnToldTime);
   return state;
+}
+
+void Guidance::ApplyBreaks(RouteFollower::State & state)
+{
+  m_currentBreak.reset();
+  if (m_breaks.empty() || state.m_onApproach || state.m_finished)
+    return;
+  double const passed = GetRoute().GetTotalDistanceMeters() - state.m_distanceToEndMeters;
+  for (size_t i = 0; i < m_breaks.size() && !m_currentBreak; ++i)
+    if (passed >= m_breaks[i].m_fromMeters - kBreakMarginMeters && passed < m_breaks[i].m_toMeters)
+      m_currentBreak = i;
+  state.m_isInBreak = m_currentBreak.has_value();
+  if (state.m_notice == RouteFollower::Notice::OffRoute)
+    if (state.m_isInBreak)
+      state.m_notice = RouteFollower::Notice::None;
+    else
+      m_isOffRouteTold = true;
+  else if (state.m_notice == RouteFollower::Notice::BackOnRoute && !std::exchange(m_isOffRouteTold, false))
+    state.m_notice = RouteFollower::Notice::None;
 }
 
 RouteFollower::State Guidance::Follow(location::GpsInfo const & info)

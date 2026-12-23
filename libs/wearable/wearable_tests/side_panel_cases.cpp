@@ -57,13 +57,14 @@ Line ToLine(SidePanelInput const & input)
                                route.m_metersLeft,
                                route.m_ascentLeft,
                                route.m_arrivalSeconds,
-                               route.m_completion});
+                               route.m_completion,
+                               B(input.m_isRecording)});
 }
 
 SidePanelInput ToPanelInput(Line const & line)
 {
   auto const & v = line.m_values;
-  TEST_EQUAL(v.size(), 22, ());
+  TEST_EQUAL(v.size(), 23, ());
   auto const flag = [&v](size_t i) { return *v[i] != 0; };
   SidePanelInput input;
   input.m_kind = static_cast<WorkoutKind>(*v[0]);
@@ -76,6 +77,7 @@ SidePanelInput ToPanelInput(Line const & line)
   input.m_isPositionLost = flag(9);
   input.m_isPausedByUser = flag(10);
   input.m_isAutoPaused = flag(11);
+  input.m_isRecording = flag(22);
   if (flag(12))
     input.m_route = {v[13], flag(14), flag(15), flag(16), flag(17), v[18], v[19], v[20], v[21]};
   return input;
@@ -88,27 +90,7 @@ Line ToLine(SidePanel const & panel)
   return MakeLine("panel", {E(panel.m_state), panel.m_heartRate, turn ? Value(turn->m_meters) : Value(),
                             B(turn && turn->m_isEmphasised), E(panel.m_main.m_metric), panel.m_main.m_value,
                             accent ? E(accent->m_metric) : Value(), accent ? accent->m_value : Value(),
-                            B(panel.m_isToStart), panel.m_progress, panel.m_share});
-}
-
-Line ToLine(CardsState const & state)
-{
-  return MakeLine("cards_in", {B(state.m_isPausedByUser), state.m_metersFromStart, B(state.m_countsLaps)});
-}
-
-CardsState ToCardsState(Line const & line)
-{
-  auto const & v = line.m_values;
-  TEST_EQUAL(v.size(), 3, ());
-  return {*v[0] != 0, v[1], *v[2] != 0};
-}
-
-Line ToLine(std::vector<Card> const & cards)
-{
-  std::vector<Value> values;
-  for (auto const card : cards)
-    values.push_back(E(card));
-  return MakeLine("cards", std::move(values));
+                            B(panel.m_isToStart), panel.m_progress, panel.m_share, B(panel.m_isMainDimmed)});
 }
 
 Line ToLine(NoticeInput const & input)
@@ -141,8 +123,6 @@ Line Answer(Line const & in)
 {
   if (in.m_key == "panel_in")
     return ToLine(GetSidePanel(ToPanelInput(in)));
-  if (in.m_key == "cards_in")
-    return ToLine(GetCards(ToCardsState(in)));
   TEST_EQUAL(in.m_key, "notice_in", ());
   auto const input = ToNoticeInput(in);
   return ToLine(GetNotice(input.m_waiting, input.m_turn));

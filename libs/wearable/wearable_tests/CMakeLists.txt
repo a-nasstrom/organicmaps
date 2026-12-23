@@ -39,6 +39,7 @@ set(SRC
   trails_tests.cpp
   user_layer_tests.cpp
   voice_notices_tests.cpp
+  way_back_tests.cpp
   wearable_framework_tests.cpp
   workout_analysis_tests.cpp
   workout_metrics_tests.cpp

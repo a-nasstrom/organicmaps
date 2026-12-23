@@ -142,6 +142,17 @@ public:
     bool operator==(TrackPoint const &) const = default;
   };
 
+  // A place the user marked, numbered from 1 within the outing.
+  struct Mark
+  {
+    int m_number = 0;
+    ms::LatLon m_position;
+    // Session seconds: where on the track it is, also where the track passes it twice.
+    double m_seconds = 0;
+
+    bool operator==(Mark const &) const = default;
+  };
+
   struct Summary
   {
     int64_t m_wallStartMs = 0;
@@ -218,6 +229,20 @@ public:
   // The pauses ended, from and to in session seconds, auto and by hand (a withdrawn one is not among them).
   std::vector<std::pair<double, double>> const & GetPauses() const { return m_pauses; }
   workout_events::Lap MarkLap(double mono);
+  // The user marks the position the watch shows, also while paused. Within kSameMarkMeters of the last mark it is that
+  // mark again (pressed twice): nothing is journaled, m_isNew is false. None once ended.
+  struct Marked
+  {
+    Mark m_mark;
+    bool m_isNew = false;
+  };
+  std::optional<Marked> DropMark(double mono, ms::LatLon const & position);
+  // Our choice: two positions of a watch standing at one place lie 5-10 m apart under trees, rarely 15.
+  static double constexpr kSameMarkMeters = 15;
+  // In their order, a recovery's too.
+  std::vector<Mark> const & GetMarks() const { return m_marks; }
+  // The last position taken, kept for the way or not; none before the first.
+  std::optional<ms::LatLon> const & GetLastPosition() const { return m_lastFixLatLon; }
   // Writes End and flushes; the platform deletes the file once the summary is saved.
   void End(double mono, int64_t wallNowMs);
   // Each second with the screen on, otherwise at GetNextDeadline: a stop told by the GPS's silence.
@@ -428,12 +453,14 @@ private:
   std::vector<WorkoutPoint> m_samples;
   workout_metrics::ClimbCounter m_climbs;
   std::vector<TrackPoint> m_track;
+  std::vector<Mark> m_marks;
   std::vector<Event> m_events;
 };
 
 std::string DebugPrint(WorkoutSession::State state);
 std::string DebugPrint(WorkoutSession::Event::Type type);
 std::string DebugPrint(WorkoutSession::Event const & event);
+std::string DebugPrint(WorkoutSession::Mark const & mark);
 std::string DebugPrint(WorkoutSession::Snapshot const & snapshot);
 std::string DebugPrint(WorkoutSession::Summary const & summary);
 }  // namespace wearable

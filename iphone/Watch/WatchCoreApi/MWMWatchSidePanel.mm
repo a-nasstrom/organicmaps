@@ -31,6 +31,15 @@ NSNumber * ToNumber(std::optional<double> const & value)
 @end
 
 @implementation MWMWatchSidePanelInput
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self)
+    _isRecording = YES;
+  return self;
+}
+
 @end
 
 @implementation MWMWatchPanelTurn
@@ -81,6 +90,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
     core.m_isPositionLost = input.isPositionLost;
     core.m_isPausedByUser = input.isPausedByUser;
     core.m_isAutoPaused = input.isAutoPaused;
+    core.m_isRecording = input.isRecording;
     if (MWMWatchFollowedRoute * from = input.route)
     {
       auto & route = core.m_route.emplace();
@@ -103,6 +113,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
     _mainField = [[MWMWatchPanelField alloc] initWithField:panel.m_main];
     if (panel.m_accent)
       _accentField = [[MWMWatchPanelField alloc] initWithField:*panel.m_accent];
+    _isMainDimmed = panel.m_isMainDimmed;
     _isToStart = panel.m_isToStart;
     _progress = side_panel_bridge::ToNumber(panel.m_progress);
     _share = panel.m_share;

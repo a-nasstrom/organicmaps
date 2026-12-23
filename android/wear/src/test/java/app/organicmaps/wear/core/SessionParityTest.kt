@@ -79,6 +79,7 @@ class SessionParityTest {
             checkSamplesAndWay(name, expected, wear)
             checkPassedAndHeader(name, expected, wear)
             checkOutings(name, expected, wear)
+            checkMarksAndWaysBack(name, expected, wear)
             checkGuidance(name, expected.all("nav"), expected.all("arrival"), wear.all("nav"))
         }
     }
@@ -211,6 +212,41 @@ class SessionParityTest {
         }
     }
 
+    // The marks, what Back offers by each setting and the ways back, read by SessionNative's MARK_SIZE,
+    // BACK_CHOICE_SIZE and WayBack.
+    private fun checkMarksAndWaysBack(name: String, expected: List<Line>, wear: List<Line>) {
+        val marks = expected.all("mark")
+        assertEquals(name, marks.size, wear.all("mark").size)
+        marks.zip(wear.all("mark")).forEach { (core, native) ->
+            assertEquals(name, SessionNative.MARK_SIZE, native.values.size)
+            core.values.forEachIndexed { i, value -> same("$name mark value $i", value, native.values[i]) }
+        }
+        val choices =
+            wear.all("back_choices").flatMap { line ->
+                line.values.drop(1).chunked(SessionNative.BACK_CHOICE_SIZE).map { listOf(line.values[0]) + it }
+            }
+        assertEquals(name, expected.all("back_choice").map { it.values }, choices)
+
+        val points = ArrayDeque(expected.all("way_back_point"))
+        val ways = expected.all("way_back")
+        assertEquals(name, ways.size, wear.all("way_back").size)
+        ways.zip(wear.all("way_back")).forEach { (core, native) ->
+            same("$name way back lat", core.values[2], native.values[SessionNative.WayBack.TARGET_LAT])
+            same("$name way back lon", core.values[3], native.values[SessionNative.WayBack.TARGET_LON])
+            val count = native.values[SessionNative.WayBack.BREAK_COUNT]!!.toInt()
+            val rest = native.values.drop(SessionNative.WayBack.BREAKS)
+            val breaks = rest.take(count).map { it!!.toInt() }
+            rest.drop(count).chunked(2).forEachIndexed { i, (lat, lon) ->
+                val point = points.removeFirst().values
+                same("$name way back mark", core.values[0], point[0])
+                same("$name way back $i lat", point[1], lat)
+                same("$name way back $i lon", point[2], lon)
+                same("$name way back $i break", point[3], flag(i in breaks))
+            }
+        }
+        assertTrue(name, points.isEmpty())
+    }
+
     // The router's buffers (WearRouter::Update), read by NavigationState.read as Guide.kt reads them, are the core's
     // guidance at each position, the arrival with the rests too.
     private fun checkGuidance(name: String, core: List<Line>, arrivals: List<Line>, native: List<Line>) {
@@ -267,6 +303,7 @@ class SessionParityTest {
                 "gps_lost",
                 "walk_rests",
                 "baro_walk",
+                "back_walk",
             )
 
         // wearable::RouteFollower::Notice, in its order.

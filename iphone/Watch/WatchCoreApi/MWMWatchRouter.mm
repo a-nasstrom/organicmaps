@@ -1,6 +1,7 @@
 #import "MWMWatchRouter.h"
 
 #import "MWMWatchMap+Core.h"
+#import "MWMWatchWorkout+Core.h"
 
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
@@ -11,6 +12,7 @@
 #include "wearable/route_ahead.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/voice_notices.hpp"
+#include "wearable/way_back.hpp"
 #include "wearable/workout_events.hpp"
 
 #include "platform/preferred_languages.hpp"
@@ -342,6 +344,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _onApproach = state.m_onApproach;
     _routeStarted = state.m_routeStarted;
     _rebuilds = state.m_rebuilds;
+    _inBreak = state.m_isInBreak;
     _hasMapHere = state.m_hasMapHere;
     _brief = state.m_isBrief;
     _turnPanelDue = state.m_isTurnPanelDue;
@@ -428,6 +431,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   return {d, c};
 }
 }  // namespace
+
+@interface MWMWatchWayBack ()
+- (instancetype)initWithWayBack:(wearable::WayBack)wayBack;
+@property(nonatomic, readonly) wearable::WayBack const & coreWayBack;
+@end
 
 @interface MWMWatchOuting ()
 - (instancetype)initWithOuting:(wearable::RestRatio::Outing const &)outing;
@@ -855,6 +863,54 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   [self keepRoute:std::move(route) approach:std::move(way) type:type];
   _entersAtNearest = chosen.m_entersAtNearest && code == routing::RouterResultCode::NoError;
   return ToResult(code);
+}
+
+- (void)keepWayBack:(std::shared_ptr<routing::Route>)route
+             breaks:(std::vector<wearable::RouteBreak>)breaks
+               type:(MWMWatchRouteType)type
+{
+  if (!route)
+    return;
+  [self keepRoute:std::move(route) type:type];
+  _guidance->SetBreaks(std::move(breaks));
+}
+
+- (MWMWatchRouteResult)followWayBack:(MWMWatchWayBack *)wayBack
+                                from:(CLLocationCoordinate2D)user
+                                type:(MWMWatchRouteType)type
+{
+  auto const & back = wayBack.coreWayBack;
+  std::vector<m2::PointD> line;
+  line.reserve(back.m_line.size());
+  for (auto const & point : back.m_line)
+    line.push_back(mercator::FromLatLon(point));
+  std::shared_ptr<routing::Route> route;
+  std::vector<wearable::RouteBreak> breaks;
+  auto const code = _builder->BuildWayBack(ToVehicle(type), mercator::FromLatLon(user.latitude, user.longitude), line,
+                                           back.m_breaks, route, breaks);
+  [self keepWayBack:std::move(route) breaks:std::move(breaks) type:type];
+  return ToResult(code);
+}
+
+- (MWMWatchRouteResult)rebuildWayBackFrom:(CLLocationCoordinate2D)user
+{
+  if (!_guidance)
+    return MWMWatchRouteResultError;
+  std::shared_ptr<routing::Route> route;
+  std::vector<wearable::RouteBreak> breaks;
+  auto const code = _builder->RebuildWayBack(ToVehicle(_type), mercator::FromLatLon(user.latitude, user.longitude),
+                                             *_guidance, route, breaks);
+  [self keepWayBack:std::move(route) breaks:std::move(breaks) type:_type];
+  return ToResult(code);
+}
+
+- (NSArray<NSNumber *> *)wayBackBreaks
+{
+  NSMutableArray<NSNumber *> * breaks = [NSMutableArray array];
+  if (_guidance)
+    for (auto const & b : _guidance->GetBreaks())
+      [breaks addObjectsFromArray:@[@(b.m_fromMeters), @(b.m_toMeters)]];
+  return breaks;
 }
 
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
@@ -1526,6 +1582,81 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 
 @end
 
+// The mode and the setting are passed by their numbers: the same order as the core's.
+static_assert(static_cast<NSInteger>(wearable::BackMode::Shortest) == MWMWatchBackModeShortest);
+static_assert(static_cast<NSInteger>(wearable::BackSetting::Shortest) == MWMWatchBackSettingShortest);
+static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBackSettingAsk);
+
+@implementation MWMWatchMark
+
+- (instancetype)initWithMark:(wearable::WorkoutSession::Mark const &)mark
+                     session:(wearable::WorkoutSession const &)session
+{
+  self = [super init];
+  if (self)
+  {
+    _number = mark.m_number;
+    _coordinate = CLLocationCoordinate2DMake(mark.m_position.m_lat, mark.m_position.m_lon);
+    _date = ToDate(session.ToWallMs(mark.m_seconds));
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchBackChoice
+
+- (instancetype)initWithMark:(NSInteger)mark mode:(MWMWatchBackMode)mode
+{
+  self = [super init];
+  if (self)
+  {
+    _mark = mark;
+    _mode = mode;
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchWayBack
+{
+  wearable::WayBack _wayBack;
+}
+
+- (instancetype)initWithWayBack:(wearable::WayBack)wayBack
+{
+  self = [super init];
+  if (self)
+    _wayBack = std::move(wayBack);
+  return self;
+}
+
+- (wearable::WayBack const &)coreWayBack
+{
+  return _wayBack;
+}
+
+- (CLLocationCoordinate2D)target
+{
+  return CLLocationCoordinate2DMake(_wayBack.m_target.m_lat, _wayBack.m_target.m_lon);
+}
+
+- (NSArray<NSNumber *> *)line
+{
+  return ToNumbers(_wayBack.m_line);
+}
+
+- (NSArray<NSNumber *> *)breaks
+{
+  NSMutableArray<NSNumber *> * breaks = [NSMutableArray arrayWithCapacity:_wayBack.m_breaks.size()];
+  for (size_t const at : _wayBack.m_breaks)
+    [breaks addObject:@(at)];
+  return breaks;
+}
+
+@end
+
 @implementation MWMWatchWorkout
 {
   std::unique_ptr<wearable::WorkoutSession> _session;
@@ -1558,6 +1689,11 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
   config.m_routeId = routeId.UTF8String;
   return [self initWithSession:std::make_unique<wearable::WorkoutSession>(config, journalPath.UTF8String, MonoNow(),
                                                                           WallMsNow())];
+}
+
+- (wearable::WorkoutSession const &)session
+{
+  return *_session;
 }
 
 + (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type
@@ -1737,6 +1873,40 @@ NSArray<NSNumber *> * ToNumbers(std::vector<ms::LatLon> const & line)
 - (MWMWatchLap *)markLap
 {
   return [[MWMWatchLap alloc] initWithLap:_session->MarkLap(MonoNow())];
+}
+
+- (MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate isNew:(BOOL *)isNew
+{
+  auto const marked = _session->DropMark(MonoNow(), ms::LatLon(coordinate.latitude, coordinate.longitude));
+  if (isNew)
+    *isNew = marked && marked->m_isNew;
+  return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session] : nil;
+}
+
+- (NSArray<MWMWatchMark *> *)marks
+{
+  NSMutableArray<MWMWatchMark *> * marks = [NSMutableArray array];
+  for (auto const & mark : _session->GetMarks())
+    [marks addObject:[[MWMWatchMark alloc] initWithMark:mark session:*_session]];
+  return marks;
+}
+
+- (NSArray<MWMWatchBackChoice *> *)backChoicesFor:(MWMWatchBackSetting)setting
+{
+  NSMutableArray<MWMWatchBackChoice *> * choices = [NSMutableArray array];
+  for (auto const & choice : wearable::GetBackChoices(*_session, static_cast<wearable::BackSetting>(setting)))
+  {
+    [choices addObject:[[MWMWatchBackChoice alloc] initWithMark:choice.m_mark
+                                                           mode:static_cast<MWMWatchBackMode>(choice.m_mode)]];
+  }
+  return choices;
+}
+
+- (MWMWatchWayBack *)wayBackFor:(MWMWatchBackChoice *)choice
+{
+  auto back =
+      wearable::GetWayBack(*_session, {static_cast<int>(choice.mark), static_cast<wearable::BackMode>(choice.mode)});
+  return back ? [[MWMWatchWayBack alloc] initWithWayBack:std::move(*back)] : nil;
 }
 
 - (void)end

@@ -66,6 +66,15 @@ LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const
 LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart,
                               bool isReversed = false);
 
+// A part of a way back whose walked way is not known (WayBack::m_breaks), from and to in meters along the route.
+struct RouteBreak
+{
+  double m_fromMeters = 0;
+  double m_toMeters = 0;
+
+  bool operator==(RouteBreak const &) const = default;
+};
+
 class Guidance
 {
 public:
@@ -97,6 +106,14 @@ public:
   // still the way to the start, rather than taking the user straight to the finish.
   void OnApproachBuilt(routing::RouterResultCode code, std::shared_ptr<routing::Route> approach);
   bool IsOnApproach() const { return m_approach.has_value(); }
+
+  // The breaks of a way back (RouteBuilder::BuildWayBack), in their order. In one the route is only a proposal, as an
+  // approach is: off it nothing is told, nor coming back to it, and a new way over it is asked for (State::m_rebuilds;
+  // RouteBuilder::RebuildWayBack); the turns are told as on the rest of the route.
+  void SetBreaks(std::vector<RouteBreak> breaks) { m_breaks = std::move(breaks); }
+  std::vector<RouteBreak> const & GetBreaks() const { return m_breaks; }
+  // The break the last position is in; none on the walked track.
+  std::optional<size_t> const & GetCurrentBreak() const { return m_currentBreak; }
   routing::Route const * GetApproach() const { return m_approach ? &m_approach->GetRoute() : nullptr; }
   routing::Route const & GetRoute() const { return m_route.GetRoute(); }
   // Of the route, or of the approach while on it.
@@ -150,6 +167,13 @@ private:
   // Whether a point this far along the route is on a way back to its start: the second half of a part that ends back
   // there, or of a route that ends within kRoundMeters of it.
   bool IsWayBackToStart(double alongMeters) const;
+
+  // Finds the break the position is in and keeps quiet about leaving it.
+  void ApplyBreaks(RouteFollower::State & state);
+  std::vector<RouteBreak> m_breaks;
+  std::optional<size_t> m_currentBreak;
+  // Off the route was told since the user left it: only then coming back is.
+  bool m_isOffRouteTold = false;
 
   std::optional<PersonalPace> m_pace;
   double m_restRatio = 0;

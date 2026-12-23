@@ -3,6 +3,7 @@
 
 @class MWMWatchMap;
 @class MWMWatchRouteComposition;
+@class MWMWatchWayBack;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -165,8 +166,12 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL onApproach;
 /// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
 @property(nonatomic, readonly) BOOL routeStarted;
-/// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
+/// Off the way for sure where a new one is built (the approach, a route by the roads, a break of a way back; not a
+/// track or a trail).
 @property(nonatomic, readonly) BOOL rebuilds;
+/// In a break of a way back: the way there is the map's proposal; off it nothing is told, and `rebuilds` asks for
+/// `rebuildWayBack(from:)`.
+@property(nonatomic, readonly) BOOL inBreak;
 /// Where it rebuilds: the watch has the map there to build from (no later try is started without it).
 @property(nonatomic, readonly) BOOL hasMapHere;
 /// A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap.
@@ -252,6 +257,15 @@ NS_SWIFT_SENDABLE
                                  approach:(BOOL)approach
                                 fromStart:(BOOL)fromStart
     NS_SWIFT_NAME(followTrack(latLons:from:type:approach:fromStart:));
+/// Along a way back by the track, always from its first point: over its breaks by the map's roads and paths, straight
+/// where none lead (wearable::RouteBuilder::BuildWayBack).
+- (MWMWatchRouteResult)followWayBack:(MWMWatchWayBack *)wayBack
+                                from:(CLLocationCoordinate2D)user
+                                type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(wayBack:from:type:));
+/// Off the way in a break: a new way over it, then the way back as it was; the kept one stays when none is found.
+- (MWMWatchRouteResult)rebuildWayBackFrom:(CLLocationCoordinate2D)user NS_SWIFT_NAME(rebuildWayBack(from:));
+/// The breaks of the way back kept: pairs of from and to, meters along the route, to be drawn as an approach.
+@property(nonatomic, readonly) NSArray<NSNumber *> * wayBackBreaks;
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
@@ -682,6 +696,52 @@ NS_SWIFT_NAME(WatchResumeCourse)
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// A mark dropped on the way (wearable::WorkoutSession::Mark): its number in the outing, from 1.
+NS_SWIFT_NAME(WatchMark)
+NS_SWIFT_SENDABLE
+@interface MWMWatchMark : NSObject
+@property(nonatomic, readonly) NSInteger number;
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+@property(nonatomic, readonly) NSDate * date;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// How to go back (wearable::BackMode): along the walked track backwards, or by the router as to any place.
+typedef NS_ENUM(NSInteger, MWMWatchBackMode) {
+  MWMWatchBackModeTrack,
+  MWMWatchBackModeShortest,
+} NS_SWIFT_NAME(WatchBackMode);
+
+/// The user's setting (wearable::BackSetting), kept by number: one of the modes, or both offered each time.
+typedef NS_ENUM(NSInteger, MWMWatchBackSetting) {
+  MWMWatchBackSettingTrack,
+  MWMWatchBackSettingShortest,
+  MWMWatchBackSettingAsk,
+} NS_SWIFT_NAME(WatchBackSetting);
+
+/// One of the ways Back offers (wearable::BackChoice).
+NS_SWIFT_NAME(WatchBackChoice)
+NS_SWIFT_SENDABLE
+@interface MWMWatchBackChoice : NSObject
+/// The number of the mark, 0 for the start.
+@property(nonatomic, readonly) NSInteger mark;
+@property(nonatomic, readonly) MWMWatchBackMode mode;
+- (instancetype)initWithMark:(NSInteger)mark mode:(MWMWatchBackMode)mode NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The way back to a mark or the start (wearable::WayBack).
+NS_SWIFT_NAME(WatchWayBack)
+NS_SWIFT_SENDABLE
+@interface MWMWatchWayBack : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D target;
+/// Along the track: lat, lon pairs from its last point; empty by the shortest way, the router then goes to the target.
+@property(nonatomic, readonly) NSArray<NSNumber *> * line;
+/// The indices of the line's points the way to is not known.
+@property(nonatomic, readonly) NSArray<NSNumber *> * breaks;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// A workout's state from its inputs (wearable::WorkoutSession): the moving time with auto-pauses, the way,
 /// the laps, back at the start, the samples and the live values. Every input is journaled to a file first: a
 /// file left by a killed app is the workout to recover, replayed to the state it had. Its times are those of
@@ -779,6 +839,17 @@ NS_SWIFT_NAME(WatchWorkout)
 /// When the pause under way began, as the core dates it; nil while the workout goes on.
 @property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
+/// A mark at the position shown, also while paused (wearable::WorkoutSession::DropMark): a new one, or the last one
+/// when it is at the same spot, `isNew` tells; nil once the workout ended.
+- (nullable MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate
+                                isNew:(nullable BOOL *)isNew NS_SWIFT_NAME(dropMark(at:isNew:));
+/// The outing's marks in their order, a recovered outing's too.
+@property(nonatomic, readonly) NSArray<MWMWatchMark *> * marks;
+/// What Back offers now (wearable::GetBackChoices): empty for no Back at all, one done at once, more the rows of one
+/// question.
+- (NSArray<MWMWatchBackChoice *> *)backChoicesFor:(MWMWatchBackSetting)setting NS_SWIFT_NAME(backChoices(for:));
+/// The way back (wearable::GetWayBack); nil for a mark the outing does not have, or before its first position.
+- (nullable MWMWatchWayBack *)wayBackFor:(MWMWatchBackChoice *)choice NS_SWIFT_NAME(wayBack(for:));
 - (void)end;
 /// The GPS silent: a stop is told by the time. Each second with the screen on, or after `tickDelay`.
 - (void)tick;

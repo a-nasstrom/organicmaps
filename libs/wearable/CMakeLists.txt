@@ -59,6 +59,8 @@ set(SRC
   voice_notices.hpp
   wearable_framework.cpp
   wearable_framework.hpp
+  way_back.cpp
+  way_back.hpp
   workout_energy.cpp
   workout_energy.hpp
   workout_events.cpp

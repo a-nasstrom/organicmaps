@@ -78,10 +78,12 @@ struct SidePanelInput
   bool m_isPositionLost = false;
   bool m_isPausedByUser = false;
   bool m_isAutoPaused = false;
+  // A walk or a ride is measured on this watch: not so along the phone's route alone.
+  bool m_isRecording = true;
   std::optional<FollowedRoute> m_route;
 };
 
-// Whether the numbers are of now, as the bottom bars told by their sign: the first that holds.
+// Whether the numbers are of now, the first that holds; but for Current, a small sign in the heart rate's place.
 enum class OutingState : uint8_t
 {
   Current,
@@ -108,11 +110,14 @@ struct SidePanel
   };
 
   OutingState m_state = OutingState::Current;
+  // None while the state's sign is in its place.
   std::optional<double> m_heartRate;
   // Always while a route is followed, but for off it or against it: the next turn is not the one to take then.
   std::optional<Turn> m_turn;
   // The large number. It never becomes another one for want of its value, or the glance would be misread: a dash.
   Field m_main;
+  // Paused, by the user or by itself: the number stands still.
+  bool m_isMainDimmed = false;
   // Its value always known. The first known of the kind's (see GetSidePanel), else no line; none when the screen is
   // too small (ShowsAccent).
   std::optional<Field> m_accent;
@@ -128,6 +133,7 @@ struct SidePanel
 // Ride on a route | speed             | distance left
 // Walk, free      | distance done     | climb done
 // Ride, free      | speed             | distance done
+// A ride along the phone's route not measured here has no speed: the distance left and no accent line.
 SidePanel GetSidePanel(SidePanelInput const & input);
 
 // What is told for a while, or while it lasts, beside the panel, the most important first.

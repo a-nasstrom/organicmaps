@@ -87,6 +87,7 @@
 		34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1D5933CBFB887E465CEF205D /* route_follower.cpp */; };
 		00E2C7B49C13E1EC606233F7 /* guidance.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 821497727238460247AFA460 /* guidance.cpp */; };
 		6205A71E1EB63D24983AC387 /* look.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A4F07DAD50E47EB38DAE713C /* look.cpp */; };
+		7B1D5C2E9A4F46038E21D7A1 /* way_back.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */; };
 		08528031B694AAFAD3AAE833 /* map_labels.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E737A06FA99993998BFFDDD0 /* map_labels.cpp */; };
 		51DE9A7E1000000000000001 /* side_panel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 51DE9A7E1000000000000002 /* side_panel.cpp */; };
 		9CCD131A05871D323143F024 /* user_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F028D0E7F5A437FA144C2532 /* user_layer.cpp */; };
@@ -646,6 +647,7 @@
 		D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMap.h; sourceTree = "<group>"; };
 		7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMap.mm; sourceTree = "<group>"; };
 		1D61EEA5CA8AEA0478F35982 /* MWMWatchMap+Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MWMWatchMap+Core.h"; sourceTree = "<group>"; };
+		7B1D5C2E9A4F46038E21D7A3 /* MWMWatchWorkout+Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MWMWatchWorkout+Core.h"; sourceTree = "<group>"; };
 		796E9EE035E6A63EB40F8F06 /* MWMWatchMapsCatalog.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMapsCatalog.h; sourceTree = "<group>"; };
 		4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMapsCatalog.mm; sourceTree = "<group>"; };
 		F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchRouter.h; sourceTree = "<group>"; };
@@ -671,6 +673,7 @@
 		9B65F83F2A711E8228CB163E /* guidance.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = guidance.hpp; path = ../../libs/wearable/guidance.hpp; sourceTree = "<group>"; };
 		BDE55AE653E957A078D429D8 /* route_follower.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_follower.hpp; path = ../../libs/wearable/route_follower.hpp; sourceTree = "<group>"; };
 		A4F07DAD50E47EB38DAE713C /* look.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = look.cpp; path = ../../libs/wearable/look.cpp; sourceTree = "<group>"; };
+		7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = way_back.cpp; path = ../../libs/wearable/way_back.cpp; sourceTree = "<group>"; };
 		E737A06FA99993998BFFDDD0 /* map_labels.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = map_labels.cpp; path = ../../libs/wearable/map_labels.cpp; sourceTree = "<group>"; };
 		51DE9A7E1000000000000002 /* side_panel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = side_panel.cpp; path = ../../libs/wearable/side_panel.cpp; sourceTree = "<group>"; };
 		F028D0E7F5A437FA144C2532 /* user_layer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = user_layer.cpp; path = ../../libs/wearable/user_layer.cpp; sourceTree = "<group>"; };
@@ -984,6 +987,7 @@
 				D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */,
 				7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */,
 				1D61EEA5CA8AEA0478F35982 /* MWMWatchMap+Core.h */,
+				7B1D5C2E9A4F46038E21D7A3 /* MWMWatchWorkout+Core.h */,
 				796E9EE035E6A63EB40F8F06 /* MWMWatchMapsCatalog.h */,
 				4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */,
 				F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */,
@@ -1089,6 +1093,7 @@
 				9B65F83F2A711E8228CB163E /* guidance.hpp */,
 				BDE55AE653E957A078D429D8 /* route_follower.hpp */,
 				A4F07DAD50E47EB38DAE713C /* look.cpp */,
+				7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */,
 				E737A06FA99993998BFFDDD0 /* map_labels.cpp */,
 				51DE9A7E1000000000000002 /* side_panel.cpp */,
 				F028D0E7F5A437FA144C2532 /* user_layer.cpp */,
@@ -1824,6 +1829,7 @@
 				34A447481A58CC0A6A316A93 /* route_follower.cpp in Sources */,
 				00E2C7B49C13E1EC606233F7 /* guidance.cpp in Sources */,
 				6205A71E1EB63D24983AC387 /* look.cpp in Sources */,
+				7B1D5C2E9A4F46038E21D7A1 /* way_back.cpp in Sources */,
 				08528031B694AAFAD3AAE833 /* map_labels.cpp in Sources */,
 				51DE9A7E1000000000000001 /* side_panel.cpp in Sources */,
 				9CCD131A05871D323143F024 /* user_layer.cpp in Sources */,

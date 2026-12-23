@@ -143,6 +143,32 @@ internal object RouterNative {
         fromStart: Boolean,
     ): Int
 
+    /**
+     * Along a way back (SessionNative.nativeWayBack's line and breaks), always from its first point: over its breaks by
+     * the map's roads and paths (wearable::RouteBuilder::BuildWayBack).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFollowWayBack(
+        router: Long,
+        type: Int,
+        line: FloatArray,
+        breaks: IntArray,
+        userLat: Double,
+        userLon: Double,
+    ): Int
+
+    /**
+     * Off the way in a break (NavigationState.rebuilds with isInBreak): a new way over it, then the way back as it was;
+     * the kept one stays when none is found.
+     */
+    @JvmStatic
+    external fun nativeRebuildWayBack(router: Long, userLat: Double, userLon: Double): Int
+
+    /** The breaks of the way back kept, from and to in meters along the route: drawn as an approach. */
+    @JvmStatic
+    external fun nativeBreaks(router: Long): DoubleArray
+
     /** The trail or track kept is entered at its nearest point, its start being much farther (run G3). */
     @JvmStatic
     external fun nativeEntersAtNearest(router: Long): Boolean

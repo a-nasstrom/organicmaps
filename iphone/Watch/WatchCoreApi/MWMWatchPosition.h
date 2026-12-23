@@ -1,6 +1,8 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
+#import "MWMWatchRouter.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// The mark at the position (wearable::GetPositionMark).
@@ -70,6 +72,15 @@ typedef NS_ENUM(NSInteger, MWMWatchCard) {
   MWMWatchCardLap,
 } NS_SWIFT_NAME(WatchCard);
 
+NS_SWIFT_NAME(WatchCardItem)
+@interface MWMWatchCardItem : NSObject
+- (instancetype)initWithCard:(MWMWatchCard)card enabled:(BOOL)isEnabled NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nonatomic, readonly) MWMWatchCard card;
+/// Shown pale and not pressed when not.
+@property(nonatomic, readonly) BOOL isEnabled;
+@end
+
 /// The pages behind the map while a workout runs (wearable::screen::Page).
 typedef NS_ENUM(NSInteger, MWMWatchPage) {
   MWMWatchPageFields,
@@ -94,11 +105,10 @@ NS_SWIFT_NAME(WatchLists)
 + (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps
                              canGoBackToStart:(BOOL)canGoBackToStart
     NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
-/// The meters from the start as the crow flies, nil before the first position.
-+ (NSArray<NSNumber *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
-                               metersFromStart:(nullable NSNumber *)metersFromStart
-                                    countsLaps:(BOOL)countsLaps
-    NS_SWIFT_NAME(cards(isPausedByUser:metersFromStart:countsLaps:));
+/// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
++ (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
+                                    backSetting:(MWMWatchBackSetting)backSetting
+                                     countsLaps:(BOOL)countsLaps NS_SWIFT_NAME(cards(of:backSetting:countsLaps:));
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields
                               elevation:(BOOL)hasElevation

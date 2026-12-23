@@ -17,8 +17,8 @@ namespace side_panel_jni
 using namespace wearable;
 using namespace wearable::screen;
 
-jsize constexpr kInputSize = 22;
-jsize constexpr kPanelSize = 11;
+jsize constexpr kInputSize = 23;
+jsize constexpr kPanelSize = 12;
 
 std::optional<double> Known(double value)
 {
@@ -70,6 +70,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   input.m_isPositionLost = v[9] != 0;
   input.m_isPausedByUser = v[10] != 0;
   input.m_isAutoPaused = v[11] != 0;
+  input.m_isRecording = v[22] != 0;
   if (v[12] != 0)
   {
     auto & route = input.m_route.emplace();
@@ -98,22 +99,23 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
                                       accent ? OrNan(accent->m_value) : nan,
                                       panel.m_isToStart ? 1.0 : 0.0,
                                       OrNan(panel.m_progress),
-                                      panel.m_share};
+                                      panel.m_share,
+                                      panel.m_isMainDimmed ? 1.0 : 0.0};
   auto const array = env->NewDoubleArray(kPanelSize);
   env->SetDoubleArrayRegion(array, 0, kPanelSize, result);
   return array;
 }
 
+// The cards of a session (SessionNative's), 0 before there is one.
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv * env, jclass,
-                                                                                       jboolean isPausedByUser,
-                                                                                       jdouble metersFromStart,
+                                                                                       jlong session, jint backSetting,
                                                                                        jboolean countsLaps)
 {
   using namespace side_panel_jni;
   std::vector<jint> cards;
-  for (auto const card :
-       GetCards({static_cast<bool>(isPausedByUser), Known(metersFromStart), static_cast<bool>(countsLaps)}))
-    cards.push_back(static_cast<jint>(card));
+  for (auto const & [card, isEnabled] :
+       GetCards(reinterpret_cast<WorkoutSession const *>(session), static_cast<BackSetting>(backSetting), countsLaps))
+    cards.insert(cards.end(), {static_cast<jint>(card), isEnabled ? 1 : 0});
   return ToArray(env, cards);
 }
 
