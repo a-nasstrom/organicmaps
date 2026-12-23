@@ -10,9 +10,11 @@
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <variant>
+#include <vector>
 
 namespace tile_renderer_tests
 {
@@ -136,6 +138,51 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_VisualScale)
     TEST_ALMOST_EQUAL_ABS(bigLine.m_points.front().y, smallLine->m_points.front().y * 2, 1e-2f, ());
   }
 }
+
+// The colors of the lines, sorted.
+std::vector<ColorArgb> GetLineColors(DisplayList const & list)
+{
+  std::vector<ColorArgb> colors;
+  for (auto const & primitive : list.m_geometry)
+    if (auto const * line = std::get_if<LinePrimitive>(&primitive))
+      colors.push_back(line->m_style.m_color);
+  std::sort(colors.begin(), colors.end());
+  return colors;
+}
+
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
+{
+  auto const render = [this](MapStyle style, bool trails, int zoom)
+  {
+    classificator::EnsureStyleLoaded(style);
+    TileRenderer::Params params;
+    params.m_style = style;
+    params.m_relations.hiking = params.m_relations.cycling = trails;
+    params.m_relations.dark = true;
+    return TileRenderer(m_dataSource, params).Render(TileAt(m_cityCenter, zoom));
+  };
+
+  size_t stripes = 0;
+  for (int const zoom : {12, 14, 17})
+  {
+    auto const dark = render(MapStyleOutdoorsDark, true /* trails */, zoom);
+    for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+    {
+      auto const list = render(style, true /* trails */, zoom);
+      TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style, zoom));
+      TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
+      TEST_NOT_EQUAL(list.m_backgroundColor, dark.m_backgroundColor, (style, zoom));
+
+      // The roads under the trails keep the colors of the style: the trails only add their stripes.
+      auto const roads = GetLineColors(render(style, false /* trails */, zoom));
+      auto const all = GetLineColors(list);
+      TEST(std::includes(all.begin(), all.end(), roads.begin(), roads.end()), (style, zoom));
+      stripes += all.size() - roads.size();
+    }
+  }
+  TEST_GREATER(stripes, 0, ("The test map has trails here"));
+}
+
 UNIT_TEST(TileRenderer_OffsetPolyline)
 {
   // A straight line going east moves down: to the right of its direction on the screen.

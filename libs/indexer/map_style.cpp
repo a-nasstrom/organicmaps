@@ -6,7 +6,7 @@ MapStyle const kDefaultMapStyle = MapStyleDefaultLight;
 
 MapStyle MapStyleFromSettings(std::string const & str)
 {
-  // MapStyleMerged is service style. It's unavailable for users.
+  // MapStyleMerged is service style. It's unavailable for users. The watches' styles are not in the phone apps.
   if (str == "MapStyleDefaultLight")
     return MapStyleDefaultLight;
   else if (str == "MapStyleDefaultDark")
@@ -34,6 +34,8 @@ std::string MapStyleToString(MapStyle mapStyle)
   case MapStyleVehicleLight: return "MapStyleVehicleLight";
   case MapStyleOutdoorsDark: return "MapStyleOutdoorsDark";
   case MapStyleOutdoorsLight: return "MapStyleOutdoorsLight";
+  case MapStyleOutdoorsNeonBlue: return "MapStyleOutdoorsNeonBlue";
+  case MapStyleOutdoorsRoadster: return "MapStyleOutdoorsRoadster";
 
   case MapStyleCount: break;
   }
@@ -48,7 +50,8 @@ std::string DebugPrint(MapStyle mapStyle)
 
 bool MapStyleIsDark(MapStyle mapStyle)
 {
-  for (auto const darkStyle : {MapStyleDefaultDark, MapStyleVehicleDark, MapStyleOutdoorsDark})
+  for (auto const darkStyle : {MapStyleDefaultDark, MapStyleVehicleDark, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue,
+                               MapStyleOutdoorsRoadster})
     if (mapStyle == darkStyle)
       return true;
   return false;
@@ -57,6 +60,15 @@ bool MapStyleIsDark(MapStyle mapStyle)
 bool MapStyleIsVehicle(MapStyle mapStyle)
 {
   return mapStyle == MapStyleVehicleLight || mapStyle == MapStyleVehicleDark;
+}
+
+bool MapStyleIsOutdoors(MapStyle mapStyle)
+{
+  for (auto const style :
+       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+    if (mapStyle == style)
+      return true;
+  return false;
 }
 
 MapStyle GetDarkMapStyleVariant(MapStyle mapStyle)
@@ -82,7 +94,9 @@ MapStyle GetLightMapStyleVariant(MapStyle mapStyle)
   {
   case MapStyleDefaultDark: return MapStyleDefaultLight;
   case MapStyleVehicleDark: return MapStyleVehicleLight;
-  case MapStyleOutdoorsDark: return MapStyleOutdoorsLight;
+  case MapStyleOutdoorsDark:
+  case MapStyleOutdoorsNeonBlue:
+  case MapStyleOutdoorsRoadster: return MapStyleOutdoorsLight;
   default: CHECK(false, ()); return MapStyleDefaultLight;
   }
 }

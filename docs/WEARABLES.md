@@ -158,6 +158,9 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
   the light or dark ones of the style.
+  The styles of the views Neon Blue and Roadster are outdoors dark in other colors
+  (`data/styles/outdoors/{neon,roadster}/colors.mapcss`), in a file of their own, `drules_watch.bin`,
+  that only the watch apps have; each is loaded when it is first chosen.
 - **Round trips** (`wearable::LoopGenerator`): where no trail fits, loops from the start of a length and
   a grade asked: the router builds a loop through three corners of a square in a circle passing the
   start, in six directions (or the one asked and 40° to its sides), its radius corrected by the length

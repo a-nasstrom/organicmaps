@@ -46,6 +46,7 @@ set(SRC
   trie_test.cpp
   validate_and_format_contacts_test.cpp
   visibility_test.cpp
+  watch_styles_tests.cpp
   wheelchair_tests.cpp
 )
 

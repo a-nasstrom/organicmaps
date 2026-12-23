@@ -93,6 +93,7 @@
 		EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2DD5C48424A5674826D3B722 /* types.txt */; };
 		8DD6DEA9E5F75CB23F05705C /* drules_default.bin in Resources */ = {isa = PBXBuildFile; fileRef = AEBF5F5B39314E4725648A85 /* drules_default.bin */; };
 		070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */ = {isa = PBXBuildFile; fileRef = CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */; };
+		070645AA46F7F0A2AC7D923B /* drules_watch.bin in Resources */ = {isa = PBXBuildFile; fileRef = CBB3E01206EC7DA93FC5EAFB /* drules_watch.bin */; };
 		455866E14F841C0BE0D0AE61 /* countries.json in Resources */ = {isa = PBXBuildFile; fileRef = 7283DDBD0059181DF6D12AEA /* countries.json */; };
 		B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */ = {isa = PBXBuildFile; fileRef = 461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */; };
 		50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E70058868EA8F7E55268968 /* twm_grid.json */; };
@@ -674,6 +675,7 @@
 		2DD5C48424A5674826D3B722 /* types.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = types.txt; path = ../../data/types.txt; sourceTree = "<group>"; };
 		AEBF5F5B39314E4725648A85 /* drules_default.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_default.bin; path = ../../data/drules_default.bin; sourceTree = "<group>"; };
 		CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_outdoors.bin; path = ../../data/drules_outdoors.bin; sourceTree = "<group>"; };
+		CBB3E01206EC7DA93FC5EAFB /* drules_watch.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_watch.bin; path = ../../data/drules_watch.bin; sourceTree = "<group>"; };
 		7283DDBD0059181DF6D12AEA /* countries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.json; path = ../../data/countries.json; sourceTree = "<group>"; };
 		461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = packed_polygons.bin; path = ../../data/packed_polygons.bin; sourceTree = "<group>"; };
 		9E70058868EA8F7E55268968 /* twm_grid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = twm_grid.json; path = ../../data/twm_grid.json; sourceTree = "<group>"; };
@@ -1091,6 +1093,7 @@
 				2DD5C48424A5674826D3B722 /* types.txt */,
 				AEBF5F5B39314E4725648A85 /* drules_default.bin */,
 				CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */,
+				CBB3E01206EC7DA93FC5EAFB /* drules_watch.bin */,
 				7283DDBD0059181DF6D12AEA /* countries.json */,
 				461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */,
 				EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */,
@@ -1698,6 +1701,7 @@
 				EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */,
 				8DD6DEA9E5F75CB23F05705C /* drules_default.bin in Resources */,
 				070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */,
+				070645AA46F7F0A2AC7D923B /* drules_watch.bin in Resources */,
 				455866E14F841C0BE0D0AE61 /* countries.json in Resources */,
 				B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */,
 				C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */,

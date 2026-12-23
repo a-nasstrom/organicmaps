@@ -263,7 +263,7 @@ public:
     if (m_zoom >= kRelationsMinZoom && geomType == feature::GeomType::Line && !m_params.m_relations.IsEmpty())
     {
       relations.Init(f);
-      if (relations.HasColors())
+      if (relations.HasColors() && !MapStyleIsOutdoors(style))
         style = MapStyleIsDark(style) ? MapStyleOutdoorsDark : MapStyleOutdoorsLight;
     }
 
