@@ -19,6 +19,11 @@ internal data class LoopSettings(
     fun by(newType: RouteType) =
         copy(type = newType, length = WearMapNative.nativeLoopLength(newType == RouteType.BICYCLE, length))
 
+    fun harder(by: Int) = copy(grade = (grade + by).coerceIn(0, HARDEST))
+
+    /** Any, then around the compass. */
+    fun turned(by: Int) = copy(direction = (direction + 1 + by).mod(DIRECTIONS + 1) - 1)
+
     fun save(context: Context) = prefs(context)
         .edit()
         .putInt(TYPE, type.code)
@@ -29,12 +34,7 @@ internal data class LoopSettings(
 
     companion object {
         const val HARDEST = 5
-
-        /** Any, then from the easiest. */
-        val GRADES = (0..HARDEST).toList()
-
-        /** Any, then around the compass. */
-        val DIRECTIONS = (-1..7).toList()
+        private const val DIRECTIONS = 8
         private const val TYPE = "type"
         private const val LENGTH = "length"
         private const val GRADE = "grade"
