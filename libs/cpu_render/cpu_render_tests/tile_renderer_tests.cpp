@@ -153,6 +153,8 @@ UNIT_TEST(OutdoorPlaces_ByTypes)
   TEST_EQUAL(get({{"amenity", "shelter", "basic_hut"}}), OutdoorPlace::Hut, ());
   TEST_EQUAL(get({{"tourism", "alpine_hut"}}), OutdoorPlace::Hut, ());
   TEST_EQUAL(get({{"natural", "peak"}}), OutdoorPlace::Peak, ());
+  TEST_EQUAL(get({{"natural", "volcano"}}), OutdoorPlace::Peak, ());
+  TEST_EQUAL(get({{"natural", "volcano", "active"}}), OutdoorPlace::Peak, ());
   TEST(!get({{"amenity", "cafe"}}), ());
   // A stop's shelter.
   TEST(!get({{"amenity", "shelter", "public_transport"}}), ());

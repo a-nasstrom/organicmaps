@@ -34,6 +34,7 @@ public:
     add({"tourism", "wilderness_hut"}, OutdoorPlace::Hut);
     add({"tourism", "viewpoint"}, OutdoorPlace::Viewpoint);
     add({"natural", "peak"}, OutdoorPlace::Peak);
+    add({"natural", "volcano"}, OutdoorPlace::Peak);
   }
 
   std::optional<OutdoorPlace> Get(feature::TypesHolder const & types) const
