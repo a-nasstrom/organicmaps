@@ -764,7 +764,7 @@
 /* Apple Watch app: go back to the start by the shortest route on the roads and paths. */
 "watch_back_by_route" = "Συντομότερη διαδρομή";
 
-/* Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark. */
+/* Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark, though in ru and uk it is the same word. */
 "watch_mark" = "Σημάδι";
 
 /* Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. */

@@ -517,12 +517,12 @@
     <string name="watch_back_same_way">Тим самим шляхом</string>
     <!-- Apple Watch app: go back to the start by the shortest route on the roads and paths. -->
     <string name="watch_back_by_route">Найкоротший маршрут</string>
-    <!-- Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark. -->
-    <string name="watch_mark">Позначка</string>
+    <!-- Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark, though in ru and uk it is the same word. -->
+    <string name="watch_mark">Мітка</string>
     <!-- Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. -->
     <string name="watch_back">Назад</string>
     <!-- Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. -->
-    <string name="watch_back_to_mark">До останньої позначки</string>
+    <string name="watch_back_to_mark">До останньої мітки</string>
     <!-- Watch apps: a row of the question where to go back to: the start of the outing. -->
     <string name="watch_back_to_the_start">До старту</string>
     <!-- Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
