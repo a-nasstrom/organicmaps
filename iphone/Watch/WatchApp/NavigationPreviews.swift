@@ -140,15 +140,19 @@ struct WayPreviewButtons: View {
 }
 
 /// The bottom bar under the phone's route taken to the watch: hide it on the watch (while the phone navigates, it
-/// asks whether to stop there too), what is left when the phone navigates, and its guidance on the watch, the way of
-/// travel in green.
+/// asks whether to stop there too), and its guidance on the watch, the way of travel in green.
 struct PhoneRouteButtons: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
+  /// The side panel tells the phone's navigation: the buttons are in the map's part.
+  let isBesidePanel: Bool
   @State private var isAskingStop = false
 
   var body: some View {
+    if isBesidePanel {
+      Spacer()
+    }
     Button(role: .cancel) {
       if canStopOnPhone {
         isAskingStop = true
@@ -169,9 +173,7 @@ struct PhoneRouteButtons: View {
       Button(L("watch_stop_on_iphone"), role: .destructive, action: app.stopPhoneNavigation)
       Button(L("cancel"), role: .cancel) {}
     }
-    if let details = phone.details {
-      RemainingView(details: details)
-    } else {
+    if !isBesidePanel {
       Spacer()
     }
     Button(action: app.followPhoneRoute) {
