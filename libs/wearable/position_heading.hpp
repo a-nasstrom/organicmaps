@@ -5,7 +5,7 @@
 namespace wearable
 {
 // The directions that turn things on the watch maps (docs/WEARABLES_FEATURES.md, "Compass button and map
-// orientation"): the small triangle where the watch looks, the arrow of the way and the map's own turn. One core for
+// orientation"): the position's mark (where the watch looks, the arrow of the way) and the map's own turn. One core for
 // both watches, so that the compass's noise, the wrist's swing and the GPS course's noise are treated alike.
 //
 // Angles are in degrees clockwise from the north; times in seconds of one monotonic clock.
@@ -115,7 +115,7 @@ public:
   // The time goes on: the means glide toward their last samples.
   void Advance(double seconds);
 
-  // Where the watch looks, for the triangle and the needle.
+  // Where the watch looks, for the position's mark and the needle.
   std::optional<double> GetLook() const { return m_look.Get(); }
   // The last trusted course, held for a while when slower; none before the first and once it is too old.
   std::optional<double> GetCourse() const;
@@ -168,6 +168,9 @@ private:
 // `wayCourse` and `look` negative when not known; the map is kept as it is when neither is. It turns only by
 // kMapTurnDegrees or more (fewer frames), unless forced.
 double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force);
+// Whether the map is turned along a direction: not before the first one is known, the map still north up. Then it stays
+// turned as it was.
+bool IsMapTurned(MapTurn turn, bool wasTurned, double wayCourse, double look);
 
 // The map turns only by this much or more: its frame is composed again at rest when turned.
 double constexpr kMapTurnDegrees = 5;

@@ -24,11 +24,16 @@ struct Watch
   uint32_t m_width, m_height;
   bool m_isRound;
   uint32_t m_margin;
+  // The share of the panel at the left edge.
+  double m_panel;
 };
 
 // The smallest and the largest of each platform with the margins of their frames.
-std::vector<Watch> const kWatches = {
-    {384, 384, true, 96}, {480, 480, true, 96}, {324, 394, false, 96}, {410, 502, false, 96}};
+std::vector<Watch> const kWatches = {{384, 384, true, 96, 0.32},
+                                     {480, 480, true, 96, 0.32},
+                                     {324, 394, false, 96, 0.38},
+                                     {410, 502, false, 96, 0.38},
+                                     {422, 514, false, 96, 0.38}};
 
 class FakeMeasurer : public cpu_render::TextMeasurer
 {
@@ -133,7 +138,7 @@ UNIT_TEST(Tilt_Frame)
   {
     for (double const degrees : {25.0, 30.0})
     {
-      for (double const panel : {0.0, 0.32})
+      for (double const panel : {0.0, watch.m_panel})
       {
         for (double const zoom : {18.0, 17.0, 16.75, 16.5, 16.25, 15.51})
         {
@@ -187,8 +192,42 @@ UNIT_TEST(Tilt_Frame)
       }
     }
   }
+  // A hot watch keeps all that a walk or a ride shows, or each frame would render tiles again.
+  TEST_LESS_OR_EQUAL(mostOnOuting, kHotCache, ());
   LOG(LINFO, ("Tiles at most: tilted", most, "at the zooms of a walk and a ride", mostOnOuting, "flat", mostFlat, "of",
               kCache, "or", kHotCache));
+}
+
+// The picture is a rectangle, its tiles fill only the ground seen: a corner of the screen outside of it has none.
+UNIT_TEST(Tilt_FrameIsSeen)
+{
+  WearableFramework framework({});
+  m2::PointD const position = mercator::FromLatLon(46.6215, 14.2990);
+  for (auto const & watch : kWatches)
+  {
+    float const w = watch.m_width, h = watch.m_height;
+    auto const isSeen = [&](Frame const & frame, Viewport const & screen)
+    {
+      std::vector<m2::PointF> corners;
+      for (auto const & corner : {m2::PointF(0, 0), m2::PointF(w, 0), m2::PointF(w, h), m2::PointF(0, h)})
+        corners.push_back(framework.ToScreen(frame.m_ground, framework.FromScreen(screen, corner)));
+      return WearableFramework::IsSeen(frame, corners, watch.m_margin / 2.0f);
+    };
+    for (double const degrees : {0.0, 25.0, 30.0})
+    {
+      auto const at = [&](double heading) { return MakeScreen(watch, position, 17, heading, degrees, watch.m_panel); };
+      Frame const frame = WearableFramework::GetFrame(at(0), watch.m_margin);
+      TEST(isSeen(frame, at(0)) && isSeen(frame, at(3)), (w, degrees));
+      TEST(!isSeen(frame, at(40)) && !isSeen(frame, at(-40)), (w, degrees));
+      // Leaving the tilt the same picture fills the screen.
+      TEST(isSeen(frame, MakeScreen(watch, position, 17, 0, 0, watch.m_panel)), (w, degrees));
+    }
+  }
+  // Beside the ground seen near the user, but on the picture.
+  Frame const frame = WearableFramework::GetFrame(MakeScreen(kWatches[2], position, 17, 0, 30), 96);
+  float const bottom = frame.m_ground.m_heightPx - 1.0f;
+  TEST(!WearableFramework::IsSeen(frame, {{1, bottom}}, 0), ());
+  TEST(WearableFramework::IsSeen(frame, {{frame.m_ground.m_widthPx / 2.0f, bottom - 1}}, 0), ());
 }
 
 // As flat, what is composed for a screen is what it was.

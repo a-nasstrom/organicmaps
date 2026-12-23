@@ -79,8 +79,11 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
         wayName = if (buffer.get().toInt() != 0) readCapsule(buffer) else null
     }
 
-    /** `turn` is how the frame is turned on the screen, degrees clockwise. */
-    fun draw(canvas: Canvas, frameToScreen: Matrix, turn: Float, symbols: Bitmap?) {
+    /**
+     * `turn` is how the frame is turned on the screen, degrees clockwise; a capsule that is not whole at its place now
+     * by [isWhole] is hidden.
+     */
+    fun draw(canvas: Canvas, frameToScreen: Matrix, turn: Float, symbols: Bitmap?, isWhole: (RectF) -> Boolean) {
         for (item in icons) {
             if (symbols == null || item.src.isEmpty) continue
             place(frameToScreen, item.center)
@@ -98,7 +101,8 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
         }
         for (item in capsules) {
             place(frameToScreen, item.label.center)
-            drawCapsule(canvas, item, point[0], point[1])
+            setCentered(point[0], point[1], item.width, item.height)
+            if (isWhole(dst)) drawCapsule(canvas, item, point[0], point[1])
         }
     }
 

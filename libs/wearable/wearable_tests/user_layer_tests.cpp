@@ -261,6 +261,35 @@ UNIT_TEST(UserLayer_Bookmarks)
   TEST(frame.m_labels[0].m_symbol.empty(), ());
   TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[0].m_radius, ());
 }
+// On an outing a saved place is its mark alone, but the route's destination and stops tell their names.
+UNIT_TEST(UserLayer_BookmarksOnAnOuting)
+{
+  auto const at = [](double meters) { return mercator::FromLatLon(46.62, 14.30 + meters / 76000); };
+  UserLayer layer(2);
+  layer.SetTracksAndBookmarks({}, {{.m_point = at(0), .m_name = "Camp"},
+                                   {.m_point = at(500), .m_name = "Hut"},
+                                   {.m_point = at(510), .m_name = "B", .m_routePoint = true},
+                                   {.m_point = at(1010), .m_name = "Lake"}});
+  layer.SetRoute({at(100), at(1000)});
+  auto const getNames = [&]
+  {
+    std::vector<std::string> names;
+    auto const frame = layer.Project({0, 0, 2000, 100}, [&](m2::PointD const & p)
+    { return m2::PointF(static_cast<float>((p.x - at(0).x) * 76000 + 100), 50); });
+    TEST_GREATER_OR_EQUAL(frame.m_marks.size(), 4, ("The marks stay"));
+    for (auto const & label : frame.m_labels)
+      if (label.m_kind == cpu_render::OverlayKind::SavedPlace)
+        names.push_back(label.m_text);
+    return names;
+  };
+  using Names = std::vector<std::string>;
+  TEST_EQUAL(getNames(), Names({"Camp", "Hut", "Lake"}), ());
+  layer.SetOuting(true);
+  TEST_EQUAL(getNames(), Names({"Hut", "Lake"}), ());
+  layer.SetRoute({});
+  TEST_EQUAL(getNames(), Names({"Hut"}), ());
+}
+
 UNIT_TEST(UserLayer_MarkShapes)
 {
   UserLayer layer(2);

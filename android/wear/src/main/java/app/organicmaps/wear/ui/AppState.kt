@@ -461,10 +461,13 @@ internal class AppState(
 
     // The fingertip's radius on the map; nothing is within it before the map is there.
     private fun radiusMeters(x: Float, y: Float, lat: Double, lon: Double): Double {
-        val edge = model.coordinateAt(x + fingertipPx, y) ?: return -1.0
+        // On the map leaned back it is longer ahead than across.
+        val edges = listOf(model.coordinateAt(x + fingertipPx, y), model.coordinateAt(x, y - fingertipPx))
         val result = FloatArray(1)
-        Location.distanceBetween(lat, lon, edge.first, edge.second, result)
-        return result[0].toDouble()
+        return edges.filterNotNull().maxOfOrNull { (edgeLat, edgeLon) ->
+            Location.distanceBetween(lat, lon, edgeLat, edgeLon, result)
+            result[0].toDouble()
+        } ?: -1.0
     }
 
     // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.

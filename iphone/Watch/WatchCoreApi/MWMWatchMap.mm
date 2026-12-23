@@ -373,13 +373,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _needsPlacement = YES;
 }
 
-- (void)setRouteLatLons:(NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks
+- (void)setRouteLatLons:(NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks name:(NSString *)name
 {
   [self setNeedsPlacement];
   std::vector<wearable::RouteBreak> routeBreaks;
   for (NSUInteger i = 0; i + 1 < breaks.count; i += 2)
     routeBreaks.push_back({breaks[i].doubleValue, breaks[i + 1].doubleValue});
-  _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>(), routeBreaks);
+  _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>(), routeBreaks,
+                                      name.UTF8String);
 }
 
 - (void)setOutingMarksLatLons:(NSData *)latLons
@@ -594,6 +595,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
 }
 
++ (BOOL)isNameWhole:(CGRect)rectPx sizePx:(CGSize)sizePx panelPx:(double)panelPx clockPx:(double)clockPx
+{
+  return wearable::screen::IsNameWhole({sizePx.width, sizePx.height}, false /* isRound */, panelPx, clockPx,
+                                       ToRect(rectPx));
+}
+
++ (BOOL)isName:(CGRect)rectPx clearOfPosition:(CGPoint)pointPx radiusPx:(double)radiusPx
+{
+  return wearable::screen::IsNameClearOf({pointPx.x, pointPx.y}, radiusPx, ToRect(rectPx));
+}
+
 + (BOOL)isPositionLowNavigating:(BOOL)isNavigating
                       recording:(BOOL)isRecording
                       following:(BOOL)isFollowing
@@ -635,6 +647,22 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   auto const ground = wearable::WearableFramework::GetFrame(viewport, static_cast<uint32_t>(marginPx)).m_ground;
   return {CGSizeMake(ground.m_widthPx, ground.m_heightPx),
           CGPointMake(ground.m_centerOffsetPx.x, ground.m_centerOffsetPx.y)};
+}
+
++ (BOOL)isSeen:(NSArray<NSNumber *> *)points
+            sizePx:(CGSize)sizePx
+    centerOffsetPx:(CGPoint)centerOffsetPx
+              tilt:(double)tiltDegrees
+          marginPx:(double)marginPx
+           sparePx:(double)sparePx
+{
+  auto const viewport = MakeViewport({}, 0 /* zoom */, 0 /* heading */, centerOffsetPx, tiltDegrees, sizePx);
+  std::vector<m2::PointF> px;
+  for (NSUInteger i = 0; i + 1 < points.count; i += 2)
+    px.emplace_back(points[i].floatValue, points[i + 1].floatValue);
+  return wearable::WearableFramework::IsSeen(
+      wearable::WearableFramework::GetFrame(viewport, static_cast<uint32_t>(marginPx)), px,
+      static_cast<float>(sparePx));
 }
 
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps
@@ -885,6 +913,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self evictTilesOver:std::min(visible, _tileOrder.size())];
   _labelImages.Clear();
   LOG(LINFO, ("Kept", _tileOrder.size(), "tile images"));
+}
+
+- (uint32_t)backgroundArgb
+{
+  return _background;
 }
 
 - (BOOL)hasMovedLabels

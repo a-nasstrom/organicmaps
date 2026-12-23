@@ -90,6 +90,8 @@ climb, time); cadence is not available now and may come later. A walk keeps its 
    trails' layers when they are on. What goes: the ordinary names of objects and the names of streets other than
    the one being followed (perhaps the nearest too; on paths there is usually only the trail's name). Draw what
    stays as on the screenshots: few things, each clearly.
+   The badges of water, shelters and toilets: while the user is on the route only the next three along it; off the
+   route (farther than 60 m), or without one, all of them, each found by a tap. The place the user selected stays.
 7. **Always On / the wrist down:** nothing of this stage. Show only what the system itself provides there; the
    map is not shown. The Always On and the Smart Stack screens are a later task of their own (step 13).
 8. **The tilt:** research first. The verifier finds out from the renderer's code whether a tilted map is possible

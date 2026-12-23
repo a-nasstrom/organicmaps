@@ -495,6 +495,7 @@ final class Navigator: ObservableObject {
               approach: Bool = true, startsAtOnce: Bool = false, fromStart: Bool = false, outingName: String? = nil) {
     lastTrail = nil
     lastTrack = (parts, name)
+    isTrackNamed = approach
     followsFromStart = fromStart
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
@@ -584,6 +585,13 @@ final class Navigator: ObservableObject {
 
   /// The track being followed, to follow it the other way.
   private var lastTrack: (parts: [WatchPolyline], name: String)?
+  /// Not the phone's route taken over nor a recovered line: their name is not that of the way.
+  private var isTrackNamed = false
+
+  /// The name of the trail or the track followed, for the map; empty for another route.
+  var routeName: String {
+    lastTrail?.trail.name ?? (isTrackNamed ? lastTrack?.name : nil) ?? ""
+  }
 
   func reverse() {
     guard let destination, phase == .preview else { return }

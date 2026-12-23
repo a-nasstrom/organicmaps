@@ -565,7 +565,7 @@ private fun ListRows.choice(label: Int, onClick: () -> Unit, value: (@Composable
     }
 }
 
-// The location arrow in blue, as the note's image on watchOS.
+// The location arrow in the position's color, as the note's image on watchOS.
 @Composable
 private fun LocationIcon() {
     val color = palette.position

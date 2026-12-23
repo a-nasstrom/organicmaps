@@ -8,8 +8,8 @@ namespace wearable
 {
 namespace
 {
-// The interface is dark over the light map too: both have the same colors.
-Look constexpr kStandard = {
+// The interface is dark over the light map too: Dark has the same colors but the position's.
+Look constexpr kLight = {
     .m_panel = 0xFF000000,
     .m_panelEdge = 0x66FFFFFF,
     .m_cardSurface = 0x1FFFFFFF,
@@ -37,10 +37,18 @@ Look constexpr kStandard = {
     .m_routeOutline = 0xFFFFFFFF,
     .m_approach = 0xFF34C759,
     .m_chevron = 0xE6FFFFFF,
-    .m_position = 0xFF1E96F0,
+    .m_position = 0xFF2F7CF6,
     .m_positionRim = 0xFFFFFFFF,
     .m_progressDone = 0xFF6FA8FF,
 };
+
+Look constexpr kDark = []
+{
+  auto look = kLight;
+  look.m_position = 0xFFFFFFFF;
+  look.m_positionRim = 0xFF000000;
+  return look;
+}();
 
 // PopkaStudio's Neon Blue (docs/wearables_research/neon_side.md): the panel, the texts, the route with its glow and
 // the warm accent are its own; the rest is ours, of its roads' and buildings' blues.
@@ -163,8 +171,8 @@ Look const & GetLook(View view)
 {
   switch (view)
   {
-  case View::Light:
-  case View::Dark: return kStandard;
+  case View::Light: return kLight;
+  case View::Dark: return kDark;
   case View::NeonBlue: return kNeonBlue;
   case View::Roadster: return kRoadster;
   case View::Count: break;

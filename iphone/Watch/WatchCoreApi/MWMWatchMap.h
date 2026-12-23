@@ -124,8 +124,8 @@ NS_SWIFT_SENDABLE
 
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 /// `breaks` of a way back (`WatchRouter.wayBackBreaks`: pairs of from and to, meters along it) are drawn as an
-/// approach.
-- (void)setRouteLatLons:(nullable NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks;
+/// approach. `name` of a trail or a track, empty for another route, is told where the way along it has none.
+- (void)setRouteLatLons:(nullable NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks name:(NSString *)name;
 /// The marks dropped on the outing, interleaved as the route; nil clears them.
 - (void)setOutingMarksLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
@@ -212,6 +212,16 @@ NS_SWIFT_SENDABLE
 + (BOOL)looksAheadForOuting:(BOOL)isOuting
                   following:(BOOL)isFollowing
                      turned:(BOOL)isMapTurned NS_SWIFT_NAME(looksAhead(isOuting:isFollowing:isMapTurned:));
+/// Whether a place's name is whole there, in pixels: beside the panel and under the clock; hidden otherwise
+/// (wearable::screen::IsNameWhole).
++ (BOOL)isNameWhole:(CGRect)rectPx
+             sizePx:(CGSize)sizePx
+            panelPx:(double)panelPx
+            clockPx:(double)clockPx NS_SWIFT_NAME(isNameWhole(_:sizePx:panelPx:clockPx:));
+/// Whether a place's name leaves the position's mark alone, in pixels (wearable::screen::IsNameClearOf).
++ (BOOL)isName:(CGRect)rectPx
+    clearOfPosition:(CGPoint)pointPx
+           radiusPx:(double)radiusPx NS_SWIFT_NAME(isName(_:clearOf:radiusPx:));
 /// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 + (BOOL)isPositionLowNavigating:(BOOL)isNavigating
                       recording:(BOOL)isRecording
@@ -244,6 +254,14 @@ NS_SWIFT_SENDABLE
                                      tilt:(double)tiltDegrees
                                  marginPx:(double)marginPx
     NS_SWIFT_NAME(frameShape(sizePx:centerOffsetPx:tilt:marginPx:));
+/// Whether the points of that frame, two numbers each, are where its tiles are, this far from their edge
+/// (wearable::WearableFramework::IsSeen).
++ (BOOL)isSeen:(NSArray<NSNumber *> *)points
+            sizePx:(CGSize)sizePx
+    centerOffsetPx:(CGPoint)centerOffsetPx
+              tilt:(double)tiltDegrees
+          marginPx:(double)marginPx
+           sparePx:(double)sparePx NS_SWIFT_NAME(isSeen(_:sizePx:centerOffsetPx:tilt:marginPx:sparePx:));
 
 /// The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom).
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps NS_SWIFT_NAME(guidedZoom(isBicycle:speed:));
@@ -308,6 +326,8 @@ NS_SWIFT_SENDABLE
 /// The last frame moved the labels of an earlier one with the map instead of placing them: draw a frame
 /// again when the map stops, to place them for it.
 @property(nonatomic, readonly) BOOL hasMovedLabels;
+/// The ground's color of the last frame.
+@property(nonatomic, readonly) uint32_t backgroundArgb;
 /// Renders the tiles missing in the last frame, the nearest to the center first, at least one and more for
 /// up to `seconds`. Returns how many were rendered.
 - (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds NS_SWIFT_NAME(renderPendingTiles(for:));

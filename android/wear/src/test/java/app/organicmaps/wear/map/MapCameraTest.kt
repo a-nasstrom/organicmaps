@@ -30,12 +30,7 @@ class MapCameraTest {
 
     @Test
     fun tiltedScreenAndMapRoundTrip() {
-        // As wearable::Tilt gives them for 30 degrees on a screen of 384 pixels.
-        val pitch = Math.toRadians(30.0)
-        val matrix = doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(pitch), 0.0, 0.0, -sin(pitch) / 384, 1.0)
-        val inverse = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1 / cos(pitch), 0.0, 0.0, tan(pitch) / 384, 1.0)
-        val tilt = MapTilt(30.0, matrix, inverse)
-        val camera = MapCamera(42.5, 1.52, 17.0, heading = 123.0, centerOffsetYPx = 96f, tilt = tilt)
+        val camera = MapCamera(42.5, 1.52, 17.0, heading = 123.0, centerOffsetYPx = 96f, tilt = tilt(30.0))
         for ((x, y) in listOf(0f to 0f, 384f to 0f, 100f to 300f, 384f to 384f)) {
             val point = camera.fromScreen(x, y, 384, 384, tileSize)
             val back = camera.toScreen(point[0], point[1], 384, 384, tileSize)
@@ -49,6 +44,34 @@ class MapCameraTest {
         val flat = camera.copy(tilt = MapTilt.FLAT)
         val ahead = flat.fromScreen(192f, 0f, 384, 384, tileSize)
         assert(camera.toScreen(ahead[0], ahead[1], 384, 384, tileSize)[1] > 50f)
+    }
+
+    // As wearable::Tilt gives them on a screen of 384 pixels.
+    private fun tilt(degrees: Double): MapTilt {
+        val pitch = Math.toRadians(degrees)
+        val matrix = doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(pitch), 0.0, 0.0, -sin(pitch) / 384, 1.0)
+        val inverse = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1 / cos(pitch), 0.0, 0.0, tan(pitch) / 384, 1.0)
+        return MapTilt(degrees, matrix, inverse)
+    }
+
+    @Test
+    fun leavingTheFollowingKeepsTheMiddle() {
+        for (degrees in listOf(0.0, 25.0, 30.0)) {
+            for (heading in listOf(0.0, 90.0, 180.0)) {
+                val following = MapCamera(42.5, 1.52, 17.0, heading, 61f, 83f, tilt(degrees))
+                // MapModel.stopFollowing, then a place slid to a point of the flat map (MapFit.keepFocusClear).
+                val middle = following.fromScreen(192f, 192f, 384, 384, tileSize)
+                val left = MapCamera(middle[0], middle[1], 17.0)
+                val seen = following.toScreen(left.lat, left.lon, 384, 384, tileSize)
+                assertEquals(192f, seen[0], 0.5f)
+                assertEquals(192f, seen[1], 0.5f)
+                val place = following.fromScreen(265f, 90f, 384, 384, tileSize)
+                val slid = MapCamera(place[0], place[1], 17.0).dragged(40f, -30f, tileSize)
+                val shown = slid.toScreen(place[0], place[1], 384, 384, tileSize)
+                assertEquals(232f, shown[0], 0.5f)
+                assertEquals(162f, shown[1], 0.5f)
+            }
+        }
     }
 
     @Test

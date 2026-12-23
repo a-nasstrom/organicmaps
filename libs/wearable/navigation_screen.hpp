@@ -130,6 +130,14 @@ double constexpr kWayNameRoom = 9.5;
 // the rim of a round screen. Empty (x above y) when there is nothing.
 m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, double top, double bottom);
 
+// Whether the name of a place is whole there, by the rule of the way's name: beside the panel, inside the rim, with its
+// gap, and under the clock, which takes the top of the screen. It is hidden rather than cut.
+bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double clockPx, m2::RectD const & capsule);
+
+// Whether the name of a place leaves the position's mark, a circle of radiusPx, alone: the white arrow is lost on a
+// white capsule and cuts the name.
+bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule);
+
 // The way ahead goes up the screen, so the map may be leaned back (GetTiltDegrees): on an outing (a navigation or a
 // recording) while it follows the position turned to where the user goes. North up the map is flat.
 bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned);

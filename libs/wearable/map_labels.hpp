@@ -9,6 +9,7 @@
 
 #include "geometry/point2d.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,14 +65,27 @@ std::string FitText(std::string const & text, float fontSize, float maxWidth,
 class PlacesAhead
 {
 public:
-  // How far along the route the user is; off it, it stays where it was.
-  void Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position);
-  void Reset() { m_route = {}; }
-  // For each place whether it is told: all without a route, then only their distance from each other thins them.
-  std::vector<bool> Pick(std::vector<route_ahead::Place> const & places) const;
+  // How far along the route the user is and whether on it; the number is another one for another route. Returns whether
+  // others of the places picked last are told now. Cheap to call at each frame: a step is looked at once.
+  bool Update(std::vector<m2::PointD> const & route, uint64_t routeNumber, std::optional<m2::PointD> const & position);
+  void Reset();
+  // For each place whether it is told: all without a route and off it, where any of them may be needed; then only their
+  // distance from each other thins them.
+  std::vector<bool> const & Pick(std::vector<route_ahead::Place> && places);
+  // How many times the user was looked for on the route.
+  size_t GetSearchesCount() const { return m_searches; }
 
 private:
+  std::vector<bool> Choose() const;
+
   routing::FollowedPolyline m_route;
+  uint64_t m_routeNumber = 0;
+  // The last one looked for on the route.
+  std::optional<m2::PointD> m_position;
+  bool m_isOnRoute = true;
+  size_t m_searches = 0;
+  std::vector<route_ahead::Place> m_places;
+  std::vector<bool> m_picked;
 };
 
 // Whether PlacesAhead chooses among these: the map's places, not the user's marks or the route's points.
@@ -91,14 +105,20 @@ public:
   // as near for a moment. None when no way is near.
   static std::optional<std::string> Choose(std::vector<Way> const & ways, std::optional<std::string> const & last);
 
-  // Near the route its own way there is followed, not another one beside it. Returns whether the name changed.
-  bool Update(DataSource & dataSource, m2::PointD const & position, std::vector<m2::PointD> const & route, int8_t lang);
-  bool Reset();
+  // Near the route its own way there is followed, not another one beside it; the number is another one for another
+  // route. Cheap to call at each frame: a step is looked at once.
+  void Update(DataSource & dataSource, m2::PointD const & position, std::vector<m2::PointD> const & route,
+              uint64_t routeNumber, int8_t lang);
+  void Reset();
   // Empty when the way has none or there is no way.
   std::string GetName() const { return m_name.value_or(std::string()); }
+  // The user goes along the route.
+  bool IsOnRoute() const { return m_isOnRoute; }
 
 private:
   std::optional<std::string> m_name;
   std::optional<m2::PointD> m_position;
+  uint64_t m_routeNumber = 0;
+  bool m_isOnRoute = false;
 };
 }  // namespace wearable

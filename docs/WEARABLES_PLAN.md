@@ -233,6 +233,9 @@ apps show it, the look and the way told apart.
 | The small triangle at the dot's rim | where the watch or phone looks | the compass, always |
 | The arrow in place of the dot | where the user goes | the GPS course, navigating and moving |
 
+- **Changed on the watches (2026-12-23), the user's choice.** The dot and the arrow are one family in every view,
+  and the arrow stays for the whole outing, a recording without a route and a stop too: see
+  [the rules now](WEARABLES_FEATURES.md#compass-button-and-map-orientation). What follows is how it was before.
 - **Done on the watches (2026-12-20).** The user's correction of 2026-12-19's beam: no beam and no glow, the small
   triangle of the screenshot instead, where the watch looks. Off navigation, a route planned and not started, and
   navigating while stopped: the dot in its white rim and the triangle just off the rim, from the compass only;
@@ -300,7 +303,7 @@ apps show it, the look and the way told apart.
 | 12 | done: round trips in a general direction (any, or one of eight) with distinct variants (not along the same or a neighbouring way), each with its real length, climbing and shape; the difficulty a stepper with a rising scale from "Auto"; checked on 40, 46 and 49 mm |
 | 13–17 | planned |
 | 18 | later: workout analysis, after the whole plan |
-| 19 | watches done (2026-12-20): off navigation, planned and stopped the dot with the compass's small triangle at its rim (no beam), navigating and moving the arrow in its place, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
+| 19 | watches done (2026-12-20, changed 2026-12-23): without an outing the dot with the arrow's tip where the watch looks, on an outing the arrow where the user goes, moving or standing, decided in `libs/wearable/position_mark.hpp`; left: a walk on a real watch, the phones |
 
 ## Next: the order from 2026-12-20
 

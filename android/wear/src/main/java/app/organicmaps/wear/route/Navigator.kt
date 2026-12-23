@@ -514,13 +514,13 @@ internal class Navigator(
     fun didReachRouteStart() {
         // The way to the route's start is not its part (as watchOS without "approach in workout").
         workout.didReachRouteStart(model.lastLocation)
-        route?.let { renderer.setRoute(it.line, FloatArray(0), it.breaks) }
+        route?.let { renderer.setRoute(it.line, FloatArray(0), it.breaks, course.routeName(destination)) }
     }
 
     /** The route or its approach built again from the user on the way. */
     fun didRebuild(data: RouteData) {
         route = data
-        renderer.setRoute(data.line, data.approach.line, data.breaks)
+        renderer.setRoute(data.line, data.approach.line, data.breaks, course.routeName(destination))
         keepFollowed(data)
     }
 
@@ -843,7 +843,7 @@ internal class Navigator(
         entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
-        renderer.setRoute(data.line, data.approach.line, data.breaks)
+        renderer.setRoute(data.line, data.approach.line, data.breaks, course.routeName(destination))
         arrivalSeconds = data.arrivalSeconds
         checkDaylight()
         if (startsWhenBuilt) {

@@ -22,7 +22,23 @@ internal interface LocationSource {
      * `isFine`: ten meters or better, by the GPS; else hundreds of meters. At most one position per `distanceMeters`
      * and interval.
      */
-    data class Request(val isFine: Boolean, val distanceMeters: Float, val intervalMs: Long)
+    data class Request(val isFine: Boolean, val distanceMeters: Float, val intervalMs: Long) {
+        companion object {
+            // Between positions; on a rest seldom (our choice: the user is back on the guidance some steps after it).
+            private const val INTERVAL_MS = 1000L
+            private const val REST_INTERVAL_MS = 15_000L
+
+            /**
+             * Ten meters for a map looked at, the best for guidance. On a rest the core asks for coarse ones; here the
+             * GPS looks now and then instead, not to miss the user leaving. One awaited comes standing too.
+             */
+            fun of(plan: PowerPlan, isResting: Boolean, isAwaited: Boolean) = Request(
+                isFine = isResting || plan.location != LocationAccuracy.COARSE,
+                distanceMeters = if (isAwaited) 0f else plan.distanceFilterMeters.toFloat(),
+                intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
+            )
+        }
+    }
 
     /** Nothing happens for the request that runs already. */
     fun start(request: Request, onLocation: (Location) -> Unit)

@@ -15,7 +15,7 @@ struct MapLabelsView: View {
         if let frame = layer.frame {
           let place = MapLabelsCanvas.Place(layer.placement, sizePx: frame.sizePx)
           MapLabelsCanvas(labels: frame.labels, sizePx: place.isWhole ? frame.screenPx : frame.sizePx,
-                          scale: model.scale, place: place)
+                          scale: model.scale, place: place, capsules: wholeCapsules(of: frame, at: place))
             .equatable()
             .offset(place.isWhole ? .zero : layer.placement.offset)
         }
@@ -29,6 +29,21 @@ struct MapLabelsView: View {
       }
       .allowsHitTesting(false)
       .accessibilityHidden(true)
+  }
+
+  /// The names of places seen whole where the camera shows them now, by their numbers.
+  private func wholeCapsules(of frame: MapLayer.Frame, at place: MapLabelsCanvas.Place) -> [Int] {
+    let offset = layer.placement.offset
+    // The frame is centered on the screen, then moved.
+    let origin = place.isWhole ? .zero
+      : CGPoint(x: (frame.screenPx.width - frame.sizePx.width) / 2 + offset.width * model.scale,
+                y: (frame.screenPx.height - frame.sizePx.height) / 2 + offset.height * model.scale)
+    return frame.labels.capsules.indices.filter { index in
+      let capsule = frame.labels.capsules[index]
+      let center = place.matrix.project(capsule.centerPx), size = capsule.sizePx
+      return model.isNameWhole(CGRect(x: origin.x + center.x - size.width / 2, y: origin.y + center.y - size.height / 2,
+                                      width: size.width, height: size.height))
+    }
   }
 }
 
@@ -59,9 +74,12 @@ private struct MapLabelsCanvas: View, Equatable {
   let sizePx: CGSize
   let scale: CGFloat
   let place: Place
+  /// The numbers of the capsules shown.
+  let capsules: [Int]
 
   nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.labels === rhs.labels && lhs.sizePx == rhs.sizePx && lhs.scale == rhs.scale && lhs.place == rhs.place
+    lhs.labels === rhs.labels && lhs.sizePx == rhs.sizePx && lhs.scale == rhs.scale && lhs.place == rhs.place &&
+      lhs.capsules == rhs.capsules
   }
 
   var body: some View {
@@ -74,8 +92,8 @@ private struct MapLabelsCanvas: View, Equatable {
       for badge in labels.badges {
         draw(badge, in: context)
       }
-      for capsule in labels.capsules {
-        draw(capsule, in: context)
+      for index in capsules {
+        draw(labels.capsules[index], in: context)
       }
     }
     .frame(width: sizePx.width / scale, height: sizePx.height / scale)

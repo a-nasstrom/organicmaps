@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -554,7 +554,7 @@ showing where the north is by the watch's compass, whichever way the map is turn
 
 Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
-  compass; the triangle at the position still is.
+  compass; the mark at the position still is.
 - One heading for both watches, smoothed in the core (`wearable::PositionHeading`, D-D, 2026-12-21): the compass's
   look and the GPS course each by a time-weighted circular mean (a mean of unit vectors, so 359° and 1° give 0°).
   The compass: a mean of 1.5 s, so that the wrist's swing of ±30° while walking stays within some ±5° and the
@@ -574,57 +574,58 @@ Rules:
   fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
   (unreliable, an uncalibrated magnetometer: not passed). Neither's accuracy weighs the mean yet.
 - Without a compass the needle shows the map's north.
-- Off navigation the position is the blue dot in its white rim: standing, moving, turning, the approach, a route
-  planned and not started, a recording without a route, with the compass or without it
-  ([step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes), the user's choice, 2026-12-20).
-- The small triangle just off the dot's rim is where the watch looks: the compass only, never the course; without a
-  compass heading, the dot alone. No beam, no glow. 6 points wide and 7.5 long (the dot is 12 across), its base
-  notched 1.5 points so that its tip reads at any angle; 1.5 points off the 2-point white rim, white on a 1-point
-  blue edge of the dot's color: the white reads on the dark map and over the route's line, the edge on the light
-  map. It follows the core's smoothed look, which glides between the compass's steps.
-- Navigating (started, not only planned) and moving, the phone's arrow where the user goes is in place of the dot
-  and the triangle, with or without the compass: the two modes look apart at a glance. The core's trusted course
-  (the GPS's, else the last positions'); on the route along it, as
-  [the position on the route](#position-on-the-route). Moving from 0.7 m/s, stopped below 0.4 m/s, so that it does
-  not blink at stops (our choice), or when no position came for as long as the distance filter takes at 0.4 m/s (at
-  least 5 s): standing, the GPS gives none. While a workout runs, moving is its `Snapshot`'s. Navigating and
-  standing, the dot and the triangle again.
-- Before 2026-12-19 the arrow came off navigation too, whenever moving without a compass heading (the simulators, the
-  setting off, the power saved): the user's report.
+- The position's mark is one family of two marks in all four views (the user's choice, 2026-12-23; until then the
+  dot and a triangle everywhere but navigating and moving, see
+  [step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes)):
+  - On an outing (a route, the approach to it, a way back, a recording without a route; on Wear OS the phone's
+    guidance too) the arrow where the user goes, moving, standing or paused, without the circle of the accuracy. It
+    is the core's trusted course (the GPS's, else the last positions'), on the route along it, as
+    [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
+    outing's last one. Before the outing's first course it points where the watch looks, by the compass.
+  - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
+    just off it, the arrow's tip where the watch looks: the compass only, never the course.
+  - No direction known, on an outing too: the dot alone.
+- The arrow's tip at the dot is the arrow itself, smaller (4 to 9 points of size), so with its angle and notch; the
+  dot's radius is 6. As an outing begins, the tip grows into the arrow for 0.35 s, turning to the way, and the dot
+  shrinks under it; as it ends, back.
+- Both are filled with the look's `m_position`, their edge outside the fill is of its `m_positionRim`: the route's
+  blue with a white edge of 1.5 points on Light; white with a dark hairline of 0.5 points on Dark, Neon Blue and
+  Roadster.
+- The position lost, the mark is dimmed; so is a recovered workout's last journaled position before the first fix.
 
-Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `GetPositionMark` (which mark and its angle),
-`GetWayCourse` (along the route); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
+Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes and its
+glide), `GetWayCourse` (along the route); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
 (the look, the trusted course, the speed), `TurnMap` (where the map turns, by 5°); the heading is passed to the
 renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
-`northOnScreen`, `updateMapHeading`, `bearing`, `shownLook` (the core's look), `positionHeading` (`WatchHeading`),
-`updateLayer`, `isMoving`, `movingCourse`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`,
-`MyPositionMark`, `LookTriangle`, `PositionArrow`;
+`northOnScreen`, `updateMapHeading`, `bearing`, `positionMarker`, `updateMark`, `positionHeading` (`WatchHeading`),
+`updateLayer`, `isMoving`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`,
+`MyPositionMark`, `PositionArrow`;
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `shownLook`), `PositionHeading.kt` (the core's look,
-course and speed), `MarkTracker.kt` (`isMoving`),
-`WearMapNative.nativeTrackerState`, `nativePositionMark`, `nativeWayCourse`, `nativeHeading*`, `nativeTurnMap`,
+`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `PositionMarker.kt`, `PositionHeading.kt`
+(the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
+`WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeWayCourse`, `nativeHeading*`, `nativeTurnMap`,
 `PositionButton.kt` (the
-needle, the location arrow with the compass off), `PositionPainter.kt` (the dot, the triangle, the arrow of the way).
+needle, the location arrow with the compass off), `PositionPainter.kt` (the dot and the arrow).
 The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
 setting comes with the settings screen. Checked on the three emulator sizes with the emulator's magnetic field
 turned (`adb emu sensor set magnetic-field`). The dot with a beam came here first (2026-12-15), to watchOS on
 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
 
-Tests: `position_mark_tests.cpp` (`PositionMark_WayArrowOnlyNavigatingAndMoving`, `PositionMark_NoCompass`,
-`PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
+Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
+`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
 sparse courses, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
 regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
-the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The triangle
-on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
-wrist, standing and walking off a route; navigating and moving, on foot and by bike, the arrow alone, and the dot
-again some seconds after a stop; off a route, moving or not, never the arrow.
+the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The arrow's tip
+at the dot on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
+wrist, standing and walking without an outing, never the large arrow then; on a route and on a recording
+without one, on foot and by bike, the arrow alone, still there minutes after a stop, the same way.
 
 The switch to north up and back glides as the map's turns along the way do (`MapModel.updateMapHeading` sets
 the heading the map turns to, 0 for north up; it jumped before while navigating).
@@ -651,8 +652,8 @@ the phone's drape moves its camera over the cached geometry. The position's arro
 layers of their own over it.
 
 Rules:
-- The drawn position, the map's heading and the arrow's bearing go toward the latest ones (the directions as the
-  core smoothed them, the triangle as it gives it) by
+- The drawn position, the map's heading and the mark's angle go toward the latest ones (the directions as the
+  core smoothed them) by
   1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
   done within 0.3 m and 0.5° (our choice).
 - Steps every 1/60 s, only while anything glides; they move the last frame, they do not compose one.
@@ -1360,6 +1361,37 @@ dropped pin; the hearts are My places of `library/Library.kt`.
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 
 History: d89e94a, 90ab2c8, fd5f02b.
+
+## The map of an outing
+
+What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
+shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
+Under the position is the name of the way being followed. The map leans back while it is turned along the way.
+
+Rules:
+- On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next badges ahead are
+  shown; off it all of them. A place selected keeps its badge.
+- A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
+  the way's name, and off the position's mark, which is lost on a white capsule. It is looked at where the name is now,
+  as the map moves.
+- A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
+- Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
+  the phone's route and a recovered line have none.
+- The position is low and the map leans back only once a direction is known.
+- Moved by the user, the map is north up and flat again; what is in the screen's middle stays there. When the outing or
+  its panel ends, the position glides to its other place.
+
+Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
+`screen::GetFollowedAnchor`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
+`tilt.*`.
+
+watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.
+
+Wear OS: `MapModel.kt`, `MapRenderer.kt`, `FrameShape.kt`, `LabelPainter.kt`.
+
+Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLayer_BookmarksOnAnOuting`),
+`navigation_screen_tests.cpp` (`NavigationScreen_NameIsWholeOrHidden`), `wearable_framework_tests.cpp`
+(`WearableFramework_Outing`, `_SelectedPlaceStays`, `_LeaveFollowing`, `_TilesOnWholePixels`), `MapCameraTest.kt`.
 
 ## Bookmark lists
 

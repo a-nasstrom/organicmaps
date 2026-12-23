@@ -53,6 +53,8 @@ public:
 
   // The frame for the screen: its width, height and the offset of the center from its middle.
   static std::vector<float> GetFrame(View const & view);
+  // Whether its points, two numbers each, are where its tiles are, this far from their edge.
+  static bool IsSeen(View const & view, std::vector<float> const & px, float sparePx);
   // The tile space and the tiles of a frame: anchor x, y, heading in radians, square width, height, then
   // x, y, zoom, minX, minY, maxX, maxY of every tile.
   std::vector<float> GetVisibleTiles(View const & view) const;
@@ -109,9 +111,10 @@ public:
   // For the router, which reads the maps on its own thread.
   DataSource & GetDataSource() { return m_framework.GetDataSource(); }
 
-  // The planned route with its breaks (Guidance::GetBreaks) and the approach to its start; empty clears them.
+  // The planned route with its breaks (Guidance::GetBreaks), a trail's or a track's name, and the approach to its
+  // start; empty clears them.
   void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach,
-                std::vector<wearable::RouteBreak> const & breaks = {});
+                std::vector<wearable::RouteBreak> const & breaks = {}, std::string const & name = {});
   // The marks dropped on the outing, in their order; empty clears them.
   void SetOutingMarks(std::vector<m2::PointD> && marks);
   // Meters above the sea from the terrain files, NaN where there are none.

@@ -369,10 +369,13 @@ UNIT_TEST(NavigationScreen_PositionLow)
 UNIT_TEST(NavigationScreen_FollowedAnchor)
 {
   double constexpr kEps = 1e-9;
-  auto const test = [&](m2::PointD const & anchor, double x, double y)
+  // Within a pixel, and on a whole one from the middle.
+  auto const testPx = [](m2::PointD const & size, m2::PointD const & anchor, double x, double y)
   {
-    TEST_ALMOST_EQUAL_ABS(anchor.x, x, kEps, (anchor));
-    TEST_ALMOST_EQUAL_ABS(anchor.y, y, kEps, (anchor));
+    m2::PointD const px((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
+    TEST_LESS(std::abs(px.x - (x - 0.5) * size.x), 1, (size, anchor));
+    TEST_LESS(std::abs(px.y - (y - 0.5) * size.y), 1, (size, anchor));
+    TEST(px.EqualDxDy({std::round(px.x), std::round(px.y)}, 1e-6), (size, px));
   };
   // The smallest and the largest Wear OS screens and Apple Watches, and the studied round one.
   m2::PointD const round[] = {{384, 384}, {480, 480}, {466, 466}};
@@ -381,10 +384,10 @@ UNIT_TEST(NavigationScreen_FollowedAnchor)
   {
     for (double const panel : {0.0, 0.32})
     {
-      test(GetFollowedAnchor(size, true, panel, false), 0.5 + panel / 2, 0.5);
+      testPx(size, GetFollowedAnchor(size, true, panel, false), 0.5 + panel / 2, 0.5);
       // Under the position the way's name of kWayNameRoom is whole beside the panel and inside the rim.
       auto const anchor = GetFollowedAnchor(size, true, panel, true);
-      TEST_ALMOST_EQUAL_ABS(anchor.x, 0.5 + panel / 2, kEps, ());
+      TEST_ALMOST_EQUAL_ABS(anchor.x, 0.5 + panel / 2, 0.5 / size.x + kEps, ());
       double const font = kWayNameFont * size.y;
       double const y = (anchor.y + kWayNameOffset) * size.y;
       double const half = (kWayNameHeight / 2 + kWayNameGap) * font;
@@ -392,20 +395,46 @@ UNIT_TEST(NavigationScreen_FollowedAnchor)
       double const spare = span.y - span.x - (kWayNameRoom + 2 * kWayNameGap) * font;
       TEST_GREATER(spare, -kEps, (size, panel));
       // And as low as that allows.
-      TEST(anchor.y == kAheadHeight || spare < kEps, (size, panel, anchor));
+      TEST(kAheadHeight - anchor.y < 1 / size.y || spare < 4, (size, panel, anchor, spare));
     }
-    test(GetFollowedAnchor(size, true, 0, true), 0.5, kAheadHeight);
-    TEST_ALMOST_EQUAL_ABS(GetFollowedAnchor(size, true, 0.32, true).y, 0.721, 1e-3, ());
+    testPx(size, GetFollowedAnchor(size, true, 0, true), 0.5, kAheadHeight);
+    TEST_ALMOST_EQUAL_ABS(GetFollowedAnchor(size, true, 0.32, true).y, 0.721, 1 / size.y + 1e-3, ());
   }
   for (auto const & size : rectangular)
   {
-    test(GetFollowedAnchor(size, false, 0, true), 0.5, 0.75);
-    test(GetFollowedAnchor(size, false, 0, false), 0.5, 0.5);
-    test(GetFollowedAnchor(size, false, 0.38, true), 0.69, 0.75);
-    test(GetFollowedAnchor(size, false, 0.38, false), 0.69, 0.5);
+    testPx(size, GetFollowedAnchor(size, false, 0, true), 0.5, 0.75);
+    testPx(size, GetFollowedAnchor(size, false, 0, false), 0.5, 0.5);
+    testPx(size, GetFollowedAnchor(size, false, 0.38, true), 0.69, 0.75);
+    testPx(size, GetFollowedAnchor(size, false, 0.38, false), 0.69, 0.5);
   }
   // A panel so wide that no height is left on the circle: the middle, not a broken number.
-  test(GetFollowedAnchor({384, 384}, true, 0.6, true), 0.8, 0.5);
+  testPx({384, 384}, GetFollowedAnchor({384, 384}, true, 0.6, true), 0.8, 0.5);
+}
+
+UNIT_TEST(NavigationScreen_NameIsWholeOrHidden)
+{
+  // An Apple Watch SE beside its panel, the clock over the top; a small round watch.
+  auto const onSe = [](double left, double top)
+  { return IsNameWhole({324, 394}, false, 123, 60, {left, top, left + 100, top + 30}); };
+  TEST(onSe(160, 200), ());
+  TEST(!onSe(160, 30), ("Under the clock"));
+  TEST(!onSe(160, 62), ("Its gap from the clock"));
+  TEST(!onSe(100, 200), ("Cut by the panel"));
+  TEST(!onSe(222, 200), ("Its gap from the edge"));
+  TEST(!onSe(260, 200) && !onSe(160, 380), ("Cut by the edges"));
+  auto const onRound = [](double left, double top)
+  { return IsNameWhole({384, 384}, true, 0, 36, {left, top, left + 100, top + 30}); };
+  TEST(onRound(140, 60) && onRound(270, 180), ());
+  TEST(!onRound(270, 60) && !onRound(20, 330), ("Cut by the rim"));
+}
+
+UNIT_TEST(NavigationScreen_NameClearOfPosition)
+{
+  m2::RectD const capsule(150, 280, 300, 316);
+  TEST(!IsNameClearOf({224, 295}, 24, capsule), ("The arrow on the name"));
+  TEST(!IsNameClearOf({224, 330}, 24, capsule) && !IsNameClearOf({310, 300}, 24, capsule), ("Over its edge"));
+  TEST(IsNameClearOf({224, 340}, 24, capsule) && IsNameClearOf({126, 300}, 24, capsule), ("Beside it"));
+  TEST(IsNameClearOf({318, 334}, 24, capsule), ("Off its corner"));
 }
 
 UNIT_TEST(NavigationScreen_GuidedZoom)

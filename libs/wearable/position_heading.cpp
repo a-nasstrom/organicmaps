@@ -359,4 +359,9 @@ double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool
     return target;
   return current;
 }
+
+bool IsMapTurned(MapTurn turn, bool wasTurned, double wayCourse, double look)
+{
+  return turn != MapTurn::NorthUp && (wasTurned || wayCourse >= 0 || look >= 0);
+}
 }  // namespace wearable

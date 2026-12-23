@@ -136,6 +136,8 @@ public:
   static double ClampZoom(double zoom);
   // The frame for the screen, this much bigger on each side.
   static Frame GetFrame(Viewport const & screen, uint32_t marginPx);
+  // Whether the points of the picture are where its tiles are, this far from their edge.
+  static bool IsSeen(Frame const & frame, std::vector<m2::PointF> const & points, float sparePx);
   static TileSpace GetTileSpace(Viewport const & viewport);
   m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
@@ -214,6 +216,8 @@ private:
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);
   void ClearOverlays();
   OutingStyle GetOutingStyle() const;
+  // Told under the position: the name of the way followed, or of the route where the way along it has none.
+  std::string GetWayName() const;
 
   Params m_params;
   std::unique_ptr<FrozenDataSource> m_dataSource;

@@ -3,6 +3,7 @@
 #include "wearable/navigation_screen.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "indexer/classificator_loader.hpp"
 #include "indexer/map_style.hpp"
 
 #include "platform/measurement_utils.hpp"
@@ -251,6 +252,13 @@ UNIT_TEST(WearableFramework_Styles)
     TEST_GREATER(framework.GetSymbolAtlas().GetSymbolsCount(), 100, (view));
     TEST(routeColor(), (view));
   }
+  // Of the styles left only outdoors stays in the memory; chosen again, one draws as before.
+  TEST(!classificator::IsStyleLoaded(MapStyleDefaultLight), ());
+  TEST(!classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
+  TEST(classificator::IsStyleLoaded(MapStyleOutdoorsLight), ());
+  framework.SetStyle(MapStyleDefaultDark);
+  TEST(GetColors(framework.RenderTile(key)) == GetColors(dark), ());
+  framework.SetStyle(MapStyleOutdoorsRoadster);
 
   framework.SetStyle(MapStyleDefaultLight);
   TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());
@@ -438,6 +446,71 @@ UNIT_TEST(WearableFramework_HeadingUp)
 // The position beside a panel and low, on the watches' smallest and largest screens: the map's points and the screen's
 // go one into the other, a tap at the position's place is the position, and the tiles cover the screen, its margin of a
 // frame too, at any heading.
+struct WatchScreen
+{
+  uint32_t m_width, m_height;
+  bool m_isRound;
+  double m_panel;
+};
+// The smallest and the largest of each platform, with the share of their panel.
+std::initializer_list<WatchScreen> const kWatchScreens = {
+    {384, 384, true, 0.32}, {480, 480, true, 0.32}, {324, 394, false, 0.38}, {422, 514, false, 0.38}};
+
+Viewport MakeFollowing(WatchScreen const & watch, double panel, m2::PointD const & position, double zoom)
+{
+  Viewport viewport{position, zoom, watch.m_width, watch.m_height};
+  m2::PointD const size(watch.m_width, watch.m_height);
+  auto const anchor = screen::GetFollowedAnchor(size, watch.m_isRound, panel, true /* isLow */);
+  viewport.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
+  return viewport;
+}
+
+// The tiles of a north-up map beside the panel are drawn on whole pixels: between them they would be soft.
+UNIT_TEST(WearableFramework_TilesOnWholePixels)
+{
+  auto const isWhole = [](float px) { return std::abs(px - std::round(px)) < 1e-3; };
+  for (auto const & watch : kWatchScreens)
+  {
+    for (double const panel : {0.0, watch.m_panel})
+    {
+      auto const viewport = MakeFollowing(watch, panel, mercator::FromLatLon(46.6215, 14.2990), 17);
+      TEST(isWhole(viewport.m_centerOffsetPx.x) && isWhole(viewport.m_centerOffsetPx.y), (watch.m_width, panel));
+      auto const frame = WearableFramework::GetFrame(viewport, 96);
+      auto const space = WearableFramework::GetTileSpace(frame.m_ground);
+      // From the square's corner to the frame's.
+      TEST(isWhole(space.m_anchor.x - space.m_viewport.m_widthPx / 2.0f), (watch.m_width, panel, space.m_anchor));
+      TEST(isWhole(space.m_anchor.y - space.m_viewport.m_heightPx / 2.0f), (watch.m_width, panel, space.m_anchor));
+    }
+  }
+}
+
+// The following is left for a flat map, north up: what is in the screen's middle stays there, and a place chosen slides
+// from where it is on that map to the middle, not from where the following showed it.
+UNIT_TEST(WearableFramework_LeaveFollowing)
+{
+  WearableFramework framework({});
+  WatchScreen const watch{324, 394, false, 0.38};
+  m2::PointF const middle(162, 197), finger(224, 100);
+  for (double const tilt : {0.0, 25.0, 30.0})
+  {
+    for (double const heading : {0.0, 90.0, 180.0})
+    {
+      auto following = MakeFollowing(watch, watch.m_panel, mercator::FromLatLon(46.6215, 14.2990), 17);
+      following.m_heading = heading * std::numbers::pi / 180;
+      following.m_tilt = MakeTilt(tilt, watch.m_height);
+      m2::PointD const place = framework.FromScreen(following, finger);
+
+      Viewport const left{framework.FromScreen(following, middle), 17, watch.m_width, watch.m_height};
+      TEST(framework.ToScreen(following, left.m_center).EqualDxDy(middle, 0.5f), (tilt, heading));
+      // As MWMWatchMap.centerByDragging.
+      m2::PointF const pan = middle - framework.ToScreen(left, place);
+      Viewport slid = left;
+      slid.m_center = framework.FromScreen({left.m_center, 17, 0, 0}, m2::PointF(0, 0) - pan);
+      TEST(framework.ToScreen(slid, place).EqualDxDy(middle, 0.5f), (tilt, heading));
+    }
+  }
+}
+
 UNIT_TEST(WearableFramework_FollowedBesideAPanel)
 {
   WearableFramework framework({});
@@ -576,6 +649,27 @@ UNIT_TEST(WearableFramework_Outing)
   framework.SetStyle(MapStyleOutdoorsRoadster);
   TEST_EQUAL(place().m_wayName->m_fillColor, GetLook(View::Roadster).m_capsule, ());
 
+  // A trail's or a track's name where the way along it has none, and only on it; a way's own name is before it.
+  auto & user = framework.GetUserLayer();
+  auto const nameless = mercator::FromLatLon(10, 10);
+  user.SetRoute({nameless, mercator::FromLatLon(10, 10.01)}, {}, "Alpe-Adria-Trail");
+  TEST(framework.SetOuting({true, nameless, 300}), ());
+  viewport.m_center = nameless;
+  auto const getName = [&]
+  {
+    auto const name = framework.PlaceOverlays(viewport, {}, measurer).m_wayName;
+    return name ? name->m_text.m_text : std::string();
+  };
+  framework.SetOuting({true, nameless, 416, false, {416, 496}});
+  TEST_EQUAL(getName(), "Alpe-Adria-Trail", ());
+  TEST(framework.SetOuting({true, mercator::FromLatLon(10.001, 10), 416, false, {416, 496}}), ());
+  TEST_EQUAL(getName(), "", ());
+  viewport.m_center = position;
+  user.SetRoute({position, position + m2::PointD(1e-3, 0)}, {}, "Alpe-Adria-Trail");
+  TEST(framework.SetOuting({true, position, 416, false, {416, 496}}), ());
+  TEST_EQUAL(getName(), street->m_text, ());
+  user.SetRoute({});
+
   // Away from any way there is no name, and it is told once that it is gone.
   TEST(framework.SetOuting({true, mercator::FromLatLon(10, 10), 300}), ());
   TEST(!place().m_wayName, ());
@@ -593,5 +687,46 @@ UNIT_TEST(WearableFramework_Outing)
   TEST_EQUAL(after.m_symbols.size(), before.m_symbols.size(), ());
   TEST_EQUAL(after.m_texts.size(), before.m_texts.size(), ());
   TEST(!after.m_wayName, ());
+}
+
+// On a route its next places are told, and the one the user looks at whatever its turn, before the others beside it.
+UNIT_TEST(WearableFramework_SelectedPlaceStays)
+{
+  WearableFramework framework({});
+  FakeMeasurer const measurer;
+  Viewport const viewport{mercator::FromLatLon(46.62, 14.30), 17, 400, 400};
+  std::vector<cpu_render::Overlay> water(3);
+  m2::PointF const places[] = {{100, 100}, {200, 300}, {208, 300}};
+  for (size_t i = 0; i < water.size(); ++i)
+  {
+    water[i].m_kind = cpu_render::OverlayKind::Water;
+    water[i].m_position = places[i];
+  }
+  auto const getBadges = [&]
+  {
+    std::vector<m2::PointF> centers;
+    for (auto const & badge : framework.PlaceOverlays(viewport, {}, measurer, water).m_badges)
+      centers.push_back(badge.m_center);
+    return centers;
+  };
+  Outing const outing{true, {}, 400, false, {400, 400}};
+  framework.SetOuting(outing);
+  using Centers = std::vector<m2::PointF>;
+  TEST_EQUAL(getBadges(), Centers({places[0], places[1]}), ());
+
+  // A route elsewhere has none of them.
+  auto & user = framework.GetUserLayer();
+  user.SetRoute({mercator::FromLatLon(10, 10), mercator::FromLatLon(10, 10.01)});
+  TEST(framework.SetOuting(outing), ("The labels are placed again"));
+  TEST_EQUAL(getBadges(), Centers(), ());
+  auto const select = [&](m2::PointF const & px)
+  {
+    user.SetTracksAndBookmarks({}, {{.m_point = framework.FromScreen(viewport, px), .m_shape = MarkShape::Halo}});
+    return getBadges();
+  };
+  TEST_EQUAL(select(places[2]), Centers({places[2]}), ());
+  user.SetRoute({});
+  framework.SetOuting(outing);
+  TEST_EQUAL(select(places[2]), Centers({places[2], places[0]}), ());
 }
 }  // namespace wearable_framework_tests

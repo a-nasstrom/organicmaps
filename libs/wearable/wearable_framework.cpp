@@ -378,6 +378,8 @@ void WearableFramework::SetStyle(MapStyle style)
   // As Framework::MarkMapStyle: the classificator stays, the rules of another family load once.
   classificator::EnsureStyleLoaded(style);
   GetStyleReader().SetCurrentStyle(style);
+  // Each style takes megabytes of a watch: a view left is loaded again if it is chosen again.
+  classificator::FreeStyleRules(m_params.m_style);
   m_params.m_style = style;
   m_renderer->SetStyle(style);
   m_userLayer.SetView(GetView(style));
@@ -391,21 +393,30 @@ bool WearableFramework::SetOuting(Outing const & outing)
   bool changed = outing.m_isActive != m_outing.m_isActive ||
                  (outing.m_isActive &&
                   (outing.m_freeWidthPx != m_outing.m_freeWidthPx || outing.m_screenPx != m_outing.m_screenPx));
+  std::string const before = GetWayName();
   m_outing = outing;
+  m_userLayer.SetOuting(outing.m_isActive);
   if (outing.m_isActive)
-    m_placesAhead.Update(m_userLayer.GetRoute(), outing.m_position);
+    changed |= m_placesAhead.Update(m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(), outing.m_position);
   else
     m_placesAhead.Reset();
   if (outing.m_isActive && outing.m_position)
   {
-    changed |= m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(),
-                                    StringUtf8Multilang::GetLangIndex(m_params.m_lang));
+    m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(),
+                         StringUtf8Multilang::GetLangIndex(m_params.m_lang));
   }
   else
   {
-    changed |= m_followedWay.Reset();
+    m_followedWay.Reset();
   }
-  return changed;
+  return changed || GetWayName() != before;
+}
+
+std::string WearableFramework::GetWayName() const
+{
+  if (auto const name = m_followedWay.GetName(); !name.empty() || !m_followedWay.IsOnRoute())
+    return name;
+  return m_userLayer.GetRouteName();
 }
 
 OutingStyle WearableFramework::GetOutingStyle() const
@@ -471,6 +482,11 @@ bool Intersect(std::vector<m2::PointD> const & a, std::vector<m2::PointD> const 
 
 // Texts along lines farther away are too small on the leaned ground beside the upright labels: they only crowd it.
 double constexpr kMinPathTextScale = 0.7;
+
+// The selected place is the badge this near to its point: a building's label is not where its entrance is.
+double constexpr kSelectedPlaceMeters = 15;
+// Before the map's own ones, after the user's marks and the route's points (user_layer.cpp).
+int32_t constexpr kSelectedPlacePriority = std::numeric_limits<int32_t>::max() - 10;
 }  // namespace
 
 Viewport Frame::GetTilted() const
@@ -528,6 +544,25 @@ Frame WearableFramework::GetFrame(Viewport const & screen, uint32_t marginPx)
   return frame;
 }
 
+bool WearableFramework::IsSeen(Frame const & frame, std::vector<m2::PointF> const & points, float sparePx)
+{
+  auto seen = frame.m_seen;
+  if (seen.empty())
+  {
+    float const w = frame.m_ground.m_widthPx, h = frame.m_ground.m_heightPx;
+    seen = {{0, 0}, {w, 0}, {w, h}, {0, h}};
+  }
+  // Convex and clockwise on the screen: inside is on the right of each side.
+  for (size_t i = 0; i < seen.size(); ++i)
+  {
+    m2::PointF const & from = seen[i];
+    m2::PointF const side = (seen[(i + 1) % seen.size()] - from).Normalize();
+    if (!std::ranges::all_of(points, [&](m2::PointF const & p) { return CrossProduct(side, p - from) >= sparePx; }))
+      return false;
+  }
+  return true;
+}
+
 m2::PointF WearableFramework::ToScreen(Viewport const & viewport, m2::PointD const & mercator) const
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
@@ -553,7 +588,8 @@ TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
   // The farthest screen corner from the anchor bounds the square at any heading.
   float const dx = std::max(space.m_anchor.x, viewport.m_widthPx - space.m_anchor.x);
   float const dy = std::max(space.m_anchor.y, viewport.m_heightPx - space.m_anchor.y);
-  auto const side = static_cast<uint32_t>(std::ceil(2 * std::hypot(dx, dy)));
+  // Even: its center is on a whole pixel, as the anchor is.
+  uint32_t const side = 2 * static_cast<uint32_t>(std::ceil(std::hypot(dx, dy)));
   space.m_viewport.m_widthPx = space.m_viewport.m_heightPx = side;
   space.m_viewport.m_heading = 0;
   space.m_viewport.m_centerOffsetPx = {0, 0};
@@ -727,14 +763,35 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
         if (IsPlaceBadge(overlay.m_kind))
           places.push_back({GetBadgeSymbol(overlay.m_kind),
                             FromScreen(tilted, overlay.m_position * source.m_scale + source.m_offset)});
-    auto const isTold = m_placesAhead.Pick(places);
+    // The place the user looks at stays whatever its turn, before the others beside it.
+    std::optional<size_t> selected;
+    if (auto const point = m_userLayer.GetSelected())
+    {
+      double nearest = kSelectedPlaceMeters;
+      for (size_t i = 0; i < places.size(); ++i)
+      {
+        if (double const meters = mercator::DistanceOnEarth(*point, places[i].m_point); meters <= nearest)
+        {
+          nearest = meters;
+          selected = i;
+        }
+      }
+    }
+    auto isTold = m_placesAhead.Pick(std::move(places));
+    if (selected)
+      isTold[*selected] = true;
     size_t index = 0;
+    for (auto & copy : copies)
+      for (auto & overlay : copy)
+        if (IsPlaceBadge(overlay.m_kind) && index++ == selected)
+          overlay.m_priority = kSelectedPlacePriority;
+    index = 0;
     for (auto & copy : copies)
       std::erase_if(copy, [&](auto const & overlay) { return IsPlaceBadge(overlay.m_kind) && !isTold[index++]; });
   }
   std::optional<cpu_render::PlacedCapsule> wayName;
   std::vector<m2::RectF> taken;
-  if (auto const name = m_followedWay.GetName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
+  if (auto const name = GetWayName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
   {
     m2::PointF const position = ToScreen(tilted, *m_outing.m_position);
     // Of the screen, not of the bigger frame around it.

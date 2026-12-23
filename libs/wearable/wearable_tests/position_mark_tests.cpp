@@ -1,8 +1,13 @@
 #include "testing/testing.hpp"
 
+#include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 
+#include <array>
+#include <limits>
 #include <optional>
+#include <string>
+#include <utility>
 
 namespace position_mark_tests
 {
@@ -70,59 +75,174 @@ UNIT_TEST(PositionMark_MovingByTheWorkoutsStop)
   TEST(!lost.IsLost(90), ());
 }
 
-void TestMark(PositionMark const & mark, PositionMark::Kind kind, double angle)
-{
-  TEST_EQUAL(mark.m_kind, kind, ());
-  TEST_EQUAL(mark.m_angle, angle, ());
-}
+double constexpr kAtOnce = std::numeric_limits<double>::infinity();
+std::array constexpr kViews = {View::Light, View::Dark, View::NeonBlue, View::Roadster};
 
-UNIT_TEST(PositionMark_WayArrowOnlyNavigatingAndMoving)
+enum class Shown
 {
-  using Kind = PositionMark::Kind;
-  // Off a route, standing or moving: the dot with its triangle where the watch looks, never the course.
-  TestMark(GetPositionMark(View::Light, false, false, -1, 30), Kind::Dot, 30);
-  TestMark(GetPositionMark(View::Light, true, false, 120, 30), Kind::Dot, 30);
-  // Navigating and stopped (a route planned only is no navigation): the dot and the triangle again.
-  TestMark(GetPositionMark(View::Light, false, true, 120, 30), Kind::Dot, 30);
-  // Navigating and moving: the arrow along the way, the compass not shown.
-  TestMark(GetPositionMark(View::Light, true, true, 120, 30), Kind::WayArrow, 120);
-  TestMark(GetPositionMark(View::Light, true, true, 120, -1), Kind::WayArrow, 120);
-  // Moving without a course yet: the dot.
-  TestMark(GetPositionMark(View::Light, true, true, -1, 30), Kind::Dot, 30);
-}
+  Dot,
+  DotAndTip,
+  Arrow
+};
 
-// The neon views: the arrow alone while guided and moving, the rest as in the other views.
-UNIT_TEST(PositionMark_PlainArrow)
+void TestMark(PositionMarker const & marker, Shown shown, double angle, std::string const & what)
 {
-  using Kind = PositionMark::Kind;
-  for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
+  for (auto const view : kViews)
   {
-    bool const isNeon = view == View::NeonBlue || view == View::Roadster;
-    TestMark(GetPositionMark(view, true, true, 120, 30), isNeon ? Kind::PlainArrow : Kind::WayArrow, 120);
-    TestMark(GetPositionMark(view, false, true, 120, 30), Kind::Dot, 30);
-    TestMark(GetPositionMark(view, true, false, 120, 30), Kind::Dot, 30);
-    TestMark(GetPositionMark(view, true, true, -1, 30), Kind::Dot, 30);
+    auto const mark = marker.Get(view);
+    TEST_ALMOST_EQUAL_ABS(mark.m_angle, angle, 1e-9, (view, what));
+    // Never both the dot and the large arrow, never nothing; the accuracy under the dot only.
+    TEST_EQUAL(mark.m_dotRadius > 0, shown != Shown::Arrow, (view, what));
+    TEST_EQUAL(mark.m_hasAccuracy, shown != Shown::Arrow, (view, what));
+    TEST_EQUAL(mark.m_arrowSize > 0, shown != Shown::Dot, (view, what));
+    TEST_EQUAL(mark.m_arrowOffset > 0, shown == Shown::DotAndTip, (view, what));
+    TEST_GREATER(mark.m_edge, 0, (view, what));
   }
 }
 
-UNIT_TEST(PositionMark_NoCompass)
+// Each view, with an outing (a route, the approach, a way back, a recording: all the same) or without, each direction
+// known or not.
+UNIT_TEST(PositionMark_EveryCombination)
 {
-  using Kind = PositionMark::Kind;
-  // Without a compass heading (none on the watch, the setting off, the power saved): the dot alone, never the course
-  // in its place.
-  TestMark(GetPositionMark(View::Light, false, false, -1, -1), Kind::Dot, -1);
-  TestMark(GetPositionMark(View::Light, true, false, 90, -1), Kind::Dot, -1);
-  TestMark(GetPositionMark(View::Light, false, true, 90, -1), Kind::Dot, -1);
+  struct Case
+  {
+    bool m_isOuting;
+    double m_course;
+    double m_look;
+    Shown m_shown;
+    double m_angle;
+  };
+  Case constexpr kCases[] = {
+      {false, -1, -1, Shown::Dot, -1},
+      {false, -1, 30, Shown::DotAndTip, 30},
+      // Without an outing the course is never told in the look's place.
+      {false, 120, -1, Shown::Dot, -1},
+      {false, 120, 30, Shown::DotAndTip, 30},
+      {true, -1, -1, Shown::Dot, -1},
+      {true, -1, 30, Shown::Arrow, 30},
+      {true, 120, -1, Shown::Arrow, 120},
+      {true, 120, 30, Shown::Arrow, 120},
+  };
+  for (auto const & test : kCases)
+  {
+    PositionMarker marker;
+    marker.Aim(test.m_isOuting, test.m_course, test.m_look);
+    marker.Step(kAtOnce);
+    TEST(marker.IsSettled(), ());
+    TestMark(marker, test.m_shown, test.m_angle,
+             std::to_string(test.m_isOuting) + " " + std::to_string(test.m_course) + " " + std::to_string(test.m_look));
+  }
+}
+
+// Moving and standing by the watch's own course, on a route and on a recording without one.
+UNIT_TEST(PositionMark_StandingKeepsTheLastDirection)
+{
+  for (bool const hasRoute : {false, true})
+  {
+    for (double const look : {-1.0, 200.0})
+    {
+      double const routeCourse = hasRoute ? 80 : -1;
+      double const expected = hasRoute ? 80 : 90;
+      PositionHeading heading;
+      PositionMarker marker;
+      auto const aim = [&](bool isOuting)
+      {
+        marker.Aim(isOuting, GetWayCourse(heading.GetCourse().value_or(-1), routeCourse), look);
+        marker.Step(kAtOnce);
+      };
+      heading.SetMoving(true, 0);
+      double t = 0;
+      for (; t <= 20; t += 1)
+        heading.OnFix(46.62, 14.30 + 1.4 * t / 76'480.0, 5, 90, 1.4, t);
+      heading.Advance(t);
+      aim(true);
+      TestMark(marker, Shown::Arrow, expected, "Moving");
+
+      // The course itself is gone soon after the stop, the arrow is not.
+      heading.SetMoving(false, t);
+      heading.Advance(t + 600);
+      TEST(!heading.GetCourse(), ());
+      aim(true);
+      TestMark(marker, Shown::Arrow, expected, "Standing");
+
+      // The outing over: the dot; the next one does not begin with the old way.
+      aim(false);
+      TestMark(marker, look < 0 ? Shown::Dot : Shown::DotAndTip, look, "Over");
+      aim(true);
+      TestMark(marker, look < 0 ? Shown::Dot : Shown::Arrow, look, "The next one");
+    }
+  }
+}
+
+// The tip at the dot grows into the arrow, turning to the way by the shorter side, and back.
+UNIT_TEST(PositionMark_TheTipGrowsIntoTheArrow)
+{
+  PositionMarker marker;
+  marker.Aim(false, -1, 350);
+  marker.Step(kAtOnce);
+  marker.Aim(true, 20, 350);
+  TEST(!marker.IsSettled(), ());
+  auto last = marker.Get(View::Dark);
+  TEST_ALMOST_EQUAL_ABS(last.m_angle, 350.0, 1e-9, ("Not by a jump"));
+  int steps = 0;
+  while (!marker.IsSettled())
+  {
+    marker.Step(1 / 30.0);
+    auto const mark = marker.Get(View::Dark);
+    TEST_GREATER_OR_EQUAL(mark.m_arrowSize, last.m_arrowSize, ());
+    TEST_LESS_OR_EQUAL(mark.m_arrowOffset, last.m_arrowOffset, ());
+    TEST_LESS_OR_EQUAL(mark.m_dotRadius, last.m_dotRadius, ());
+    TEST(mark.m_angle >= 350 || mark.m_angle <= 20, (mark.m_angle));
+    last = mark;
+    TEST_LESS(++steps, 60, ("Within two seconds"));
+  }
+  TEST_GREATER(steps, 5, ());
+  TestMark(marker, Shown::Arrow, 20, "Grown");
+
+  // The outing over without a compass: the arrow shrinks into the dot.
+  marker.Aim(false, -1, -1);
+  marker.Step(1 / 30.0);
+  TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, 20.0, 1e-9, ());
+  for (steps = 0; !marker.IsSettled(); ++steps)
+  {
+    marker.Step(1 / 30.0);
+    TEST_LESS(steps, 60, ());
+  }
+  TestMark(marker, Shown::Dot, -1, "Shrunk");
+}
+
+// The two marks of a view are one family: one edge, the tip clear of the dot and smaller than it.
+UNIT_TEST(PositionMark_OneFamily)
+{
+  for (auto const view : kViews)
+  {
+    PositionMarker marker;
+    marker.Aim(false, -1, 0);
+    marker.Step(kAtOnce);
+    auto const dot = marker.Get(view);
+    marker.Aim(true, 0, 0);
+    marker.Step(kAtOnce);
+    auto const arrow = marker.Get(view);
+    TEST_EQUAL(dot.m_edge, arrow.m_edge, (view));
+    TEST_LESS(dot.m_arrowSize, dot.m_dotRadius, (view));
+    TEST_GREATER(dot.m_arrowOffset - 0.8 * dot.m_arrowSize - dot.m_edge, dot.m_dotRadius + dot.m_edge, (view));
+    TEST_GREATER(arrow.m_arrowSize, dot.m_dotRadius, (view));
+  }
 }
 
 UNIT_TEST(PositionMark_Angles)
 {
-  using Kind = PositionMark::Kind;
-  // North is a heading; a full turn is north again.
-  TestMark(GetPositionMark(View::Light, false, false, -1, 0), Kind::Dot, 0);
-  TestMark(GetPositionMark(View::Light, false, false, -1, 360), Kind::Dot, 0);
-  TestMark(GetPositionMark(View::Light, false, false, -1, 359.5), Kind::Dot, 359.5);
-  TestMark(GetPositionMark(View::Light, true, true, 365, 10), Kind::WayArrow, 5);
+  // North is a direction; a full turn is north again.
+  for (auto const & [from, to] : {std::pair(0.0, 0.0), {360.0, 0.0}, {359.5, 359.5}, {365.0, 5.0}})
+  {
+    PositionMarker marker;
+    marker.Aim(false, -1, from);
+    marker.Step(kAtOnce);
+    TestMark(marker, Shown::DotAndTip, to, "Look");
+    marker.Aim(true, from, 100);
+    marker.Step(kAtOnce);
+    TestMark(marker, Shown::Arrow, to, "Course");
+  }
 }
 
 UNIT_TEST(PositionMark_WayCourse)

@@ -5,15 +5,21 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The mark at the position (wearable::GetPositionMark).
+/// What to draw at the position, in points: the dot, then the arrow over it, each with the edge outside its fill
+/// (wearable::PositionMark).
 typedef struct NS_SWIFT_NAME(WatchPositionMark)
 {
-  /// Navigating while moving: the arrow of the way in place of the dot.
-  bool isWayArrow;
-  /// That arrow alone, without the accuracy, in the neon views.
-  bool isPlain;
-  /// The arrow's way, or where the dot's triangle points, from the north; negative for the dot alone.
+  /// 0 for no dot.
+  double dotRadius;
+  /// 0 for no arrow.
+  double arrowSize;
+  /// From the position to the arrow's middle, along its angle.
+  double arrowOffset;
+  /// Where the arrow points, from the north; negative without one.
   double angle;
+  double edge;
+  /// The circle of the accuracy goes with the dot only.
+  bool hasAccuracy;
 } MWMWatchPositionMark;
 
 /// The main menu's entries (wearable::screen::MenuEntry), in the core's order.
@@ -170,9 +176,7 @@ NS_SWIFT_NAME(WatchLook)
 
 @end
 
-/// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the small
-/// triangle at its rim where the watch looks, navigating while moving the arrow where the user goes in place of the
-/// dot, the mark dimmed when the position is lost. Moving and lost by the same stop and lost GPS as a workout's
+/// Whether the user moves and the position is lost, by the same stop and lost GPS as a workout's
 /// (wearable::PositionTracker), fed the map's positions. Times are seconds of the system's uptime; angles in degrees
 /// clockwise from the north, negative when not known. Main thread.
 NS_SWIFT_NAME(WatchPosition)
@@ -194,14 +198,6 @@ NS_SWIFT_NAME(WatchPosition)
 @property(nonatomic, readonly) BOOL isLost;
 /// When isMoving or isLost change next without a position; nil when nothing changes.
 @property(nonatomic, readonly, nullable) NSDate * nextChange;
-
-/// The mark for the moving and the navigation (started), with the way's course and the compass's heading, each
-/// negative when not known: the arrow only navigating, moving and with a course.
-+ (MWMWatchPositionMark)markInView:(MWMWatchView)view
-                            moving:(BOOL)isMoving
-                        navigating:(BOOL)isNavigating
-                         wayCourse:(double)wayCourse
-                           heading:(double)heading NS_SWIFT_NAME(mark(view:isMoving:isNavigating:wayCourse:heading:));
 
 /// Where the user goes: along the route while on it, else the course.
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse NS_SWIFT_NAME(wayCourse(_:routeCourse:));
@@ -234,6 +230,24 @@ typedef NS_ENUM(NSInteger, MWMWatchMapTurn) {
   MWMWatchMapTurnAlongWay,
 } NS_SWIFT_NAME(WatchMapTurn);
 
+/// Which mark is at the position and its glide to the latest one, as on Wear OS (wearable::PositionMarker): on an
+/// outing the arrow where the user goes, moving or standing; without one the dot and the arrow's tip where the watch
+/// looks, which grows into the arrow as an outing begins.
+NS_SWIFT_NAME(WatchPositionMarker)
+@interface MWMWatchPositionMarker : NSObject
+
+/// The way's course and the compass's heading, each negative when not known.
+- (void)aimOnOuting:(BOOL)isOuting
+          wayCourse:(double)wayCourse
+               look:(double)look NS_SWIFT_NAME(aim(isOuting:wayCourse:look:));
+/// One step of the glide; infinite seconds: at once.
+- (void)step:(double)seconds NS_SWIFT_NAME(step(seconds:));
+/// The latest mark is shown.
+@property(nonatomic, readonly) BOOL isSettled;
+- (MWMWatchPositionMark)markInView:(MWMWatchView)view NS_SWIFT_NAME(mark(in:));
+
+@end
+
 /// The watch's look and the user's way, smoothed by the core as on Wear OS (wearable::PositionHeading): a
 /// time-weighted circular mean of the compass and of the GPS course, the course trusted from 1.0 m/s until below
 /// 0.5 m/s and held under that, the course of the last positions when the GPS gives none. Each read is of the means at
@@ -251,7 +265,7 @@ NS_SWIFT_NAME(WatchHeading)
 /// is trusted from 0.5 m/s; standing, it is held for 8 s, then gone.
 - (void)setMoving:(BOOL)isMoving;
 - (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
-/// Where the watch looks, for the triangle and the needle.
+/// Where the watch looks, for the position's mark and the needle.
 @property(nonatomic, readonly) double look;
 /// The last trusted course, held while slower.
 @property(nonatomic, readonly) double course;
@@ -266,6 +280,11 @@ NS_SWIFT_NAME(WatchHeading)
         wayCourse:(double)wayCourse
              look:(double)look
             force:(BOOL)force NS_SWIFT_NAME(turnMap(_:current:wayCourse:look:force:));
+/// Whether the map is turned along a direction, not before the first one is known (wearable::IsMapTurned).
++ (BOOL)isMapTurned:(MWMWatchMapTurn)turn
+          wasTurned:(BOOL)wasTurned
+          wayCourse:(double)wayCourse
+               look:(double)look NS_SWIFT_NAME(isMapTurned(_:wasTurned:wayCourse:look:));
 
 @end
 

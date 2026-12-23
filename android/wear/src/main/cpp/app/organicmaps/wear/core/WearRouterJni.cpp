@@ -661,15 +661,16 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetHig
   reinterpret_cast<wear::WearMap *>(map)->SetHighlight(std::move(lines), static_cast<uint32_t>(argb));
 }
 
-// The planned route on the map, drawn under the labels, with its breaks (nativeBreaks); empty arrays clear it.
+// The planned route on the map, drawn under the labels, with its breaks (nativeBreaks) and the name of a trail or a
+// track; empty arrays clear it.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetRoute(JNIEnv * env, jclass, jlong map,
                                                                                    jfloatArray route,
                                                                                    jfloatArray approach,
-                                                                                   jdoubleArray breaks)
+                                                                                   jdoubleArray breaks, jstring name)
 {
-  reinterpret_cast<wear::WearMap *>(map)->SetRoute(router_jni::FloatLatLonsToPoints(env, route),
-                                                   router_jni::FloatLatLonsToPoints(env, approach),
-                                                   router_jni::ToBreaks(env, breaks));
+  reinterpret_cast<wear::WearMap *>(map)->SetRoute(
+      router_jni::FloatLatLonsToPoints(env, route), router_jni::FloatLatLonsToPoints(env, approach),
+      router_jni::ToBreaks(env, breaks), router_jni::ToStdString(env, name));
 }
 
 // The marks dropped on the outing (SessionNative.nativeMarks), in their order; an empty array clears them.

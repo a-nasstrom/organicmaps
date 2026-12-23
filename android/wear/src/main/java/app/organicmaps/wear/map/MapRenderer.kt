@@ -269,12 +269,12 @@ internal class MapRenderer(
 
     /**
      * The planned route and the approach to its start as latitude and longitude pairs; empty ones clear them. A way
-     * back's breaks, from and to in meters along it, are drawn as an approach.
+     * back's breaks, from and to in meters along it, are drawn as an approach; [name] is a trail's or a track's.
      */
-    fun setRoute(route: FloatArray, approach: FloatArray, breaks: DoubleArray = DoubleArray(0)) {
+    fun setRoute(route: FloatArray, approach: FloatArray, breaks: DoubleArray = DoubleArray(0), name: String = "") {
         handler.post {
             if (map == 0L) return@post
-            WearMapNative.nativeSetRoute(map, route, approach, breaks)
+            WearMapNative.nativeSetRoute(map, route, approach, breaks, name)
             needsCompose = true
             requestDisplay()
         }
@@ -626,10 +626,34 @@ internal class MapRenderer(
         if (movedLabels) handler.postDelayed(labelsAgain, LABELS_DELAY_MS)
     }
 
+    private fun isNameWhole(current: MapScene, rect: RectF): Boolean = WearMapNative.nativeIsNameWhole(
+        widthPx,
+        heightPx,
+        current.isRoundScreen,
+        widthPx - current.freeWidthPx,
+        CLOCK_HEIGHT_DP * density,
+        rect.left,
+        rect.top,
+        rect.right,
+        rect.bottom,
+    )
+
+    private fun isClearOf(position: FloatArray?, rect: RectF): Boolean = position == null ||
+        WearMapNative.nativeIsNameClearOf(
+            position[0],
+            position[1],
+            PositionPainter.REACH_DP * density,
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+        )
+
     // The last frame where the camera shows its center now, then the position over it.
     private fun drawScene(canvas: Canvas, current: MapScene) {
         val camera = current.camera
         canvas.drawColor(background)
+        val position = current.position?.let { camera.toScreen(it.lat, it.lon, widthPx, heightPx, tileSizePx) }
         shape?.let { shape ->
             shape.toScreen(frameToScreen, camera, widthPx, heightPx, tileSizePx)
             canvas.save()
@@ -637,10 +661,12 @@ internal class MapRenderer(
             canvas.drawRenderNode(frame)
             canvas.restore()
             userPainter.drawMarks(canvas, frameToScreen)
-            labels.draw(canvas, frameToScreen, shape.turn(camera), symbols)
+            labels.draw(canvas, frameToScreen, shape.turn(camera), symbols) {
+                isNameWhole(current, it) && isClearOf(position, it)
+            }
         }
         current.position?.let { mark ->
-            val point = camera.toScreen(mark.lat, mark.lon, widthPx, heightPx, tileSizePx)
+            val point = position ?: return@let
             val metersPerPx =
                 EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
             labels.drawWayName(canvas, point[0], point[1])
@@ -792,6 +818,9 @@ internal class MapRenderer(
         // placed again 0.2 s after they last moved with the map.
         const val FRAME_MARGIN_DP = 48f
         const val DRAG_FRAME_INTERVAL_S = 1.0 / 15
+
+        // The app's time at the top of the screen (AppScaffold): no name of a place goes under it.
+        const val CLOCK_HEIGHT_DP = 20f
         const val LABELS_DELAY_MS = 200L
         const val MS_PER_S = 1000.0
         const val DEFAULT_BACKGROUND = 0xFFEEEEEE.toInt()

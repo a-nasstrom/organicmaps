@@ -285,18 +285,6 @@ static_assert(wearable::kLookColorsCount == 30);
   return next ? [NSDate dateWithTimeIntervalSinceNow:*next - now] : nil;
 }
 
-+ (MWMWatchPositionMark)markInView:(MWMWatchView)view
-                            moving:(BOOL)isMoving
-                        navigating:(BOOL)isNavigating
-                         wayCourse:(double)wayCourse
-                           heading:(double)heading
-{
-  using Kind = wearable::PositionMark::Kind;
-  auto const mark =
-      wearable::GetPositionMark(static_cast<wearable::View>(view), isMoving, isNavigating, wayCourse, heading);
-  return {mark.m_kind != Kind::Dot, mark.m_kind == Kind::PlainArrow, mark.m_angle};
-}
-
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse
 {
   return wearable::GetWayCourse(course, routeCourse);
@@ -320,6 +308,34 @@ static_assert(wearable::kLookColorsCount == 30);
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn
 {
   return wearable::screen::MayNoticeOverTurn(metersToTurn);
+}
+
+@end
+
+@implementation MWMWatchPositionMarker
+{
+  wearable::PositionMarker _marker;
+}
+
+- (void)aimOnOuting:(BOOL)isOuting wayCourse:(double)wayCourse look:(double)look
+{
+  _marker.Aim(isOuting, wayCourse, look);
+}
+
+- (void)step:(double)seconds
+{
+  _marker.Step(seconds);
+}
+
+- (BOOL)isSettled
+{
+  return _marker.IsSettled();
+}
+
+- (MWMWatchPositionMark)markInView:(MWMWatchView)view
+{
+  auto const mark = _marker.Get(static_cast<wearable::View>(view));
+  return {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset, mark.m_angle, mark.m_edge, mark.m_hasAccuracy};
 }
 
 @end
@@ -385,6 +401,11 @@ static_assert(wearable::kLookColorsCount == 30);
             force:(BOOL)force
 {
   return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
+}
+
++ (BOOL)isMapTurned:(MWMWatchMapTurn)turn wasTurned:(BOOL)wasTurned wayCourse:(double)wayCourse look:(double)look
+{
+  return wearable::IsMapTurned(static_cast<wearable::MapTurn>(turn), wasTurned, wayCourse, look);
 }
 
 @end

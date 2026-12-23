@@ -52,6 +52,23 @@ internal object WearMapNative {
         marginPx: Int,
     ): FloatArray
 
+    /**
+     * Whether the points of that frame, two numbers each, are where its tiles are, this far from their edge
+     * (wearable::WearableFramework::IsSeen).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsSeen(
+        widthPx: Int,
+        heightPx: Int,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
+        points: FloatArray,
+        sparePx: Float,
+    ): Boolean
+
     // Of the frame for the screen. Plain values rather than an object: nothing to unpack on the native side.
     @Suppress("LongParameterList")
     @JvmStatic
@@ -244,10 +261,11 @@ internal object WearMapNative {
 
     /**
      * The planned route and the approach to its start, latitude and longitude pairs, with the route's breaks
-     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them.
+     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them. A trail's or a track's [name] is told
+     * where the way along it has none.
      */
     @JvmStatic
-    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray)
+    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray, name: String)
 
     /** The marks dropped on the outing in their order, latitude and longitude pairs: badges; empty clears them. */
     @JvmStatic
@@ -336,18 +354,27 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
 
+    /** Which mark is at the position and its glide to the latest one (wearable::PositionMarker); never freed. */
+    @JvmStatic
+    external fun nativeMarkerCreate(): Long
+
+    /** The way's course and the compass's look negative when not known. */
+    @JvmStatic
+    external fun nativeMarkerAim(marker: Long, isOuting: Boolean, wayCourse: Double, look: Double)
+
+    /** One step of the glide; infinite seconds: at once. */
+    @JvmStatic
+    external fun nativeMarkerStep(marker: Long, seconds: Double)
+
+    @JvmStatic
+    external fun nativeMarkerIsSettled(marker: Long): Boolean
+
     /**
-     * The mark at the position (wearable::GetPositionMark): its kind's number and its angle from the north, negative
-     * for the dot alone. The course and the compass's heading negative when not known.
+     * What to draw, in dp: the dot's radius, the arrow's size, its offset, its angle from the north, the edge of both,
+     * 1 for the circle of the accuracy.
      */
     @JvmStatic
-    external fun nativePositionMark(
-        view: Int,
-        isMoving: Boolean,
-        isNavigating: Boolean,
-        wayCourse: Double,
-        heading: Double,
-    ): DoubleArray
+    external fun nativeMarkerGet(marker: Long, view: Int): DoubleArray
 
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic
@@ -437,6 +464,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeTurnMap(turn: Int, current: Double, wayCourse: Double, look: Double, force: Boolean): Double
 
+    /** The map is turned along a direction, not before the first one is known (wearable::IsMapTurned). */
+    @JvmStatic
+    external fun nativeIsMapTurned(turn: Int, wasTurned: Boolean, wayCourse: Double, look: Double): Boolean
+
     /**
      * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
      * after the voice told it; [secondsSinceTold] negative when it was not told.
@@ -518,6 +549,37 @@ internal object WearMapNative {
     /** Whether the way ahead goes up the screen, so that the map may be leaned (wearable::screen::LooksAhead). */
     @JvmStatic
     external fun nativeLooksAhead(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
+
+    /**
+     * Whether a place's name is whole there, in pixels: beside the panel, inside the rim and under the clock; hidden
+     * otherwise (wearable::screen::IsNameWhole).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsNameWhole(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelPx: Float,
+        clockPx: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
+
+    /** Whether a place's name leaves the position's mark alone, in pixels (wearable::screen::IsNameClearOf). */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsNameClearOf(
+        x: Float,
+        y: Float,
+        radiusPx: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
 
     /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
     @JvmStatic
