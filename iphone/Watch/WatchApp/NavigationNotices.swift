@@ -151,6 +151,7 @@ struct NoticePanel: View {
 struct StatusPanel: View {
   @Environment(\.palette) private var palette
   @Environment(\.isNoticeOneLine) private var isOneLine
+  @Environment(\.layoutDirection) private var layoutDirection
   let text: String
   let systemImage: String?
   let color: Color
@@ -217,6 +218,8 @@ struct StatusPanel: View {
     if let systemImage {
       Image(systemName: systemImage)
         .rotationEffect(.degrees(imageRotation))
+        // A way on the map is not mirrored right to left, a sign of its own is.
+        .environment(\.layoutDirection, imageRotation == 0 ? layoutDirection : .leftToRight)
         .foregroundStyle(imageColor ?? palette.noticeText)
     } else {
       ProgressView()
