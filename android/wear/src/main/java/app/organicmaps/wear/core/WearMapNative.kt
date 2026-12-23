@@ -75,8 +75,8 @@ internal object WearMapNative {
 
     /**
      * What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position if known
-     * and the screen: its width beside the panel, whether it is round. True when the labels must be placed again; the
-     * tiles stay.
+     * and the screen: its width beside the panel, whether it is round, its size. True when the labels must be placed
+     * again; the tiles stay.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -88,6 +88,8 @@ internal object WearMapNative {
         lon: Double,
         freeWidthPx: Float,
         isRoundScreen: Boolean,
+        widthPx: Int,
+        heightPx: Int,
     ): Boolean
 
     @JvmStatic
@@ -500,19 +502,15 @@ internal object WearMapNative {
 
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
-     * this share of the width at the left edge, low while navigating, lower with the map turned along the way and
-     * tilted (wearable::GetTiltedAnchor).
+     * this share of the width at the left edge, low on an outing (wearable::screen::GetFollowedAnchor).
      */
-    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFollowedAnchor(
         widthPx: Int,
         heightPx: Int,
         isRound: Boolean,
         panelWidth: Double,
-        isNavigating: Boolean,
-        isTurned: Boolean,
-        tiltDegrees: Double,
+        isOuting: Boolean,
     ): DoubleArray
 
     /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */

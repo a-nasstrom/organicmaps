@@ -128,11 +128,12 @@ NS_SWIFT_SENDABLE
 - (void)setApproachLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
 /// What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position,
-/// kCLLocationCoordinate2DInvalid while not known, and the screen's width beside the panel. YES when a frame must be
-/// drawn for its labels; the tiles stay.
+/// kCLLocationCoordinate2DInvalid while not known, the screen's width beside the panel and its size. YES when a
+/// frame must be drawn for its labels; the tiles stay.
 - (BOOL)setOuting:(BOOL)isActive
          position:(CLLocationCoordinate2D)position
-      freeWidthPx:(CGFloat)freeWidthPx NS_SWIFT_NAME(setOuting(_:position:freeWidthPx:));
+      freeWidthPx:(CGFloat)freeWidthPx
+         screenPx:(CGSize)screenPx NS_SWIFT_NAME(setOuting(_:position:freeWidthPx:screenPx:));
 /// The regions of the maps on the watch, shown zoomed out: rings of interleaved latitude and longitude floats.
 - (void)setRegions:(NSArray<NSData *> *)rings;
 
@@ -204,14 +205,10 @@ NS_SWIFT_SENDABLE
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
-/// at the left edge, low while navigating, lower with the map turned along the way and tilted
-/// (wearable::GetTiltedAnchor).
+/// at the left edge, low on an outing (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
                        panelWidth:(double)panelWidth
-                       navigating:(BOOL)isNavigating
-                           turned:(BOOL)isTurned
-                             tilt:(double)tiltDegrees
-    NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isNavigating:isTurned:tilt:));
+                           outing:(BOOL)isOuting NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isOuting:));
 
 /// The angle the map is leaned back to, degrees; `setting` is that of the trials, negative for the core's own
 /// (wearable::GetTiltDegrees).

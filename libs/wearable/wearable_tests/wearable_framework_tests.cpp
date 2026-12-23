@@ -453,7 +453,7 @@ UNIT_TEST(WearableFramework_FollowedBesideAPanel)
     for (double const panel : {0.0, 0.32})
     {
       m2::PointD const size(width, height);
-      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isNavigating */);
+      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isOuting */);
       // The screen, then a frame composed bigger around it, as both watches draw it.
       for (uint32_t const margin : {0, 96})
       {
@@ -536,9 +536,10 @@ UNIT_TEST(WearableFramework_Outing)
     for (auto const & tile : framework.GetVisibleTiles(viewport))
       framework.RenderTile(tile.m_key);
     framework.SetOuting({});
-    TEST(framework.SetOuting({true, position, 1000}), ());
+    m2::PointF const screen(416, 496);
+    TEST(framework.SetOuting({true, position, 416, false, screen}), ());
     // The same again, or a step aside: nothing to place again.
-    TEST(!framework.SetOuting({true, position, 1000}), ());
+    TEST(!framework.SetOuting({true, position, 416, false, screen}), ());
 
     // Without tiles rendered again: neither icons nor the text of a town stay, and a tap finds nothing hidden.
     auto const onOuting = place();
@@ -561,7 +562,7 @@ UNIT_TEST(WearableFramework_Outing)
   Viewport round = viewport;
   round.m_heightPx = round.m_widthPx;
   round.m_centerOffsetPx = {0, round.m_heightPx / 4.0f};
-  framework.SetOuting({true, position, 1000, true /* isRoundScreen */});
+  framework.SetOuting({true, position, 416, true /* isRoundScreen */, {416, 416}});
   auto const placeWith = [&](uint32_t marginPx)
   {
     Frame const frame = WearableFramework::GetFrame(round, marginPx);

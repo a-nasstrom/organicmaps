@@ -55,7 +55,7 @@ internal class MapTilt(val degrees: Double, private val matrix: DoubleArray, pri
 }
 
 /** The map's tilt on its way to the core's angle (wearable::GetTiltDegrees, StepTilt). */
-internal class TiltGlide(private val isRoundScreen: Boolean) {
+internal class TiltGlide {
     /** Shown now. */
     var degrees = 0.0
         private set
@@ -82,23 +82,6 @@ internal class TiltGlide(private val isRoundScreen: Boolean) {
         degrees = WearMapNative.nativeStepTilt(degrees, target, seconds)
         return degrees == target
     }
-
-    /** The followed position's place, lower as the map leans back (wearable::GetTiltedAnchor). */
-    fun anchor(
-        widthPx: Int,
-        heightPx: Int,
-        panelWidth: Double,
-        isNavigating: Boolean,
-        isTurned: Boolean,
-    ): DoubleArray = WearMapNative.nativeFollowedAnchor(
-        widthPx,
-        heightPx,
-        isRoundScreen,
-        panelWidth,
-        isNavigating,
-        isTurned,
-        degrees,
-    )
 
     fun on(screenHeightPx: Int): MapTilt {
         if (tilt.degrees != degrees || heightPx != screenHeightPx) {

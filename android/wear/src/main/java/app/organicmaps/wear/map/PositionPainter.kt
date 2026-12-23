@@ -40,8 +40,8 @@ internal class PositionPainter(private val density: Float) {
     private val plainEdge =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            // Under the fill, as the triangle's edge.
-            strokeWidth = 2 * LOOK_EDGE_DP * density
+            // Under the fill: half of it shows, a hairline.
+            strokeWidth = 2 * PLAIN_EDGE_DP * density
             strokeJoin = Paint.Join.ROUND
         }
     private val lookEdge =
@@ -132,6 +132,7 @@ internal class PositionPainter(private val density: Float) {
         const val LOOK_NOTCH_DP = 1.5f
         const val LOOK_EDGE_DP = 1f
         const val ARROW_SIZE = 1.5f
+        const val PLAIN_EDGE_DP = 0.5f
         const val ARROW_OUTLINE_DP = 2.5f
         const val DIMMED_ALPHA = 102
     }

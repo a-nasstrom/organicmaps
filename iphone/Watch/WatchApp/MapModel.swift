@@ -1228,9 +1228,8 @@ final class MapModel: NSObject, ObservableObject {
 
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return (0, .zero) }
-    // The core's place of the position: low while navigating, beside the panel.
-    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isNavigating: isNavigating,
-                                            isTurned: isMapTurned, tilt: shownTilt)
+    // The core's place of the position: low on an outing, beside the panel.
+    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isOuting: isOuting)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
   }
@@ -1703,9 +1702,10 @@ final class MapModel: NSObject, ObservableObject {
   private func updateOuting() {
     let core = core, isOuting = isOuting
     let position = shownCoordinate ?? resumedAt ?? kCLLocationCoordinate2DInvalid
-    let freeWidthPx = sizePx.width * (1 - panelWidth)
+    let sizePx = sizePx, freeWidthPx = sizePx.width * (1 - panelWidth)
     queue.async { [weak self] in
-      guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx) == true else { return }
+      guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx,
+                                screenPx: sizePx) == true else { return }
       DispatchQueue.main.async { self?.requestRender() }
     }
   }

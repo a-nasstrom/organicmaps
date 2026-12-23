@@ -48,13 +48,6 @@ internal class Guide(
     var passing by mutableStateOf<Passing?>(null)
         private set
 
-    /**
-     * The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule,
-     * wearable::screen::IsTurnPanelDue, by the guidance's state).
-     */
-    val isTurnClose: Boolean
-        get() = state?.isTurnPanelDue == true
-
     /** What lies ahead on the route, found once it is followed or built again. */
     var ahead by mutableStateOf(Ahead())
         private set
@@ -110,7 +103,8 @@ internal class Guide(
         }
     }
 
-    private fun passingStep(): GuidanceStep? = when (passing) {
+    /** What is told for a few seconds, whatever else goes on. */
+    fun passingStep(): GuidanceStep? = when (passing) {
         Passing.ROUTE_START -> GuidanceStep.RouteStart
         Passing.STOP_REACHED -> GuidanceStep.StopReached
         Passing.DAYLIGHT -> navigator.daylight?.let { GuidanceStep.Daylight(it) }

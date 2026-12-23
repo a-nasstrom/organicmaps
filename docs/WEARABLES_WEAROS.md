@@ -271,9 +271,9 @@ How every step goes:
   `OverlayPlacer_LabelsThatAreNoTargets`).
 - W3.3 done: the navigation. The green start of the planned route turns the map along the way with the position low
   and zooms it by the speed; moved by the finger, the map comes back after 10 s, and the position button keeps it
-  north up. `GuidancePanel` under the clock has the next turn, its distance, the street and the turn after it. What is
-  left is in `BottomLens`, a lens along the round screen's rim with the way done as an arc, so that it never covers the
-  position and leaves nothing empty under it; the planned route's length is there too, with the cross and the start
+  north up. The next turn and the numbers are in the panel at the left (`SidePanelView`, of the core's `GetSidePanel`),
+  whose edge is the way done; one notice at a time is told beside it (`OutingNotice`, by `GetNotice`), and a tap on the
+  panel opens the menu. What is planned is in `BottomLens`, a lens along the round screen's rim, with the cross and the start
   along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
   sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
   of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
@@ -521,4 +521,5 @@ screen came first before W5.2.
 Copy maps onto a watch or emulator with
 `android/wear/scripts/copy_maps_to_watch.sh <adb serial> data/World.mwm data/WorldCoasts.mwm <Country>.mwm`;
 walk an emulator with `android/wear/scripts/simulate_walk.sh` (see "GPS simulator" in the specs). A watch paired with
-the phone emulator gets no positions of its own from the fused provider: open the app with `--ez platformGps true`.
+the phone emulator gets no positions of its own from the fused provider: open the app with `--ez platformGps true`. With
+`--es accent ALWAYS` or `NEVER` the panel has its second number, or not, whatever the screen.

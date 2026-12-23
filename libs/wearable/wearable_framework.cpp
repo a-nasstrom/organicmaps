@@ -44,8 +44,6 @@ double constexpr kSymbolsDensityScale = 2.0;
 double constexpr kCapsuleFontSize = 12;
 // Of the free width of the screen: a round one is narrower at the position.
 float constexpr kMaxCapsuleShare = 0.75f;
-// The followed way's name goes below the position's mark, the way's arrow too.
-double constexpr kWayNameOffset = 26;
 
 int GetTileZoom(double zoom)
 {
@@ -390,8 +388,9 @@ void WearableFramework::SetStyle(MapStyle style)
 
 bool WearableFramework::SetOuting(Outing const & outing)
 {
-  bool changed =
-      outing.m_isActive != m_outing.m_isActive || (outing.m_isActive && outing.m_freeWidthPx != m_outing.m_freeWidthPx);
+  bool changed = outing.m_isActive != m_outing.m_isActive ||
+                 (outing.m_isActive &&
+                  (outing.m_freeWidthPx != m_outing.m_freeWidthPx || outing.m_screenPx != m_outing.m_screenPx));
   m_outing = outing;
   if (outing.m_isActive)
     m_placesAhead.Update(m_userLayer.GetRoute(), outing.m_position);
@@ -738,15 +737,11 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
   if (auto const name = m_followedWay.GetName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
   {
     m2::PointF const position = ToScreen(tilted, *m_outing.m_position);
-    auto const & screen = frame.m_screen;
-    auto const place =
-        GetWayNamePlace(position - screen.LeftBottom(), {screen.SizeX(), screen.SizeY()}, m_outing.m_isRoundScreen,
-                        static_cast<float>(kWayNameOffset * m_params.m_visualScale), outingStyle);
-    if (place)
+    // Of the screen, not of the bigger frame around it.
+    wayName = PlaceWayName(name, position - frame.m_screen.LeftBottom(), m_outing, GetView(m_params.m_style),
+                           m_fontScale, measurer);
+    if (wayName)
     {
-      OutingStyle nameStyle = outingStyle;
-      nameStyle.m_maxCapsuleWidthPx = place->m_maxWidthPx;
-      wayName = MakeWayCapsule(name, {0, place->m_offsetY}, nameStyle, measurer);
       m2::RectF rect = wayName->m_rect;
       rect.Offset(position);
       taken.push_back(rect);

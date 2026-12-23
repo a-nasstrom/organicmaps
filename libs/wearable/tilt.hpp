@@ -28,7 +28,7 @@ struct Tilt
 
   // A ground point beside or behind the camera goes far below the screen.
   m2::PointD Project(m2::PointD const & ground) const;
-  // For points below the horizon, as all of a screen is at kTiltMax with the position at kTiltedHeight.
+  // For points below the horizon, as all of a screen is at kTiltMax with the position at screen::kOutingHeight.
   m2::PointD Unproject(m2::PointD const & screen) const;
   // Of the map on the screen at this ground y.
   double GetScale(double groundY) const;
@@ -48,8 +48,6 @@ double constexpr kTiltMax = 35;
 double constexpr kTiltMinZoom = 14;
 // Entering and leaving the tilt.
 double constexpr kTiltDegreesPerSecond = 100;
-// The position's place from the top while the map is tilted and turned along the way.
-double constexpr kTiltedHeight = 0.75;
 
 // The hidden setting: the angles above, none, or this angle.
 double constexpr kTiltAuto = -1;
@@ -61,9 +59,4 @@ double GetTiltDegrees(bool isOuting, bool isFollowing, bool isBicycle, double zo
 double StepTilt(double shownDegrees, double targetDegrees, double seconds);
 
 Tilt MakeTilt(double degrees, double screenHeightPx);
-
-// Where the followed position is, as screen::GetFollowedAnchor, which it is for the flat map; tilted, it goes down with
-// the angle to kTiltedHeight. Only with the map turned along the way or the look: north up the way may go down.
-m2::PointD GetTiltedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isNavigating, bool isTurned,
-                           double tiltDegrees);
 }  // namespace wearable

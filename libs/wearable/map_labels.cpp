@@ -1,5 +1,7 @@
 #include "wearable/map_labels.hpp"
 
+#include "wearable/navigation_screen.hpp"
+
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_data.hpp"
@@ -41,12 +43,8 @@ size_t constexpr kPlacesAhead = 3;
 double constexpr kProgressBackMeters = 50;
 double constexpr kProgressAheadMeters = 200;
 
-// The way's name keeps this much of its text's size from the edge of the screen.
-float constexpr kEdgeGap = 0.4f;
 // Narrower than this many of its text's sizes, a name goes to the other side of the position.
 float constexpr kMinNameWidth = 4.5f;
-// Of a capsule's height, its text's size: the height of a line and the capsule's room around it.
-float constexpr kCapsuleHeight = 1.5f;
 
 // The point of the line nearest to the point, and the meters to it.
 std::pair<m2::PointD, double> GetNearest(std::vector<m2::PointD> const & line, m2::PointD const & point)
@@ -173,41 +171,47 @@ void DressForOuting(std::vector<Overlay> & overlays, OutingStyle const & style, 
   }
 }
 
-PlacedCapsule MakeWayCapsule(std::string const & name, m2::PointF const & center, OutingStyle const & style,
-                             TextMeasurer const & measurer)
+std::optional<PlacedCapsule> PlaceWayName(std::string const & name, m2::PointF const & position, Outing const & outing,
+                                          View view, double fontScale, TextMeasurer const & measurer)
 {
-  auto const & look = GetLook(style.m_view);
-  TextStyle const text{style.m_fontSize, look.m_capsuleText, 0 /* haloColor */};
-  return MakeCapsule(measurer, FitText(name, style.m_fontSize, style.m_maxCapsuleWidthPx, measurer), text,
-                     look.m_capsule, center);
-}
+  m2::PointD const size(outing.m_screenPx);
+  double const panel = outing.m_freeWidthPx > 0 ? size.x - outing.m_freeWidthPx : 0;
+  double const font = screen::kWayNameFont * size.y;
+  double const gap = screen::kWayNameGap * font;
+  auto const getSpan = [&](double y, double halfHeight)
+  {
+    auto const span = screen::GetFreeSpan(size, outing.m_isRoundScreen, panel, y - halfHeight, y + halfHeight);
+    return m2::PointD(span.x + gap, span.y - gap);
+  };
+  if (auto const span = getSpan(position.y, 0); position.x < span.x || position.x > span.y)
+    return {};
 
-std::optional<WayNamePlace> GetWayNamePlace(m2::PointF const & position, m2::PointF const & screenSize, bool isRound,
-                                            float offset, OutingStyle const & style)
-{
-  float const halfHeight = kCapsuleHeight * style.m_fontSize / 2;
-  float const gap = kEdgeGap * style.m_fontSize;
-  m2::PointF const middle = screenSize / 2.0f;
-  // The width around the position at the capsule's edge farther from the screen's middle.
-  auto const getWidth = [&](float offsetY)
+  auto const & look = GetLook(view);
+  TextStyle const style{static_cast<float>(font * fontScale), look.m_capsuleText, 0 /* haloColor */};
+  auto const make = [&](std::string const & text)
+  { return MakeCapsule(measurer, text, style, look.m_capsule, {0, 0}); };
+  double const halfHeight = screen::kWayNameHeight * style.m_fontSize / 2;
+  for (double const offset : {screen::kWayNameOffset * size.y, -screen::kWayNameOffset * size.y})
   {
-    float const y = position.y + offsetY;
-    float const edge = std::max(std::abs(y - halfHeight - middle.y), std::abs(y + halfHeight - middle.y)) + gap;
-    if (edge >= middle.y)
-      return 0.0f;
-    float const halfScreen = isRound ? middle.x * std::sqrt(1 - edge * edge / (middle.y * middle.y)) : middle.x;
-    return std::max(2 * (halfScreen - gap - std::abs(position.x - middle.x)), 0.0f);
-  };
-  // The capsule's round ends take room beside its text.
-  auto const place = [&](float offsetY, float width) -> std::optional<WayNamePlace>
-  {
-    if (width < kMinNameWidth * style.m_fontSize)
-      return {};
-    float const text = width - 2 * halfHeight;
-    return WayNamePlace{offsetY, style.m_maxCapsuleWidthPx > 0 ? std::min(text, style.m_maxCapsuleWidthPx) : text};
-  };
-  auto const under = place(offset, getWidth(offset));
-  return under ? under : place(-offset, getWidth(-offset));
+    auto const span = getSpan(position.y + offset, halfHeight + gap);
+    double const free = span.y - span.x;
+    auto capsule = make(name);
+    if (double const over = capsule.m_rect.SizeX() - free; over > 0)
+    {
+      if (free < kMinNameWidth * style.m_fontSize)
+        continue;
+      double const width = measurer.Measure(name, style.m_fontSize).x - over;
+      capsule = make(FitText(name, style.m_fontSize, static_cast<float>(width), measurer));
+    }
+    double const half = capsule.m_rect.SizeX() / 2;
+    // The cut text may be a rounding wider than asked.
+    double const x = half * 2 < free ? std::clamp<double>(position.x, span.x + half, span.y - half) : span.x + free / 2;
+    m2::PointF const center(static_cast<float>(x - position.x), static_cast<float>(offset));
+    capsule.m_text.m_center = center;
+    capsule.m_rect.Offset(center);
+    return capsule;
+  }
+  return {};
 }
 
 void PlacesAhead::Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position)

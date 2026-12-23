@@ -69,6 +69,9 @@ internal class AppState(
     // What asked for the location, done once it is given (F12).
     private var afterLocation: (() -> Unit)? = null
 
+    /** Whether the side panel has its second number: by the screen; else for the screenshots (debug builds). */
+    var accentMode by mutableStateOf(SidePanelInput.AccentMode.BY_SCREEN)
+
     /** What the watch's extra button does on the screen now. */
     val mainActions = MainActions()
 

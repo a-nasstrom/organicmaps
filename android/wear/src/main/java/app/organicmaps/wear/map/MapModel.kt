@@ -134,7 +134,7 @@ internal class MapModel(
     private val heading: Double? get() = positionHeading.look
 
     private var mapHeading = 0.0
-    private val tilt = TiltGlide(isRoundScreen)
+    private val tilt = TiltGlide()
     private var shownLat: Double? = null
     private var shownLon = 0.0
     private var shownMapHeading = 0.0
@@ -522,10 +522,10 @@ internal class MapModel(
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: low while navigating, beside the panel.
+    // The core's place of the position: low on an outing, beside the panel.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val anchor = tilt.anchor(widthPx, heightPx, panelWidth, isNavigating, isMapTurned)
+        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isOuting)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
 

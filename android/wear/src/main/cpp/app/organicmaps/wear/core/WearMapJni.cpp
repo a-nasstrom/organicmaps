@@ -225,9 +225,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSe
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetOuting(
     JNIEnv *, jclass, jlong handle, jboolean isActive, jboolean hasPosition, jdouble lat, jdouble lon,
-    jfloat freeWidthPx, jboolean isRoundScreen)
+    jfloat freeWidthPx, jboolean isRoundScreen, jint widthPx, jint heightPx)
 {
-  wearable::Outing outing{static_cast<bool>(isActive), {}, freeWidthPx, static_cast<bool>(isRoundScreen)};
+  wearable::Outing outing{static_cast<bool>(isActive),
+                          {},
+                          freeWidthPx,
+                          static_cast<bool>(isRoundScreen),
+                          {static_cast<float>(widthPx), static_cast<float>(heightPx)}};
   if (hasPosition)
     outing.m_position = mercator::FromLatLon(lat, lon);
   return Map(handle).SetOuting(outing);
@@ -812,14 +816,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFo
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-// The position's place while the map follows it, as fractions of the screen (wearable::GetTiltedAnchor).
+// The position's place while the map follows it, as fractions of the screen (wearable::screen::GetFollowedAnchor).
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFollowedAnchor(
-    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean isNavigating,
-    jboolean isTurned, jdouble tiltDegrees)
+    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean isOuting)
 {
-  m2::PointD const anchor =
-      wearable::GetTiltedAnchor(m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound,
-                                panelWidth, isNavigating, isTurned, tiltDegrees);
+  m2::PointD const anchor = wearable::screen::GetFollowedAnchor(
+      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isOuting);
   return ToDoubles(env, {anchor.x, anchor.y});
 }
 

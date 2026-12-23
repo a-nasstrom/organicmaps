@@ -385,9 +385,16 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _framework->GetUserLayer().SetApproach(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
 }
 
-- (BOOL)setOuting:(BOOL)isActive position:(CLLocationCoordinate2D)position freeWidthPx:(CGFloat)freeWidthPx
+- (BOOL)setOuting:(BOOL)isActive
+         position:(CLLocationCoordinate2D)position
+      freeWidthPx:(CGFloat)freeWidthPx
+         screenPx:(CGSize)screenPx
 {
-  wearable::Outing outing{static_cast<bool>(isActive), {}, static_cast<float>(freeWidthPx)};
+  wearable::Outing outing{static_cast<bool>(isActive),
+                          {},
+                          static_cast<float>(freeWidthPx),
+                          false /* m_isRoundScreen */,
+                          {static_cast<float>(screenPx.width), static_cast<float>(screenPx.height)}};
   if (CLLocationCoordinate2DIsValid(position))
     outing.m_position = mercator::FromLatLon(position.latitude, position.longitude);
   if (!_framework->SetOuting(outing))
@@ -573,14 +580,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-+ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
-                       panelWidth:(double)panelWidth
-                       navigating:(BOOL)isNavigating
-                           turned:(BOOL)isTurned
-                             tilt:(double)tiltDegrees
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth outing:(BOOL)isOuting
 {
-  auto const anchor = wearable::GetTiltedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth,
-                                                isNavigating, isTurned, tiltDegrees);
+  auto const anchor =
+      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, isOuting);
   return CGPointMake(anchor.x, anchor.y);
 }
 

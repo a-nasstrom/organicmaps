@@ -1,7 +1,5 @@
 #include "wearable/tilt.hpp"
 
-#include "wearable/navigation_screen.hpp"
-
 #include "base/assert.hpp"
 #include "base/math.hpp"
 
@@ -75,15 +73,5 @@ Tilt MakeTilt(double degrees, double screenHeightPx)
   if (degrees <= 0)
     return {};
   return {math::DegToRad(degrees), kTiltDistance * screenHeightPx};
-}
-
-m2::PointD GetTiltedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isNavigating, bool isTurned,
-                           double tiltDegrees)
-{
-  if (!isTurned || tiltDegrees <= 0)
-    return screen::GetFollowedAnchor(sizePx, isRound, panelWidth, isNavigating);
-  double const flat = isNavigating ? screen::kGuidedHeight : 0.5;
-  double const height = flat + (kTiltedHeight - flat) * std::min(tiltDegrees / kTiltMin, 1.0);
-  return screen::GetFollowedAnchor(sizePx, isRound, panelWidth, true /* isNavigating */, height);
 }
 }  // namespace wearable

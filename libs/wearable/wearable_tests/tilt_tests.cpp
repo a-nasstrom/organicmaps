@@ -44,8 +44,7 @@ Viewport MakeScreen(Watch const & watch, m2::PointD const & position, double zoo
 {
   Viewport screen{position, zoom, watch.m_width, watch.m_height};
   m2::PointD const size(watch.m_width, watch.m_height);
-  auto const anchor =
-      GetTiltedAnchor(size, watch.m_isRound, panel, true /* isNavigating */, true /* isTurned */, tiltDegrees);
+  auto const anchor = screen::GetFollowedAnchor(size, watch.m_isRound, panel, true /* isOuting */);
   screen.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
   screen.m_heading = headingDegrees * std::numbers::pi / 180;
   screen.m_tilt = MakeTilt(tiltDegrees, watch.m_height);
@@ -66,7 +65,8 @@ UNIT_TEST(Tilt_Matrix)
     {
       Tilt const tilt = MakeTilt(degrees, watch.m_height);
       TEST_EQUAL(tilt.IsFlat(), degrees == 0, ());
-      double const w = watch.m_width, up = -kTiltedHeight * watch.m_height, down = (1 - kTiltedHeight) * watch.m_height;
+      double const w = watch.m_width, up = -screen::kOutingHeight * watch.m_height,
+                   down = (1 - screen::kOutingHeight) * watch.m_height;
       for (m2::PointD const & screen :
            {m2::PointD(-w / 2, up), {w / 2, up}, {-w / 2, down}, {w / 2, down}, {0, 0}, {30, -50}})
       {
@@ -122,21 +122,6 @@ UNIT_TEST(Tilt_WhenAndHowMuch)
   TEST_ALMOST_EQUAL_ABS(shown, 30.0, 1e-9, ());
   TEST_EQUAL(StepTilt(shown, 0, 0.1), 20, ());
   TEST_EQUAL(StepTilt(5, 0, 0.1), 0, ());
-}
-
-UNIT_TEST(Tilt_Anchor)
-{
-  m2::PointD const size(384, 384);
-  auto const y = [&](bool isNavigating, bool isTurned, double degrees)
-  { return GetTiltedAnchor(size, true, 0, isNavigating, isTurned, degrees).y; };
-  TEST_ALMOST_EQUAL_ABS(y(true, true, 0), 0.65, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(y(true, true, 10), 0.70, 1e-9, ());
-  for (double const degrees : {20, 25, 30, 35})
-    TEST_ALMOST_EQUAL_ABS(y(true, true, degrees), 0.75, 1e-9, ());
-  // A recording with the map turned; north up both stay where they were: the way may go down the screen.
-  TEST_ALMOST_EQUAL_ABS(y(false, true, 25), 0.75, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(y(false, false, 25), 0.5, 1e-9, ());
-  TEST_ALMOST_EQUAL_ABS(y(true, false, 25), 0.65, 1e-9, ());
 }
 
 // The position stays at its place at any heading, the tiles cover the screen with its margin and fit the cache.
@@ -234,7 +219,7 @@ UNIT_TEST(Tilt_LabelsAndTaps)
     {
       for (bool const isOuting : {false, true})
       {
-        framework.SetOuting({isOuting, position});
+        framework.SetOuting({isOuting, position, 324, false, {324, 394}});
         Frame const frame = WearableFramework::GetFrame(MakeScreen(kWatches[2], position, zoom, heading, 30), 96);
         auto const tiles = framework.GetVisibleTiles(frame);
         for (auto const & tile : tiles)

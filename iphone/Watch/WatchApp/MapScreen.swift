@@ -827,11 +827,11 @@ private struct MyPositionMark: View {
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
       if position.isPlain, let angle = position.angle {
-        // A thin edge under the fill: half of the stroke shows.
+        // A hairline under the fill: half of the stroke shows.
         PositionArrow(size: Self.radius * 1.5)
           .fill(palette.position)
           .background(PositionArrow(size: Self.radius * 1.5)
-            .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 2, lineJoin: .round)))
+            .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 1, lineJoin: .round)))
           .frame(width: 4 * Self.radius, height: 4 * Self.radius)
           .rotationEffect(.degrees(angle))
       } else if position.isWayArrow, let angle = position.angle {
