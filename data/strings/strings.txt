@@ -47983,8 +47983,8 @@ zh-Hant = 正在重新規劃路線…
 comment = Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short.
 tags = android-wear,apple-watch
 en = Mark %d waits for GPS
-ru = Метка %d — ждёт GPS
-uk = Мітка %d — чекає на GPS
+ru = Метка %d ждёт GPS
+uk = Мітка %d чекає на GPS
 
 [watch_off_route]
 comment = Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it.
