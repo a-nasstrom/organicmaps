@@ -1,7 +1,6 @@
 package app.organicmaps.wear.core
 
 import app.organicmaps.wear.route.Metric
-import app.organicmaps.wear.route.WorkoutKind
 import app.organicmaps.wear.ui.SidePanel
 import app.organicmaps.wear.ui.SidePanelInput
 import java.io.File
@@ -36,32 +35,32 @@ class SidePanelParityTest {
             fun flag(index: Int) = v[index] != 0.0
             val route =
                 SidePanelInput.Route(
-                    metersToTurn = known(12),
-                    isTurnFinish = flag(22),
-                    isTurnDue = flag(13),
-                    isOffRoute = flag(14),
-                    isWrongWay = flag(15),
-                    isOnApproach = flag(16),
-                    metersLeft = known(17),
-                    ascentLeft = known(18),
-                    arrivalSeconds = known(19),
-                    completion = known(20),
+                    metersToTurn = known(13),
+                    isTurnFinish = flag(14),
+                    isTurnDue = flag(15),
+                    isOffRoute = flag(16),
+                    isWrongWay = flag(17),
+                    isOnApproach = flag(18),
+                    metersLeft = known(19),
+                    ascentLeft = known(20),
+                    arrivalSeconds = known(21),
+                    completion = known(22),
                 )
             val input =
                 SidePanelInput(
-                    kind = WorkoutKind.entries.first { it.code == v[0].toInt() },
-                    width = v[1],
-                    height = v[2],
-                    isRound = flag(3),
-                    heartRate = known(4),
-                    metersDone = known(5),
-                    ascent = known(6),
-                    averageSpeed = known(7),
-                    isPositionLost = flag(8),
+                    isRound = flag(0),
+                    heartRate = known(1),
+                    maxHeartRate = known(2),
+                    metersDone = known(3),
+                    ascent = known(4),
+                    averageSpeed = known(5),
+                    isPositionLost = flag(6),
+                    isPauseProvisional = flag(7),
+                    isWaitingToResume = flag(8),
                     isPausedByUser = flag(9),
                     isAutoPaused = flag(10),
-                    isRecording = flag(21),
-                    route = route.takeIf { flag(11) },
+                    isRecording = flag(11),
+                    route = route.takeIf { flag(12) },
                 )
             assertArrayEquals(v, input.write(), 0.0)
         }
@@ -73,24 +72,25 @@ class SidePanelParityTest {
         val inputs = lines("panel_in")
         assertEquals(inputs.size, panels.size)
         inputs.zip(panels).forEach { (input, panel) ->
-            val hasRoute = input[11] != 0.0
-            // One for a walk and a ride, but along the phone's route not measured here.
-            val isRecording = input[21] != 0.0
+            val hasRoute = input[12] != 0.0
+            // But along the phone's route not measured here.
+            val isRecording = input[11] != 0.0
             val main = if (hasRoute && !isRecording) Metric.REMAINING_DISTANCE else Metric.AVERAGE_SPEED
             assertEquals(main, panel.main.metric)
             val isCurrent = panel.state == SidePanel.State.CURRENT
-            assertEquals(input[4].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
-            assertEquals(input[9] != 0.0 || input[10] != 0.0, panel.isMainDimmed)
-            assertEquals(input[16] != 0.0 && hasRoute, panel.isToStart)
+            assertEquals(input[1].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
+            assertEquals(input[6] != 0.0 || input[8] != 0.0, panel.isPositionLostTold)
+            assertEquals(input[18] != 0.0 && hasRoute, panel.isToStart)
         }
-        // The first line: a walk without a route on the Apple Watch of 40 mm, every value known.
+        // The first line: without a route on a rectangular screen, every value known.
         assertEquals(
             SidePanel(
                 state = SidePanel.State.CURRENT,
                 heartRate = 131.0,
+                heartZone = 3,
+                isPositionLostTold = false,
                 turn = null,
                 main = SidePanel.Field(Metric.AVERAGE_SPEED, 5.5),
-                isMainDimmed = false,
                 lines = listOf(SidePanel.Field(Metric.ASCENT, 310.0), SidePanel.Field(Metric.DISTANCE, 4200.0)),
                 isToStart = false,
                 progress = null,
@@ -107,11 +107,12 @@ class SidePanelParityTest {
         // The finish's distance once: alone in the large number without a workout. None at the turn.
         inputs.zip(panels).filter { (_, panel) -> panel.turn != null }.forEach { (input, panel) ->
             val isTold = panel.main.metric == Metric.REMAINING_DISTANCE && panel.main.value != null
-            val isHere = input[12] < 10
-            assertEquals(!isHere && (input[22] == 0.0 || !isTold), panel.turn!!.isDistanceShown)
+            val isHere = input[13] < 10
+            assertEquals(!isHere && (input[14] == 0.0 || !isTold), panel.turn!!.isDistanceShown)
         }
         assertEquals(0.35, withTurn.progress!!, 0.0)
         assertTrue(panels.any { SidePanel.Field(Metric.ARRIVAL, 9000.0) in it.lines })
         assertEquals(SidePanel.State.entries.toSet(), panels.map { it.state }.toSet())
+        assertEquals((0..5).toSet(), panels.mapNotNull { it.heartZone }.toSet())
     }
 }

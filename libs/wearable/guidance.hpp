@@ -128,6 +128,9 @@ public:
   // The user's rests over the moving time (RestRatio::Get) the arrival counts; 0 until set (the ruler).
   void SetRestRatio(double ratio) { m_restRatio = ratio; }
   double GetRestRatio() const { return m_restRatio; }
+  // The way done along the line this one is the rest of, after a kill (WorkoutSession::GetDoneBeforeMeters):
+  // State::m_completion goes on from it.
+  void SetDoneMeters(double meters) { m_doneMeters = meters; }
   // The arrival (State::m_arrivalSeconds) of the last position with the rest ratio set since: while the user stands,
   // no position comes, and the pause under way, set as it grows, is counted second by second. At the next position the
   // same, less the way done: no jump when the user moves off.
@@ -174,9 +177,12 @@ private:
   std::optional<size_t> m_currentBreak;
   // Off the route was told since the user left it: only then coming back is.
   bool m_isOffRouteTold = false;
+  // Off the route since a break: not shown (RouteFollower::State::m_isOffRouteShown).
+  bool m_isOffInBreak = false;
 
   std::optional<PersonalPace> m_pace;
   double m_restRatio = 0;
+  double m_doneMeters = 0;
   // Moving seconds to the finish at the last position, the route after the approach included; 0 once finished, none
   // before the first position.
   std::optional<double> m_toFinishSeconds;

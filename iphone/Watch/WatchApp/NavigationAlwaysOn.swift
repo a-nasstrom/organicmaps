@@ -62,7 +62,7 @@ struct AlwaysOnScreen: View {
       HStack(spacing: 10) {
         Image(systemName: details.turn.systemImage)
           .font(.system(size: 40, weight: .semibold))
-          .foregroundStyle(palette.turnSurface)
+          .foregroundStyle(palette.good)
           .overlay(alignment: .bottomTrailing) {
             if let exit = details.roundaboutExit {
               Text("\(exit)")

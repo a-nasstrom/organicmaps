@@ -106,12 +106,13 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         val isRound = LocalConfiguration.current.isScreenRound
         val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
         // The panel's part of the width also with the wrist down: the map is not moved by it.
-        val panel = if (state.showsSidePanel) sidePanel(state) else null
+        val show = state.panelShow
+        val panel = if (show == PanelShow.HIDDEN) null else SidePanel.of(state.sidePanelInput(isRound))
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
-                panel?.let { SidePanelView(state, it, links.menu, links.route) }
+                panel?.let { SidePanelView(state, it, show == PanelShow.NUMBERS_COVERED, links) }
                 state.longPressAt?.let { LongPressRing(it) }
                 MapCards(state, panel, maxWidth, maxHeight, links)
             }
@@ -184,15 +185,6 @@ private fun BoxScope.NoMapsOverlay(state: AppState, maxWidth: Dp, onMaps: () -> 
     NoMapsHint(onMaps, Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
 }
 
-// What the core tells of the outing, on this screen's own dp.
-@Composable
-private fun sidePanel(state: AppState): SidePanel {
-    val configuration = LocalConfiguration.current
-    val width = configuration.screenWidthDp.toDouble()
-    val height = configuration.screenHeightDp.toDouble()
-    return SidePanel.of(state.sidePanelInput(width, height, configuration.isScreenRound))
-}
-
 // Over the top of the map's part one notice of the outing; the planning in its middle.
 @Composable
 private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp, maxHeight: Dp) {
@@ -204,7 +196,7 @@ private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp,
             .padding(start = left, top = maxHeight * GUIDANCE_TOP_SHARE)
             .width(maxWidth * NOTICE_RIGHT_SHARE - left)
             .overMap()
-    OutingNotice(state, panel?.turn, rememberRouteNotRestored(state.navigator), notice)
+    OutingNotice(state, panel, rememberRouteNotRestored(state.navigator), notice)
     val center = Modifier.align(Alignment.Center).offset(x = panelWidth / 2)
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
         PlanningPanel(state.navigator, center)

@@ -102,8 +102,8 @@ What the user sees: during an outing (a recording, a route followed, the phone's
 the left of the map. From the top: the heart rate, or the sign of a lost position or a pause in its place; the next
 turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; the average
 speed, the largest text of the screen, with its unit; two warm lines, the climb and the distance left, each beside its
-sign. One thin bright line parts the panel from the
-map; the progress along the route fills it from the bottom in the route's color. A tap opens the outing's
+sign. One pale line parts the panel from the map; the progress along the route fills it from the bottom, brighter
+than the route. A tap opens the outing's
 [cards](#cards), with the phone's route the menu. One notice at a time is told over the map's part.
 
 Rules: the core's, one for both watches: which numbers, the panel's width, the notice of those that wait.
@@ -123,27 +123,44 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the line. Where the large number is that distance, the flag is alone.
 - Two lines on every screen; where only one is known, it is larger under its sign.
 - The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
+- The large number is dimmed while it is not of now: the position lost, a pause.
+- A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
+- The heart is in its zone's color, as the zones count from the known maximum.
+- A place looked at, a point asked for or a trail's preview covers the numbers only: the panel stays, and its tap opens
+  the cards. A route being planned without a recording has no panel.
+- Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - The followed position is in the middle of the map's part.
 
-Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
+Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
 
-watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
-finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
+watchOS: `SidePanel.swift` (`AppModel.sidePanel` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
+finish's flag, one stroke), `AppModel.notice` (`NavigationNotices.swift`), `MapModel.panelWidth`. The large number's size goes by its
 metric: two digits for the speed (smaller with a decimal), three for a distance. A tap on the panel, a swipe
 over it or Double Tap opens the [cards](#cards) and the metric pages after them (`MapScreen.openFromPanel`); the small
-chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. Under a place's card and the planning of a route
+chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. Under the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 
+- During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
+  drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
+- Over the cards the same notice is told in one line above them, the cards stay in reach.
+- In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the
+  texts and the notices keep the language's direction.
+- Back's card has a neutral sign, only Stop has the color of danger; on the light fills (Go, Continue) the signs are
+  dark (`palette.fillText`).
+
 Wear OS: `SidePanelView.kt`. A tap on the panel, the main action or a swipe up from the bottom of the screen
 (`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the settings last; a small
-handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu.
+handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu. A screen
+reader has each number with its metric's title and the turn as the voice says it (`VoiceNotices::GetDirectionText`).
+Over the cards the same notices (`OutingNotice`) are told in one line in the title's place.
 
-Tests: `side_panel_tests.cpp`, the parity fixture `side_panel.expected`.
+Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `enums.expected`.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
-notice beside the panel); a tap on the panel, a swipe over it; a tap on the map with its card.
+notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap on the map (nothing) and a long
+press (the card beside the panel); the same with `-AppleLanguages "(ar)"`.
 
 History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
 
@@ -485,11 +502,15 @@ leads" (Settings, Outing): the way I came (the default), the shortest route, or 
 tell both.
 
 Rules: the core's, one for both watches.
-- Along the track: from its last point, as walked, loops too, with its small bends left out (5 m).
+- Along the track: from its last point to the target's first pass (within 25 m, once 50 m away), with its small bends left
+  out (5 m). Loops stay as walked. What was walked there and back (within 20 m of itself) is left out: on the way home
+  already, Back leads on home. It takes 100 m of it, 25 m from the user on: the legs of hairpins are as near.
 - A break is where the way is not known: over 60 m not counted, or across a GPS gap. A way is built there by the roads,
   straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
   break is built, the rest stays.
-- After a kill the breaks come back with the route.
+- After a kill the breaks come back with the route; killed inside one, the way begins at its end, from the user.
+- The history names the outing as without Back: the route followed before, the workout's own name, or where it began.
+- The progress line goes on after a kill from what was done before it, on any route followed.
 
 Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
 `Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).

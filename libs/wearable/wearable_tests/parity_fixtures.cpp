@@ -844,7 +844,7 @@ Line NavLine(double seconds, RouteFollower::State const & s)
                           b(s.m_stopReached),
                           b(s.m_wrongWay),
                           b(s.m_snapped),
-                          b(s.m_offRoute),
+                          b(s.m_isOffRouteShown),
                           b(s.m_onApproach),
                           b(s.m_routeStarted),
                           b(s.m_rebuilds),

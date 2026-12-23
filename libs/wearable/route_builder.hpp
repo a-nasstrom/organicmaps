@@ -16,6 +16,7 @@
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -69,7 +70,8 @@ public:
   // Through the stops in their order, as the phone's route with intermediate points: the start, the stops,
   // the finish. NeedMoreMaps when it fails and maps along it are not on the watch (FindMissingMaps).
   routing::RouterResultCode Build(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
-                                  std::shared_ptr<routing::Route> & route);
+                                  std::shared_ptr<routing::Route> & route,
+                                  uint32_t timeoutSeconds = kBuildTimeoutSeconds);
   // Straight lines through the points, as the phone's ruler: their length, without roads or maps.
   routing::RouterResultCode BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first; also those under a tap, as the phone selects
@@ -100,11 +102,30 @@ public:
                                                    std::shared_ptr<routing::Route> & approach);
   // Along a way back (GetWayBack's line and breaks) from the user, always from its first point: one track route. Over
   // its breaks, and from the user to its first point when farther than kApproachMeters, it goes by the map's roads and
-  // paths, straight where none lead; `routeBreaks` tells where along the route, for Guidance::SetBreaks.
+  // paths, straight where none lead; `routeBreaks` tells where along the route, for Guidance::SetBreaks. All its ways
+  // together take at most the time of one route: the breaks left then go straight and are built anew when the user is
+  // off them (RebuildWayBack).
   routing::RouterResultCode BuildWayBack(routing::VehicleType type, m2::PointD const & user,
                                          std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
                                          std::shared_ptr<routing::Route> & route,
                                          std::vector<RouteBreak> & routeBreaks);
+  // Finds the ways over its breaks; tests give their own.
+  struct WayFinder
+  {
+    // In at most these seconds.
+    std::function<routing::RouterResultCode(m2::PointD const & from, m2::PointD const & to, uint32_t seconds,
+                                            std::shared_ptr<routing::Route> & way)>
+        m_find;
+    // Seconds of a steady clock.
+    std::function<double()> m_now;
+  };
+  routing::RouterResultCode BuildWayBack(routing::VehicleType type, m2::PointD const & user,
+                                         std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
+                                         WayFinder const & finder, std::shared_ptr<routing::Route> & route,
+                                         std::vector<RouteBreak> & routeBreaks);
+  // A route the watch cannot find in this time is not worth the battery: the router gives up, as BRouter bounds its
+  // search; the phone's routes take seconds.
+  static uint32_t constexpr kBuildTimeoutSeconds = 30;
   // Off the way over the break the user is in: a new way from the user to its end, then the way back as it was. No
   // route when none is found: the last one is still the way.
   routing::RouterResultCode RebuildWayBack(routing::VehicleType type, m2::PointD const & user,

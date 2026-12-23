@@ -23,6 +23,27 @@ internal data class PositionMark(
 ) {
     /** In the order of the core's (wearable::PositionMark::Kind). */
     enum class Kind { DOT, WAY_ARROW, PLAIN_ARROW }
+
+    companion object {
+        /** Before the first fix of a recovered workout, its last journaled position, dimmed, as on watchOS (S11). */
+        fun resumed(at: Pair<Double, Double>) = PositionMark(at.first, at.second, accuracyMeters = 0.0, isDimmed = true)
+
+        /** By the core's answer (WearMapNative.nativePositionMark), on a map turned by [mapHeading]. */
+        fun of(
+            mark: DoubleArray,
+            at: Pair<Double, Double>,
+            accuracyMeters: Float,
+            mapHeading: Double,
+            isLost: Boolean,
+        ) = PositionMark(
+            lat = at.first,
+            lon = at.second,
+            accuracyMeters = accuracyMeters.toDouble(),
+            kind = Kind.entries[mark[0].toInt()],
+            angle = mark[1].takeIf { it >= 0 }?.let { (it - mapHeading).toFloat() },
+            isDimmed = isLost,
+        )
+    }
 }
 
 /** Draws a [PositionMark] at screen pixels. Render thread only: paints and paths are reused. */

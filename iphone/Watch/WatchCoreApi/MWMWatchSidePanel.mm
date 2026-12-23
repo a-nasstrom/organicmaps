@@ -2,17 +2,57 @@
 
 #include "wearable/side_panel.hpp"
 
+#include "platform/distance.hpp"
 #include "platform/measurement_utils.hpp"
 
 #include <optional>
 #include <vector>
 
-// The Swift enums follow the core's by number.
-static_assert(MWMWatchOutingStateAutoPaused == static_cast<NSInteger>(wearable::screen::OutingState::AutoPaused));
-static_assert(MWMWatchNoticeOffRoute == static_cast<NSInteger>(wearable::screen::Notice::OffRoute));
-static_assert(MWMWatchNoticePlaceAhead == static_cast<NSInteger>(wearable::screen::Notice::PlaceAhead));
+// The Swift enums follow the core's by number, each entry: two swapped have the same count and the same last one.
+#define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchOutingPhase, wearable::screen::OutingPhase, Idle);
+SAME_NUMBER(MWMWatchOutingPhase, wearable::screen::OutingPhase, Building);
+SAME_NUMBER(MWMWatchOutingPhase, wearable::screen::OutingPhase, Preview);
+SAME_NUMBER(MWMWatchOutingPhase, wearable::screen::OutingPhase, Navigating);
+SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, Hidden);
+SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, Whole);
+SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, NumbersCovered);
+SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, Current);
+SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, PositionLost);
+SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, Paused);
+SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, AutoPaused);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, None);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteNotRestored);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Rerouting);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, PositionLost);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, WrongWay);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, OffRoute);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteStart);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, StopReached);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Lap);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Mark);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Daylight);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, PlaceAhead);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, ElapsedTime);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, Distance);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, CurrentPace);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, AveragePace);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, CurrentSpeed);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, AverageSpeed);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, HeartRate);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, HeartRateZone);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, Ascent);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, Altitude);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, Energy);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, Steps);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, RemainingDistance);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, RemainingTime);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, Arrival);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, ClockTime);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, TimeToSunset);
+SAME_NUMBER(MWMWatchMetric, wearable::Metric, RemainingAscent);
 static_assert(MWMWatchMetricRemainingAscent + 1 == static_cast<NSInteger>(wearable::Metric::Count));
-static_assert(MWMWatchWorkoutKindRide == static_cast<NSInteger>(wearable::WorkoutKind::Ride));
+#undef SAME_NUMBER
 
 // Named: the host's tests build this file in one unit with the other bridges.
 namespace side_panel_bridge
@@ -82,13 +122,15 @@ NSNumber * ToNumber(std::optional<double> const & value)
   if (self)
   {
     wearable::screen::SidePanelInput core;
-    core.m_kind = static_cast<wearable::WorkoutKind>(input.kind);
-    core.m_screen = {input.screenSize.width, input.screenSize.height, static_cast<bool>(input.isRound)};
+    core.m_isRoundScreen = input.isRound;
     core.m_heartRate = side_panel_bridge::Known(input.heartRate);
+    core.m_maxHeartRate = side_panel_bridge::Known(input.maxHeartRate);
     core.m_metersDone = side_panel_bridge::Known(input.metersDone);
     core.m_ascent = side_panel_bridge::Known(input.ascent);
     core.m_averageSpeed = side_panel_bridge::Known(input.averageSpeed);
     core.m_isPositionLost = input.isPositionLost;
+    core.m_isPauseProvisional = input.isPauseProvisional;
+    core.m_isWaitingToResume = input.isWaitingToResume;
     core.m_isPausedByUser = input.isPausedByUser;
     core.m_isAutoPaused = input.isAutoPaused;
     core.m_isRecording = input.isRecording;
@@ -110,6 +152,8 @@ NSNumber * ToNumber(std::optional<double> const & value)
     auto const panel = wearable::screen::GetSidePanel(core);
     _state = static_cast<MWMWatchOutingState>(panel.m_state);
     _heartRate = side_panel_bridge::ToNumber(panel.m_heartRate);
+    _heartZone = panel.m_heartZone ? @(*panel.m_heartZone) : nil;
+    _isPositionLostTold = panel.m_isPositionLostTold;
     if (panel.m_turn)
       _turn = [[MWMWatchPanelTurn alloc] initWithMeters:panel.m_turn->m_meters
                                              emphasised:panel.m_turn->m_isEmphasised
@@ -119,7 +163,6 @@ NSNumber * ToNumber(std::optional<double> const & value)
     for (auto const & line : panel.m_lines)
       [lines addObject:[[MWMWatchPanelField alloc] initWithField:line]];
     _lines = lines;
-    _isMainDimmed = panel.m_isMainDimmed;
     _isToStart = panel.m_isToStart;
     _progress = side_panel_bridge::ToNumber(panel.m_progress);
     _share = panel.m_share;
@@ -127,9 +170,28 @@ NSNumber * ToNumber(std::optional<double> const & value)
   return self;
 }
 
++ (MWMWatchPanelShow)showInPhase:(MWMWatchOutingPhase)phase
+                  startingAtOnce:(BOOL)isStartingAtOnce
+                       recording:(BOOL)isRecording
+                    phoneGuiding:(BOOL)isPhoneGuiding
+                         hasCard:(BOOL)hasCard
+{
+  return static_cast<MWMWatchPanelShow>(
+      wearable::screen::GetPanelShow({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
+                                      .m_isStartingAtOnce = static_cast<bool>(isStartingAtOnce),
+                                      .m_isRecording = static_cast<bool>(isRecording),
+                                      .m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
+                                      .m_hasCard = static_cast<bool>(hasCard)}));
+}
+
 + (NSString *)speedText:(double)metersPerSecond
 {
   return @(wearable::screen::GetSpeedText(metersPerSecond, measurement_utils::GetMeasurementUnits()).c_str());
+}
+
++ (NSString *)climbText:(double)meters
+{
+  return @(platform::Distance::FormatAltitude(meters).c_str());
 }
 
 + (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours

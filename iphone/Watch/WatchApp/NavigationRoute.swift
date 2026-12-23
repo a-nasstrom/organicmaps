@@ -37,6 +37,7 @@ struct RoutePreview: View {
     let type = navigator.destination?.type ?? navigator.preferredType
     Button(action: navigator.start) {
       Image(systemName: type.systemImage)
+        .foregroundStyle(palette.fillText)
     }
     .tint(type.isNavigable ? palette.good : .gray)
     .disabled(!type.isNavigable)

@@ -432,8 +432,33 @@ struct PlaceCard: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
+  /// Of an outing, in the map's part: too narrow for the system's bar and for a cross beside the text, both are a row of
+  /// buttons in the card.
+  let isBesidePanel: Bool
 
   var body: some View {
+    VStack(spacing: 4) {
+      info
+      if isBesidePanel {
+        HStack(spacing: 4) {
+          Button {
+            app.selection = nil
+          } label: {
+            Image(systemName: "xmark")
+          }
+          .accessibilityLabel(L("close"))
+          PlaceButtons(isInCard: true)
+        }
+        .font(.footnote.weight(.semibold))
+        .buttonStyle(CardButtonStyle())
+        .padding(.horizontal, 4)
+      }
+    }
+    .padding(.vertical, 4)
+    .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+  }
+
+  @ViewBuilder private var info: some View {
     if let place = app.selection {
       HStack(spacing: 4) {
         Button {
@@ -456,11 +481,9 @@ struct PlaceCard: View {
                   .font(.footnote.weight(.semibold))
               }
               if let facts {
-                Text(facts)
+                Marquee(fitScale: 0.7) { Text(facts) }
                   .font(.caption2)
                   .foregroundStyle(.secondary)
-                  .lineLimit(1)
-                  .minimumScaleFactor(0.7)
               }
             }
             Spacer(minLength: 0)
@@ -468,21 +491,21 @@ struct PlaceCard: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        Button {
-          app.selection = nil
-        } label: {
-          Image(systemName: "xmark")
-            .font(.footnote.weight(.semibold))
-            .frame(width: 28, height: 28)
-            .background(palette.primaryText.opacity(0.15), in: Circle())
+        if !isBesidePanel {
+          Button {
+            app.selection = nil
+          } label: {
+            Image(systemName: "xmark")
+              .font(.footnote.weight(.semibold))
+              .frame(width: 28, height: 28)
+              .background(palette.primaryText.opacity(0.15), in: Circle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(L("close"))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L("close"))
       }
       .padding(.leading, 8)
       .padding(.trailing, 4)
-      .padding(.vertical, 4)
-      .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
     }
   }
 
@@ -518,6 +541,18 @@ struct PlaceCard: View {
   }
 }
 
+/// A round button of the card beside the panel; they share its row.
+private struct CardButtonStyle: ButtonStyle {
+  @Environment(\.palette) private var palette
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .frame(maxWidth: .infinity, minHeight: 32)
+      .background(palette.primaryText.opacity(configuration.isPressed ? 0.3 : 0.15), in: Capsule())
+      .contentShape(Capsule())
+  }
+}
+
 /// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
 /// is a route, and "Add destination" while it is planned), "Route to"; only "Add destination" while the next points are added from the route's
 /// overview; "Remove stop" for a point of the route. As the bar spreads them: one in the middle, two at the
@@ -527,6 +562,8 @@ struct PlaceButtons: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var library: WatchLibrary
+  /// Of an outing: in the card, no bar.
+  var isInCard = false
 
   var body: some View {
     if let place = app.selection {
@@ -552,16 +589,17 @@ struct PlaceButtons: View {
         Spacer()
       } else if !navigator.canChangeRoute {
         // A place does not change the route being followed: it can only be saved.
-        Spacer()
         saveButton(title: title, latitude: latitude, longitude: longitude)
-        Spacer()
       } else {
-        Button {
-          app.route(from: title, latitude: latitude, longitude: longitude)
-        } label: {
-          RouteIcon.start.image(size: 24)
+        // An outing goes from where the user is.
+        if !isInCard {
+          Button {
+            app.route(from: title, latitude: latitude, longitude: longitude)
+          } label: {
+            RouteIcon.start.image(size: 24)
+          }
+          .accessibilityLabel(L("p2p_from_here"))
         }
-        .accessibilityLabel(L("p2p_from_here"))
         if navigator.canAddStop {
           Button {
             app.addStop(name: title, latitude: latitude, longitude: longitude)

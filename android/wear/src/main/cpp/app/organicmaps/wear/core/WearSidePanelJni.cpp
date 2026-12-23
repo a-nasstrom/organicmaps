@@ -1,5 +1,6 @@
 #include "wearable/screen_lists.hpp"
 #include "wearable/side_panel.hpp"
+#include "wearable/voice_notices.hpp"
 
 #include "platform/measurement_utils.hpp"
 
@@ -20,7 +21,7 @@ using namespace wearable;
 using namespace wearable::screen;
 
 jsize constexpr kInputSize = 23;
-jsize constexpr kPanelSize = 15;
+jsize constexpr kPanelSize = 16;
 
 std::optional<double> Known(double value)
 {
@@ -53,6 +54,20 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativ
             static_cast<jint>(OutingState::AutoPaused) + 1, static_cast<jint>(Metric::Count), kInputSize, kPanelSize});
 }
 
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(JNIEnv *, jclass, jint phase,
+                                                                                      jboolean isStartingAtOnce,
+                                                                                      jboolean isRecording,
+                                                                                      jboolean isPhoneGuiding,
+                                                                                      jboolean hasCard)
+{
+  using namespace wearable::screen;
+  return static_cast<jint>(GetPanelShow({.m_phase = static_cast<OutingPhase>(phase),
+                                         .m_isStartingAtOnce = static_cast<bool>(isStartingAtOnce),
+                                         .m_isRecording = static_cast<bool>(isRecording),
+                                         .m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
+                                         .m_hasCard = static_cast<bool>(hasCard)}));
+}
+
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv * env, jclass,
                                                                                           jdoubleArray values)
 {
@@ -62,29 +77,31 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   env->GetDoubleArrayRegion(values, 0, kInputSize, v);
 
   SidePanelInput input;
-  input.m_kind = static_cast<WorkoutKind>(v[0]);
-  input.m_screen = {v[1], v[2], v[3] != 0};
-  input.m_heartRate = Known(v[4]);
-  input.m_metersDone = Known(v[5]);
-  input.m_ascent = Known(v[6]);
-  input.m_averageSpeed = Known(v[7]);
-  input.m_isPositionLost = v[8] != 0;
+  input.m_isRoundScreen = v[0] != 0;
+  input.m_heartRate = Known(v[1]);
+  input.m_maxHeartRate = Known(v[2]);
+  input.m_metersDone = Known(v[3]);
+  input.m_ascent = Known(v[4]);
+  input.m_averageSpeed = Known(v[5]);
+  input.m_isPositionLost = v[6] != 0;
+  input.m_isPauseProvisional = v[7] != 0;
+  input.m_isWaitingToResume = v[8] != 0;
   input.m_isPausedByUser = v[9] != 0;
   input.m_isAutoPaused = v[10] != 0;
-  input.m_isRecording = v[21] != 0;
-  if (v[11] != 0)
+  input.m_isRecording = v[11] != 0;
+  if (v[12] != 0)
   {
     auto & route = input.m_route.emplace();
-    route.m_metersToTurn = Known(v[12]);
-    route.m_isTurnFinish = v[22] != 0;
-    route.m_isTurnDue = v[13] != 0;
-    route.m_isOffRoute = v[14] != 0;
-    route.m_isWrongWay = v[15] != 0;
-    route.m_isOnApproach = v[16] != 0;
-    route.m_metersLeft = Known(v[17]);
-    route.m_ascentLeft = Known(v[18]);
-    route.m_arrivalSeconds = Known(v[19]);
-    route.m_completion = Known(v[20]);
+    route.m_metersToTurn = Known(v[13]);
+    route.m_isTurnFinish = v[14] != 0;
+    route.m_isTurnDue = v[15] != 0;
+    route.m_isOffRoute = v[16] != 0;
+    route.m_isWrongWay = v[17] != 0;
+    route.m_isOnApproach = v[18] != 0;
+    route.m_metersLeft = Known(v[19]);
+    route.m_ascentLeft = Known(v[20]);
+    route.m_arrivalSeconds = Known(v[21]);
+    route.m_completion = Known(v[22]);
   }
 
   auto const panel = GetSidePanel(input);
@@ -95,19 +112,20 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   auto const value = [&](size_t i) { return i < lines.size() ? OrNan(lines[i].m_value) : nan; };
   jdouble const result[kPanelSize] = {static_cast<double>(panel.m_state),
                                       OrNan(panel.m_heartRate),
+                                      panel.m_heartZone ? static_cast<double>(*panel.m_heartZone) : nan,
+                                      panel.m_isPositionLostTold ? 1.0 : 0.0,
                                       turn ? turn->m_meters : nan,
                                       turn && turn->m_isEmphasised ? 1.0 : 0.0,
+                                      turn && turn->m_isDistanceShown ? 1.0 : 0.0,
                                       static_cast<double>(panel.m_main.m_metric),
                                       OrNan(panel.m_main.m_value),
                                       metric(0),
                                       value(0),
+                                      metric(1),
+                                      value(1),
                                       panel.m_isToStart ? 1.0 : 0.0,
                                       OrNan(panel.m_progress),
-                                      panel.m_share,
-                                      panel.m_isMainDimmed ? 1.0 : 0.0,
-                                      turn && turn->m_isDistanceShown ? 1.0 : 0.0,
-                                      metric(1),
-                                      value(1)};
+                                      panel.m_share};
   auto const array = env->NewDoubleArray(kPanelSize);
   env->SetDoubleArrayRegion(array, 0, kPanelSize, result);
   return array;
@@ -127,6 +145,17 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeA
 {
   return env->NewStringUTF(
       wearable::screen::GetArrivalText(static_cast<time_t>(arrivalSeconds), utcOffsetSeconds, is24Hours).c_str());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeTurnText(JNIEnv * env, jclass,
+                                                                                        jstring locale, jint turn,
+                                                                                        jint roundaboutExit)
+{
+  char const * chars = env->GetStringUTFChars(locale, nullptr);
+  auto const text = wearable::VoiceNotices::GetDirectionText(chars, static_cast<routing::turns::CarDirection>(turn),
+                                                             static_cast<uint8_t>(roundaboutExit));
+  env->ReleaseStringUTFChars(locale, chars);
+  return env->NewStringUTF(text.c_str());
 }
 
 // The cards of a session (SessionNative's), 0 before there is one.

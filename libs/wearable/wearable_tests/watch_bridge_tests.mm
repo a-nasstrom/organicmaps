@@ -7,6 +7,8 @@
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "platform/distance.hpp"
+
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
@@ -276,7 +278,7 @@ public:
     @autoreleasepool
     {
       MWMWatchOuting * o = m_workout.outing;
-      return {o.outingId, o.movingSeconds, o.restSeconds};
+      return {o.outingId, o.movingSeconds, o.restSeconds, o.doneMeters};
     }
   }
   Lines TakeEvents() override
@@ -652,8 +654,12 @@ UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
   for (bool const inBreak : {false, true})
   {
     state.m_isInBreak = inBreak;
-    TEST_EQUAL(static_cast<bool>([[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0].inBreak),
-               inBreak, ());
+    // As wearable::Guidance tells it.
+    state.m_offRoute = true;
+    state.m_isOffRouteShown = !inBreak;
+    MWMWatchNavigationState * watchState = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0];
+    TEST_EQUAL(static_cast<bool>(watchState.inBreak), inBreak, ());
+    TEST_EQUAL(static_cast<bool>(watchState.offRoute), !inBreak, ());
   }
   ResetClock();
 }
@@ -688,14 +694,15 @@ Line AskSidePanel(Line const & in)
   {
     auto const core = ToPanelInput(in);
     MWMWatchSidePanelInput * input = [[MWMWatchSidePanelInput alloc] init];
-    input.kind = static_cast<MWMWatchWorkoutKind>(core.m_kind);
-    input.screenSize = CGSizeMake(core.m_screen.m_width, core.m_screen.m_height);
-    input.isRound = core.m_screen.m_isRound;
+    input.isRound = core.m_isRoundScreen;
     input.heartRate = number(core.m_heartRate);
+    input.maxHeartRate = number(core.m_maxHeartRate);
     input.metersDone = number(core.m_metersDone);
     input.ascent = number(core.m_ascent);
     input.averageSpeed = number(core.m_averageSpeed);
     input.isPositionLost = core.m_isPositionLost;
+    input.isPauseProvisional = core.m_isPauseProvisional;
+    input.isWaitingToResume = core.m_isWaitingToResume;
     input.isPausedByUser = core.m_isPausedByUser;
     input.isAutoPaused = core.m_isAutoPaused;
     input.isRecording = core.m_isRecording;
@@ -719,12 +726,22 @@ Line AskSidePanel(Line const & in)
     auto const line = [panel](NSUInteger i) { return i < panel.lines.count ? panel.lines[i] : nil; };
     auto const metric = [&line](NSUInteger i)
     { return line(i) ? std::optional<double>(line(i).metric) : std::nullopt; };
-    return MakeLine(
-        "panel", {static_cast<double>(panel.state), Known(panel.heartRate),
-                  turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
-                  static_cast<double>(panel.mainField.metric), Known(panel.mainField.value), metric(0),
-                  Known(line(0).value), panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share,
-                  panel.isMainDimmed ? 1.0 : 0.0, turn.isDistanceShown ? 1.0 : 0.0, metric(1), Known(line(1).value)});
+    return MakeLine("panel", {static_cast<double>(panel.state), Known(panel.heartRate), Known(panel.heartZone),
+                              panel.isPositionLostTold ? 1.0 : 0.0,
+                              turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
+                              turn.isDistanceShown ? 1.0 : 0.0, static_cast<double>(panel.mainField.metric),
+                              Known(panel.mainField.value), metric(0), Known(line(0).value), metric(1),
+                              Known(line(1).value), panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share});
+  }
+  if (in.m_key == "map_in")
+  {
+    auto const state = ToMapState(in);
+    return MakeLine("map",
+                    {static_cast<double>([MWMWatchSidePanel showInPhase:static_cast<MWMWatchOutingPhase>(state.m_phase)
+                                                         startingAtOnce:state.m_isStartingAtOnce
+                                                              recording:state.m_isRecording
+                                                           phoneGuiding:state.m_isPhoneGuiding
+                                                                hasCard:state.m_hasCard])});
   }
   auto const input = ToNoticeInput(in);
   NSMutableArray<NSNumber *> * waiting = [NSMutableArray array];
@@ -745,6 +762,10 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
     side_panel_cases::TestFixture("watchOS", &AskSidePanel);
   TEST_EQUAL(std::string([MWMWatchSidePanel speedText:15 / 3.6].UTF8String),
              wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  // Four digits have no room for a separator in the panel.
+  TEST_EQUAL(std::string([MWMWatchSidePanel climbText:1234.4].UTF8String), platform::Distance::FormatAltitude(1234.4),
+             ());
+  TEST([[MWMWatchSidePanel climbText:1234.4] hasPrefix:@"1234"], ([MWMWatchSidePanel climbText:1234.4].UTF8String));
   NSDate * arrival = [NSDate dateWithTimeIntervalSince1970:1'798'000'000];
   auto const offset = static_cast<int32_t>([NSTimeZone.localTimeZone secondsFromGMTForDate:arrival]);
   for (bool const is24Hours : {false, true})

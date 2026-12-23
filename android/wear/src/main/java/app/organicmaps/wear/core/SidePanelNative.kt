@@ -2,6 +2,7 @@ package app.organicmaps.wear.core
 
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.ui.PanelNotice
+import app.organicmaps.wear.ui.PanelShow
 import app.organicmaps.wear.ui.ScreenLists
 import app.organicmaps.wear.ui.SidePanel
 
@@ -12,29 +13,29 @@ import app.organicmaps.wear.ui.SidePanel
 internal object SidePanelNative {
     /** The layout of [nativePanel]'s input. */
     object Input {
-        const val KIND = 0
-        const val WIDTH = 1
-        const val HEIGHT = 2
-        const val IS_ROUND = 3
-        const val HEART_RATE = 4
-        const val METERS_DONE = 5
-        const val ASCENT = 6
-        const val AVERAGE_SPEED = 7
-        const val IS_POSITION_LOST = 8
+        const val IS_ROUND = 0
+        const val HEART_RATE = 1
+        const val MAX_HEART_RATE = 2
+        const val METERS_DONE = 3
+        const val ASCENT = 4
+        const val AVERAGE_SPEED = 5
+        const val IS_POSITION_LOST = 6
+        const val IS_PAUSE_PROVISIONAL = 7
+        const val IS_WAITING_TO_RESUME = 8
         const val IS_PAUSED_BY_USER = 9
         const val IS_AUTO_PAUSED = 10
-        const val HAS_ROUTE = 11
-        const val METERS_TO_TURN = 12
-        const val IS_TURN_DUE = 13
-        const val IS_OFF_ROUTE = 14
-        const val IS_WRONG_WAY = 15
-        const val IS_ON_APPROACH = 16
-        const val METERS_LEFT = 17
-        const val ASCENT_LEFT = 18
-        const val ARRIVAL_SECONDS = 19
-        const val COMPLETION = 20
-        const val IS_RECORDING = 21
-        const val IS_TURN_FINISH = 22
+        const val IS_RECORDING = 11
+        const val HAS_ROUTE = 12
+        const val METERS_TO_TURN = 13
+        const val IS_TURN_FINISH = 14
+        const val IS_TURN_DUE = 15
+        const val IS_OFF_ROUTE = 16
+        const val IS_WRONG_WAY = 17
+        const val IS_ON_APPROACH = 18
+        const val METERS_LEFT = 19
+        const val ASCENT_LEFT = 20
+        const val ARRIVAL_SECONDS = 21
+        const val COMPLETION = 22
         const val SIZE = 23
     }
 
@@ -42,20 +43,21 @@ internal object SidePanelNative {
     object Panel {
         const val STATE = 0
         const val HEART_RATE = 1
-        const val TURN_METERS = 2
-        const val IS_TURN_EMPHASISED = 3
-        const val MAIN_METRIC = 4
-        const val MAIN_VALUE = 5
-        const val LINE_METRIC = 6
-        const val LINE_VALUE = 7
-        const val IS_TO_START = 8
-        const val PROGRESS = 9
-        const val SHARE = 10
-        const val IS_MAIN_DIMMED = 11
-        const val IS_TURN_DISTANCE_SHOWN = 12
-        const val SECOND_LINE_METRIC = 13
-        const val SECOND_LINE_VALUE = 14
-        const val SIZE = 15
+        const val HEART_ZONE = 2
+        const val IS_POSITION_LOST_TOLD = 3
+        const val TURN_METERS = 4
+        const val IS_TURN_EMPHASISED = 5
+        const val IS_TURN_DISTANCE_SHOWN = 6
+        const val MAIN_METRIC = 7
+        const val MAIN_VALUE = 8
+        const val LINE_METRIC = 9
+        const val LINE_VALUE = 10
+        const val SECOND_LINE_METRIC = 11
+        const val SECOND_LINE_VALUE = 12
+        const val IS_TO_START = 13
+        const val PROGRESS = 14
+        const val SHARE = 15
+        const val SIZE = 16
     }
 
     init {
@@ -77,6 +79,16 @@ internal object SidePanelNative {
     @JvmStatic
     private external fun nativeSizes(): IntArray
 
+    /** wearable::screen::GetPanelShow, as [PanelShow]; [phase] is a Navigator.Phase. */
+    @JvmStatic
+    external fun nativePanelShow(
+        phase: Int,
+        isStartingAtOnce: Boolean,
+        isRecording: Boolean,
+        isPhoneGuiding: Boolean,
+        hasCard: Boolean,
+    ): Int
+
     /** wearable::screen::GetSidePanel, by [Input] and [Panel]. */
     @JvmStatic
     external fun nativePanel(input: DoubleArray): DoubleArray
@@ -88,6 +100,13 @@ internal object SidePanelNative {
     /** wearable::screen::GetArrivalText. */
     @JvmStatic
     external fun nativeArrivalText(arrivalSeconds: Long, utcOffsetSeconds: Int, is24Hours: Boolean): String
+
+    /**
+     * The turn as the voice says it (wearable::VoiceNotices::GetDirectionText) in a locale of its words; `turn` is
+     * [app.organicmaps.wear.route.Turn]'s ordinal, routing::turns::CarDirection.
+     */
+    @JvmStatic
+    external fun nativeTurnText(locale: String, turn: Int, roundaboutExit: Int): String
 
     /**
      * wearable::screen::GetCards of a session (SessionNative's), 0 before there is one, by the setting of the way back

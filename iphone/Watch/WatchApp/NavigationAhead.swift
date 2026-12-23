@@ -144,7 +144,7 @@ extension WatchAheadKind {
     case .hut: "house.lodge.fill"
     case .viewpoint: "binoculars.fill"
     case .peak: "mountain.2.fill"
-    case .mark: "bookmark.fill"
+    case .mark: "mappin"
     case .stop: "mappin.circle.fill"
     case .finish: "flag.checkered"
     @unknown default: "mappin"

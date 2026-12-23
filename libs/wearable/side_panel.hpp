@@ -4,6 +4,7 @@
 
 #include "platform/measurement_utils.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <optional>
@@ -17,13 +18,41 @@ namespace wearable::screen
 // values are in meters, m/s, seconds and beats per minute, none when not known; the texts by GetSpeedText and
 // GetArrivalText here, the distances by platform::Distance.
 
-// The screen in points (watchOS) or dp (Wear OS).
-struct ScreenSize
+// What goes on on the map, in the order of both apps' navigators.
+enum class OutingPhase : uint8_t
 {
-  double m_width = 0;
-  double m_height = 0;
-  bool m_isRound = false;
+  Idle,
+  // A route is built, or shown before the start.
+  Building,
+  Preview,
+  Navigating,
 };
+
+struct MapState
+{
+  OutingPhase m_phase = OutingPhase::Idle;
+  // The route built is the phone's, taken over: its guidance is shown until the watch's own begins.
+  bool m_isStartingAtOnce = false;
+  // A walk or a ride is measured on this watch.
+  bool m_isRecording = false;
+  // The phone navigates and its route is on the map.
+  bool m_isPhoneGuiding = false;
+  // Something looked at has its card or its buttons over the lower part of the map: a place, a trail or a way, a point
+  // to choose, a map to download.
+  bool m_hasCard = false;
+};
+
+enum class PanelShow : uint8_t
+{
+  Hidden,
+  Whole,
+  // What is looked at lies over its lower part: the numbers make way, the top row and the turn stay.
+  NumbersCovered,
+};
+
+// The panel stays through the whole outing, also while another route or a trail is looked at on the way: a tap on it
+// opens the cards, and the position does not move aside and back.
+PanelShow GetPanelShow(MapState const & state);
 
 // The panel's share of the screen's width. The large number takes three digits and the turn's distance "120 m" without
 // being drawn smaller from 61 points on (26 and 16 points of the rounded heavy type, 54 points wide at most, and the
@@ -56,16 +85,20 @@ struct FollowedRoute
 
 struct SidePanelInput
 {
-  // Not looked at for now (see GetSidePanel).
-  WorkoutKind m_kind = WorkoutKind::Walk;
-  ScreenSize m_screen;
+  bool m_isRoundScreen = false;
   std::optional<double> m_heartRate;
+  // What the zones count from; none when not known.
+  std::optional<double> m_maxHeartRate;
   std::optional<double> m_metersDone;
   std::optional<double> m_ascent;
   // Over the moving time (Snapshot::m_averageSpeed).
   std::optional<double> m_averageSpeed;
-  // No position for a while, or a pause that may be the GPS's.
+  // No position for a while (Snapshot::m_positionLost).
   bool m_isPositionLost = false;
+  // A pause that may be the GPS's (WorkoutSession::IsPauseProvisional).
+  bool m_isPauseProvisional = false;
+  // A recovered route waits for the first position.
+  bool m_isWaitingToResume = false;
   bool m_isPausedByUser = false;
   bool m_isAutoPaused = false;
   // A walk or a ride is measured on this watch: not so along the phone's route alone.
@@ -73,7 +106,8 @@ struct SidePanelInput
   std::optional<FollowedRoute> m_route;
 };
 
-// Whether the numbers are of now, the first that holds; but for Current, a small sign in the heart rate's place.
+// Whether the numbers are of now, the first that holds; but for Current, a small sign in the heart rate's place and the
+// large number dimmed: it stands still.
 enum class OutingState : uint8_t
 {
   Current,
@@ -104,12 +138,15 @@ struct SidePanel
   OutingState m_state = OutingState::Current;
   // None while the state's sign is in its place.
   std::optional<double> m_heartRate;
+  // For its sign's color, 1 to 5 (workout_metrics::GetZone), 0 below the first; none with no maximum known.
+  std::optional<size_t> m_heartZone;
+  // Notice::PositionLost waits to be told. Not for a pause that may be the GPS's: its sign alone, or each short gap
+  // would be told in words.
+  bool m_isPositionLostTold = false;
   // Always while a route is followed, but for off it or against it: the next turn is not the one to take then.
   std::optional<Turn> m_turn;
   // The large number. It never becomes another one for want of its value, or the glance would be misread: a dash.
   Field m_main;
-  // Paused, by the user or by itself: the number stands still.
-  bool m_isMainDimmed = false;
   // Under it, from the top down: two at most, their values always known.
   std::vector<Field> m_lines;
   // The distance left is to the route's start.
@@ -165,6 +202,8 @@ enum class Notice : uint8_t
 // disturbed.
 Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn);
 
+std::string DebugPrint(OutingPhase phase);
+std::string DebugPrint(PanelShow show);
 std::string DebugPrint(OutingState state);
 std::string DebugPrint(Notice notice);
 }  // namespace wearable::screen

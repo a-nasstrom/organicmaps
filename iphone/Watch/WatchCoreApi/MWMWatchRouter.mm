@@ -340,7 +340,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     case wearable::RouteFollower::Notice::BackOnRoute: _notice = MWMWatchTurnNoticeBackOnRoute; break;
     case wearable::RouteFollower::Notice::RouteStart: _notice = MWMWatchTurnNoticeRouteStart; break;
     }
-    _offRoute = state.m_offRoute;
+    _offRoute = state.m_isOffRouteShown;
     _onApproach = state.m_onApproach;
     _routeStarted = state.m_routeStarted;
     _rebuilds = state.m_rebuilds;
@@ -452,13 +452,14 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     _outingId = outing.m_id;
     _movingSeconds = outing.m_movingSeconds;
     _restSeconds = outing.m_restSeconds;
+    _doneMeters = outing.m_doneMeters;
   }
   return self;
 }
 
 - (wearable::RestRatio::Outing)coreOuting
 {
-  return {_outingId, _movingSeconds, _restSeconds};
+  return {_outingId, _movingSeconds, _restSeconds, _doneMeters};
 }
 
 @end
@@ -667,8 +668,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     return;
   if (outing)
     rests->SetOuting(outing.coreOuting);
-  if (_guidance)
-    _guidance->SetRestRatio(rests->Get());
+  if (!_guidance)
+    return;
+  _guidance->SetRestRatio(rests->Get());
+  if (outing)
+    _guidance->SetDoneMeters(outing.doneMeters);
 }
 
 - (double)plannedArrivalSeconds
@@ -1591,6 +1595,7 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
 
 - (instancetype)initWithMark:(wearable::WorkoutSession::Mark const &)mark
                      session:(wearable::WorkoutSession const &)session
+                   isWaiting:(BOOL)isWaiting
 {
   self = [super init];
   if (self)
@@ -1598,6 +1603,7 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
     _number = mark.m_number;
     _coordinate = CLLocationCoordinate2DMake(mark.m_position.m_lat, mark.m_position.m_lon);
     _date = ToDate(session.ToWallMs(mark.m_seconds));
+    _isWaiting = isWaiting;
   }
   return self;
 }
@@ -1892,14 +1898,15 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
   auto const marked = _session->DropMark(MonoNow(), ms::LatLon(coordinate.latitude, coordinate.longitude));
   if (isNew)
     *isNew = marked && marked->m_isNew;
-  return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session] : nil;
+  return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session isWaiting:marked->m_isWaiting]
+                : nil;
 }
 
 - (NSArray<MWMWatchMark *> *)marks
 {
   NSMutableArray<MWMWatchMark *> * marks = [NSMutableArray array];
   for (auto const & mark : _session->GetMarks())
-    [marks addObject:[[MWMWatchMark alloc] initWithMark:mark session:*_session]];
+    [marks addObject:[[MWMWatchMark alloc] initWithMark:mark session:*_session isWaiting:NO]];
   return marks;
 }
 

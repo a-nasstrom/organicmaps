@@ -498,21 +498,17 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAsce
 }
 
 // The workout's outing so far (SessionNative.nativeOuting), before each position: the rests the arrival counts.
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong handle,
-                                                                                   jlong outingId,
-                                                                                   jdouble movingSeconds,
-                                                                                   jdouble restSeconds)
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(
+    JNIEnv *, jclass, jlong handle, jlong outingId, jdouble movingSeconds, jdouble restSeconds, jdouble doneMeters)
 {
-  router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds});
+  router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds, doneMeters});
 }
 
 // The arrival with the rests now, the outing set first; each second while the workout is paused, from any thread.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass,
-                                                                                           jlong handle, jlong outingId,
-                                                                                           jdouble movingSeconds,
-                                                                                           jdouble restSeconds)
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
+    JNIEnv *, jclass, jlong handle, jlong outingId, jdouble movingSeconds, jdouble restSeconds, jdouble doneMeters)
 {
-  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
+  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds, doneMeters});
 }
 
 // From the user to a place this far along the route: meters, then seconds at the user's pace with the rests; empty

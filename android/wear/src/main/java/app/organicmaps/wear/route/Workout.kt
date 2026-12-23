@@ -155,6 +155,7 @@ internal class Workout(
     /** The outing's marks, latitude and longitude pairs in their order, a recovered one's too; none once it is over. */
     var onMarks: ((FloatArray) -> Unit)? = null
     private var markCount = 0
+    private var onMarkPlaced: ((lat: Double, lon: Double) -> Unit)? = null
 
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
@@ -317,15 +318,19 @@ internal class Workout(
 
     /**
      * Marks the place on the outing, with a tap and a notice; whether it is a new one, not the last one's spot again.
-     * Null while no outing counts.
+     * Null while no outing counts. A new one is told to [onPlaced] with its position: now, or, dropped while the GPS is
+     * lost, at the next one.
      */
-    fun dropMark(lat: Double, lon: Double): Boolean? {
+    fun dropMark(lat: Double, lon: Double, onPlaced: (lat: Double, lon: Double) -> Unit): Boolean? {
         if (outingSession == 0L) return null
         val mark = SessionNative.nativeDropMark(session, now(), lat, lon)
         if (mark.isEmpty()) return null
-        events.tellMark(mark[0].toInt())
+        val isNew = mark[SessionNative.MARK_SIZE] != 0.0
+        val isWaiting = mark[SessionNative.MARK_SIZE + 1] != 0.0
+        events.tellMark(mark[0].toInt(), isWaiting)
+        if (isNew) onMarkPlaced = onPlaced
         update()
-        return mark[SessionNative.MARK_SIZE] != 0.0
+        return isNew
     }
 
     /** What Back offers now by the setting: nothing, one way, done at once, or the rows of one question. */
@@ -433,7 +438,8 @@ internal class Workout(
             waitsForRoute = true
             isRunning = true
             isPaused = false
-            events.begin(countsLaps = false)
+            // As it begins at the start: Lap keeps its place among the cards.
+            events.begin(countsLaps = inputs.lapMeters() != null)
             way.clear()
             return Recovered(type, isFree, name, isEnded = false, waitsForRoute = true)
         }
@@ -549,6 +555,7 @@ internal class Workout(
         session = 0L
         sampleCount = -1
         way.clear()
+        onMarkPlaced = null
         showMarks(DoubleArray(0))
         // Saved or dropped: the workout is no longer one to recover (owner's choice 4: journals are not kept).
         if (!keepsJournal && journal.exists() && !journal.delete()) Log.w(TAG, "The journal of a workout stays")
@@ -611,6 +618,11 @@ internal class Workout(
         val count = marks.size / SessionNative.MARK_SIZE
         if (count == markCount) return
         markCount = count
+        val last = marks.size - SessionNative.MARK_SIZE
+        // One at a time: the next is dropped only once the last one is placed.
+        val placed = onMarkPlaced
+        onMarkPlaced = null
+        if (last >= 0) placed?.invoke(marks[last + 1], marks[last + 2])
         onMarks?.invoke(FloatArray(count * 2) { marks[it / 2 * SessionNative.MARK_SIZE + 1 + it % 2].toFloat() })
     }
 

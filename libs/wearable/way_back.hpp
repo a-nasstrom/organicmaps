@@ -53,8 +53,9 @@ std::vector<BackChoice> GetBackChoices(WorkoutSession const & session, BackSetti
 struct WayBack
 {
   ms::LatLon m_target;
-  // Along the track: from its last point back to the target. Loops and there-and-backs are kept as walked. Empty by the
-  // shortest way, or when no way was recorded from there: the router builds it to the target.
+  // Along the track: from its last point back to the target's first pass. Loops are kept as walked, what was walked
+  // there and back is left out. Empty by the shortest way, or when no way was recorded from there: the router builds it
+  // to the target.
   std::vector<ms::LatLon> m_line;
   // The indices of the points of the line the way to is not known: a gap of the GPS, a vehicle, a pause by hand while
   // moving. RouteBuilder::BuildWayBack finds a way there.
@@ -70,7 +71,8 @@ std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice con
 
 // The rest of a way back followed when the app was killed, to be followed anew: from the route's line and its breaks
 // (Guidance::GetBreaks), both saved by the watch, and the progress journaled (GetResumeLine). The ways found over the
-// breaks are left out, RouteBuilder::BuildWayBack finds them again.
+// breaks are left out, RouteBuilder::BuildWayBack finds them again; killed in a break, it begins at the break's end,
+// which may be the target alone.
 WayBack GetResumeWayBack(std::vector<ms::LatLon> const & line, std::vector<RouteBreak> const & breaks,
                          double passedMeters, ms::LatLon const & user);
 

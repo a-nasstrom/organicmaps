@@ -101,12 +101,14 @@ NS_SWIFT_NAME(WatchLists)
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
                                     backSetting:(MWMWatchBackSetting)backSetting
                                      countsLaps:(BOOL)countsLaps NS_SWIFT_NAME(cards(of:backSetting:countsLaps:));
+/// `heights` and `heartRates` are how many samples of the workout have them.
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields
-                              elevation:(BOOL)hasElevation
-                              heartRate:(BOOL)hasHeartRate
+                           routeHeights:(BOOL)hasRouteHeights
+                                heights:(NSUInteger)heights
+                             heartRates:(NSUInteger)heartRates
                                controls:(BOOL)hasControls
-    NS_SWIFT_NAME(pages(hasAhead:hasMoreFields:hasElevation:hasHeartRate:hasControls:));
+    NS_SWIFT_NAME(pages(hasAhead:hasMoreFields:hasRouteHeights:heights:heartRates:hasControls:));
 /// What tells a round trip apart in its list: the name of its stop nearest the middle of its way; empty for none.
 + (NSString *)loopPlace:(NSArray<NSString *> *)stopNames NS_SWIFT_NAME(loopPlace(_:));
 /// The lengths of a round trip to choose from, kilometers or miles.
@@ -165,7 +167,6 @@ NS_SWIFT_NAME(WatchLook)
 @property(nonatomic, readonly) uint32_t position;
 @property(nonatomic, readonly) uint32_t positionRim;
 @property(nonatomic, readonly) uint32_t progressDone;
-@property(nonatomic, readonly) uint32_t progressLeft;
 
 @end
 

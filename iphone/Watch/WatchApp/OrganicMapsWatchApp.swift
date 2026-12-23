@@ -266,14 +266,15 @@ final class AppModel: ObservableObject {
   /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
     guard let location = map.myLocation else { return }
-    switch navigator.dropMark(at: location.coordinate) {
-    case true?: break
-    case false?: return
-    // On the approach to a route's start: a place only.
-    case nil: WKInterfaceDevice.current().play(.click)
+    let name = Date.now.formatted(date: .abbreviated, time: .shortened)
+    let save = { [library] (coordinate: CLLocationCoordinate2D) in
+      library.save(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
-    library.save(name: Date.now.formatted(date: .abbreviated, time: .shortened),
-                 latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+    // On the approach to a route's start: a place only.
+    if navigator.dropMark(at: location.coordinate, onPlaced: save) == nil {
+      save(location.coordinate)
+      WKInterfaceDevice.current().play(.click)
+    }
   }
 
   private init() {
@@ -739,6 +740,11 @@ final class AppModel: ObservableObject {
     selection = nil
     if found.isEmpty {
       trailPreview = nil
+      if isOnOuting {
+        pin = tap.coordinate
+        selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
+        await map.slide(to: tap.coordinate)
+      }
     } else {
       trails = found
       trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
@@ -753,17 +759,23 @@ final class AppModel: ObservableObject {
   /// moves the pin.
   func dropPin(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
+    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
+    let onObjectShare = 0.35
+    let place = tap.place.flatMap { tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare ? $0 : nil }
+    // A tap by the way on an empty place of an outing's map would cover it with a card: only a long one there.
+    let routePoint = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters)
+    if place == nil, routePoint == nil, isOnOuting {
+      return
+    }
     shownLines = nil
     trailPreview = nil
-    if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
+    if let point = routePoint {
       pin = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
       return
     }
-    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
-    let onObjectShare = 0.35
-    if let place = tap.place, tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare {
+    if let place {
       pin = place.coordinate
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate,
                                 place: place)

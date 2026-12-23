@@ -139,6 +139,9 @@ public:
     double m_movingSeconds = 0;
     // Its pauses, each counted up to kMaxRestSeconds.
     double m_restSeconds = 0;
+    // Not of the rests: the way done before a kill (WorkoutSession::GetDoneBeforeMeters), for the guidance told with
+    // it.
+    double m_doneMeters = 0;
 
     bool operator==(Outing const &) const = default;
   };

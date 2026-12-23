@@ -42,7 +42,8 @@ struct OutingCards: View {
     case .mark:
       tile(item, L("watch_mark"), "mappin", palette.accent, action: app.markPlace)
     case .back:
-      tile(item, L("watch_back"), "arrow.uturn.backward", palette.action) {
+      // Neutral: Roadster's action and danger colors are close, and Stop is the one to stand out.
+      tile(item, L("watch_back"), "arrow.uturn.backward", palette.primaryText) {
         let choices = navigator.backChoices
         if choices.count > 1 {
           waysBack = choices
@@ -75,12 +76,14 @@ struct OutingCards: View {
           .font(.system(size: 24, weight: .semibold))
           .foregroundStyle(color)
           .frame(maxHeight: .infinity)
-        MarqueeText(text: title, fitScale: 0.75)
+        MarqueeText(text: title, fitScale: 0.7)
           .font(.system(size: 14, weight: .medium))
           .foregroundStyle(palette.primaryText)
       }
-      .padding(.horizontal, 10)
       .padding(.vertical, 8)
+      .padding(.leading, 8)
+      // A long title, as "Продолжить", has it nearly to the edge.
+      .padding(.trailing, 4)
       .frame(maxWidth: .infinity, alignment: .leading)
       .frame(height: max((height - Self.spacing) / 2, 60))
       .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
@@ -106,7 +109,7 @@ private struct WaysBack: View {
           onPick(choice)
         } label: {
           VStack(alignment: .leading, spacing: 1) {
-            MarqueeText(text: choice.targetName)
+            MarqueeText(text: choice.targetName, fitScale: 0.8)
             if tellsHow {
               MarqueeText(text: choice.mode.title)
                 .font(.caption2)

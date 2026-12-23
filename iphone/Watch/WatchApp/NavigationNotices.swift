@@ -1,8 +1,119 @@
 import SwiftUI
 
-/// A notice over the map (WatchNotice): off the route, recalculating.
+@MainActor
+extension AppModel {
+  /// A walk, a ride or a route followed on the watch, with no other route planned meanwhile.
+  var isOnOuting: Bool {
+    navigator.phase == .navigating || (navigator.phase == .idle && navigator.activity != nil)
+  }
+
+  /// Of the route on the watch, or of the phone's navigation.
+  var navigationDetails: WatchNavigationDetails? {
+    if showsPhoneRoute {
+      return phone.details
+    }
+    return navigator.phase == .idle || navigator.isStartingAtOnce ? nil : navigator.details
+  }
+
+  /// The phone's also while the watch builds its route to follow it at once: they do not freeze.
+  var showsPhoneRoute: Bool {
+    isShowingPhoneRoute && (navigator.phase == .idle || navigator.isStartingAtOnce)
+  }
+
+  /// The one to tell now of what waits, the core's choice (wearable::screen::GetNotice). `isTurnShown`: it is beside the
+  /// panel and gives way to its turn.
+  func notice(beside panel: WatchSidePanel?, isTurnShown: Bool = true, isRouteNotRestored: Bool = false) -> WatchNotice {
+    let states: [(WatchNotice, Bool)] = [
+      (.routeNotRestored, isRouteNotRestored),
+      (.rerouting, navigator.isRerouting),
+      (.positionLost, panel?.isPositionLostTold == true),
+      (.wrongWay, navigator.isWrongWay),
+      (.offRoute, navigationDetails?.distanceToRoute != nil),
+      (.routeStart, navigator.isRouteStarted),
+      (.stopReached, navigator.isStopReached),
+      (.lap, navigator.lapNotice != nil),
+      (.mark, navigator.markNotice != nil),
+      (.daylight, navigator.daylightNotice != nil),
+      (.placeAhead, navigator.nearAhead != nil),
+    ]
+    return WatchSidePanel.notice(waiting: states.filter(\.1).map { NSNumber(value: $0.0.rawValue) },
+                                 turn: isTurnShown ? panel?.turn : nil)
+  }
+}
+
+extension EnvironmentValues {
+  /// Above the cards, which a notice must leave their room.
+  @Entry var isNoticeOneLine = false
+}
+
+/// A notice of the guidance or of the outing: over the map's part and above the cards.
+struct NoticePanel: View {
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var navigator: Navigator
+  let notice: WatchNotice
+
+  var body: some View {
+    switch notice {
+    case .routeNotRestored:
+      // Continue of a navigation whose route could not be read back: a recording now, told once.
+      StatusPanel(text: L("watch_route_not_restored"), systemImage: "exclamationmark.triangle.fill",
+                  color: palette.warningSurface)
+    case .rerouting:
+      StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: palette.warningSurface)
+    case .positionLost:
+      StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: palette.warningSurface)
+    case .wrongWay:
+      StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: palette.warningSurface)
+    case .offRoute:
+      // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of the route
+      // ahead to rejoin it as the compass shows the north.
+      let course = navigator.rejoinCourse
+      StatusPanel(text: L("watch_off_route"),
+                  systemImage: course == nil ? "exclamationmark.triangle.fill" : "location.north.fill",
+                  color: palette.dangerSurface, imageRotation: course.map { $0 + model.northOnScreen } ?? 0,
+                  value: app.navigationDetails?.distanceToRoute?.formatted)
+    case .routeStart:
+      StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: palette.goodSurface)
+    case .stopReached:
+      StatusPanel(text: L("watch_stop_reached"), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
+    case .lap:
+      // A lap ended: its number and moving time, a few seconds.
+      if let lap = navigator.lapNotice {
+        // Dark, not of the laps' yellow: Pause is yellow too.
+        let time = Duration.seconds(lap.seconds)
+          .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+        StatusPanel(text: "\(L("watch_lap")) \(lap.number)", systemImage: "flag.2.crossed.fill",
+                    color: palette.noticeSurface, imageColor: palette.pause, value: time)
+      }
+    case .mark:
+      // The one dropped, or the one already at this spot.
+      if let mark = navigator.markNotice {
+        StatusPanel(text: "\(L("watch_mark")) \(mark.number)", systemImage: "mappin", color: palette.noticeSurface,
+                    imageColor: palette.accent)
+      }
+    case .daylight:
+      // The finish after the sunset, newly: a few seconds.
+      if let warning = navigator.daylightNotice {
+        StatusPanel(text: warning.text, systemImage: "sun.horizon.fill",
+                    color: warning.isDark ? palette.dangerSurface : palette.warningSurface)
+      }
+    case .placeAhead:
+      // A place ahead is near, a few seconds.
+      if let point = navigator.nearAhead {
+        StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
+      }
+    default:
+      EmptyView()
+    }
+  }
+}
+
+/// A notice (WatchNotice): off the route, recalculating.
 struct StatusPanel: View {
   @Environment(\.palette) private var palette
+  @Environment(\.isNoticeOneLine) private var isOneLine
   let text: String
   let systemImage: String?
   let color: Color
@@ -10,36 +121,43 @@ struct StatusPanel: View {
   var imageColor: Color?
   /// Turns the image, degrees clockwise: an arrow pointing a way.
   var imageRotation: Double = 0
-  /// A number under the text, never running with it nor cut (V-45): the distance back to the route. Beside the side
-  /// panel one line has no room for both.
+  /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
   var value: String?
-  /// The text shrinks down to this share before it runs.
-  var fitScale: CGFloat = 1
 
   var body: some View {
-    HStack(spacing: 6) {
-      if let systemImage {
-        Image(systemName: systemImage)
-          .rotationEffect(.degrees(imageRotation))
-          .foregroundStyle(imageColor ?? palette.noticeText)
+    Group {
+      if isOneLine {
+        HStack(spacing: 6) {
+          sign
+          MarqueeText(text: text, fitScale: 0.75)
+          number
+        }
+        .frame(height: 24)
       } else {
-        ProgressView()
-          .frame(width: 16, height: 16)
-      }
-      VStack(alignment: .leading, spacing: 0) {
-        MarqueeText(text: text, fitScale: fitScale)
-        if let value {
-          Text(value)
-            .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
-            .lineLimit(1)
+        // Beside the side panel one line seldom has room for all: the text has the second one for itself.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 6) {
+            sign
+            Text(text)
+              .lineLimit(1)
+            number
+            Spacer(minLength: 0)
+          }
+          .frame(height: 28)
+          VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+              sign
+              number
+            }
+            MarqueeText(text: text, fitScale: 0.7)
+          }
+          .frame(height: 40)
         }
       }
-      Spacer(minLength: 0)
     }
     .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(palette.noticeText)
-    .padding(.horizontal, 8)
-    .frame(height: value == nil ? 28 : 40)
+    .padding(.horizontal, isOneLine ? 8 : 5)
     .background(color, in: RoundedRectangle(cornerRadius: 12))
     // A tap on it is of the notice, not of the map under it, where it dropped a pin.
     .onTapGesture {}
@@ -47,31 +165,25 @@ struct StatusPanel: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel([text, value].compactMap { $0 }.joined(separator: ", "))
   }
-}
 
-/// A lap ended: its number and moving time, for a few seconds. Dark, not of the laps' yellow: it also lies over the
-/// controls, Pause yellow among them.
-struct LapPanel: View {
-  @Environment(\.palette) private var palette
-  let lap: WatchLap
-
-  var body: some View {
-    let time = Duration.seconds(lap.seconds)
-      .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
-    StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(time)", systemImage: "flag.2.crossed.fill",
-                color: palette.noticeSurface, imageColor: palette.pause)
+  @ViewBuilder private var sign: some View {
+    if let systemImage {
+      Image(systemName: systemImage)
+        .rotationEffect(.degrees(imageRotation))
+        .foregroundStyle(imageColor ?? palette.noticeText)
+    } else {
+      ProgressView()
+        .frame(width: 16, height: 16)
+    }
   }
-}
 
-/// A mark dropped, or the one already at this spot: its number, for a few seconds.
-struct MarkPanel: View {
-  @Environment(\.palette) private var palette
-  let mark: WatchMark
-
-  var body: some View {
-    // The number on a line of its own: beside the side panel the word leaves it no room.
-    StatusPanel(text: L("watch_mark"), systemImage: "mappin", color: palette.noticeSurface,
-                imageColor: palette.accent, value: "\(mark.number)", fitScale: 0.75)
+  @ViewBuilder private var number: some View {
+    if let value {
+      Text(value)
+        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+        .lineLimit(1)
+        .fixedSize()
+    }
   }
 }
 
@@ -123,7 +235,7 @@ private struct WaitPanel: View {
   var body: some View {
     VStack(spacing: 8) {
       ProgressView()
-      MarqueeText(text: text)
+      MarqueeText(text: text, fitScale: 0.8)
         .font(.headline)
       if let name, !name.isEmpty {
         Text(name)

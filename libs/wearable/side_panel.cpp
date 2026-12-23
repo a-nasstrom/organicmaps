@@ -15,7 +15,7 @@ namespace
 {
 OutingState GetState(SidePanelInput const & input)
 {
-  if (input.m_isPositionLost)
+  if (input.m_isPositionLost || input.m_isPauseProvisional || input.m_isWaitingToResume)
     return OutingState::PositionLost;
   if (input.m_isPausedByUser)
     return OutingState::Paused;
@@ -36,14 +36,27 @@ double GetPanelShare(bool isRound)
   return isRound ? kPanelShareRound : kPanelShareRectangular;
 }
 
+PanelShow GetPanelShow(MapState const & state)
+{
+  bool const isPhoneShown = state.m_isPhoneGuiding && (state.m_phase == OutingPhase::Idle || state.m_isStartingAtOnce);
+  if (state.m_phase != OutingPhase::Navigating && !state.m_isRecording && !isPhoneShown)
+    return PanelShow::Hidden;
+  bool const isPlanning = state.m_phase == OutingPhase::Building || state.m_phase == OutingPhase::Preview;
+  return state.m_hasCard || isPlanning ? PanelShow::NumbersCovered : PanelShow::Whole;
+}
+
 SidePanel GetSidePanel(SidePanelInput const & input)
 {
   SidePanel panel;
   panel.m_state = GetState(input);
   if (panel.m_state == OutingState::Current)
+  {
     panel.m_heartRate = input.m_heartRate;
-  panel.m_isMainDimmed = input.m_isPausedByUser || input.m_isAutoPaused;
-  panel.m_share = GetPanelShare(input.m_screen.m_isRound);
+    if (input.m_heartRate && input.m_maxHeartRate)
+      panel.m_heartZone = workout_metrics::GetZone(*input.m_heartRate, *input.m_maxHeartRate).value_or(0);
+  }
+  panel.m_isPositionLostTold = input.m_isPositionLost || input.m_isWaitingToResume;
+  panel.m_share = GetPanelShare(input.m_isRoundScreen);
 
   panel.m_main = {Metric::AverageSpeed, input.m_averageSpeed};
   if (input.m_route)
@@ -116,6 +129,29 @@ Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::T
   if (notice >= Notice::Daylight && turn && !MayNoticeOverTurn(turn->m_meters))
     return Notice::None;
   return notice;
+}
+
+std::string DebugPrint(OutingPhase phase)
+{
+  switch (phase)
+  {
+  case OutingPhase::Idle: return "Idle";
+  case OutingPhase::Building: return "Building";
+  case OutingPhase::Preview: return "Preview";
+  case OutingPhase::Navigating: return "Navigating";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(PanelShow show)
+{
+  switch (show)
+  {
+  case PanelShow::Hidden: return "Hidden";
+  case PanelShow::Whole: return "Whole";
+  case PanelShow::NumbersCovered: return "NumbersCovered";
+  }
+  UNREACHABLE();
 }
 
 std::string DebugPrint(OutingState state)

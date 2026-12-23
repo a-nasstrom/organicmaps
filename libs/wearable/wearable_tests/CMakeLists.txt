@@ -5,6 +5,7 @@ set(SRC
   barometer_tests.cpp
   daylight_tests.cpp
   elevation_profile_tests.cpp
+  enum_names_tests.cpp
   look_tests.cpp
   map_labels_tests.cpp
   maps_catalog_tests.cpp

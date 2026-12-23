@@ -582,15 +582,17 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeS
   return ToIntArray(env, wearable::screen::GetSettings(true /* hasHealthConnect */));
 }
 
-JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePages(
-    JNIEnv * env, jclass, jboolean hasAhead, jboolean hasMoreFields, jboolean hasElevation, jboolean hasHeartRate,
-    jboolean hasControls)
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePages(JNIEnv * env, jclass,
+                                                                                     jboolean hasAhead,
+                                                                                     jboolean hasMoreFields,
+                                                                                     jboolean hasRouteHeights,
+                                                                                     jint heights, jint heartRates)
 {
   return ToIntArray(env, wearable::screen::GetPages({.m_hasAhead = static_cast<bool>(hasAhead),
                                                      .m_hasMoreFields = static_cast<bool>(hasMoreFields),
-                                                     .m_hasElevation = static_cast<bool>(hasElevation),
-                                                     .m_hasHeartRate = static_cast<bool>(hasHeartRate),
-                                                     .m_hasControls = static_cast<bool>(hasControls)}));
+                                                     .m_hasRouteHeights = static_cast<bool>(hasRouteHeights),
+                                                     .m_heights = static_cast<size_t>(heights),
+                                                     .m_heartRates = static_cast<size_t>(heartRates)}));
 }
 
 // What tells a round trip apart in its list: the name of its stop nearest the middle of its way; empty for none.
