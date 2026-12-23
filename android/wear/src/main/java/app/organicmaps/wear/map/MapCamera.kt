@@ -5,7 +5,9 @@ import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.ln
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
@@ -24,6 +26,8 @@ internal data class MapCamera(
     val heading: Double = 0.0,
     val centerOffsetXPx: Float = 0f,
     val centerOffsetYPx: Float = 0f,
+    /** Around the center's place. */
+    val tilt: MapTilt = MapTilt.FLAT,
 ) {
     /** Screen pixels of a point on a screen of `widthPx` x `heightPx`; `tileSizePx` is the core's tile size. */
     fun toScreen(lat: Double, lon: Double, widthPx: Int, heightPx: Int, tileSizePx: Int): FloatArray {
@@ -33,17 +37,18 @@ internal data class MapCamera(
         val h = Math.toRadians(heading)
         val c = cos(h)
         val s = sin(h)
+        val (x, y) = tilt.project(dx * c + dy * s, -dx * s + dy * c)
         return floatArrayOf(
-            (widthPx / 2.0 + centerOffsetXPx + dx * c + dy * s).toFloat(),
-            (heightPx / 2.0 + centerOffsetYPx - dx * s + dy * c).toFloat(),
+            (widthPx / 2.0 + centerOffsetXPx + x).toFloat(),
+            (heightPx / 2.0 + centerOffsetYPx + y).toFloat(),
         )
     }
 
     /** The point under screen pixels: latitude, longitude. */
     fun fromScreen(x: Float, y: Float, widthPx: Int, heightPx: Int, tileSizePx: Int): DoubleArray {
         val k = pxPerUnit(tileSizePx, zoom)
-        val ax = x - (widthPx / 2.0 + centerOffsetXPx)
-        val ay = y - (heightPx / 2.0 + centerOffsetYPx)
+        val (ax, ay) =
+            tilt.unproject(x - (widthPx / 2.0 + centerOffsetXPx), y - (heightPx / 2.0 + centerOffsetYPx))
         val h = Math.toRadians(heading)
         val c = cos(h)
         val s = sin(h)
@@ -59,7 +64,8 @@ internal data class MapCamera(
      * moves the other way, as MWMWatchMap.centerByDragging.
      */
     fun dragged(dx: Float, dy: Float, tileSizePx: Int): MapCamera {
-        val moved = copy(centerOffsetXPx = 0f, centerOffsetYPx = 0f).fromScreen(-dx, -dy, 0, 0, tileSizePx)
+        val moved =
+            copy(centerOffsetXPx = 0f, centerOffsetYPx = 0f, tilt = MapTilt.FLAT).fromScreen(-dx, -dy, 0, 0, tileSizePx)
         return copy(lat = moved[0], lon = moved[1])
     }
 
@@ -88,7 +94,8 @@ internal data class MapCamera(
 
 /** How the map is turned while it follows the position, and where its center is drawn: pixels from the middle. */
 internal class FollowedView(val heading: Double, private val offsetX: Float, private val offsetY: Float) {
-    fun camera(lat: Double, lon: Double, zoom: Double) = MapCamera(lat, lon, zoom, heading, offsetX, offsetY)
+    fun camera(lat: Double, lon: Double, zoom: Double, tilt: MapTilt) =
+        MapCamera(lat, lon, zoom, heading, offsetX, offsetY, tilt)
 
     /** On the way here from a camera, turned to [heading] and this share of the way done. */
     fun reached(from: MapCamera, heading: Double, share: Double) = FollowedView(
@@ -123,7 +130,57 @@ internal class Returning(val from: MapCamera, private val start: Long, private v
         return (from.lat + (lat - from.lat) * done) to (from.lon + (lon - from.lon) * done)
     }
 
+    companion object {
+        private const val EASE_POWER = 3.0
+        private const val SCREENS_PER_S = 7.0
+        private const val MIN_S = 0.35
+        private const val MAX_S = 1.5
+        private const val MS_PER_S = 1000
+
+        /** To the point of the screen now; null when it is too far to glide there. */
+        fun of(from: MapCamera, point: FloatArray, widthPx: Int, heightPx: Int): Returning? {
+            val dx = point[0] - widthPx / 2.0 - from.centerOffsetXPx
+            val dy = point[1] - heightPx / 2.0 - from.centerOffsetYPx
+            val seconds = max(MIN_S, hypot(dx, dy) / min(widthPx, heightPx) / SCREENS_PER_S)
+            if (seconds > MAX_S) return null
+            return Returning(from, SystemClock.uptimeMillis(), (seconds * MS_PER_S).toLong())
+        }
+    }
+}
+
+// How much of the way is behind, easing out over the time.
+private fun easedShare(start: Long, now: Long, millis: Double): Double {
+    val left = 1 - min((now - start) / millis, 1.0)
+    return 1 - left * left * left
+}
+
+/** The zoom going to another, begun at the uptime. */
+internal class ZoomAnimation(private val from: Double, val to: Double, private val start: Long) {
+    /** The zoom now and whether it is there. */
+    fun at(now: Long): Pair<Double, Boolean> {
+        val share = easedShare(start, now, MILLIS)
+        return from + (to - from) * share to (share >= 1)
+    }
+
     private companion object {
-        const val EASE_POWER = 3.0
+        const val MILLIS = 300.0
+    }
+}
+
+/** The map panned to a point, its latitude and longitude, begun at the uptime. */
+internal class Slide(
+    private val from: Pair<Double, Double>,
+    private val to: Pair<Double, Double>,
+    private val start: Long,
+) {
+    /** The center now and whether it is there. */
+    fun at(now: Long): Pair<Pair<Double, Double>, Boolean> {
+        val share = easedShare(start, now, MILLIS)
+        val lat = from.first + (to.first - from.first) * share
+        return (lat to from.second + (to.second - from.second) * share) to (share >= 1)
+    }
+
+    private companion object {
+        const val MILLIS = 350.0
     }
 }
