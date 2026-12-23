@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -1329,6 +1329,36 @@ dropped pin; the hearts are My places of `library/Library.kt`.
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 
 History: d89e94a, 90ab2c8, fd5f02b.
+
+## The map of an outing
+
+What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
+shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
+Under the position is the name of the way being followed. The map leans back while it is turned along the way.
+
+Rules:
+- On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next badges ahead are
+  shown; off it all of them. A place selected keeps its badge.
+- A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
+  the way's name. It is looked at where the name is now, as the map moves.
+- A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
+- Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
+  the phone's route and a recovered line have none.
+- The position is low and the map leans back only once a direction is known.
+- Moved by the user, the map is north up and flat again; what is in the screen's middle stays there. When the outing or
+  its panel ends, the position glides to its other place.
+
+Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
+`screen::GetFollowedAnchor`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
+`tilt.*`.
+
+watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.
+
+Wear OS: `MapModel.kt`, `MapRenderer.kt`, `FrameShape.kt`, `LabelPainter.kt`.
+
+Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLayer_BookmarksOnAnOuting`),
+`navigation_screen_tests.cpp` (`NavigationScreen_NameIsWholeOrHidden`), `wearable_framework_tests.cpp`
+(`WearableFramework_Outing`, `_SelectedPlaceStays`, `_LeaveFollowing`, `_TilesOnWholePixels`), `MapCameraTest.kt`.
 
 ## Bookmark lists
 
