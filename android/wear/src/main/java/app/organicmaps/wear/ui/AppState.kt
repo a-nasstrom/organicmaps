@@ -23,6 +23,7 @@ import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
+import app.organicmaps.wear.map.View
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
@@ -98,8 +99,11 @@ internal class AppState(
     /** The map turns with the compass or the way: the position button shows the north. */
     var isMapTurned by mutableStateOf(false)
         private set
-    var isDarkMap by mutableStateOf(false)
+    var view by mutableStateOf(View.LIGHT)
         private set
+
+    /** The controls over the map are more or less see-through by it. */
+    val isDarkMap: Boolean get() = view != View.LIGHT
 
     /** Where the +/- buttons go, in pixels (left, top, right, bottom); all zero while off or with no room for them. */
     var zoomButtons by mutableStateOf(FloatArray(4))
@@ -206,7 +210,7 @@ internal class AppState(
         north = model.northOnScreen.toFloat()
         isFollowing = model.isFollowing
         isMapTurned = model.isMapTurned
-        isDarkMap = model.isDarkMap
+        view = model.view
         zoomButtons = model.zoomButtons
     }
 

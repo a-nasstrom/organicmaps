@@ -170,6 +170,9 @@ extension MapModel.Appearance {
     case .auto: L("auto")
     case .light: L("pref_appearance_light")
     case .dark: L("pref_appearance_dark")
+    // Names, the same in every language.
+    case .neonBlue: "Neon Blue"
+    case .roadster: "Roadster"
     }
   }
 }

@@ -12,6 +12,7 @@ import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.maps.MapDownloads
+import app.organicmaps.wear.route.AheadKind
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
@@ -55,7 +56,12 @@ internal class AppSession private constructor(private val app: Context, platform
         val settings = MapSettings.load(app)
         val main = Handler(Looper.getMainLooper())
         renderer =
-            MapRenderer(density, Locale.getDefault().language, checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)))
+            MapRenderer(
+                density,
+                Locale.getDefault().language,
+                checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)),
+                AheadKind.entries.associateWith { checkNotNull(app.getDrawable(it.icon)).mutate() },
+            )
         model = MapModel(app, renderer, LocationSource.create(app, platformGps))
         val voice = VoiceGuide(app) { state.settings.voice }
         val history = WorkoutHistory(File(app.filesDir, WORKOUTS_DIR))

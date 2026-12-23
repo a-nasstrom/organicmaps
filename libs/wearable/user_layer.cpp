@@ -376,6 +376,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     else
       label.m_textOffsetY = radius + fontSize * 0.7f;
     label.m_priority = kBookmarkPriority;
+    label.m_kind = cpu_render::OverlayKind::SavedPlace;
   }
 
   if (!m_route.empty())
@@ -401,6 +402,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     label.m_textStyle = {kRoutePointFontSize * vs, kRoutePointTextColor, mark.m_color};
     label.m_priority = kRoutePointPriority;
     label.m_isTarget = false;
+    label.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
 
   if (!m_route.empty())
@@ -409,6 +411,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     finish.m_position = toScreen(m_route.back());
     finish.m_symbol = kRouteFinishSymbol;
     finish.m_priority = kRouteFinishPriority;
+    finish.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
   return frame;
 }

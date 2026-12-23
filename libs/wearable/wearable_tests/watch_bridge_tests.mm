@@ -7,6 +7,7 @@
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
+#import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
 #import "MWMWatchSidePanel.h"
@@ -669,5 +670,51 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
 {
   if (!RegenerationFolder())
     side_panel_cases::TestFixture("watchOS", &AskSidePanel);
+}
+
+// The labels go to the app as the core placed them, each image once.
+UNIT_TEST(WatchBridge_MapLabels)
+{
+  using cpu_render::OverlayKind;
+  watch::CoreTextMeasurer const measurer;
+  cpu_render::PlacedText text{"1240", {20, 0xFF102030, 0xFFFFFFFF}, {50, 60}, 0.5f};
+  cpu_render::PlacedCapsule capsule{{"Dobratsch", {24, 0xFF000000, 0}, {200, 100}, 0}, {100, 82, 300, 118}, 0xFFFFFFFF};
+  cpu_render::PlacedOverlays placed;
+  placed.m_texts = {text, text};
+  placed.m_capsules = {capsule};
+  placed.m_badges = {{OverlayKind::Toilets, {30, 40}, 12, 15, 0xFF111111, 0xFF222222}, {OverlayKind::Mark, {1, 2}}};
+
+  cpu_render::SymbolAtlas const atlas;
+  watch::SymbolImages symbols(nullptr, atlas);
+  watch::LabelImages images;
+  auto labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed symbols:symbols images:images];
+  TEST_EQUAL(labels.labels.count, 2, ());
+  TEST(labels.labels[0].image == labels.labels[1].image, ());
+  TEST_EQUAL(labels.labels[0].centerPx.x, 50, ());
+  TEST_EQUAL(labels.labels[0].centerPx.y, 60, ());
+  TEST_EQUAL(labels.labels[0].angle, 0.5, ());
+  // With its halo.
+  TEST_GREATER(labels.labels[0].sizePx.width, measurer.Measure("1240", 20).x + 4, ());
+
+  TEST_EQUAL(labels.capsules.count, 1, ());
+  TEST_EQUAL(labels.capsules[0].centerPx.x, 200, ());
+  TEST_EQUAL(labels.capsules[0].sizePx.width, 202, ());
+  TEST_EQUAL(labels.capsules[0].sizePx.height, 38, ());
+  TEST_EQUAL(labels.badges.count, 2, ());
+  TEST_EQUAL(labels.badges[0].symbol, MWMWatchAheadKindToilets, ());
+  TEST_EQUAL(labels.badges[0].centerPx.y, 40, ());
+  TEST_EQUAL(labels.badges[0].radiusPx, 12, ());
+  TEST_EQUAL(labels.badges[0].symbolSizePx, 15, ());
+  TEST_EQUAL(labels.badges[0].fillArgb, 0xFF111111, ());
+  TEST_EQUAL(labels.badges[0].symbolArgb, 0xFF222222, ());
+  TEST_EQUAL(labels.badges[1].symbol, MWMWatchAheadKindMark, ());
+  TEST(!labels.wayName, ());
+
+  placed.m_wayName = capsule;
+  // The images outlive the cache.
+  images.Clear();
+  TEST_EQUAL(CGImageGetWidth(labels.capsules[0].image), 202, ());
+  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed symbols:symbols images:images];
+  TEST(labels.wayName.image == labels.capsules[0].image, ());
 }
 }  // namespace watch_bridge_tests

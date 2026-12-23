@@ -7,11 +7,13 @@ import android.icu.util.ULocale
 /** Where the bookmarks' names go, as the phone's setting (wearable::UserLayer::NamePlacement order). */
 internal enum class NamePlacement { BOTTOM, RIGHT, HIDDEN }
 
-/** Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place. */
+/** The [View] chosen, as the phone's appearance setting; automatic is light or dark by the sun at the user's place. */
 internal enum class Appearance {
     AUTO,
     LIGHT,
     DARK,
+    NEON_BLUE,
+    ROADSTER,
 }
 
 /**
