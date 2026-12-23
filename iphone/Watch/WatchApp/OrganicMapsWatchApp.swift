@@ -739,6 +739,11 @@ final class AppModel: ObservableObject {
     selection = nil
     if found.isEmpty {
       trailPreview = nil
+      if isOnOuting {
+        pin = tap.coordinate
+        selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
+        await map.slide(to: tap.coordinate)
+      }
     } else {
       trails = found
       trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
@@ -753,6 +758,13 @@ final class AppModel: ObservableObject {
   /// moves the pin.
   func dropPin(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
+    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
+    let onObjectShare = 0.35
+    let place = tap.place.flatMap { tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare ? $0 : nil }
+    // A tap by the way on an empty place of an outing's map would cover it with a card: only a long one there.
+    if place == nil, isOnOuting {
+      return
+    }
     shownLines = nil
     trailPreview = nil
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
@@ -761,9 +773,7 @@ final class AppModel: ObservableObject {
                                 pointKind: point.kind)
       return
     }
-    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
-    let onObjectShare = 0.35
-    if let place = tap.place, tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare {
+    if let place {
       pin = place.coordinate
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate,
                                 place: place)

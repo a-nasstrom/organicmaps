@@ -129,38 +129,35 @@ struct NavigationStatsScreen: View {
   }
 
   private var controlsPage: some View {
-    GeometryReader { geometry in
-      ScrollView {
-        VStack(spacing: 6) {
-          OutingCards(height: geometry.size.height)
-          healthAccess
-          // The pages of the metrics go on under the crown too; the menu's only entry wanted in an outing is the last.
-          Group {
-            Button {
-              withAnimation { page = 0 }
-            } label: {
-              row("details", "chart.bar.xaxis")
+    VStack(spacing: 4) {
+      // Away from the map its notices are told here too, in a line of their own: the cards stay seen and in reach. No
+      // turn is drawn here to give way to.
+      let notice = app.notice(turn: nil)
+      if notice != .none {
+        NoticePanel(notice: notice)
+          .environment(\.isNoticeOneLine, true)
+          .padding(.horizontal, 2)
+      }
+      GeometryReader { geometry in
+        ScrollView {
+          VStack(spacing: 6) {
+            OutingCards(height: geometry.size.height)
+            healthAccess
+            // The pages of the metrics go on under the crown too; the menu's only entry wanted in an outing is the last.
+            Group {
+              Button {
+                withAnimation { page = 0 }
+              } label: {
+                row("details", "chart.bar.xaxis")
+              }
+              NavigationLink(value: Screen.settings) {
+                row("settings", "gearshape")
+              }
             }
-            NavigationLink(value: Screen.settings) {
-              row("settings", "gearshape")
-            }
+            .buttonStyle(.plain)
           }
-          .buttonStyle(.plain)
         }
       }
-    }
-    // A lap and a mark by hand are taken here, away from the map's banner: told here too, at the top wherever the page
-    // is scrolled. The cards under it still take their taps.
-    .overlay(alignment: .top) {
-      Group {
-        if let mark = navigator.markNotice {
-          MarkPanel(mark: mark)
-        } else if let lap = navigator.lapNotice {
-          LapPanel(lap: lap)
-        }
-      }
-      .padding(.horizontal, 6)
-      .allowsHitTesting(false)
     }
     .tag(Self.controlsPage)
   }
