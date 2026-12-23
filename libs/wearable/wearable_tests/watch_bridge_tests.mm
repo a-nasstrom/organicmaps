@@ -236,6 +236,14 @@ public:
       [m_workout markLap];
     }
   }
+  void Mark(double mono, double lat, double lon) override
+  {
+    Clock(mono);
+    @autoreleasepool
+    {
+      [m_workout dropMarkAt:CLLocationCoordinate2DMake(lat, lon) isNew:nil];
+    }
+  }
   void End(double mono, int64_t wallMs) override
   {
     SetClock(mono, wallMs);
@@ -342,6 +350,36 @@ public:
                   altitudes:altitudes
                  heartRates:heartRates];
       lines.push_back(MakeLine("energy", {Known(energy)}));
+      if (w.marks.count == 0)
+        return lines;
+      for (MWMWatchMark * mark in w.marks)
+      {
+        lines.push_back(MakeLine("mark", {static_cast<double>(mark.number), mark.coordinate.latitude,
+                                          mark.coordinate.longitude, Ms(mark.date)}));
+      }
+      auto const back = WayBackLines(static_cast<int>(w.marks.count),
+                                     [&](wearable::BackSetting setting)
+      {
+        std::vector<wearable::BackChoice> choices;
+        for (MWMWatchBackChoice * choice in [w backChoicesFor:static_cast<MWMWatchBackSetting>(setting)])
+          choices.push_back({static_cast<int>(choice.mark), static_cast<wearable::BackMode>(choice.mode)});
+        return choices;
+      }, [&](wearable::BackChoice const & choice) -> std::optional<wearable::WayBack>
+      {
+        MWMWatchWayBack * way =
+            [w wayBackFor:[[MWMWatchBackChoice alloc] initWithMark:choice.m_mark
+                                                              mode:static_cast<MWMWatchBackMode>(choice.m_mode)]];
+        if (!way)
+          return {};
+        wearable::WayBack result;
+        result.m_target = ms::LatLon(way.target.latitude, way.target.longitude);
+        for (NSUInteger i = 0; i + 1 < way.line.count; i += 2)
+          result.m_line.emplace_back(way.line[i].doubleValue, way.line[i + 1].doubleValue);
+        for (NSNumber * at in way.breaks)
+          result.m_breaks.push_back(at.unsignedIntegerValue);
+        return result;
+      });
+      lines.insert(lines.end(), back.begin(), back.end());
     }
     return lines;
   }
@@ -572,6 +610,46 @@ UNIT_TEST(WatchBridge_SettledPauseIsTheCore)
   TEST_EQUAL(target.m_settled.size(), 1, ());
   TEST_EQUAL(target.m_settled[0].first, header.m_wallStartMs + 60'000.0, ());
   TEST_EQUAL(target.m_settled[0].second, header.m_wallStartMs + 360'000.0, ());
+}
+
+// The same spot is the same mark, none once ended; the state of a break reaches Swift.
+UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
+{
+  SwizzleClocks();
+  SetClock(kMonoStart, 1'766'000'000'000);
+  MWMWatchWorkout * workout = [[MWMWatchWorkout alloc] initWithKind:MWMWatchWorkoutKindWalk
+                                                               type:MWMWatchRouteTypePedestrian
+                                                          autoPause:YES
+                                                             isFree:YES
+                                                          lapMeters:0
+                                               distanceFilterMeters:5
+                                                            routeId:@""
+                                                        journalPath:@""];
+  SetClock(kMonoStart + 10, 1'766'000'010'000);
+  BOOL isNew = NO;
+  MWMWatchMark * mark = [workout dropMarkAt:CLLocationCoordinate2DMake(46.62, 14.30) isNew:&isNew];
+  TEST_EQUAL(mark.number, 1, ());
+  TEST(isNew, ());
+  TEST_EQUAL(Ms(mark.date), 1'766'000'010'000.0, ());
+  // 11 m to the north.
+  mark = [workout dropMarkAt:CLLocationCoordinate2DMake(46.6201, 14.30) isNew:&isNew];
+  TEST_EQUAL(mark.number, 1, ());
+  TEST(!isNew, ());
+  TEST_EQUAL(workout.marks.count, 1, ());
+  TEST_EQUAL([workout backChoicesFor:MWMWatchBackSettingAsk].count, 0, ("No position yet"));
+  TEST(![workout wayBackFor:[[MWMWatchBackChoice alloc] initWithMark:0 mode:MWMWatchBackModeTrack]], ());
+  [workout end];
+  TEST(![workout dropMarkAt:CLLocationCoordinate2DMake(46.63, 14.30) isNew:&isNew], ());
+  TEST(!isNew, ());
+
+  wearable::RouteFollower::State state;
+  for (bool const inBreak : {false, true})
+  {
+    state.m_isInBreak = inBreak;
+    TEST_EQUAL(static_cast<bool>([[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0].inBreak),
+               inBreak, ());
+  }
+  ResetClock();
 }
 
 // The barometer's pressure asks for the terrain under the user, as Navigator.addToCore reads it before each position.

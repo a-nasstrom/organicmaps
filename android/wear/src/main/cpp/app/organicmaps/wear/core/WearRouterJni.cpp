@@ -307,6 +307,37 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowT
                                              mercator::FromLatLon(userLat, userLon), hasApproach, fromStart)));
 }
 
+// Along a way back: SessionNative.WayBack's line and breaks.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowWayBack(
+    JNIEnv * env, jclass, jlong handle, jint type, jfloatArray line, jintArray breaks, jdouble userLat, jdouble userLon)
+{
+  std::vector<jint> indices(static_cast<size_t>(env->GetArrayLength(breaks)));
+  env->GetIntArrayRegion(breaks, 0, static_cast<jsize>(indices.size()), indices.data());
+  return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowWayBack(
+      router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, line),
+      std::vector<size_t>(indices.begin(), indices.end()), mercator::FromLatLon(userLat, userLon))));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(JNIEnv *, jclass, jlong handle,
+                                                                                        jdouble userLat,
+                                                                                        jdouble userLon)
+{
+  return static_cast<jint>(
+      router_jni::ToResult(router_jni::Router(handle).RebuildWayBack(mercator::FromLatLon(userLat, userLon))));
+}
+
+// Two values each: from and to, meters along the route.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(JNIEnv * env, jclass,
+                                                                                        jlong handle)
+{
+  std::vector<double> values;
+  for (auto const & b : router_jni::Router(handle).GetBreaks())
+    values.insert(values.end(), {b.m_fromMeters, b.m_toMeters});
+  jdoubleArray result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
+
 // The trail or track kept was entered at its nearest point, not its start (run G3).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(JNIEnv *, jclass,
                                                                                              jlong handle)

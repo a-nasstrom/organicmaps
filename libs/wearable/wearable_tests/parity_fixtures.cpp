@@ -108,6 +108,8 @@ struct Input
     Pause,
     Resume,
     Lap,
+    // At m_fix's position.
+    Mark,
   };
   double m_seconds = 0;
   Kind m_kind = Kind::Fix;
@@ -245,6 +247,7 @@ public:
         case Input::Kind::Pause: m_target->SetPaused(mono, true); break;
         case Input::Kind::Resume: m_target->SetPaused(mono, false); break;
         case Input::Kind::Lap: m_target->Lap(mono); break;
+        case Input::Kind::Mark: m_target->Mark(mono, input.m_fix.m_lat, input.m_fix.m_lon); break;
         }
       }
       Second(t);
@@ -382,6 +385,55 @@ Lines KilledAndRecovered(std::string const & path)
   // Walked on 150 m during the gap.
   double const end = std::ceil(Move(continued, {At(850, 0), At(850, 500)}, 1.4, resume + 1, simulation, 467, 0.0));
   Heart(continued, resume, end, 118);
+  Sort(continued);
+  live.Feed(continued, relaunch, end + 3);
+  live.End(end + 3);
+  live.Finish();
+  return live.GetLines();
+}
+
+Input MarkAt(double seconds, m2::PointD const & point)
+{
+  Input mark;
+  mark.m_seconds = seconds;
+  mark.m_kind = Input::Kind::Mark;
+  auto const latLon = mercator::ToLatLon(point);
+  mark.m_fix.m_lat = latLon.m_lat;
+  mark.m_fix.m_lon = latLon.m_lon;
+  return mark;
+}
+
+// A walk with marks to go back along: a mark, the GPS lost for five minutes on the way, a mark told twice at one spot,
+// killed and continued 150 m on, a mark more. The marks are kept, the ways back break at the gap and at the kill.
+Lines WalkWithMarks(std::string const & path)
+{
+  std::vector<Input> before;
+  wearable_tests::GpsSimulation simulation;
+  simulation.m_stepMeters = 3;
+  simulation.m_noiseMeters = 2;
+  double t = std::ceil(Move(before, {At(0, 0), At(0, 400)}, 1.4, 0, simulation, 460, 0.0));
+  before.push_back(MarkAt(t, At(0, 400)));
+  simulation.m_seed = 2;
+  t = std::ceil(Move(before, {At(0, 400), At(300, 400)}, 1.4, t + 1, simulation, 460, 0.0));
+  simulation.m_seed = 3;
+  t = std::ceil(Move(before, {At(700, 400), At(700, 700)}, 1.4, t + 300, simulation, 460, 0.0));
+  before.push_back(MarkAt(t, At(700, 700)));
+  before.push_back(MarkAt(t + 4, At(705, 703)));
+  Sort(before);
+  double const kill = t + 10;
+  Live live(WalkConfig(), path);
+  live.Feed(before, 0, kill);
+  live.Kill(kill);
+
+  double const relaunch = kill + 120;
+  live.Recover(relaunch);
+  double const resume = relaunch + 5;
+  std::vector<Input> continued = {{resume, Input::Kind::Resume, {}, 0}};
+  simulation.m_seed = 4;
+  t = std::ceil(Move(continued, {At(700, 850), At(700, 1000)}, 1.4, resume + 1, simulation, 460, 0.0));
+  continued.push_back(MarkAt(t, At(700, 1000)));
+  simulation.m_seed = 5;
+  double const end = std::ceil(Move(continued, {At(700, 1000), At(500, 1100)}, 1.4, t + 1, simulation, 460, 0.0));
   Sort(continued);
   live.Feed(continued, relaunch, end + 3);
   live.End(end + 3);
@@ -738,6 +790,7 @@ public:
   void Progress(double mono, double passedMeters) override { m_session->OnProgress(mono, passedMeters); }
   void SetPaused(double mono, bool paused) override { m_session->SetPaused(mono, paused); }
   void Lap(double mono) override { m_session->MarkLap(mono); }
+  void Mark(double mono, double lat, double lon) override { m_session->DropMark(mono, ms::LatLon(lat, lon)); }
   void End(double mono, int64_t wallMs) override { m_session->End(mono, wallMs); }
   void Tick(double mono, int64_t wallMs) override { m_session->Tick(mono, wallMs); }
   Line Snapshot(double seconds, double mono) override { return SnapshotLine(seconds, m_session->GetSnapshot(mono)); }
@@ -873,7 +926,7 @@ std::vector<std::string> const & FixtureNames()
 {
   static std::vector<std::string> const kNames = {"walk_stops", "ride",         "route_walk", "road_reroute",
                                                   "track_walk", "kill_recover", "torn_tail",  "saving_stand",
-                                                  "gps_lost",   "walk_rests",   "baro_walk"};
+                                                  "gps_lost",   "walk_rests",   "baro_walk",  "back_walk"};
   return kNames;
 }
 
@@ -909,7 +962,7 @@ std::optional<Lines> RunLive(std::string const & name, std::string const & path)
       {"track_walk", TrackWalk},     {"kill_recover", KilledAndRecovered},
       {"torn_tail", TornTail},       {"saving_stand", SavingStand},
       {"gps_lost", GpsLost},         {"walk_rests", WalkRests},
-      {"baro_walk", BaroWalk}};
+      {"baro_walk", BaroWalk},       {"back_walk", WalkWithMarks}};
   auto const outing = kOutings.find(name);
   if (outing == kOutings.end())
     return {};
@@ -1105,6 +1158,48 @@ Lines FinalLines(WorkoutSession const & session)
   lines.push_back(MakeLine("passed", {session.GetPassedMeters()}));
   // The energy estimated from the samples: it follows the climb, so it shows a difference in the heights too.
   lines.push_back(MakeLine("energy", {GetEnergy(header.m_kind, session.GetSamples())}));
+  auto const & marks = session.GetMarks();
+  if (marks.empty())
+    return lines;
+  for (auto const & mark : marks)
+  {
+    lines.push_back(MakeLine("mark", {D(mark.m_number), D(mark.m_position.m_lat), D(mark.m_position.m_lon),
+                                      D(static_cast<double>(session.ToWallMs(mark.m_seconds)))}));
+  }
+  auto const back = WayBackLines(static_cast<int>(marks.size()), [&](BackSetting setting)
+  { return GetBackChoices(session, setting); }, [&](BackChoice const & choice) { return GetWayBack(session, choice); });
+  lines.insert(lines.end(), back.begin(), back.end());
+  return lines;
+}
+
+Lines WayBackLines(int marks, std::function<std::vector<BackChoice>(BackSetting)> const & choices,
+                   std::function<std::optional<WayBack>(BackChoice const &)> const & wayBack)
+{
+  Lines lines;
+  for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
+  {
+    for (auto const & choice : choices(setting))
+    {
+      lines.push_back(MakeLine(
+          "back_choice", {D(static_cast<double>(setting)), D(choice.m_mark), D(static_cast<double>(choice.m_mode))}));
+    }
+  }
+  std::vector<BackChoice> ways = {{0, BackMode::Shortest}};
+  for (int mark = 0; mark <= marks; ++mark)
+    ways.push_back({mark, BackMode::Track});
+  for (auto const & way : ways)
+  {
+    auto const back = wayBack(way);
+    TEST(back, (way));
+    lines.push_back(MakeLine("way_back", {D(way.m_mark), D(static_cast<double>(way.m_mode)), D(back->m_target.m_lat),
+                                          D(back->m_target.m_lon)}));
+    for (size_t i = 0; i < back->m_line.size(); ++i)
+    {
+      bool const isBreak = std::find(back->m_breaks.begin(), back->m_breaks.end(), i) != back->m_breaks.end();
+      lines.push_back(MakeLine(
+          "way_back_point", {D(way.m_mark), D(back->m_line[i].m_lat), D(back->m_line[i].m_lon), D(isBreak ? 1 : 0)}));
+    }
+  }
   return lines;
 }
 
@@ -1237,6 +1332,10 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
             target.SetPaused(mono, data == UserAction::ManualPause);
           else if (data == UserAction::Lap)
             target.Lap(mono);
+        }
+        else if constexpr (std::is_same_v<T, activity_journal::Mark>)
+        {
+          target.Mark(mono, data.m_lat, data.m_lon);
         }
         // Anchors are the session's own writing.
       }, record.m_data);

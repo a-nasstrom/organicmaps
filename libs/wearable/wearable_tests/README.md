@@ -67,6 +67,7 @@ millisecond.
 | `saving_stand` | battery saving: a walk, a stand of ten minutes with jitter then the GPS's rest, on again |
 | `gps_lost` | the GPS lost for four minutes while the motion says moving: auto-paused 15 s in, the pause withdrawn when positions come back (no rest) |
 | `baro_walk` | a walk with the barometer: up a hill, a stand while the weather falls 1 hPa (no climb), down with the sensor silent for 150 s (the GPS's heights count meanwhile); the terrain's height under each position |
+| `back_walk` | a walk with three marks, one told twice at its spot, the GPS lost for five minutes, a kill and 150 m not recorded: the marks kept, what Back offers, the ways back to each with their breaks |
 | `walk_rests` | a guided walk with rests: a pause by hand of 5 min, a stop at a corner the motion tells still, a lunch of 20 min by hand (a rest of 15); the arrival counts them |
 
 After a deliberate change of the core's rules, write them anew and read the diff of the `.expected` files before

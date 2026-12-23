@@ -89,6 +89,8 @@ internal data class NavigationState(
      * after it, with the rests; the arrival is now + this. The phone's turn: its own time left, none when it sent none.
      */
     val arrivalSeconds: Double? = null,
+    /** In a break of a way back: the way there is the map's proposal, off it a new one is built, nothing is told. */
+    val isInBreak: Boolean = false,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -98,6 +100,7 @@ internal data class NavigationState(
             if (bytes.isEmpty()) return null
             val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             val flags = buffer.int
+
             fun flag(bit: Int) = flags and (1 shl bit) != 0
             val isWrongWay = flag(WRONG_WAY)
             return NavigationState(
@@ -131,6 +134,7 @@ internal data class NavigationState(
                 isTurnPanelDue = flag(TURN_PANEL_DUE),
                 hasMapHere = flag(HAS_MAP_HERE),
                 arrivalSeconds = buffer.double,
+                isInBreak = flag(IN_BREAK),
             )
         }
 
@@ -146,6 +150,7 @@ internal data class NavigationState(
         private const val BRIEF = 9
         private const val TURN_PANEL_DUE = 10
         private const val HAS_MAP_HERE = 11
+        private const val IN_BREAK = 12
     }
 }
 

@@ -578,5 +578,9 @@ UNIT_TEST(WayBack_BreakByTheMap)
   TEST_GREATER(breaks[0].m_toMeters, 60, ());
   TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters() - breaks[0].m_toMeters,
                         built.m_route->GetTotalDistanceMeters() - built.m_breaks[0].m_toMeters, 1.0, ());
+  auto const rebuilt = Walk({route, breaks}, route->GetPoly().GetPoints());
+  TEST_EQUAL(rebuilt.m_offRoute, 0, ());
+  TEST_EQUAL(rebuilt.m_turnAround, 0, ());
+  TEST(rebuilt.m_finished, ());
 }
 }  // namespace way_back_tests

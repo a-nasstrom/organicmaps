@@ -72,6 +72,15 @@ public:
   // line from where it goes on (wearable::GetResumeLine), with no way back to a start behind (C0-1).
   routing::RouterResultCode FollowTrack(RouteType type, std::vector<m2::PointD> const & track, m2::PointD const & user,
                                         bool hasApproach, bool fromStart = false);
+  // Along a way back (wearable::GetWayBack's line and breaks), always from its first point
+  // (wearable::RouteBuilder::BuildWayBack): one track, its breaks over the map's roads and paths.
+  routing::RouterResultCode FollowWayBack(RouteType type, std::vector<m2::PointD> const & line,
+                                          std::vector<size_t> const & breaks, m2::PointD const & user);
+  // Off the way in a break (State::m_rebuilds with m_isInBreak): a new way over it; the kept one stays when none is
+  // found.
+  routing::RouterResultCode RebuildWayBack(m2::PointD const & user);
+  // The breaks of the way back kept, to be drawn as an approach; empty for any other route.
+  std::vector<wearable::RouteBreak> GetBreaks() const;
   // The trail or track kept was entered at its nearest point, not its start.
   bool EntersAtNearest() const { return m_entersAtNearest; }
   void Cancel() { m_builder.Cancel(); }
@@ -131,6 +140,7 @@ private:
   void KeepRoute(std::shared_ptr<routing::Route> route, RouteType type);
   // A track or a trail is followed, not built again off it.
   void KeepTrack(std::shared_ptr<routing::Route> route, std::shared_ptr<routing::Route> approach, RouteType type);
+  void KeepWayBack(std::shared_ptr<routing::Route> route, std::vector<wearable::RouteBreak> breaks, RouteType type);
   std::optional<FeatureID> GetRelation(std::string const & map, uint32_t relation) const;
   wearable::PersonalPace::Bands * GetPaceBands(RouteType type);
   wearable::RestRatio * GetRests(RouteType type);
