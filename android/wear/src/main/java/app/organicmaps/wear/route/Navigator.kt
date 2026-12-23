@@ -37,8 +37,20 @@ internal class Navigator(
 ) {
     enum class Phase { IDLE, BUILDING, PREVIEW, NAVIGATING }
 
-    /** A point of the route with its name: the finish, a stop or a chosen start. */
-    data class Point(val name: String, val lat: Double, val lon: Double, val id: UUID = UUID.randomUUID())
+    /**
+     * A point of the route with its name: the finish, a stop or a chosen start. Of a way back, [outingName] is what the
+     * history calls the outing, as without it: not "Start" nor "Mark 1".
+     */
+    data class Point(
+        val name: String,
+        val lat: Double,
+        val lon: Double,
+        val id: UUID = UUID.randomUUID(),
+        val outingName: String? = null,
+    )
+
+    // Empty: the workout's own, or where it began.
+    private val outingName: String get() = destination?.let { it.outingName ?: it.name }.orEmpty()
 
     /** The maps a route needs that are not on the watch: blocking it, or only along a route built without them. */
     data class MissingMaps(val ids: List<String>, val blocksRoute: Boolean)
@@ -362,7 +374,7 @@ internal class Navigator(
         resumingRoute = null
         failedResume = null
         isRetryingResume = false
-        val summary = workout.summary(isReached, destination?.name.orEmpty(), routeMeters, routeAscent)
+        val summary = workout.summary(isReached, outingName, routeMeters, routeAscent)
         if (summary != null) {
             // Its journal goes once the summary is on the disk: a kill before saves it again at the next launch.
             workout.history.save(summary, workout::deleteJournal)
@@ -448,19 +460,17 @@ internal class Navigator(
         resumingRoute = route
         keepType(route.type)
         startPoint = null
-        val finish =
-            Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
         val passed = workout.passedMeters ?: 0.0
         val back = route.resumeWayBack(passed, user.first, user.second)
         // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
         val course = route.resumeCourse(workout.waitsForRoute, passed, user.first, user.second)
         if (back != null) {
-            build(finish, emptyList(), Course.OfWayBack(back))
+            build(route.finish, emptyList(), Course.OfWayBack(back))
         } else if (course.byRoads) {
             course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
-            build(finish, route.stops)
+            build(route.finish, route.stops)
         } else {
-            build(finish, route.stops, course.course)
+            build(route.finish, route.stops, course.course)
         }
         startsWhenBuilt = phase == Phase.BUILDING
     }
@@ -474,7 +484,7 @@ internal class Navigator(
 
     private fun writeFollowed(data: RouteData) {
         val name = destination?.name.orEmpty()
-        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line, data.breaks)
+        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line, data.breaks, destination?.outingName)
         FollowedRoute(type, name, data.line, stops, course == Course.Roads, entry).write(followedFile)
     }
 
@@ -613,14 +623,17 @@ internal class Navigator(
      * Back to a mark or to where the outing began, followed at once: along the walked track or by the roads
      * (wearable::GetWayBack). The workout goes on and ends there.
      */
-    fun goBack(choice: BackChoice, name: String) {
+    fun goBack(choice: BackChoice, name: String) =
+        goBack(choice, name, if (phase == Phase.NAVIGATING) outingName else "")
+
+    private fun goBack(choice: BackChoice, name: String, outingName: String) {
         val back = workout.wayBack(choice) ?: return
         startPoint = null
         keepType(workout.type)
         val course = if (back.line.isEmpty()) Course.Roads else Course.OfWayBack(back)
-        build(Point(name, back.lat, back.lon), emptyList(), course)
+        build(Point(name, back.lat, back.lon, outingName = outingName), emptyList(), course)
         startsWhenBuilt = phase == Phase.BUILDING
-        retryBuild = { goBack(choice, name) }
+        retryBuild = { goBack(choice, name, outingName) }
     }
 
     /** The trail, the track or the round trip the other way. */

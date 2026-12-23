@@ -492,6 +492,7 @@ Rules: the core's, one for both watches.
   straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
   break is built, the rest stays.
 - After a kill the breaks come back with the route; killed inside one, the way begins at its end, from the user.
+- The history names the outing as without Back: the route followed before, the workout's own name, or where it began.
 - The progress line goes on after a kill from what was done before it, on any route followed.
 
 Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
