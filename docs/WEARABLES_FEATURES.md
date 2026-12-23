@@ -102,8 +102,8 @@ What the user sees: during an outing (a recording, a route followed, the phone's
 the left of the map. From the top: the heart rate, or the sign of a lost position or a pause in its place; the next
 turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; the average
 speed, the largest text of the screen, with its unit; two warm lines, the climb and the distance left, each beside its
-sign. One thin bright line parts the panel from the
-map; the progress along the route fills it from the bottom in the route's color. A tap opens the outing's
+sign. One pale line parts the panel from the map; the progress along the route fills it from the bottom, brighter
+than the route. A tap opens the outing's
 [cards](#cards), with the phone's route the menu. One notice at a time is told over the map's part.
 
 Rules: the core's, one for both watches: which numbers, the panel's width, the notice of those that wait.
@@ -123,10 +123,16 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the line. Where the large number is that distance, the flag is alone.
 - Two lines on every screen; where only one is known, it is larger under its sign.
 - The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
+- The large number is dimmed while it is not of now: the position lost, a pause.
+- A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
+- The heart is in its zone's color, as the zones count from the known maximum.
+- A place looked at, a point asked for or a trail's preview covers the numbers only: the panel stays, and its tap opens
+  the cards. A route being planned without a recording has no panel.
+- Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - The followed position is in the middle of the map's part.
 
-Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
+Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
 
 watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
 finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
@@ -138,9 +144,11 @@ its two buttons, in the map's part.
 
 Wear OS: `SidePanelView.kt`. A tap on the panel, the main action or a swipe up from the bottom of the screen
 (`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the settings last; a small
-handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu.
+handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu. A screen
+reader has each number with its metric's title and the turn as the voice says it (`VoiceNotices::GetDirectionText`).
+Over the cards the same notices (`OutingNotice`) are told in one line in the title's place.
 
-Tests: `side_panel_tests.cpp`, the parity fixture `side_panel.expected`.
+Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `enums.expected`.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
 notice beside the panel); a tap on the panel, a swipe over it; a tap on the map with its card.

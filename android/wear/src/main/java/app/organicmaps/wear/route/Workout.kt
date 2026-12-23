@@ -438,7 +438,8 @@ internal class Workout(
             waitsForRoute = true
             isRunning = true
             isPaused = false
-            events.begin(countsLaps = false)
+            // As it begins at the start: Lap keeps its place among the cards.
+            events.begin(countsLaps = inputs.lapMeters() != null)
             way.clear()
             return Recovered(type, isFree, name, isEnded = false, waitsForRoute = true)
         }

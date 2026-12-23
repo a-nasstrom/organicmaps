@@ -63,7 +63,7 @@ struct Look
   // A text on a button filled with good or pause.
   Color m_fillText;
 
-  // The next turn's arrow and what it stands on.
+  // The next turn's arrow, of the route's color as it leads along it, and what it stands on.
   Color m_turnArrow;
   Color m_turnSurface;
   // What is told for a few seconds or until it is settled; its surface by how grave it is.
@@ -88,9 +88,8 @@ struct Look
   Color m_chevron;
   Color m_position;
   Color m_positionRim;
-  // Of the way along the route.
+  // The way done along the route, over m_panelEdge: brighter, to be seen on a line this thin.
   Color m_progressDone;
-  Color m_progressLeft;
 };
 
 Look const & GetLook(View view);

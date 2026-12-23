@@ -41,9 +41,9 @@ struct NavigationStatsScreen: View {
   private var pageOrder: [WatchPage] {
     WatchLists.pages(hasAhead: isNavigating && !navigator.upcomingAhead.isEmpty,
                      hasMoreFields: pages.count > 1,
-                     hasElevation: (isNavigating && navigator.elevation != nil)
-                       || navigator.samples.filter { $0.altitude != nil }.count > 1,
-                     hasHeartRate: navigator.samples.contains { $0.heartRate != nil },
+                     hasRouteHeights: isNavigating && navigator.elevation != nil,
+                     heights: UInt(navigator.samples.count { $0.altitude != nil }),
+                     heartRates: UInt(navigator.samples.count { $0.heartRate != nil }),
                      hasControls: !isLuminanceReduced)
       .compactMap { WatchPage(rawValue: $0.intValue) }
   }

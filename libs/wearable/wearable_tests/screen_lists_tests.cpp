@@ -102,11 +102,15 @@ UNIT_TEST(ScreenLists_Pages)
 {
   using enum Page;
   // The cards at once; ahead right after the first fields: wanted at a stop.
-  TEST_EQUAL(GetPages({.m_hasAhead = true, .m_hasMoreFields = true, .m_hasElevation = true, .m_hasHeartRate = true}),
+  TEST_EQUAL(GetPages({.m_hasAhead = true, .m_hasMoreFields = true, .m_hasRouteHeights = true, .m_heartRates = 2}),
              (std::vector<Page>{Controls, Fields, Ahead, MoreFields, Elevation, HeartRate}), ());
   // A recording without a route, the wrist down: the fields and the charts.
-  TEST_EQUAL(GetPages({.m_hasMoreFields = true, .m_hasElevation = true, .m_hasControls = false}),
+  TEST_EQUAL(GetPages({.m_hasMoreFields = true, .m_heights = 9, .m_hasControls = false}),
              (std::vector<Page>{Fields, MoreFields, Elevation}), ());
+  // A route without heights: the way's own, from two of them on. The heart's page the same.
+  TEST_EQUAL(GetPages({.m_heights = 1, .m_heartRates = 1}), (std::vector<Page>{Controls, Fields}), ());
+  TEST_EQUAL(GetPages({.m_heights = 2, .m_heartRates = 2}), (std::vector<Page>{Controls, Fields, Elevation, HeartRate}),
+             ());
 }
 
 UNIT_TEST(ScreenLists_SearchCategories)

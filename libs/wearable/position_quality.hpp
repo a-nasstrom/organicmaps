@@ -27,9 +27,9 @@ namespace wearable
 //   least 30 s (60 s when the motion tells it, with a filter: its "still" comes late), while the user is probably still
 //   moving: the motion coprocessor says moving; without motion data, the last position had a trusted Doppler speed of a
 //   vehicle or a fast bike. Otherwise the silence is a stop: with the distance filter a user standing gets no positions
-//   either. Without a filter (the maximum GPS) positions come standing too: there any such silence is a loss. Never
-//   after a stop told by slow positions, until one moves it again, nor while the app rests the precise GPS itself: the
-//   wait counts from the end of the rest.
+//   either. Without a filter (the maximum GPS) positions come standing too: there any such silence is a loss, at a
+//   stop as well. With one, never after a stop told by slow positions, until one moves it again. Never while the app
+//   rests the precise GPS itself: the wait counts from the end of the rest.
 // Times are a workout's seconds.
 class PositionQuality
 {

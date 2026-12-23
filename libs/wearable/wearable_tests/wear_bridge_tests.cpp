@@ -147,6 +147,8 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeco
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv *, jclass, jlong,
                                                                                          jdouble);
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv *, jclass);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(JNIEnv *, jclass, jint, jboolean,
+                                                                                      jboolean, jboolean, jboolean);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv *, jclass,
                                                                                           jdoubleArray);
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jlong, jint,
@@ -1216,6 +1218,12 @@ Line AskSidePanel(Line const & in)
              Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(env, nullptr, jni.Doubles(values))))
       line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
   }
+  else if (in.m_key == "map_in")
+  {
+    line.m_key = "map";
+    line.m_values.push_back(Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(
+        env, nullptr, static_cast<jint>(*v[0]), *v[1] != 0, *v[2] != 0, *v[3] != 0, *v[4] != 0));
+  }
   else
   {
     line.m_key = "notice";
@@ -1259,7 +1267,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 23, 15}), ());
+             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 23, 16}), ());
   TEST_EQUAL(
       FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
       wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());

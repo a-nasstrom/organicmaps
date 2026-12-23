@@ -180,7 +180,7 @@ struct SidePanel: View {
       Text(value.number)
         .font(digits(size, .heavy))
         .foregroundStyle(isToStart(field) ? palette.approach : palette.primaryText)
-        .opacity(panel.isMainDimmed ? 0.5 : 1)
+        .opacity(panel.state == .current ? 1 : 0.5)
         .fixedSize()
         .frame(height: (isShort ? 26 : 18) * scale)
       HStack(spacing: 3 * scale) {
@@ -346,16 +346,15 @@ extension WatchSidePanel {
     let isNavigating = navigator.phase == .navigating
     guard isNavigating || navigator.activity != nil || followsPhone else { return nil }
     let input = WatchSidePanelInput()
-    input.screenSize = WKInterfaceDevice.current().screenBounds.size
     input.isRecording = navigator.activity != nil
     let isBicycle = phone.routeState.watchType == .bicycle
-    input.kind = navigator.activity == nil && followsPhone ? (isBicycle ? .ride : .walk) : navigator.workoutKind
     input.heartRate = heartRate.map(NSNumber.init)
     input.metersDone = NSNumber(value: navigator.traveledDistance)
     input.ascent = navigator.climbs.map { NSNumber(value: $0.ascent) }
     input.averageSpeed = navigator.averageSpeed(at: .now).map(NSNumber.init)
-    // Also the first seconds of a lost signal, and Continue's wait for the first position.
-    input.isPositionLost = navigator.isPositionLost || navigator.isPauseProvisional || navigator.isWaitingToResume
+    input.isPositionLost = navigator.isPositionLost
+    input.isPauseProvisional = navigator.isPauseProvisional
+    input.isWaitingToResume = navigator.isWaitingToResume
     input.isPausedByUser = navigator.pause == .byUser
     input.isAutoPaused = navigator.pause == .byItself
     guard isNavigating || followsPhone else { return WatchSidePanel(input) }

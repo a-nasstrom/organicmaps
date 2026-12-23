@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import android.content.Context
 import android.graphics.Typeface
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -34,6 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -50,6 +53,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.NavigationState
+import app.organicmaps.wear.route.VoiceGuide
 import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -65,12 +69,12 @@ import kotlin.math.sqrt
  * done along the route.
  */
 @Composable
-internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit, onPages: () -> Unit) {
+internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered: Boolean, links: MapLinks) {
     val configuration = LocalConfiguration.current
     val edge = palette.panelEdge
-    val done = palette.route
+    val done = palette.progressDone
     val hasPages = state.navigator.workout.isRunning
-    val main = if (hasPages) rememberMainAction(R.string.details, onPages).modifier else Modifier
+    val main = if (hasPages) rememberMainAction(R.string.details, links.route).modifier else Modifier
     val place =
         PanelPlace(
             configuration.screenWidthDp.toFloat(),
@@ -92,19 +96,20 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit
                 .clickable(
                     onClickLabel = stringResource(if (hasPages) R.string.details else R.string.menu),
                     role = Role.Button,
-                    onClick = if (hasPages) onPages else onMenu,
+                    onClick = if (hasPages) links.route else links.menu,
                 ),
         ) {
             val turn = state.shownTurn
             val shownTurn = panel.turn
-            TopRow(panel, place, if (shownTurn != null) Slot.TOP else Slot.TOP_WITHOUT_TURN)
+            // Over what covers the numbers too.
+            val isTop = shownTurn != null || areNumbersCovered
+            TopRow(panel, place, if (isTop) Slot.TOP else Slot.TOP_WITHOUT_TURN)
             if (turn != null && shownTurn != null) TurnRows(turn, shownTurn, place)
-            // Under a place's card the numbers make way; the turn over it stays seen.
-            if (!state.showsPlaceCard) {
+            if (!areNumbersCovered) {
                 MainRows(state, panel, place)
                 LineRows(state, panel, place)
+                if (hasPages) Handle(place)
             }
-            if (hasPages) Handle(place)
         }
     }
 }
@@ -151,8 +156,8 @@ internal class PanelPlace(val width: Float, val height: Float, val share: Float,
         const val RIM_GAP = 0.03f
         const val LINE_GAP = 0.03f
 
-        // 2 pixels of the reference's 466.
-        const val LINE_SHARE = 2f / 466
+        // 3 pixels of 384: 2 were hard to see.
+        const val LINE_SHARE = 3f / 384
     }
 }
 
@@ -171,12 +176,21 @@ private fun DrawScope.drawEdge(panel: SidePanel, place: PanelPlace, edge: Color,
 
 /** A row at the right end of the width its slot has between the gaps; what is given is that width. */
 @Composable
-private fun BoxScope.InSlot(place: PanelPlace, slot: Slot, content: @Composable (Dp) -> Unit) {
+private fun BoxScope.InSlot(
+    place: PanelPlace,
+    slot: Slot,
+    modifier: Modifier = Modifier,
+    content: @Composable (Dp) -> Unit,
+) {
     val left = place.left(slot)
     val room = (place.right - left).dp
     val height = (place.height * (slot.bottom - slot.top)).dp
     Box(
-        Modifier.align(Alignment.TopStart).absoluteOffset(left.dp, (place.height * slot.top).dp).size(room, height),
+        Modifier
+            .align(Alignment.TopStart)
+            .absoluteOffset(left.dp, (place.height * slot.top).dp)
+            .size(room, height)
+            .then(modifier),
         contentAlignment = Alignment.CenterEnd,
     ) { content(room) }
 }
@@ -195,8 +209,12 @@ private fun BoxScope.TopRow(panel: SidePanel, place: PanelPlace, slot: Slot) = I
         SidePanel.State.CURRENT ->
             panel.heartRate?.let {
                 val text = it.roundToInt().toString()
+                val title = stringResource(Metric.HEART_RATE.title)
                 val size = place.text(HEART_TEXT)
-                NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to palette.heart, room)
+                val color = panel.heartZone?.let(::zoneColor) ?: palette.heart
+                Box(Modifier.told("$title, $text"), contentAlignment = Alignment.CenterEnd) {
+                    NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to color, room)
+                }
             }
 
         SidePanel.State.POSITION_LOST -> Box(Modifier.requiredSize(sign)) { NoPositionSign(sign) }
@@ -206,18 +224,20 @@ private fun BoxScope.TopRow(panel: SidePanel, place: PanelPlace, slot: Slot) = I
     }
 }
 
-// A bare arrow in the route's color; near, or just told, it and its distance are larger.
+// A bare arrow; near, or just told, it and its distance are larger.
 @Composable
 private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, place: PanelPlace) {
     val scale = if (shown.isEmphasised) EMPHASIS else 1f
-    InSlot(place, Slot.ARROW) {
+    val context = LocalContext.current
+    val direction = remember(turn.turn, turn.roundaboutExit) { lazy { turnText(context, turn) } }
+    InSlot(place, Slot.ARROW, Modifier.clearAndSetSemantics { contentDescription = direction.value }) {
         val size = (place.height * TURN_ICON * scale).dp
         Row(verticalAlignment = Alignment.Bottom) {
             if (turn.roundaboutExit > 0) {
                 PanelText(turn.roundaboutExit.toString(), place.text(EXIT_TEXT), palette.primaryText)
             }
             // The icon's own margin is let over the gap.
-            Symbol(turn.turn.icon, palette.route, size, Modifier.absoluteOffset(x = size * TURN_ICON_MARGIN))
+            Symbol(turn.turn.icon, palette.turnArrow, size, Modifier.absoluteOffset(x = size * TURN_ICON_MARGIN))
         }
     }
     if (!shown.isDistanceShown) return
@@ -234,15 +254,20 @@ private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPla
     val color = if (isToStart) palette.approach else palette.primaryText
     // Mixed with the panel, not let through: a transparent outline would show over the digits.
     val dimmed = color.copy(alpha = DIMMED_ALPHA).compositeOver(palette.panel)
-    InSlot(place, Slot.MAIN) { room ->
+    InSlot(place, Slot.MAIN, Modifier.told(fieldDescription(state, panel, panel.main))) { room ->
         // A distance has the size of its three digits all the way.
         val isDistance = panel.main.metric == Metric.REMAINING_DISTANCE && number.length <= DISTANCE.length
         val widest = if (isDistance) DISTANCE else number
         val style = rememberFit(widest, place.text(MAIN_TEXT), room, PanelFont.natural)
-        PanelText(number, style, if (panel.isMainDimmed) dimmed else color)
+        PanelText(number, style, if (panel.state != SidePanel.State.CURRENT) dimmed else color)
     }
     if (unit.isNotEmpty()) {
-        InSlot(place, Slot.UNIT) { room -> PanelText(unit, place.text(UNIT_TEXT), palette.secondaryText, room) }
+        InSlot(
+            place,
+            Slot.UNIT,
+            Modifier.clearAndSetSemantics {
+            },
+        ) { room -> PanelText(unit, place.text(UNIT_TEXT), palette.secondaryText, room) }
     }
 }
 
@@ -262,12 +287,27 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
                 else -> R.drawable.ic_climb
             }
         val color = if (isLeftToStart) palette.approach else palette.accent
-        InSlot(place, slot) { room ->
+        InSlot(place, slot, Modifier.told(fieldDescription(state, panel, field))) { room ->
             val size = place.text(if (isSingle) LINE_TEXT else TWO_LINES_TEXT)
             NumberWithSign(fieldText(state, field), size, color, icon to color, room)
         }
     }
 }
+
+// For a screen reader the row is one text, in place of its bare number and sign.
+private fun Modifier.told(text: String) = clearAndSetSemantics { contentDescription = text }
+
+@Composable
+private fun fieldDescription(state: AppState, panel: SidePanel, field: SidePanel.Field): String =
+    stringResource(panel.title(field)) + ", " + fieldText(state, field)
+
+/** What the field is; on the approach the way left is to the route's start. */
+internal fun SidePanel.title(field: SidePanel.Field): Int =
+    if (isToStart && field.metric == Metric.REMAINING_DISTANCE) R.string.watch_to_start else field.metric.title
+
+// The turn as the voice says it.
+private fun turnText(context: Context, turn: NavigationState): String =
+    SidePanelNative.nativeTurnText(VoiceGuide.wordsLocale(context), turn.turn.ordinal, turn.roundaboutExit)
 
 // The sign on the right, where it stays as the digits change.
 @Composable

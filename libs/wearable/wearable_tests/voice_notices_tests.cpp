@@ -52,6 +52,21 @@ UNIT_TEST(VoiceNotices_English)
   TEST_EQUAL(voice.GetArrivedText(), "You have arrived.", ());
 }
 
+UNIT_TEST(VoiceNotices_DirectionText)
+{
+  // By the watch's number, which is the direction's: every one has an answer.
+  for (int turn = 0; turn < static_cast<int>(CarDirection::Count); ++turn)
+    VoiceNotices::GetDirectionText("en", static_cast<CarDirection>(turn), 0);
+  TEST_EQUAL(VoiceNotices::GetDirectionText("en", CarDirection::TurnLeft, 0), "Turn left.", ());
+  TEST_EQUAL(VoiceNotices::GetDirectionText("en", CarDirection::GoStraight, 0), "Go straight.", ());
+  TEST_EQUAL(VoiceNotices::GetDirectionText("en", CarDirection::EnterRoundAbout, 0), "Enter the roundabout.", ());
+  TEST_EQUAL(VoiceNotices::GetDirectionText("en", CarDirection::EnterRoundAbout, 2),
+             "Enter the roundabout. Then Take the second exit.", ());
+  TEST_EQUAL(VoiceNotices::GetDirectionText("ru", CarDirection::TurnRight, 0), "Поверните направо.", ());
+  for (auto const silent : {CarDirection::None, CarDirection::StayOnRoundAbout, CarDirection::StartAtEndOfStreet})
+    TEST_EQUAL(VoiceNotices::GetDirectionText("en", silent, 0), "", ());
+}
+
 // On foot the pedestrian's turns; in feet with imperial units.
 UNIT_TEST(VoiceNotices_PedestrianAndFeet)
 {

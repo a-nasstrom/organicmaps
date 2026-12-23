@@ -11,7 +11,7 @@ namespace
 // The interface is dark over the light map too: both have the same colors.
 Look constexpr kStandard = {
     .m_panel = 0xFF000000,
-    .m_panelEdge = 0xCCFFFFFF,
+    .m_panelEdge = 0x66FFFFFF,
     .m_cardSurface = 0x1FFFFFFF,
     .m_primaryText = 0xFFFFFFFF,
     .m_secondaryText = 0xB3FFFFFF,
@@ -22,7 +22,7 @@ Look constexpr kStandard = {
     .m_pause = 0xFFFFD60A,
     .m_heart = 0xFFFF453A,
     .m_fillText = 0xFF000000,
-    .m_turnArrow = 0xFFFFFFFF,
+    .m_turnArrow = 0xFF2F7CF6,
     .m_turnSurface = 0xFF1F733D,
     .m_noticeText = 0xFFFFFFFF,
     .m_noticeSurface = 0xFF202124,
@@ -39,8 +39,7 @@ Look constexpr kStandard = {
     .m_chevron = 0xE6FFFFFF,
     .m_position = 0xFF1E96F0,
     .m_positionRim = 0xFFFFFFFF,
-    .m_progressDone = 0xFF30D158,
-    .m_progressLeft = 0x40FFFFFF,
+    .m_progressDone = 0xFF6FA8FF,
 };
 
 // PopkaStudio's Neon Blue (docs/wearables_research/neon_side.md): the panel, the texts, the route with its glow and
@@ -76,7 +75,6 @@ Look constexpr kNeonBlue = {
     .m_position = 0xFFFFFFFF,
     .m_positionRim = 0xFF010611,
     .m_progressDone = 0xFFA6FF3D,
-    .m_progressLeft = 0x4062C2FF,
 };
 
 // PopkaStudio's Roadster: the route with its red outline, the black and the reds are its own. The study has no panel
@@ -112,7 +110,6 @@ Look constexpr kRoadster = {
     .m_position = 0xFFFFFFFF,
     .m_positionRim = 0xFF160303,
     .m_progressDone = 0xFFFFE2DA,
-    .m_progressLeft = 0x66D62A20,
 };
 }  // namespace
 

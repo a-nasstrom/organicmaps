@@ -71,7 +71,7 @@ private fun ScreenLists.Card.look(): CardLook = when (this) {
     ScreenLists.Card.PAUSE -> CardLook(R.drawable.ic_pause, R.string.watch_pause, palette.pause)
     ScreenLists.Card.CONTINUE -> CardLook(R.drawable.ic_play, R.string.continue_button, palette.good)
     ScreenLists.Card.MARK -> CardLook(R.drawable.ic_mark, R.string.watch_mark, palette.accent)
-    ScreenLists.Card.BACK -> CardLook(R.drawable.ic_back_to_start, R.string.watch_back, palette.action)
+    ScreenLists.Card.BACK -> CardLook(R.drawable.ic_back_to_start, R.string.watch_back, palette.primaryText)
     ScreenLists.Card.STOP -> CardLook(R.drawable.ic_close, R.string.navigation_stop_button, palette.danger)
     ScreenLists.Card.LAP -> CardLook(R.drawable.ic_lap, R.string.watch_lap, palette.pause)
 }

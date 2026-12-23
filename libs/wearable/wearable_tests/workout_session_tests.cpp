@@ -2030,7 +2030,7 @@ UNIT_TEST(WorkoutSession_GoldenStopIsNotLost)
 
 // Review 2 R3-2: the maximum GPS (no distance filter) gives positions by the time, standing too, and starts no motion
 // source. A walk whose GPS goes silent is lost after 30 s whatever the motion says, or none; a real stop keeps its slow
-// positions coming and is never lost.
+// positions coming and is not lost, until they end: they come standing too.
 UNIT_TEST(WorkoutSession_GoldenMaximumLost)
 {
   auto walk = WalkConfig();
@@ -2068,8 +2068,8 @@ UNIT_TEST(WorkoutSession_GoldenMaximumLost)
     inputs.push_back(FixAt(t, At(1.4 * t, 0, 1.4)));
   for (int t = 61; t <= 360; ++t)
     inputs.push_back(FixAt(t, At(84 + noise(1.5), noise(1.5), 0.1)));
-  // Nor once they end: a stop told by slow positions is a stop until one moves it again.
-  TEST_EQUAL(lostAt(inputs, 61, 420), -1.0, ());
+  // They end at 360 s, the user standing on.
+  TEST_EQUAL(lostAt(inputs, 61, 420), 390.0, ());
   auto const golden = RunGolden(walk, inputs, 360, {120, 300}, "maximum_stop");
   TEST_EQUAL(Count(golden.m_run.m_events, EventType::Paused, false), 1, (golden.m_run.m_events));
 }

@@ -72,11 +72,11 @@ internal object ChartData {
 }
 
 /** A heart rate in its zone's color; `plain` without the maximum, gray under the first zone. */
-internal fun heartColor(rate: Double, maxHeartRate: Int, plain: Color): Color {
-    if (maxHeartRate <= 0) return plain
-    val zone = MetricsNative.nativeZone(rate, maxHeartRate.toDouble())
-    return if (zone == 0) REST else ZONE_COLORS[zone - 1]
-}
+internal fun heartColor(rate: Double, maxHeartRate: Int, plain: Color): Color =
+    if (maxHeartRate <= 0) plain else zoneColor(MetricsNative.nativeZone(rate, maxHeartRate.toDouble()))
+
+/** From 1; 0 is under the first. */
+internal fun zoneColor(zone: Int): Color = if (zone == 0) REST else ZONE_COLORS[zone - 1]
 
 /** The heart rate over the workout in the zones' colors, its average dashed and told with the maximum. */
 @Composable

@@ -1,10 +1,13 @@
 package app.organicmaps.wear.ui
 
+import app.organicmaps.wear.map.MapOuting
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.protocol.WearRouter
 import app.organicmaps.wear.route.Turn
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +28,18 @@ class PhoneRouteTest {
         assertEquals("Main", state.nextStreet)
         assertEquals(Turn.ENTER_ROUNDABOUT, WearNavigationDetails(turn = 10, metersToTurn = 1.0).asState()!!.turn)
         assertEquals(Turn.NONE, WearNavigationDetails(turn = 99, metersToTurn = 1.0).asState()!!.turn)
+    }
+
+    @Test
+    fun phoneGuidingIsAnOutingForTheMap() {
+        val outing = MapOuting(isPhoneGuiding = true)
+        assertTrue(outing.isGuided)
+        assertTrue(outing.isOuting)
+        assertFalse(outing.isActive)
+        val recording = MapOuting(isTracking = true)
+        assertFalse(recording.isGuided)
+        assertTrue(recording.isOuting && recording.isActive)
+        assertFalse(MapOuting().isOuting)
     }
 
     @Test
