@@ -101,9 +101,10 @@ UNIT_TEST(ScreenLists_Cards)
 UNIT_TEST(ScreenLists_Pages)
 {
   using enum Page;
-  // The cards at once; ahead right after the first fields: wanted at a stop.
+  // The cards at once; ahead right after the first fields: wanted at a stop; the settings under everything.
   TEST_EQUAL(GetPages({.m_hasAhead = true, .m_hasMoreFields = true, .m_hasElevation = true, .m_hasHeartRate = true}),
-             (std::vector<Page>{Controls, Fields, Ahead, MoreFields, Elevation, HeartRate}), ());
+             (std::vector<Page>{Controls, Fields, Ahead, MoreFields, Elevation, HeartRate, Settings}), ());
+  TEST_EQUAL(GetPages({}), (std::vector<Page>{Controls, Fields, Settings}), ());
   // A recording without a route, the wrist down: the fields and the charts.
   TEST_EQUAL(GetPages({.m_hasMoreFields = true, .m_hasElevation = true, .m_hasControls = false}),
              (std::vector<Page>{Fields, MoreFields, Elevation}), ());

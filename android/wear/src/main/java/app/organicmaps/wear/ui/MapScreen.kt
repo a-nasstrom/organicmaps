@@ -369,8 +369,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     )
     // The buttons' centers at 45 degrees inside the round screen, their small circles clear of the rim.
     val diagonal = (minOf(width, height) / 2 - BUTTON_CIRCLE / 2 - RIM) * COS_45
-    // During an outing the panel opens the menu.
-    if (onMenu != null) {
+    // An outing has none, also while another route is looked at; the phone's route has it in the panel.
+    if (onMenu != null && !state.navigator.workout.isRunning) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_menu),
             description = stringResource(R.string.menu),
