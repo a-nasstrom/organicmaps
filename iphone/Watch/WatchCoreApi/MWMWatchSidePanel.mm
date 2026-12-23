@@ -8,7 +8,6 @@
 #include <vector>
 
 // The Swift enums follow the core's by number.
-static_assert(MWMWatchAccentModeNever == static_cast<NSInteger>(wearable::screen::AccentMode::Never));
 static_assert(MWMWatchOutingStateAutoPaused == static_cast<NSInteger>(wearable::screen::OutingState::AutoPaused));
 static_assert(MWMWatchNoticeOffRoute == static_cast<NSInteger>(wearable::screen::Notice::OffRoute));
 static_assert(MWMWatchNoticePlaceAhead == static_cast<NSInteger>(wearable::screen::Notice::PlaceAhead));
@@ -85,7 +84,6 @@ NSNumber * ToNumber(std::optional<double> const & value)
     wearable::screen::SidePanelInput core;
     core.m_kind = static_cast<wearable::WorkoutKind>(input.kind);
     core.m_screen = {input.screenSize.width, input.screenSize.height, static_cast<bool>(input.isRound)};
-    core.m_accentMode = static_cast<wearable::screen::AccentMode>(input.accentMode);
     core.m_heartRate = side_panel_bridge::Known(input.heartRate);
     core.m_metersDone = side_panel_bridge::Known(input.metersDone);
     core.m_ascent = side_panel_bridge::Known(input.ascent);

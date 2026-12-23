@@ -36,16 +36,16 @@ class SidePanelParityTest {
             fun flag(index: Int) = v[index] != 0.0
             val route =
                 SidePanelInput.Route(
-                    metersToTurn = known(13),
-                    isTurnFinish = flag(23),
-                    isTurnDue = flag(14),
-                    isOffRoute = flag(15),
-                    isWrongWay = flag(16),
-                    isOnApproach = flag(17),
-                    metersLeft = known(18),
-                    ascentLeft = known(19),
-                    arrivalSeconds = known(20),
-                    completion = known(21),
+                    metersToTurn = known(12),
+                    isTurnFinish = flag(22),
+                    isTurnDue = flag(13),
+                    isOffRoute = flag(14),
+                    isWrongWay = flag(15),
+                    isOnApproach = flag(16),
+                    metersLeft = known(17),
+                    ascentLeft = known(18),
+                    arrivalSeconds = known(19),
+                    completion = known(20),
                 )
             val input =
                 SidePanelInput(
@@ -53,16 +53,15 @@ class SidePanelParityTest {
                     width = v[1],
                     height = v[2],
                     isRound = flag(3),
-                    accentMode = SidePanelInput.AccentMode.entries[v[4].toInt()],
-                    heartRate = known(5),
-                    metersDone = known(6),
-                    ascent = known(7),
-                    averageSpeed = known(8),
-                    isPositionLost = flag(9),
-                    isPausedByUser = flag(10),
-                    isAutoPaused = flag(11),
-                    isRecording = flag(22),
-                    route = route.takeIf { flag(12) },
+                    heartRate = known(4),
+                    metersDone = known(5),
+                    ascent = known(6),
+                    averageSpeed = known(7),
+                    isPositionLost = flag(8),
+                    isPausedByUser = flag(9),
+                    isAutoPaused = flag(10),
+                    isRecording = flag(21),
+                    route = route.takeIf { flag(11) },
                 )
             assertArrayEquals(v, input.write(), 0.0)
         }
@@ -74,15 +73,15 @@ class SidePanelParityTest {
         val inputs = lines("panel_in")
         assertEquals(inputs.size, panels.size)
         inputs.zip(panels).forEach { (input, panel) ->
-            val hasRoute = input[12] != 0.0
+            val hasRoute = input[11] != 0.0
             // One for a walk and a ride, but along the phone's route not measured here.
-            val isRecording = input[22] != 0.0
+            val isRecording = input[21] != 0.0
             val main = if (hasRoute && !isRecording) Metric.REMAINING_DISTANCE else Metric.AVERAGE_SPEED
             assertEquals(main, panel.main.metric)
             val isCurrent = panel.state == SidePanel.State.CURRENT
-            assertEquals(input[5].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
-            assertEquals(input[10] != 0.0 || input[11] != 0.0, panel.isMainDimmed)
-            assertEquals(input[17] != 0.0 && hasRoute, panel.isToStart)
+            assertEquals(input[4].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
+            assertEquals(input[9] != 0.0 || input[10] != 0.0, panel.isMainDimmed)
+            assertEquals(input[16] != 0.0 && hasRoute, panel.isToStart)
         }
         // The first line: a walk without a route on the Apple Watch of 40 mm, every value known.
         assertEquals(
@@ -108,7 +107,7 @@ class SidePanelParityTest {
         // The finish's distance once: alone in the large number without a workout.
         inputs.zip(panels).filter { (_, panel) -> panel.turn != null }.forEach { (input, panel) ->
             val isTold = panel.main.metric == Metric.REMAINING_DISTANCE && panel.main.value != null
-            assertEquals(input[23] == 0.0 || !isTold, panel.turn!!.isDistanceShown)
+            assertEquals(input[22] == 0.0 || !isTold, panel.turn!!.isDistanceShown)
         }
         assertEquals(0.35, withTurn.progress!!, 0.0)
         assertTrue(panels.any { SidePanel.Field(Metric.ARRIVAL, 9000.0) in it.lines })

@@ -256,33 +256,6 @@ UNIT_TEST(SidePanel_Progress)
   TEST(!GetSidePanel(input).m_progress, ());
 }
 
-UNIT_TEST(SidePanel_TwoLines)
-{
-  TEST(!HasTwoLines(kWearSmall, AccentMode::ByScreen), ());
-  TEST(HasTwoLines(kWearLarge, AccentMode::ByScreen), ());
-  TEST(HasTwoLines(kWearXl, AccentMode::ByScreen), ());
-  TEST(HasTwoLines(kWatch40, AccentMode::ByScreen), ());
-  TEST(HasTwoLines(kWatchUltra, AccentMode::ByScreen), ());
-  TEST(!HasTwoLines({156, 189, false}, AccentMode::ByScreen), ());
-  TEST(HasTwoLines({225, 225, true}, AccentMode::ByScreen), ());
-  TEST(!HasTwoLines({224, 224, true}, AccentMode::ByScreen), ());
-  for (auto const & screen : {kWearSmall, kWatchUltra})
-  {
-    TEST(HasTwoLines(screen, AccentMode::Always), ());
-    TEST(!HasTwoLines(screen, AccentMode::Never), ());
-  }
-
-  // The distance stays; the climb where it is the only one.
-  auto input = Known(WorkoutKind::Walk, true);
-  input.m_screen = kWearSmall;
-  TestLines(GetSidePanel(input), {{Metric::RemainingDistance, 7800}});
-  input.m_accentMode = AccentMode::Always;
-  TestLines(GetSidePanel(input), {{Metric::RemainingAscent, 540}, {Metric::RemainingDistance, 7800}});
-  input.m_accentMode = AccentMode::Never;
-  input.m_route->m_metersLeft = {};
-  TestLines(GetSidePanel(input), {{Metric::RemainingAscent, 540}});
-}
-
 // The panel is wide enough for the large number.
 UNIT_TEST(SidePanel_FitsTheSmallestScreens)
 {
@@ -349,13 +322,9 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       auto const known = Known(kind, hasRoute);
       for (auto const & screen : {kWatch40, kWatchUltra, kWearSmall, kWearLarge, kWearXl})
       {
-        for (auto const mode : {AccentMode::ByScreen, AccentMode::Always, AccentMode::Never})
-        {
-          auto input = known;
-          input.m_screen = screen;
-          input.m_accentMode = mode;
-          add(ToLine(input));
-        }
+        auto input = known;
+        input.m_screen = screen;
+        add(ToLine(input));
       }
       auto const with = [&](auto && change)
       {

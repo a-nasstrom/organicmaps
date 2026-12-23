@@ -36,18 +36,6 @@ double GetPanelShare(bool isRound)
   return isRound ? kPanelShareRound : kPanelShareRectangular;
 }
 
-bool HasTwoLines(ScreenSize const & screen, AccentMode mode)
-{
-  switch (mode)
-  {
-  case AccentMode::ByScreen:
-    return screen.m_height >= (screen.m_isRound ? kMinTwoLinesHeightRound : kMinTwoLinesHeightRectangular);
-  case AccentMode::Always: return true;
-  case AccentMode::Never: return false;
-  }
-  UNREACHABLE();
-}
-
 SidePanel GetSidePanel(SidePanelInput const & input)
 {
   SidePanel panel;
@@ -90,8 +78,6 @@ SidePanel GetSidePanel(SidePanelInput const & input)
     panel.m_lines = GetKnown({{Metric::Ascent, input.m_ascent}, {Metric::Distance, input.m_metersDone}});
   }
 
-  if (panel.m_lines.size() > 1 && !HasTwoLines(input.m_screen, input.m_accentMode))
-    panel.m_lines.erase(panel.m_lines.begin());
   return panel;
 }
 
@@ -124,17 +110,6 @@ Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::T
   if (notice >= Notice::Daylight && turn && !MayNoticeOverTurn(turn->m_meters))
     return Notice::None;
   return notice;
-}
-
-std::string DebugPrint(AccentMode mode)
-{
-  switch (mode)
-  {
-  case AccentMode::ByScreen: return "ByScreen";
-  case AccentMode::Always: return "Always";
-  case AccentMode::Never: return "Never";
-  }
-  UNREACHABLE();
 }
 
 std::string DebugPrint(OutingState state)

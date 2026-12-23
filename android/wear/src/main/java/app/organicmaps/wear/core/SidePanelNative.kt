@@ -4,7 +4,6 @@ import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.ui.PanelNotice
 import app.organicmaps.wear.ui.ScreenLists
 import app.organicmaps.wear.ui.SidePanel
-import app.organicmaps.wear.ui.SidePanelInput
 
 /**
  * What an outing shows beside the map (wearable/side_panel.hpp) and its cards (wearable::screen::GetCards), for
@@ -17,27 +16,26 @@ internal object SidePanelNative {
         const val WIDTH = 1
         const val HEIGHT = 2
         const val IS_ROUND = 3
-        const val ACCENT_MODE = 4
-        const val HEART_RATE = 5
-        const val METERS_DONE = 6
-        const val ASCENT = 7
-        const val AVERAGE_SPEED = 8
-        const val IS_POSITION_LOST = 9
-        const val IS_PAUSED_BY_USER = 10
-        const val IS_AUTO_PAUSED = 11
-        const val HAS_ROUTE = 12
-        const val METERS_TO_TURN = 13
-        const val IS_TURN_DUE = 14
-        const val IS_OFF_ROUTE = 15
-        const val IS_WRONG_WAY = 16
-        const val IS_ON_APPROACH = 17
-        const val METERS_LEFT = 18
-        const val ASCENT_LEFT = 19
-        const val ARRIVAL_SECONDS = 20
-        const val COMPLETION = 21
-        const val IS_RECORDING = 22
-        const val IS_TURN_FINISH = 23
-        const val SIZE = 24
+        const val HEART_RATE = 4
+        const val METERS_DONE = 5
+        const val ASCENT = 6
+        const val AVERAGE_SPEED = 7
+        const val IS_POSITION_LOST = 8
+        const val IS_PAUSED_BY_USER = 9
+        const val IS_AUTO_PAUSED = 10
+        const val HAS_ROUTE = 11
+        const val METERS_TO_TURN = 12
+        const val IS_TURN_DUE = 13
+        const val IS_OFF_ROUTE = 14
+        const val IS_WRONG_WAY = 15
+        const val IS_ON_APPROACH = 16
+        const val METERS_LEFT = 17
+        const val ASCENT_LEFT = 18
+        const val ARRIVAL_SECONDS = 19
+        const val COMPLETION = 20
+        const val IS_RECORDING = 21
+        const val IS_TURN_FINISH = 22
+        const val SIZE = 23
     }
 
     /** The layout of [nativePanel]'s answer. */
@@ -69,7 +67,6 @@ internal object SidePanelNative {
                 ScreenLists.Card.entries.size,
                 PanelNotice.entries.size,
                 SidePanel.State.entries.size,
-                SidePanelInput.AccentMode.entries.size,
                 Metric.entries.size,
                 Input.SIZE,
                 Panel.SIZE,

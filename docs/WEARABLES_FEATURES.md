@@ -105,7 +105,7 @@ speed, the largest text of the screen, with its unit; two warm lines, the climb 
 sign. One thin bright line parts the panel from the
 map; the progress along the route fills it from the bottom in the route's color. A tap opens the menu. One notice at a time is told over the map's part.
 
-Rules: the core's, one for both watches: which numbers, what is left out on a small screen, the
+Rules: the core's, one for both watches: which numbers, the
 panel's width, the notice of those that wait. The apps never draw a number smaller to fit.
 - On the way to a route's start the distance left is to it: the start's flag beside it.
 - One panel for a walk and a ride, for now (the owner's choice of 2026-12-23). Without a route the lines are the climb and
@@ -113,7 +113,7 @@ panel's width, the notice of those that wait. The apps never draw a number small
   the climb left and the arrival.
 - The distance to the finish is there once: with the finish as the next turn it is under the flag and the arrival is in
   the line. Where the large number is that distance, the flag is alone.
-- On a small round watch (under 225 dp) the climb goes, and the one line is larger under its sign.
+- Two lines on every screen; where only one is known, it is larger under its sign.
 - The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
 - The followed position is in the middle of the map's part.
 

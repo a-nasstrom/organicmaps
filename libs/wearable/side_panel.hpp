@@ -33,22 +33,6 @@ double constexpr kPanelShareRectangular = 0.38;
 
 double GetPanelShare(bool isRound);
 
-// Under the large number are two lines, the climb and the distance, from these heights of the screen on (Wear OS calls
-// a round screen large from 225 on). On a smaller one their digits would be some 7 points high: the last line alone,
-// larger.
-double constexpr kMinTwoLinesHeightRound = 225;
-double constexpr kMinTwoLinesHeightRectangular = 190;
-
-// Always: both lines, Never: the last one alone, whatever the screen; for the screenshots the owner chooses from.
-enum class AccentMode : uint8_t
-{
-  ByScreen,
-  Always,
-  Never,
-};
-
-bool HasTwoLines(ScreenSize const & screen, AccentMode mode);
-
 // What the guidance tells of the route followed, the watch's or the phone's.
 struct FollowedRoute
 {
@@ -75,7 +59,6 @@ struct SidePanelInput
   // Not looked at for now (see GetSidePanel).
   WorkoutKind m_kind = WorkoutKind::Walk;
   ScreenSize m_screen;
-  AccentMode m_accentMode = AccentMode::ByScreen;
   std::optional<double> m_heartRate;
   std::optional<double> m_metersDone;
   std::optional<double> m_ascent;
@@ -177,7 +160,6 @@ enum class Notice : uint8_t
 // disturbed.
 Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn);
 
-std::string DebugPrint(AccentMode mode);
 std::string DebugPrint(OutingState state);
 std::string DebugPrint(Notice notice);
 }  // namespace wearable::screen

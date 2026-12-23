@@ -1235,7 +1235,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 11, 4, 3, static_cast<jint>(wearable::Metric::Count), 24, 15}), ());
+             (std::vector<jint>{6, 11, 4, static_cast<jint>(wearable::Metric::Count), 23, 15}), ());
   TEST_EQUAL(
       FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
       wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());

@@ -3,7 +3,6 @@ package app.organicmaps.wear
 import android.Manifest
 import android.content.ComponentCallbacks2
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -18,7 +17,6 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.route.NavigationService
 import app.organicmaps.wear.ui.Ambient
-import app.organicmaps.wear.ui.SidePanelInput
 import app.organicmaps.wear.ui.WearApp
 
 /**
@@ -74,12 +72,6 @@ class MapActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val isNew = AppSession.current == null
         session = AppSession.get(this, intent.getBooleanExtra(EXTRA_PLATFORM_GPS, false))
-        // `--es accent ALWAYS` or NEVER on a debug build: the side panel's second number whatever the screen.
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            intent.getStringExtra(EXTRA_ACCENT)?.let {
-                session.state.accentMode = SidePanelInput.AccentMode.valueOf(it)
-            }
-        }
         session.askLocation = ::askLocation
         session.onNavigationStarted = ::workoutStarted
         session.state.askSensors = ::askSensors
@@ -270,6 +262,5 @@ class MapActivity : ComponentActivity() {
         const val KEY_NOTIFICATIONS_ANSWERED = "notificationsAnswered"
         const val KEY_SENSORS_ANSWERED = "sensorsAnswered"
         const val EXTRA_PLATFORM_GPS = "platformGps"
-        const val EXTRA_ACCENT = "accent"
     }
 }

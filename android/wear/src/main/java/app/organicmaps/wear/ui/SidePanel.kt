@@ -19,7 +19,6 @@ internal data class SidePanelInput(
     val width: Double,
     val height: Double,
     val isRound: Boolean,
-    val accentMode: AccentMode = AccentMode.BY_SCREEN,
     val heartRate: Double? = null,
     val metersDone: Double? = null,
     val ascent: Double? = null,
@@ -34,9 +33,6 @@ internal data class SidePanelInput(
     /** The route followed, the watch's or the phone's. */
     val route: Route? = null,
 ) {
-    /** Whether both lines under the large number show; for the screenshots also whatever the screen. */
-    enum class AccentMode { BY_SCREEN, ALWAYS, NEVER }
-
     data class Route(
         val metersToTurn: Double? = null,
         val isTurnFinish: Boolean = false,
@@ -59,7 +55,6 @@ internal data class SidePanelInput(
         values[Input.WIDTH] = width
         values[Input.HEIGHT] = height
         values[Input.IS_ROUND] = number(isRound)
-        values[Input.ACCENT_MODE] = accentMode.ordinal.toDouble()
         values[Input.HEART_RATE] = number(heartRate)
         values[Input.METERS_DONE] = number(metersDone)
         values[Input.ASCENT] = number(ascent)
@@ -123,7 +118,6 @@ internal fun AppState.sidePanelInput(width: Double, height: Double, isRound: Boo
         width = width,
         height = height,
         isRound = isRound,
-        accentMode = accentMode,
         heartRate = workout.readings.heartRate.takeIf { isRunning },
         metersDone = values?.meters,
         ascent = values?.ascent,

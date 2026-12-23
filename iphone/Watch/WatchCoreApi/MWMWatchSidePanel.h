@@ -4,14 +4,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Whether both lines under the large number show (wearable::screen::AccentMode); for the screenshots also whatever the
-/// screen.
-typedef NS_ENUM(NSInteger, MWMWatchAccentMode) {
-  MWMWatchAccentModeByScreen,
-  MWMWatchAccentModeAlways,
-  MWMWatchAccentModeNever,
-} NS_SWIFT_NAME(WatchAccentMode);
-
 /// Whether the panel's numbers are of now (wearable::screen::OutingState).
 typedef NS_ENUM(NSInteger, MWMWatchOutingState) {
   MWMWatchOutingStateCurrent,
@@ -60,7 +52,6 @@ NS_SWIFT_NAME(WatchSidePanelInput)
 /// In points.
 @property(nonatomic) CGSize screenSize;
 @property(nonatomic) BOOL isRound;
-@property(nonatomic) MWMWatchAccentMode accentMode;
 @property(nonatomic, nullable) NSNumber * heartRate;
 @property(nonatomic, nullable) NSNumber * metersDone;
 @property(nonatomic, nullable) NSNumber * ascent;

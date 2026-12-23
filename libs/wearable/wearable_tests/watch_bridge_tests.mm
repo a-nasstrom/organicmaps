@@ -691,7 +691,6 @@ Line AskSidePanel(Line const & in)
     input.kind = static_cast<MWMWatchWorkoutKind>(core.m_kind);
     input.screenSize = CGSizeMake(core.m_screen.m_width, core.m_screen.m_height);
     input.isRound = core.m_screen.m_isRound;
-    input.accentMode = static_cast<MWMWatchAccentMode>(core.m_accentMode);
     input.heartRate = number(core.m_heartRate);
     input.metersDone = number(core.m_metersDone);
     input.ascent = number(core.m_ascent);

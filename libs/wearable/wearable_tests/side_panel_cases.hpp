@@ -16,7 +16,7 @@ namespace side_panel_cases
 {
 std::string const kFixture = "side_panel";
 
-// The kind, the screen's width, height and roundness, the accent's mode, the heart rate, the meters done, the climb,
+// The kind, the screen's width, height and roundness, the heart rate, the meters done, the climb,
 // the average speed, the position lost, paused by the user, paused by itself, a route followed and its: meters to the
 // turn, the turn due, off it, against it, on the approach, meters left, climb left, seconds to the arrival, completion;
 // measured on this watch, the turn the finish.
