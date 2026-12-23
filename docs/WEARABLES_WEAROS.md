@@ -277,8 +277,8 @@ How every step goes:
   along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
   sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
   of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
-  is a dot with the small triangle at its rim where the watch looks, the arrow in its place only navigating and
-  moving (plan step 19, the user's choice, for both platforms). The surfaces and the ways of a route are one colored
+  is the arrow where they go; without an outing a dot with the arrow's tip beside it where the watch looks
+  ([the position's mark](WEARABLES_FEATURES.md#compass-button-and-map-orientation), for both platforms). The surfaces and the ways of a route are one colored
   bar each, as on watchOS.
 - W3.4 done: the guidance. `Guide` sends each position to the core's `Guidance` on the router's thread: the position
   [on the route](WEARABLES_FEATURES.md#position-on-the-route), the [wrong way](WEARABLES_FEATURES.md#wrong-way),
@@ -447,8 +447,8 @@ screen came first before W5.2.
   `android.os.Trace` sections for Perfetto.
 - **Position.** `MapModel` (the UI thread) is `MapModel.swift`'s position: the map follows the first position
   unless a camera was kept, the button brings it back gliding (7 screens a second, 0.35-1.5 s) and turns it
-  along the compass and back north up, the arrow takes the course from 0.7 m/s or from the last positions, a dot
-  with the compass's small triangle at its rim otherwise; the position and the turns glide (τ 0.3 s and 0.12 s).
+  along the compass and back north up, on an outing the arrow takes the GPS's course or that of the last
+  positions, a dot with the arrow's tip by the compass otherwise; the position and the turns glide (τ 0.3 s and 0.12 s).
   Positions come from the fused provider of Play services (the watch's GPS, or the phone's for watches without
   one), the platform's GPS without Play services; the compass from the rotation vector. What runs follows the core's
   `GetPowerPlan` (through JNI): ten meters every 10 m on the map, nothing with the wrist down (Always On through

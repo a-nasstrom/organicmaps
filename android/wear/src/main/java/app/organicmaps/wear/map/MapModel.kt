@@ -59,7 +59,7 @@ internal class MapModel(
     var isMapTurned = false
         private set
 
-    /** The compass turns the triangle at the position and, when asked, the map (the Compass setting). */
+    /** The compass turns the mark at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
 
@@ -135,10 +135,7 @@ internal class MapModel(
     private var shownLat: Double? = null
     private var shownLon = 0.0
     private var shownMapHeading = 0.0
-    private var shownBearing = -1.0
-
-    // Where the triangle at the dot points, by the compass; null without it.
-    private var shownLook: Double? = null
+    private val positionMarker = PositionMarker()
     private var returning: Returning? = null
     private var isAnimating = false
     private var lastStep = 0L
@@ -551,7 +548,7 @@ internal class MapModel(
 
     private fun smoothsMovement(): Boolean = power.isVisible
 
-    // The drawn position, heading and arrow go to the latest ones: at once, or gliding on a bright screen.
+    // The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
     private fun moveShown() {
         positionHeading.update()
         val target = shownCoordinate()
@@ -568,8 +565,6 @@ internal class MapModel(
                 shownLon = it.second
             }
             shownMapHeading = mapHeading
-            shownBearing = bearing()
-            shownLook = heading
             if (isFollowing && target != null) {
                 lat = target.first
                 lon = target.second
@@ -620,7 +615,7 @@ internal class MapModel(
     // One step of the glide; true once the drawn values are at the latest ones.
     private fun stepShown(seconds: Double): Boolean {
         // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
-        // them by its steps of 5°, the triangle as they are.
+        // them by its steps of 5°.
         updateMapHeading()
         val position = 1 - exp(-seconds / POSITION_SMOOTHING_S)
         val turnShare = 1 - exp(-seconds / TURN_SMOOTHING_S)
@@ -645,16 +640,8 @@ internal class MapModel(
         }
         val (headingNow, headingDone) = turn(shownMapHeading, mapHeading, turnShare)
         shownMapHeading = headingNow
-        val bearing = bearing()
-        if (bearing < 0 || shownBearing < 0) {
-            shownBearing = bearing
-        } else {
-            val (arrow, arrowDone) = turn(shownBearing, bearing, turnShare)
-            shownBearing = arrow
-            done = done && arrowDone
-        }
-        shownLook = heading
-        return done && headingDone && positionHeading.isSettled
+        aimMark()
+        return positionMarker.step(seconds) && done && headingDone && positionHeading.isSettled
     }
 
     // Ease out over the pan's time; true once the map is there.
@@ -787,13 +774,14 @@ internal class MapModel(
     }
 
     private fun updateCompass() {
-        // Stopped, an old direction would point wrong: the triangle goes, the dot stays.
+        // Stopped, an old look would point wrong.
         if (compass.run(plan.compass && usesCompass && compass.isAvailable)) positionHeading.stopCompass()
     }
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
     private fun publish() {
         if (tilt.aim(looksAhead, isBicycle, zoomTarget, settings, smoothsMovement())) startAnimating()
+        if (!aimMark()) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)
         val camera = camera()
@@ -812,21 +800,21 @@ internal class MapModel(
         onCameraMoved?.invoke()
     }
 
-    // Off navigation, a route only planned, navigating and stopped: the dot and the triangle at its rim where the watch
-    // looks by the compass; navigating while moving the arrow where the user goes, in place of the dot, without the
-    // compass too (wearable::GetPositionMark, plan step 19).
+    // The dot or the arrow at the drawn position (wearable::PositionMarker); before the first fix of a recovered
+    // workout at its last journaled one, dimmed, as on watchOS (S11).
     private fun positionMark(camera: MapCamera): PositionMark? {
-        val location = myLocation ?: return resumedAt?.let(PositionMark::resumed)
-        val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
-        val mark =
-            WearMapNative.nativePositionMark(
-                view.ordinal,
-                markTracker.isMoving && positionHeading.course != null,
-                outing.isGuided,
-                shownBearing,
-                shownLook.takeIf { compass.isRunning } ?: -1.0,
-            )
-        return PositionMark.of(mark, shown, location.accuracy, camera.heading, markTracker.isPositionLost)
+        val location = myLocation
+        val place =
+            if (location == null) resumedAt else shownLat?.let { it to shownLon } ?: shownCoordinate()
+        val accuracy = location?.accuracy?.toDouble() ?: 0.0
+        val isDimmed = location == null || markTracker.isPositionLost
+        return place?.let { positionMarker.at(it, view, camera.heading, accuracy, isDimmed) }
+    }
+
+    // True once the latest mark is shown.
+    private fun aimMark(): Boolean {
+        positionMarker.aim(outing.isOuting, bearing(), heading)
+        return if (smoothsMovement()) positionMarker.isSettled else positionMarker.jump()
     }
 
     /** The running workout's moving and lost, null once it ends; its way of travel for the tracker too. */

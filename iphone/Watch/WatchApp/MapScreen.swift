@@ -768,58 +768,32 @@ private struct MapLayerView: View {
   }
 }
 
-/// The user's position, over the circle of the accuracy: off navigation the dot in its white rim and the small triangle
-/// just off the rim where the watch looks by the compass; navigating while moving the phone's arrow where the user goes,
-/// in place of the dot (plan step 19).
+/// The user's position by the core's sizes, over the circle of the accuracy: the dot and the arrow's tip beside it where
+/// the watch looks; on an outing the arrow where the user goes (libs/wearable/position_mark.hpp).
 private struct MyPositionMark: View {
   @Environment(\.palette) private var palette
-  private static let radius: CGFloat = 6
-  private static let rim: CGFloat = 2
 
   let position: MapLayer.Position
 
   var body: some View {
     ZStack {
-      if position.accuracyRadius > Self.radius {
-        Circle()
-          .fill(palette.position.opacity(0x26 / 255.0))
-          .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
+      if position.accuracyRadius > position.dotRadius {
+        circle(position.accuracyRadius, palette.position.opacity(0x26 / 255.0))
       }
-      if position.isPlain, let angle = position.angle {
-        // A hairline under the fill: half of the stroke shows.
-        PositionArrow(size: Self.radius * 1.5)
+      if position.dotRadius > 0 {
+        circle(position.dotRadius + position.edge, palette.positionRim)
+        circle(position.dotRadius, palette.position)
+      }
+      if position.arrowSize > 0 {
+        let arrow = PositionArrow(size: position.arrowSize, offset: position.arrowOffset)
+        let reach = position.arrowOffset + position.arrowSize + position.edge
+        arrow
           .fill(palette.position)
-          .background(PositionArrow(size: Self.radius * 1.5)
-            .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 1, lineJoin: .round)))
-          .frame(width: 4 * Self.radius, height: 4 * Self.radius)
-          .rotationEffect(.degrees(angle))
-      } else if position.isWayArrow, let angle = position.angle {
-        PositionArrow(size: Self.radius * 1.5)
-          .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-          .background(PositionArrow(size: Self.radius * 1.5).fill(palette.position))
-          .frame(width: 4 * Self.radius, height: 4 * Self.radius)
-          .rotationEffect(.degrees(angle))
-      } else {
-        if let angle = position.angle {
-          // White on a thin blue edge (the stroke under the fill shows half its width): white reads on the dark map
-          // and over the route's line, the edge on the light map.
-          let base = Self.radius + Self.rim + LookTriangle.gap
-          let triangle = LookTriangle(base: base)
-          // Room for the tip and its edge.
-          let reach = base + LookTriangle.height + LookTriangle.edge
-          triangle
-            .fill(palette.positionRim)
-            .background(triangle.stroke(palette.position,
-                                        style: StrokeStyle(lineWidth: 2 * LookTriangle.edge, lineJoin: .round)))
-            .frame(width: 2 * reach, height: 2 * reach)
-            .rotationEffect(.degrees(angle))
-        }
-        Circle()
-          .fill(palette.positionRim)
-          .frame(width: 2 * (Self.radius + Self.rim), height: 2 * (Self.radius + Self.rim))
-        Circle()
-          .fill(palette.position)
-          .frame(width: 2 * Self.radius, height: 2 * Self.radius)
+          // Under the fill: the half of the stroke outside it shows.
+          .background(arrow.stroke(palette.positionRim,
+                                   style: StrokeStyle(lineWidth: 2 * position.edge, lineJoin: .round)))
+          .frame(width: 2 * reach, height: 2 * reach)
+          .rotationEffect(.degrees(position.angle))
       }
     }
     // Lost, the last position known: dimmed.
@@ -827,39 +801,22 @@ private struct MyPositionMark: View {
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
-}
 
-/// Where the watch looks: a small triangle pointing up, its base the distance above the middle of its frame, about
-/// half the dot's size; the base notched, so that the tip reads at any angle (PositionPainter.kt on Wear OS).
-private struct LookTriangle: Shape {
-  /// Between the white rim and the base.
-  static let gap: CGFloat = 1.5
-  static let width: CGFloat = 6
-  static let height: CGFloat = 7.5
-  static let notch: CGFloat = 1.5
-  /// The blue edge around the white.
-  static let edge: CGFloat = 1
-
-  let base: CGFloat
-
-  func path(in rect: CGRect) -> Path {
-    let x = rect.midX, y = rect.midY - base
-    var path = Path()
-    path.move(to: CGPoint(x: x, y: y - Self.height))
-    path.addLine(to: CGPoint(x: x + Self.width / 2, y: y))
-    path.addLine(to: CGPoint(x: x, y: y - Self.notch))
-    path.addLine(to: CGPoint(x: x - Self.width / 2, y: y))
-    path.closeSubpath()
-    return path
+  private func circle(_ radius: CGFloat, _ color: Color) -> some View {
+    Circle()
+      .fill(color)
+      .frame(width: 2 * radius, height: 2 * radius)
   }
 }
 
-/// The phone's arrow of the position, pointing up, around the middle of its frame.
+/// The arrow of the position, pointing up, its middle the offset above the middle of its frame (PositionPainter.kt on
+/// Wear OS).
 private struct PositionArrow: Shape {
   let size: CGFloat
+  let offset: CGFloat
 
   func path(in rect: CGRect) -> Path {
-    let x = rect.midX, y = rect.midY
+    let x = rect.midX, y = rect.midY - offset
     var path = Path()
     path.move(to: CGPoint(x: x, y: y - size))
     path.addLine(to: CGPoint(x: x + size * 0.75, y: y + size * 0.8))

@@ -390,7 +390,8 @@ UNIT_TEST(PositionHeading_SlowFixesAndStops)
   TEST_LESS(slow.m_trace.TimeToLose(slowing), kHeldCourseSeconds + 1.0, ());
   TEST_GREATER(slow.m_trace.TimeToLose(slowing), kHeldCourseSeconds - 1.0, ());
 
-  // A real stop: the session ends moving (the arrow goes with it, GetPositionMark), and the course after the hold.
+  // A real stop: the session ends moving (the arrow keeps its last direction, PositionMarker), and the course after the
+  // hold.
   SessionWalk stop;
   for (int i = 0; i < 20; ++i)
     stop.Second(90, 1.4);

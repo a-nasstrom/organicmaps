@@ -354,18 +354,27 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
 
+    /** Which mark is at the position and its glide to the latest one (wearable::PositionMarker); never freed. */
+    @JvmStatic
+    external fun nativeMarkerCreate(): Long
+
+    /** The way's course and the compass's look negative when not known. */
+    @JvmStatic
+    external fun nativeMarkerAim(marker: Long, isOuting: Boolean, wayCourse: Double, look: Double)
+
+    /** One step of the glide; infinite seconds: at once. */
+    @JvmStatic
+    external fun nativeMarkerStep(marker: Long, seconds: Double)
+
+    @JvmStatic
+    external fun nativeMarkerIsSettled(marker: Long): Boolean
+
     /**
-     * The mark at the position (wearable::GetPositionMark): its kind's number and its angle from the north, negative
-     * for the dot alone. The course and the compass's heading negative when not known.
+     * What to draw, in dp: the dot's radius, the arrow's size, its offset, its angle from the north, the edge of both,
+     * 1 for the circle of the accuracy.
      */
     @JvmStatic
-    external fun nativePositionMark(
-        view: Int,
-        isMoving: Boolean,
-        isNavigating: Boolean,
-        wayCourse: Double,
-        heading: Double,
-    ): DoubleArray
+    external fun nativeMarkerGet(marker: Long, view: Int): DoubleArray
 
     /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
     @JvmStatic

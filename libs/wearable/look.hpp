@@ -29,8 +29,7 @@ MapStyle GetMapStyle(View view, bool outdoors);
 // The view of a map drawn in this style.
 View GetView(MapStyle style);
 
-// The neon views carry almost nothing on the map: a plain arrow at the position, the route's points as small marks in
-// its colors and not as pictures.
+// The neon views carry almost nothing on the map: the route's points are small marks in its colors and not pictures.
 bool HasPlainMarks(View view);
 // Roadster's places are dots with a pale center, without a symbol.
 bool HasDotBadges(View view);
@@ -86,6 +85,7 @@ struct Look
   Color m_approach;
   // The arrows inside the route's line.
   Color m_chevron;
+  // The dot and the arrow of the position, and their edge.
   Color m_position;
   Color m_positionRim;
   // The way done along the route, over m_panelEdge: brighter, to be seen on a line this thin.

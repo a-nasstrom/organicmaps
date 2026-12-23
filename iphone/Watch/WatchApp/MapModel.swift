@@ -60,13 +60,15 @@ final class MapLayer: ObservableObject {
   /// The user's position over the map, in points of the screen.
   struct Position: Equatable {
     var point: CGPoint
-    /// Navigating while moving: the arrow where the user goes in place of the dot (libs/wearable/position_mark.hpp).
-    var isWayArrow = false
-    /// That arrow alone, without the accuracy, in the neon views.
-    var isPlain = false
-    /// The arrow's way, or where the triangle at the dot's rim points by the compass, degrees clockwise from the
-    /// screen's up; nil for the dot alone.
-    var angle: Double?
+    /// The dot, then the arrow over it (libs/wearable/position_mark.hpp); 0 for neither.
+    var dotRadius: CGFloat
+    var arrowSize: CGFloat
+    /// From the point to the arrow's middle, along its angle.
+    var arrowOffset: CGFloat
+    /// Of both, outside the fill.
+    var edge: CGFloat
+    /// Where the arrow points, degrees clockwise from the screen's up.
+    var angle: Double
     var accuracyRadius: CGFloat
     /// The position lost: the mark dimmed, as the last one known.
     var isDimmed = false
@@ -159,8 +161,8 @@ final class MapModel: NSObject, ObservableObject {
   /// the navigation turns it by itself. Moving the map ends it.
   @Published private(set) var isHeadingUp = false
 
-  /// The compass turns the triangle at the position and, when asked, the map. Off, no triangle: the compass and the
-  /// frames of the wrist's turns are spared.
+  /// The compass turns the mark at the position and, when asked, the map. Off, the compass and the frames of the
+  /// wrist's turns are spared.
   @Published var usesCompass: Bool {
     didSet {
       UserDefaults.standard.set(usesCompass, forKey: Constants.compassKey)
@@ -1340,15 +1342,13 @@ final class MapModel: NSObject, ObservableObject {
 
   // MARK: Smooth movement
 
-  /// What is drawn: the position, the map's heading, the arrow's bearing and the triangle's direction on their way to
-  /// the latest ones.
+  /// What is drawn: the position, the map's heading and the position's mark on their way to the latest ones.
   private var shownPosition: CLLocationCoordinate2D?
   private var shownMapHeading = 0.0
   /// The degrees the map is leaned back by, on their way to the core's.
   private var shownTilt = 0.0
-  private var shownBearing = -1.0
-  /// Where the triangle at the dot points, by the compass; nil without it.
-  private var shownLook: CLLocationDirection?
+  /// The dot or the arrow and where it points, by the core as on Wear OS.
+  private let positionMarker = WatchPositionMarker()
   /// The glides and the return to the position, at the screen's rate while any goes on.
   private var animation: Task<Void, Never>?
 
@@ -1382,7 +1382,7 @@ final class MapModel: NSObject, ObservableObject {
     powerState.isVisible && !powerState.isAlwaysOn
   }
 
-  /// The drawn position, heading, arrow and triangle go to the latest ones: at once, or gliding on a bright screen.
+  /// The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
   private func moveShown() {
     updateOuting()
     let target = shownCoordinate
@@ -1398,8 +1398,6 @@ final class MapModel: NSObject, ObservableObject {
       shownPosition = target
       shownMapHeading = mapHeading
       shownTilt = tilt
-      shownBearing = bearing
-      shownLook = heading
       if isFollowing, let target {
         center = target
       }
@@ -1456,23 +1454,31 @@ final class MapModel: NSObject, ObservableObject {
       shownPosition = shownCoordinate
     }
     // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
-    // them by its steps of 5°, the triangle as they are.
+    // them by its steps of 5°.
     updateMapHeading()
     let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
     shownMapHeading = heading
     let tilt = tilt
     shownTilt = MWMWatchMap.stepTilt(from: shownTilt, to: tilt, seconds: seconds)
     done = done && shownTilt == tilt
-    let bearing = bearing
-    if bearing < 0 || shownBearing < 0 {
-      shownBearing = bearing
+    aimMark()
+    positionMarker.step(seconds: seconds)
+    return done && headingDone && positionMarker.isSettled && positionHeading.isSettled
+  }
+
+  private func aimMark() {
+    positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1)
+  }
+
+  /// The mark glides to the latest one, or is it at once.
+  private func updateMark() {
+    aimMark()
+    guard !positionMarker.isSettled else { return }
+    if smoothsMovement {
+      startAnimating()
     } else {
-      let (arrow, arrowDone) = Self.turn(shownBearing, toward: bearing, share: turn)
-      shownBearing = arrow
-      done = done && arrowDone
+      positionMarker.step(seconds: .infinity)
     }
-    shownLook = self.heading
-    return done && headingDone && positionHeading.isSettled
   }
 
   /// An angle turned by a share of the shortest way toward another; whether it is there.
@@ -1500,6 +1506,16 @@ final class MapModel: NSObject, ObservableObject {
       }
       isMapTurned = isTurned
     }
+  }
+
+  /// The position's mark at the point of the screen, in pixels, on the map turned by the camera.
+  private func markPosition(at point: CGPoint, map camera: MapCamera, scale: CGFloat, accuracyRadius: CGFloat,
+                            isDimmed: Bool) -> MapLayer.Position {
+    let mark = positionMarker.mark(in: view)
+    return MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), dotRadius: mark.dotRadius,
+                             arrowSize: mark.arrowSize, arrowOffset: mark.arrowOffset, edge: mark.edge,
+                             angle: mark.angle - camera.heading, accuracyRadius: mark.hasAccuracy ? accuracyRadius : 0,
+                             isDimmed: isDimmed)
   }
 
   /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
@@ -1557,13 +1573,6 @@ final class MapModel: NSObject, ObservableObject {
       updateTracker()
       moveShown()
     }
-  }
-
-  /// The course while moving, smoothed by the core; none while standing.
-  private var movingCourse: Double? {
-    guard isMoving else { return nil }
-    let course = positionHeading.course
-    return course >= 0 ? course : nil
   }
 
   /// The speed for the auto zoom: the watch's, or from the last positions when it gives none.
@@ -1696,6 +1705,7 @@ final class MapModel: NSObject, ObservableObject {
   private func updateLayer() {
     guard let map, sizePx.width > 0 else { return }
     updateTilt()
+    updateMark()
     let camera = camera
     guard !waitsForFrame(camera, map: map) else { return }
     if let frame = layer.frame {
@@ -1736,22 +1746,12 @@ final class MapModel: NSObject, ObservableObject {
       flat.tilt = 0
       let edge = screenPointPx(of: east, map: map, camera: flat)
       let middle = screenPointPx(of: shown, map: map, camera: flat)
-      // Off navigation, a route only planned, navigating and stopped: the dot and the triangle at its rim where the
-      // watch looks by the compass; navigating while moving the arrow where the user goes, in place of the dot,
-      // without the compass too (plan step 19).
-      let mark = WatchPosition.mark(view: view, isMoving: movingCourse != nil, isNavigating: isNavigating,
-                                    wayCourse: shownBearing, heading: shownLook ?? -1)
-      position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
-                                   isWayArrow: mark.isWayArrow,
-                                   isPlain: mark.isPlain,
-                                   angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
-                                   accuracyRadius: mark.isPlain ? 0 : hypot(edge.x - middle.x, edge.y - middle.y) / scale,
-                                   isDimmed: isPositionLost)
+      let radius = hypot(edge.x - middle.x, edge.y - middle.y) / scale
+      position = markPosition(at: point, map: camera, scale: scale, accuracyRadius: radius, isDimmed: isPositionLost)
     } else if myLocation == nil, let resumedAt {
       // Before the first fix of a recovered workout, its last journaled position, dimmed, as on Wear OS (S11).
-      let point = screenPointPx(of: resumedAt, map: map, camera: camera)
-      position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), accuracyRadius: 0,
-                                   isDimmed: true)
+      position = markPosition(at: screenPointPx(of: resumedAt, map: map, camera: camera), map: camera, scale: scale,
+                              accuracyRadius: 0, isDimmed: true)
     }
     if position != layer.position {
       layer.position = position
@@ -1986,9 +1986,9 @@ extension MapModel {
     } else if isHeadingRunning {
       locationManager.stopUpdatingHeading()
       isHeadingRunning = false
-      // An old direction would point wrong: the triangle goes, the dot stays.
+      // An old look would point wrong.
       positionHeading.stopCompass()
-      shownLook = nil
+      moveShown()
     }
 
     if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {

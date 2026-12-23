@@ -549,15 +549,40 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-// The mark at the position: its kind's number and its angle from the north, negative for none.
-JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePositionMark(
-    JNIEnv * env, jclass, jint view, jboolean isMoving, jboolean isNavigating, jdouble wayCourse, jdouble heading)
+// Which mark is at the position (wearable::PositionMarker); never freed.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerCreate(JNIEnv *, jclass)
 {
-  auto const mark =
-      wearable::GetPositionMark(static_cast<wearable::View>(view), isMoving, isNavigating, wayCourse, heading);
-  double const values[] = {static_cast<double>(mark.m_kind), mark.m_angle};
-  jdoubleArray array = env->NewDoubleArray(2);
-  env->SetDoubleArrayRegion(array, 0, 2, values);
+  return reinterpret_cast<jlong>(new wearable::PositionMarker());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerAim(JNIEnv *, jclass, jlong marker,
+                                                                                    jboolean isOuting,
+                                                                                    jdouble wayCourse, jdouble look)
+{
+  reinterpret_cast<wearable::PositionMarker *>(marker)->Aim(isOuting, wayCourse, look);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerStep(JNIEnv *, jclass, jlong marker,
+                                                                                     jdouble seconds)
+{
+  reinterpret_cast<wearable::PositionMarker *>(marker)->Step(seconds);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerIsSettled(JNIEnv *, jclass,
+                                                                                              jlong marker)
+{
+  return reinterpret_cast<wearable::PositionMarker *>(marker)->IsSettled();
+}
+
+// The fields of wearable::PositionMark in their order, 1 for the circle of the accuracy.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerGet(JNIEnv * env, jclass,
+                                                                                            jlong marker, jint view)
+{
+  auto const mark = reinterpret_cast<wearable::PositionMarker *>(marker)->Get(static_cast<wearable::View>(view));
+  double const values[] = {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset,
+                           mark.m_angle,     mark.m_edge,      mark.m_hasAccuracy ? 1.0 : 0.0};
+  jdoubleArray array = env->NewDoubleArray(std::size(values));
+  env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;
 }
 

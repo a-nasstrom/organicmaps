@@ -95,7 +95,20 @@ UNIT_TEST(Look_ColorsInTheOrderOfTheFields)
   TEST_EQUAL(colors.back(), look.m_progressDone, ());
 }
 
-// The colors both apps had as constants before the looks: nothing changes on the screen.
+// The route's blue in white on the light map, white in a dark edge on the dark ones.
+UNIT_TEST(Look_Position)
+{
+  auto const & light = GetLook(View::Light);
+  TEST_EQUAL(light.m_position, light.m_route, ());
+  TEST_EQUAL(light.m_positionRim, 0xFFFFFFFF, ());
+  for (auto const view : {View::Dark, View::NeonBlue, View::Roadster})
+  {
+    TEST_EQUAL(GetLook(view).m_position, 0xFFFFFFFF, (view));
+    TEST(GetLook(view).m_positionRim != 0xFFFFFFFF, (view));
+  }
+}
+
+// The colors both apps had as constants before the looks: nothing changes on the screen but the position.
 UNIT_TEST(Look_LightAndDarkAsBefore)
 {
   for (auto const view : {View::Light, View::Dark})
@@ -106,9 +119,6 @@ UNIT_TEST(Look_LightAndDarkAsBefore)
     TEST_EQUAL(look.m_routeOutline, 0xFFFFFFFF, ());
     TEST_EQUAL(look.m_approach, 0xFF34C759, ());
     TEST_EQUAL(look.m_chevron, 0xE6FFFFFF, ());
-    // PositionPainter.kt, MapScreen.swift.
-    TEST_EQUAL(look.m_position, 0xFF1E96F0, ());
-    TEST_EQUAL(look.m_positionRim, 0xFFFFFFFF, ());
     // Wear OS's screens.
     TEST_EQUAL(look.m_panel, 0xFF000000, ());
     TEST_EQUAL(look.m_cardSurface, 0x1FFFFFFF, ());
