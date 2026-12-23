@@ -481,7 +481,8 @@ Rules: the core's, one for both watches.
 - On the approach to a route's start, where nothing is counted yet, only Stop works. The Action button saves the place alone there.
 - Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it (`UserLayer`).
 - The notice waits after a lap's, before what is told in passing. It is never lost: near a turn, or while something more
-  important is told, it waits, and has its 4 s in a row once there is room; of two marks the last one is told.
+  important is told, it waits, and has its 4 s in a row once there is room, with the wrist up and no other screen over
+  it; of two marks the last one is told.
 - Dropped while the position is lost a mark waits for the next one: the lost position's notice says so instead of its own
   words, "Mark 3 waits for GPS", as long as it waits.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its

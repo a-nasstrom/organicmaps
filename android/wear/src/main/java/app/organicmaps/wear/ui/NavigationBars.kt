@@ -31,6 +31,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
@@ -43,7 +44,6 @@ import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
-import app.organicmaps.wear.route.WorkoutEvents
 
 /** Above the cards, which a notice must leave their room: in one line. */
 internal val LocalNoticeOneLine = staticCompositionLocalOf { false }
@@ -64,7 +64,7 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
     val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })
     val events = navigator.workout.events
-    TellTheCore(told, events)
+    TellTheCore(told, state)
     when (told) {
         PanelNotice.NONE -> Unit
 
@@ -89,10 +89,17 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     }
 }
 
-// The core counts by it how long a mark was told.
+// The core counts by it how long a mark was told: only while it is seen.
 @Composable
-private fun TellTheCore(told: PanelNotice, events: WorkoutEvents) {
-    if (LocalNoticeSeen.current) LaunchedEffect(told, events.markNotice) { events.onNotice(told.ordinal) }
+private fun TellTheCore(told: PanelNotice, state: AppState) {
+    val events = state.navigator.workout.events
+    val teller = remember { Any() }
+    // With the wrist down the cards stay composed under the always-on screen.
+    if (!LocalNoticeSeen.current || state.ambient != null) return
+    LifecycleStartEffect(told, events.markNotice) {
+        events.onNotice(teller, told.ordinal)
+        onStopOrDispose { events.onNoticeUnseen(teller) }
+    }
 }
 
 // All there is to tell; which of it is shown is the core's choice.

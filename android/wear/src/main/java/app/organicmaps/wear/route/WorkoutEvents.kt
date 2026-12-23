@@ -28,15 +28,16 @@ internal class WorkoutEvents(private val session: () -> Long, private val onTold
     var waitingMark by mutableStateOf<Int?>(null)
         private set
 
-    // What the screen tells, a PanelNotice.
-    private var shownNotice = 0
+    // What the screen tells, a PanelNotice, and who draws it there.
+    private var shownNotice = NO_NOTICE
+    private var teller: Any? = null
 
     var countsLaps by mutableStateOf(false)
         private set
 
     private val main = Handler(Looper.getMainLooper())
     private val endLap = Runnable { lapNotice = null }
-    private val endMark = Runnable { onNotice(shownNotice) }
+    private val endMark = Runnable { onNotice() }
 
     fun begin(countsLaps: Boolean) {
         end()
@@ -75,19 +76,30 @@ internal class WorkoutEvents(private val session: () -> Long, private val onTold
         waitingMark = waiting.takeIf { it > 0 }
     }
 
-    /** What the screen tells now, a PanelNotice's ordinal: the core counts the mark's time by it. */
-    fun onNotice(notice: Int) {
+    /** What [teller] tells on the screen now, a PanelNotice's ordinal: the core counts the mark's time by it. */
+    fun onNotice(teller: Any, notice: Int) {
+        this.teller = teller
         shownNotice = notice
+        onNotice()
+    }
+
+    /** [teller] is not seen any more. The screen that took its place may have told already. */
+    fun onNoticeUnseen(teller: Any) {
+        if (this.teller === teller) onNotice(teller, NO_NOTICE)
+    }
+
+    private fun onNotice() {
         main.removeCallbacks(endMark)
         val handle = session()
         if (handle == 0L) return
-        val seconds = SessionNative.nativeOnNotice(handle, Workout.now(), notice)
+        val seconds = SessionNative.nativeOnNotice(handle, Workout.now(), shownNotice)
         readMarks()
         if (!seconds.isNaN()) main.postDelayed(endMark, ceil(seconds * MS_PER_S).toLong())
     }
 
     private companion object {
         const val LAP_NOTICE_MS = 6000L
+        const val NO_NOTICE = 0
         const val MS_PER_S = 1000.0
     }
 }
