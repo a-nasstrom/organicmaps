@@ -1,0 +1,181 @@
+@import("../dark/colors.mapcss");
+
+/* Neon Blue, a style of the watches: a dark blue ground, bright blue ways, the rest dim. Its interface, route and
+   position are View::NeonBlue in libs/wearable/look.cpp. Only colors may differ from ../dark. */
+
+/* BASEMAP */
+
+@background: #061026;
+
+/* BOUNDARY */
+
+@border_country: #4A6AA8;
+@border_region: #3A5488;
+@indigenous_lands: #3A4A80;
+
+/* NATURAL */
+
+@glacier: #1E3560;
+@water: #0B2D63;
+@water_bad: #0A2A48;
+@water_intermittent: #0A2248;
+@river: #1A448E;
+@wetland: #1C4A5C;
+@beach: #1C2848;
+@barerock: #1A2444;
+@scree: #141D3A;
+@desert: #161C34;
+
+/* VEGETATION */
+
+@forest: #0B3034;
+@green0: #07191F;
+@green1: #081D22;
+@green1b: #092025;
+@green2: #0A2328;
+@green3: #0B272C;
+@green4: #0B2B30;
+@green5: #0C2E33;
+@green6: #104046;
+@flowers: #0E3338;
+
+/* LANDUSE */
+
+@pedestrian_area: #0D1A38;
+@pedestrian_area_light: #0D1A38;
+@platform: #0D1A38;
+@leisure: #0D1A38;
+@university: #131A40;
+@hospital: #1E1640;
+@industrial: #0C1530;
+@sport0: #0A2436;
+@sport1: #0B283A;
+@sport2: #0C2C3E;
+@parking: #0D1C3E;
+@military: #8A2A5A;
+@prison: #5A6A90;
+@farmland: #0A1A2A;
+@farmyard: #0C1C2E;
+
+/* AERODROME */
+
+@aerodrome0: #182656;
+@aerodrome1: #172452;
+@aerodrome2: #15224E;
+@aerodrome3: #15224E;
+@aerodrome4: #131F48;
+@aerodrome5: #121D44;
+
+/* BARRIERS */
+
+@fence: #35487C;
+@hedge: #14524A;
+@cliff: #6C80C0;
+
+/* BUILDINGS */
+
+@building0: #0F2249;
+@building1: #12284F;
+@building_border0: #1E3D78;
+@building_border1: #244688;
+
+/* ROADS, from major to minor */
+
+@trunk0: #62C2FF;
+@trunk1: #62C2FF;
+@primary0: #4CB0FF;
+@primary1: #4CB0FF;
+@primary2: #4CB0FF;
+@secondary0: #3896F0;
+@secondary1: #3896F0;
+@tertiary: #2B74C4;
+@residential: #2563A8;
+@pedestrian: #2563A8;
+@construction: #34507E;
+
+/* TRAILS: the streets of a hiker, no dimmer than the primary roads */
+
+@path: #7CD2FF;
+@path_expert: #A8C4FF;
+@track: #58B8FF;
+@footway: #58B8FF;
+@cycleway: #8C9CFF;
+@bridleway: #7CD2FF;
+
+/* BRIDGES AND TUNNELS */
+
+@bridge_background: #0A1838;
+@bridge_casing: #2B5A9C;
+@trunk_tunnel: #2F6A98;
+@trunk_tunnel_casing: #01040C;
+@primary_tunnel: #2A6494;
+@primary_tunnel_casing: #01040C;
+@secondary_tunnel: #23588C;
+@secondary_tunnel_casing: #01040C;
+@tertiary_tunnel: #1E4878;
+@tertiary_tunnel_casing: #01040C;
+@residential_tunnel: #1A3E68;
+@residential_tunnel_casing: #01040C;
+
+/* PISTES: the difficulties keep their meaning, the black ones are lighter than the ground */
+
+@piste: #6A62C8;
+@piste_novice: #5FEB2E;
+@piste_easy: #4C68FF;
+@piste_intermediate: #FF4A5A;
+@piste_advanced: #8290B4;
+@piste_expert: #A2AECC;
+@piste_freeride: #FFB020;
+
+/* TRANSPORT */
+
+@railway_light: #35426E;
+@railway: #465688;
+@railway_dark: #465688;
+@railway_tourism: #5A5684;
+@railway_tunnel: #1A2444;
+@railway_dash: #061026;
+@aerialway: #5A6CA0;
+@powerline: #3C4C7C;
+@tram: #5670A8;
+@ferry: #2C5EA4;
+
+/* LABELS */
+
+@label_dark: #EAF6FF;
+@label_medium: #B4D4F6;
+@label_light: #8FB4E0;
+@label_halo_medium: #01040C;
+@label_halo_light: #01040C;
+@water_label: #4C9CE8;
+@water_label_halo: #01040C;
+@park_label: #4FA89A;
+@halo_park_label: #01040C;
+@city_label: #EAF6FF;
+@country_label: #9CBCE6;
+@state_label: #9CBCE6;
+@district_label: #A6C6EE;
+@housenumber: #7FA6D6;
+@building_label: #8AAEDC;
+@poi_label: #B4D4F6;
+@subway_label: #EAF6FF;
+@indigenous_label: #8C94D0;
+@shield_text: #EAF6FF;
+@shield_text_halo: #01040C;
+@shield: #01040C;
+@shield_outline: #4CB0FF;
+
+/* CONTOUR LINES */
+
+@isoline1000: #3C5890;
+@isoline500: #3C5890;
+@isoline100: #34507E;
+@isoline50: #34507E;
+@isoline10: #2C4670;
+@label_isoline1000: #8CA8D4;
+@label_isoline500: #8CA8D4;
+@label_isoline100: #8CA8D4;
+@label_isoline50: #8CA8D4;
+@label_isoline10: #8CA8D4;
+@isoline_depth: #2F6BA8;
+@label_isoline_depth: #4F86BD;

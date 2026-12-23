@@ -1,0 +1,182 @@
+@import("../dark/colors.mapcss");
+
+/* Roadster, a style of the watches: a ground near to black, red ways, the rest dim. Water keeps a cold color to be told
+   from the forest. Its interface, route and position are View::Roadster in libs/wearable/look.cpp. Only colors may
+   differ from ../dark. */
+
+/* BASEMAP */
+
+@background: #110303;
+
+/* BOUNDARY */
+
+@border_country: #8A3A34;
+@border_region: #6E2C28;
+@indigenous_lands: #5A2A1C;
+
+/* NATURAL */
+
+@glacier: #3A2A2E;
+@water: #1C2338;
+@water_bad: #1E2428;
+@water_intermittent: #161B2A;
+@river: #3A4C74;
+@wetland: #2E2A30;
+@beach: #2C160E;
+@barerock: #2A1412;
+@scree: #220F0D;
+@desert: #241008;
+
+/* VEGETATION */
+
+@forest: #33210A;
+@green0: #180A04;
+@green1: #1B0C04;
+@green1b: #1D0E05;
+@green2: #1F1005;
+@green3: #221205;
+@green4: #251506;
+@green5: #2F1D08;
+@green6: #40290C;
+@flowers: #2C1A08;
+
+/* LANDUSE */
+
+@pedestrian_area: #240A08;
+@pedestrian_area_light: #240A08;
+@platform: #240A08;
+@leisure: #240A08;
+@university: #2A1008;
+@hospital: #300A10;
+@industrial: #1E0808;
+@sport0: #24100A;
+@sport1: #28130B;
+@sport2: #2C160C;
+@parking: #260C08;
+@military: #8A1A1A;
+@prison: #6A4A46;
+@farmland: #1E0E06;
+@farmyard: #221006;
+
+/* AERODROME */
+
+@aerodrome0: #300C12;
+@aerodrome1: #2E0B11;
+@aerodrome2: #2C0B10;
+@aerodrome3: #2C0B10;
+@aerodrome4: #280A0E;
+@aerodrome5: #26090D;
+
+/* BARRIERS */
+
+@fence: #5C2A24;
+@hedge: #3A3010;
+@cliff: #B0644C;
+
+/* BUILDINGS */
+
+@building0: #340807;
+@building1: #3E0B09;
+@building_border0: #5A1510;
+@building_border1: #681A14;
+
+/* ROADS, from major to minor */
+
+@trunk0: #D62A20;
+@trunk1: #D62A20;
+@primary0: #D62A20;
+@primary1: #D62A20;
+@primary2: #D62A20;
+@secondary0: #C0241B;
+@secondary1: #C0241B;
+@tertiary: #A01C15;
+@residential: #8C1812;
+@pedestrian: #8C1812;
+@construction: #5C2A20;
+
+/* TRAILS: the streets of a hiker, no dimmer than the primary roads */
+
+@path: #FF7050;
+@path_expert: #FFA070;
+@track: #E85840;
+@footway: #E85840;
+@cycleway: #E0607A;
+@bridleway: #FF7050;
+
+/* BRIDGES AND TUNNELS */
+
+@bridge_background: #2A0705;
+@bridge_casing: #8A2A20;
+@trunk_tunnel: #8A1C16;
+@trunk_tunnel_casing: #040000;
+@primary_tunnel: #8A1C16;
+@primary_tunnel_casing: #040000;
+@secondary_tunnel: #7C1812;
+@secondary_tunnel_casing: #040000;
+@tertiary_tunnel: #6A140F;
+@tertiary_tunnel_casing: #040000;
+@residential_tunnel: #5A110D;
+@residential_tunnel_casing: #040000;
+
+/* PISTES: the difficulties keep their meaning, the black ones are lighter than the ground */
+
+@piste: #A04A78;
+@piste_novice: #5FEB2E;
+@piste_easy: #5A78FF;
+@piste_intermediate: #FF3A4A;
+@piste_advanced: #A08480;
+@piste_expert: #BCA4A0;
+@piste_freeride: #FFB020;
+
+/* TRANSPORT */
+
+@railway_light: #4A2A2C;
+@railway: #5E3838;
+@railway_dark: #5E3838;
+@railway_tourism: #6A4030;
+@railway_tunnel: #2A1412;
+@railway_dash: #110303;
+@aerialway: #7A5048;
+@powerline: #5A3430;
+@tram: #74483E;
+@ferry: #46588A;
+
+/* LABELS */
+
+@label_dark: #FFE2DA;
+@label_medium: #F0BCAE;
+@label_light: #E0907F;
+@label_halo_medium: #040000;
+@label_halo_light: #040000;
+@water_label: #7C98D0;
+@water_label_halo: #040000;
+@park_label: #A88848;
+@halo_park_label: #040000;
+@city_label: #FFE2DA;
+@country_label: #D8988A;
+@state_label: #D8988A;
+@district_label: #E0A898;
+@housenumber: #C88070;
+@building_label: #D08C7C;
+@poi_label: #F0BCAE;
+@subway_label: #FFE2DA;
+@indigenous_label: #B07C60;
+@shield_text: #FFE2DA;
+@shield_text_halo: #040000;
+@shield: #040000;
+@shield_outline: #D62A20;
+
+/* CONTOUR LINES */
+
+@isoline1000: #6A4030;
+@isoline500: #6A4030;
+@isoline100: #5C3628;
+@isoline50: #5C3628;
+@isoline10: #4E2E22;
+@label_isoline1000: #C89080;
+@label_isoline500: #C89080;
+@label_isoline100: #C89080;
+@label_isoline50: #C89080;
+@label_isoline10: #C89080;
+@isoline_depth: #3A5C94;
+@label_isoline_depth: #6A8CC4;
