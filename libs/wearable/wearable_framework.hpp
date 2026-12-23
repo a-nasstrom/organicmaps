@@ -5,6 +5,7 @@
 #include "cpu_render/tile_renderer.hpp"
 
 #include "wearable/map_labels.hpp"
+#include "wearable/tilt.hpp"
 #include "wearable/user_layer.hpp"
 
 #include "indexer/map_style.hpp"
@@ -44,6 +45,29 @@ struct Viewport
   // Pixels right of and below the middle of the screen where the center is drawn: beside a panel, and low to show more
   // of the way ahead (wearable::screen::GetFollowedAnchor).
   m2::PointF m_centerOffsetPx{0, 0};
+  // Around the center's place.
+  Tilt m_tilt;
+};
+
+// What is composed for a screen: a flat picture of the ground, bigger than the screen, which the watches then move,
+// turn and tilt to the camera at the screen's rate. Its labels are placed as the screen shows them, upright and clear
+// of each other, and kept by their points on the ground: the same transform takes them to the screen.
+struct Frame
+{
+  // Of the picture, never tilted; the center is not in its middle.
+  Viewport m_ground;
+  Tilt m_tilt;
+  // The screen around the center's place, in the picture's pixels as tilted.
+  m2::RectF m_screen;
+  float m_marginPx = 0;
+  // Tilted, the ground the screen sees with the margin, in the picture's pixels; it widens ahead. Empty when flat: the
+  // whole picture is seen.
+  std::vector<m2::PointF> m_seen;
+
+  // The picture's pixels as tilted.
+  Viewport GetTilted() const;
+  // The same but for the center: what was placed for one is moved to the other.
+  bool IsMoved(Frame const & other) const;
 };
 
 // Where tiles are drawn: a north-up square around the center that covers the screen at any heading,
@@ -110,19 +134,42 @@ public:
   float GetSymbolScale() const;
 
   static double ClampZoom(double zoom);
+  // The frame for the screen, this much bigger on each side.
+  static Frame GetFrame(Viewport const & screen, uint32_t marginPx);
   static TileSpace GetTileSpace(Viewport const & viewport);
   m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
-  // Tiles of the tile space of the viewport.
-  std::vector<VisibleTile> GetVisibleTiles(Viewport const & viewport) const;
+  // Tiles of the tile space of the frame's ground: all of it, at any heading; tilted, only what the screen sees at this
+  // one, as the square for any would take twice as many.
+  std::vector<VisibleTile> GetVisibleTiles(Frame const & frame) const;
+  std::vector<VisibleTile> GetVisibleTiles(Viewport const & viewport) const
+  {
+    return GetVisibleTiles(GetFrame(viewport, 0));
+  }
 
   // Renders a tile and keeps its overlays for PlaceOverlays.
   cpu_render::DisplayList RenderTile(cpu_render::TileKey const & key);
   // Labels and icons of the visible tiles that were rendered, placed for this frame after `userLabels`
-  // (screen pixels). Visible tiles become the most recently used in the overlay cache.
-  cpu_render::PlacedOverlays PlaceOverlays(Viewport const & viewport, std::vector<VisibleTile> const & tiles,
+  // (its pixels). Visible tiles become the most recently used in the overlay cache.
+  cpu_render::PlacedOverlays PlaceOverlays(Frame const & frame, std::vector<VisibleTile> const & tiles,
                                            cpu_render::TextMeasurer const & measurer,
                                            std::vector<cpu_render::Overlay> const & userLabels = {});
+  cpu_render::PlacedOverlays PlaceOverlays(Viewport const & viewport, std::vector<VisibleTile> const & tiles,
+                                           cpu_render::TextMeasurer const & measurer,
+                                           std::vector<cpu_render::Overlay> const & userLabels = {})
+  {
+    return PlaceOverlays(GetFrame(viewport, 0), tiles, measurer, userLabels);
+  }
+
+  struct Tapped
+  {
+    cpu_render::PlacedTarget const * m_target = nullptr;
+    float m_distancePx = 0;
+  };
+  // The placed label or icon under a point of the frame's picture, as the screen shows them: within the radius of what
+  // is drawn, the nearest by its object's point, which an icon covers this far around.
+  static Tapped GetTapped(Frame const & frame, cpu_render::PlacedOverlays const & placed, m2::PointF const & point,
+                          float radiusPx, float iconRadiusPx);
 
   // Hiking and cycling routes of the map data drawn over their roads. Tiles must be rendered again.
   void SetTrailsVisible(bool hiking, bool cycling);
@@ -157,7 +204,9 @@ public:
   bool SetOuting(Outing const & outing);
 
   UserLayer & GetUserLayer() { return m_userLayer; }
-  UserFrame GetUserFrame(Viewport const & viewport) const;
+  // In the pixels of the frame's picture; the marks and the labels stand upright over it.
+  UserFrame GetUserFrame(Frame const & frame) const;
+  UserFrame GetUserFrame(Viewport const & viewport) const { return GetUserFrame(GetFrame(viewport, 0)); }
 
 private:
   void LoadSymbols();

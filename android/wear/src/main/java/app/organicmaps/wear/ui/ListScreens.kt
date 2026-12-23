@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -10,6 +11,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +37,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.GpsMode
+import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
 
@@ -150,9 +153,11 @@ internal class SettingsLinks(private val open: (SettingChoice) -> Unit) {
 @Composable
 internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
     val texts = SettingsTexts.of(state)
+    val isDebug = LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     ListScreen(stringResource(R.string.settings)) {
         // The same rows in the same order as on watchOS (wearable::screen::GetSettings).
         ScreenLists.settings().forEach { settingsRow(it, state, links, texts) }
+        if (isDebug) tiltRow(state)
     }
 }
 
@@ -271,6 +276,24 @@ private fun ListRows.healthConnectRow(state: AppState) {
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(HEALTH_CONNECT) },
+        )
+    }
+}
+
+// For trials of the tilted map: each tap goes to the next angle. Not for the users, so not translated.
+private fun ListRows.tiltRow(state: AppState) {
+    val settings = state.settings
+    val degrees = settings.tiltDegrees
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = {
+                val choices = MapSettings.TILT_CHOICES
+                state.change(settings.copy(tiltDegrees = choices[(choices.indexOf(degrees) + 1) % choices.size]))
+            },
+            modifier = modifier,
+            transformation = transformation,
+            label = { Marquee("Tilt (debug)") },
+            secondaryLabel = { Marquee(if (degrees == MapSettings.TILT_AUTO) "Auto" else "$degrees°") },
         )
     }
 }

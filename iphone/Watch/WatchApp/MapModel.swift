@@ -2,6 +2,7 @@ import Combine
 import CoreLocation
 import CoreMotion
 import os
+import simd
 import SwiftUI
 import WatchKit
 
@@ -15,13 +16,14 @@ struct WatchMapCore {
   let brokenIds: Set<String>
 }
 
-/// How the map is shown: the center, the zoom, the direction at the top in degrees clockwise from the north and the
-/// pixels right of and below the middle where the center is.
+/// How the map is shown: the center, the zoom, the direction at the top in degrees clockwise from the north, the
+/// pixels right of and below the middle where the center is and the degrees the map is leaned back by there.
 struct MapCamera {
   var center: CLLocationCoordinate2D
   var zoom: Double
   var heading: Double
   var centerOffsetPx: CGPoint
+  var tilt = 0.0
 }
 
 /// The last frame of the map and what moves over it at the screen's rate. The frame is composed on the CPU, now
@@ -33,9 +35,12 @@ final class MapLayer: ObservableObject {
     let image: CGImage
     /// Drawn over the image, each at its place there (MapLabelsView).
     let labels: WatchMapLabels
-    /// How the frame shows the map.
+    /// How the frame shows the map: flat, its center where the tilt asks.
     let camera: MapCamera
     let sizePx: CGSize
+    /// What it was composed for.
+    let screenPx: CGSize
+    let tilt: Double
   }
 
   /// How the frame, centered on the screen, is drawn now: scaled and turned around its center's point, then
@@ -45,6 +50,8 @@ final class MapLayer: ObservableObject {
     var rotation = 0.0
     var scale = 1.0
     var anchor = UnitPoint.center
+    /// All of that and the tilt instead, for columns of the frame's pixels to the screen's; nil on the flat map.
+    var projection: simd_double3x3?
   }
 
   /// The user's position over the map, in points of the screen.
@@ -105,6 +112,7 @@ final class MapModel: NSObject, ObservableObject {
     static let returnMinSeconds = 0.35
     static let returnMaxSeconds = 1.5
     static let appearanceKey = "WatchMapAppearance"
+    static let tiltKey = "WatchMapTilt"
     /// How often the automatic appearance checks the sun.
     static let appearanceCheckInterval: TimeInterval = 60
     /// Frames composed while dragging, as the shifted last frame follows the finger in between.
@@ -558,9 +566,7 @@ final class MapModel: NSObject, ObservableObject {
       fitted = nil
       if let map, sizePx.width > 0 {
         let camera = camera
-        let coordinate = map.coordinate(atPoint: CGPoint(x: point.x * scale, y: point.y * scale),
-                                        center: camera.center, zoom: camera.zoom, heading: camera.heading,
-                                        centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
+        let coordinate = coordinate(atPointPx: CGPoint(x: point.x * scale, y: point.y * scale), map: map, camera: camera)
         animateZoom(to: target, center: coordinate)
         returnToPositionLater()
         return
@@ -632,8 +638,7 @@ final class MapModel: NSObject, ObservableObject {
       animateZoom(to: minZoom)
     }
     if smoothsMovement, let map, sizePx.width > 0 {
-      let point = map.point(at: target, center: from.center, zoom: from.zoom, heading: from.heading,
-                            centerOffsetPx: from.centerOffsetPx, sizePx: sizePx)
+      let point = screenPointPx(of: target, map: map, camera: from)
       let screens = hypot(point.x - sizePx.width / 2 - from.centerOffsetPx.x,
                           point.y - sizePx.height / 2 - from.centerOffsetPx.y) /
         min(sizePx.width, sizePx.height)
@@ -708,7 +713,19 @@ final class MapModel: NSObject, ObservableObject {
   private func screenPointPx(of coordinate: CLLocationCoordinate2D, map: MWMWatchMap,
                              camera: MapCamera) -> CGPoint {
     map.point(at: coordinate, center: camera.center, zoom: camera.zoom, heading: camera.heading,
-              centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
+              centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt, sizePx: sizePx)
+  }
+
+  private func framePointPx(of coordinate: CLLocationCoordinate2D, map: MWMWatchMap, frame: MapLayer.Frame) -> CGPoint {
+    let shown = frame.camera
+    return map.point(at: coordinate, center: shown.center, zoom: shown.zoom, heading: shown.heading,
+                     centerOffsetPx: shown.centerOffsetPx, tilt: 0, sizePx: frame.sizePx)
+  }
+
+  /// The point of the map under a point of the screen.
+  private func coordinate(atPointPx point: CGPoint, map: MWMWatchMap, camera: MapCamera) -> CLLocationCoordinate2D {
+    map.coordinate(atPoint: point, center: camera.center, zoom: camera.zoom, heading: camera.heading,
+                   centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt, sizePx: sizePx)
   }
 
   /// Brings the point to the screen's middle smoothly, as a drag would.
@@ -991,21 +1008,16 @@ final class MapModel: NSObject, ObservableObject {
     // A fingertip around the point: lines are thin on a watch.
     let radiusPx = 22 * scale
     let pointPx = CGPoint(x: point.x * scale, y: point.y * scale)
-    let coordinate = map.coordinate(atPoint: pointPx, center: camera.center, zoom: camera.zoom,
-                                    heading: camera.heading, centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
-    let edge = map.coordinate(atPoint: CGPoint(x: pointPx.x + radiusPx, y: pointPx.y), center: camera.center,
-                              zoom: camera.zoom, heading: camera.heading, centerOffsetPx: camera.centerOffsetPx,
-                              sizePx: sizePx)
+    let coordinate = coordinate(atPointPx: pointPx, map: map, camera: camera)
+    let edge = self.coordinate(atPointPx: CGPoint(x: pointPx.x + radiusPx, y: pointPx.y), map: map, camera: camera)
     let radius = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
       .distance(from: CLLocation(latitude: edge.latitude, longitude: edge.longitude))
     guard let frame = layer.frame else {
       return Tap(coordinate: coordinate, radiusMeters: radius, place: nil)
     }
     // The labels are those of the last frame, in its pixels.
-    let shown = frame.camera
-    let framePointPx = map.point(at: coordinate, center: shown.center, zoom: shown.zoom, heading: shown.heading,
-                                 centerOffsetPx: shown.centerOffsetPx, sizePx: frame.sizePx)
-    let frameRadiusPx = radiusPx * pow(2, shown.zoom - camera.zoom)
+    let framePointPx = framePointPx(of: coordinate, map: map, frame: frame)
+    let frameRadiusPx = radiusPx * pow(2, frame.camera.zoom - camera.zoom)
     let place = await withCheckedContinuation { continuation in
       queue.async { continuation.resume(returning: core.map?.place(atPoint: framePointPx, radiusPx: frameRadiusPx)) }
     }
@@ -1259,6 +1271,8 @@ final class MapModel: NSObject, ObservableObject {
   /// the latest ones.
   private var shownPosition: CLLocationCoordinate2D?
   private var shownMapHeading = 0.0
+  /// The degrees the map is leaned back by, on their way to the core's.
+  private var shownTilt = 0.0
   private var shownBearing = -1.0
   /// Where the triangle at the dot points, by the compass; nil without it.
   private var shownLook: CLLocationDirection?
@@ -1310,6 +1324,7 @@ final class MapModel: NSObject, ObservableObject {
       returning = nil
       shownPosition = target
       shownMapHeading = mapHeading
+      shownTilt = tilt
       shownBearing = bearing
       shownLook = heading
       if isFollowing, let target {
@@ -1346,7 +1361,7 @@ final class MapModel: NSObject, ObservableObject {
       guard let self, !Task.isCancelled else { return }
       animation = nil
       // At rest the frame is composed for the camera: turned or scaled it is blurred, and its labels tilt.
-      if layer.placement.rotation != 0 || layer.placement.scale != 1 {
+      if layer.placement.rotation != 0 || layer.placement.scale != 1 || layer.frame?.tilt != shownTilt {
         requestRender()
       }
     }
@@ -1372,6 +1387,9 @@ final class MapModel: NSObject, ObservableObject {
     updateMapHeading()
     let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
     shownMapHeading = heading
+    let tilt = tilt
+    shownTilt = MWMWatchMap.stepTilt(from: shownTilt, to: tilt, seconds: seconds)
+    done = done && shownTilt == tilt
     let bearing = bearing
     if bearing < 0 || shownBearing < 0 {
       shownBearing = bearing
@@ -1481,13 +1499,33 @@ final class MapModel: NSObject, ObservableObject {
   /// How the map is shown now.
   private var camera: MapCamera {
     let view = navigationView
-    return MapCamera(center: center, zoom: zoom, heading: view.heading, centerOffsetPx: view.centerOffsetPx)
+    return MapCamera(center: center, zoom: zoom, heading: view.heading, centerOffsetPx: view.centerOffsetPx,
+                     tilt: shownTilt)
   }
 
-  /// The pixels of the frames: the screen and the margin around it.
-  private var frameSizePx: CGSize {
-    let margin = 2 * Constants.frameMarginPoints * scale
-    return CGSize(width: sizePx.width + margin, height: sizePx.height + margin)
+  /// The angle the map goes to: on an outing while it follows the position (wearable::GetTiltDegrees).
+  private var tilt: Double {
+    let zoom = zoomAnimation == nil ? zoom : zoomTarget
+    return MWMWatchMap.tilt(isOuting: isOuting, isFollowing: isFollowing, isBicycle: zoomsAsBicycle, zoom: zoom,
+                            setting: tiltSetting)
+  }
+
+  /// For trials, in debug builds only: the tilt's degrees, 0 for none, negative for the core's own.
+  @Published var tiltSetting = UserDefaults.standard.object(forKey: Constants.tiltKey) as? Double ?? -1 {
+    didSet {
+      UserDefaults.standard.set(tiltSetting, forKey: Constants.tiltKey)
+      updateTilt()
+    }
+  }
+
+  /// Something the tilt depends on changed: it goes there, or is there at once off a bright screen.
+  private func updateTilt() {
+    guard shownTilt != tilt else { return }
+    if smoothsMovement {
+      startAnimating()
+    } else {
+      shownTilt = tilt
+    }
   }
 
   /// The camera moved: the last frame follows it, a new one is composed when it no longer fills the screen.
@@ -1500,25 +1538,41 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The last frame, moved to the camera now, still fills the screen with half of its margin to spare.
   private var frameCoversScreen: Bool {
-    guard let map, let frame = layer.frame, frame.sizePx == frameSizePx else { return false }
-    let camera = camera, shown = frame.camera
+    guard let map, let frame = layer.frame, frame.screenPx == sizePx else { return false }
+    let camera = camera
     // Zooming composes new frames, as when dragging: the scaled frame loses its sharpness.
-    guard camera.zoom == shown.zoom else { return false }
+    guard camera.zoom == frame.camera.zoom else { return false }
     let spare = Constants.frameMarginPoints * scale / 2
     let bounds = CGRect(origin: .zero, size: frame.sizePx).insetBy(dx: spare, dy: spare)
     let corners = [CGPoint.zero, CGPoint(x: sizePx.width, y: 0), CGPoint(x: 0, y: sizePx.height),
                    CGPoint(x: sizePx.width, y: sizePx.height)]
     return corners.allSatisfy { corner in
-      let coordinate = map.coordinate(atPoint: corner, center: camera.center, zoom: camera.zoom,
-                                      heading: camera.heading, centerOffsetPx: camera.centerOffsetPx, sizePx: sizePx)
-      return bounds.contains(map.point(at: coordinate, center: shown.center, zoom: shown.zoom, heading: shown.heading,
-                                       centerOffsetPx: shown.centerOffsetPx, sizePx: frame.sizePx))
+      let coordinate = coordinate(atPointPx: corner, map: map, camera: camera)
+      return bounds.contains(framePointPx(of: coordinate, map: map, frame: frame))
     }
+  }
+
+  /// The frame's pixels to the screen's: moved, turned and scaled on the ground around the center's point, which the
+  /// tilt then leans back.
+  private func projection(of frame: MapLayer.Frame, map: MWMWatchMap, camera: MapCamera,
+                          rotation: Double) -> simd_double3x3 {
+    var flat = camera
+    flat.tilt = 0
+    let anchor = SIMD2(sizePx.width / 2 + camera.centerOffsetPx.x, sizePx.height / 2 + camera.centerOffsetPx.y)
+    let center = screenPointPx(of: frame.camera.center, map: map, camera: flat)
+    let offset = frame.camera.centerOffsetPx
+    let ground = CGAffineTransform(translationX: center.x - anchor.x, y: center.y - anchor.y)
+      .rotated(by: rotation * .pi / 180)
+      .scaledBy(x: pow(2, camera.zoom - frame.camera.zoom), y: pow(2, camera.zoom - frame.camera.zoom))
+      .translatedBy(x: -frame.sizePx.width / 2 - offset.x, y: -frame.sizePx.height / 2 - offset.y)
+    let tilt = MWMWatchMap.tiltMatrix(camera.tilt, screenHeightPx: sizePx.height)
+    return simd_double3x3(CGAffineTransform(translationX: anchor.x, y: anchor.y)) * tilt * simd_double3x3(ground)
   }
 
   /// The last frame placed for the camera now, the position over it and the needle's north.
   private func updateLayer() {
     guard let map, sizePx.width > 0 else { return }
+    updateTilt()
     let camera = camera
     if let frame = layer.frame {
       let shown = frame.camera
@@ -1536,6 +1590,9 @@ final class MapModel: NSObject, ObservableObject {
         // Moved by whole pixels the frame stays sharp.
         placement.offset = CGSize(width: (placement.offset.width * scale).rounded() / scale,
                                   height: (placement.offset.height * scale).rounded() / scale)
+      }
+      if camera.tilt > 0 {
+        placement.projection = projection(of: frame, map: map, camera: camera, rotation: placement.rotation)
       }
       if placement != layer.placement {
         layer.placement = placement
@@ -1604,12 +1661,15 @@ final class MapModel: NSObject, ObservableObject {
     }
     lastFrameTime = now
     isRendering = true
-    let camera = camera, frameSizePx = frameSizePx, core = core
+    let camera = camera, sizePx = sizePx, core = core
+    let marginPx = Constants.frameMarginPoints * scale
+    let shape = MWMWatchMap.frameShape(sizePx: sizePx, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt,
+                                       marginPx: marginPx)
     queue.async { [weak self] in
       guard let map = core.map else { return }
-      map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx)
+      map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt)
       var pendingTiles = 0
-      let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: frameSizePx,
+      let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: sizePx, marginPx: marginPx,
                                pendingTiles: &pendingTiles)
       let labels = map.labels
       let hasMovedLabels = map.hasMovedLabels
@@ -1617,7 +1677,11 @@ final class MapModel: NSObject, ObservableObject {
         guard let self else { return }
         if let frame, let labels {
           // Placed for the camera now: the map moved on while it was composed.
-          self.layer.frame = MapLayer.Frame(image: frame, labels: labels, camera: camera, sizePx: frameSizePx)
+          var ground = camera
+          ground.centerOffsetPx = shape.centerOffsetPx
+          ground.tilt = 0
+          self.layer.frame = MapLayer.Frame(image: frame, labels: labels, camera: ground, sizePx: shape.sizePx,
+                                            screenPx: sizePx, tilt: camera.tilt)
           self.updateLayer()
         }
         self.isRendering = false
@@ -1967,4 +2031,26 @@ struct WorkoutMark: Equatable {
   var isMoving: Bool
   var isLost: Bool
   var isBicycle: Bool
+}
+
+extension simd_double3x3 {
+  init(_ transform: CGAffineTransform) {
+    self.init(columns: (SIMD3(transform.a, transform.b, 0), SIMD3(transform.c, transform.d, 0),
+                        SIMD3(transform.tx, transform.ty, 1)))
+  }
+
+  func project(_ point: CGPoint) -> CGPoint {
+    let projected = self * SIMD3(point.x, point.y, 1)
+    return CGPoint(x: projected.x / projected.z, y: projected.y / projected.z)
+  }
+}
+
+extension ProjectionTransform {
+  /// SwiftUI's points are rows: its matrix is the transposed one.
+  init(_ matrix: simd_double3x3) {
+    self.init()
+    (m11, m12, m13) = (matrix[0][0], matrix[0][1], matrix[0][2])
+    (m21, m22, m23) = (matrix[1][0], matrix[1][1], matrix[1][2])
+    (m31, m32, m33) = (matrix[2][0], matrix[2][1], matrix[2][2])
+  }
 }

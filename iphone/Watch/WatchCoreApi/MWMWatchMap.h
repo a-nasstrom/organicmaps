@@ -1,12 +1,20 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
+#import <simd/simd.h>
 
 #import "MWMWatchMapLabels.h"
 #import "MWMWatchPlaceInfo.h"
 #import "MWMWatchPosition.h"
 
 NS_ASSUME_NONNULL_BEGIN
+
+/// A composed frame: its pixels, and the center's right of and below its middle.
+typedef struct
+{
+  CGSize sizePx;
+  CGPoint centerOffsetPx;
+} MWMWatchFrameShape NS_SWIFT_NAME(WatchFrameShape);
 
 /// Where the map looks and how near.
 typedef struct NS_SWIFT_NAME(WatchCamera)
@@ -202,6 +210,28 @@ NS_SWIFT_SENDABLE
                        panelWidth:(double)panelWidth
                            outing:(BOOL)isOuting NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isOuting:));
 
+/// The angle the map is leaned back to, degrees; `setting` is that of the trials, negative for the core's own
+/// (wearable::GetTiltDegrees).
++ (double)tiltForOuting:(BOOL)isOuting
+              following:(BOOL)isFollowing
+                bicycle:(BOOL)isBicycle
+                   zoom:(double)zoom
+                setting:(double)setting NS_SWIFT_NAME(tilt(isOuting:isFollowing:isBicycle:zoom:setting:));
+/// The angle shown after the seconds, on its way to the target (wearable::StepTilt).
++ (double)stepTiltFrom:(double)shown
+                    to:(double)target
+               seconds:(double)seconds NS_SWIFT_NAME(stepTilt(from:to:seconds:));
+/// The tilt for columns of pixels from the position's place on a screen of this height (wearable::Tilt).
++ (simd_double3x3)tiltMatrix:(double)degrees
+              screenHeightPx:(double)heightPx NS_SWIFT_NAME(tiltMatrix(_:screenHeightPx:));
+/// The frame composed for a screen shown so: bigger than it by the margin on each side, and tilted by what the screen
+/// sees ahead (wearable::Frame).
++ (MWMWatchFrameShape)frameShapeForSizePx:(CGSize)sizePx
+                           centerOffsetPx:(CGPoint)centerOffsetPx
+                                     tilt:(double)tiltDegrees
+                                 marginPx:(double)marginPx
+    NS_SWIFT_NAME(frameShape(sizePx:centerOffsetPx:tilt:marginPx:));
+
 /// The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom).
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps NS_SWIFT_NAME(guidedZoom(isBicycle:speed:));
 /// The zoom the auto zoom sets with a position; `zoom` itself for none (wearable::screen::GetAutoZoom).
@@ -219,26 +249,28 @@ NS_SWIFT_SENDABLE
             pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(move(of:controls:freeAreaPx:sizePx:pxPerPoint:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
-/// the north (0 is north up), and the pixels right of and below the middle of the screen where the center goes: beside
-/// a panel, and to show more of the way ahead while navigating.
-- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx;
+/// the north (0 is north up), the pixels right of and below the middle of the screen where the center goes: beside
+/// a panel, and to show more of the way ahead while navigating, and the angle the map is leaned back by there.
+- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx tilt:(double)tiltDegrees;
 
-/// The point of the map under a point of a frame of `sizePx` pixels showing the map as -setHeading: tells.
+/// The point of the map under a point of a screen of `sizePx` pixels showing the map as -setHeading: tells.
 /// Pure: may be called on any thread.
 - (CLLocationCoordinate2D)coordinateAtPoint:(CGPoint)pointPx
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                     heading:(double)heading
                              centerOffsetPx:(CGPoint)centerOffsetPx
+                                       tilt:(double)tiltDegrees
                                      sizePx:(CGSize)sizePx
-    NS_SWIFT_NAME(coordinate(atPoint:center:zoom:heading:centerOffsetPx:sizePx:));
-/// Where the point of the map is in such a frame: the inverse of coordinateAtPoint. Pure.
+    NS_SWIFT_NAME(coordinate(atPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+/// Where the point of the map is on such a screen: the inverse of coordinateAtPoint. Pure.
 - (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
                      heading:(double)heading
               centerOffsetPx:(CGPoint)centerOffsetPx
-                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:heading:centerOffsetPx:sizePx:));
+                        tilt:(double)tiltDegrees
+                      sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
 /// The named icon or label of the last frame under a point of it, within the radius in pixels, as a tap
 /// on the phone's map selects what is drawn.
 - (nullable MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx
@@ -250,12 +282,13 @@ NS_SWIFT_SENDABLE
                     zoom:(double)zoom
                     name:(NSString *)name NS_SWIFT_NAME(shareURL(at:zoom:name:));
 
-/// Draws a frame of `sizePx` pixels from cached tiles; NULL when it would be the last one again. Tiles that
-/// are not rendered yet are left empty and counted in `pendingTiles`; render them with
-/// -renderPendingTilesFor: and draw the frame again.
+/// Draws the frame for a screen of `sizePx` pixels (+frameShapeForSizePx:), flat, from cached tiles; NULL when it would
+/// be the last one again. Tiles that are not rendered yet are left empty and counted in `pendingTiles`; render them
+/// with -renderPendingTilesFor: and draw the frame again.
 - (nullable CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
                                      zoom:(double)zoom
                                    sizePx:(CGSize)sizePx
+                                 marginPx:(double)marginPx
                              pendingTiles:(NSInteger *)pendingTiles CF_RETURNS_RETAINED;
 /// The labels of the last frame, not in its image.
 @property(nonatomic, readonly, nullable) MWMWatchMapLabels * labels;

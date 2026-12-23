@@ -50,8 +50,8 @@ private:
   std::map<std::string, CGImageRef> m_images;
 };
 
-// The texts and the capsules, each drawn once upright into an image of its own: the labels of a frame are mostly those
-// of the last one. Used from the render queue only.
+// The texts, the capsules and the user's marks, each drawn once upright into an image of its own: the labels of a frame
+// are mostly those of the last one. Used from the render queue only.
 class LabelImages
 {
 public:
@@ -62,10 +62,12 @@ public:
 
   CGImageRef GetText(cpu_render::PlacedText const & text);
   CGImageRef GetCapsule(cpu_render::PlacedCapsule const & capsule);
+  // Its center is the image's.
+  CGImageRef GetMark(wearable::UserFrame::Mark const & mark);
   void Clear();
 
 private:
-  // The text, its size, color and halo; the fill of a capsule, 0 for a text alone.
+  // The text, its size, color and halo; the fill of a capsule, 0 for a text alone. A mark's shape, radius and colors.
   using Key = std::tuple<std::string, float, cpu_render::ColorArgb, cpu_render::ColorArgb, cpu_render::ColorArgb>;
 
   CGImageRef Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize, cpu_render::ColorArgb fill);
@@ -73,6 +75,6 @@ private:
   std::map<Key, CGImageRef> m_images;
 };
 
-// Tracks, the route and the marks; their labels are drawn with the overlays.
+// Tracks and the route, which lie on the map; the marks and the labels stand over it.
 void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame);
 }  // namespace watch

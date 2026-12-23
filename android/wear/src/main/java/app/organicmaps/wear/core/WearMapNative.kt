@@ -37,7 +37,22 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeSymbolsPng(map: Long): ByteArray
 
-    // Plain values rather than an object: nothing to unpack on the native side of the call.
+    /**
+     * The frame composed for a screen, bigger than it by the margin on each side, and tilted by what the screen sees
+     * ahead: its width, its height, and the center's place right of and below its middle (WearMap::GetFrame).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFrame(
+        widthPx: Int,
+        heightPx: Int,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
+    ): FloatArray
+
+    // Of the frame for the screen. Plain values rather than an object: nothing to unpack on the native side.
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeVisibleTiles(
@@ -50,6 +65,8 @@ internal object WearMapNative {
         headingDegrees: Double,
         centerOffsetXPx: Float,
         centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
     ): FloatArray
 
     /** True when the style changed: its symbols then differ too. */
@@ -112,6 +129,8 @@ internal object WearMapNative {
         headingDegrees: Double,
         centerOffsetXPx: Float,
         centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
         measurer: TextMeasurer,
     ): ByteArray
 
@@ -144,6 +163,8 @@ internal object WearMapNative {
         headingDegrees: Double,
         centerOffsetXPx: Float,
         centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
     ): ByteArray
 
     /** The named icon or label of the last frame nearest to its point, see WearMap::PlaceAt. */
@@ -491,6 +512,24 @@ internal object WearMapNative {
         panelWidth: Double,
         isOuting: Boolean,
     ): DoubleArray
+
+    /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */
+    @JvmStatic
+    external fun nativeTiltDegrees(
+        isOuting: Boolean,
+        isFollowing: Boolean,
+        isBicycle: Boolean,
+        zoom: Double,
+        setting: Double,
+    ): Double
+
+    /** The angle shown after the seconds on its way to the target (wearable::StepTilt). */
+    @JvmStatic
+    external fun nativeStepTilt(shownDegrees: Double, targetDegrees: Double, seconds: Double): Double
+
+    /** The 3 x 3 matrix of the tilt and its inverse, row by row (wearable::Tilt). */
+    @JvmStatic
+    external fun nativeTiltMatrices(degrees: Double, screenHeightPx: Int): DoubleArray
 
     /** The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom). */
     @JvmStatic

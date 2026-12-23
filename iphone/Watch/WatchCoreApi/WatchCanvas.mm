@@ -333,6 +333,56 @@ void AddHeart(CGContextRef context, m2::PointF const & c, CGFloat r)
   CGContextClosePath(context);
 }
 
+CGImageRef LabelImages::GetMark(wearable::UserFrame::Mark const & mark)
+{
+  Key key{std::to_string(static_cast<int>(mark.m_shape)), mark.m_radius, mark.m_color, mark.m_outlineColor, 0};
+  if (auto const it = m_images.find(key); it != m_images.end())
+    return it->second;
+
+  // The rim, its shadow and a pixel for smooth edges.
+  bool const isHalo = mark.m_shape == wearable::MarkShape::Halo;
+  CGFloat const r = mark.m_radius, outline = mark.m_outlineWidth;
+  auto const half = static_cast<size_t>(std::ceil(r + (isHalo ? 0 : 4 * outline) + 1));
+  CGContextRef const context = CreateFlippedContext(2 * half, 2 * half, false /* isOpaque */);
+  CGFloat const c = half;
+  auto const circle = [c](CGFloat radius) { return CGRectMake(c - radius, c - radius, 2 * radius, 2 * radius); };
+  if (isHalo)
+  {
+    SetFillColor(context, mark.m_color);
+    CGContextFillEllipseInRect(context, circle(r));
+    SetStrokeColor(context, mark.m_outlineColor);
+    CGContextSetLineWidth(context, outline);
+    CGContextStrokeEllipseInRect(context, circle(r - outline / 2));
+  }
+  else
+  {
+    // As Google's places: a disc in the color with a white rim over a soft shadow, a white sign inside.
+    CGContextSaveGState(context);
+    CGColorRef const shadow = CGColorCreateSRGB(0, 0, 0, 0.45);
+    CGContextSetShadowWithColor(context, CGSizeMake(0, -0.8 * outline), 2 * outline, shadow);
+    CGColorRelease(shadow);
+    SetFillColor(context, mark.m_outlineColor);
+    CGContextFillEllipseInRect(context, circle(r + outline));
+    CGContextRestoreGState(context);
+    SetFillColor(context, mark.m_color);
+    CGContextFillEllipseInRect(context, circle(r));
+    SetFillColor(context, mark.m_outlineColor);
+    if (mark.m_shape == wearable::MarkShape::Heart)
+    {
+      AddHeart(context, m2::PointF(c, c - 0.03 * r), 0.56 * r);
+      CGContextFillPath(context);
+    }
+    else
+    {
+      CGContextFillEllipseInRect(context, circle(0.32 * r));
+    }
+  }
+  CGImageRef const image = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  m_images.emplace(std::move(key), image);
+  return image;
+}
+
 void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
 {
   for (auto const & area : frame.m_areas)
@@ -363,44 +413,5 @@ void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame)
   }
   for (auto const & line : frame.m_lines)
     DrawPolyline(context, line.m_points, line.m_style);
-  for (auto const & mark : frame.m_marks)
-  {
-    auto const circle = [&](CGFloat r) { return CGRectMake(mark.m_center.x - r, mark.m_center.y - r, 2 * r, 2 * r); };
-    switch (mark.m_shape)
-    {
-    case wearable::MarkShape::Dot:
-    case wearable::MarkShape::Heart:
-    {
-      // As Google's places: a disc in the color with a white rim over a soft shadow, a white sign inside.
-      CGContextSaveGState(context);
-      CGColorRef const shadow = CGColorCreateSRGB(0, 0, 0, 0.45);
-      CGContextSetShadowWithColor(context, CGSizeMake(0, -0.8 * mark.m_outlineWidth), 2 * mark.m_outlineWidth, shadow);
-      CGColorRelease(shadow);
-      SetFillColor(context, mark.m_outlineColor);
-      CGContextFillEllipseInRect(context, circle(mark.m_radius + mark.m_outlineWidth));
-      CGContextRestoreGState(context);
-      SetFillColor(context, mark.m_color);
-      CGContextFillEllipseInRect(context, circle(mark.m_radius));
-      SetFillColor(context, mark.m_outlineColor);
-      if (mark.m_shape == wearable::MarkShape::Heart)
-      {
-        AddHeart(context, m2::PointF(mark.m_center.x, mark.m_center.y - 0.03f * mark.m_radius), 0.56f * mark.m_radius);
-        CGContextFillPath(context);
-      }
-      else
-      {
-        CGContextFillEllipseInRect(context, circle(0.32f * mark.m_radius));
-      }
-      break;
-    }
-    case wearable::MarkShape::Halo:
-      SetFillColor(context, mark.m_color);
-      CGContextFillEllipseInRect(context, circle(mark.m_radius));
-      SetStrokeColor(context, mark.m_outlineColor);
-      CGContextSetLineWidth(context, mark.m_outlineWidth);
-      CGContextStrokeEllipseInRect(context, circle(mark.m_radius - mark.m_outlineWidth / 2));
-      break;
-    }
-  }
 }
 }  // namespace watch

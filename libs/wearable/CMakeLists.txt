@@ -53,6 +53,8 @@ set(SRC
   route_follower.hpp
   route_generator.cpp
   route_generator.hpp
+  tilt.cpp
+  tilt.hpp
   user_layer.cpp
   user_layer.hpp
   voice_notices.cpp

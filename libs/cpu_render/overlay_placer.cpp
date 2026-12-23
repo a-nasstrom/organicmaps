@@ -130,21 +130,31 @@ std::string DebugPrint(OverlayForm form)
 
 void PlacedOverlays::Shift(m2::PointF const & d)
 {
+  Move([&d](m2::PointF const & p) { return p + d; });
+}
+
+void PlacedOverlays::Move(std::function<m2::PointF(m2::PointF const &)> const & toPlace)
+{
+  auto const moveRect = [&toPlace](m2::RectF & rect)
+  {
+    m2::PointF const center = rect.Center();
+    rect.Offset(toPlace(center) - center);
+  };
   for (auto & symbol : m_symbols)
-    symbol.m_rect.Offset(d);
+    moveRect(symbol.m_rect);
   for (auto & text : m_texts)
-    text.m_center += d;
+    text.m_center = toPlace(text.m_center);
   for (auto & capsule : m_capsules)
   {
-    capsule.m_text.m_center += d;
-    capsule.m_rect.Offset(d);
+    capsule.m_text.m_center = toPlace(capsule.m_text.m_center);
+    moveRect(capsule.m_rect);
   }
   for (auto & badge : m_badges)
-    badge.m_center += d;
+    badge.m_center = toPlace(badge.m_center);
   for (auto & target : m_targets)
   {
-    target.m_rect.Offset(d);
-    target.m_anchor += d;
+    moveRect(target.m_rect);
+    target.m_anchor = toPlace(target.m_anchor);
   }
 }
 

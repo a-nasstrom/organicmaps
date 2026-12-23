@@ -36,6 +36,7 @@ set(SRC
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
+  tilt_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp
   voice_notices_tests.cpp

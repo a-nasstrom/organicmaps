@@ -11,7 +11,6 @@ import android.graphics.drawable.Drawable
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.AheadKind
 import java.nio.ByteBuffer
-import kotlin.math.atan2
 
 /**
  * The layer of labels over the map's frame, as the core placed them for it (PlaceOverlays in WearMap.cpp). The frame is
@@ -61,7 +60,6 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     private val dst = RectF()
     private val metrics = Paint.FontMetrics()
     private val point = FloatArray(2)
-    private val direction = FloatArray(2)
 
     val measurer =
         WearMapNative.TextMeasurer { label, fontSize ->
@@ -81,17 +79,14 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
         wayName = if (buffer.get().toInt() != 0) readCapsule(buffer) else null
     }
 
-    fun draw(canvas: Canvas, frameToScreen: Matrix, symbols: Bitmap?) {
+    /** `turn` is how the frame is turned on the screen, degrees clockwise. */
+    fun draw(canvas: Canvas, frameToScreen: Matrix, turn: Float, symbols: Bitmap?) {
         for (item in icons) {
             if (symbols == null || item.src.isEmpty) continue
             place(frameToScreen, item.center)
             setCentered(point[0], point[1], item.width, item.height)
             canvas.drawBitmap(symbols, item.src, dst, icon)
         }
-        direction[0] = 1f
-        direction[1] = 0f
-        frameToScreen.mapVectors(direction)
-        val turn = Math.toDegrees(atan2(direction[1], direction[0]).toDouble()).toFloat()
         for (item in texts) {
             place(frameToScreen, item.center)
             // Only a text along a line lies on the map; the others stand.

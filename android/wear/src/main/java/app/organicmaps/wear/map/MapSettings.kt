@@ -51,6 +51,8 @@ internal data class MapSettings(
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
     val namePlacement: NamePlacement = NamePlacement.BOTTOM,
+    /** For trials, in debug builds only: the map's tilt on an outing, by the core (kTiltAuto), or 0 for none. */
+    val tiltDegrees: Int = TILT_AUTO,
 ) {
     /** A kilometer or a mile, as the splits of a workout. */
     val splitMeters: Double get() = if (imperialUnits) METERS_PER_MILE else METERS_PER_KM
@@ -58,6 +60,10 @@ internal data class MapSettings(
 
     companion object {
         private const val PREFS = "map"
+        const val TILT_AUTO = -1
+
+        /** What the trial's row goes through. */
+        val TILT_CHOICES = listOf(TILT_AUTO, 0, 20, 25, 30, 35)
 
         fun load(context: Context): MapSettings {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -89,6 +95,7 @@ internal data class MapSettings(
                 namePlacement =
                     NamePlacement.entries.firstOrNull { it.name == prefs.getString(KEY_NAME_PLACEMENT, null) }
                         ?: defaults.namePlacement,
+                tiltDegrees = prefs.getInt(KEY_TILT, defaults.tiltDegrees),
             )
         }
 
@@ -116,6 +123,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_LAPS, settings.laps)
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
+                .putInt(KEY_TILT, settings.tiltDegrees)
                 .apply()
         }
 
@@ -143,6 +151,7 @@ internal data class MapSettings(
         private const val KEY_LAPS = "laps"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val KEY_NAME_PLACEMENT = "namePlacement"
+        private const val KEY_TILT = "tiltDegrees"
         private const val METERS_PER_KM = 1000.0
         private const val METERS_PER_MILE = 1609.344
     }

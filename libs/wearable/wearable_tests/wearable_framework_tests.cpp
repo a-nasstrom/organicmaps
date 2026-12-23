@@ -558,20 +558,19 @@ UNIT_TEST(WearableFramework_Outing)
       TEST(!rect.IsIntersect(target.m_rect), (target.m_name));
   }
 
-  // On a round screen inside a bigger frame the name keeps to the screen's rim, not to the frame's.
-  viewport.m_heading = 0;
-  viewport.m_centerOffsetPx = {50, 40};
-  for (auto const & tile : framework.GetVisibleTiles(viewport))
-    framework.RenderTile(tile.m_key);
-  framework.SetOuting({true, position, 200, true, {200, 200}});
-  auto const inFrame = place();
-  TEST(inFrame.m_wayName, ());
-  m2::RectF rect = inFrame.m_wayName->m_rect;
-  rect.Offset(framework.ToScreen(viewport, position) - m2::PointF(208, 248));
-  for (auto const & corner : {rect.LeftTop(), rect.RightTop(), rect.LeftBottom(), rect.RightBottom()})
-    TEST_LESS(corner.Length(), 100, (rect));
-  viewport.m_centerOffsetPx = {0, 0};
-  framework.SetOuting({true, position, 416, false, {416, 496}});
+  // On a round screen the rim is that of the screen, not of the bigger frame composed for it.
+  Viewport round = viewport;
+  round.m_heightPx = round.m_widthPx;
+  round.m_centerOffsetPx = {0, round.m_heightPx / 4.0f};
+  framework.SetOuting({true, position, 416, true /* isRoundScreen */, {416, 416}});
+  auto const placeWith = [&](uint32_t marginPx)
+  {
+    Frame const frame = WearableFramework::GetFrame(round, marginPx);
+    return framework.PlaceOverlays(frame, framework.GetVisibleTiles(frame), measurer).m_wayName;
+  };
+  auto const alone = placeWith(0), withMargin = placeWith(96);
+  TEST(alone && withMargin, ());
+  TEST(alone->m_rect == withMargin->m_rect, (alone->m_rect, withMargin->m_rect));
 
   // Colors of the view.
   framework.SetStyle(MapStyleOutdoorsRoadster);

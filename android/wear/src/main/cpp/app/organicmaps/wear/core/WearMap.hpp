@@ -27,6 +27,10 @@ struct View
   double m_headingDegrees = 0;
   // Pixels right of and below the middle of the screen where the center is drawn, as while navigating.
   m2::PointF m_centerOffsetPx{0, 0};
+  // The map leaned back (wearable::Tilt).
+  double m_tiltDegrees = 0;
+  // The frame composed for the screen is this much bigger on each side.
+  uint32_t m_marginPx = 0;
 };
 
 // The watch map of the Wear OS app over wearable::WearableFramework, as MWMWatchMap is on watchOS: the core
@@ -46,6 +50,8 @@ public:
   uint32_t GetTileSizePx() const { return m_framework.GetTileSizePx(); }
   std::string GetSymbolsPng() const;
 
+  // The frame for the screen: its width, height and the offset of the center from its middle.
+  static std::vector<float> GetFrame(View const & view);
   // The tile space and the tiles of a frame: anchor x, y, heading in radians, square width, height, then
   // x, y, zoom, minX, minY, maxX, maxY of every tile.
   std::vector<float> GetVisibleTiles(View const & view) const;
@@ -113,7 +119,7 @@ public:
 
 private:
   void UpdateUserLayer();
-  wearable::Viewport MakeViewport(View const & view) const;
+  static wearable::Frame MakeFrame(View const & view);
   // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
   void UpdateRegions();
 
@@ -121,7 +127,7 @@ private:
   std::map<std::pair<std::string, float>, m2::PointF> m_textSizes;
 
   cpu_render::PlacedOverlays m_placed;
-  wearable::Viewport m_placedViewport;
+  wearable::Frame m_placedFrame;
   double m_placedTime = 0;
   bool m_needsPlacement = true;
   std::vector<wearable::UserLine> m_highlight;
