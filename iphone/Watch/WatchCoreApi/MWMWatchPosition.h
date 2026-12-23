@@ -70,6 +70,15 @@ typedef NS_ENUM(NSInteger, MWMWatchCard) {
   MWMWatchCardLap,
 } NS_SWIFT_NAME(WatchCard);
 
+NS_SWIFT_NAME(WatchCardItem)
+@interface MWMWatchCardItem : NSObject
+- (instancetype)initWithCard:(MWMWatchCard)card enabled:(BOOL)isEnabled NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nonatomic, readonly) MWMWatchCard card;
+/// Shown pale and not pressed when not.
+@property(nonatomic, readonly) BOOL isEnabled;
+@end
+
 /// The pages behind the map while a workout runs (wearable::screen::Page).
 typedef NS_ENUM(NSInteger, MWMWatchPage) {
   MWMWatchPageFields,
@@ -95,9 +104,9 @@ NS_SWIFT_NAME(WatchLists)
                              canGoBackToStart:(BOOL)canGoBackToStart
     NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
 /// The meters from the start as the crow flies, nil before the first position.
-+ (NSArray<NSNumber *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
-                               metersFromStart:(nullable NSNumber *)metersFromStart
-                                    countsLaps:(BOOL)countsLaps
++ (NSArray<MWMWatchCardItem *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
+                                       metersFromStart:(nullable NSNumber *)metersFromStart
+                                            countsLaps:(BOOL)countsLaps
     NS_SWIFT_NAME(cards(isPausedByUser:metersFromStart:countsLaps:));
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields

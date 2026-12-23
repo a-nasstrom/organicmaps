@@ -60,6 +60,7 @@ class SidePanelParityTest {
                     isPositionLost = flag(9),
                     isPausedByUser = flag(10),
                     isAutoPaused = flag(11),
+                    isRecording = flag(22),
                     route = route.takeIf { flag(12) },
                 )
             assertArrayEquals(v, input.write(), 0.0)
@@ -74,14 +75,17 @@ class SidePanelParityTest {
         inputs.zip(panels).forEach { (input, panel) ->
             val isRide = input[0].toInt() == WorkoutKind.RIDE.code
             val hasRoute = input[12] != 0.0
+            val isRecording = input[22] != 0.0
             val main =
                 when {
-                    isRide -> Metric.CURRENT_SPEED
+                    isRide && isRecording -> Metric.CURRENT_SPEED
                     hasRoute -> Metric.REMAINING_DISTANCE
                     else -> Metric.DISTANCE
                 }
             assertEquals(main, panel.main.metric)
-            assertEquals(input[5].takeIf { !it.isNaN() }, panel.heartRate)
+            val isCurrent = panel.state == SidePanel.State.CURRENT
+            assertEquals(input[5].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
+            assertEquals(input[10] != 0.0 || input[11] != 0.0, panel.isMainDimmed)
             assertEquals(input[17] != 0.0 && hasRoute, panel.isToStart)
         }
         // The first line: a walk without a route on the Apple Watch of 40 mm, every value known.
@@ -91,6 +95,7 @@ class SidePanelParityTest {
                 heartRate = 131.0,
                 turn = null,
                 main = SidePanel.Field(Metric.DISTANCE, 4200.0),
+                isMainDimmed = false,
                 accent = SidePanel.Field(Metric.ASCENT, 310.0),
                 isToStart = false,
                 progress = null,

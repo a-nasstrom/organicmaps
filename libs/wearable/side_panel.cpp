@@ -51,7 +51,9 @@ SidePanel GetSidePanel(SidePanelInput const & input)
   bool const isRide = input.m_kind == WorkoutKind::Ride;
   SidePanel panel;
   panel.m_state = GetState(input);
-  panel.m_heartRate = input.m_heartRate;
+  if (panel.m_state == OutingState::Current)
+    panel.m_heartRate = input.m_heartRate;
+  panel.m_isMainDimmed = input.m_isPausedByUser || input.m_isAutoPaused;
   panel.m_share = GetPanelShare(input.m_screen.m_isRound);
 
   std::optional<SidePanel::Field> accent;
@@ -65,7 +67,11 @@ SidePanel GetSidePanel(SidePanelInput const & input)
       panel.m_progress = std::clamp(*route.m_completion, 0.0, 1.0);
 
     SidePanel::Field const left{Metric::RemainingDistance, route.m_metersLeft};
-    if (isRide)
+    if (isRide && !input.m_isRecording)
+    {
+      panel.m_main = left;
+    }
+    else if (isRide)
     {
       panel.m_main = {Metric::CurrentSpeed, input.m_speed};
       accent = FirstKnown({left});
