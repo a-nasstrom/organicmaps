@@ -298,6 +298,20 @@ UNIT_TEST(ActivityJournal_Terrain)
   std::filesystem::remove(path);
 }
 
+// A mark goes to the disk at once, as the user's other actions.
+UNIT_TEST(ActivityJournal_Mark)
+{
+  auto const path = TempPath("mark");
+  auto const written = WriteJournal(path, {{1000, Mark{46.6212345678, 14.3012345678, 3}}});
+  TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
+  TEST_EQUAL(written[0], (Record{1000, Mark{46.6212346, 14.3012346, 3}}), ());
+  TEST_EQUAL(Read(path)->m_records, written, ());
+  auto const writer = Writer::Create(path, MakeHeader());
+  TEST(writer->IsFlushDue(written[0]), ());
+  TEST(!writer->IsFlushDue({1000, HeartRate{100}}), ());
+  std::filesystem::remove(path);
+}
+
 UNIT_TEST(ActivityJournal_UnknownTypeSkipped)
 {
   auto const path = TempPath("unknown_type");

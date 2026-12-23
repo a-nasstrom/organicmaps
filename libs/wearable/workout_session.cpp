@@ -1,5 +1,6 @@
 #include "wearable/workout_session.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
@@ -271,6 +272,16 @@ workout_events::Lap WorkoutSession::MarkLap(double mono)
   return m_handLaps.back();
 }
 
+std::optional<WorkoutSession::Marked> WorkoutSession::DropMark(double mono, ms::LatLon const & position)
+{
+  if (m_state == State::Ended)
+    return {};
+  if (!m_marks.empty() && ms::DistanceOnEarth(m_marks.back().m_position, position) <= kSameMarkMeters)
+    return Marked{m_marks.back(), false /* m_isNew */};
+  Input(ToTimeMs(mono), activity_journal::Mark{position.m_lat, position.m_lon, static_cast<int>(m_marks.size()) + 1});
+  return Marked{m_marks.back(), true /* m_isNew */};
+}
+
 void WorkoutSession::End(double mono, int64_t wallNowMs)
 {
   if (m_state == State::Ended)
@@ -386,6 +397,10 @@ void WorkoutSession::Apply(Record const & record)
       {
         m_barometer.AddTerrain(seconds, data.m_meters, m_lastFixAccuracy);
       }
+    }
+    else if constexpr (std::is_same_v<T, activity_journal::Mark>)
+    {
+      m_marks.push_back({data.m_number, ms::LatLon(data.m_lat, data.m_lon), seconds});
     }
     else if constexpr (std::is_same_v<T, Shown>)
     {
@@ -1127,6 +1142,13 @@ std::string DebugPrint(WorkoutSession::Event const & event)
   if (event.m_settledSince)
     out << ", settled since " << *event.m_settledSince;
   out << ")";
+  return out.str();
+}
+
+std::string DebugPrint(WorkoutSession::Mark const & mark)
+{
+  std::ostringstream out;
+  out << "Mark(" << mark.m_number << ", " << DebugPrint(mark.m_position) << ", " << mark.m_seconds << " s)";
   return out.str();
 }
 
