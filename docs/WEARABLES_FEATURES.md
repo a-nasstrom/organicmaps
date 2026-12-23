@@ -134,13 +134,21 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
 
-watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
-finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
+watchOS: `SidePanel.swift` (`AppModel.sidePanel` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
+finish's flag, one stroke), `AppModel.notice` (`NavigationNotices.swift`), `MapModel.panelWidth`. The large number's size goes by its
 metric: two digits for the speed (smaller with a decimal), three for a distance. A tap on the panel, a swipe
 over it or Double Tap opens the [cards](#cards) and the metric pages after them (`MapScreen.openFromPanel`); the small
-chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. Under a place's card and the planning of a route
+chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. Under the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
+
+- During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
+  drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
+- Over the cards the same notice is told in one line above them, the cards stay in reach.
+- In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the
+  texts and the notices keep the language's direction.
+- Back's card has a neutral sign, only Stop has the color of danger; on the light fills (Go, Continue) the signs are
+  dark (`palette.fillText`).
 
 Wear OS: `SidePanelView.kt`. A tap on the panel, the main action or a swipe up from the bottom of the screen
 (`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the settings last; a small
@@ -151,7 +159,8 @@ Over the cards the same notices (`OutingNotice`) are told in one line in the tit
 Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `enums.expected`.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
-notice beside the panel); a tap on the panel, a swipe over it; a tap on the map with its card.
+notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap on the map (nothing) and a long
+press (the card beside the panel); the same with `-AppleLanguages "(ar)"`.
 
 History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
 
