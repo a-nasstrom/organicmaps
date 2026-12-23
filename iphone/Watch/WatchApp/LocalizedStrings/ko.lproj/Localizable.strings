@@ -659,9 +659,6 @@
 /* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
 "watch_health_allow" = "건강 접근 허용";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
-"watch_health_hint" = "심박수, 걸음 수, 에너지를 보려면: iPhone에서 건강 → 프로필 → 앱 → Organic Maps에서 모든 카테고리를 켜세요.";
-
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "건강 데이터";
 
@@ -761,14 +758,29 @@
 /* Apple Watch app: under the buttons that start a workout without a route. */
 "watch_start_workout_hint" = "이동 경로가 기록되며, 시계가 출발지로 다시 안내할 수 있습니다.";
 
-/* Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. */
-"watch_back_to_start" = "출발지로 돌아가기";
-
 /* Apple Watch app: go back to the start along the way recorded since the start. */
 "watch_back_same_way" = "왔던 길로";
 
 /* Apple Watch app: go back to the start by the shortest route on the roads and paths. */
 "watch_back_by_route" = "최단 경로";
+
+/* Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark. */
+"watch_mark" = "표시";
+
+/* Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. */
+"watch_back" = "돌아가기";
+
+/* Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. */
+"watch_back_to_mark" = "마지막 표시로";
+
+/* Watch apps: a row of the question where to go back to: the start of the outing. */
+"watch_back_to_the_start" = "출발지로";
+
+/* Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. */
+"watch_back_leads" = "돌아가는 길";
+
+/* Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. */
+"watch_back_ask" = "매번 묻기";
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "출발지";

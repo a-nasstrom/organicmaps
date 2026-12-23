@@ -659,9 +659,6 @@
 /* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
 "watch_health_allow" = "Permite accesul la Sănătate";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
-"watch_health_hint" = "Pentru puls, pași și energie: pe iPhone, Sănătate → profilul tău → Aplicații → Organic Maps, activează toate categoriile.";
-
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Date despre sănătate";
 
@@ -761,14 +758,29 @@
 /* Apple Watch app: under the buttons that start a workout without a route. */
 "watch_start_workout_hint" = "Drumul se înregistrează, iar ceasul te poate conduce înapoi la start.";
 
-/* Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. */
-"watch_back_to_start" = "Înapoi la start";
-
 /* Apple Watch app: go back to the start along the way recorded since the start. */
 "watch_back_same_way" = "Pe același drum";
 
 /* Apple Watch app: go back to the start by the shortest route on the roads and paths. */
 "watch_back_by_route" = "Cel mai scurt traseu";
+
+/* Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark. */
+"watch_mark" = "Marcaj";
+
+/* Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. */
+"watch_back" = "Înapoi";
+
+/* Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. */
+"watch_back_to_mark" = "La ultimul marcaj";
+
+/* Watch apps: a row of the question where to go back to: the start of the outing. */
+"watch_back_to_the_start" = "La start";
+
+/* Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. */
+"watch_back_leads" = "Înapoi duce";
+
+/* Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. */
+"watch_back_ask" = "Întreabă de fiecare dată";
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Start";

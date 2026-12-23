@@ -659,9 +659,6 @@
 /* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
 "watch_health_allow" = "Permitir l'accesu a Salú";
 
-/* Apple Watch app: under the navigation metrics when Health does not allow the workout to measure them and the system asks no more: where on the iPhone to allow it (the Health app, the profile, Apps). */
-"watch_health_hint" = "Pal pulsu, los pasos y la enerxía: nel iPhone, Salú → el to perfil → Aplicaciones → Organic Maps, activa toles categoríes.";
-
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Datos de salú";
 
@@ -761,14 +758,29 @@
 /* Apple Watch app: under the buttons that start a workout without a route. */
 "watch_start_workout_hint" = "El camín grábase y el reló pue llevate de vuelta al entamu.";
 
-/* Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. */
-"watch_back_to_start" = "Volver al entamu";
-
 /* Apple Watch app: go back to the start along the way recorded since the start. */
 "watch_back_same_way" = "Pel mesmu camín";
 
 /* Apple Watch app: go back to the start by the shortest route on the roads and paths. */
 "watch_back_by_route" = "Ruta más curtia";
+
+/* Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark. */
+"watch_mark" = "Marca";
+
+/* Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. */
+"watch_back" = "Volver";
+
+/* Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. */
+"watch_back_to_mark" = "A la última marca";
+
+/* Watch apps: a row of the question where to go back to: the start of the outing. */
+"watch_back_to_the_start" = "Al entamu";
+
+/* Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. */
+"watch_back_leads" = "Volver lleva";
+
+/* Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. */
+"watch_back_ask" = "Entrugar cada vegada";
 
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Entamu";

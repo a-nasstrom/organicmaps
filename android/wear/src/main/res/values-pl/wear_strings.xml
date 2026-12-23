@@ -513,12 +513,22 @@
     <string name="watch_maximum">Maks.</string>
     <!-- Apple Watch app: under the buttons that start a workout without a route. -->
     <string name="watch_start_workout_hint">Droga jest zapisywana, a zegarek może zaprowadzić Cię z powrotem do startu.</string>
-    <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
-    <string name="watch_back_to_start">Powrót do startu</string>
     <!-- Apple Watch app: go back to the start along the way recorded since the start. -->
     <string name="watch_back_same_way">Tą samą drogą</string>
     <!-- Apple Watch app: go back to the start by the shortest route on the roads and paths. -->
     <string name="watch_back_by_route">Najkrótsza trasa</string>
+    <!-- Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark. -->
+    <string name="watch_mark">Znacznik</string>
+    <!-- Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. -->
+    <string name="watch_back">Powrót</string>
+    <!-- Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. -->
+    <string name="watch_back_to_mark">Do ostatniego znacznika</string>
+    <!-- Watch apps: a row of the question where to go back to: the start of the outing. -->
+    <string name="watch_back_to_the_start">Do startu</string>
+    <!-- Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
+    <string name="watch_back_leads">Powrót prowadzi</string>
+    <!-- Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. -->
+    <string name="watch_back_ask">Pytaj za każdym razem</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">Start</string>
     <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
