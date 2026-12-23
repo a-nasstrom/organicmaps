@@ -76,6 +76,7 @@ struct TrailPreviewButtons: View {
         app.follow(trail, type: trail.kind.routeType)
       } label: {
         Image(systemName: trail.kind.routeType == .bicycle ? "bicycle" : "figure.walk")
+          .foregroundStyle(palette.fillText)
       }
       .tint(palette.good)
       .mainAction(app.path.isEmpty)
@@ -132,6 +133,7 @@ struct WayPreviewButtons: View {
     if let preview = app.wayPreview {
       Button(action: app.followShownWay) {
         Image(systemName: preview.followedType.systemImage)
+          .foregroundStyle(palette.fillText)
       }
       .tint(palette.good)
       .mainAction(app.path.isEmpty)
@@ -145,14 +147,11 @@ struct PhoneRouteButtons: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
-  /// The side panel tells the phone's navigation: the buttons are in the map's part.
+  /// The side panel tells the phone's navigation: the buttons are together in the map's part.
   let isBesidePanel: Bool
   @State private var isAskingStop = false
 
   var body: some View {
-    if isBesidePanel {
-      Spacer()
-    }
     Button(role: .cancel) {
       if canStopOnPhone {
         isAskingStop = true
@@ -178,6 +177,7 @@ struct PhoneRouteButtons: View {
     }
     Button(action: app.followPhoneRoute) {
       Image(systemName: phone.routeState.watchType.systemImage)
+        .foregroundStyle(palette.fillText)
     }
     .tint(palette.good)
     .accessibilityLabel(L("p2p_start"))

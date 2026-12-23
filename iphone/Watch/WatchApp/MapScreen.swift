@@ -171,11 +171,15 @@ struct MapScreen: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
+  /// This and the workout are read through the app: here for their changes.
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  /// The user's language's. The map and the panel are never mirrored: the core places the position beside a panel at
+  /// the left. What is told over the map keeps this direction.
+  @Environment(\.layoutDirection) private var layoutDirection
   @State private var lastDrag: CGSize = .zero
   /// The route of a recovered navigation could not be restored: told for a while.
   @State private var isTellingRouteNotRestored = false
@@ -191,10 +195,9 @@ struct MapScreen: View {
       || (app.missingMap != nil && app.selection == nil)
   }
 
-  /// The panel of the outing now, nil without one.
-  private var sidePanel: WatchSidePanel? {
-    WatchSidePanel.of(navigator: navigator, heartRate: workout.metrics.heartRate, phone: phone,
-                      details: navigationDetails, isPhone: showsPhoneRoute)
+  /// The system mirrors the bars, not the map under them: the menu, over the panel, stays at the left.
+  private var isRightToLeft: Bool {
+    layoutDirection == .rightToLeft
   }
 
   /// The panel's part of the screen, in points.
@@ -203,7 +206,7 @@ struct MapScreen: View {
   }
 
   var body: some View {
-    let panel = sidePanel
+    let panel = app.sidePanel
     let panelWidth = Self.width(of: panel)
     GeometryReader { geometry in
       ZStack {
@@ -315,7 +318,7 @@ struct MapScreen: View {
     }
     .overlay(alignment: .leading) {
       if let panel, !isLuminanceReduced {
-        SidePanel(panel: panel, details: navigationDetails, width: panelWidth, isLowerCovered: isPanelLowerCovered,
+        SidePanel(panel: panel, details: app.navigationDetails, width: panelWidth, isLowerCovered: isPanelLowerCovered,
                   hasCards: navigator.activity != nil, isMain: app.path.isEmpty && !isPanelLowerCovered,
                   onOpen: openFromPanel)
           .overMap()
@@ -328,14 +331,15 @@ struct MapScreen: View {
     }
     .overlay(alignment: .top) {
       Group {
-        let notice = WatchSidePanel.notice(waiting: waitingNotices.map { NSNumber(value: $0.rawValue) },
-                                           turn: panel?.turn)
+        let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
         if notice != .none {
           // One at a time, over the map's part.
-          noticePanel(notice)
+          NoticePanel(notice: notice)
+            .environment(\.layoutDirection, layoutDirection)
             .padding(.leading, panelWidth)
         } else if panel?.turn == nil {
           RoutePointHint()
+            .environment(\.layoutDirection, layoutDirection)
         }
       }
       .overMap()
@@ -344,6 +348,7 @@ struct MapScreen: View {
       .padding(.horizontal, 4)
       .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
+    .environment(\.layoutDirection, .leftToRight)
     .overlay {
       if navigator.phase == .building {
         PlanningPanel()
@@ -354,7 +359,8 @@ struct MapScreen: View {
     .overlay(alignment: .bottom) {
       Group {
         if app.selection != nil, navigator.phase != .building {
-          PlaceCard()
+          PlaceCard(isBesidePanel: isPlaceBesidePanel)
+            .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
         } else if app.trailPreview != nil, navigator.phase == .idle {
           TrailPreviewCard()
         } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
@@ -374,7 +380,7 @@ struct MapScreen: View {
     }
     .overlay {
       if isLuminanceReduced {
-        AlwaysOnScreen(details: navigationDetails)
+        AlwaysOnScreen(details: app.navigationDetails)
           .ignoresSafeArea()
       }
     }
@@ -395,7 +401,7 @@ struct MapScreen: View {
     .toolbar {
       // The menu and the position together at the top; with the panel no menu button, but its place is kept: without it
       // the system moves the clock from the middle to over the panel.
-      ToolbarItem(placement: .topBarLeading) {
+      ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
           // It takes the taps over the panel's top.
           Color.clear
@@ -410,7 +416,7 @@ struct MapScreen: View {
           }
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: isRightToLeft ? .topBarLeading : .topBarTrailing) {
         if !isLuminanceReduced {
           locationButton
         }
@@ -450,6 +456,7 @@ struct MapScreen: View {
 
   private var bottomBarContent: BottomBar? {
     switch navigator.phase {
+    case _ where isPlaceBesidePanel: nil
     case _ where app.selection != nil && navigator.phase != .building: .place
     case .building: .building
     case .preview: .preview
@@ -478,7 +485,14 @@ struct MapScreen: View {
     case .way:
       WayPreviewButtons()
     case .phoneRoute:
-      PhoneRouteButtons(isBesidePanel: sidePanel != nil)
+      let isBesidePanel = app.sidePanel != nil
+      if isBesidePanel, !isRightToLeft {
+        Spacer()
+      }
+      PhoneRouteButtons(isBesidePanel: isBesidePanel)
+      if isBesidePanel, isRightToLeft {
+        Spacer()
+      }
     }
   }
 
@@ -545,91 +559,16 @@ struct MapScreen: View {
 
   /// A card or the buttons of a route being planned lie over the panel's lower part.
   private var isPanelLowerCovered: Bool {
-    showsBottomCard || navigator.phase == .building || navigator.phase == .preview
+    app.panelShow(hasCard: showsBottomCard && !isPlaceBesidePanel) == .numbersCovered
+  }
+
+  /// A place looked at during an outing: its card, with its buttons, keeps to the map's part.
+  private var isPlaceBesidePanel: Bool {
+    app.selection != nil && app.isOnOuting
   }
 
   private var showsPhoneRouteButtons: Bool {
     app.isShowingPhoneRoute && navigator.phase == .idle && navigator.activity == nil
-  }
-
-  /// What waits to be told; the core chooses the one (wearable::screen::GetNotice).
-  private var waitingNotices: [WatchNotice] {
-    let states: [(WatchNotice, Bool)] = [
-      (.routeNotRestored, isTellingRouteNotRestored),
-      (.rerouting, navigator.isRerouting),
-      (.positionLost, navigator.isPositionLost || navigator.isWaitingToResume),
-      (.wrongWay, navigator.isWrongWay),
-      (.offRoute, navigationDetails?.distanceToRoute != nil),
-      (.routeStart, navigator.isRouteStarted),
-      (.stopReached, navigator.isStopReached),
-      (.lap, navigator.lapNotice != nil),
-      (.mark, navigator.markNotice != nil),
-      (.daylight, navigator.daylightNotice != nil),
-      (.placeAhead, navigator.nearAhead != nil),
-    ]
-    return states.filter(\.1).map(\.0)
-  }
-
-  @ViewBuilder private func noticePanel(_ notice: WatchNotice) -> some View {
-    switch notice {
-    case .routeNotRestored:
-      // Continue of a navigation whose route could not be read back: a recording now, told once.
-      StatusPanel(text: L("watch_route_not_restored"), systemImage: "exclamationmark.triangle.fill",
-                  color: palette.warningSurface)
-    case .rerouting:
-      StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: palette.warningSurface)
-    case .positionLost:
-      StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: palette.warningSurface)
-    case .wrongWay:
-      StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: palette.warningSurface)
-    case .offRoute:
-      // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of the route
-      // ahead to rejoin it as the compass shows the north.
-      let course = navigator.rejoinCourse
-      StatusPanel(text: L("watch_off_route"),
-                  systemImage: course == nil ? "exclamationmark.triangle.fill" : "location.north.fill",
-                  color: palette.dangerSurface, imageRotation: course.map { $0 + model.northOnScreen } ?? 0,
-                  value: navigationDetails?.distanceToRoute?.formatted)
-    case .routeStart:
-      StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: palette.goodSurface)
-    case .stopReached:
-      StatusPanel(text: L("watch_stop_reached"), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
-    case .lap:
-      // A lap ended: its number and moving time, a few seconds.
-      if let lap = navigator.lapNotice {
-        LapPanel(lap: lap)
-      }
-    case .mark:
-      if let mark = navigator.markNotice {
-        MarkPanel(mark: mark)
-      }
-    case .daylight:
-      // The finish after the sunset, newly: a few seconds.
-      if let warning = navigator.daylightNotice {
-        StatusPanel(text: warning.text, systemImage: "sun.horizon.fill",
-                    color: warning.isDark ? palette.dangerSurface : palette.warningSurface)
-      }
-    case .placeAhead:
-      // A place ahead is near, a few seconds.
-      if let point = navigator.nearAhead {
-        StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
-      }
-    default:
-      EmptyView()
-    }
-  }
-
-  /// Of the route on the watch, or of the phone's navigation.
-  private var navigationDetails: WatchNavigationDetails? {
-    if showsPhoneRoute {
-      return phone.details
-    }
-    return navigator.phase == .idle || navigator.isStartingAtOnce ? nil : navigator.details
-  }
-
-  /// The phone's also while the watch builds its route to follow it at once: they do not freeze.
-  private var showsPhoneRoute: Bool {
-    app.isShowingPhoneRoute && (navigator.phase == .idle || navigator.isStartingAtOnce)
   }
 
   private var isShowingError: Binding<Bool> {
@@ -1099,7 +1038,7 @@ private struct RecoveryNote: View {
       Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
         .font(.footnote)
         .multilineTextAlignment(.center)
-      Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+      Button { navigator.continueRecovered() } label: { answer(L("continue_button")).foregroundStyle(palette.fillText) }
         .buttonStyle(.borderedProminent)
         .tint(palette.good)
       Button(action: onSave) { answer(L("save")) }
