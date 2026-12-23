@@ -22,7 +22,6 @@ struct LoopScreen: View {
   @State private var searchStart: CLLocationCoordinate2D?
 
   private var unitMeters: Double { model.imperialUnits ? 1609.344 : 1000 }
-  private var lengths: [Int] { WatchLists.loopLengths(isBicycle: type == .bicycle).map(\.intValue) }
   /// One of them, whichever was stored.
   private var chosenLength: Int { WatchLists.loopLength(isBicycle: type == .bicycle, nearest: length) }
 
@@ -51,7 +50,17 @@ struct LoopScreen: View {
         .listRowBackground(Color.clear)
       }
       Section(L("length")) {
-        lengthWheel
+        // Another wheel for each way of travel: SwiftUI crashes when the list of a turning one is replaced.
+        LengthWheel(lengths: WatchLists.loopLengths(isBicycle: type == .bicycle).map(\.intValue),
+                    unit: L(model.imperialUnits ? "mi" : "km"), chosen: chosenLength) { [type] in
+          // Of the wheel shown, not of the one just replaced, still turning.
+          if type == self.type {
+            length = $0
+          }
+        }
+        .id(type)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
       }
       // Each step lights one more bar of a rising scale; its name in the header, as the middle of the stepper is too
       // narrow for it on 40 mm.
@@ -111,7 +120,6 @@ struct LoopScreen: View {
       }
     }
     .navigationTitle(L("watch_loop_title"))
-    .onChange(of: type) { length = chosenLength }
     // A value stored out of bounds by an earlier build.
     .onAppear { grade = min(max(grade, 0), 5) }
     .onDisappear {
@@ -123,6 +131,8 @@ struct LoopScreen: View {
 
   private func typeButton(_ value: WatchRouteType, _ image: String) -> some View {
     Button {
+      // At once a length of the new way of travel.
+      length = WatchLists.loopLength(isBicycle: value == .bicycle, nearest: length)
       type = value
       loops = nil
     } label: {
@@ -141,26 +151,6 @@ struct LoopScreen: View {
   private func clamped(_ value: Binding<Int>, _ range: ClosedRange<Int>) -> Binding<Int> {
     Binding(get: { min(max(value.wrappedValue, range.lowerBound), range.upperBound) },
             set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) })
-  }
-
-  /// The platform's wheel for a number: a swipe turns it, and the crown once it is tapped.
-  private var lengthWheel: some View {
-    Picker(L("length"), selection: Binding(get: { chosenLength }, set: { length = $0 })) {
-      ForEach(lengths, id: \.self) { length in
-        // Heavy and rounded, as the side panel's digits; whole, without the "9.0" of a measured distance.
-        Text("\(length) \(L(model.imperialUnits ? "mi" : "km"))")
-          .font(.system(size: 26, weight: .heavy, design: .rounded))
-          .foregroundStyle(palette.primaryText)
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-          .tag(length)
-      }
-    }
-    .pickerStyle(.wheel)
-    .labelsHidden()
-    .frame(height: 64)
-    .listRowBackground(Color.clear)
-    .listRowInsets(EdgeInsets())
   }
 
   private static let directionKeys = ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
@@ -222,6 +212,33 @@ struct LoopScreen: View {
       progress = nil
       loops = found
     }
+  }
+}
+
+/// The platform's wheel for a number: a swipe turns it, and the crown once it is tapped. Its lengths never change: a
+/// wheel with others is another view.
+private struct LengthWheel: View {
+  @Environment(\.palette) private var palette
+  let lengths: [Int]
+  let unit: String
+  let chosen: Int
+  let onChoose: (Int) -> Void
+
+  var body: some View {
+    Picker(L("length"), selection: Binding(get: { chosen }, set: onChoose)) {
+      ForEach(lengths, id: \.self) { length in
+        // Heavy and rounded, as the side panel's digits; whole, without the "9.0" of a measured distance.
+        Text("\(length) \(unit)")
+          .font(.system(size: 26, weight: .heavy, design: .rounded))
+          .foregroundStyle(palette.primaryText)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .tag(length)
+      }
+    }
+    .pickerStyle(.wheel)
+    .labelsHidden()
+    .frame(height: 64)
   }
 }
 

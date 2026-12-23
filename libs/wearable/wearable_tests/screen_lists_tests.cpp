@@ -161,6 +161,7 @@ UNIT_TEST(ScreenLists_Numbers)
   // From one way of travel to the other, and a length of an earlier build.
   TEST_EQUAL(GetLoopLength(false, 200), 60, ());
   TEST_EQUAL(GetLoopLength(false, 25), 25, ());
+  TEST_EQUAL(GetLoopLength(true, 1), 5, ());
   TEST_EQUAL(GetLoopLength(true, 2), 5, ());
   TEST_EQUAL(GetLoopLength(true, 7), 5, ());
   TEST_EQUAL(GetLoopLength(true, 8), 10, ());
