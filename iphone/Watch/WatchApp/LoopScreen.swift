@@ -63,7 +63,7 @@ struct LoopScreen: View {
         .listRowInsets(EdgeInsets())
       }
       // Each step lights one more bar of a rising scale; its name in the header, as the middle of the stepper is too
-      // narrow for it on 40 mm.
+      // narrow for it on 40 mm. Under the title: beside it a long one is squeezed there.
       Section {
         Stepper(value: clamped($grade, 0 ... 5), in: 0 ... 5) {
           GradeScale(grade: clamped($grade, 0 ... 5).wrappedValue)
@@ -71,16 +71,13 @@ struct LoopScreen: View {
         }
       } header: {
         let grade = clamped($grade, 0 ... 5).wrappedValue
-        HStack {
+        VStack(alignment: .leading, spacing: 0) {
           Text(L("elevation_profile_difficulty"))
-            .lineLimit(1)
-            .layoutPriority(1)
-          Spacer(minLength: 6)
           Text(grade == 0 ? L("watch_loop_grade_auto") : L("watch_loop_grade_\(grade)"))
             .foregroundStyle(grade == 0 ? Color.secondary : ElevationView.slopeColors[grade - 1])
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
       }
       Picker(marquee: L("watch_loop_direction"), selection: $direction) {
         ForEach(-1 ... 7, id: \.self) { direction in
@@ -92,7 +89,7 @@ struct LoopScreen: View {
           ProgressView(value: progress)
           Button(marquee: L("cancel"), role: .cancel) { navigator.cancelLoops() }
         } else {
-          Button(marquee: L("watch_loop_find"), action: find)
+          Button(action: find) { MarqueeText(text: L("watch_loop_find"), fitScale: 0.75) }
         }
       }
       if let loops {
