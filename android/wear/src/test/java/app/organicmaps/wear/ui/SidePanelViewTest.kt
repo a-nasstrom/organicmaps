@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,13 +16,21 @@ class SidePanelViewTest {
     }
 
     @Test
-    fun theCircleLeavesTheLargeNumberItsWidth() {
-        val small = PanelPlace(192f, 192f, 0.32f, isRound = true)
-        // At the middle nearly the whole panel; at the top and the bottom less, yet a third of it.
-        assertTrue(small.right - small.left(Slot.MAIN) > 0.27f * 192)
-        listOf(Slot.TOP, Slot.LINE, Slot.SECOND_OF_TWO).forEach { slot ->
-            assertTrue(slot.name, small.left(slot) > small.left(Slot.MAIN))
-            assertTrue(slot.name, small.right - small.left(slot) > 0.11f * 192)
+    fun everyRowKeepsItsGaps() {
+        listOf(PanelPlace(192f, 192f, 0.32f, true), PanelPlace(240f, 240f, 0.32f, true)).forEach { round ->
+            val radius = round.width / 2
+            Slot.entries.forEach { slot ->
+                listOf(slot.top, slot.bottom).forEach { y ->
+                    val fromMiddle = (y - 0.5f) * round.height
+                    val rim = radius - sqrt(radius * radius - fromMiddle * fromMiddle)
+                    assertTrue(slot.name, round.left(slot) - rim > 0.0499f * round.width)
+                }
+                // Room for three digits and a sign yet.
+                assertTrue(slot.name, round.right - round.left(slot) > 0.115f * round.width)
+            }
+            assertEquals(0.04f * round.width, 0.32f * round.width - round.line - round.right, 0.01f)
+            // The large number has nearly the whole panel.
+            assertTrue(round.right - round.left(Slot.MAIN) > 0.215f * round.width)
         }
     }
 
@@ -39,5 +48,7 @@ class SidePanelViewTest {
     fun aRectangularScreenLeavesEveryRowTheSame() {
         val square = PanelPlace(180f, 210f, 0.38f, isRound = false)
         assertEquals(1, Slot.entries.map { square.left(it) }.distinct().size)
+        assertEquals(0.05f * square.width, square.left(Slot.MAIN), 0.01f)
+        assertEquals(0.04f * square.width, square.share * square.width - square.line - square.right, 0.01f)
     }
 }
