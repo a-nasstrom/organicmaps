@@ -22,6 +22,9 @@ set(SRC
   route_builder_tests.cpp
   route_rebuild_tests.cpp
   screen_lists_tests.cpp
+  side_panel_cases.cpp
+  side_panel_cases.hpp
+  side_panel_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp

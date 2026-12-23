@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -89,6 +90,35 @@ enum class Control : uint8_t
 
 std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart);
 
+// The controls as small cards, two in a row, all reachable at once (docs/WEARABLES_PLAN_H.md, proposal 4); GetControls
+// goes once both apps show them.
+enum class Card : uint8_t
+{
+  // On the approach to a route's start it waits, as Control::Pause.
+  Pause,
+  // After the user's pause only: the automatic one ends by itself, and can still be made the user's.
+  Continue,
+  // "I was here": a mark at the position.
+  Mark,
+  // The way back to the start.
+  Back,
+  Stop,
+  Lap,
+};
+
+struct CardsState
+{
+  bool m_isPausedByUser = false;
+  // As the crow flies; none before the first position.
+  std::optional<double> m_metersFromStart;
+  bool m_countsLaps = false;
+};
+
+// Nearer to the start there is no way back to speak of.
+double constexpr kMinBackMeters = 50;
+
+std::vector<Card> GetCards(CardsState const & state);
+
 // The pages behind the map while a workout runs, in their order (pages on watchOS, sections of one list on Wear OS).
 enum class Page : uint8_t
 {
@@ -128,5 +158,6 @@ std::string GetLoopPlace(std::vector<std::string> const & stopNames);
 std::string DebugPrint(MenuEntry entry);
 std::string DebugPrint(SettingsRow row);
 std::string DebugPrint(Control control);
+std::string DebugPrint(Card card);
 std::string DebugPrint(Page page);
 }  // namespace wearable::screen

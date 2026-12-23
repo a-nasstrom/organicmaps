@@ -45,6 +45,8 @@ set(SRC
   route_rebuild.hpp
   screen_lists.cpp
   screen_lists.hpp
+  side_panel.cpp
+  side_panel.hpp
   route_follower.cpp
   route_follower.hpp
   route_generator.cpp
