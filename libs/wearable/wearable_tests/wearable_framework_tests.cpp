@@ -594,4 +594,45 @@ UNIT_TEST(WearableFramework_Outing)
   TEST_EQUAL(after.m_texts.size(), before.m_texts.size(), ());
   TEST(!after.m_wayName, ());
 }
+
+// On a route its next places are told, and the one the user looks at whatever its turn, before the others beside it.
+UNIT_TEST(WearableFramework_SelectedPlaceStays)
+{
+  WearableFramework framework({});
+  FakeMeasurer const measurer;
+  Viewport const viewport{mercator::FromLatLon(46.62, 14.30), 17, 400, 400};
+  std::vector<cpu_render::Overlay> water(3);
+  m2::PointF const places[] = {{100, 100}, {200, 300}, {208, 300}};
+  for (size_t i = 0; i < water.size(); ++i)
+  {
+    water[i].m_kind = cpu_render::OverlayKind::Water;
+    water[i].m_position = places[i];
+  }
+  auto const getBadges = [&]
+  {
+    std::vector<m2::PointF> centers;
+    for (auto const & badge : framework.PlaceOverlays(viewport, {}, measurer, water).m_badges)
+      centers.push_back(badge.m_center);
+    return centers;
+  };
+  Outing const outing{true, {}, 400, false, {400, 400}};
+  framework.SetOuting(outing);
+  using Centers = std::vector<m2::PointF>;
+  TEST_EQUAL(getBadges(), Centers({places[0], places[1]}), ());
+
+  // A route elsewhere has none of them.
+  auto & user = framework.GetUserLayer();
+  user.SetRoute({mercator::FromLatLon(10, 10), mercator::FromLatLon(10, 10.01)});
+  TEST(framework.SetOuting(outing), ("The labels are placed again"));
+  TEST_EQUAL(getBadges(), Centers(), ());
+  auto const select = [&](m2::PointF const & px)
+  {
+    user.SetTracksAndBookmarks({}, {{.m_point = framework.FromScreen(viewport, px), .m_shape = MarkShape::Halo}});
+    return getBadges();
+  };
+  TEST_EQUAL(select(places[2]), Centers({places[2]}), ());
+  user.SetRoute({});
+  framework.SetOuting(outing);
+  TEST_EQUAL(select(places[2]), Centers({places[2], places[0]}), ());
+}
 }  // namespace wearable_framework_tests

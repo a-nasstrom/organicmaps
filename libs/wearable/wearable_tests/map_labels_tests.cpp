@@ -216,34 +216,57 @@ UNIT_TEST(MapLabels_PlacesAhead)
                                                   {Kind::Water, at(500, 200)},  // far from the route
                                                   {Kind::Water, at(600, 0)},    {Kind::Toilets, at(120, 0)}};
   PlacesAhead ahead;
+  auto const pick = [&] { return ahead.Pick(std::vector(places)); };
   // Without a route all are told.
-  ahead.Update({}, at(0, 0));
-  TEST_EQUAL(ahead.Pick(places), Picked(places.size(), true), ());
+  TEST(!ahead.Update({}, 0, at(0, 0)), ());
+  TEST_EQUAL(pick(), Picked(places.size(), true), ());
 
   // The nearest three, one tap of the two beside each other.
-  ahead.Update(route, {});
-  TEST_EQUAL(ahead.Pick(places), Picked({false, true, false, true, false, false, true}), ());
+  TEST(ahead.Update(route, 1, {}), ("Others are told"));
+  TEST_EQUAL(pick(), Picked({false, true, false, true, false, false, true}), ());
   // Just passed, still told; then the next ones.
-  ahead.Update(route, at(110, 0));
-  TEST_EQUAL(ahead.Pick(places), Picked({false, true, false, true, false, false, true}), ());
-  ahead.Update(route, at(200, 0));
-  TEST_EQUAL(ahead.Pick(places), Picked({true, false, false, true, false, true, false}), ());
-  // Off the route the last place on it holds.
-  ahead.Update(route, at(200, 500));
-  TEST_EQUAL(ahead.Pick(places), Picked({true, false, false, true, false, true, false}), ());
+  TEST(!ahead.Update(route, 1, at(110, 0)), ());
+  TEST_EQUAL(pick(), Picked({false, true, false, true, false, false, true}), ());
+  // Told again until they are picked.
+  TEST(ahead.Update(route, 1, at(200, 0)), ());
+  TEST(ahead.Update(route, 1, at(204, 0)), ());
+  TEST_EQUAL(pick(), Picked({true, false, false, true, false, true, false}), ());
+  // A step less than the GPS's is not looked at, whatever the frames.
+  size_t const searches = ahead.GetSearchesCount();
+  for (int i = 0; i < 10; ++i)
+    TEST(!ahead.Update(route, 1, at(205, 0)), ());
+  TEST_EQUAL(ahead.GetSearchesCount(), searches, ());
+  TEST(!ahead.Update(route, 1, at(210, 0)), ());
+  TEST_EQUAL(ahead.GetSearchesCount(), searches + 1, ());
+  // One stray position leaves all as it was; off the route any may be needed; back on it the last place holds.
+  TEST(!ahead.Update(route, 1, at(200, 50)), ());
+  TEST(ahead.Update(route, 1, at(200, 150)), ());
+  TEST_EQUAL(pick(), Picked(places.size(), true), ());
+  TEST(!ahead.Update(route, 1, at(200, 50)), ("Still off it"));
+  TEST(ahead.Update(route, 1, at(200, 0)), ());
+  TEST_EQUAL(pick(), Picked({true, false, false, true, false, true, false}), ());
   // To the far end, step by step, and back: the same places come again, in their order there.
   for (double east = 200; east <= 1000; east += 50)
-    ahead.Update(route, at(east, 0));
+    ahead.Update(route, 1, at(east, 0));
   for (double east = 990; east >= 800; east -= 50)
-    ahead.Update(route, at(east, 5));
-  TEST_EQUAL(ahead.Pick(places), Picked({false, false, false, true, false, true, true}), ());
+    ahead.Update(route, 1, at(east, 5));
+  TEST_EQUAL(pick(), Picked({false, false, false, true, false, true, true}), ());
   // Another route is followed from its start.
   std::vector<m2::PointD> const another = {at(0, 0), at(1000, 0)};
-  ahead.Update(another, {});
-  TEST_EQUAL(ahead.Pick(places), Picked({false, true, false, true, false, false, true}), ());
+  ahead.Update(another, 2, {});
+  TEST_EQUAL(pick(), Picked({false, true, false, true, false, false, true}), ());
+  TEST(ahead.Update({}, 3, {}), ("Cleared"));
+  TEST_EQUAL(pick(), Picked(places.size(), true), ());
+  ahead.Update(another, 4, {});
   ahead.Reset();
-  TEST_EQUAL(ahead.Pick(places), Picked(places.size(), true), ());
+  TEST_EQUAL(pick(), Picked(places.size(), true), ());
   TEST(ahead.Pick({}).empty(), ());
+
+  // A stray position beside the way back of a loop is not its end: back on the way out the places are told again.
+  std::vector<m2::PointD> const loop = {at(0, 0), at(1000, 0), at(1000, 50), at(0, 50)};
+  for (auto const & [east, north] : {std::pair(100, 0), {110, 38}, {120, 0}})
+    ahead.Update(loop, 5, at(east, north));
+  TEST_EQUAL(ahead.Pick({{Kind::Water, at(500, 10)}}), Picked({true}), ());
 
   TEST(IsPlaceBadge(OverlayKind::Water) && IsPlaceBadge(OverlayKind::Shelter), ());
   TEST(!IsPlaceBadge(OverlayKind::Mark) && !IsPlaceBadge(OverlayKind::RoutePoint), ());

@@ -9,6 +9,7 @@
 
 #include "geometry/point2d.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,14 +65,27 @@ std::string FitText(std::string const & text, float fontSize, float maxWidth,
 class PlacesAhead
 {
 public:
-  // How far along the route the user is; off it, it stays where it was.
-  void Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position);
-  void Reset() { m_route = {}; }
-  // For each place whether it is told: all without a route, then only their distance from each other thins them.
-  std::vector<bool> Pick(std::vector<route_ahead::Place> const & places) const;
+  // How far along the route the user is and whether on it; the number is another one for another route. Returns whether
+  // others of the places picked last are told now. Cheap to call at each frame: a step is looked at once.
+  bool Update(std::vector<m2::PointD> const & route, uint64_t routeNumber, std::optional<m2::PointD> const & position);
+  void Reset();
+  // For each place whether it is told: all without a route and off it, where any of them may be needed; then only their
+  // distance from each other thins them.
+  std::vector<bool> const & Pick(std::vector<route_ahead::Place> && places);
+  // How many times the user was looked for on the route.
+  size_t GetSearchesCount() const { return m_searches; }
 
 private:
+  std::vector<bool> Choose() const;
+
   routing::FollowedPolyline m_route;
+  uint64_t m_routeNumber = 0;
+  // The last one looked for on the route.
+  std::optional<m2::PointD> m_position;
+  bool m_isOnRoute = true;
+  size_t m_searches = 0;
+  std::vector<route_ahead::Place> m_places;
+  std::vector<bool> m_picked;
 };
 
 // Whether PlacesAhead chooses among these: the map's places, not the user's marks or the route's points.

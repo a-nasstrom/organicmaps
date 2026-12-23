@@ -8,7 +8,9 @@
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -117,6 +119,10 @@ public:
   // see where the maps are; their outer edge dashed at every zoom, to see where they end.
   void SetRegions(std::vector<std::vector<m2::PointD>> && rings);
   std::vector<m2::PointD> const & GetRoute() const { return m_route; }
+  // Another one for each route set, to know it as another without comparing the lines.
+  uint64_t GetRouteNumber() const { return m_routeNumber; }
+  // The object of the map selected now: the one under the halo.
+  std::optional<m2::PointD> GetSelected() const;
   // Bounds of the route, or of tracks and bookmarks when there is no route; empty when both are empty.
   m2::RectD GetBounds() const;
   bool IsEmpty() const { return m_route.empty() && m_tracks.empty() && m_bookmarks.empty(); }
@@ -154,6 +160,7 @@ private:
   std::vector<UserMark> m_bookmarks;
   std::vector<m2::PointD> m_outingMarks;
   std::vector<m2::PointD> m_route;
+  uint64_t m_routeNumber = 0;
   // The same line cut at its breaks; what is between two parts is a break.
   std::vector<std::vector<m2::PointD>> m_routeParts;
   std::vector<std::vector<m2::PointD>> m_breaks;

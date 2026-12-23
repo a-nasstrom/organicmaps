@@ -161,6 +161,7 @@ void UserLayer::SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vect
 void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks)
 {
   m_route = std::move(polyline);
+  ++m_routeNumber;
   m_routeParts.clear();
   m_breaks.clear();
   if (m_route.empty())
@@ -198,6 +199,12 @@ void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteB
   }
   if (line.size() > 1)
     (next % 2 == 1 ? m_breaks : m_routeParts).push_back(std::move(line));
+}
+
+std::optional<m2::PointD> UserLayer::GetSelected() const
+{
+  auto const it = std::ranges::find(m_bookmarks, MarkShape::Halo, &UserMark::m_shape);
+  return it == m_bookmarks.end() ? std::nullopt : std::optional(it->m_point);
 }
 
 m2::RectD UserLayer::GetBounds() const

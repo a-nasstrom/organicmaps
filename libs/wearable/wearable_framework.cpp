@@ -393,7 +393,7 @@ bool WearableFramework::SetOuting(Outing const & outing)
                   (outing.m_freeWidthPx != m_outing.m_freeWidthPx || outing.m_screenPx != m_outing.m_screenPx));
   m_outing = outing;
   if (outing.m_isActive)
-    m_placesAhead.Update(m_userLayer.GetRoute(), outing.m_position);
+    changed |= m_placesAhead.Update(m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(), outing.m_position);
   else
     m_placesAhead.Reset();
   if (outing.m_isActive && outing.m_position)
@@ -471,6 +471,11 @@ bool Intersect(std::vector<m2::PointD> const & a, std::vector<m2::PointD> const 
 
 // Texts along lines farther away are too small on the leaned ground beside the upright labels: they only crowd it.
 double constexpr kMinPathTextScale = 0.7;
+
+// The selected place is the badge this near to its point: a building's label is not where its entrance is.
+double constexpr kSelectedPlaceMeters = 15;
+// Before the map's own ones, after the user's marks and the route's points (user_layer.cpp).
+int32_t constexpr kSelectedPlacePriority = std::numeric_limits<int32_t>::max() - 10;
 }  // namespace
 
 Viewport Frame::GetTilted() const
@@ -727,8 +732,29 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
         if (IsPlaceBadge(overlay.m_kind))
           places.push_back({GetBadgeSymbol(overlay.m_kind),
                             FromScreen(tilted, overlay.m_position * source.m_scale + source.m_offset)});
-    auto const isTold = m_placesAhead.Pick(places);
+    // The place the user looks at stays whatever its turn, before the others beside it.
+    std::optional<size_t> selected;
+    if (auto const point = m_userLayer.GetSelected())
+    {
+      double nearest = kSelectedPlaceMeters;
+      for (size_t i = 0; i < places.size(); ++i)
+      {
+        if (double const meters = mercator::DistanceOnEarth(*point, places[i].m_point); meters <= nearest)
+        {
+          nearest = meters;
+          selected = i;
+        }
+      }
+    }
+    auto isTold = m_placesAhead.Pick(std::move(places));
+    if (selected)
+      isTold[*selected] = true;
     size_t index = 0;
+    for (auto & copy : copies)
+      for (auto & overlay : copy)
+        if (IsPlaceBadge(overlay.m_kind) && index++ == selected)
+          overlay.m_priority = kSelectedPlacePriority;
+    index = 0;
     for (auto & copy : copies)
       std::erase_if(copy, [&](auto const & overlay) { return IsPlaceBadge(overlay.m_kind) && !isTold[index++]; });
   }

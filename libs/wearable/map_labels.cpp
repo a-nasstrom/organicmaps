@@ -34,6 +34,8 @@ double constexpr kHoldMeters = 5;
 double constexpr kHoldNamelessMeters = 1;
 // The position is on the route for its error this near to the route's line.
 double constexpr kOnRouteMeters = 30;
+// Off the route only this far from it: between the two a position may be a stray one.
+double constexpr kOffRouteMeters = 60;
 // The way is looked for again after this much of moving.
 double constexpr kStepMeters = 3;
 
@@ -214,34 +216,71 @@ std::optional<PlacedCapsule> PlaceWayName(std::string const & name, m2::PointF c
   return {};
 }
 
-void PlacesAhead::Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position)
+bool PlacesAhead::Update(std::vector<m2::PointD> const & route, uint64_t routeNumber,
+                         std::optional<m2::PointD> const & position)
 {
   if (route.size() < 2)
   {
+    bool const wasPicked = m_route.IsValid() && std::find(m_picked.begin(), m_picked.end(), false) != m_picked.end();
     Reset();
-    return;
+    return wasPicked;
   }
-  if (!m_route.IsValid() || m_route.GetPolyline().GetPoints() != route)
-    m_route = routing::FollowedPolyline(route.begin(), route.end());
-  if (!position)
-    return;
-  // Near the last place first: a route may come back along the same way.
-  double const done = m_route.GetDistanceFromStartMeters();
-  auto const rect = mercator::RectByCenterXYAndSizeInMeters(*position, kOnRouteMeters);
-  if (!m_route.UpdateTrackMatchingProjection({.m_positionRect = rect,
-                                              .m_minProgressM = std::max(done - kProgressBackMeters, 0.0),
-                                              .m_maxProgressM = done + kProgressAheadMeters,
-                                              .m_toleranceM = kStepMeters}))
+  bool const isNew = !m_route.IsValid() || m_routeNumber != routeNumber;
+  if (isNew)
   {
-    m_route.UpdateProjection(rect);
+    m_route = routing::FollowedPolyline(route.begin(), route.end());
+    m_routeNumber = routeNumber;
+    m_position.reset();
+    m_isOnRoute = true;
   }
+  bool const isStep = position && (!m_position || mercator::DistanceOnEarth(*m_position, *position) >= kStepMeters);
+  if (isStep)
+  {
+    m_position = position;
+    ++m_searches;
+    // Near the last place first: a route may come back along the same way. Then ahead, and from the start: a stray
+    // position may have been taken for the way back beside.
+    double const done = m_route.GetDistanceFromStartMeters();
+    auto const rect = mercator::RectByCenterXYAndSizeInMeters(*position, kOnRouteMeters);
+    bool isFound = m_route.UpdateTrackMatchingProjection({.m_positionRect = rect,
+                                                          .m_minProgressM = std::max(done - kProgressBackMeters, 0.0),
+                                                          .m_maxProgressM = done + kProgressAheadMeters,
+                                                          .m_toleranceM = kStepMeters}) ||
+                   m_route.UpdateProjection(rect).IsValid();
+    if (!isFound)
+    {
+      auto const last = m_route.GetCurrentIter();
+      m_route.SetCurrentIter(m_route.Begin());
+      isFound = m_route.UpdateProjection(rect).IsValid();
+      if (!isFound)
+        m_route.SetCurrentIter(last);
+    }
+    m_isOnRoute = isFound || (m_isOnRoute && GetNearest(route, *position).second <= kOffRouteMeters);
+  }
+  return (isNew || isStep) && Choose() != m_picked;
 }
 
-std::vector<bool> PlacesAhead::Pick(std::vector<route_ahead::Place> const & places) const
+void PlacesAhead::Reset()
 {
-  if (!m_route.IsValid())
-    return std::vector<bool>(places.size(), true);
-  return route_ahead::PickNext(m_route, places, kPlacesAhead);
+  m_route = {};
+  m_position.reset();
+  m_isOnRoute = true;
+  m_places.clear();
+  m_picked.clear();
+}
+
+std::vector<bool> PlacesAhead::Choose() const
+{
+  if (!m_route.IsValid() || !m_isOnRoute)
+    return std::vector<bool>(m_places.size(), true);
+  return route_ahead::PickNext(m_route, m_places, kPlacesAhead);
+}
+
+std::vector<bool> const & PlacesAhead::Pick(std::vector<route_ahead::Place> && places)
+{
+  m_places = std::move(places);
+  m_picked = Choose();
+  return m_picked;
 }
 
 bool IsPlaceBadge(OverlayKind kind)
