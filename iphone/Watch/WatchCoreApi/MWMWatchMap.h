@@ -120,11 +120,12 @@ NS_SWIFT_SENDABLE
 - (void)setApproachLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
 /// What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position,
-/// kCLLocationCoordinate2DInvalid while not known, and the screen's width beside the panel. YES when a frame must be
-/// drawn for its labels; the tiles stay.
+/// kCLLocationCoordinate2DInvalid while not known, the screen's width beside the panel and its size. YES when a
+/// frame must be drawn for its labels; the tiles stay.
 - (BOOL)setOuting:(BOOL)isActive
          position:(CLLocationCoordinate2D)position
-      freeWidthPx:(CGFloat)freeWidthPx NS_SWIFT_NAME(setOuting(_:position:freeWidthPx:));
+      freeWidthPx:(CGFloat)freeWidthPx
+         screenPx:(CGSize)screenPx NS_SWIFT_NAME(setOuting(_:position:freeWidthPx:screenPx:));
 /// The regions of the maps on the watch, shown zoomed out: rings of interleaved latitude and longitude floats.
 - (void)setRegions:(NSArray<NSData *> *)rings;
 
@@ -196,10 +197,10 @@ NS_SWIFT_SENDABLE
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
-/// at the left edge, low while navigating (wearable::screen::GetFollowedAnchor).
+/// at the left edge, low on an outing (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
                        panelWidth:(double)panelWidth
-                       navigating:(BOOL)isNavigating NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isNavigating:));
+                           outing:(BOOL)isOuting NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isOuting:));
 
 /// The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom).
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps NS_SWIFT_NAME(guidedZoom(isBicycle:speed:));

@@ -574,6 +574,8 @@ internal class MapRenderer(
             position?.lon ?: 0.0,
             current.freeWidthPx,
             current.isRoundScreen,
+            widthPx,
+            heightPx,
         )
     }
 
