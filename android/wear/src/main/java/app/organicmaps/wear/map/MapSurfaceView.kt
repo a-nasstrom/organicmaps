@@ -44,6 +44,9 @@ internal class MapSurfaceView(
     private var pressY = 0f
     private var isPressing = false
 
+    /** No other screen is over the map. */
+    var isOnTop = true
+
     // The long tap ran: the finger's release is not a tap.
     private var hasFired = false
 
@@ -120,6 +123,9 @@ internal class MapSurfaceView(
         removeCallbacks(fire)
         touches.onLongPressRing(pressX, pressY, shown = false)
     }
+
+    // The window takes a finger moving right for the swipe back, unless what is under it scrolls: the map does.
+    override fun canScrollHorizontally(direction: Int): Boolean = isOnTop
 
     override fun surfaceCreated(holder: SurfaceHolder) = Unit
 

@@ -56,7 +56,8 @@
       android:name="com.google.android.wearable.standalone"
       android:value="true" />
 
-    <!-- The watch's own map; panning screens may leave swipe-to-dismiss off (Wear app quality, WO-V3). -->
+    <!-- The watch's own map; a panning screen may take the swipe back for its own (Wear app quality, WO-V3): the map
+         does, the screens over it are closed by it (MapTheme). -->
     <activity
       android:name=".MapActivity"
       android:exported="true"

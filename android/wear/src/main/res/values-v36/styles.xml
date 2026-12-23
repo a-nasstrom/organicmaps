@@ -1,0 +1,7 @@
+<resources>
+  <!-- The swipe back is the system's gesture: with windowSwipeToDismiss false no screen would get it. The map keeps
+       its pans (MapSurfaceView.canScrollHorizontally). -->
+  <style name="MapTheme" parent="WearTheme">
+    <item name="android:windowBackground">@android:color/black</item>
+  </style>
+</resources>

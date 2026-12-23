@@ -457,7 +457,10 @@ screen came first before W5.2.
 - **Input.** Dragging moves the map, a double tap toggles two zooms (16 and 13), the crown or bezel zooms by a quarter level per
   step with a tick every half level. A tap drops the pin; a long tap shows a green ring filling around the
   finger for a second, then selects (as `LongPress` on watchOS: the platform's 0.4 s long press is off). The map screen has no swipe-to-dismiss, which panning screens may
-  leave off (WO-V3); the app is left with the watch's button.
+  leave off (WO-V3); the app is left with the watch's button. Every other screen is closed by a swipe to the right: from
+  Wear OS 6 on it is the system's gesture, which the window gets only without `windowSwipeToDismiss=false`
+  (`values-v36/styles.xml`) and leaves to a view that scrolls (`MapSurfaceView.canScrollHorizontally`); before,
+  `SwipeDismissableNavHost` takes it itself and the flag stays.
 - **A place.** The labels of the last frame answer a tap (`WearMap::PlaceAt`, as `placeAtPoint`, in the frame's
   pixels), its object's page comes from `wearable::GetPlaceInfo` in one buffer, the hours from the core's
   `GetOpeningHoursStatus` and `GetWeekSchedule`. Type names (`GetLocalizedTypeName`) come from the app's

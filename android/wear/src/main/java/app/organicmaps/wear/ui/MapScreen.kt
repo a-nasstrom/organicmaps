@@ -101,6 +101,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         AndroidView(
             factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
             modifier = Modifier.fillMaxSize(),
+            update = { it.isOnTop = isOnTop },
         )
         val density = LocalDensity.current.density
         val isRound = LocalConfiguration.current.isScreenRound
