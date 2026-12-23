@@ -557,6 +557,20 @@ UNIT_TEST(WearableFramework_Outing)
       TEST(!rect.IsIntersect(target.m_rect), (target.m_name));
   }
 
+  // On a round screen the rim is that of the screen, not of the bigger frame composed for it.
+  Viewport round = viewport;
+  round.m_heightPx = round.m_widthPx;
+  round.m_centerOffsetPx = {0, round.m_heightPx / 4.0f};
+  framework.SetOuting({true, position, 1000, true /* isRoundScreen */});
+  auto const placeWith = [&](uint32_t marginPx)
+  {
+    Frame const frame = WearableFramework::GetFrame(round, marginPx);
+    return framework.PlaceOverlays(frame, framework.GetVisibleTiles(frame), measurer).m_wayName;
+  };
+  auto const alone = placeWith(0), withMargin = placeWith(96);
+  TEST(alone && withMargin, ());
+  TEST(alone->m_rect == withMargin->m_rect, (alone->m_rect, withMargin->m_rect));
+
   // Colors of the view.
   framework.SetStyle(MapStyleOutdoorsRoadster);
   TEST_EQUAL(place().m_wayName->m_fillColor, GetLook(View::Roadster).m_capsule, ());

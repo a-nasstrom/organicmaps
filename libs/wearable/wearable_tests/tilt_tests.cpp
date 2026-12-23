@@ -1,0 +1,292 @@
+#include "testing/testing.hpp"
+
+#include "wearable/navigation_screen.hpp"
+#include "wearable/tilt.hpp"
+#include "wearable/wearable_framework.hpp"
+
+#include "platform/platform.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/file_name_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+namespace tilt_tests
+{
+using namespace wearable;
+
+struct Watch
+{
+  uint32_t m_width, m_height;
+  bool m_isRound;
+  uint32_t m_margin;
+};
+
+// The smallest and the largest of each platform with the margins of their frames.
+std::vector<Watch> const kWatches = {
+    {384, 384, true, 96}, {480, 480, true, 96}, {324, 394, false, 96}, {410, 502, false, 96}};
+
+class FakeMeasurer : public cpu_render::TextMeasurer
+{
+public:
+  m2::PointF Measure(std::string const & text, float fontSize) const override
+  {
+    return {text.size() * fontSize * 0.5f, fontSize};
+  }
+};
+
+Viewport MakeScreen(Watch const & watch, m2::PointD const & position, double zoom, double headingDegrees,
+                    double tiltDegrees, double panel = 0)
+{
+  Viewport screen{position, zoom, watch.m_width, watch.m_height};
+  m2::PointD const size(watch.m_width, watch.m_height);
+  auto const anchor =
+      GetTiltedAnchor(size, watch.m_isRound, panel, true /* isNavigating */, true /* isTurned */, tiltDegrees);
+  screen.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
+  screen.m_heading = headingDegrees * std::numbers::pi / 180;
+  screen.m_tilt = MakeTilt(tiltDegrees, watch.m_height);
+  return screen;
+}
+
+m2::PointD Apply(Tilt::Matrix const & m, m2::PointD const & p)
+{
+  double const w = m[6] * p.x + m[7] * p.y + m[8];
+  return {(m[0] * p.x + m[1] * p.y + m[2]) / w, (m[3] * p.x + m[4] * p.y + m[5]) / w};
+}
+
+UNIT_TEST(Tilt_Matrix)
+{
+  for (auto const & watch : kWatches)
+  {
+    for (double const degrees : {0.0, 20.0, 25.0, 30.0, 35.0})
+    {
+      Tilt const tilt = MakeTilt(degrees, watch.m_height);
+      TEST_EQUAL(tilt.IsFlat(), degrees == 0, ());
+      double const w = watch.m_width, up = -kTiltedHeight * watch.m_height, down = (1 - kTiltedHeight) * watch.m_height;
+      for (m2::PointD const & screen :
+           {m2::PointD(-w / 2, up), {w / 2, up}, {-w / 2, down}, {w / 2, down}, {0, 0}, {30, -50}})
+      {
+        m2::PointD const ground = tilt.Unproject(screen);
+        TEST(tilt.Project(ground).EqualDxDy(screen, 1e-9), (degrees, screen));
+        // The matrices tell the same.
+        TEST(Apply(tilt.GetInverse(), screen).EqualDxDy(ground, 1e-9), (degrees, screen));
+        TEST(Apply(tilt.GetMatrix(), ground).EqualDxDy(screen, 1e-9), (degrees, screen));
+      }
+      // The scale is 1 at the position, less ahead; at the angles used the far edge is not shrunk to half: one level of
+      // tiles is enough.
+      TEST_EQUAL(tilt.GetScale(0), 1, ());
+      double const far = tilt.GetScale(tilt.Unproject({0, up}).y);
+      if (degrees > 0 && degrees <= kTiltBicycle)
+        TEST(far < 0.75 && far > 0.5, (degrees, far));
+    }
+  }
+  // Beside the camera and behind it: below the screen, not above it.
+  Tilt const tilt = MakeTilt(30, 400);
+  for (double const y : {700.0, 800.0, 5000.0})
+    TEST_GREATER(tilt.Project({0, y}).y, 400, (y));
+}
+
+// The numbers of the study (docs/wearables_research/map_tilt.md): the way ahead at 25° and 30° against the flat map.
+UNIT_TEST(Tilt_SeesFartherAhead)
+{
+  double const top = -0.75 * 394;
+  TEST_ALMOST_EQUAL_ABS(MakeTilt(25, 394).Unproject({0, top}).y / top, 1.70, 0.01, ());
+  TEST_ALMOST_EQUAL_ABS(MakeTilt(30, 394).Unproject({0, top}).y / top, 2.04, 0.01, ());
+}
+
+UNIT_TEST(Tilt_WhenAndHowMuch)
+{
+  TEST_EQUAL(GetTiltDegrees(true, true, false, 18), 25, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, true, 17), 30, ());
+  // A fast ride zoomed out by the auto zoom, and the overview of the double tap.
+  TEST_EQUAL(GetTiltDegrees(true, true, true, screen::kGuidedZoomMin), 30, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, true, screen::kDoubleTapOverviewZoom), 0, ());
+  // Without an outing, and panned away.
+  TEST_EQUAL(GetTiltDegrees(false, true, false, 18), 0, ());
+  TEST_EQUAL(GetTiltDegrees(true, false, false, 18), 0, ());
+  // The trials' setting.
+  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 0), 0, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 22), 22, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 60), kTiltMax, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 5), kTiltMin, ());
+  TEST_EQUAL(GetTiltDegrees(false, true, true, 17, 30), 0, ());
+
+  // In and out within 0.3 s.
+  double shown = 0;
+  for (int i = 0; i < 18; ++i)
+    shown = StepTilt(shown, 30, 1.0 / 60);
+  TEST_ALMOST_EQUAL_ABS(shown, 30.0, 1e-9, ());
+  TEST_EQUAL(StepTilt(shown, 0, 0.1), 20, ());
+  TEST_EQUAL(StepTilt(5, 0, 0.1), 0, ());
+}
+
+UNIT_TEST(Tilt_Anchor)
+{
+  m2::PointD const size(384, 384);
+  auto const y = [&](bool isNavigating, bool isTurned, double degrees)
+  { return GetTiltedAnchor(size, true, 0, isNavigating, isTurned, degrees).y; };
+  TEST_ALMOST_EQUAL_ABS(y(true, true, 0), 0.65, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(y(true, true, 10), 0.70, 1e-9, ());
+  for (double const degrees : {20, 25, 30, 35})
+    TEST_ALMOST_EQUAL_ABS(y(true, true, degrees), 0.75, 1e-9, ());
+  // A recording with the map turned; north up both stay where they were: the way may go down the screen.
+  TEST_ALMOST_EQUAL_ABS(y(false, true, 25), 0.75, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(y(false, false, 25), 0.5, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(y(true, false, 25), 0.65, 1e-9, ());
+}
+
+// The position stays at its place at any heading, the tiles cover the screen with its margin and fit the cache.
+UNIT_TEST(Tilt_Frame)
+{
+  // Both watches' cache of tiles, and that of a hot Apple Watch.
+  size_t constexpr kCache = 24, kHotCache = 12;
+  WearableFramework framework({});
+  size_t most = 0, mostOnOuting = 0, mostFlat = 0;
+  for (auto const & watch : kWatches)
+  {
+    for (double const degrees : {25.0, 30.0})
+    {
+      for (double const panel : {0.0, 0.32})
+      {
+        for (double const zoom : {18.0, 17.0, 16.75, 16.5, 16.25, 15.51})
+        {
+          for (int heading = 0; heading < 360; heading += 10)
+          {
+            // Anywhere among the tiles.
+            for (int i = 0; i < 4; ++i)
+            {
+              m2::PointD const position =
+                  mercator::FromLatLon(46.6215, 14.2990) + m2::PointD(i % 2, i / 2) * 0.0012 + m2::PointD(1e-4, 2e-4);
+              Viewport const screen = MakeScreen(watch, position, zoom, heading, degrees, panel);
+              Frame const frame = WearableFramework::GetFrame(screen, watch.m_margin);
+              Viewport const tilted = frame.GetTilted();
+              m2::PointF const corner = frame.m_screen.LeftBottom();
+              m2::PointF const place = m2::PointF(watch.m_width / 2.0, watch.m_height / 2.0) + screen.m_centerOffsetPx;
+              TEST(framework.ToScreen(screen, position).EqualDxDy(place, 1e-2f), ());
+              TEST(framework.ToScreen(tilted, position).EqualDxDy(place + corner, 1e-2f), ());
+
+              auto const tiles = framework.GetVisibleTiles(frame);
+              m2::RectF const picture(0, 0, frame.m_ground.m_widthPx, frame.m_ground.m_heightPx);
+              float const w = watch.m_width, h = watch.m_height;
+              for (float share = 0; share <= 1; share += 0.125f)
+              {
+                for (auto const & px : {m2::PointF(share * w, 0), m2::PointF(share * w, h), m2::PointF(0, share * h),
+                                        m2::PointF(w, share * h), m2::PointF(w / 2, share * h)})
+                {
+                  m2::PointD const p = framework.FromScreen(screen, px);
+                  TEST(framework.ToScreen(screen, p).EqualDxDy(px, 1e-2f), (heading, px));
+                  TEST(framework.ToScreen(tilted, p).EqualDxDy(px + corner, 2e-2f), (heading, px));
+                  // Within the picture by the margin.
+                  m2::RectF inner = picture;
+                  inner.Inflate(-(watch.m_margin - 1.0f), -(watch.m_margin - 1.0f));
+                  TEST(inner.IsPointInside(framework.ToScreen(frame.m_ground, p)), (heading, px));
+                  TEST(std::any_of(tiles.begin(), tiles.end(), [&](VisibleTile const & t)
+                  { return cpu_render::GetTileRect(t.m_key).IsPointInside(p); }),
+                       (watch.m_width, degrees, zoom, heading, px));
+                }
+              }
+              TEST_LESS_OR_EQUAL(tiles.size(), kCache, (watch.m_width, degrees, panel, zoom, heading));
+              most = std::max(most, tiles.size());
+              if (zoom >= 17)
+                mostOnOuting = std::max(mostOnOuting, tiles.size());
+              mostFlat =
+                  std::max(mostFlat, framework
+                                         .GetVisibleTiles(WearableFramework::GetFrame(
+                                             MakeScreen(watch, position, zoom, heading, 0, panel), watch.m_margin))
+                                         .size());
+            }
+          }
+        }
+      }
+    }
+  }
+  LOG(LINFO, ("Tiles at most: tilted", most, "at the zooms of a walk and a ride", mostOnOuting, "flat", mostFlat, "of",
+              kCache, "or", kHotCache));
+}
+
+// As flat, what is composed for a screen is what it was.
+UNIT_TEST(Tilt_FlatFrame)
+{
+  Viewport const screen = MakeScreen(kWatches[0], mercator::FromLatLon(46.6215, 14.2990), 17, 40, 0);
+  Frame const frame = WearableFramework::GetFrame(screen, 96);
+  TEST_EQUAL(frame.m_ground.m_widthPx, 384 + 192, ());
+  TEST_EQUAL(frame.m_ground.m_heightPx, 384 + 192, ());
+  TEST_EQUAL(frame.m_ground.m_centerOffsetPx, screen.m_centerOffsetPx, ());
+  TEST(frame.m_seen.empty(), ());
+  TEST(frame.m_screen == m2::RectF(96, 96, 480, 480), ());
+}
+
+// The labels stand clear of each other as the screen shows them tilted, and a tap where one is seen finds it.
+UNIT_TEST(Tilt_LabelsAndTaps)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  FakeMeasurer const measurer;
+  m2::PointD const position = mercator::FromLatLon(53.8983673, 27.560646);
+  size_t found = 0, badges = 0, capsules = 0;
+  for (double const zoom : {15.0, 16.0, 17.0})
+  {
+    for (int heading = 0; heading < 360; heading += 60)
+    {
+      for (bool const isOuting : {false, true})
+      {
+        framework.SetOuting({isOuting, position});
+        Frame const frame = WearableFramework::GetFrame(MakeScreen(kWatches[2], position, zoom, heading, 30), 96);
+        auto const tiles = framework.GetVisibleTiles(frame);
+        for (auto const & tile : tiles)
+          framework.RenderTile(tile.m_key);
+        auto const placed = framework.PlaceOverlays(frame, tiles, measurer);
+        badges += placed.m_badges.size();
+        capsules += placed.m_capsules.size();
+        m2::PointD const anchor(m2::PointF(frame.m_ground.m_widthPx / 2.0f, frame.m_ground.m_heightPx / 2.0f) +
+                                frame.m_ground.m_centerOffsetPx);
+        auto const toScreen = [&](m2::PointF const & p)
+        { return m2::PointF(anchor + frame.m_tilt.Project(m2::PointD(p) - anchor)); };
+        std::vector<m2::RectF> drawn;
+        auto const add = [&](m2::RectF rect)
+        {
+          rect.Offset(toScreen(rect.Center()) - rect.Center());
+          // Rounding aside.
+          rect.Inflate(-0.5f, -0.5f);
+          for (auto const & other : drawn)
+            TEST(!rect.IsIntersect(other), (zoom, heading, isOuting, rect, other));
+          drawn.push_back(rect);
+        };
+        for (auto const & symbol : placed.m_symbols)
+          add(symbol.m_rect);
+        for (auto const & capsule : placed.m_capsules)
+          add(capsule.m_rect);
+        for (auto const & badge : placed.m_badges)
+        {
+          m2::PointF const radius(badge.m_radius, badge.m_radius);
+          add({badge.m_center - radius, badge.m_center + radius});
+        }
+        for (auto const & text : placed.m_texts)
+        {
+          if (text.m_angle != 0)
+            continue;
+          m2::PointF const half = measurer.Measure(text.m_text, text.m_style.m_fontSize) / 2.0f;
+          add({text.m_center - half, text.m_center + half});
+        }
+        for (auto const & target : placed.m_targets)
+        {
+          if (target.m_name.empty() && !target.m_featureId.IsValid())
+            continue;
+          // The finger comes to the picture's point through the screen's, as the watches bring it.
+          m2::PointF const tap = target.m_rect.Center();
+          auto const tapped = WearableFramework::GetTapped(frame, placed, tap, 1 /* radiusPx */, 16);
+          TEST(tapped.m_target == &target, (zoom, heading, target.m_name));
+          ++found;
+        }
+      }
+    }
+  }
+  LOG(LINFO, ("Tapped", found, "badges", badges, "capsules", capsules));
+  TEST_GREATER(found, 20, ());
+  TEST_GREATER(badges + capsules, 0, ());
+}
+}  // namespace tilt_tests
