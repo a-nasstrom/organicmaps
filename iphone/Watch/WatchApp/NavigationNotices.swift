@@ -149,7 +149,7 @@ struct StatusPanel: View {
               sign
               number
             }
-            MarqueeText(text: text, fitScale: 0.75)
+            MarqueeText(text: text, fitScale: 0.7)
           }
           .frame(height: 40)
         }
@@ -157,7 +157,7 @@ struct StatusPanel: View {
     }
     .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(palette.noticeText)
-    .padding(.horizontal, isOneLine ? 8 : 6)
+    .padding(.horizontal, isOneLine ? 8 : 5)
     .background(color, in: RoundedRectangle(cornerRadius: 12))
     // A tap on it is of the notice, not of the map under it, where it dropped a pin.
     .onTapGesture {}
