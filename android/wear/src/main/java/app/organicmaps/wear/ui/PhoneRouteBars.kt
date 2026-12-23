@@ -217,6 +217,7 @@ internal fun WearNavigationDetails.asState(): NavigationState? {
         snap = null,
         rejoinMeters = -1.0,
         rejoinCourse = -1.0,
+        metersToRoute = null,
         nextStreet = nextStreet.orEmpty(),
         voiceText = "",
     )

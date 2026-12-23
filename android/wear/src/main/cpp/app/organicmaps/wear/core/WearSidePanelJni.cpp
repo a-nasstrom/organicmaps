@@ -20,8 +20,8 @@ namespace side_panel_jni
 using namespace wearable;
 using namespace wearable::screen;
 
-jsize constexpr kInputSize = 23;
-jsize constexpr kPanelSize = 16;
+jsize constexpr kInputSize = 24;
+jsize constexpr kPanelSize = 17;
 
 std::optional<double> Known(double value)
 {
@@ -102,6 +102,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
     route.m_ascentLeft = Known(v[20]);
     route.m_arrivalSeconds = Known(v[21]);
     route.m_completion = Known(v[22]);
+    route.m_metersToRoute = Known(v[23]);
   }
 
   auto const panel = GetSidePanel(input);
@@ -125,7 +126,8 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
                                       value(1),
                                       panel.m_isToStart ? 1.0 : 0.0,
                                       OrNan(panel.m_progress),
-                                      panel.m_share};
+                                      panel.m_share,
+                                      OrNan(panel.m_metersToRoute)};
   auto const array = env->NewDoubleArray(kPanelSize);
   env->SetDoubleArrayRegion(array, 0, kPanelSize, result);
   return array;

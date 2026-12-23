@@ -1093,6 +1093,27 @@ UNIT_TEST(GuidanceSimulation_LeftBesideTheRoute)
   TEST(checked, ());
 }
 
+// The panel has the way to the route from the first position off it, the way back to it once that is sure.
+UNIT_TEST(GuidanceSimulation_MetersToRouteShown)
+{
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  size_t notSure = 0, sure = 0;
+  for (auto const & fix : BesideAndBack(*route))
+  {
+    auto const state = guidance.Update(fix);
+    TEST_EQUAL(state.m_metersToRouteShown.has_value(), !state.m_onRoute || state.m_offRoute, (fix.m_timestamp));
+    if (!state.m_metersToRouteShown)
+      continue;
+    ++(state.m_offRoute ? sure : notSure);
+    TEST_EQUAL(*state.m_metersToRouteShown,
+               state.m_offRoute ? state.m_rejoinDistanceMeters : state.m_distanceToRouteMeters, (fix.m_timestamp));
+    TEST_GREATER(*state.m_metersToRouteShown, 0, (fix.m_timestamp));
+  }
+  TEST_GREATER(notSure, 0, ());
+  TEST_GREATER(sure, 0, ());
+}
+
 UNIT_TEST(GuidanceSimulation_LeftAtTheUsersFlatPace)
 {
   // With a pace learned, the way back is at the user's pace on flat ground: here twice the router's time.

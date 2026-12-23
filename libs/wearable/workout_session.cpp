@@ -276,14 +276,35 @@ std::optional<WorkoutSession::Marked> WorkoutSession::DropMark(double mono, ms::
 {
   if (m_state == State::Ended)
     return {};
-  if (m_waitingMark)
-    return Marked{*m_waitingMark, false /* m_isNew */, true /* m_isWaiting */};
   uint32_t const timeMs = ToTimeMs(mono);
   bool const isLost = m_wasLost || m_quality.IsLost(timeMs / 1000.0);
-  if (!isLost && !m_marks.empty() && ms::DistanceOnEarth(m_marks.back().m_position, position) <= kSameMarkMeters)
-    return Marked{m_marks.back(), false /* m_isNew */};
-  Input(timeMs, activity_journal::Mark{position.m_lat, position.m_lon, static_cast<int>(m_marks.size()) + 1});
-  return Marked{m_waitingMark ? *m_waitingMark : m_marks.back(), true /* m_isNew */, m_waitingMark.has_value()};
+  bool const isSame = m_waitingMark || (!isLost && !m_marks.empty() &&
+                                        ms::DistanceOnEarth(m_marks.back().m_position, position) <= kSameMarkMeters);
+  if (!isSame)
+    Input(timeMs, activity_journal::Mark{position.m_lat, position.m_lon, static_cast<int>(m_marks.size()) + 1});
+  Marked const marked{m_waitingMark ? *m_waitingMark : m_marks.back(), !isSame, m_waitingMark.has_value()};
+  m_markToTell = marked.m_mark.m_number;
+  // Told already: for its time from this press.
+  if (m_markToldFrom)
+    m_markToldFrom = mono;
+  return marked;
+}
+
+std::optional<double> WorkoutSession::OnMarkTold(double mono, bool isTold)
+{
+  if (!m_markToTell || !isTold)
+  {
+    m_markToldFrom.reset();
+    return {};
+  }
+  if (!m_markToldFrom)
+    m_markToldFrom = mono;
+  double const left = *m_markToldFrom + kMarkToldSeconds - mono;
+  if (left > 0)
+    return left;
+  m_markToTell.reset();
+  m_markToldFrom.reset();
+  return {};
 }
 
 void WorkoutSession::End(double mono, int64_t wallNowMs)

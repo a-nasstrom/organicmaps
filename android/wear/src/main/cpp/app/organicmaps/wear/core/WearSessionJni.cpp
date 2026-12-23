@@ -1,4 +1,5 @@
 #include "wearable/personal_pace.hpp"
+#include "wearable/side_panel.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
@@ -343,6 +344,28 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   for (auto const & mark : session.GetMarks())
     session_jni::AddMark(values, session, mark);
   return session_jni::ToJava(env, values);
+}
+
+// The number of the mark still to be told (WorkoutSession::GetMarkToTell) and of the one that waits for a position, 0
+// for none.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarksToTell(JNIEnv * env, jclass,
+                                                                                              jlong handle)
+{
+  auto const & session = session_jni::Get(handle);
+  auto const & waiting = session.GetWaitingMark();
+  return session_jni::ToJava(env, {static_cast<double>(session.GetMarkToTell().value_or(0)),
+                                   static_cast<double>(waiting ? waiting->m_number : 0)});
+}
+
+// The notice shown now, a number of screen::Notice: the seconds until the mark it tells is told (OnMarkTold), NaN when
+// it tells none.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOnNotice(JNIEnv *, jclass, jlong handle,
+                                                                                      jdouble mono, jint notice)
+{
+  auto & session = session_jni::Get(handle);
+  bool const isTold =
+      wearable::screen::TellsMark(static_cast<wearable::screen::Notice>(notice), session.IsMarkWaiting());
+  return session.OnMarkTold(mono, isTold).value_or(std::numeric_limits<double>::quiet_NaN());
 }
 
 // What Back offers (wearable::GetBackChoices): BACK_CHOICE_SIZE values each, the mark's number or 0 for the start and

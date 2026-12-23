@@ -469,6 +469,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.Raw(state.m_routeBearing);
   w.Raw(state.m_rejoinDistanceMeters);
   w.Raw(state.m_rejoinBearing);
+  w.Raw(state.m_metersToRouteShown.value_or(std::numeric_limits<double>::quiet_NaN()));
   w.String(state.m_nextStreet);
   m_voice.SetUnits(measurement_utils::GetMeasurementUnits());
   w.String(m_voice.GetText(state, m_followsTrack));

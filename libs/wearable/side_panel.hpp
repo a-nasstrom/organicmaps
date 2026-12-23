@@ -71,6 +71,8 @@ struct FollowedRoute
   // IsTurnPanelDue: near the turn, or just told by the voice.
   bool m_isTurnDue = false;
   bool m_isOffRoute = false;
+  // How far the route is, from the first position off it (RouteFollower::State::m_metersToRouteShown); none on it.
+  std::optional<double> m_metersToRoute;
   bool m_isWrongWay = false;
   // On the way to the route's start: the distance left is to it.
   bool m_isOnApproach = false;
@@ -145,6 +147,8 @@ struct SidePanel
   bool m_isPositionLostTold = false;
   // Always while a route is followed, but for off it or against it: the next turn is not the one to take then.
   std::optional<Turn> m_turn;
+  // Off the route, in the turn's place: the sign of it with the distance back.
+  std::optional<double> m_metersToRoute;
   // The large number. It never becomes another one for want of its value, or the glance would be misread: a dash.
   Field m_main;
   // Under it, from the top down: two at most, their values always known.
@@ -201,6 +205,10 @@ enum class Notice : uint8_t
 // The one to tell of those that wait, with the panel's turn; None when there is none or the turn is not to be
 // disturbed.
 Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn);
+
+// Whether the notice shown tells the mark (WorkoutSession::OnMarkTold): its own, or the lost position's, which says of
+// a mark that waits for a position (WorkoutSession::IsMarkWaiting) that it does.
+bool TellsMark(Notice notice, bool isMarkWaiting);
 
 std::string DebugPrint(OutingPhase phase);
 std::string DebugPrint(PanelShow show);

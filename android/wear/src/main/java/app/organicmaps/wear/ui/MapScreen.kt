@@ -111,7 +111,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         val panel = if (show == PanelShow.HIDDEN) null else SidePanel.of(state.sidePanelInput(isRound))
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
         if (state.ambient == null) {
-            CompositionLocalProvider(LocalMapControls provides controls) {
+            CompositionLocalProvider(LocalMapControls provides controls, LocalNoticeSeen provides isOnTop) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
                 panel?.let { SidePanelView(state, it, show == PanelShow.NUMBERS_COVERED, links) }
                 state.longPressAt?.let { LongPressRing(it) }

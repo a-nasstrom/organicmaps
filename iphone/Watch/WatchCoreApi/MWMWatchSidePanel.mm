@@ -1,5 +1,7 @@
 #import "MWMWatchSidePanel.h"
 
+#import "MWMWatchWorkout+Core.h"
+
 #include "wearable/side_panel.hpp"
 
 #include "platform/distance.hpp"
@@ -141,6 +143,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
       route.m_isTurnFinish = from.isTurnFinish;
       route.m_isTurnDue = from.isTurnDue;
       route.m_isOffRoute = from.isOffRoute;
+      route.m_metersToRoute = side_panel_bridge::Known(from.metersToRoute);
       route.m_isWrongWay = from.isWrongWay;
       route.m_isOnApproach = from.isOnApproach;
       route.m_metersLeft = side_panel_bridge::Known(from.metersLeft);
@@ -158,6 +161,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
       _turn = [[MWMWatchPanelTurn alloc] initWithMeters:panel.m_turn->m_meters
                                              emphasised:panel.m_turn->m_isEmphasised
                                           distanceShown:panel.m_turn->m_isDistanceShown];
+    _metersToRoute = side_panel_bridge::ToNumber(panel.m_metersToRoute);
     _mainField = [[MWMWatchPanelField alloc] initWithField:panel.m_main];
     NSMutableArray<MWMWatchPanelField *> * lines = [NSMutableArray array];
     for (auto const & line : panel.m_lines)
@@ -210,6 +214,29 @@ NSNumber * ToNumber(std::optional<double> const & value)
   if (turn)
     panelTurn = wearable::screen::SidePanel::Turn{turn.meters, static_cast<bool>(turn.isEmphasised)};
   return static_cast<MWMWatchNotice>(wearable::screen::GetNotice(notices, panelTurn));
+}
+
+@end
+
+@implementation MWMWatchWorkout (Notices)
+
+- (NSNumber *)markToTell
+{
+  auto const & number = self.session.GetMarkToTell();
+  return number ? @(*number) : nil;
+}
+
+- (NSNumber *)waitingMark
+{
+  auto const & mark = self.session.GetWaitingMark();
+  return mark ? @(mark->m_number) : nil;
+}
+
+- (NSNumber *)onNotice:(MWMWatchNotice)notice
+{
+  return side_panel_bridge::ToNumber(
+      [self onMarkTold:wearable::screen::TellsMark(static_cast<wearable::screen::Notice>(notice),
+                                                   self.session.IsMarkWaiting())]);
 }
 
 @end

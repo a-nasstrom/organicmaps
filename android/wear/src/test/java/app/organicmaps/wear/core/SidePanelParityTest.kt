@@ -39,6 +39,7 @@ class SidePanelParityTest {
                     isTurnFinish = flag(14),
                     isTurnDue = flag(15),
                     isOffRoute = flag(16),
+                    metersToRoute = known(23),
                     isWrongWay = flag(17),
                     isOnApproach = flag(18),
                     metersLeft = known(19),
@@ -81,6 +82,8 @@ class SidePanelParityTest {
             assertEquals(input[1].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
             assertEquals(input[6] != 0.0 || input[8] != 0.0, panel.isPositionLostTold)
             assertEquals(input[18] != 0.0 && hasRoute, panel.isToStart)
+            // But for the wrong way, told by its notice.
+            assertEquals(input[23].takeIf { !it.isNaN() && input[17] == 0.0 }, panel.metersToRoute)
         }
         // The first line: without a route on a rectangular screen, every value known.
         assertEquals(
@@ -90,6 +93,7 @@ class SidePanelParityTest {
                 heartZone = 3,
                 isPositionLostTold = false,
                 turn = null,
+                metersToRoute = null,
                 main = SidePanel.Field(Metric.AVERAGE_SPEED, 5.5),
                 lines = listOf(SidePanel.Field(Metric.ASCENT, 310.0), SidePanel.Field(Metric.DISTANCE, 4200.0)),
                 isToStart = false,
@@ -110,6 +114,8 @@ class SidePanelParityTest {
             val isHere = input[13] < 10
             assertEquals(!isHere && (input[14] == 0.0 || !isTold), panel.turn!!.isDistanceShown)
         }
+        val offRoute = panels.filter { it.metersToRoute != null }
+        assertTrue(offRoute.isNotEmpty() && offRoute.all { it.turn == null })
         assertEquals(0.35, withTurn.progress!!, 0.0)
         assertTrue(panels.any { SidePanel.Field(Metric.ARRIVAL, 9000.0) in it.lines })
         assertEquals(SidePanel.State.entries.toSet(), panels.map { it.state }.toSet())
