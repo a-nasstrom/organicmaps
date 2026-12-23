@@ -242,9 +242,16 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeSetHighlight(map: Long, latLons: FloatArray, counts: IntArray, argb: Int)
 
-    /** The planned route and the approach to its start, latitude and longitude pairs; empty clears them. */
+    /**
+     * The planned route and the approach to its start, latitude and longitude pairs, with the route's breaks
+     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them.
+     */
     @JvmStatic
-    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray)
+    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray)
+
+    /** The marks dropped on the outing in their order, latitude and longitude pairs: badges; empty clears them. */
+    @JvmStatic
+    external fun nativeSetOutingMarks(map: Long, latLons: FloatArray)
 
     /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
     @JvmStatic
@@ -362,10 +369,6 @@ internal object WearMapNative {
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic
     external fun nativeSettings(): IntArray
-
-    /** The workout's controls in their order (wearable::screen::GetControls), as ScreenLists.Control. */
-    @JvmStatic
-    external fun nativeControls(countsLaps: Boolean, canGoBackToStart: Boolean): IntArray
 
     /** The pages behind the map in their order (wearable::screen::GetPages), as ScreenLists.Page. */
     @JvmStatic

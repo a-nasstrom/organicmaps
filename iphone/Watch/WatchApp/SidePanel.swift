@@ -2,8 +2,8 @@ import SwiftUI
 import WatchKit
 
 /// The panel on the left of the map during an outing, in every view: what it shows is the core's choice
-/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap opens the menu, a swipe the workout's
-/// pages.
+/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap opens the menu, a swipe the outing's
+/// cards and pages: the handle at its bottom tells so.
 struct SidePanel: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var workout: WorkoutSession
@@ -24,8 +24,9 @@ struct SidePanel: View {
   /// has no room, so the large number is never drawn smaller to fit.
   private static let baseWidth: CGFloat = 61.5
   private static let swipe: CGFloat = 20
-  /// Of the screen's height, down to under the clock: the system puts it over the panel's top once no button is there.
-  private static let clockShare: CGFloat = 0.145
+  /// Above the first row, of the screen's height: it clears the roundest corner. The clock is in the middle of the map's
+  /// side of the screen (MapScreen keeps it there), not over the panel.
+  private static let topShare: CGFloat = 0.07
   /// What a row keeps free on its left, from the screen's side, and on its right, from the line: of the screen's width.
   private static let sideGap: CGFloat = 0.05
   private static let edgeGap: CGFloat = 0.04
@@ -61,11 +62,16 @@ struct SidePanel: View {
       .lineLimit(1)
       // Each row is in the middle of what the gaps leave.
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .padding(.top, Self.clockShare * screen.height)
+      .padding(.top, Self.topShare * screen.height)
       .padding(.leading, Self.sideGap * screen.width)
       .padding(.trailing, Self.edgeGap * screen.width + Self.edgeWidth)
       .frame(width: width)
       .background(palette.panel)
+      .overlay(alignment: .bottom) {
+        if onOpenPages != nil {
+          handle
+        }
+      }
       .overlay(alignment: .trailing) { edge }
       .contentShape(Rectangle())
     }
@@ -85,6 +91,17 @@ struct SidePanel: View {
           .accessibilityLabel(L("watch_workout"))
       }
     }
+  }
+
+  /// In the room under the last row, off the round corner.
+  private var handle: some View {
+    Image(systemName: "chevron.compact.up")
+      .font(.system(size: 13 * scale, weight: .bold))
+      .foregroundStyle(palette.secondaryText)
+      .frame(height: 8 * scale)
+      .padding(.bottom, 7 * scale)
+      .padding(.leading, Self.sideGap * screen.width)
+      .accessibilityHidden(true)
   }
 
   /// Between the groups goes what height is free, up to a limit: with few of them they stay together.

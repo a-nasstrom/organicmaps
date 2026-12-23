@@ -766,7 +766,7 @@ UNIT_TEST(WatchBridge_CardsFollowTheWayBack)
     return cards;
   };
   TEST_EQUAL(read(nil, wearable::BackSetting::Ask, false),
-             (std::vector<CardItem>{{Card::Pause}, {Card::Mark}, {Card::Back, false}, {Card::Stop}}), ());
+             (std::vector<CardItem>{{Card::Pause, false}, {Card::Mark, false}, {Card::Back, false}, {Card::Stop}}), ());
   WatchTarget target;
   TestCards(target, [&](wearable::BackSetting setting, bool countsLaps)
   { return read(target.GetWorkout(), setting, countsLaps); });

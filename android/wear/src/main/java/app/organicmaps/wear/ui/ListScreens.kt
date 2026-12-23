@@ -40,6 +40,7 @@ import app.organicmaps.wear.map.GpsMode
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
+import app.organicmaps.wear.route.BackSetting
 
 /**
  * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. When
@@ -142,7 +143,7 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 }
 
 /** The settings chosen on a screen of their own. */
-internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS }
+internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS, BACK_LEADS }
 
 /** Where the settings lead. */
 internal class SettingsLinks(private val open: (SettingChoice) -> Unit) {
@@ -169,6 +170,7 @@ private class SettingsTexts(
     val namePlacement: String,
     val gpsMode: String,
     val maxHeartRate: String,
+    val backSetting: String,
     val mapTitle: String,
     val outingTitle: String,
     val systemTitle: String,
@@ -184,6 +186,7 @@ private class SettingsTexts(
                 namePlacement = stringResource(settings.namePlacement.title),
                 gpsMode = stringResource(settings.gpsMode.title),
                 maxHeartRate = heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto),
+                backSetting = stringResource(settings.backSetting.title),
                 mapTitle = stringResource(R.string.map),
                 outingTitle = stringResource(R.string.watch_outing),
                 systemTitle = stringResource(R.string.watch_system),
@@ -252,6 +255,9 @@ private fun ListRows.settingsRow(
 
         ScreenLists.SettingsRow.ROUTING_OPTIONS ->
             choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
+
+        ScreenLists.SettingsRow.BACK_LEADS ->
+            choice(R.string.watch_back_leads, links.to(SettingChoice.BACK_LEADS)) { texts.backSetting }
 
         ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
 
@@ -349,6 +355,19 @@ internal fun GpsModeScreen(state: AppState, onDone: () -> Unit) {
     }
 }
 
+/** Where the Back card of an outing leads by. */
+@Composable
+internal fun BackLeadsScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_back_leads),
+        options = BackSetting.entries.map { stringResource(it.title) to it },
+        selected = state.settings.backSetting,
+    ) { setting ->
+        state.change(state.settings.copy(backSetting = setting))
+        onDone()
+    }
+}
+
 /** What the heart rate's zones count from: the watch does not tell the user's age. */
 @Composable
 internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
@@ -405,6 +424,14 @@ private val NamePlacement.title: Int
 
 // "Auto" as on watchOS, where it is the age's; a watch without the age shows no zones.
 private fun heartRateText(rate: Int) = if (rate > 0) rate.toString() else null
+
+private val BackSetting.title: Int
+    get() =
+        when (this) {
+            BackSetting.TRACK -> R.string.watch_back_same_way
+            BackSetting.SHORTEST -> R.string.watch_back_by_route
+            BackSetting.ASK -> R.string.watch_back_ask
+        }
 
 private val GpsMode.title: Int
     get() =

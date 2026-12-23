@@ -267,6 +267,19 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeWayBack(session: Long, mark: Int, mode: Int): FloatArray
 
+    /**
+     * The rest of a way back followed when the app was killed (wearable::GetResumeWayBack), of the route's line and its
+     * [RouterNative.nativeBreaks], from the progress journaled: the layout of [nativeWayBack].
+     */
+    @JvmStatic
+    external fun nativeResumeWayBack(
+        latLons: FloatArray,
+        breaks: DoubleArray,
+        passedMeters: Double,
+        userLat: Double,
+        userLon: Double,
+    ): FloatArray
+
     @JvmStatic
     external fun nativeEnd(session: Long, mono: Double, wallMs: Long)
 

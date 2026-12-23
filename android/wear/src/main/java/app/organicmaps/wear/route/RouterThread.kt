@@ -193,7 +193,7 @@ internal fun buildOnThread(
         RouteResult.SUCCESS ->
             BuildResult(
                 code,
-                RouteData.read(RouterNative.nativeRouteData(router)),
+                RouteData.of(router),
                 RouterNative.nativeMissingMapsAlongRoute(router).toList(),
             )
 
@@ -213,7 +213,7 @@ internal fun buildOnThread(
     }
 }
 
-/** A trail or a track followed from the user, on the router's thread. */
+/** A trail, a track or the way back followed from the user, on the router's thread. */
 internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pair<Double, Double>): BuildResult {
     val code =
         when (by) {
@@ -243,13 +243,23 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                     by.fromStart,
                 )
 
+            is Course.OfWayBack ->
+                RouterNative.nativeFollowWayBack(
+                    router,
+                    type.code,
+                    by.back.line,
+                    by.back.breaks,
+                    user.first,
+                    user.second,
+                )
+
             Course.Roads -> RouteResult.ERROR.ordinal
         }
     return when (val result = RouteResult.entries[code]) {
         RouteResult.SUCCESS ->
             BuildResult(
                 result,
-                RouteData.read(RouterNative.nativeRouteData(router)),
+                RouteData.of(router),
                 RouterNative.nativeMissingMapsAlongRoute(router).toList(),
                 RouterNative.nativeEntersAtNearest(router),
             )

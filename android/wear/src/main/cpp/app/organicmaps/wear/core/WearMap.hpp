@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/guidance.hpp"
 #include "wearable/look.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -108,8 +109,11 @@ public:
   // For the router, which reads the maps on its own thread.
   DataSource & GetDataSource() { return m_framework.GetDataSource(); }
 
-  // The planned route and the approach to its start as latitude and longitude pairs; empty clears them.
-  void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach);
+  // The planned route with its breaks (Guidance::GetBreaks) and the approach to its start; empty clears them.
+  void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach,
+                std::vector<wearable::RouteBreak> const & breaks = {});
+  // The marks dropped on the outing, in their order; empty clears them.
+  void SetOutingMarks(std::vector<m2::PointD> && marks);
   // Meters above the sea from the terrain files, NaN where there are none.
   double GetElevation(double lat, double lon) const;
 

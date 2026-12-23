@@ -59,17 +59,18 @@ import kotlin.math.sqrt
 
 /**
  * The panel on the left of the map during an outing, in place of the turn's banner, the bars and the arc: what is in it
- * is the core's choice ([SidePanel]), here it is only drawn, each thing always at its own height ([Slot]). A tap opens
- * the menu; the screen's main action without a touch, the workout's pages. The one bright line at its edge is filled
- * from the bottom by the way done along the route.
+ * is the core's choice ([SidePanel]), here it is only drawn, each thing always at its own height ([Slot]). A tap,
+ * and the screen's main action without a touch, open the workout's cards and pages, which the handle at the bottom
+ * tells; the phone's route, with none, the menu. The one bright line at its edge is filled from the bottom by the way
+ * done along the route.
  */
 @Composable
 internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit, onPages: () -> Unit) {
     val configuration = LocalConfiguration.current
     val edge = palette.panelEdge
     val done = palette.route
-    val main =
-        if (state.navigator.workout.isRunning) rememberMainAction(R.string.details, onPages).modifier else Modifier
+    val hasPages = state.navigator.workout.isRunning
+    val main = if (hasPages) rememberMainAction(R.string.details, onPages).modifier else Modifier
     val place =
         PanelPlace(
             configuration.screenWidthDp.toFloat(),
@@ -88,7 +89,11 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit
                 .overMap()
                 .background(palette.panel)
                 .drawBehind { drawEdge(panel, place, edge, done) }
-                .clickable(onClickLabel = stringResource(R.string.menu), role = Role.Button, onClick = onMenu),
+                .clickable(
+                    onClickLabel = stringResource(if (hasPages) R.string.details else R.string.menu),
+                    role = Role.Button,
+                    onClick = if (hasPages) onPages else onMenu,
+                ),
         ) {
             val turn = state.shownTurn
             val shownTurn = panel.turn
@@ -99,6 +104,7 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit
                 MainRows(state, panel, place)
                 LineRows(state, panel, place)
             }
+            if (hasPages) Handle(place)
         }
     }
 }
@@ -120,6 +126,7 @@ internal enum class Slot(val top: Float, val bottom: Float) {
     // Two lines in the place of one.
     FIRST_OF_TWO(0.667f, 0.701f),
     SECOND_OF_TWO(0.728f, 0.762f),
+    HANDLE(0.800f, 0.830f),
 }
 
 /** The panel on a screen of the size in dp: the width the circle leaves a row at its height. */
@@ -172,6 +179,12 @@ private fun BoxScope.InSlot(place: PanelPlace, slot: Slot, content: @Composable 
         Modifier.align(Alignment.TopStart).absoluteOffset(left.dp, (place.height * slot.top).dp).size(room, height),
         contentAlignment = Alignment.CenterEnd,
     ) { content(room) }
+}
+
+// What is under the panel comes up from here.
+@Composable
+private fun BoxScope.Handle(place: PanelPlace) = InSlot(place, Slot.HANDLE) {
+    Symbol(R.drawable.ic_expand_less, palette.secondaryText, (place.height * HANDLE_ICON).dp)
 }
 
 // The heart rate, or in its place why the numbers are not of now.
@@ -382,6 +395,7 @@ private const val NARROW_SPACE = '\u202F'
 // Of the screen's height, measured as the slots are: the texts by their font's size, the icons with their margins.
 private const val HEART_TEXT = 0.042f
 private const val STATE_SIGN = 0.065f
+private const val HANDLE_ICON = 0.1f
 private const val TURN_ICON = 0.142f
 private const val TURN_ICON_MARGIN = 0.12f
 private const val TURN_TEXT = 0.054f

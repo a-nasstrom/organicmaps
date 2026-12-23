@@ -269,7 +269,7 @@ internal class Guide(
                 newState.hasMapHere,
             )
         when (action) {
-            RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
+            RouterNative.REBUILD_BUILD -> rebuild(newState, location)
 
             RouterNative.REBUILD_COULD_NOT ->
                 Log.i(
@@ -313,27 +313,35 @@ internal class Guide(
         couldNotRebuild = false
     }
 
-    private fun rebuild(onlyApproach: Boolean, location: Location) {
+    private fun rebuild(state: NavigationState, location: Location) {
+        val onlyApproach = state.isOnApproach
+        val isInBreak = state.isInBreak
         val finish =
             navigator.destination ?: run {
                 RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), false)
                 return
             }
         isRerouting = true
-        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS.
-        if (!onlyApproach) voice.say(router.recalculatingText)
+        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS; nor
+        // in a break of a way back, where the way was only a proposal.
+        if (!onlyApproach && !isInBreak) voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
         val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
         val type = navigator.type
         router.run({ handle ->
             val code =
-                if (onlyApproach) {
-                    RouteResult.entries[RouterNative.nativeBuildApproach(handle, start.first, start.second)]
-                } else {
-                    buildRoute(handle, type, points, user = null)
+                when {
+                    onlyApproach ->
+                        RouteResult.entries[RouterNative.nativeBuildApproach(handle, start.first, start.second)]
+
+                    // Another way over it, the rest as it was.
+                    isInBreak ->
+                        RouteResult.entries[RouterNative.nativeRebuildWayBack(handle, start.first, start.second)]
+
+                    else -> buildRoute(handle, type, points, user = null)
                 }
-            if (code == RouteResult.SUCCESS) RouteData.read(RouterNative.nativeRouteData(handle)) else null
+            if (code == RouteResult.SUCCESS) RouteData.of(handle) else null
         }) { route ->
             if (number != session) return@run
             isRerouting = false

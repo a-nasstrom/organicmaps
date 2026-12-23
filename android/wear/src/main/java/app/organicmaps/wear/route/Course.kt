@@ -19,6 +19,9 @@ internal sealed interface Course {
      * nearest point is much closer (run G3).
      */
     class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true, val fromStart: Boolean = false) : Course
+
+    /** Back along the walked track, always from its first point. */
+    class OfWayBack(val back: WayBack) : Course
 }
 
 /** Latitude and longitude pairs the other way. */

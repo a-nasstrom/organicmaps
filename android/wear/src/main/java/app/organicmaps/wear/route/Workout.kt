@@ -152,6 +152,10 @@ internal class Workout(
     var onMark: ((WorkoutMark?) -> Unit)? = null
     private var mark: WorkoutMark? = null
 
+    /** The outing's marks, latitude and longitude pairs in their order, a recovered one's too; none once it is over. */
+    var onMarks: ((FloatArray) -> Unit)? = null
+    private var markCount = 0
+
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
 
@@ -306,6 +310,34 @@ internal class Workout(
         if (!isRunning || handle == 0L) return
         SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         update()
+    }
+
+    /** The outing under way for the core's lists; 0 on the approach to a route's start, where none counts yet. */
+    val outingSession: Long get() = if (waitsForRoute) 0L else session
+
+    /**
+     * Marks the place on the outing, with a tap and a notice; whether it is a new one, not the last one's spot again.
+     * Null while no outing counts.
+     */
+    fun dropMark(lat: Double, lon: Double): Boolean? {
+        if (outingSession == 0L) return null
+        val mark = SessionNative.nativeDropMark(session, now(), lat, lon)
+        if (mark.isEmpty()) return null
+        events.tellMark(mark[0].toInt())
+        update()
+        return mark[SessionNative.MARK_SIZE] != 0.0
+    }
+
+    /** What Back offers now by the setting: nothing, one way, done at once, or the rows of one question. */
+    fun backChoices(setting: BackSetting): List<BackChoice> {
+        if (outingSession == 0L) return emptyList()
+        return BackChoice.readAll(SessionNative.nativeBackChoices(session, setting.ordinal))
+    }
+
+    fun wayBack(choice: BackChoice): WayBack? {
+        if (outingSession == 0L) return null
+        val mode = if (choice.isByTrack) SessionNative.BACK_BY_TRACK else SessionNative.BACK_SHORTEST
+        return WayBack.read(SessionNative.nativeWayBack(session, choice.mark, mode))
     }
 
     fun markLap() {
@@ -517,6 +549,7 @@ internal class Workout(
         session = 0L
         sampleCount = -1
         way.clear()
+        showMarks(DoubleArray(0))
         // Saved or dropped: the workout is no longer one to recover (owner's choice 4: journals are not kept).
         if (!keepsJournal && journal.exists() && !journal.delete()) Log.w(TAG, "The journal of a workout stays")
     }
@@ -570,7 +603,15 @@ internal class Workout(
                 ascent = snapshot[SessionNative.Snapshot.ASCENT].known,
             )
         readSamplesAndWay(handle)
+        showMarks(SessionNative.nativeMarks(handle))
         schedule(handle)
+    }
+
+    private fun showMarks(marks: DoubleArray) {
+        val count = marks.size / SessionNative.MARK_SIZE
+        if (count == markCount) return
+        markCount = count
+        onMarks?.invoke(FloatArray(count * 2) { marks[it / 2 * SessionNative.MARK_SIZE + 1 + it % 2].toFloat() })
     }
 
     // The session's events since the last update: the laps and the way back at the start told; whether a pause was

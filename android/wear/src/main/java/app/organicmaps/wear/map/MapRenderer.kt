@@ -267,11 +267,24 @@ internal class MapRenderer(
         return HashMap<String, Long>().apply { repeat(buffer.int) { put(buffer.string(), buffer.double.toLong()) } }
     }
 
-    /** The planned route and the approach to its start as latitude and longitude pairs; empty ones clear them. */
-    fun setRoute(route: FloatArray, approach: FloatArray) {
+    /**
+     * The planned route and the approach to its start as latitude and longitude pairs; empty ones clear them. A way
+     * back's breaks, from and to in meters along it, are drawn as an approach.
+     */
+    fun setRoute(route: FloatArray, approach: FloatArray, breaks: DoubleArray = DoubleArray(0)) {
         handler.post {
             if (map == 0L) return@post
-            WearMapNative.nativeSetRoute(map, route, approach)
+            WearMapNative.nativeSetRoute(map, route, approach, breaks)
+            needsCompose = true
+            requestDisplay()
+        }
+    }
+
+    /** The marks dropped on the outing, latitude and longitude pairs in their order: badges over the map's labels. */
+    fun setOutingMarks(latLons: FloatArray) {
+        handler.post {
+            if (map == 0L) return@post
+            WearMapNative.nativeSetOutingMarks(map, latLons)
             needsCompose = true
             requestDisplay()
         }

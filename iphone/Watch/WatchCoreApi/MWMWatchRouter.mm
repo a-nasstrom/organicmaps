@@ -1632,6 +1632,18 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
   return self;
 }
 
+- (instancetype)initWithLine:(NSArray<NSNumber *> *)latLons
+                      breaks:(NSArray<NSNumber *> *)breaks
+                passedMeters:(double)passedMeters
+                        user:(CLLocationCoordinate2D)user
+{
+  std::vector<wearable::RouteBreak> routeBreaks;
+  for (NSUInteger i = 0; i + 1 < breaks.count; i += 2)
+    routeBreaks.push_back({breaks[i].doubleValue, breaks[i + 1].doubleValue});
+  return [self initWithWayBack:wearable::GetResumeWayBack(ToLatLons(latLons), routeBreaks, passedMeters,
+                                                          ms::LatLon(user.latitude, user.longitude))];
+}
+
 - (wearable::WayBack const &)coreWayBack
 {
   return _wayBack;

@@ -49,20 +49,13 @@ typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowGpsAccuracy,
   MWMWatchSettingsRowMaxHeartRate,
   MWMWatchSettingsRowRoutingOptions,
+  MWMWatchSettingsRowBackLeads,
   MWMWatchSettingsRowSystemGroup,
   MWMWatchSettingsRowUnits,
   MWMWatchSettingsRowMobileData,
   MWMWatchSettingsRowHealthConnect,
   MWMWatchSettingsRowVersion,
 } NS_SWIFT_NAME(WatchSettingsRow);
-
-/// The workout's controls (wearable::screen::Control).
-typedef NS_ENUM(NSInteger, MWMWatchControl) {
-  MWMWatchControlPause,
-  MWMWatchControlLap,
-  MWMWatchControlStop,
-  MWMWatchControlBackToStart,
-} NS_SWIFT_NAME(WatchControl);
 
 /// The controls as small cards (wearable::screen::Card).
 typedef NS_ENUM(NSInteger, MWMWatchCard) {
@@ -85,9 +78,9 @@ NS_SWIFT_NAME(WatchCardItem)
 
 /// The pages behind the map while a workout runs (wearable::screen::Page).
 typedef NS_ENUM(NSInteger, MWMWatchPage) {
+  MWMWatchPageControls,
   MWMWatchPageFields,
   MWMWatchPageAhead,
-  MWMWatchPageControls,
   MWMWatchPageMoreFields,
   MWMWatchPageElevation,
   MWMWatchPageHeartRate,
@@ -104,9 +97,6 @@ NS_SWIFT_NAME(WatchLists)
                             hasPosition:(BOOL)hasPosition
     NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:));
 + (NSArray<NSNumber *> *)settings;
-+ (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps
-                             canGoBackToStart:(BOOL)canGoBackToStart
-    NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
                                     backSetting:(MWMWatchBackSetting)backSetting

@@ -364,6 +364,7 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
             state,
             onAhead = { navController.navigate(Screen.AHEAD) },
             onField = { navController.navigate(Screen.field(it.ordinal)) },
+            onMenu = { navController.navigate(Screen.MENU) },
         ) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }
     composable(Screen.START_WORKOUT) {
@@ -535,6 +536,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
                         SettingChoice.NAMES -> Screen.NAMES
                         SettingChoice.APPEARANCE -> Screen.APPEARANCE
                         SettingChoice.UNITS -> Screen.UNITS
+                        SettingChoice.BACK_LEADS -> Screen.BACK_LEADS
                     },
                 )
             },
@@ -544,6 +546,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.NAMES) { NamePlacementScreen(state) { navController.popBackStack() } }
     composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
+    composable(Screen.BACK_LEADS) { BackLeadsScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
 
@@ -616,6 +619,7 @@ private object Screen {
     const val MAX_HEART_RATE = "max_heart_rate"
     const val NAMES = "names"
     const val UNITS = "units"
+    const val BACK_LEADS = "backLeads"
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"

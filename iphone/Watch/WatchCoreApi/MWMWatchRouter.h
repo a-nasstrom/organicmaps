@@ -739,6 +739,12 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSArray<NSNumber *> * line;
 /// The indices of the line's points the way to is not known.
 @property(nonatomic, readonly) NSArray<NSNumber *> * breaks;
+/// The rest of one followed when the app was killed (wearable::GetResumeWayBack): of the route's line (lat, lon pairs)
+/// and its `wayBackBreaks`, both saved, from the progress journaled.
+- (instancetype)initWithLine:(NSArray<NSNumber *> *)latLons
+                      breaks:(NSArray<NSNumber *> *)breaks
+                passedMeters:(double)passedMeters
+                        user:(CLLocationCoordinate2D)user NS_SWIFT_NAME(init(resuming:breaks:passedMeters:user:));
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
