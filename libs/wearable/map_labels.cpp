@@ -14,6 +14,7 @@
 #include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -39,6 +40,13 @@ size_t constexpr kPlacesAhead = 3;
 // The user is looked for on the route this far back and ahead of the last place on it, before the rest of the route.
 double constexpr kProgressBackMeters = 50;
 double constexpr kProgressAheadMeters = 200;
+
+// The way's name keeps this much of its text's size from the edge of the screen.
+float constexpr kEdgeGap = 0.4f;
+// Narrower than this many of its text's sizes, a name goes to the other side of the position.
+float constexpr kMinNameWidth = 4.5f;
+// Of a capsule's height, its text's size: the height of a line and the capsule's room around it.
+float constexpr kCapsuleHeight = 1.5f;
 
 // The point of the line nearest to the point, and the meters to it.
 std::pair<m2::PointD, double> GetNearest(std::vector<m2::PointD> const & line, m2::PointD const & point)
@@ -172,6 +180,34 @@ PlacedCapsule MakeWayCapsule(std::string const & name, m2::PointF const & center
   TextStyle const text{style.m_fontSize, look.m_capsuleText, 0 /* haloColor */};
   return MakeCapsule(measurer, FitText(name, style.m_fontSize, style.m_maxCapsuleWidthPx, measurer), text,
                      look.m_capsule, center);
+}
+
+std::optional<WayNamePlace> GetWayNamePlace(m2::PointF const & position, m2::PointF const & screenSize, bool isRound,
+                                            float offset, OutingStyle const & style)
+{
+  float const halfHeight = kCapsuleHeight * style.m_fontSize / 2;
+  float const gap = kEdgeGap * style.m_fontSize;
+  m2::PointF const middle = screenSize / 2.0f;
+  // The width around the position at the capsule's edge farther from the screen's middle.
+  auto const getWidth = [&](float offsetY)
+  {
+    float const y = position.y + offsetY;
+    float const edge = std::max(std::abs(y - halfHeight - middle.y), std::abs(y + halfHeight - middle.y)) + gap;
+    if (edge >= middle.y)
+      return 0.0f;
+    float const halfScreen = isRound ? middle.x * std::sqrt(1 - edge * edge / (middle.y * middle.y)) : middle.x;
+    return std::max(2 * (halfScreen - gap - std::abs(position.x - middle.x)), 0.0f);
+  };
+  // The capsule's round ends take room beside its text.
+  auto const place = [&](float offsetY, float width) -> std::optional<WayNamePlace>
+  {
+    if (width < kMinNameWidth * style.m_fontSize)
+      return {};
+    float const text = width - 2 * halfHeight;
+    return WayNamePlace{offsetY, style.m_maxCapsuleWidthPx > 0 ? std::min(text, style.m_maxCapsuleWidthPx) : text};
+  };
+  auto const under = place(offset, getWidth(offset));
+  return under ? under : place(-offset, getWidth(-offset));
 }
 
 void PlacesAhead::Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position)

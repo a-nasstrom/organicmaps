@@ -26,6 +26,7 @@ struct Outing
   std::optional<m2::PointD> m_position;
   // The screen's width beside the panel, which the capsules keep to; 0 for any.
   float m_freeWidthPx = 0;
+  bool m_isRoundScreen = false;
 };
 
 // How an overlay of this kind is drawn; nothing when it is hidden, and then a tap does not find it either.
@@ -49,6 +50,18 @@ void DressForOuting(std::vector<cpu_render::Overlay> & overlays, OutingStyle con
 // The name of the way being followed as a capsule.
 cpu_render::PlacedCapsule MakeWayCapsule(std::string const & name, m2::PointF const & center, OutingStyle const & style,
                                          cpu_render::TextMeasurer const & measurer);
+
+// Of the followed way's name: its middle below the position, negative above it, and the most width it may have.
+struct WayNamePlace
+{
+  float m_offsetY = 0;
+  float m_maxWidthPx = 0;
+};
+
+// Under the position, or over it when the edge of the screen, or the rim of a round one, leaves no room there; no wider
+// than the rim lets at that height. None where neither has room, as for a position at the very edge.
+std::optional<WayNamePlace> GetWayNamePlace(m2::PointF const & position, m2::PointF const & screenSize, bool isRound,
+                                            float offset, OutingStyle const & style);
 
 // The text cut to the width with an ellipsis.
 std::string FitText(std::string const & text, float fontSize, float maxWidth,

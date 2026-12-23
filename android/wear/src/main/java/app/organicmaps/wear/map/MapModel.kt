@@ -823,7 +823,8 @@ internal class MapModel(
         }
         val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
-        renderer.setScene(scene.copy(isOuting = isOuting, freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()))
+        val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
+        renderer.setScene(scene.copy(isOuting = isOuting, freeWidthPx = freeWidthPx, isRoundScreen = isRoundScreen))
         onCameraMoved?.invoke()
     }
 

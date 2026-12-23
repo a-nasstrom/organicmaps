@@ -45,6 +45,7 @@ internal data class MapScene(
     val isOuting: Boolean = false,
     /** The screen's width beside the panel, pixels. */
     val freeWidthPx: Float = 0f,
+    val isRoundScreen: Boolean = false,
 )
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
@@ -572,6 +573,7 @@ internal class MapRenderer(
             position?.lat ?: 0.0,
             position?.lon ?: 0.0,
             current.freeWidthPx,
+            current.isRoundScreen,
         )
     }
 

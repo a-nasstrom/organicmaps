@@ -58,7 +58,8 @@ internal object WearMapNative {
 
     /**
      * What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position if known
-     * and the screen's width beside the panel. True when the labels must be placed again; the tiles stay.
+     * and the screen: its width beside the panel, whether it is round. True when the labels must be placed again; the
+     * tiles stay.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -69,6 +70,7 @@ internal object WearMapNative {
         lat: Double,
         lon: Double,
         freeWidthPx: Float,
+        isRoundScreen: Boolean,
     ): Boolean
 
     @JvmStatic

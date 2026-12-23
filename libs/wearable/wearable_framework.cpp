@@ -617,11 +617,18 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
   std::vector<m2::RectF> taken;
   if (auto const name = m_followedWay.GetName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
   {
-    m2::PointF const offset(0, static_cast<float>(kWayNameOffset * m_params.m_visualScale));
-    wayName = MakeWayCapsule(name, offset, outingStyle, measurer);
-    m2::RectF rect = wayName->m_rect;
-    rect.Offset(ToScreen(viewport, *m_outing.m_position));
-    taken.push_back(rect);
+    m2::PointF const position = ToScreen(viewport, *m_outing.m_position);
+    auto const place = GetWayNamePlace(position, screen.RightTop(), m_outing.m_isRoundScreen,
+                                       static_cast<float>(kWayNameOffset * m_params.m_visualScale), outingStyle);
+    if (place)
+    {
+      OutingStyle nameStyle = outingStyle;
+      nameStyle.m_maxCapsuleWidthPx = place->m_maxWidthPx;
+      wayName = MakeWayCapsule(name, {0, place->m_offsetY}, nameStyle, measurer);
+      m2::RectF rect = wayName->m_rect;
+      rect.Offset(position);
+      taken.push_back(rect);
+    }
   }
   auto placed = cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen, taken);
   placed.m_wayName = std::move(wayName);

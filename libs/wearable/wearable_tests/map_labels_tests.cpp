@@ -126,6 +126,38 @@ UNIT_TEST(MapLabels_Dots)
   }
 }
 
+UNIT_TEST(MapLabels_WayNamePlace)
+{
+  OutingStyle const style{View::NeonBlue, 24, 288};
+  float constexpr kOffset = 52;
+  m2::PointF const size(384, 384);
+  // Guided, in the middle and beside a panel, on the round and the rectangular screen: under the position.
+  for (bool const isRound : {true, false})
+  {
+    for (m2::PointF const & position : {m2::PointF(192, 250), m2::PointF(253, 238), m2::PointF(192, 288)})
+    {
+      auto const place = GetWayNamePlace(position, size, isRound, kOffset, style);
+      TEST(place, (position));
+      TEST_EQUAL(place->m_offsetY, kOffset, (isRound, position));
+      TEST_LESS_OR_EQUAL(place->m_maxWidthPx, style.m_maxCapsuleWidthPx, ());
+      if (!isRound)
+        continue;
+      // Its lower corners are inside the rim.
+      m2::PointF const corner(std::abs(position.x - 192) + place->m_maxWidthPx / 2, position.y + kOffset + 18 - 192);
+      TEST_LESS(corner.Length(), 192, (position));
+    }
+  }
+  // Low on the screen it goes over the position; nowhere when that is at the edge.
+  for (bool const isRound : {true, false})
+  {
+    auto const place = GetWayNamePlace({192, 340}, size, isRound, kOffset, style);
+    TEST(place, (isRound));
+    TEST_EQUAL(place->m_offsetY, -kOffset, (isRound));
+  }
+  TEST(!GetWayNamePlace({384, 192}, size, true, kOffset, style), ());
+  TEST(!GetWayNamePlace({-50, 192}, size, false, kOffset, style), ());
+}
+
 UNIT_TEST(MapLabels_PlacesAhead)
 {
   using Kind = AheadKind;

@@ -212,13 +212,11 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSe
   return Map(handle).SetStyle(outdoors, static_cast<wearable::View>(view));
 }
 
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetOuting(JNIEnv *, jclass, jlong handle,
-                                                                                        jboolean isActive,
-                                                                                        jboolean hasPosition,
-                                                                                        jdouble lat, jdouble lon,
-                                                                                        jfloat freeWidthPx)
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetOuting(
+    JNIEnv *, jclass, jlong handle, jboolean isActive, jboolean hasPosition, jdouble lat, jdouble lon,
+    jfloat freeWidthPx, jboolean isRoundScreen)
 {
-  wearable::Outing outing{static_cast<bool>(isActive), {}, freeWidthPx};
+  wearable::Outing outing{static_cast<bool>(isActive), {}, freeWidthPx, static_cast<bool>(isRoundScreen)};
   if (hasPosition)
     outing.m_position = mercator::FromLatLon(lat, lon);
   return Map(handle).SetOuting(outing);
