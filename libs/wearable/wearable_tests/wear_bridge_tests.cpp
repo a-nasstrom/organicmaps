@@ -83,6 +83,10 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowWayBack(JNIEnv *, jclass, jlong, jint,
                                                                                        jfloatArray, jintArray, jdouble,
                                                                                        jdouble);
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeWayBack(JNIEnv *, jclass,
+                                                                                               jfloatArray,
+                                                                                               jdoubleArray, jdouble,
+                                                                                               jdouble, jdouble);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(JNIEnv *, jclass, jlong,
                                                                                         jdouble, jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(JNIEnv *, jclass, jlong);
@@ -1142,6 +1146,20 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   TEST_EQUAL(FakeJni::Doubles(Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(env, nullptr, handle)), breaks,
              ());
 
+  // Killed at its beginning: the line and the breaks as the app saves them give the same way back.
+  auto const & route =
+      FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(env, nullptr, handle));
+  size_t offset = 0;
+  std::vector<float> saved(static_cast<size_t>(Take<int32_t>(route, offset)) * 2);
+  for (auto & value : saved)
+    value = Take<float>(route, offset);
+  auto const resumed = ReadWayBack(FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeResumeWayBack(
+      env, nullptr, jni.Floats(saved), jni.Doubles(breaks), 0, user.m_lat, user.m_lon)));
+  TEST(resumed, ());
+  TEST_EQUAL(resumed->m_breaks.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(resumed->m_target.m_lat, back->m_target.m_lat, 1e-4, ());
+  TEST_ALMOST_EQUAL_ABS(resumed->m_target.m_lon, back->m_target.m_lon, 1e-4, ());
+
   target.End(mono, 1'766'000'000'000 + std::llround((mono - kMonoStart) * 1000));
   TEST(drop(400, 700).empty(), ("Ended"));
 }
@@ -1399,6 +1417,11 @@ UNIT_TEST(WearBridge_MapLabelsOfAnOuting)
   TEST_EQUAL(guided.m_badges.size(), 1, ());
   TEST_EQUAL(guided.m_badges[0].m_symbol, -1, ());
   map.SetRoute({}, {});
+  // A mark dropped on the outing: a badge at once.
+  map.SetOutingMarks({at(view.m_lon + 0.001)});
+  Labels const marked(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(marked.m_badges.size(), 1, ());
+  map.SetOutingMarks({});
   map.SetStyle(false /* outdoors */, wearable::View::Light);
   for (size_t i = 5; i + 6 < tiles.size(); i += 7)
     map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));

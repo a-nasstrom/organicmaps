@@ -73,6 +73,32 @@ std::string ToNative(JNIEnv * env, jstring text)
   env->ReleaseStringUTFChars(text, chars);
   return result;
 }
+
+std::vector<ms::LatLon> ToLatLons(JNIEnv * env, jfloatArray latLons)
+{
+  jsize const size = env->GetArrayLength(latLons);
+  std::vector<float> values(static_cast<size_t>(size));
+  env->GetFloatArrayRegion(latLons, 0, size, values.data());
+  std::vector<ms::LatLon> line;
+  line.reserve(values.size() / 2);
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    line.emplace_back(values[i], values[i + 1]);
+  return line;
+}
+
+// See SessionNative.WayBack for the layout.
+jfloatArray ToJava(JNIEnv * env, wearable::WayBack const & back)
+{
+  std::vector<float> values = {static_cast<float>(back.m_target.m_lat), static_cast<float>(back.m_target.m_lon),
+                               static_cast<float>(back.m_breaks.size())};
+  for (size_t const at : back.m_breaks)
+    values.push_back(static_cast<float>(at));
+  for (auto const & point : back.m_line)
+    values.insert(values.end(), {static_cast<float>(point.m_lat), static_cast<float>(point.m_lon)});
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(values.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
 }  // namespace session_jni
 
 extern "C"
@@ -234,15 +260,8 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
     JNIEnv * env, jclass, jfloatArray latLons, jboolean byRoads, jboolean waitsForRoute, jdouble passedMeters,
     jdouble userLat, jdouble userLon)
 {
-  jsize const size = env->GetArrayLength(latLons);
-  std::vector<float> values(static_cast<size_t>(size));
-  env->GetFloatArrayRegion(latLons, 0, size, values.data());
-  std::vector<ms::LatLon> line;
-  line.reserve(values.size() / 2);
-  for (size_t i = 0; i + 1 < values.size(); i += 2)
-    line.emplace_back(values[i], values[i + 1]);
-  auto const course =
-      wearable::GetResumeCourse(line, byRoads, waitsForRoute, passedMeters, ms::LatLon(userLat, userLon));
+  auto const course = wearable::GetResumeCourse(session_jni::ToLatLons(env, latLons), byRoads, waitsForRoute,
+                                                passedMeters, ms::LatLon(userLat, userLon));
   auto const start = course.m_start.value_or(ms::LatLon());
   std::vector<float> out = {course.m_byRoads ? 1.f : 0.f, course.m_start ? 1.f : 0.f, static_cast<float>(start.m_lat),
                             static_cast<float>(start.m_lon), course.m_hasApproach ? 1.f : 0.f};
@@ -344,19 +363,23 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
                                                                                          jlong handle, jint mark,
                                                                                          jint mode)
 {
-  std::vector<float> values;
-  if (auto const back = wearable::GetWayBack(session_jni::Get(handle), {mark, static_cast<wearable::BackMode>(mode)}))
-  {
-    values = {static_cast<float>(back->m_target.m_lat), static_cast<float>(back->m_target.m_lon),
-              static_cast<float>(back->m_breaks.size())};
-    for (size_t const at : back->m_breaks)
-      values.push_back(static_cast<float>(at));
-    for (auto const & point : back->m_line)
-      values.insert(values.end(), {static_cast<float>(point.m_lat), static_cast<float>(point.m_lon)});
-  }
-  jfloatArray result = env->NewFloatArray(static_cast<jsize>(values.size()));
-  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
-  return result;
+  auto const back = wearable::GetWayBack(session_jni::Get(handle), {mark, static_cast<wearable::BackMode>(mode)});
+  return back ? session_jni::ToJava(env, *back) : env->NewFloatArray(0);
+}
+
+// The rest of a way back followed when the app was killed (wearable::GetResumeWayBack), of the route's line, lat, lon
+// pairs, and its RouterNative.nativeBreaks: the layout of nativeWayBack.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeWayBack(
+    JNIEnv * env, jclass, jfloatArray latLons, jdoubleArray breaks, jdouble passedMeters, jdouble userLat,
+    jdouble userLon)
+{
+  std::vector<double> meters(static_cast<size_t>(env->GetArrayLength(breaks)));
+  env->GetDoubleArrayRegion(breaks, 0, static_cast<jsize>(meters.size()), meters.data());
+  std::vector<wearable::RouteBreak> routeBreaks;
+  for (size_t i = 0; i + 1 < meters.size(); i += 2)
+    routeBreaks.push_back({meters[i], meters[i + 1]});
+  return session_jni::ToJava(env, wearable::GetResumeWayBack(session_jni::ToLatLons(env, latLons), routeBreaks,
+                                                             passedMeters, ms::LatLon(userLat, userLon)));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEnd(JNIEnv *, jclass, jlong handle,

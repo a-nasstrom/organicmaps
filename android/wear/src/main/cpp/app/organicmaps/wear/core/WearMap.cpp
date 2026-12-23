@@ -509,10 +509,17 @@ wearable::PlaceSearch & WearMap::GetSearch()
   return *m_search;
 }
 
-void WearMap::SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach)
+void WearMap::SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach,
+                       std::vector<wearable::RouteBreak> const & breaks)
 {
-  m_framework.GetUserLayer().SetRoute(std::move(points));
+  m_framework.GetUserLayer().SetRoute(std::move(points), breaks);
   m_framework.GetUserLayer().SetApproach(std::move(approach));
+  m_needsPlacement = true;
+}
+
+void WearMap::SetOutingMarks(std::vector<m2::PointD> && marks)
+{
+  m_framework.GetUserLayer().SetOutingMarks(std::move(marks));
   m_needsPlacement = true;
 }
 
