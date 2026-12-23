@@ -100,7 +100,7 @@ enum class Card : uint8_t
   Continue,
   // "I was here": a mark at the position.
   Mark,
-  // The way back to the start.
+  // The way back to the start: always there, or Stop would move under the finger where it appears.
   Back,
   Stop,
   Lap,
@@ -114,10 +114,19 @@ struct CardsState
   bool m_countsLaps = false;
 };
 
-// Nearer to the start there is no way back to speak of.
+// Nearer to the start there is no way back to speak of: Card::Back is disabled.
 double constexpr kMinBackMeters = 50;
 
-std::vector<Card> GetCards(CardsState const & state);
+struct CardItem
+{
+  bool operator==(CardItem const &) const = default;
+
+  Card m_card = Card::Pause;
+  // Shown pale and not pressed when not.
+  bool m_isEnabled = true;
+};
+
+std::vector<CardItem> GetCards(CardsState const & state);
 
 // The pages behind the map while a workout runs, in their order (pages on watchOS, sections of one list on Wear OS).
 enum class Page : uint8_t
@@ -159,5 +168,6 @@ std::string DebugPrint(MenuEntry entry);
 std::string DebugPrint(SettingsRow row);
 std::string DebugPrint(Control control);
 std::string DebugPrint(Card card);
+std::string DebugPrint(CardItem const & item);
 std::string DebugPrint(Page page);
 }  // namespace wearable::screen

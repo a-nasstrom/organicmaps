@@ -51,6 +51,9 @@ internal object ScreenLists {
     /** The controls as small cards (wearable::screen::Card). */
     enum class Card { PAUSE, CONTINUE, MARK, BACK, STOP, LAP }
 
+    /** Shown pale and not pressed when not enabled. */
+    data class CardItem(val card: Card, val isEnabled: Boolean)
+
     enum class Page { FIELDS, AHEAD, CONTROLS, MORE_FIELDS, ELEVATION, HEART_RATE }
 
     // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
@@ -69,8 +72,10 @@ internal object ScreenLists {
         WearMapNative.nativeControls(countsLaps, canGoBackToStart).map { Control.entries[it] }
 
     /** [metersFromStart] as the crow flies, null before the first position. */
-    fun cards(isPausedByUser: Boolean, metersFromStart: Double?, countsLaps: Boolean): List<Card> =
-        SidePanelNative.nativeCards(isPausedByUser, metersFromStart ?: Double.NaN, countsLaps).map { Card.entries[it] }
+    fun cards(isPausedByUser: Boolean, metersFromStart: Double?, countsLaps: Boolean): List<CardItem> = SidePanelNative
+        .nativeCards(isPausedByUser, metersFromStart ?: Double.NaN, countsLaps)
+        .toList()
+        .chunked(2) { (card, isEnabled) -> CardItem(Card.entries[card], isEnabled != 0) }
 
     fun pages(
         hasAhead: Boolean,

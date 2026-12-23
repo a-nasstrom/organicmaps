@@ -1052,6 +1052,6 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 11, 4, 3, static_cast<jint>(wearable::Metric::Count), 22, 11}), ());
+             (std::vector<jint>{6, 11, 4, 3, static_cast<jint>(wearable::Metric::Count), 23, 12}), ());
 }
 }  // namespace wear_bridge_tests

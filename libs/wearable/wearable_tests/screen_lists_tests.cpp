@@ -46,14 +46,16 @@ UNIT_TEST(ScreenLists_Controls)
 UNIT_TEST(ScreenLists_Cards)
 {
   using enum Card;
-  // No position yet, at the start, just at the limit: no way back.
-  TEST_EQUAL(GetCards({}), (std::vector<Card>{Pause, Mark, Stop}), ());
-  TEST_EQUAL(GetCards({.m_metersFromStart = 0}), (std::vector<Card>{Pause, Mark, Stop}), ());
-  TEST_EQUAL(GetCards({.m_metersFromStart = kMinBackMeters}), (std::vector<Card>{Pause, Mark, Stop}), ());
-  TEST_EQUAL(GetCards({.m_metersFromStart = kMinBackMeters + 1}), (std::vector<Card>{Pause, Mark, Back, Stop}), ());
+  // No position yet, at the start, just at the limit: the way back is disabled, and nothing moves.
+  std::vector<CardItem> const atStart = {{Pause}, {Mark}, {Back, false}, {Stop}};
+  TEST_EQUAL(GetCards({}), atStart, ());
+  TEST_EQUAL(GetCards({.m_metersFromStart = 0}), atStart, ());
+  TEST_EQUAL(GetCards({.m_metersFromStart = kMinBackMeters}), atStart, ());
+  TEST_EQUAL(GetCards({.m_metersFromStart = kMinBackMeters + 1}),
+             (std::vector<CardItem>{{Pause}, {Mark}, {Back}, {Stop}}), ());
   // Laps under the four; Continue in Pause's place.
   TEST_EQUAL(GetCards({.m_isPausedByUser = true, .m_metersFromStart = 900, .m_countsLaps = true}),
-             (std::vector<Card>{Continue, Mark, Back, Stop, Lap}), ());
+             (std::vector<CardItem>{{Continue}, {Mark}, {Back}, {Stop}, {Lap}}), ());
 }
 
 UNIT_TEST(ScreenLists_Pages)

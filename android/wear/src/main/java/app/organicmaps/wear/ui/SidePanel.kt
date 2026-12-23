@@ -23,6 +23,8 @@ internal data class SidePanelInput(
     val isPositionLost: Boolean = false,
     val isPausedByUser: Boolean = false,
     val isAutoPaused: Boolean = false,
+    /** Measured on this watch: not so along the phone's route alone. */
+    val isRecording: Boolean = true,
     /** The route followed, the watch's or the phone's. */
     val route: Route? = null,
 ) {
@@ -58,6 +60,7 @@ internal data class SidePanelInput(
         values[Input.IS_POSITION_LOST] = number(isPositionLost)
         values[Input.IS_PAUSED_BY_USER] = number(isPausedByUser)
         values[Input.IS_AUTO_PAUSED] = number(isAutoPaused)
+        values[Input.IS_RECORDING] = number(isRecording)
         values[Input.HAS_ROUTE] = number(route != null)
         val way = route ?: Route()
         values[Input.METERS_TO_TURN] = number(way.metersToTurn)
@@ -82,11 +85,14 @@ internal data class SidePanelInput(
  * watches (wearable::screen::SidePanel); the values in meters, m/s, seconds, beats per minute.
  */
 internal data class SidePanel(
+    /** Not of now: its sign in the heart rate's place. */
     val state: State,
     val heartRate: Double?,
     val turn: Turn?,
     /** The large number: a dash without its value, never another one. */
     val main: Field,
+    /** Paused: the large number stands still. */
+    val isMainDimmed: Boolean,
     /** Its value always known. */
     val accent: Field?,
     /** The distance left is to the route's start. */
@@ -116,6 +122,7 @@ internal data class SidePanel(
                 heartRate = known(Panel.HEART_RATE),
                 turn = known(Panel.TURN_METERS)?.let { Turn(it, values[Panel.IS_TURN_EMPHASISED] != 0.0) },
                 main = Field(Metric.entries[values[Panel.MAIN_METRIC].toInt()], known(Panel.MAIN_VALUE)),
+                isMainDimmed = values[Panel.IS_MAIN_DIMMED] != 0.0,
                 accent = metric(Panel.ACCENT_METRIC)?.let { Field(it, known(Panel.ACCENT_VALUE)) },
                 isToStart = values[Panel.IS_TO_START] != 0.0,
                 progress = known(Panel.PROGRESS),

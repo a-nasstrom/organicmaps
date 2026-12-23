@@ -618,6 +618,7 @@ Line AskSidePanel(Line const & in)
     input.isPositionLost = core.m_isPositionLost;
     input.isPausedByUser = core.m_isPausedByUser;
     input.isAutoPaused = core.m_isAutoPaused;
+    input.isRecording = core.m_isRecording;
     if (core.m_route)
     {
       MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
@@ -635,20 +636,21 @@ Line AskSidePanel(Line const & in)
     MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:input];
     MWMWatchPanelTurn * turn = panel.turn;
     MWMWatchPanelField * accent = panel.accentField;
-    return MakeLine("panel", {static_cast<double>(panel.state), Known(panel.heartRate),
-                              turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
-                              static_cast<double>(panel.mainField.metric), Known(panel.mainField.value),
-                              accent ? std::optional<double>(accent.metric) : std::nullopt, Known(accent.value),
-                              panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share});
+    return MakeLine("panel",
+                    {static_cast<double>(panel.state), Known(panel.heartRate),
+                     turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
+                     static_cast<double>(panel.mainField.metric), Known(panel.mainField.value),
+                     accent ? std::optional<double>(accent.metric) : std::nullopt, Known(accent.value),
+                     panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share, panel.isMainDimmed ? 1.0 : 0.0});
   }
   if (in.m_key == "cards_in")
   {
     auto const state = ToCardsState(in);
     std::vector<std::optional<double>> cards;
-    for (NSNumber * card in [MWMWatchLists cardsWhenPausedByUser:state.m_isPausedByUser
-                                                 metersFromStart:number(state.m_metersFromStart)
-                                                      countsLaps:state.m_countsLaps])
-      cards.push_back(card.doubleValue);
+    for (MWMWatchCardItem * item in [MWMWatchLists cardsWhenPausedByUser:state.m_isPausedByUser
+                                                         metersFromStart:number(state.m_metersFromStart)
+                                                              countsLaps:state.m_countsLaps])
+      cards.insert(cards.end(), {static_cast<double>(item.card), item.isEnabled ? 1.0 : 0.0});
     return MakeLine("cards", std::move(cards));
   }
   auto const input = ToNoticeInput(in);

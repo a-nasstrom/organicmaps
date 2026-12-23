@@ -67,6 +67,8 @@ NS_SWIFT_NAME(WatchSidePanelInput)
 @property(nonatomic) BOOL isPositionLost;
 @property(nonatomic) BOOL isPausedByUser;
 @property(nonatomic) BOOL isAutoPaused;
+/// Measured on this watch, YES unless told: not so along the phone's route alone.
+@property(nonatomic) BOOL isRecording;
 @property(nonatomic, nullable) MWMWatchFollowedRoute * route;
 @end
 
@@ -96,11 +98,14 @@ NS_SWIFT_NAME(WatchSidePanel)
 - (instancetype)initWithInput:(MWMWatchSidePanelInput *)input NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(_:));
 - (instancetype)init NS_UNAVAILABLE;
 
+/// Not of now: its sign in the heart rate's place.
 @property(nonatomic, readonly) MWMWatchOutingState state;
 @property(nonatomic, readonly, nullable) NSNumber * heartRate;
 @property(nonatomic, readonly, nullable) MWMWatchPanelTurn * turn;
 /// The large number: never another one for want of its value.
 @property(nonatomic, readonly) MWMWatchPanelField * mainField;
+/// Paused: the large number stands still.
+@property(nonatomic, readonly) BOOL isMainDimmed;
 /// Its value always known.
 @property(nonatomic, readonly, nullable) MWMWatchPanelField * accentField;
 /// The distance left is to the route's start.

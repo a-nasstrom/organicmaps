@@ -19,17 +19,18 @@ std::string const kFixture = "side_panel";
 
 // The kind, the screen's width, height and roundness, the accent's mode, the heart rate, the meters done, the climb,
 // the speed, the position lost, paused by the user, paused by itself, a route followed and its: meters to the turn,
-// the turn due, off it, against it, on the approach, meters left, climb left, seconds to the arrival, completion.
+// the turn due, off it, against it, on the approach, meters left, climb left, seconds to the arrival, completion;
+// measured on this watch.
 parity::Line ToLine(wearable::screen::SidePanelInput const & input);
 wearable::screen::SidePanelInput ToPanelInput(parity::Line const & line);
 // The state, the heart rate, the turn's meters and emphasis, the large number's metric and value, the accent's, to the
-// start, the progress, the share of the width.
+// start, the progress, the share of the width, the large number dimmed.
 parity::Line ToLine(wearable::screen::SidePanel const & panel);
 
-// "cards_in": paused by the user, the meters from the start, laps on; "cards": the cards.
+// "cards_in": paused by the user, the meters from the start, laps on; "cards": each card and whether it is enabled.
 parity::Line ToLine(wearable::screen::CardsState const & state);
 wearable::screen::CardsState ToCardsState(parity::Line const & line);
-parity::Line ToLine(std::vector<wearable::screen::Card> const & cards);
+parity::Line ToLine(std::vector<wearable::screen::CardItem> const & cards);
 
 // "notice_in": the turn's meters and emphasis, then the notices that wait; "notice": the one told.
 struct NoticeInput

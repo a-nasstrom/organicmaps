@@ -152,15 +152,42 @@ UNIT_TEST(SidePanel_Approach)
 
 UNIT_TEST(SidePanel_State)
 {
+  // The sign is in the heart rate's place while it holds; the number is dimmed while paused only.
+  auto const test = [](SidePanelInput const & input, OutingState state, bool isDimmed)
+  {
+    auto const panel = GetSidePanel(input);
+    TEST_EQUAL(panel.m_state, state, ());
+    TEST_EQUAL(panel.m_heartRate.has_value(), state == OutingState::Current, (state));
+    TEST_EQUAL(panel.m_isMainDimmed, isDimmed, (state));
+  };
   auto input = Known(WorkoutKind::Walk, false);
-  TEST_EQUAL(GetSidePanel(input).m_state, OutingState::Current, ());
+  test(input, OutingState::Current, false);
   input.m_isAutoPaused = true;
-  TEST_EQUAL(GetSidePanel(input).m_state, OutingState::AutoPaused, ());
+  test(input, OutingState::AutoPaused, true);
   input.m_isPausedByUser = true;
-  TEST_EQUAL(GetSidePanel(input).m_state, OutingState::Paused, ());
+  test(input, OutingState::Paused, true);
   // A pause the GPS's silence began reads as the silence.
   input.m_isPositionLost = true;
-  TEST_EQUAL(GetSidePanel(input).m_state, OutingState::PositionLost, ());
+  test(input, OutingState::PositionLost, true);
+  input.m_isPausedByUser = input.m_isAutoPaused = false;
+  test(input, OutingState::PositionLost, false);
+}
+
+// Along the phone's route with nothing measured here: a ride has no speed to show.
+UNIT_TEST(SidePanel_PhoneRouteWithoutWorkout)
+{
+  auto input = Known(WorkoutKind::Ride, true);
+  input.m_isRecording = false;
+  input.m_heartRate = input.m_metersDone = input.m_ascent = input.m_speed = {};
+  auto panel = GetSidePanel(input);
+  TestField(panel.m_main, Metric::RemainingDistance, 7800);
+  TEST(!panel.m_accent, ());
+  TEST(panel.m_turn, ());
+
+  input.m_kind = WorkoutKind::Walk;
+  panel = GetSidePanel(input);
+  TestField(panel.m_main, Metric::RemainingDistance, 7800);
+  TestField(panel.m_accent, Metric::RemainingAscent, 540);
 }
 
 UNIT_TEST(SidePanel_Progress)
@@ -315,6 +342,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       with([](auto & i) { i.m_route->m_ascentLeft = i.m_route->m_arrivalSeconds = {}; });
       with([](auto & i) { i.m_route->m_completion = 1.5; });
       with([](auto & i) { i.m_route->m_completion = {}; });
+      with([](auto & i) { i.m_isRecording = false; });
     }
   }
 

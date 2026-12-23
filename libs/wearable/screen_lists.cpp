@@ -47,14 +47,13 @@ std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart)
   return controls;
 }
 
-std::vector<Card> GetCards(CardsState const & state)
+std::vector<CardItem> GetCards(CardsState const & state)
 {
-  std::vector<Card> cards = {state.m_isPausedByUser ? Card::Continue : Card::Pause, Card::Mark};
-  if (state.m_metersFromStart && *state.m_metersFromStart > kMinBackMeters)
-    cards.push_back(Card::Back);
-  cards.push_back(Card::Stop);
+  bool const canGoBack = state.m_metersFromStart && *state.m_metersFromStart > kMinBackMeters;
+  std::vector<CardItem> cards = {
+      {state.m_isPausedByUser ? Card::Continue : Card::Pause}, {Card::Mark}, {Card::Back, canGoBack}, {Card::Stop}};
   if (state.m_countsLaps)
-    cards.push_back(Card::Lap);
+    cards.push_back({Card::Lap});
   return cards;
 }
 
@@ -176,6 +175,11 @@ std::string DebugPrint(Card card)
   case Card::Lap: return "Lap";
   }
   UNREACHABLE();
+}
+
+std::string DebugPrint(CardItem const & item)
+{
+  return DebugPrint(item.m_card) + (item.m_isEnabled ? "" : " disabled");
 }
 
 std::string DebugPrint(Page page)

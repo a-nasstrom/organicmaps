@@ -35,7 +35,8 @@ internal object SidePanelNative {
         const val ASCENT_LEFT = 19
         const val ARRIVAL_SECONDS = 20
         const val COMPLETION = 21
-        const val SIZE = 22
+        const val IS_RECORDING = 22
+        const val SIZE = 23
     }
 
     /** The layout of [nativePanel]'s answer. */
@@ -51,7 +52,8 @@ internal object SidePanelNative {
         const val IS_TO_START = 8
         const val PROGRESS = 9
         const val SHARE = 10
-        const val SIZE = 11
+        const val IS_MAIN_DIMMED = 11
+        const val SIZE = 12
     }
 
     init {
@@ -78,7 +80,7 @@ internal object SidePanelNative {
     @JvmStatic
     external fun nativePanel(input: DoubleArray): DoubleArray
 
-    /** wearable::screen::GetCards, as [ScreenLists.Card]. */
+    /** wearable::screen::GetCards: by two, a [ScreenLists.Card] and 1 when it is enabled. */
     @JvmStatic
     external fun nativeCards(isPausedByUser: Boolean, metersFromStart: Double, countsLaps: Boolean): IntArray
 
