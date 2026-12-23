@@ -1,0 +1,539 @@
+import SwiftUI
+
+/// The built route before the start: its length and time, opening its overview, start and cancel.
+struct RoutePreview: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    Button(role: .cancel, action: navigator.cancel) {
+      Image(systemName: "xmark")
+    }
+    Button {
+      app.path.append(.routeOverview)
+    } label: {
+      VStack(spacing: 0) {
+        Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+          .font(.headline)
+        if let elevation = navigator.elevation {
+          Text("↗ \(Measurement.altitude(elevation.ascent))")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        } else if navigator.destination?.type != .ruler {
+          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(.black.opacity(0.75), in: Capsule())
+    }
+    .buttonStyle(.plain)
+    // The way of travel the route is built for, in green: it starts the guidance. The ruler only measures.
+    let type = navigator.destination?.type ?? navigator.preferredType
+    Button(action: navigator.start) {
+      Image(systemName: type.systemImage)
+    }
+    .tint(type.isNavigable ? .green : .gray)
+    .disabled(!type.isNavigable)
+    .accessibilityLabel(L("p2p_start"))
+    .mainAction(app.path.isEmpty && type.isNavigable)
+  }
+}
+
+/// The route before the start, as the phone's route planning: the way of travel, time, length and heights,
+/// the points from the start through the stops to the finish, and the start of the guidance.
+struct RouteOverviewScreen: View {
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+
+  /// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
+  private var positionWait: some View {
+    Button(action: navigator.cancelWaitingForPosition) {
+      HStack(spacing: 8) {
+        ProgressView()
+          .frame(width: 20, height: 20)
+        VStack(alignment: .leading, spacing: 1) {
+          MarqueeText(text: L("watch_waiting_for_gps"))
+          Text(L("cancel"))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+    }
+  }
+
+  var body: some View {
+    List {
+      Section {
+        TypePicker(selected: navigator.destination?.type ?? navigator.preferredType) { navigator.setType($0) }
+      }
+      .listRowBackground(Color.clear)
+      Section {
+        summary
+      }
+      // Under the time and the length, as the phone's button under its route planning: named, so it is not
+      // taken for a mark, and over none of the list. What may be chosen before it follows, one swipe away.
+      // While the route is built anew (from the trail's start) it stays, not usable: gone, it brought Cancel under
+      // the finger.
+      let isBuilding = navigator.phase == .building
+      if navigator.phase == .preview || isBuilding, navigator.destination?.type.isNavigable ?? true {
+        Section {
+          if navigator.isWaitingForPosition {
+            positionWait
+          } else {
+            Button {
+              app.path.removeAll()
+              navigator.start()
+            } label: {
+              MarqueeLabel(L("p2p_start"),
+                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+                .frame(maxWidth: .infinity)
+            }
+            .foregroundStyle(.black)
+            .listRowBackground(Capsule().fill(.green).opacity(isBuilding ? 0.4 : 1))
+            .disabled(isBuilding)
+            .mainAction(!isBuilding)
+          }
+        }
+      }
+      // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3).
+      if navigator.phase == .preview, navigator.entersAtNearest {
+        Section {
+          Label {
+            MarqueeText(text: L("watch_from_nearest_point"))
+          } icon: {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+              .foregroundStyle(.green)
+          }
+          Button(marquee: L("watch_from_start")) { navigator.followFromStart() }
+        }
+      }
+      // The way to a far start, before the route and not counted in it: in sight before the start, with the
+      // choice whether the workout takes it in.
+      if navigator.phase == .preview, navigator.approach != nil {
+        Section {
+          approachRow
+          Toggle(isOn: $navigator.includesApproachInWorkout) {
+            VStack(alignment: .leading, spacing: 1) {
+              MarqueeText(text: L("watch_approach_in_workout"))
+              MarqueeText(text: L("watch_approach_in_workout_hint"))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+          }
+        }
+      }
+      // A track or a trail leaving the maps on the watch: before the start, which maps, to download them.
+      if navigator.phase == .preview, let missing = navigator.missingMaps, !missing.blocksRoute {
+        Section {
+          Label {
+            MarqueeText(text: L("watch_maps_missing_along"))
+          } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+              .foregroundStyle(.orange)
+          }
+        }
+        MissingMapsSection(ids: missing.ids)
+      }
+      Section {
+        points
+      }
+      if navigator.phase == .preview, let elevation = navigator.elevation {
+        Section {
+          ElevationView(elevation: elevation, type: navigator.destination?.type ?? navigator.preferredType)
+        }
+      }
+      // As route planners show them: what the way goes along before the start.
+      if navigator.phase == .preview, let composition = navigator.composition {
+        Section(NSLocalizedString("type.psurface", tableName: "LocalizableTypes", comment: "")) {
+          CompositionView(parts: RouteParts.surfaces(composition))
+        }
+        Section(L("watch_road_types")) {
+          CompositionView(parts: RouteParts.ways(composition))
+        }
+      }
+      Section {
+        // As the phone's reverse button.
+        if navigator.canReverse || navigator.canSwap {
+          Button {
+            // A loop starts and ends at one point: it goes round the other way rather than swap them.
+            navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
+          } label: {
+            MarqueeLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
+          }
+        }
+        Button(marquee: L("cancel"), role: .cancel) {
+          app.path.removeAll()
+          navigator.cancel()
+        }
+      }
+    }
+    .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
+    .onChange(of: navigator.phase) { _, phase in
+      // Closed when the route is dropped, as after a failure without a start chosen.
+      if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
+        app.path.removeAll()
+      }
+    }
+  }
+
+  /// The approach: to the start, how far and how long, in its line's green.
+  private var approachRow: some View {
+    Label {
+      VStack(alignment: .leading, spacing: 1) {
+        MarqueeText(text: L("watch_to_start"))
+        Text(WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
+          + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    } icon: {
+      Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+        .foregroundStyle(.green)
+    }
+  }
+
+  @ViewBuilder
+  private var summary: some View {
+    switch navigator.phase {
+    case .building:
+      HStack {
+        ProgressView()
+          .frame(width: 24)
+        Text(L("watch_route_calculating"))
+          .foregroundStyle(.secondary)
+      }
+    case .preview where navigator.destination?.type == .ruler:
+      // As the phone's ruler: only how far, no time.
+      Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+        .font(.title3.weight(.semibold))
+    case .preview, .navigating:
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 4) {
+          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
+            .font(.title3.weight(.semibold))
+          Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+            .foregroundStyle(.secondary)
+        }
+        // The arrival after the approach too, with the user's rests; "+1" on the next day.
+        let arrival = Date.now.addingTimeInterval(navigator.arrivalSeconds)
+        Text(arrival, style: .time) + Text(Navigator.arrivalDayMark(arrival: arrival, now: .now))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+        // As planning a hike: the finish after the sunset or in the dark, with the sunset's time.
+        if let warning = navigator.daylightWarning {
+          Label(warning.text, systemImage: "sun.horizon.fill")
+            .font(.footnote)
+            .foregroundStyle(warning.color)
+            .lineLimit(2)
+        }
+      }
+    case .idle:
+      // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
+      MarqueeLabel(L("choose_destination"), systemImage: "map")
+        .foregroundStyle(.secondary)
+    }
+  }
+
+  /// As the phone's route points: the start, the stops in their order, the finish; each but the user's
+  /// position removed with its button.
+  @ViewBuilder
+  private var points: some View {
+    HStack {
+      MarqueeLabel(navigator.startPoint?.name ?? L("p2p_your_location"),
+                   systemImage: navigator.startPoint == nil ? "location.fill" : "a.circle.fill")
+      if navigator.startPoint != nil {
+        Spacer(minLength: 0)
+        removeButton { navigator.setStart(nil) }
+      }
+    }
+    ForEach(Array(navigator.stops.enumerated()), id: \.element.id) { index, stop in
+      HStack {
+        Label {
+          MarqueeText(text: stop.name)
+        } icon: {
+          Text(Navigator.letter(ofStop: index))
+            .font(.footnote.weight(.bold))
+            .frame(width: 22, height: 22)
+            .background(.orange, in: Circle())
+        }
+        Spacer(minLength: 0)
+        removeButton { navigator.removeStop(stop) }
+      }
+      // Earlier or later on the way, as the phone's route points are dragged.
+      .swipeActions(edge: .leading) {
+        if index > 0 {
+          Button {
+            navigator.moveStop(stop, by: -1)
+          } label: {
+            Label(L("watch_stop_earlier"), systemImage: "arrow.up")
+          }
+          .tint(.orange)
+        }
+        if index < navigator.stops.count - 1 {
+          Button {
+            navigator.moveStop(stop, by: 1)
+          } label: {
+            Label(L("watch_stop_later"), systemImage: "arrow.down")
+          }
+          .tint(.orange)
+        }
+      }
+    }
+    if let destination = navigator.destination {
+      HStack {
+        Label {
+          MarqueeText(text: destination.name)
+        } icon: {
+          RouteIcon.finish.image(size: 20)
+        }
+        Spacer(minLength: 0)
+        removeButton {
+          app.path.removeAll()
+          navigator.cancel()
+        }
+      }
+    } else {
+      Button {
+        // The finish is chosen on the map.
+        app.path.removeAll()
+      } label: {
+        MarqueeLabel(L("choose_destination"), systemImage: "flag.checkered")
+          .foregroundStyle(.secondary)
+      }
+    }
+    // As the phone's "Add destination" under its points: the next points are chosen on the map or found,
+    // each after the finish.
+    if navigator.canAppendDestination {
+      Button {
+        navigator.isAppending = true
+        app.path.removeAll()
+      } label: {
+        Label {
+          MarqueeText(text: L("route_add_destination"))
+        } icon: {
+          RouteIcon.addNext.image(size: 20)
+        }
+        .foregroundStyle(.blue)
+      }
+    }
+  }
+
+  /// A red bin, as every removal in the app.
+  private func removeButton(_ action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: "trash")
+        .font(.footnote)
+        .foregroundStyle(.red)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(L("delete"))
+  }
+}
+
+/// The ways of travel the watch routes, as the phone's tabs over its route planning.
+struct TypePicker: View {
+  let selected: WatchRouteType
+  let action: (WatchRouteType) -> Void
+
+  var body: some View {
+    HStack(spacing: 4) {
+      // The phone's on foot, by bicycle and the ruler, in its order.
+      ForEach([WatchRouteType.pedestrian, .bicycle, .ruler], id: \.self) { type in
+        Button {
+          action(type)
+        } label: {
+          // A target of 44 points on 40 mm too, its whole cell, not the symbol only (F20).
+          Image(systemName: type.systemImage)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(type == selected ? Color.blue : .secondary)
+            .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(type.title)
+        .accessibilityAddTraits(type == selected ? .isSelected : [])
+      }
+    }
+    .padding(3)
+    .background(Color.white.opacity(0.08), in: Capsule())
+  }
+}
+
+/// The maps a route needs that are not on the watch, as the phone's dialog to download the maps along a route:
+/// each with its size and progress, all downloaded at once; the route is built again when they are there.
+struct MissingMapsScreen: View {
+  @EnvironmentObject private var navigator: Navigator
+
+  var body: some View {
+    List {
+      Section {
+        Text(L("routing_requires_all_map"))
+          .font(.footnote)
+          .listRowBackground(Color.clear)
+      }
+      if let ids = navigator.missingMaps?.ids {
+        MissingMapsSection(ids: ids)
+      }
+      Section {
+        Text(L("watch_route_after_download"))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .listRowBackground(Color.clear)
+      }
+    }
+    .navigationTitle(L("watch_maps_needed"))
+  }
+}
+
+/// Rows of maps to download with a button for all of them.
+struct MissingMapsSection: View {
+  let ids: [String]
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var downloader: MapDownloader
+  @State private var nodes: [WatchCatalogNode]?
+
+  var body: some View {
+    Section {
+      if let nodes {
+        // Those that arrived go: the route is built again once none is left.
+        let shown = nodes.filter { ids.contains($0.nodeId) }
+        ForEach(shown, id: \.nodeId) { node in
+          MapDownloadRow(node: node)
+        }
+        if shown.contains(where: { downloader.states[$0.nodeId] == nil || downloader.states[$0.nodeId] == .failed }) {
+          Button {
+            // The same download set and free-space check as the catalog's and the first map's card.
+            Task {
+              if let missing = await app.downloadIfFits(shown) {
+                downloader.refuse(shown.map(\.nodeId), missingBytes: missing)
+              }
+            }
+          } label: {
+            MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
+          }
+          .tint(.green)
+        }
+      } else {
+        // A section's own modifiers are not run: the loading is the row's.
+        ProgressView()
+          .task {
+            var found = [WatchCatalogNode]()
+            for id in ids {
+              if let node = await downloader.map(id: id) {
+                found.append(node)
+              }
+            }
+            nodes = found
+          }
+      }
+    }
+  }
+}
+
+/// A map: its name and size, its progress while it downloads.
+struct MapDownloadRow: View {
+  let node: WatchCatalogNode
+  @EnvironmentObject private var downloader: MapDownloader
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      MarqueeText(text: node.name)
+      switch downloader.states[node.nodeId] {
+      case .downloading(let progress):
+        ProgressView(value: progress)
+          .tint(.green)
+      case .checking:
+        ProgressView(value: 1)
+          .tint(.green)
+      default:
+        Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
+/// A share of a route: what it is, in its color, and its meters.
+struct RoutePart: Identifiable {
+  let id: Int
+  let name: String
+  let color: Color
+  let meters: Double
+}
+
+enum RouteParts {
+  /// The map's surface classes, from the smooth to the rough.
+  static func surfaces(_ composition: WatchRouteComposition) -> [RoutePart] {
+    let names = ["watch_surface_paved_good", "watch_surface_paved_bad", "watch_surface_unpaved_good",
+                 "watch_surface_unpaved_bad"]
+    let colors: [Color] = [.gray, .yellow, .orange, .brown]
+    return parts(composition.surfaceMeters, names: names.map(L), colors: colors)
+  }
+
+  /// The kinds of ways, by the map's names of their types.
+  static func ways(_ composition: WatchRouteComposition) -> [RoutePart] {
+    let types = ["tertiary", "residential", "footway", "cycleway", "track", "path"]
+    let names = types.map { NSLocalizedString("type.highway.\($0)", tableName: "LocalizableTypes", comment: "") }
+      + [L("watch_way_other")]
+    let colors: [Color] = [.red, .white, .pink, .purple, .brown, .green, .gray]
+    return parts(composition.wayMeters, names: names, colors: colors)
+  }
+
+  /// The largest first; shares under a percent are left out.
+  private static func parts(_ meters: [NSNumber], names: [String], colors: [Color]) -> [RoutePart] {
+    let total = meters.reduce(0) { $0 + $1.doubleValue }
+    guard total > 0 else { return [] }
+    return meters.enumerated()
+      .filter { $0.element.doubleValue / total >= 0.01 && $0.offset < names.count }
+      .map { RoutePart(id: $0.offset, name: names[$0.offset], color: colors[$0.offset], meters: $0.element.doubleValue) }
+      .sorted { $0.meters > $1.meters }
+  }
+}
+
+/// The shares of a route in one bar, and under it each with its percent and length, as route planners
+/// show the surfaces and the kinds of ways.
+struct CompositionView: View {
+  let parts: [RoutePart]
+
+  var body: some View {
+    let total = max(parts.reduce(0) { $0 + $1.meters }, 1)
+    VStack(alignment: .leading, spacing: 6) {
+      GeometryReader { geometry in
+        HStack(spacing: 1.5) {
+          ForEach(parts) { part in
+            part.color
+              .frame(width: max((geometry.size.width - 1.5 * Double(parts.count - 1)) * part.meters / total, 2))
+          }
+        }
+        .clipShape(Capsule())
+      }
+      .frame(height: 8)
+      // Off the card's edge, as the charts.
+      .padding(.vertical, 4)
+      ForEach(parts) { part in
+        HStack(spacing: 4) {
+          Circle()
+            .fill(part.color)
+            .frame(width: 8, height: 8)
+          // The numbers keep their place: a long name runs along its line.
+          MarqueeText(text: part.name)
+          Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
+            .monospacedDigit()
+            .fixedSize()
+          Text(WatchDistance(value: part.meters, unit: .meters).formatted)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .fixedSize()
+            .frame(minWidth: 44, alignment: .trailing)
+        }
+        .font(.caption2)
+      }
+    }
+  }
+}

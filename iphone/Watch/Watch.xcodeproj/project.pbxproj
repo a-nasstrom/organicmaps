@@ -52,7 +52,18 @@
 		009E2A80F60A0D9299E42CBD /* ListScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12272BB129EF6D571B16E1A /* ListScreens.swift */; };
 		279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */; };
 		628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F33B137DCE6C892844AEF8 /* Navigator.swift */; };
-		FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90BC05363F2194CE5A67CDB /* NavigationViews.swift */; };
+		A781BF838D6FFA19A66FF5D8 /* NavigationTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E6229B20399B55EA6849F24 /* NavigationTurn.swift */; };
+		6A95FB752DD9E7A3BAAAF152 /* NavigationBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = BABDC7C9EDA3BD1A0AA200AC /* NavigationBar.swift */; };
+		2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */; };
+		BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */; };
+		55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */; };
+		15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C2CB333F82FE11198E3180 /* NavigationControls.swift */; };
+		A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */; };
+		613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */; };
+		E28F7991A731C31C23A1B307 /* NavigationRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87EEC84270065B371497B0C2 /* NavigationRoute.swift */; };
+		72B3FECB34AB5C2E0880CD0C /* NavigationElevation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6454D86D8D84E9837CA7F06 /* NavigationElevation.swift */; };
+		FF77FDD98D4972B0C49E4583 /* NavigationPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E2185CCCADDED71B6574E4 /* NavigationPreviews.swift */; };
+		96B9411F1907B4657CE2284C /* NavigationColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D0BA308FC975B1ACFA7F06 /* NavigationColors.swift */; };
 		586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */; };
 		32BAC66753382C15ACE5801D /* WorkoutSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */; };
 		D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04677A8608A521DB21470E9E /* SettingsScreen.swift */; };
@@ -601,7 +612,18 @@
 		B12272BB129EF6D571B16E1A /* ListScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListScreens.swift; sourceTree = "<group>"; };
 		602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapDownloader.swift; sourceTree = "<group>"; };
 		F1F33B137DCE6C892844AEF8 /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
-		C90BC05363F2194CE5A67CDB /* NavigationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationViews.swift; sourceTree = "<group>"; };
+		5E6229B20399B55EA6849F24 /* NavigationTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTurn.swift; sourceTree = "<group>"; };
+		BABDC7C9EDA3BD1A0AA200AC /* NavigationBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBar.swift; sourceTree = "<group>"; };
+		693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPages.swift; sourceTree = "<group>"; };
+		F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTiles.swift; sourceTree = "<group>"; };
+		A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAhead.swift; sourceTree = "<group>"; };
+		84C2CB333F82FE11198E3180 /* NavigationControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControls.swift; sourceTree = "<group>"; };
+		81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationNotices.swift; sourceTree = "<group>"; };
+		32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAlwaysOn.swift; sourceTree = "<group>"; };
+		87EEC84270065B371497B0C2 /* NavigationRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRoute.swift; sourceTree = "<group>"; };
+		B6454D86D8D84E9837CA7F06 /* NavigationElevation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationElevation.swift; sourceTree = "<group>"; };
+		71E2185CCCADDED71B6574E4 /* NavigationPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPreviews.swift; sourceTree = "<group>"; };
+		34D0BA308FC975B1ACFA7F06 /* NavigationColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationColors.swift; sourceTree = "<group>"; };
 		0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSession.swift; sourceTree = "<group>"; };
 		BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSummary.swift; sourceTree = "<group>"; };
 		04677A8608A521DB21470E9E /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
@@ -907,7 +929,18 @@
 				B12272BB129EF6D571B16E1A /* ListScreens.swift */,
 				602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */,
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
-				C90BC05363F2194CE5A67CDB /* NavigationViews.swift */,
+				5E6229B20399B55EA6849F24 /* NavigationTurn.swift */,
+				BABDC7C9EDA3BD1A0AA200AC /* NavigationBar.swift */,
+				693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */,
+				F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */,
+				A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */,
+				84C2CB333F82FE11198E3180 /* NavigationControls.swift */,
+				81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */,
+				32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */,
+				87EEC84270065B371497B0C2 /* NavigationRoute.swift */,
+				B6454D86D8D84E9837CA7F06 /* NavigationElevation.swift */,
+				71E2185CCCADDED71B6574E4 /* NavigationPreviews.swift */,
+				34D0BA308FC975B1ACFA7F06 /* NavigationColors.swift */,
 				CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */,
 				8586CD391E78D74677C79AA4 /* Marquee.swift */,
 				C864B67ECC16931A6941EB37 /* LoopScreen.swift */,
@@ -1694,7 +1727,18 @@
 				009E2A80F60A0D9299E42CBD /* ListScreens.swift in Sources */,
 				279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */,
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
-				FEA88247147AE62EA48547BA /* NavigationViews.swift in Sources */,
+				A781BF838D6FFA19A66FF5D8 /* NavigationTurn.swift in Sources */,
+				6A95FB752DD9E7A3BAAAF152 /* NavigationBar.swift in Sources */,
+				2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */,
+				BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */,
+				55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */,
+				15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */,
+				A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */,
+				613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */,
+				E28F7991A731C31C23A1B307 /* NavigationRoute.swift in Sources */,
+				72B3FECB34AB5C2E0880CD0C /* NavigationElevation.swift in Sources */,
+				FF77FDD98D4972B0C49E4583 /* NavigationPreviews.swift in Sources */,
+				96B9411F1907B4657CE2284C /* NavigationColors.swift in Sources */,
 				7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */,
 				D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */,
 				3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */,
