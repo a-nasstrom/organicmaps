@@ -809,7 +809,8 @@ final class Navigator: ObservableObject {
     wayLatLons = []
     marks = []
     onMarkPlaced = nil
-    markNotice = nil
+    markNoticeTask?.cancel()
+    readMarkNotices()
     samples = []
     lastSampleCount = -1
     traveledMeters = 0
@@ -948,6 +949,7 @@ final class Navigator: ObservableObject {
       }
       onMarkPlaced = nil
     }
+    readMarkNotices()
     // A vehicle's stretch taken out of the way (run report W2): taken again whole.
     if core.trackCount < wayLatLons.count {
       wayLatLons = []
@@ -1003,7 +1005,6 @@ final class Navigator: ObservableObject {
 
   private func tell(_ lap: WatchLap) {
     WKInterfaceDevice.current().play(Tap.ahead)
-    markNotice = nil
     lapNotice = lap
     lapNoticeTask?.cancel()
     lapNoticeTask = Task { [weak self] in
@@ -1214,9 +1215,14 @@ final class Navigator: ObservableObject {
 
   /// The outing's marks, a recovered one's too.
   @Published private(set) var marks: [WatchMark] = []
-  /// A mark just dropped, or the one already at this spot: shown a few seconds.
-  @Published private(set) var markNotice: WatchMark?
+  /// The number of the mark just dropped, or of the one already at this spot, until the user was told of it (the core's
+  /// rule: a few seconds once the screen has room for it).
+  @Published private(set) var markNotice: Int?
+  /// The number of the mark that waits for a position, dropped while the GPS is lost.
+  @Published private(set) var waitingMark: Int?
   private var markNoticeTask: Task<Void, Never>?
+  /// What the user sees told, and where.
+  private var seenNotice: (screen: NoticeScreen, notice: WatchNotice) = (.map, .none)
 
   private var onMarkPlaced: ((CLLocationCoordinate2D) -> Void)?
 
@@ -1225,22 +1231,53 @@ final class Navigator: ObservableObject {
   /// at the next one.
   func dropMark(at coordinate: CLLocationCoordinate2D, onPlaced: @escaping (CLLocationCoordinate2D) -> Void) -> Bool? {
     var isNew: ObjCBool = false
-    guard let mark = core?.dropMark(at: coordinate, isNew: &isNew) else { return nil }
+    guard core?.dropMark(at: coordinate, isNew: &isNew) != nil else { return nil }
     if isNew.boolValue {
       onMarkPlaced = onPlaced
     }
     refreshWorkout()
     WKInterfaceDevice.current().play(Tap.ahead)
-    // The last one done is told.
+    // The answer to the press comes before a lap's notice.
     lapNotice = nil
-    markNotice = mark
-    markNoticeTask?.cancel()
-    markNoticeTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(4))
-      guard !Task.isCancelled else { return }
-      self?.markNotice = nil
-    }
+    countMarkNotice()
     return isNew.boolValue
+  }
+
+  /// What `screen` tells now, `none` for nothing; nil while the user does not see it. The core counts by it the time a
+  /// mark was told.
+  func onNotice(_ notice: WatchNotice?, on screen: NoticeScreen) {
+    if let notice {
+      seenNotice = (screen, notice)
+    } else if seenNotice.screen == screen {
+      seenNotice.notice = .none
+    } else {
+      // The other screen is seen by now, and has told its own.
+      return
+    }
+    countMarkNotice()
+  }
+
+  private func countMarkNotice() {
+    markNoticeTask?.cancel()
+    let seconds = core?.onNotice(seenNotice.notice)?.doubleValue
+    readMarkNotices()
+    guard let seconds else { return }
+    markNoticeTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(seconds))
+      guard !Task.isCancelled else { return }
+      self?.countMarkNotice()
+    }
+  }
+
+  private func readMarkNotices() {
+    let toTell = core?.markToTell?.intValue
+    if toTell != markNotice {
+      markNotice = toTell
+    }
+    let waiting = core?.waitingMark?.intValue
+    if waiting != waitingMark {
+      waitingMark = waiting
+    }
   }
 
   /// Ends the navigation on the way with its summary, as the watch's Workout app ends a workout.

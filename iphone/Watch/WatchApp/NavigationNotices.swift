@@ -41,6 +41,37 @@ extension AppModel {
   }
 }
 
+/// Where a notice is told, one of them seen at a time.
+enum NoticeScreen {
+  case map
+  case cards
+}
+
+/// Tells the core what the user sees told (Navigator.onNotice).
+private struct SeenNotice: ViewModifier {
+  @EnvironmentObject private var navigator: Navigator
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  let notice: WatchNotice
+  let screen: NoticeScreen
+  let isOnTop: Bool
+
+  func body(content: Content) -> some View {
+    // Not with the wrist down, when neither the map nor the cards are drawn.
+    let isSeen = isOnTop && scenePhase == .active && !isLuminanceReduced
+    content.onChange(of: isSeen ? notice : nil, initial: true) { _, seen in
+      navigator.onNotice(seen, on: screen)
+    }
+  }
+}
+
+extension View {
+  /// `isOnTop`: no other screen of the app is over it.
+  func seenNotice(_ notice: WatchNotice, on screen: NoticeScreen, isOnTop: Bool) -> some View {
+    modifier(SeenNotice(notice: notice, screen: screen, isOnTop: isOnTop))
+  }
+}
+
 extension EnvironmentValues {
   /// Above the cards, which a notice must leave their room.
   @Entry var isNoticeOneLine = false
@@ -63,7 +94,9 @@ struct NoticePanel: View {
     case .rerouting:
       StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: palette.warningSurface)
     case .positionLost:
-      StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: palette.warningSurface)
+      // A mark dropped meanwhile waits for the position too.
+      StatusPanel(text: navigator.waitingMark.map(waitingText) ?? L("watch_waiting_for_gps"), systemImage: nil,
+                  color: palette.warningSurface)
     case .wrongWay:
       StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: palette.warningSurface)
     case .offRoute:
@@ -90,8 +123,8 @@ struct NoticePanel: View {
     case .mark:
       // The one dropped, or the one already at this spot.
       if let mark = navigator.markNotice {
-        StatusPanel(text: "\(L("watch_mark")) \(mark.number)", systemImage: "mappin", color: palette.noticeSurface,
-                    imageColor: palette.accent)
+        StatusPanel(text: navigator.waitingMark == mark ? waitingText(ofMark: mark) : "\(L("watch_mark")) \(mark)",
+                    systemImage: "mappin", color: palette.noticeSurface, imageColor: palette.accent)
       }
     case .daylight:
       // The finish after the sunset, newly: a few seconds.
@@ -107,6 +140,10 @@ struct NoticePanel: View {
     default:
       EmptyView()
     }
+  }
+
+  private func waitingText(ofMark number: Int) -> String {
+    String(format: L("watch_mark_waiting_for_gps"), number)
   }
 }
 

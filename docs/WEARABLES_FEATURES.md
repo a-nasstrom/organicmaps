@@ -491,7 +491,8 @@ Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSessio
 `GetMarkToTell`, `OnMarkTold`, `GetWaitingMark`, `Notice::Mark`, `UserLayer::SetOutingMarks`.
 
 watchOS: `Cards.swift` (`OutingCards`), first of `NavigationStatsScreen`'s pages; `StopNavigationButton`;
-`Navigator.cards`, `dropMark`, `marks`, `markNotice`; `AppModel.markPlace` (the card and the Action button);
+`Navigator.cards`, `dropMark`, `marks`, `markNotice`, `waitingMark`, `onNotice` (`SeenNotice` tells it, of the map or the
+cards, whichever is seen); `AppModel.markPlace` (the card and the Action button);
 `MapModel.setOutingMarks`; strings `watch_mark`, `watch_back`.
 
 Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workout.dropMark`, `WorkoutEvents` (`markNotice`, `waitingMark`);
