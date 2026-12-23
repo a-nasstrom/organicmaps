@@ -316,9 +316,8 @@ struct MapScreen: View {
     .overlay(alignment: .leading) {
       if let panel, !isLuminanceReduced {
         SidePanel(panel: panel, details: navigationDetails, width: panelWidth, isLowerCovered: isPanelLowerCovered,
-                  isMain: app.path.isEmpty && !isPanelLowerCovered,
-                  onOpenMenu: { app.path.append(.menu) },
-                  onOpenPages: navigator.activity == nil ? nil : { app.path.append(.navigationStats) })
+                  hasCards: navigator.activity != nil, isMain: app.path.isEmpty && !isPanelLowerCovered,
+                  onOpen: openFromPanel)
           .overMap()
           .ignoresSafeArea()
       }
@@ -394,14 +393,14 @@ struct MapScreen: View {
                            asksAboutShort: !app.isRecoverySaved)
     }
     .toolbar {
-      // The menu and the position together at the top; during an outing the panel opens the menu. Its place is kept then:
-      // without it the system moves the clock from the middle to over the panel.
+      // The menu and the position together at the top; with the panel no menu button, but its place is kept: without it
+      // the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: .topBarLeading) {
         if panel != nil {
           // It takes the taps over the panel's top.
           Color.clear
             .contentShape(Rectangle())
-            .onTapGesture { app.path.append(.menu) }
+            .onTapGesture(perform: openFromPanel)
             .accessibilityHidden(true)
         } else if !isLuminanceReduced {
           Button {
@@ -496,6 +495,12 @@ struct MapScreen: View {
     .buttonStyle(.plain)
     // Not the symbol's name, which VoiceOver reads as "Add".
     .accessibilityLabel(label)
+  }
+
+  /// The outing's cards; the rest of the app is for after it (the owner's choice). The phone's route has none here: the
+  /// menu.
+  private func openFromPanel() {
+    app.path.append(navigator.activity == nil ? .menu : .navigationStats)
   }
 
   /// "My position": back to the position, then a tap turns the map along the compass (along the way while
@@ -704,10 +709,12 @@ private struct MissingMapCard: View {
 private struct NoMapsHint: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     Button {
-      app.path = [.menu, .maps]
+      // During an outing the menu is not on the way back.
+      app.path = navigator.activity == nil ? [.menu, .maps] : [.maps]
     } label: {
       Text(L("downloader_no_downloaded_maps_title"))
         .font(.footnote)

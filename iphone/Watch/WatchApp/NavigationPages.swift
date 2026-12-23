@@ -134,6 +134,18 @@ struct NavigationStatsScreen: View {
         VStack(spacing: 6) {
           OutingCards(height: geometry.size.height)
           healthAccess
+          // The pages of the metrics go on under the crown too; the menu's only entry wanted in an outing is the last.
+          Group {
+            Button {
+              withAnimation { page = 0 }
+            } label: {
+              row("details", "chart.bar.xaxis")
+            }
+            NavigationLink(value: Screen.settings) {
+              row("settings", "gearshape")
+            }
+          }
+          .buttonStyle(.plain)
         }
       }
     }
@@ -151,6 +163,16 @@ struct NavigationStatsScreen: View {
       .allowsHitTesting(false)
     }
     .tag(Self.controlsPage)
+  }
+
+  /// A row under the cards, of their surface.
+  private func row(_ title: String, _ image: String) -> some View {
+    MarqueeLabel(L(title), systemImage: image)
+      .foregroundStyle(palette.primaryText)
+      .padding(.horizontal, 10)
+      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
+      .contentShape(RoundedRectangle(cornerRadius: 14))
   }
 
   /// Not measured: asked again while the system can ask.

@@ -103,7 +103,8 @@ the left of the map. From the top: the heart rate, or the sign of a lost positio
 turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; the average
 speed, the largest text of the screen, with its unit; two warm lines, the climb and the distance left, each beside its
 sign. One thin bright line parts the panel from the
-map; the progress along the route fills it from the bottom in the route's color. A tap opens the menu. One notice at a time is told over the map's part.
+map; the progress along the route fills it from the bottom in the route's color. A tap opens the outing's
+[cards](#cards), with the phone's route the menu. One notice at a time is told over the map's part.
 
 Rules: the core's, one for both watches: which numbers, the panel's width, the notice of those that wait.
 - On Wear OS every row ends at the line on the right (the owner's choice of 2026-12-23), 3% of the screen's width from it
@@ -129,13 +130,14 @@ Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNoti
 
 watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
 finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
-metric: two digits for the speed (smaller with a decimal), three for a distance. A swipe over the panel or Double Tap opens the
-[cards](#cards) and the metric pages after them; the small chevron at the panel's bottom tells of it. Under a place's card and the planning of a route
+metric: two digits for the speed (smaller with a decimal), three for a distance. A tap on the panel, a swipe
+over it or Double Tap opens the [cards](#cards) and the metric pages after them (`MapScreen.openFromPanel`); the small
+chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. Under a place's card and the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 
 Wear OS: `SidePanelView.kt`. A tap on the panel, the main action or a swipe up from the bottom of the screen
-(`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the menu last; a small
+(`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the settings last; a small
 handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu.
 
 Tests: `side_panel_tests.cpp`, the parity fixture `side_panel.expected`.
@@ -446,7 +448,8 @@ History: after step 2 of the plan.
 
 What the user sees: the outing's controls as small cards, two by two, one move from the map: Pause (Continue while
 paused by hand) · Mark · Back · Stop; Lap under them only with laps on. A card that does nothing now is pale and keeps
-its place. Stop asks once, as set.
+its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last the
+Settings: the rest of the menu is for after the outing (the owner's choice of 2026-12-23).
 
 A mark is a place on the outing, "I was here": one press drops it where the user is, also while paused, with a tap, "Mark
 3" for 4 s and a badge on the map at once. It is also saved to My Places, named by its time.
@@ -456,6 +459,8 @@ Rules: the core's, one for both watches.
 - On the approach to a route's start, where nothing is counted yet, only Stop works. The Action button saves the place alone there.
 - Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it (`UserLayer`).
 - The notice waits after a lap's, before what is told in passing.
+- During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
+  end. Only the settings are there, one row.
 
 Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
 `Notice::Mark`, `UserLayer::SetOutingMarks`.
@@ -469,7 +474,7 @@ Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workou
 
 Tests: `screen_lists_tests.cpp`, `user_layer_tests.cpp`, `side_panel_tests.cpp`.
 
-Regression checks: record a walk, a swipe over the panel: the cards; Pause, Continue; Mark, twice: "Mark 1" both times,
+Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
 one badge on the map.
 
 ## Back to start
@@ -871,7 +876,7 @@ sample comes; `Navigator.workoutKind`, `currentSpeed`,
 
 Wear OS: the same catalog and presets through JNI (`MetricsNative`, `MetricPages`), in one list instead of pages
 (`MetricTiles` on `NavigationScreen`): the cards, the four fields of the first page, then what lies ahead and the other
-fields, the menu last. The zones count from the Max heart rate of the settings, as the watch does not
+fields, the settings last. The zones count from the Max heart rate of the settings, as the watch does not
 tell the age; the calories are with those at rest (`Workout`, `WorkoutSensors`, `WorkoutTest.kt`).
 
 Tests: `workout_metrics_tests.cpp` (the presets of every kind, the choices, large type, the kept pages and

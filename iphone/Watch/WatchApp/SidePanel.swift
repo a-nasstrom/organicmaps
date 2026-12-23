@@ -2,8 +2,8 @@ import SwiftUI
 import WatchKit
 
 /// The panel on the left of the map during an outing, in every view: what it shows is the core's choice
-/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap opens the menu, a swipe the outing's
-/// cards and pages: the handle at its bottom tells so.
+/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap and a swipe open the outing's
+/// cards: the handle at its bottom tells so. Along the phone's route, which has none here, a tap opens the menu.
 struct SidePanel: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var workout: WorkoutSession
@@ -14,11 +14,11 @@ struct SidePanel: View {
   let width: CGFloat
   /// A card with its buttons lies over the lower part: the numbers there make way, the turn stays seen.
   let isLowerCovered: Bool
-  /// Double Tap opens the pages.
+  /// A workout on the watch: a swipe and Double Tap open its cards too.
+  let hasCards: Bool
+  /// Double Tap is the panel's.
   let isMain: Bool
-  let onOpenMenu: () -> Void
-  /// None without a workout on the watch.
-  let onOpenPages: (() -> Void)?
+  let onOpen: () -> Void
 
   /// The sizes are of the narrowest panel (side_panel.hpp), all larger alike with the screen: the core leaves out what
   /// has no room, so the large number is never drawn smaller to fit.
@@ -39,7 +39,7 @@ struct SidePanel: View {
   private var screen: CGSize { WKInterfaceDevice.current().screenBounds.size }
 
   var body: some View {
-    Button(action: onOpenMenu) {
+    Button(action: onOpen) {
       VStack(spacing: 0) {
         top
           .frame(height: 15 * scale)
@@ -68,7 +68,7 @@ struct SidePanel: View {
       .frame(width: width)
       .background(palette.panel)
       .overlay(alignment: .bottom) {
-        if onOpenPages != nil {
+        if hasCards {
           handle
         }
       }
@@ -76,21 +76,13 @@ struct SidePanel: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .mainAction(isMain && hasCards)
     // Before the button's tap: a swipe is not one.
     .highPriorityGesture(DragGesture(minimumDistance: Self.swipe / 2).onEnded { value in
-      if hypot(value.translation.width, value.translation.height) > Self.swipe {
-        onOpenPages?()
+      if hasCards, hypot(value.translation.width, value.translation.height) > Self.swipe {
+        onOpen()
       }
     })
-    // Under it, for Double Tap and VoiceOver: the pages have no button to touch.
-    .background {
-      if let onOpenPages {
-        Button(action: onOpenPages) { Color.clear }
-          .buttonStyle(.plain)
-          .mainAction(isMain)
-          .accessibilityLabel(L("watch_workout"))
-      }
-    }
   }
 
   /// In the room under the last row, off the round corner.
