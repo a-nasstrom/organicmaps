@@ -1,6 +1,7 @@
 package app.organicmaps.wear.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SidePanelViewTest {
@@ -14,27 +15,26 @@ class SidePanelViewTest {
     }
 
     @Test
-    fun rowsAroundTheMiddleWhereAllFit() {
-        val rows = listOf(PlacedRow(10, true, 90f), PlacedRow(20, true, 90f), PlacedRow(6, false, 90f))
-        // 10 + the largest gap + 20 + the inner gap + 6 = 52 of 200.
-        assertEquals(listOf(74, 96, 120), placeRows(rows, 200, 4..12, 4))
+    fun theCircleLeavesTheLargeNumberItsWidth() {
+        val small = PanelPlace(192f, 192f, 0.32f, isRound = true)
+        // At the middle nearly the whole panel; at the top and the bottom less, yet a third of it.
+        assertTrue(small.right - small.left(Slot.MAIN) > 0.27f * 192)
+        listOf(Slot.TOP, Slot.ACCENT).forEach { slot ->
+            assertTrue(slot.name, small.left(slot) > small.left(Slot.MAIN))
+            assertTrue(slot.name, small.right - small.left(slot) > 0.11f * 192)
+        }
     }
 
     @Test
-    fun aWideRowIsMovedToTheMiddle() {
-        // The number under a tall turn may not be lower than 25 from the middle: all go up.
-        val rows = listOf(PlacedRow(10, true, 90f), PlacedRow(50, true, 100f), PlacedRow(20, true, 25f))
-        assertEquals(listOf(21, 43, 105), placeRows(rows, 200, 4..12, 4))
-        // The heart over it not higher than 70: the gaps give way first.
-        val held = listOf(PlacedRow(10, true, 70f), PlacedRow(50, true, 100f), PlacedRow(20, true, 25f))
-        assertEquals(listOf(31, 48, 105), placeRows(held, 200, 4..12, 4))
+    fun theSlotsFollowOneAnother() {
+        val slots = Slot.entries - Slot.TOP_WITHOUT_TURN
+        slots.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
+        assertTrue(Slot.TOP_WITHOUT_TURN.bottom < Slot.MAIN.top)
     }
 
     @Test
-    fun whatDoesNotFitIsOverAlikeAtBothEnds() {
-        val rows = listOf(PlacedRow(10, true, 51f), PlacedRow(50, true, 100f), PlacedRow(20, true, 25f))
-        val tops = placeRows(rows, 200, 4..12, 4)
-        assertEquals(listOf(4, 4), listOf(tops[1] - tops[0] - 10, tops[2] - tops[1] - 50))
-        assertEquals(49 - tops[0], tops[2] + 20 - 125)
+    fun aRectangularScreenLeavesEveryRowTheSame() {
+        val square = PanelPlace(180f, 210f, 0.38f, isRound = false)
+        assertEquals(1, Slot.entries.map { square.left(it) }.distinct().size)
     }
 }
