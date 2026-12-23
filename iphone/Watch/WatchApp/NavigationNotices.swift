@@ -195,12 +195,22 @@ struct StatusPanel: View {
     .font(.system(size: 13, weight: .semibold))
     .foregroundStyle(palette.noticeText)
     .padding(.horizontal, isOneLine ? 8 : 5)
-    .background(color, in: RoundedRectangle(cornerRadius: 12))
+    .background(color, in: shape)
+    .overlay {
+      // The dark one melts into a dark map and into the cards.
+      if color == palette.noticeSurface {
+        shape.strokeBorder(palette.panelEdge, lineWidth: 1)
+      }
+    }
     // A tap on it is of the notice, not of the map under it, where it dropped a pin.
     .onTapGesture {}
     // One element of the text: hidden, the symbol was still read by its own name ("Location North") before it.
     .accessibilityElement(children: .ignore)
     .accessibilityLabel([text, value].compactMap { $0 }.joined(separator: ", "))
+  }
+
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: 12)
   }
 
   @ViewBuilder private var sign: some View {
