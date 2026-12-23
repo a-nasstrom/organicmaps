@@ -96,7 +96,7 @@ struct NoticePanel: View {
     case .positionLost:
       // A mark dropped meanwhile waits for the position too.
       StatusPanel(text: navigator.waitingMark.map(waitingText) ?? L("watch_waiting_for_gps"), systemImage: nil,
-                  color: palette.warningSurface)
+                  color: palette.warningSurface, isWrapped: navigator.waitingMark != nil)
     case .wrongWay:
       StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: palette.warningSurface)
     case .offRoute:
@@ -123,8 +123,10 @@ struct NoticePanel: View {
     case .mark:
       // The one dropped, or the one already at this spot.
       if let mark = navigator.markNotice {
-        StatusPanel(text: navigator.waitingMark == mark ? waitingText(ofMark: mark) : "\(L("watch_mark")) \(mark)",
-                    systemImage: "mappin", color: palette.noticeSurface, imageColor: palette.accent)
+        let isWaiting = navigator.waitingMark == mark
+        StatusPanel(text: isWaiting ? waitingText(ofMark: mark) : "\(L("watch_mark")) \(mark)",
+                    systemImage: "mappin", color: palette.noticeSurface, imageColor: palette.accent,
+                    isWrapped: isWaiting)
       }
     case .daylight:
       // The finish after the sunset, newly: a few seconds.
@@ -151,6 +153,7 @@ struct NoticePanel: View {
 struct StatusPanel: View {
   @Environment(\.palette) private var palette
   @Environment(\.isNoticeOneLine) private var isOneLine
+  @Environment(\.layoutDirection) private var layoutDirection
   let text: String
   let systemImage: String?
   let color: Color
@@ -160,6 +163,8 @@ struct StatusPanel: View {
   var imageRotation: Double = 0
   /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
   var value: String?
+  /// A sentence, too long for one line beside the side panel: in two instead of the sign, whose meaning it says.
+  var isWrapped = false
 
   var body: some View {
     Group {
@@ -181,14 +186,22 @@ struct StatusPanel: View {
             Spacer(minLength: 0)
           }
           .frame(height: 28)
-          VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 6) {
-              sign
-              number
+          if isWrapped {
+            Text(text)
+              .lineLimit(2)
+              .minimumScaleFactor(0.7)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .frame(height: 40)
+          } else {
+            VStack(alignment: .leading, spacing: 1) {
+              HStack(spacing: 6) {
+                sign
+                number
+              }
+              MarqueeText(text: text, fitScale: 0.7)
             }
-            MarqueeText(text: text, fitScale: 0.7)
+            .frame(height: 40)
           }
-          .frame(height: 40)
         }
       }
     }
@@ -217,6 +230,8 @@ struct StatusPanel: View {
     if let systemImage {
       Image(systemName: systemImage)
         .rotationEffect(.degrees(imageRotation))
+        // A way on the map is not mirrored right to left, a sign of its own is.
+        .environment(\.layoutDirection, imageRotation == 0 ? layoutDirection : .leftToRight)
         .foregroundStyle(imageColor ?? palette.noticeText)
     } else {
       ProgressView()

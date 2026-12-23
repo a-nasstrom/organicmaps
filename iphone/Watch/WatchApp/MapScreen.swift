@@ -526,6 +526,8 @@ struct MapScreen: View {
       if model.isFollowing, model.isMapTurned {
         CompassNeedle()
           .rotationEffect(.degrees(model.northOnScreen))
+          // Right to left the turn is mirrored: the east would be on the left.
+          .environment(\.layoutDirection, .leftToRight)
       } else {
         Image(systemName: model.isFollowing ? "location.fill" : "location")
       }
