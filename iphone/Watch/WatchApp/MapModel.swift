@@ -1560,7 +1560,7 @@ final class MapModel: NSObject, ObservableObject {
                                    isWayArrow: mark.isWayArrow,
                                    isPlain: mark.isPlain,
                                    angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
-                                   accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
+                                   accuracyRadius: mark.isPlain ? 0 : hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    isDimmed: isPositionLost)
     } else if myLocation == nil, let resumedAt {
       // Before the first fix of a recovered workout, its last journaled position, dimmed, as on Wear OS (S11).

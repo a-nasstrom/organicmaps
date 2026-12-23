@@ -774,7 +774,15 @@ private struct MyPositionMark: View {
           .fill(palette.position.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
-      if position.isWayArrow, let angle = position.angle {
+      if position.isPlain, let angle = position.angle {
+        // A thin edge under the fill: half of the stroke shows.
+        PositionArrow(size: Self.radius * 1.5)
+          .fill(palette.position)
+          .background(PositionArrow(size: Self.radius * 1.5)
+            .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 2, lineJoin: .round)))
+          .frame(width: 4 * Self.radius, height: 4 * Self.radius)
+          .rotationEffect(.degrees(angle))
+      } else if position.isWayArrow, let angle = position.angle {
         PositionArrow(size: Self.radius * 1.5)
           .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
           .background(PositionArrow(size: Self.radius * 1.5).fill(palette.position))
