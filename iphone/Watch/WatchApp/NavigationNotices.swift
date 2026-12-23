@@ -1,5 +1,52 @@
 import SwiftUI
 
+/// A notice over the map (WatchNotice): off the route, recalculating.
+struct StatusPanel: View {
+  @Environment(\.palette) private var palette
+  let text: String
+  let systemImage: String?
+  let color: Color
+  /// The text's without its own.
+  var imageColor: Color?
+  /// Turns the image, degrees clockwise: an arrow pointing a way.
+  var imageRotation: Double = 0
+  /// A number under the text, never running with it nor cut (V-45): the distance back to the route. Beside the side
+  /// panel one line has no room for both.
+  var value: String?
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if let systemImage {
+        Image(systemName: systemImage)
+          .rotationEffect(.degrees(imageRotation))
+          .foregroundStyle(imageColor ?? palette.noticeText)
+      } else {
+        ProgressView()
+          .frame(width: 16, height: 16)
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        MarqueeText(text: text)
+        if let value {
+          Text(value)
+            .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+            .lineLimit(1)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .font(.system(size: 13, weight: .semibold))
+    .foregroundStyle(palette.noticeText)
+    .padding(.horizontal, 8)
+    .frame(height: value == nil ? 28 : 40)
+    .background(color, in: RoundedRectangle(cornerRadius: 12))
+    // A tap on it is of the notice, not of the map under it, where it dropped a pin.
+    .onTapGesture {}
+    // One element of the text: hidden, the symbol was still read by its own name ("Location North") before it.
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel([text, value].compactMap { $0 }.joined(separator: ", "))
+  }
+}
+
 /// A lap ended: its number and moving time, for a few seconds. Dark, not of the laps' yellow: it also lies over the
 /// controls, Pause yellow among them.
 struct LapPanel: View {

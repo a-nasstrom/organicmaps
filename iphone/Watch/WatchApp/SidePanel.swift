@@ -1,0 +1,342 @@
+import SwiftUI
+import WatchKit
+
+/// The panel on the left of the map during an outing, in every view: what it shows is the core's choice
+/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap opens the menu, a swipe the workout's
+/// pages.
+struct SidePanel: View {
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var workout: WorkoutSession
+  let panel: WatchSidePanel
+  /// The turn's sign.
+  let details: WatchNavigationDetails?
+  /// In points.
+  let width: CGFloat
+  /// A card with its buttons lies over the lower part: the numbers there make way, the turn stays seen.
+  let isLowerCovered: Bool
+  /// Double Tap opens the pages.
+  let isMain: Bool
+  let onOpenMenu: () -> Void
+  /// None without a workout on the watch.
+  let onOpenPages: (() -> Void)?
+
+  /// The sizes are of the narrowest panel (side_panel.hpp), all larger alike with the screen: the core leaves out what
+  /// has no room, so no number is ever drawn smaller to fit.
+  private static let baseWidth: CGFloat = 61.5
+  private static let swipe: CGFloat = 20
+  /// Of the screen's height, down to under the clock: the system puts it over the panel's top once no button is there.
+  private static let clockShare: CGFloat = 0.125
+
+  private static let edgeWidth: CGFloat = 1
+
+  private var scale: CGFloat { width / Self.baseWidth }
+
+  var body: some View {
+    Button(action: onOpenMenu) {
+      VStack(spacing: 0) {
+        top
+          .frame(height: 15 * scale)
+        Spacer(minLength: 2 * scale)
+        if let turn = panel.turn {
+          turnSign(turn)
+          gap
+        }
+        Group {
+          mainNumber
+          if let accent = panel.accentField {
+            gap
+            accentLine(accent)
+          }
+        }
+        .opacity(isLowerCovered ? 0 : 1)
+        .accessibilityHidden(isLowerCovered)
+        Spacer(minLength: 8 * scale)
+      }
+      .lineLimit(1)
+      .padding(.top, Self.clockShare * WKInterfaceDevice.current().screenBounds.height)
+      .frame(maxHeight: .infinity)
+      .frame(width: width - Self.edgeWidth)
+      .padding(.trailing, Self.edgeWidth)
+      .background(palette.panel)
+      .overlay(alignment: .trailing) { edge }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    // Before the button's tap: a swipe is not one.
+    .highPriorityGesture(DragGesture(minimumDistance: Self.swipe / 2).onEnded { value in
+      if hypot(value.translation.width, value.translation.height) > Self.swipe {
+        onOpenPages?()
+      }
+    })
+    // Under it, for Double Tap and VoiceOver: the pages have no button to touch.
+    .background {
+      if let onOpenPages {
+        Button(action: onOpenPages) { Color.clear }
+          .buttonStyle(.plain)
+          .mainAction(isMain)
+          .accessibilityLabel(L("watch_workout"))
+      }
+    }
+  }
+
+  /// Between the groups goes what height is free, up to a limit: with few of them they stay together.
+  private var gap: some View {
+    Spacer(minLength: 4 * scale)
+      .frame(maxHeight: 10 * scale)
+  }
+
+  /// The one thin line between the panel and the map; the route's color fills it from the bottom by the way done.
+  private var edge: some View {
+    palette.panelEdge
+      .overlay(alignment: .bottom) {
+        GeometryReader { geometry in
+          let height = geometry.size.height * (panel.progress?.doubleValue ?? 0)
+          palette.route
+            .frame(height: height)
+            .offset(y: geometry.size.height - height)
+        }
+      }
+      .frame(width: Self.edgeWidth)
+      .accessibilityHidden(true)
+  }
+
+  /// The heart rate, or why the numbers are not of now.
+  @ViewBuilder private var top: some View {
+    switch panel.state {
+    case .positionLost:
+      stateSign("location.slash.fill", palette.accent, "watch_waiting_for_gps")
+    case .paused:
+      stateSign("pause.fill", palette.pause, "watch_paused")
+    case .autoPaused:
+      stateSign("pause.circle", palette.pause, "watch_auto_pause")
+    default:
+      if let heartRate = panel.heartRate?.doubleValue {
+        HStack(spacing: 2 * scale) {
+          Image(systemName: "heart.fill")
+            .font(.system(size: 9 * scale))
+            .foregroundStyle(workout.color(ofHeartRate: heartRate) ?? palette.heart)
+          Text("\(Int(heartRate.rounded()))")
+            .font(digits(13, .semibold))
+            .foregroundStyle(palette.primaryText)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(L("watch_heart_rate")) \(Int(heartRate.rounded()))")
+      } else {
+        Color.clear
+      }
+    }
+  }
+
+  private func stateSign(_ image: String, _ color: Color, _ key: String) -> some View {
+    Image(systemName: image)
+      .font(.system(size: 14 * scale, weight: .bold))
+      .foregroundStyle(color)
+      .accessibilityLabel(L(key))
+  }
+
+  /// Near, or just told, the arrow and its distance are larger and at full strength; the place they take is one, so
+  /// that nothing moves.
+  private func turnSign(_ turn: WatchPanelTurn) -> some View {
+    VStack(spacing: 2 * scale) {
+      TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
+                size: (turn.isEmphasised ? 33 : 27) * scale)
+        .foregroundStyle(palette.turnArrow)
+        .frame(height: 33 * scale)
+      PanelValue(distance: turn.meters)
+        .line(font: digits(turn.isEmphasised ? 15 : 13, .bold), unitFont: digits(turn.isEmphasised ? 13 : 11, .bold),
+              spacing: 2 * scale)
+        .foregroundStyle(palette.primaryText)
+        .frame(height: 14 * scale)
+    }
+    .opacity(turn.isEmphasised ? 1 : 0.8)
+  }
+
+  private var mainNumber: some View {
+    let field = panel.mainField
+    let value = PanelValue(field)
+    // By what the number is, not by its value, so that it does not change size on the way: a speed has two digits, a
+    // distance three.
+    let isShort = field.metric == .currentSpeed && value.number.count < 3
+    return VStack(spacing: 2 * scale) {
+      Text(value.number)
+        .font(digits(isShort ? 42 : 29, .heavy))
+        .foregroundStyle(isToStart(field) ? palette.approach : palette.primaryText)
+        .opacity(panel.isMainDimmed ? 0.5 : 1)
+        .fixedSize()
+        .frame(height: (isShort ? 31 : 22) * scale)
+      HStack(spacing: 3 * scale) {
+        if isToStart(field) {
+          Image(systemName: "flag.fill")
+            .foregroundStyle(palette.approach)
+        }
+        Text(value.unit)
+          .foregroundStyle(palette.secondaryText)
+          .minimumScaleFactor(0.7)
+      }
+      .font(.system(size: 10 * scale, weight: .semibold, design: .rounded))
+      .frame(height: 10 * scale)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
+  }
+
+  private func accentLine(_ field: WatchPanelField) -> some View {
+    let value = PanelValue(field)
+    let isStart = isToStart(field)
+    return VStack(spacing: 2 * scale) {
+      Group {
+        if field.metric == .remainingDistance, !isStart {
+          TurnGlyph(turn: .destination, size: 13 * scale)
+        } else {
+          Image(systemName: isStart ? "flag.fill" : field.metric.panelImage)
+            .font(.system(size: 12 * scale, weight: .heavy))
+        }
+      }
+      .frame(height: 13 * scale)
+      value.line(font: digits(14, .bold), unitFont: digits(12, .bold), spacing: 2 * scale)
+        .frame(height: 14 * scale)
+    }
+    .foregroundStyle(isStart ? palette.approach : palette.accent)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
+  }
+
+  /// On the approach the distance left is to the route's start: told by the start's flag and its color.
+  private func isToStart(_ field: WatchPanelField) -> Bool {
+    panel.isToStart && field.metric == .remainingDistance
+  }
+
+  private func title(of field: WatchPanelField) -> String {
+    isToStart(field) ? L("watch_to_start") : field.metric.title
+  }
+
+  private func digits(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+    .system(size: size * scale, weight: weight, design: .rounded).monospacedDigit()
+  }
+}
+
+/// A number of the panel and its unit, apart: they are drawn in two sizes.
+private struct PanelValue {
+  let number: String
+  var unit = ""
+
+  init(number: String) {
+    self.number = number
+  }
+
+  init(distance meters: Double) {
+    // The core's text ends with its unit, after a space of one kind or another.
+    let text = MWMWatchMap.formattedDistance(meters)
+    if let space = text.lastIndex(where: \.isWhitespace) {
+      number = String(text[..<space])
+      unit = String(text[text.index(after: space)...])
+    } else {
+      number = text
+    }
+  }
+
+  init(speed metersPerSecond: Double?) {
+    unit = Measurement<UnitSpeed>.speedUnit
+    guard let metersPerSecond else {
+      number = "–"
+      return
+    }
+    let speed = Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
+      .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour).value
+    // Whole: tenths would take the size from the digits.
+    number = speed.formatted(.number.precision(.fractionLength(0)))
+  }
+
+  init(ascent meters: Double) {
+    let height = Measurement(value: meters, unit: UnitLength.meters).converted(to: MapModel.isImperial ? .feet : .meters)
+    // Four digits have no room for a separator.
+    number = height.value.formatted(.number.precision(.fractionLength(0)).grouping(.never))
+    let formatter = MeasurementFormatter()
+    formatter.unitStyle = .medium
+    unit = formatter.string(from: height.unit)
+  }
+
+  init(_ field: WatchPanelField) {
+    let value = field.value?.doubleValue
+    switch (field.metric, value) {
+    case (.currentSpeed, _):
+      self.init(speed: value)
+    case (.ascent, let value?), (.remainingAscent, let value?):
+      self.init(ascent: value)
+    case (.arrival, let value?):
+      self.init(number: Date.now.addingTimeInterval(value)
+        .formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+    case (_, let value?):
+      self.init(distance: value)
+    default:
+      self.init(number: "–")
+    }
+  }
+
+  /// In one line; the unit goes where a long number leaves it no room.
+  func line(font: Font, unitFont: Font, spacing: CGFloat) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: spacing) {
+        Text(number).font(font)
+        if !unit.isEmpty {
+          Text(unit).font(unitFont)
+        }
+      }
+      Text(number).font(font).fixedSize()
+    }
+  }
+}
+
+private extension WatchMetric {
+  /// In the accent line.
+  var panelImage: String {
+    switch self {
+    case .ascent, .remainingAscent: "arrow.up"
+    case .arrival: "clock.fill"
+    default: "point.topleft.down.to.point.bottomright.curvepath"
+    }
+  }
+}
+
+@MainActor
+extension WatchSidePanel {
+  /// Of the outing now: a recording or a route followed, on the watch or, `isPhone`, by the iPhone; nil without one.
+  /// `details` are of that route.
+  static func of(navigator: Navigator, heartRate: Double?, phone: PhoneLink,
+                 details: WatchNavigationDetails?, isPhone: Bool) -> WatchSidePanel? {
+    let followsPhone = isPhone && details != nil
+    let isNavigating = navigator.phase == .navigating
+    guard isNavigating || navigator.activity != nil || followsPhone else { return nil }
+    let input = WatchSidePanelInput()
+    input.screenSize = WKInterfaceDevice.current().screenBounds.size
+    input.isRecording = navigator.activity != nil
+    let isBicycle = phone.routeState.watchType == .bicycle
+    input.kind = navigator.activity == nil && followsPhone ? (isBicycle ? .ride : .walk) : navigator.workoutKind
+    input.heartRate = heartRate.map(NSNumber.init)
+    input.metersDone = NSNumber(value: navigator.traveledDistance)
+    input.ascent = navigator.climbs.map { NSNumber(value: $0.ascent) }
+    input.speed = navigator.currentSpeed.map(NSNumber.init)
+    // Also the first seconds of a lost signal, and Continue's wait for the first position.
+    input.isPositionLost = navigator.isPositionLost || navigator.isPauseProvisional || navigator.isWaitingToResume
+    input.isPausedByUser = navigator.pause == .byUser
+    input.isAutoPaused = navigator.pause == .byItself
+    guard isNavigating || followsPhone else { return WatchSidePanel(input) }
+    let route = WatchFollowedRoute()
+    if let turnMeters = details?.distanceToTurn?.meters {
+      route.metersToTurn = NSNumber(value: turnMeters)
+      // The phone's turn by the same rule, by its distance and way of travel only, as on Wear OS.
+      route.isTurnDue = followsPhone
+        ? WatchPosition.isTurnPanelDue(metersToTurn: turnMeters, bicycle: isBicycle, secondsSinceTold: -1)
+        : navigator.isTurnPanelDue
+    }
+    route.isOffRoute = details?.distanceToRoute != nil
+    route.isWrongWay = navigator.isWrongWay
+    route.isOnApproach = details?.toStart == true
+    route.metersLeft = details?.remainingDistance.map { NSNumber(value: $0.meters) }
+    route.ascentLeft = details?.remainingAscent.map { NSNumber(value: $0) }
+    route.arrivalSeconds = navigator.shownArrivalSeconds(phone: details).map(NSNumber.init)
+    route.completion = details?.completion.map(NSNumber.init)
+    input.route = route
+    return WatchSidePanel(input)
+  }
+}

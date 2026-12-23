@@ -11,7 +11,7 @@ namespace
 // The interface is dark over the light map too: both have the same colors.
 Look constexpr kStandard = {
     .m_panel = 0xFF000000,
-    .m_panelEdge = 0x40FFFFFF,
+    .m_panelEdge = 0xCCFFFFFF,
     .m_cardSurface = 0x1FFFFFFF,
     .m_primaryText = 0xFFFFFFFF,
     .m_secondaryText = 0xB3FFFFFF,

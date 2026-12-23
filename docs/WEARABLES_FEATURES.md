@@ -88,21 +88,41 @@ turn's lead distance, whichever is larger. Source: Valhalla joins two maneuvers 
 
 Core: `RouteFollower::State::m_thenTurn`, `m_thenPedestrianTurn`.
 
-watchOS: `TurnPanel` in `NavigationTurn.swift`: one thin row (28 pt, its text 12–16 pt) on every watch, so that the map stays
-seen on the 40 mm: the turn, its distance, the street running in the rest of the line, the turn after it; the
-states (off the route, rerouting) as thin. Under the buttons by the safe area, not a fixed offset (the Ultra's
-sit lower). At the bottom one line too: the distance left, the climbing and the heart rate while they
-fit (`RemainingView`, `ViewThatFits`), the time left and the arrival on the metrics' first page, a tap away; recording, the time, distance and
-heart rate (`WorkoutPanel`).
+watchOS: not shown on the map since the side panel (the owner's choice: nothing else in it); the voice tells it.
 
 Wear OS: the same state field; the rows thin, as the round screens are smaller still.
 
 Tests: `RouteFollower_Guidance` (the left turn told with the right one).
 
-Regression checks: navigate on the 40 mm, the 46 mm and the Ultra: the turn's row below the menu and compass
-buttons, the street running, the map seen between it and the bottom line.
+History: 334a862; one-line panels after step 6; the side panel in stage H.
 
-History: 334a862; one-line panels after step 6.
+## The side panel
+
+What the user sees: during an outing (a recording, a route followed, the phone's navigation) a near-black panel on
+the left of the map. From the top: the heart rate, or the sign of a lost position or a pause in its place; the next
+turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; one number, the
+largest text of the screen, with its unit; an accent line with its sign. One thin bright line parts the panel from the
+map; the progress along the route fills it from the bottom in the route's color. A tap opens the menu. One notice at a time is told over the map's part.
+
+Rules: the core's, one for both watches: which numbers by the kind of outing, what is left out on a small screen, the
+panel's width, the notice of those that wait. The apps never draw a number smaller to fit.
+- On the way to a route's start the distance left is to it: the start's flag beside it.
+- The followed position is in the middle of the map's part.
+
+Core: `side_panel.*` (`GetSidePanel`, `GetNotice`), `GetFollowedAnchor`.
+
+watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
+finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
+metric: two digits for a speed, shown whole, three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
+the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
+its two buttons, in the map's part.
+
+Tests: `side_panel_tests.cpp`, the parity fixture `side_panel.expected`.
+
+Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
+notice beside the panel); a tap on the panel, a swipe over it; a tap on the map with its card.
+
+History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
 
 ## Arrival, stops and loops
 
@@ -740,7 +760,8 @@ History: step 4 of the plan.
 
 ## Metric pages
 
-What the user sees: a tap on the workout's panel at the bottom of the map opens its metrics in the look of its
+What the user sees: a tap on the workout's panel at the bottom of the map (Wear OS) or a swipe over the side panel
+(watchOS) opens its metrics in the look of its
 summary, a screen at a time (a swipe or the crown): pages of four tiles, two by two, each a rounded card with
 its title and sign in its color (a long title runs in its line) over a large value; with the "Large font"
 setting two tiles a page, one a row. Then the elevation chart on a page of its own (navigating, the route's
@@ -1022,7 +1043,7 @@ Rules:
 Core: `UserLayer::AddRouteChevrons` (`user_layer.cpp`, the constants `kChevron*`), drawn by `cpu_render` with the
 route's lines.
 
-watchOS: `TurnPanel`, `StatusPanel` with `allowsHitTesting(false)`.
+watchOS: `StatusPanel` keeps its touches, not to drop a pin under it.
 
 Wear OS: the same core frame.
 
