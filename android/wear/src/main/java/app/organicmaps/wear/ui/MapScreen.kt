@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -43,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -61,15 +66,16 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.route.Navigator
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
- * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left (during an outing the panel at the
- * left opens it), the position at the top right, the +/- buttons on the right when the setting asks for them (placed
- * among the other controls), a shade under the clock. The crown or the bezel zooms with a tick at every half level; a
- * double tap toggles two zooms.
+ * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left (during an outing the panel in its
+ * place opens the outing's cards, as a swipe up from the bottom does), the position at the top right, the +/- buttons
+ * on the right when the setting asks for them (placed among the other controls), a shade under the clock. The crown or
+ * the bezel zooms with a tick at every half level; a double tap toggles two zooms.
  */
 @Composable
 internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
@@ -89,7 +95,8 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                     }
                     true
                 }.focusRequester(focus)
-                .focusable(),
+                .focusable()
+                .swipeUpFromBottom(state, links.route),
     ) {
         AndroidView(
             factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
@@ -264,6 +271,33 @@ internal fun Modifier.overMap(): Modifier = composed {
     Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
 }
 
+/** Up from the bottom of the screen, over the map and the panel: the outing's cards; a tap there is still a tap. */
+private fun Modifier.swipeUpFromBottom(state: AppState, onSwipe: () -> Unit) = composed {
+    val isEnabled = state.navigator.workout.isRunning && state.ambient == null
+    val latest by rememberUpdatedState(onSwipe)
+    pointerInput(isEnabled) {
+        if (!isEnabled) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.position.y < size.height * (1 - SWIPE_EDGE_SHARE)) return@awaitEachGesture
+            var isOurs = false
+            var isDone = false
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed) break
+                val moved = change.position - down.position
+                // Before the map takes it for a drag of its own.
+                if (!isOurs) isOurs = -moved.y > viewConfiguration.touchSlop / 2 && -moved.y > abs(moved.x)
+                if (isOurs) change.consume()
+                if (isOurs && !isDone && -moved.y > size.height * SWIPE_SHARE) {
+                    isDone = true
+                    latest()
+                }
+            }
+        }
+    }
+}
+
 private class MapTouchHandler(private val state: AppState) : MapTouches {
     override fun onTap(x: Float, y: Float) = state.dropPin(x, y)
 
@@ -432,6 +466,10 @@ private val SHADE_HEIGHT = 64.dp
 private const val COS_45 = 0.7071f
 private const val ZOOM_PER_ROTARY_STEP = 0.25f
 private const val TICK_ZOOM = 0.5
+
+// Where a swipe up begins, and how far it goes.
+private const val SWIPE_EDGE_SHARE = 0.15f
+private const val SWIPE_SHARE = 0.12f
 
 // MapScreen.swift: black at 55 % under the clock on the light map, 35 % on the dark one.
 private const val LIGHT_SHADE = 0.55f

@@ -3,6 +3,7 @@ package app.organicmaps.wear.map
 import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
+import app.organicmaps.wear.route.BackSetting
 
 /** Where the bookmarks' names go, as the phone's setting (wearable::UserLayer::NamePlacement order). */
 internal enum class NamePlacement { BOTTOM, RIGHT, HIDDEN }
@@ -39,6 +40,8 @@ internal data class MapSettings(
     val turnTaps: Boolean = true,
     /** "Stop navigation?" before it stops. */
     val stopConfirmation: Boolean = true,
+    /** Where the Back card leads by. */
+    val backSetting: BackSetting = BackSetting.TRACK,
     /** The turns spoken. */
     val voice: Boolean = true,
     /** How exact the positions are while navigating. */
@@ -85,6 +88,9 @@ internal data class MapSettings(
                 autoZoom = prefs.getBoolean(KEY_AUTO_ZOOM, defaults.autoZoom),
                 turnTaps = prefs.getBoolean(KEY_TURN_TAPS, defaults.turnTaps),
                 stopConfirmation = prefs.getBoolean(KEY_STOP_CONFIRMATION, defaults.stopConfirmation),
+                backSetting =
+                    BackSetting.entries.firstOrNull { it.name == prefs.getString(KEY_BACK, null) }
+                        ?: defaults.backSetting,
                 voice = prefs.getBoolean(KEY_VOICE, defaults.voice),
                 gpsMode =
                     GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
@@ -116,6 +122,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_AUTO_ZOOM, settings.autoZoom)
                 .putBoolean(KEY_TURN_TAPS, settings.turnTaps)
                 .putBoolean(KEY_STOP_CONFIRMATION, settings.stopConfirmation)
+                .putString(KEY_BACK, settings.backSetting.name)
                 .putBoolean(KEY_VOICE, settings.voice)
                 .putString(KEY_GPS_MODE, settings.gpsMode.name)
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
@@ -144,6 +151,7 @@ internal data class MapSettings(
         private const val KEY_AUTO_ZOOM = "autoZoom"
         private const val KEY_TURN_TAPS = "turnTaps"
         private const val KEY_STOP_CONFIRMATION = "stopConfirmation"
+        private const val KEY_BACK = "backLeads"
         private const val KEY_VOICE = "voice"
         private const val KEY_GPS_MODE = "gpsMode"
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"

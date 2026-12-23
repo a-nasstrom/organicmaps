@@ -52,6 +52,21 @@ class FollowedRouteTest {
         )
     }
 
+    /** The breaks of a way back are kept: after a kill too it is the map's proposal there. */
+    @Test
+    fun keepsTheBreaksOfAWayBack() {
+        val file = folder.newFile("back.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        val breaks = doubleArrayOf(120.5, 480.25)
+        FollowedRoute(RouteType.PEDESTRIAN, "Start", line, entry = FollowedRoute.Entry(breaks = breaks)).write(file)
+        assertArrayEquals(breaks, FollowedRoute.read(file)!!.entry.breaks, 0.0)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line).write(file)
+        val read = FollowedRoute.read(file)!!
+        assertEquals(0, read.entry.breaks.size)
+        // Nothing of the core is asked for it.
+        assertNull(read.resumeWayBack(0.0, 46.62, 14.30))
+    }
+
     /** A file of the first version, without stops, is still read. */
     @Test
     fun readsTheFirstVersion() {

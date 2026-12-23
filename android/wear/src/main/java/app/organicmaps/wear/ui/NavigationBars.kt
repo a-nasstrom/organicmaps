@@ -80,8 +80,7 @@ internal fun OutingNotice(
 
         PanelNotice.LAP -> lap?.let { (number, times) -> LapPanel(number, times, modifier) }
 
-        // TODO(cards on Wear OS): "Mark N".
-        PanelNotice.MARK -> Unit
+        PanelNotice.MARK -> navigator.workout.events.markNotice?.let { MarkPanel(it, modifier) }
 
         PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
             passing?.let { StepPanel(it, state.north, modifier) }
@@ -97,6 +96,7 @@ private fun AppState.waitingNotices(isTellingRouteNotRestored: Boolean, guide: G
         PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
         PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
         PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
+        PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
         when (passing) {
             is GuidanceStep.RouteStart -> PanelNotice.ROUTE_START
             is GuidanceStep.StopReached -> PanelNotice.STOP_REACHED
@@ -237,6 +237,18 @@ internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)
     StatusPanel(text, Sign(R.drawable.ic_lap, palette.pause), palette.noticeSurface, modifier)
 }
+
+/** A mark dropped, or the one already at this spot. */
+@Composable
+internal fun MarkPanel(number: Int, modifier: Modifier) = StatusPanel(
+    markName(number),
+    Sign(R.drawable.ic_mark, palette.accent),
+    palette.noticeSurface,
+    modifier,
+)
+
+@Composable
+internal fun markName(number: Int): String = stringResource(R.string.watch_mark) + " $number"
 
 private val PANEL_HEIGHT = 32.dp
 private val STATUS_ICON = 18.dp

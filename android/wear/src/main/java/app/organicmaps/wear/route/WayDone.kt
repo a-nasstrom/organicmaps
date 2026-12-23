@@ -1,6 +1,5 @@
 package app.organicmaps.wear.route
 
-import android.location.Location
 import app.organicmaps.wear.protocol.WearWorkout
 
 /**
@@ -19,8 +18,6 @@ internal class WayDone {
     val size: Int get() = lats.size
 
     /** Null before the first good position. */
-    val start: Pair<Double, Double>? get() = if (lats.isEmpty()) null else lats[0] to lons[0]
-
     fun clear() {
         lats.clear()
         lons.clear()
@@ -47,26 +44,4 @@ internal class WayDone {
     fun stretchStarts() = starts.toIntArray()
 
     fun positions() = lats.indices.map { WearWorkout.Position(times[it], lats[it], lons[it], altitudes[it]) }
-
-    /** Back the same way, from the position among the last ones nearest to the user; null without a way. */
-    fun back(user: Location): FloatArray? = wayBack(lats, lons) { lat, lon ->
-        val result = FloatArray(1)
-        Location.distanceBetween(user.latitude, user.longitude, lat, lon, result)
-        result[0]
-    }
-
-    companion object {
-        private const val RECENT = 50
-
-        /** Latitude and longitude pairs to the start, from the nearest of the last positions, not from the last one. */
-        fun wayBack(lats: List<Double>, lons: List<Double>, distance: (Double, Double) -> Float): FloatArray? {
-            val recent = lats.indices.reversed().take(RECENT)
-            val from = recent.minByOrNull { distance(lats[it], lons[it]) } ?: return null
-            if (from < 1) return null
-            return FloatArray((from + 1) * 2) { i ->
-                val point = from - i / 2
-                (if (i % 2 == 0) lats[point] else lons[point]).toFloat()
-            }
-        }
-    }
 }

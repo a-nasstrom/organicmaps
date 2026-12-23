@@ -266,14 +266,6 @@ internal class Navigator(
             return stops.size > 1 && metersBetween(start.first, start.second, finish.lat, finish.lon) < SAME_START_M
         }
 
-    /** Far enough from where the navigation began to go back there. */
-    val canGoBackToStart: Boolean
-        get() {
-            val (startLat, startLon) = workout.way.start ?: return false
-            val (lat, lon) = model.myPosition() ?: return false
-            return metersBetween(startLat, startLon, lat, lon) > BACK_FROM_M
-        }
-
     /** A start chosen by the user, or the user's position. */
     private val planningStart: Pair<Double, Double>?
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
@@ -412,7 +404,8 @@ internal class Navigator(
         recoveredWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
         recoveredLine = pendingRoute?.latLons
         pendingRoute?.let {
-            renderer.setRoute(it.latLons, if (workout.waitsForRoute) it.entry.approach else FloatArray(0))
+            val approach = if (workout.waitsForRoute) it.entry.approach else FloatArray(0)
+            renderer.setRoute(it.latLons, approach, it.entry.breaks)
         }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
     }
@@ -457,9 +450,13 @@ internal class Navigator(
         startPoint = null
         val finish =
             Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
+        val passed = workout.passedMeters ?: 0.0
+        val back = route.resumeWayBack(passed, user.first, user.second)
         // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
-        val course = route.resumeCourse(workout.waitsForRoute, workout.passedMeters ?: 0.0, user.first, user.second)
-        if (course.byRoads) {
+        val course = route.resumeCourse(workout.waitsForRoute, passed, user.first, user.second)
+        if (back != null) {
+            build(finish, emptyList(), Course.OfWayBack(back))
+        } else if (course.byRoads) {
             course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
             build(finish, route.stops)
         } else {
@@ -477,7 +474,7 @@ internal class Navigator(
 
     private fun writeFollowed(data: RouteData) {
         val name = destination?.name.orEmpty()
-        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line)
+        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line, data.breaks)
         FollowedRoute(type, name, data.line, stops, course == Course.Roads, entry).write(followedFile)
     }
 
@@ -507,13 +504,13 @@ internal class Navigator(
     fun didReachRouteStart() {
         // The way to the route's start is not its part (as watchOS without "approach in workout").
         workout.didReachRouteStart(model.lastLocation)
-        route?.let { renderer.setRoute(it.line, FloatArray(0)) }
+        route?.let { renderer.setRoute(it.line, FloatArray(0), it.breaks) }
     }
 
     /** The route or its approach built again from the user on the way. */
     fun didRebuild(data: RouteData) {
         route = data
-        renderer.setRoute(data.line, data.approach.line)
+        renderer.setRoute(data.line, data.approach.line, data.breaks)
         keepFollowed(data)
     }
 
@@ -612,14 +609,18 @@ internal class Navigator(
     /** Once, when the next navigation starts: the phone's route then goes from the map. */
     var onNextStart: (() -> Unit)? = null
 
-    /** Back to where the navigation began: the same way or by the shortest route; followed at once. */
-    fun backToStart(isSameWay: Boolean, name: String) {
-        val (lat, lon) = workout.way.start ?: return
-        val user = model.lastLocation ?: return
-        val back = if (isSameWay) workout.way.back(user) else null
+    /**
+     * Back to a mark or to where the outing began, followed at once: along the walked track or by the roads
+     * (wearable::GetWayBack). The workout goes on and ends there.
+     */
+    fun goBack(choice: BackChoice, name: String) {
+        val back = workout.wayBack(choice) ?: return
+        startPoint = null
         keepType(workout.type)
-        build(Point(name, lat, lon), emptyList(), back?.let { Course.OfTrack(it) } ?: Course.Roads)
+        val course = if (back.line.isEmpty()) Course.Roads else Course.OfWayBack(back)
+        build(Point(name, back.lat, back.lon), emptyList(), course)
         startsWhenBuilt = phase == Phase.BUILDING
+        retryBuild = { goBack(choice, name) }
     }
 
     /** The trail, the track or the round trip the other way. */
@@ -633,6 +634,9 @@ internal class Navigator(
                 build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
 
             Course.Roads -> build(finish, stops.reversed())
+
+            // Started once built, never planned.
+            is Course.OfWayBack -> Unit
         }
     }
 
@@ -643,7 +647,7 @@ internal class Navigator(
         when (val current = course) {
             is Course.OfTrail -> build(finish, emptyList(), current.copy(fromStart = true))
             is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(current.latLons, current.hasApproach, true))
-            Course.Roads -> Unit
+            is Course.OfWayBack, Course.Roads -> Unit
         }
     }
 
@@ -826,7 +830,7 @@ internal class Navigator(
         entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
-        renderer.setRoute(data.line, data.approach.line)
+        renderer.setRoute(data.line, data.approach.line, data.breaks)
         arrivalSeconds = data.arrivalSeconds
         checkDaylight()
         if (startsWhenBuilt) {
@@ -906,7 +910,6 @@ private const val KEY_CHOSEN_KIND = "chosenKind"
 private const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
 private const val FOLLOWED_FILE = "workout.route"
 private const val SAME_START_M = 30.0
-private const val BACK_FROM_M = 50.0
 private const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
 private const val MS_PER_S = 1000.0
 private const val MS_PER_S_LONG = 1000L

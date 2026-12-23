@@ -132,6 +132,10 @@ metric: two digits for the speed (smaller with a decimal), three for a distance.
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 
+Wear OS: `SidePanelView.kt`. A tap on the panel, the main action or a swipe up from the bottom of the screen
+(`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the menu last; a small
+handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu.
+
 Tests: `side_panel_tests.cpp`, the parity fixture `side_panel.expected`.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
@@ -449,7 +453,10 @@ Core: `RouteBuilder::BuildTrack` (the same way) or `Build` (the shortest).
 
 watchOS: `Navigator.backToStart(sameWay:)`, `canGoBackToStart`.
 
-Wear OS: `Navigator.backToStart`, `WayDone` (its positions by the core's `WorkoutRouteFilter`), `TrailTest.kt`.
+Wear OS: `Cards.kt` (`OutingCards`, `BackDialog`), `Workout.dropMark`, `backChoices`, `wayBack`; `AppSession.markPlace`
+(the card and the extra button); `Navigator.goBack`, `WayBack.kt`, `Guide.rebuild` (another way over a break),
+`FollowedRoute.resumeWayBack` (its breaks are in the file); `BackLeadsScreen`; `MapRenderer.setOutingMarks`;
+`TrailTest.kt`, `FollowedRouteTest.kt`.
 
 Tests: the core calls are covered by the track and route tests; regression checks for the choice.
 
@@ -822,8 +829,8 @@ sample comes; `Navigator.workoutKind`, `currentSpeed`,
 `watch_time_now`, `watch_show_here`, `watch_metrics_hint`.
 
 Wear OS: the same catalog and presets through JNI (`MetricsNative`, `MetricPages`), in one list instead of pages
-(`MetricTiles` on `NavigationScreen`): the four fields of the first page, the stop and the way back under them, then
-what lies ahead and the other fields. The zones count from the Max heart rate of the settings, as the watch does not
+(`MetricTiles` on `NavigationScreen`): the cards, the four fields of the first page, then what lies ahead and the other
+fields, the menu last. The zones count from the Max heart rate of the settings, as the watch does not
 tell the age; the calories are with those at rest (`Workout`, `WorkoutSensors`, `WorkoutTest.kt`).
 
 Tests: `workout_metrics_tests.cpp` (the presets of every kind, the choices, large type, the kept pages and
