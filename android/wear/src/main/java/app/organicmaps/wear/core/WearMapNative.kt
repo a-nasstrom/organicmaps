@@ -559,6 +559,19 @@ internal object WearMapNative {
         bottom: Float,
     ): Boolean
 
+    /** Whether a place's name leaves the position's mark alone, in pixels (wearable::screen::IsNameClearOf). */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsNameClearOf(
+        x: Float,
+        y: Float,
+        radiusPx: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
+
     /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
     @JvmStatic
     external fun nativeIsPositionLow(

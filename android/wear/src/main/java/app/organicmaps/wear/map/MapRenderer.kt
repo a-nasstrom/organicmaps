@@ -638,10 +638,22 @@ internal class MapRenderer(
         rect.bottom,
     )
 
+    private fun isClearOf(position: FloatArray?, rect: RectF): Boolean = position == null ||
+        WearMapNative.nativeIsNameClearOf(
+            position[0],
+            position[1],
+            PositionPainter.REACH_DP * density,
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+        )
+
     // The last frame where the camera shows its center now, then the position over it.
     private fun drawScene(canvas: Canvas, current: MapScene) {
         val camera = current.camera
         canvas.drawColor(background)
+        val position = current.position?.let { camera.toScreen(it.lat, it.lon, widthPx, heightPx, tileSizePx) }
         shape?.let { shape ->
             shape.toScreen(frameToScreen, camera, widthPx, heightPx, tileSizePx)
             canvas.save()
@@ -649,10 +661,12 @@ internal class MapRenderer(
             canvas.drawRenderNode(frame)
             canvas.restore()
             userPainter.drawMarks(canvas, frameToScreen)
-            labels.draw(canvas, frameToScreen, shape.turn(camera), symbols) { isNameWhole(current, it) }
+            labels.draw(canvas, frameToScreen, shape.turn(camera), symbols) {
+                isNameWhole(current, it) && isClearOf(position, it)
+            }
         }
         current.position?.let { mark ->
-            val point = camera.toScreen(mark.lat, mark.lon, widthPx, heightPx, tileSizePx)
+            val point = position ?: return@let
             val metersPerPx =
                 EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
             labels.drawWayName(canvas, point[0], point[1])

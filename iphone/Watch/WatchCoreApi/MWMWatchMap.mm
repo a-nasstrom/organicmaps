@@ -601,6 +601,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                        ToRect(rectPx));
 }
 
++ (BOOL)isName:(CGRect)rectPx clearOfPosition:(CGPoint)pointPx radiusPx:(double)radiusPx
+{
+  return wearable::screen::IsNameClearOf({pointPx.x, pointPx.y}, radiusPx, ToRect(rectPx));
+}
+
 + (BOOL)isPositionLowNavigating:(BOOL)isNavigating
                       recording:(BOOL)isRecording
                       following:(BOOL)isFollowing

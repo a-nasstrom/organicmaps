@@ -1340,7 +1340,8 @@ Rules:
 - On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next badges ahead are
   shown; off it all of them. A place selected keeps its badge.
 - A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
-  the way's name. It is looked at where the name is now, as the map moves.
+  the way's name, and off the position's mark, which is lost on a white capsule. It is looked at where the name is now,
+  as the map moves.
 - A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
 - Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
   the phone's route and a recovered line have none.

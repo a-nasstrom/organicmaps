@@ -120,20 +120,23 @@ internal class PositionPainter(private val density: Float) {
         canvas.restore()
     }
 
-    private companion object {
+    companion object {
+        /** The mark around its point, with its rim: no place's name is under it. */
+        const val REACH_DP = 12f
+
         // MyPositionMark: the accuracy's opacity, the dot's radius, the triangle about half the dot, the arrow 1.5
         // times it.
-        const val ACCURACY_ALPHA = 0.15f
-        const val RADIUS_DP = 6f
-        const val DOT_RIM_DP = 2f
-        const val LOOK_GAP_DP = 1.5f
-        const val LOOK_WIDTH_DP = 6f
-        const val LOOK_HEIGHT_DP = 7.5f
-        const val LOOK_NOTCH_DP = 1.5f
-        const val LOOK_EDGE_DP = 1f
-        const val ARROW_SIZE = 1.5f
-        const val PLAIN_EDGE_DP = 0.5f
-        const val ARROW_OUTLINE_DP = 2.5f
-        const val DIMMED_ALPHA = 102
+        private const val ACCURACY_ALPHA = 0.15f
+        private const val RADIUS_DP = 6f
+        private const val DOT_RIM_DP = 2f
+        private const val LOOK_GAP_DP = 1.5f
+        private const val LOOK_WIDTH_DP = 6f
+        private const val LOOK_HEIGHT_DP = 7.5f
+        private const val LOOK_NOTCH_DP = 1.5f
+        private const val LOOK_EDGE_DP = 1f
+        private const val ARROW_SIZE = 1.5f
+        private const val PLAIN_EDGE_DP = 0.5f
+        private const val ARROW_OUTLINE_DP = 2.5f
+        private const val DIMMED_ALPHA = 102
     }
 }

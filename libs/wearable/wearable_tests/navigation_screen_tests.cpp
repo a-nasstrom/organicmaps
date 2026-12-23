@@ -428,6 +428,15 @@ UNIT_TEST(NavigationScreen_NameIsWholeOrHidden)
   TEST(!onRound(270, 60) && !onRound(20, 330), ("Cut by the rim"));
 }
 
+UNIT_TEST(NavigationScreen_NameClearOfPosition)
+{
+  m2::RectD const capsule(150, 280, 300, 316);
+  TEST(!IsNameClearOf({224, 295}, 24, capsule), ("The arrow on the name"));
+  TEST(!IsNameClearOf({224, 330}, 24, capsule) && !IsNameClearOf({310, 300}, 24, capsule), ("Over its edge"));
+  TEST(IsNameClearOf({224, 340}, 24, capsule) && IsNameClearOf({126, 300}, 24, capsule), ("Beside it"));
+  TEST(IsNameClearOf({318, 334}, 24, capsule), ("Off its corner"));
+}
+
 UNIT_TEST(NavigationScreen_GuidedZoom)
 {
   // Standing, walking, and the speed not known yet.

@@ -854,6 +854,15 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
                                        panelPx, clockPx, {left, top, right, bottom});
 }
 
+// Whether a place's name leaves the position's mark alone, in pixels (wearable::screen::IsNameClearOf).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsNameClearOf(JNIEnv *, jclass, jfloat x,
+                                                                                            jfloat y, jfloat radiusPx,
+                                                                                            jfloat left, jfloat top,
+                                                                                            jfloat right, jfloat bottom)
+{
+  return wearable::screen::IsNameClearOf(m2::PointD(x, y), radiusPx, {left, top, right, bottom});
+}
+
 // Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsPositionLow(
     JNIEnv *, jclass, jboolean isNavigating, jboolean isRecording, jboolean isFollowing, jboolean isMapTurned)

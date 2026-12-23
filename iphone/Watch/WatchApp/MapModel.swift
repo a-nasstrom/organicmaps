@@ -93,6 +93,8 @@ final class MapModel: NSObject, ObservableObject {
     static let terrainKey = "WatchMapTerrain"
     static let largeFontKey = "WatchLargeFont"
     static let namePlacementKey = "WatchNamePlacement"
+    /// The position's mark around its point, with its rim, points: no place's name is under it.
+    static let positionReach: CGFloat = 12
     static let autoZoomKey = "WatchAutoZoom"
     static let zoomButtonsKey = "WatchZoomButtons"
     static let compassKey = "WatchCompass"
@@ -846,8 +848,13 @@ final class MapModel: NSObject, ObservableObject {
   private var focusTask: Task<Void, Never>?
 
   /// Whether a place's name is seen whole there on the screen, in pixels, or hidden: beside the panel and under the
-  /// clock, the band of the controls over the whole top.
+  /// clock, the band of the controls over the whole top; not under the position's mark.
   func isNameWhole(_ rectPx: CGRect) -> Bool {
+    if let point = layer.position?.point,
+       !MWMWatchMap.isName(rectPx, clearOf: CGPoint(x: point.x * scale, y: point.y * scale),
+                           radiusPx: Constants.positionReach * scale) {
+      return false
+    }
     let clock = controlFrames.filter { $0.minY <= 0 && $0.width * scale >= sizePx.width }.map(\.maxY).max() ?? 0
     return MWMWatchMap.isNameWhole(rectPx, sizePx: sizePx, panelPx: sizePx.width * panelWidth, clockPx: clock * scale)
   }

@@ -314,6 +314,13 @@ bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double
   return capsule.minX() >= span.x + gap && capsule.maxX() <= span.y - gap;
 }
 
+bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule)
+{
+  m2::PointD const nearest(std::clamp(position.x, capsule.minX(), capsule.maxX()),
+                           std::clamp(position.y, capsule.minY(), capsule.maxY()));
+  return position.SquaredLength(nearest) >= radiusPx * radiusPx;
+}
+
 bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned)
 {
   return isOuting && isFollowing && isMapTurned;

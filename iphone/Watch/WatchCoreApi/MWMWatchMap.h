@@ -218,6 +218,10 @@ NS_SWIFT_SENDABLE
              sizePx:(CGSize)sizePx
             panelPx:(double)panelPx
             clockPx:(double)clockPx NS_SWIFT_NAME(isNameWhole(_:sizePx:panelPx:clockPx:));
+/// Whether a place's name leaves the position's mark alone, in pixels (wearable::screen::IsNameClearOf).
++ (BOOL)isName:(CGRect)rectPx
+    clearOfPosition:(CGPoint)pointPx
+           radiusPx:(double)radiusPx NS_SWIFT_NAME(isName(_:clearOf:radiusPx:));
 /// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 + (BOOL)isPositionLowNavigating:(BOOL)isNavigating
                       recording:(BOOL)isRecording
