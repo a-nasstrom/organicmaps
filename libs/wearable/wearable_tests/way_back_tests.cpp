@@ -347,6 +347,45 @@ UNIT_TEST(WayBack_Breaks)
   }
 }
 
+// Killed on the way back: the rest of it with the breaks still ahead, the way over each to be found again.
+UNIT_TEST(WayBack_Resumed)
+{
+  // The route kept: a break found by the roads from 300 to 700 m, another from 1000 m to the end.
+  std::vector<ms::LatLon> line;
+  for (double const north : {0, 150, 300, 400, 550, 700, 850, 1000, 1100, 1200})
+    line.push_back(mercator::ToLatLon(At(0, north)));
+  auto const meters = [&](size_t i) { return ms::DistanceOnEarth(line.front(), line[i]); };
+  std::vector<RouteBreak> const breaks = {{meters(2), meters(5)}, {meters(7), meters(9)}};
+  auto const resume = [&](double passed)
+  { return GetResumeWayBack(line, breaks, passed, mercator::ToLatLon(At(0, passed))); };
+
+  auto back = resume(100);
+  TEST(IsAt(back.m_line.front(), At(0, 100), 1), ());
+  TEST_EQUAL(std::vector(back.m_line.begin() + 1, back.m_line.end()),
+             (std::vector<ms::LatLon>{line[1], line[2], line[5], line[6], line[7], line[9]}), ());
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3, 6}), ());
+  TEST_EQUAL(back.m_target, line.back(), ());
+
+  // In the first break: from the user to its end.
+  back = resume(450);
+  TEST_EQUAL(back.m_line.size(), 5, ());
+  TEST_EQUAL(back.m_line[1], line[5], ());
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1, 4}), ());
+  auto const built = Build(back, At(0, 450));
+  TEST_EQUAL(built.m_breaks.size(), 2, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters, 250.0, 1.0, ());
+
+  // Past it; in the last one; without any.
+  back = resume(800);
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3}), ());
+  back = resume(1050);
+  TEST_EQUAL(back.m_line.size(), 2, ());
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1}), ());
+  back = GetResumeWayBack(line, {}, 100, mercator::ToLatLon(At(0, 100)));
+  TEST(back.m_breaks.empty(), ());
+  TEST_EQUAL(back.m_line, GetResumeLine(line, 100, mercator::ToLatLon(At(0, 100))), ());
+}
+
 // A pause at one place and a gap of a few meters break nothing: the line goes on straight.
 UNIT_TEST(WayBack_ShortGapsAreNoBreaks)
 {

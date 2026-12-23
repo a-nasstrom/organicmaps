@@ -151,6 +151,8 @@ enum class Notice : uint8_t
   RouteStart,
   StopReached,
   Lap,
+  // A mark dropped: the answer to the user's press.
+  Mark,
   // Of passing: not over a turn within kNoticeTurnMeters either.
   Daylight,
   PlaceAhead,

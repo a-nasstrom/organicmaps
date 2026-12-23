@@ -3,6 +3,8 @@
 #include "wearable/maps_catalog.hpp"
 #include "wearable/user_layer.hpp"
 
+#include "geometry/mercator.hpp"
+
 namespace user_layer_tests
 {
 using namespace wearable;
@@ -132,6 +134,64 @@ UNIT_TEST(UserLayer_Approach)
   TEST_NOT_EQUAL(approach.m_color, route.m_color, ());
   layer.SetApproach({});
   TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
+}
+
+// A way back: solid along the walked track, dashed as the approach over its breaks, cut where they begin and end.
+UNIT_TEST(UserLayer_RouteBreaks)
+{
+  UserLayer layer(1);
+  // A pixel is about a meter here: over one of ToScreen's the Earth is not flat.
+  double constexpr kScale = 1e-5;
+  auto const toScreen = [](m2::PointD const & p) { return ToScreen(p / kScale); };
+  auto const meters = [](double from, double to)
+  { return mercator::DistanceOnEarth({from * kScale, 0}, {to * kScale, 0}); };
+  std::vector<m2::PointD> route;
+  for (double const x : {0, 20, 50, 90})
+    route.push_back(m2::PointD(x, 10) * kScale);
+  // From a point of the route to the middle of a segment, then to the end.
+  layer.SetRoute(std::vector(route), {{meters(0, 20), meters(0, 40)}, {meters(0, 70), meters(0, 90)}});
+  TEST_EQUAL(layer.GetRoute(), route, ());
+  auto const frame = layer.Project(kScreen, toScreen, 14);
+  // Two breaks of an outline and dashes each, then the two parts' outlines and lines.
+  TEST_EQUAL(frame.m_lines.size(), 8, ());
+  auto const test = [&](size_t i, float from, float to, bool isDashed)
+  {
+    auto const & line = frame.m_lines[i];
+    TEST_ALMOST_EQUAL_ABS(line.m_points.front().x, from, 0.01f, (i));
+    TEST_ALMOST_EQUAL_ABS(line.m_points.back().x, to, 0.01f, (i));
+    TEST_EQUAL(!line.m_style.m_dashes.empty(), isDashed, (i));
+  };
+  test(1, 20, 40, true);
+  test(3, 70, 90, true);
+  test(6, 0, 20, false);
+  test(7, 40, 70, false);
+  TEST_EQUAL(frame.m_lines[1].m_style.m_color, GetLook(View::Light).m_approach, ());
+  TEST_EQUAL(frame.m_lines[6].m_style.m_color, GetLook(View::Light).m_route, ());
+
+  // All of it, and none after a new route.
+  layer.SetRoute(std::vector(route), {{0, meters(0, 90)}});
+  TEST_EQUAL(layer.Project(kScreen, toScreen, 14).m_lines.size(), 2, ());
+  layer.SetRoute(std::vector(route));
+  TEST(layer.Project(kScreen, toScreen, 14).m_lines[1].m_style.m_dashes.empty(), ());
+}
+
+// The outing's marks: badges placed before the map's and the bookmarks' names, the last one first.
+UNIT_TEST(UserLayer_OutingMarks)
+{
+  UserLayer layer(1);
+  layer.SetOutingMarks({{10, 10}, {12, 10}});
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_labels.size(), 2, ());
+  TEST(frame.m_labels[0].m_position.EqualDxDy({12, 10}, 1e-4f), ());
+  for (auto const & label : frame.m_labels)
+  {
+    TEST_EQUAL(label.m_kind, cpu_render::OverlayKind::Mark, ());
+    TEST(!label.m_isTarget, ());
+  }
+  // They change nothing of what the map is fitted to.
+  TEST(layer.IsEmpty(), ());
+  layer.SetOutingMarks({});
+  TEST(layer.Project(kScreen, ToScreen).m_labels.empty(), ());
 }
 
 UNIT_TEST(UserLayer_ClipsLines)

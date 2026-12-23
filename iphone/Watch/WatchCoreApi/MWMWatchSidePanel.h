@@ -23,6 +23,7 @@ typedef NS_ENUM(NSInteger, MWMWatchNotice) {
   MWMWatchNoticeRouteStart,
   MWMWatchNoticeStopReached,
   MWMWatchNoticeLap,
+  MWMWatchNoticeMark,
   MWMWatchNoticeDaylight,
   MWMWatchNoticePlaceAhead,
 } NS_SWIFT_NAME(WatchNotice);

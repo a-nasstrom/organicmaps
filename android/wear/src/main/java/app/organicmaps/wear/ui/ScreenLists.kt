@@ -39,6 +39,7 @@ internal object ScreenLists {
         GPS_ACCURACY,
         MAX_HEART_RATE,
         ROUTING_OPTIONS,
+        BACK_LEADS,
         SYSTEM_GROUP,
         UNITS,
         MOBILE_DATA,
@@ -54,7 +55,7 @@ internal object ScreenLists {
     /** Shown pale and not pressed when not enabled. */
     data class CardItem(val card: Card, val isEnabled: Boolean)
 
-    enum class Page { FIELDS, AHEAD, CONTROLS, MORE_FIELDS, ELEVATION, HEART_RATE }
+    enum class Page { CONTROLS, FIELDS, AHEAD, MORE_FIELDS, ELEVATION, HEART_RATE }
 
     // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
     init {

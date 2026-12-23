@@ -1220,7 +1220,7 @@ UNIT_TEST(WearBridge_CardsFollowTheWayBack)
     return cards;
   };
   TEST_EQUAL(read(0, wearable::BackSetting::Ask, false),
-             (std::vector<CardItem>{{Card::Pause}, {Card::Mark}, {Card::Back, false}, {Card::Stop}}), ());
+             (std::vector<CardItem>{{Card::Pause, false}, {Card::Mark, false}, {Card::Back, false}, {Card::Stop}}), ());
   TestCards(target,
             [&](wearable::BackSetting setting, bool countsLaps) { return read(target.Handle(), setting, countsLaps); });
 }
@@ -1235,7 +1235,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 11, 4, static_cast<jint>(wearable::Metric::Count), 23, 15}), ());
+             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 23, 15}), ());
   TEST_EQUAL(
       FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
       wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());

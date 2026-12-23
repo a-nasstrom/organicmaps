@@ -28,10 +28,10 @@ UNIT_TEST(ScreenLists_Menu)
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> const watch = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
-                                          LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
-                                          StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
-                                          RoutingOptions,   SystemGroup,   Units,       MobileData,  Version};
+  std::vector<SettingsRow> const watch = {
+      MapGroup,     Appearance,     Compass,   AutoZoom,         ZoomButtons, LargeLabels, BookmarkNames,
+      OutingGroup,  AutoPause,      Laps,      StopConfirmation, TurnTaps,    Voice,       GpsAccuracy,
+      MaxHeartRate, RoutingOptions, BackLeads, SystemGroup,      Units,       MobileData,  Version};
   TEST_EQUAL(GetSettings(false), watch, ());
   auto wear = watch;
   wear.insert(wear.end() - 1, HealthConnect);
@@ -70,7 +70,8 @@ UNIT_TEST(ScreenLists_Cards)
   auto const drop = [&] { TEST(session.DropMark(mono, *session.GetLastPosition()), ()); };
   auto const isBackEnabled = [&](bool expected)
   {
-    std::vector<CardItem> const cards = {{Pause}, {Mark}, {Back, expected}, {Stop}};
+    std::vector<CardItem> const cards = {
+        {Pause}, {Mark, session.GetLastPosition().has_value()}, {Back, expected}, {Stop}};
     for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
     {
       // One rule: the card is enabled exactly when Back has something to offer.
@@ -79,9 +80,9 @@ UNIT_TEST(ScreenLists_Cards)
     }
   };
 
-  // On the approach, no position yet, near the start: the way back is disabled, and nothing moves.
-  TEST_EQUAL(GetCards(nullptr, BackSetting::Ask, false),
-             (std::vector<CardItem>{{Pause}, {Mark}, {Back, false}, {Stop}}), ());
+  // On the approach only Stop is of use; no position yet, near the start: nothing moves.
+  TEST_EQUAL(GetCards(nullptr, BackSetting::Ask, true),
+             (std::vector<CardItem>{{Pause, false}, {Mark, false}, {Back, false}, {Stop}, {Lap, false}}), ());
   isBackEnabled(false);
   goTo(5);
   isBackEnabled(false);
@@ -107,9 +108,9 @@ UNIT_TEST(ScreenLists_Cards)
 UNIT_TEST(ScreenLists_Pages)
 {
   using enum Page;
-  // Ahead right after the first fields: wanted at a stop.
+  // The cards at once; ahead right after the first fields: wanted at a stop.
   TEST_EQUAL(GetPages({.m_hasAhead = true, .m_hasMoreFields = true, .m_hasElevation = true, .m_hasHeartRate = true}),
-             (std::vector<Page>{Fields, Ahead, Controls, MoreFields, Elevation, HeartRate}), ());
+             (std::vector<Page>{Controls, Fields, Ahead, MoreFields, Elevation, HeartRate}), ());
   // A recording without a route, the wrist down: the fields and the charts.
   TEST_EQUAL(GetPages({.m_hasMoreFields = true, .m_hasElevation = true, .m_hasControls = false}),
              (std::vector<Page>{Fields, MoreFields, Elevation}), ());

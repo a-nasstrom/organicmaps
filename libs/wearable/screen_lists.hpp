@@ -68,6 +68,8 @@ enum class SettingsRow : uint8_t
   GpsAccuracy,
   MaxHeartRate,
   RoutingOptions,
+  // What Back does (BackSetting).
+  BackLeads,
   SystemGroup,
   Units,
   MobileData,
@@ -117,18 +119,19 @@ struct CardItem
   bool m_isEnabled = true;
 };
 
-// Back is disabled when GetBackChoices offers nothing by the user's setting. No session on the approach to a route's
-// start: nothing to go back to yet.
+// Back is disabled when GetBackChoices offers nothing by the user's setting, a mark before the first position. No
+// session on the approach to a route's start: nothing to pause, to mark or to go back to yet.
 std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps);
 
 // The pages behind the map while a workout runs, in their order (pages on watchOS, sections of one list on Wear OS).
 enum class Page : uint8_t
 {
+  // The cards first: Pause is wanted at once, one move from the map.
+  Controls,
   // The first fields, with the hint on how to change them under them.
   Fields,
   // What lies ahead on the route: water and toilets with the way to them, wanted at a stop.
   Ahead,
-  Controls,
   // The other pages of fields.
   MoreFields,
   Elevation,

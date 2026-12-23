@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowGpsAccuracy,
   MWMWatchSettingsRowMaxHeartRate,
   MWMWatchSettingsRowRoutingOptions,
+  MWMWatchSettingsRowBackLeads,
   MWMWatchSettingsRowSystemGroup,
   MWMWatchSettingsRowUnits,
   MWMWatchSettingsRowMobileData,
@@ -85,9 +86,9 @@ NS_SWIFT_NAME(WatchCardItem)
 
 /// The pages behind the map while a workout runs (wearable::screen::Page).
 typedef NS_ENUM(NSInteger, MWMWatchPage) {
+  MWMWatchPageControls,
   MWMWatchPageFields,
   MWMWatchPageAhead,
-  MWMWatchPageControls,
   MWMWatchPageMoreFields,
   MWMWatchPageElevation,
   MWMWatchPageHeartRate,

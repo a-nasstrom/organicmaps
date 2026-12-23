@@ -80,6 +80,9 @@ internal fun OutingNotice(
 
         PanelNotice.LAP -> lap?.let { (number, times) -> LapPanel(number, times, modifier) }
 
+        // TODO(cards on Wear OS): "Mark N".
+        PanelNotice.MARK -> Unit
+
         PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
             passing?.let { StepPanel(it, state.north, modifier) }
     }

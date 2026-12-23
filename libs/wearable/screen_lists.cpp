@@ -29,7 +29,7 @@ std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
   std::vector<SettingsRow> rows = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
                                    LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
                                    StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
-                                   RoutingOptions,   SystemGroup,   Units,       MobileData};
+                                   RoutingOptions,   BackLeads,     SystemGroup, Units,       MobileData};
   if (hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
@@ -50,21 +50,25 @@ std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart)
 std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)
 {
   bool const isPausedByUser = session && session->IsPausedByUser();
+  bool const canMark = session && session->GetLastPosition();
   bool const canGoBack = session && !GetBackChoices(*session, setting).empty();
-  std::vector<CardItem> cards = {
-      {isPausedByUser ? Card::Continue : Card::Pause}, {Card::Mark}, {Card::Back, canGoBack}, {Card::Stop}};
+  std::vector<CardItem> cards = {{isPausedByUser ? Card::Continue : Card::Pause, session != nullptr},
+                                 {Card::Mark, canMark},
+                                 {Card::Back, canGoBack},
+                                 {Card::Stop}};
   if (countsLaps)
-    cards.push_back({Card::Lap});
+    cards.push_back({Card::Lap, session != nullptr});
   return cards;
 }
 
 std::vector<Page> GetPages(PagesState const & state)
 {
-  std::vector<Page> pages = {Page::Fields};
-  if (state.m_hasAhead)
-    pages.push_back(Page::Ahead);
+  std::vector<Page> pages;
   if (state.m_hasControls)
     pages.push_back(Page::Controls);
+  pages.push_back(Page::Fields);
+  if (state.m_hasAhead)
+    pages.push_back(Page::Ahead);
   if (state.m_hasMoreFields)
     pages.push_back(Page::MoreFields);
   if (state.m_hasElevation)
@@ -143,6 +147,7 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::GpsAccuracy: return "GpsAccuracy";
   case SettingsRow::MaxHeartRate: return "MaxHeartRate";
   case SettingsRow::RoutingOptions: return "RoutingOptions";
+  case SettingsRow::BackLeads: return "BackLeads";
   case SettingsRow::SystemGroup: return "SystemGroup";
   case SettingsRow::Units: return "Units";
   case SettingsRow::MobileData: return "MobileData";
@@ -187,9 +192,9 @@ std::string DebugPrint(Page page)
 {
   switch (page)
   {
+  case Page::Controls: return "Controls";
   case Page::Fields: return "Fields";
   case Page::Ahead: return "Ahead";
-  case Page::Controls: return "Controls";
   case Page::MoreFields: return "MoreFields";
   case Page::Elevation: return "Elevation";
   case Page::HeartRate: return "HeartRate";

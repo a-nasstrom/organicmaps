@@ -253,6 +253,9 @@ private fun ListRows.settingsRow(
         ScreenLists.SettingsRow.ROUTING_OPTIONS ->
             choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
 
+        // TODO(cards on Wear OS): the way Back leads.
+        ScreenLists.SettingsRow.BACK_LEADS -> Unit
+
         ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
 
         ScreenLists.SettingsRow.UNITS ->
