@@ -2,8 +2,8 @@ import SwiftUI
 import WatchKit
 
 /// The panel on the left of the map during an outing, in every view: what it shows is the core's choice
-/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap opens the menu, a swipe the workout's
-/// pages.
+/// (wearable::screen::SidePanel), one for both watches; here it is drawn. A tap opens the menu, a swipe the outing's
+/// cards and pages: the handle at its bottom tells so.
 struct SidePanel: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var workout: WorkoutSession
@@ -67,6 +67,11 @@ struct SidePanel: View {
       .padding(.trailing, Self.edgeGap * screen.width + Self.edgeWidth)
       .frame(width: width)
       .background(palette.panel)
+      .overlay(alignment: .bottom) {
+        if onOpenPages != nil {
+          handle
+        }
+      }
       .overlay(alignment: .trailing) { edge }
       .contentShape(Rectangle())
     }
@@ -86,6 +91,17 @@ struct SidePanel: View {
           .accessibilityLabel(L("watch_workout"))
       }
     }
+  }
+
+  /// In the room under the last row, off the round corner.
+  private var handle: some View {
+    Image(systemName: "chevron.compact.up")
+      .font(.system(size: 13 * scale, weight: .bold))
+      .foregroundStyle(palette.secondaryText)
+      .frame(height: 8 * scale)
+      .padding(.bottom, 7 * scale)
+      .padding(.leading, Self.sideGap * screen.width)
+      .accessibilityHidden(true)
   }
 
   /// Between the groups goes what height is free, up to a limit: with few of them they stay together.

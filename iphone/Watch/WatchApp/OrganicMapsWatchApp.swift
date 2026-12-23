@@ -262,13 +262,18 @@ final class AppModel: ObservableObject {
     map.showMyPosition()
   }
 
-  /// The position saved to My Places, named by its time: a waypoint of the way (the Action button during a
-  /// workout).
+  /// A mark where the user is, a waypoint of the way (the Mark card, the Action button during a workout): the outing's,
+  /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
     guard let location = map.myLocation else { return }
+    switch navigator.dropMark(at: location.coordinate) {
+    case true?: break
+    case false?: return
+    // On the approach to a route's start: a place only.
+    case nil: WKInterfaceDevice.current().play(.click)
+    }
     library.save(name: Date.now.formatted(date: .abbreviated, time: .shortened),
                  latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
-    WKInterfaceDevice.current().play(.click)
   }
 
   private init() {
@@ -369,6 +374,10 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] mark in self?.map.setWorkoutMark(mark) }
       .store(in: &subscriptions)
+    navigator.$marks
+      .removeDuplicates()
+      .sink { [weak self] marks in self?.map.setOutingMarks(marks) }
+      .store(in: &subscriptions)
     navigator.$destination
       .map { $0?.type == .bicycle }
       .removeDuplicates()
@@ -440,7 +449,8 @@ final class AppModel: ObservableObject {
           lastPhonePolyline = state.polyline
         }
         lastPolyline = state.polyline
-        self?.map.setRoute(state, isNew: isNew && !isRecovered)
+        self?.map.setRoute(state, breaks: isPhone ? [] : self?.navigator.routeBreaks ?? [],
+                           isNew: isNew && !isRecovered)
       }
       .store(in: &subscriptions)
     phone.start()
