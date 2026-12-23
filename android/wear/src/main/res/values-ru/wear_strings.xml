@@ -324,7 +324,7 @@
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
     <string name="watch_rerouting">Перестроение маршрута…</string>
     <!-- Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. -->
-    <string name="watch_mark_waiting_for_gps">Метка %d — ждёт GPS</string>
+    <string name="watch_mark_waiting_for_gps">Метка %d ждёт GPS</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
     <string name="watch_off_route">Вне маршрута</string>
     <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->

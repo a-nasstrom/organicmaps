@@ -447,7 +447,7 @@
 "watch_rerouting" = "Перестроение маршрута…";
 
 /* Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. */
-"watch_mark_waiting_for_gps" = "Метка %d — ждёт GPS";
+"watch_mark_waiting_for_gps" = "Метка %d ждёт GPS";
 
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "Вне маршрута";
