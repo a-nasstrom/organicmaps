@@ -160,6 +160,8 @@ struct LoopScreen: View {
       } else {
         Image(systemName: "location.north.fill")
           .rotationEffect(.degrees(Double(direction) * 45))
+          // Right to left the turn is mirrored: the east would be on the left.
+          .environment(\.layoutDirection, .leftToRight)
         Text(L("watch_direction_\(Self.directionKeys[direction])"))
       }
     }
