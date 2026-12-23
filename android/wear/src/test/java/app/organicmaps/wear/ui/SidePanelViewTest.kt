@@ -1,5 +1,7 @@
 package app.organicmaps.wear.ui
 
+import app.organicmaps.wear.R
+import app.organicmaps.wear.route.Metric
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,6 +34,28 @@ class SidePanelViewTest {
             // The large number has nearly the whole panel.
             assertTrue(round.right - round.left(Slot.MAIN) > 0.235f * round.width)
         }
+    }
+
+    // What a screen reader tells beside each number.
+    @Test
+    fun aRowIsNamedByItsMetric() {
+        val speed = SidePanel.Field(Metric.AVERAGE_SPEED, 1.4)
+        val left = SidePanel.Field(Metric.REMAINING_DISTANCE, 600.0)
+        fun panel(isToStart: Boolean) = SidePanel(
+            state = SidePanel.State.CURRENT,
+            heartRate = null,
+            heartZone = null,
+            isPositionLostTold = false,
+            turn = null,
+            main = left,
+            lines = listOf(speed),
+            isToStart = isToStart,
+            progress = null,
+            share = 0.3,
+        )
+        assertEquals(R.string.watch_distance_left, panel(isToStart = false).title(left))
+        assertEquals(R.string.watch_to_start, panel(isToStart = true).title(left))
+        assertEquals(R.string.watch_average_speed, panel(isToStart = true).title(speed))
     }
 
     @Test

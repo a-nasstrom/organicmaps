@@ -17,7 +17,6 @@ internal class WayDone {
 
     val size: Int get() = lats.size
 
-    /** Null before the first good position. */
     fun clear() {
         lats.clear()
         lons.clear()

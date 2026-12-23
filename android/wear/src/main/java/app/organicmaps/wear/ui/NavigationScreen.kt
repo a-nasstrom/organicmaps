@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,7 +77,7 @@ internal fun NavigationScreen(
         sensorsRow(state)
         settingsRow(onSettings)
     }
-    HandNotice(navigator)
+    CardsNotice(state)
     StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
         isAsking = false
         navigator.stop()
@@ -86,18 +88,16 @@ internal fun NavigationScreen(
     }
 }
 
-// A lap and a mark by hand are taken here, away from the map's banner: told here too, under the clock wherever the list
-// is, not in a row of it out of sight.
+// What the map tells beside its panel is told over the cards too: off the route, a lap and a mark by hand. In one line
+// in the title's place, under the clock wherever the list is, not in a row of it out of sight.
 @Composable
-private fun HandNotice(navigator: Navigator) {
-    val events = navigator.workout.events
-    val lap = events.lapNotice
-    val mark = events.markNotice
-    if (lap == null && mark == null) return
+private fun CardsNotice(state: AppState) {
+    val panel = SidePanel.of(state.sidePanelInput(LocalConfiguration.current.isScreenRound))
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val place = Modifier.padding(top = maxHeight * LAP_TOP_SHARE).width(maxWidth * LAP_WIDTH_SHARE)
-        mark?.let { MarkPanel(it, place) }
-        lap?.let { (number, times) -> LapPanel(number, times, place) }
+        val place = Modifier.padding(top = maxHeight * NOTICE_TOP_SHARE).width(maxWidth * NOTICE_WIDTH_SHARE)
+        CompositionLocalProvider(LocalNoticeOneLine provides true) {
+            OutingNotice(state, panel, isTellingRouteNotRestored = false, place)
+        }
     }
 }
 
@@ -236,8 +236,8 @@ private fun ListRows.aheadPart(state: AppState, onAhead: () -> Unit, onMap: () -
     highlights.forEach { aheadRow(state, it, onMap) }
 }
 
-private const val LAP_TOP_SHARE = 0.125f
-private const val LAP_WIDTH_SHARE = 0.7f
+private const val NOTICE_TOP_SHARE = 0.125f
+private const val NOTICE_WIDTH_SHARE = 0.7f
 private const val HINT_WIDTH_SHARE = 0.85f
 
 // At a glance on the first screen, as the first page of the watchOS app.

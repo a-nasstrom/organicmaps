@@ -106,6 +106,11 @@ private fun Screens(state: AppState) {
         LaunchedEffect(state.mapRequests) {
             if (state.mapRequests > 0) navController.popBackStack(Screen.MAP, inclusive = false)
         }
+        // A recording may begin by a button of the watch over any screen (AppSession.recordOrMark): its map is seen.
+        val isRunning = state.navigator.workout.isRunning
+        LaunchedEffect(isRunning) {
+            if (isRunning) navController.popBackStack(Screen.MAP, inclusive = false)
+        }
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
         LaunchedEffect(ended) {
             if (ended == null) return@LaunchedEffect
