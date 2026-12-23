@@ -3,11 +3,15 @@
 #include "cpu_render/hillshade.hpp"
 #include "cpu_render/tile_renderer.hpp"
 
+#include "indexer/classificator_loader.hpp"
+#include "indexer/data_source.hpp"
+
 #include "terrain/terrain_data.hpp"
 
 #include "coding/point_coding.hpp"
 
 #include <functional>
+#include <variant>
 
 namespace hillshade_tests
 {
@@ -67,5 +71,40 @@ UNIT_TEST(Hillshade_FlatAndEmpty)
 {
   TEST(RenderHillshade(MakeTerrain([](double, double) { return 300; }), GetTileRect(kTile), 64).m_rgba.empty(), ());
   TEST(RenderHillshade(terrain::TerrainData(), GetTileRect(kTile), 64).m_rgba.empty(), ());
+}
+
+UNIT_TEST(Terrain_WatchStyles)
+{
+  classificator::Load();
+  FrozenDataSource const dataSource;
+  auto const render = [&](MapStyle style)
+  {
+    classificator::EnsureStyleLoaded(style);
+    TileRenderer::Params params;
+    params.m_style = style;
+    params.m_readTerrain = [](m2::RectD const &, int, terrain::TerrainData & data)
+    { data = MakeTerrain([](double x, double) { return 1000 * x; }); };
+    return TileRenderer(dataSource, params).Render(kTile);
+  };
+
+  auto const dark = render(MapStyleOutdoorsDark);
+  for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  {
+    auto const list = render(style);
+    TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style));
+    size_t shades = 0, contours = 0;
+    for (size_t i = 0; i < list.m_geometry.size(); ++i)
+    {
+      if (std::holds_alternative<ShadePrimitive>(list.m_geometry[i]))
+        ++shades;
+      else if (auto const * line = std::get_if<LinePrimitive>(&list.m_geometry[i]))
+      {
+        ++contours;
+        TEST_NOT_EQUAL(line->m_style.m_color, std::get<LinePrimitive>(dark.m_geometry[i]).m_style.m_color, (style));
+      }
+    }
+    TEST_EQUAL(shades, 1, (style));
+    TEST_GREATER(contours, 0, (style));
+  }
 }
 }  // namespace hillshade_tests
