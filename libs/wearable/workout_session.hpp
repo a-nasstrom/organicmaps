@@ -231,16 +231,22 @@ public:
   workout_events::Lap MarkLap(double mono);
   // The user marks the position the watch shows, also while paused. Within kSameMarkMeters of the last mark it is that
   // mark again (pressed twice): nothing is journaled, m_isNew is false. None once ended.
+  // While the position is lost the one shown is of a place left behind: the mark waits and is placed at the next
+  // position (at the last one known when the outing ends first), until then it is not among GetMarks and any press is
+  // that mark again.
   struct Marked
   {
     Mark m_mark;
     bool m_isNew = false;
+    bool m_isWaiting = false;
   };
   std::optional<Marked> DropMark(double mono, ms::LatLon const & position);
   // Our choice: two positions of a watch standing at one place lie 5-10 m apart under trees, rarely 15.
   static double constexpr kSameMarkMeters = 15;
   // In their order, a recovery's too.
   std::vector<Mark> const & GetMarks() const { return m_marks; }
+  // Dropped while the position is lost, not placed yet.
+  bool IsMarkWaiting() const { return m_waitingMark.has_value(); }
   // The last position taken, kept for the way or not; none before the first.
   std::optional<ms::LatLon> const & GetLastPosition() const { return m_lastFixLatLon; }
   // Writes End and flushes; the platform deletes the file once the summary is saved.
@@ -454,6 +460,10 @@ private:
   workout_metrics::ClimbCounter m_climbs;
   std::vector<TrackPoint> m_track;
   std::vector<Mark> m_marks;
+  std::optional<Mark> m_waitingMark;
+  void PlaceWaitingMark(ms::LatLon const & position);
+  // The position was lost at some record since the last one: also when the user, who walked on, has stopped to mark.
+  bool m_wasLost = false;
   std::vector<Event> m_events;
 };
 

@@ -276,10 +276,14 @@ std::optional<WorkoutSession::Marked> WorkoutSession::DropMark(double mono, ms::
 {
   if (m_state == State::Ended)
     return {};
-  if (!m_marks.empty() && ms::DistanceOnEarth(m_marks.back().m_position, position) <= kSameMarkMeters)
+  if (m_waitingMark)
+    return Marked{*m_waitingMark, false /* m_isNew */, true /* m_isWaiting */};
+  uint32_t const timeMs = ToTimeMs(mono);
+  bool const isLost = m_wasLost || m_quality.IsLost(timeMs / 1000.0);
+  if (!isLost && !m_marks.empty() && ms::DistanceOnEarth(m_marks.back().m_position, position) <= kSameMarkMeters)
     return Marked{m_marks.back(), false /* m_isNew */};
-  Input(ToTimeMs(mono), activity_journal::Mark{position.m_lat, position.m_lon, static_cast<int>(m_marks.size()) + 1});
-  return Marked{m_marks.back(), true /* m_isNew */};
+  Input(timeMs, activity_journal::Mark{position.m_lat, position.m_lon, static_cast<int>(m_marks.size()) + 1});
+  return Marked{m_waitingMark ? *m_waitingMark : m_marks.back(), true /* m_isNew */, m_waitingMark.has_value()};
 }
 
 void WorkoutSession::End(double mono, int64_t wallNowMs)
@@ -324,6 +328,7 @@ void WorkoutSession::Apply(Record const & record)
   double const seconds = record.m_timeMs / 1000.0;
   if (m_state != State::Ended)
     CheckSilence(seconds);
+  m_wasLost = m_wasLost || m_quality.IsLost(seconds);
   uint32_t const previousMs = m_lastTimeMs;
   m_lastTimeMs = std::max(m_lastTimeMs, record.m_timeMs);
   std::visit([&](auto const & data)
@@ -400,7 +405,11 @@ void WorkoutSession::Apply(Record const & record)
     }
     else if constexpr (std::is_same_v<T, activity_journal::Mark>)
     {
-      m_marks.push_back({data.m_number, ms::LatLon(data.m_lat, data.m_lon), seconds});
+      Mark const mark{data.m_number, ms::LatLon(data.m_lat, data.m_lon), seconds};
+      if (m_wasLost)
+        m_waitingMark = mark;
+      else
+        m_marks.push_back(mark);
     }
     else if constexpr (std::is_same_v<T, Shown>)
     {
@@ -429,6 +438,15 @@ void WorkoutSession::Apply(Record const & record)
   }, record.m_data);
 }
 
+void WorkoutSession::PlaceWaitingMark(ms::LatLon const & position)
+{
+  if (!m_waitingMark)
+    return;
+  m_waitingMark->m_position = position;
+  m_marks.push_back(*m_waitingMark);
+  m_waitingMark.reset();
+}
+
 void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
 {
   if (m_state == State::Ended)
@@ -436,6 +454,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   // A repeated or late position.
   if (m_lastFixSeconds && seconds < *m_lastFixSeconds)
     return;
+  m_wasLost = false;
+  PlaceWaitingMark({fix.m_lat, fix.m_lon});
   auto const point = mercator::FromLatLon(fix.m_lat, fix.m_lon);
   location::GpsInfo info;
   info.m_latitude = fix.m_lat;
@@ -604,6 +624,9 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     return;
   }
   case UserAction::End:
+    // No position came any more: at the last one known.
+    if (m_waitingMark)
+      PlaceWaitingMark(m_waitingMark->m_position);
     // Ended while paused, it ends where the pause began: a recovered workout saved the next morning is not a day long
     // in Health (review 2: Save of a recovered workout ended it at the relaunch), nor is any other trailing pause part
     // of it.

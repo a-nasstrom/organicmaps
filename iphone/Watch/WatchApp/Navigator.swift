@@ -805,6 +805,7 @@ final class Navigator: ObservableObject {
     pause = nil
     wayLatLons = []
     marks = []
+    onMarkPlaced = nil
     markNotice = nil
     samples = []
     lastSampleCount = -1
@@ -938,6 +939,11 @@ final class Navigator: ObservableObject {
     let marks = core.marks
     if marks.count != self.marks.count {
       self.marks = marks
+      // One at a time: the next is dropped only once the last one is placed.
+      if let last = marks.last {
+        onMarkPlaced?(last.coordinate)
+      }
+      onMarkPlaced = nil
     }
     // A vehicle's stretch taken out of the way (run report W2): taken again whole.
     if core.trackCount < wayLatLons.count {
@@ -1206,11 +1212,17 @@ final class Navigator: ObservableObject {
   @Published private(set) var markNotice: WatchMark?
   private var markNoticeTask: Task<Void, Never>?
 
+  private var onMarkPlaced: ((CLLocationCoordinate2D) -> Void)?
+
   /// Marks the place on the outing, with a tap and a notice; whether it is a new one, not the last one's spot again. Nil
-  /// while no outing counts.
-  func dropMark(at coordinate: CLLocationCoordinate2D) -> Bool? {
+  /// while no outing counts. A new one is told to `onPlaced` with its position: now, or, dropped while the GPS is lost,
+  /// at the next one.
+  func dropMark(at coordinate: CLLocationCoordinate2D, onPlaced: @escaping (CLLocationCoordinate2D) -> Void) -> Bool? {
     var isNew: ObjCBool = false
     guard let mark = core?.dropMark(at: coordinate, isNew: &isNew) else { return nil }
+    if isNew.boolValue {
+      onMarkPlaced = onPlaced
+    }
     refreshWorkout()
     WKInterfaceDevice.current().play(Tap.ahead)
     // The last one done is told.

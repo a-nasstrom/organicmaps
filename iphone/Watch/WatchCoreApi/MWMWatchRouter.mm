@@ -1591,6 +1591,7 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
 
 - (instancetype)initWithMark:(wearable::WorkoutSession::Mark const &)mark
                      session:(wearable::WorkoutSession const &)session
+                   isWaiting:(BOOL)isWaiting
 {
   self = [super init];
   if (self)
@@ -1598,6 +1599,7 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
     _number = mark.m_number;
     _coordinate = CLLocationCoordinate2DMake(mark.m_position.m_lat, mark.m_position.m_lon);
     _date = ToDate(session.ToWallMs(mark.m_seconds));
+    _isWaiting = isWaiting;
   }
   return self;
 }
@@ -1892,14 +1894,15 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
   auto const marked = _session->DropMark(MonoNow(), ms::LatLon(coordinate.latitude, coordinate.longitude));
   if (isNew)
     *isNew = marked && marked->m_isNew;
-  return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session] : nil;
+  return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session isWaiting:marked->m_isWaiting]
+                : nil;
 }
 
 - (NSArray<MWMWatchMark *> *)marks
 {
   NSMutableArray<MWMWatchMark *> * marks = [NSMutableArray array];
   for (auto const & mark : _session->GetMarks())
-    [marks addObject:[[MWMWatchMark alloc] initWithMark:mark session:*_session]];
+    [marks addObject:[[MWMWatchMark alloc] initWithMark:mark session:*_session isWaiting:NO]];
   return marks;
 }
 

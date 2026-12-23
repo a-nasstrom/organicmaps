@@ -1083,9 +1083,10 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   for (double n = 0; n <= 420; n += 1.4, ++mono)
     fix(0, n);
   auto const first = drop(0, 420);
-  TEST_EQUAL(first.size(), 5, ());
+  TEST_EQUAL(first.size(), 6, ());
   TEST_EQUAL(first[0], 1, ());
   TEST_EQUAL(first[4], 1, ("new"));
+  TEST_EQUAL(first[5], 0, ("not waiting"));
   auto const same = drop(8, 424);
   TEST_EQUAL(std::vector<double>(same.begin(), same.begin() + 4), std::vector<double>(first.begin(), first.begin() + 4),
              ());

@@ -2308,6 +2308,68 @@ UNIT_TEST(WorkoutSession_Marks)
   std::filesystem::remove(path);
 }
 
+// Dropped while the position is lost the mark is not at the last known place: it waits for the next position, is no
+// second mark there, and the same after a replay and a kill; also when the user, who walked on, stopped to mark.
+UNIT_TEST(WorkoutSession_MarkInAGap)
+{
+  auto const path = TempPath("mark_in_a_gap");
+  auto const inputs = Walk();
+  for (bool const stops : {false, true})
+  {
+    for (bool const isKilled : {false, true})
+    {
+      Run run;
+      auto session = std::make_unique<WorkoutSession>(WalkConfig(), path, kMonoStart, kWallStart);
+      session->OnMotion(kMonoStart, false /* isStill */);
+      Feed(*session, inputs, 0, 300, kMonoStart, kWallStart, run);
+      auto const last = *session->GetLastPosition();
+      TEST(!session->DropMark(kMonoStart + 300, last)->m_isWaiting, ());
+      for (int t = 301; t < 600; ++t)
+        session->Tick(kMonoStart + t, kWallStart + t * 1000);
+      if (stops)
+        session->OnMotion(kMonoStart + 599, true /* isStill */);
+      auto const waiting = session->DropMark(kMonoStart + 600, last);
+      TEST(waiting && waiting->m_isNew && waiting->m_isWaiting, (stops));
+      TEST_EQUAL(waiting->m_mark.m_number, 2, ());
+      auto const again = session->DropMark(kMonoStart + 601, last);
+      TEST(again && !again->m_isNew && again->m_isWaiting, ());
+      TEST_EQUAL(again->m_mark.m_number, 2, ());
+      TEST_EQUAL(session->GetMarks().size(), 1, ());
+      double mono = kMonoStart + 700;
+      if (isKilled)
+      {
+        session.reset();
+        mono = 100;
+        session = WorkoutSession::Recover(path, mono, kWallStart + 700'000);
+        TEST(session && session->IsMarkWaiting(), ());
+        TEST_EQUAL(session->GetMarks().size(), 1, ());
+      }
+      auto fix = At(820, 0);
+      session->OnFix(mono + 1, fix);
+      TEST(!session->IsMarkWaiting(), ());
+      auto const marks = session->GetMarks();
+      TEST_EQUAL(marks.size(), 2, ());
+      TEST_LESS(ms::DistanceOnEarth(marks[1].m_position, LatLonAt(820, 0)), 1, ());
+      TEST_EQUAL(marks[1].m_seconds, 600, ());
+      // Found again: the same spot is the same mark.
+      TEST(!session->DropMark(mono + 2, LatLonAt(825, 0))->m_isNew, ());
+      session.reset();
+      TEST(WorkoutSession::Replay(*Read(path))->GetMarks() == marks, (stops, isKilled));
+      std::filesystem::remove(path);
+    }
+  }
+
+  // Ended before any position came: kept, at the last one known.
+  Run run;
+  WorkoutSession session(WalkConfig(), "", kMonoStart, kWallStart);
+  session.OnMotion(kMonoStart, false /* isStill */);
+  Feed(session, inputs, 0, 300, kMonoStart, kWallStart, run);
+  TEST(session.DropMark(kMonoStart + 600, *session.GetLastPosition())->m_isWaiting, ());
+  session.End(kMonoStart + 610, kWallStart + 610'000);
+  TEST_EQUAL(session.GetMarks().size(), 1, ());
+  TEST_LESS(ms::DistanceOnEarth(session.GetMarks()[0].m_position, *session.GetLastPosition()), 1, ());
+}
+
 // A mark is no input of the workout's numbers.
 UNIT_TEST(WorkoutSession_MarksChangeNoNumbers)
 {

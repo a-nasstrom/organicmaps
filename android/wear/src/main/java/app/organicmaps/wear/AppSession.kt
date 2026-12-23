@@ -210,11 +210,12 @@ internal class AppSession private constructor(private val app: Context, platform
      */
     private fun markPlace() {
         val (lat, lon) = model.myPosition() ?: return
-        val isNew = navigator.workout.dropMark(lat, lon)
-        if (isNew == false) return
-        state.library.save(DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME), lat, lon)
+        val name = DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME)
         // On the approach to a route's start: a place only.
-        if (isNew == null) taps.told()
+        if (navigator.workout.dropMark(lat, lon) { atLat, atLon -> state.library.save(name, atLat, atLon) } == null) {
+            state.library.save(name, lat, lon)
+            taps.told()
+        }
     }
 
     private fun changeHealthConnect(isOn: Boolean) {

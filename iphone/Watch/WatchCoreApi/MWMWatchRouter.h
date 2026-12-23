@@ -704,6 +704,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger number;
 @property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
 @property(nonatomic, readonly) NSDate * date;
+/// Dropped while the position is lost: it is placed at the next one, `coordinate` is the last known till then.
+@property(nonatomic, readonly) BOOL isWaiting;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -847,7 +849,7 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
 /// A mark at the position shown, also while paused (wearable::WorkoutSession::DropMark): a new one, or the last one
-/// when it is at the same spot, `isNew` tells; nil once the workout ended.
+/// when it is at the same spot, `isNew` tells; nil once the workout ended. One that waits is not among `marks` yet.
 - (nullable MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate
                                 isNew:(nullable BOOL *)isNew NS_SWIFT_NAME(dropMark(at:isNew:));
 /// The outing's marks in their order, a recovered outing's too.
