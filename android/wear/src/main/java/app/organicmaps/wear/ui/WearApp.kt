@@ -29,7 +29,6 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.Palette
-import app.organicmaps.wear.map.View
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 
@@ -40,7 +39,7 @@ internal fun WearApp(state: AppState) {
         MaterialTheme {
             CompositionLocalProvider(
                 LocalMainActions provides state.mainActions,
-                LocalPalette provides Palette.of(View.of(state.isDarkMap)),
+                LocalPalette provides Palette.of(state.view),
             ) {
                 Screens(state)
                 // Over whatever screen was open: raising the wrist shows it again.
@@ -552,12 +551,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
 private fun AppearanceScreen(state: AppState, onDone: () -> Unit) {
     ChoiceScreen(
         title = stringResource(R.string.pref_appearance_title),
-        options =
-            listOf(
-                stringResource(R.string.auto) to Appearance.AUTO,
-                stringResource(R.string.pref_appearance_light) to Appearance.LIGHT,
-                stringResource(R.string.pref_appearance_dark) to Appearance.DARK,
-            ),
+        options = Appearance.entries.map { it.title() to it },
         selected = state.settings.appearance,
     ) { appearance ->
         state.change(state.settings.copy(appearance = appearance))

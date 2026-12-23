@@ -200,8 +200,8 @@ internal class MapModel(
             publish()
         }
 
-    /** The map is dark now, by the appearance setting or the sun: the buttons over it follow. */
-    var isDarkMap = false
+    /** By the appearance setting or the sun: the whole interface follows. */
+    var view = View.LIGHT
         private set
 
     private var settings = MapSettings()
@@ -237,8 +237,8 @@ internal class MapModel(
     // The light or dark style by the setting; automatic, dark while the sun is down at the user's place, before the
     // first position over the map's last one: no light map in the night until it comes.
     private fun applyStyle() {
-        isDarkMap = settings.isDark(myPosition() ?: (lat to lon).takeIf { hasSavedCenter })
-        renderer.setLook(settings.look(isDarkMap))
+        view = settings.view(myPosition() ?: (lat to lon).takeIf { hasSavedCenter })
+        renderer.setLook(settings.look(view))
     }
 
     /** Where the maps are, when nothing was saved and no position came yet. */
@@ -728,9 +728,9 @@ internal class MapModel(
         val now = SystemClock.uptimeMillis()
         if (settings.appearance == Appearance.AUTO && (isFirst || now - lastAppearanceCheck > APPEARANCE_CHECK_MS)) {
             lastAppearanceCheck = now
-            val wasDark = isDarkMap
+            val oldView = view
             applyStyle()
-            if (wasDark != isDarkMap) onButtonChanged?.invoke()
+            if (oldView != view) onButtonChanged?.invoke()
         }
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
@@ -913,15 +913,22 @@ private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double
 /** Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel. */
 internal data class WorkoutMark(val isMoving: Boolean, val isLost: Boolean, val isBicycle: Boolean)
 
-private fun MapSettings.isDark(place: Pair<Double, Double>?): Boolean = when (appearance) {
-    Appearance.LIGHT -> false
-    Appearance.DARK -> true
-    Appearance.AUTO -> place != null && WearMapNative.nativeIsNight(place.first, place.second)
+private fun MapSettings.view(place: Pair<Double, Double>?): View = when (appearance) {
+    Appearance.LIGHT -> View.LIGHT
+
+    Appearance.DARK -> View.DARK
+
+    Appearance.NEON_BLUE -> View.NEON_BLUE
+
+    Appearance.ROADSTER -> View.ROADSTER
+
+    Appearance.AUTO ->
+        if (place != null && WearMapNative.nativeIsNight(place.first, place.second)) View.DARK else View.LIGHT
 }
 
-private fun MapSettings.look(isDark: Boolean) = MapRenderer.Look(
+private fun MapSettings.look(view: View) = MapRenderer.Look(
     outdoors = outdoors,
-    dark = isDark,
+    view = view,
     hikingTrails = hikingTrails,
     cyclingTrails = cyclingTrails,
     terrain = terrain,

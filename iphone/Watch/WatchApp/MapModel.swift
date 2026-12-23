@@ -110,11 +110,13 @@ final class MapModel: NSObject, ObservableObject {
     static let tilesBatchSeconds: TimeInterval = 0.1
   }
 
-  /// Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place.
+  /// The view chosen, as the phone's appearance setting; automatic is light or dark by the sun at the user's place.
   enum Appearance: String, CaseIterable {
     case auto
     case light
     case dark
+    case neonBlue
+    case roadster
   }
 
   /// The core map, used only on the render queue.
@@ -344,10 +346,12 @@ final class MapModel: NSObject, ObservableObject {
   private var workoutMark: WorkoutMark?
   /// The next change of moving or lost without a position.
   private var trackerCheck: Task<Void, Never>?
-  /// The style the core map has: outdoors and dark.
-  private var appliedStyle: (outdoors: Bool, dark: Bool)?
-  /// The map is drawn in its dark style now: the controls over it follow.
-  @Published private(set) var isDarkMap = false
+  /// The style the core map has: outdoors and the view.
+  private var appliedStyle: (outdoors: Bool, view: WatchView)?
+  /// By the appearance setting or the sun: the whole interface follows.
+  @Published private(set) var view = WatchView.light
+  /// The controls over the map are more or less see-through by it.
+  var isDarkMap: Bool { view != .light }
   private var lastAppearanceCheck = Date.distantPast
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
@@ -1079,17 +1083,19 @@ final class MapModel: NSObject, ObservableObject {
     guard map != nil else { return }
     // Before the first position, by the sun over the map's last place: no light map in the night until it comes.
     let place = myLocation?.coordinate ?? (hasSavedCenter ? center : nil)
-    let dark = switch appearance {
-    case .light: false
-    case .dark: true
-    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false
+    let newView: WatchView = switch appearance {
+    case .light: .light
+    case .dark: .dark
+    case .neonBlue: .neonBlue
+    case .roadster: .roadster
+    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false ? .dark : .light
     }
     let outdoors = isOutdoors
-    guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }
-    appliedStyle = (outdoors, dark)
-    isDarkMap = dark
+    guard appliedStyle?.outdoors != outdoors || appliedStyle?.view != newView else { return }
+    appliedStyle = (outdoors, newView)
+    view = newView
     let core = core
-    queue.async { core.map?.setStyle(outdoors: outdoors, dark: dark) }
+    queue.async { core.map?.setStyle(outdoors: outdoors, view: newView) }
     requestRender()
   }
 

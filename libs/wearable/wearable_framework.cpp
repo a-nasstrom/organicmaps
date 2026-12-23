@@ -43,7 +43,7 @@ double constexpr kSymbolsDensityScale = 2.0;
 // The look of the interface and the route over a map of this style.
 Look const & GetStyleLook(MapStyle style)
 {
-  return GetLook(MapStyleIsDark(style) ? View::Dark : View::Light);
+  return GetLook(GetView(style));
 }
 
 int GetTileZoom(double zoom)

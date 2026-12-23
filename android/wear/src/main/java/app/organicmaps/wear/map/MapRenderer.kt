@@ -69,7 +69,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
     /** What the tiles show: the style and the layers, as the watchOS app's MapModel applies them to MWMWatchMap. */
     data class Look(
         val outdoors: Boolean = false,
-        val dark: Boolean = false,
+        val view: View = View.LIGHT,
         val hikingTrails: Boolean = false,
         val cyclingTrails: Boolean = false,
         val terrain: Boolean = false,
@@ -469,10 +469,10 @@ internal class MapRenderer(private val density: Float, private val language: Str
     }
 
     private fun applyStyle(old: Look, new: Look, force: Boolean): Boolean {
-        if (!force && old.outdoors == new.outdoors && old.dark == new.dark) return false
-        positionPainter.setColors(Palette.of(View.of(new.dark)))
-        // The light and the dark symbols differ.
-        if (WearMapNative.nativeSetStyle(map, new.outdoors, new.dark) || force) {
+        if (!force && old.outdoors == new.outdoors && old.view == new.view) return false
+        positionPainter.setColors(Palette.of(new.view))
+        // The views' symbols differ.
+        if (WearMapNative.nativeSetStyle(map, new.outdoors, new.view.ordinal) || force) {
             val png = WearMapNative.nativeSymbolsPng(map)
             symbols = BitmapFactory.decodeByteArray(png, 0, png.size)
         }

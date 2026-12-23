@@ -3,6 +3,7 @@
 #import <Foundation/Foundation.h>
 
 #import "MWMWatchPlaceInfo.h"
+#import "MWMWatchPosition.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -135,7 +136,6 @@ NS_SWIFT_SENDABLE
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
 - (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
-/// The default or the outdoors style, light or dark, as the phone's map styles.
 /// Draws the tiles again, e.g. for other units of the contour lines.
 - (void)invalidateTiles;
 /// As the phone's map settings.
@@ -146,7 +146,8 @@ NS_SWIFT_SENDABLE
 /// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
 + (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
 
-- (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
+/// The map of the view, of the default or the outdoors style, as the phone's map styles.
+- (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view NS_SWIFT_NAME(setStyle(outdoors:view:));
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 

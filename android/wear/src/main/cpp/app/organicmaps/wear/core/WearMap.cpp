@@ -241,10 +241,9 @@ wearable::Viewport WearMap::MakeViewport(View const & view) const
   return viewport;
 }
 
-bool WearMap::SetStyle(bool outdoors, bool dark)
+bool WearMap::SetStyle(bool outdoors, wearable::View view)
 {
-  MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
-                                  : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
+  MapStyle const style = wearable::GetMapStyle(view, outdoors);
   if (style == m_framework.GetStyle())
     return false;
   m_framework.SetStyle(style);

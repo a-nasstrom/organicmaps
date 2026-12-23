@@ -2,6 +2,8 @@
 
 #include "cpu_render/display_list.hpp"
 
+#include "indexer/map_style.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -14,13 +16,18 @@ enum class View : uint8_t
 {
   Light,
   Dark,
-  // To be offered in Appearance beside Light and Dark (docs/WEARABLES_PLAN_H.md).
+  // Chosen by the user only: the sun chooses between the two above.
   NeonBlue,
   Roadster,
   Count
 };
 
 std::string DebugPrint(View view);
+
+// The map's style of a view. The neon views have one map, of the outdoors family, with the outdoors layer or without.
+MapStyle GetMapStyle(View view, bool outdoors);
+// The view of a map drawn in this style.
+View GetView(MapStyle style);
 
 // The colors of a view by what they tell, not by the widget they are in: 0xAARRGGBB. A widget may lay a surface over
 // the map with its own opacity. The bridges follow the fields by their order: add one there too.

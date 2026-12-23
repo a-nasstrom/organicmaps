@@ -207,9 +207,9 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetStyle(JNIEnv *, jclass, jlong handle,
-                                                                                       jboolean outdoors, jboolean dark)
+                                                                                       jboolean outdoors, jint view)
 {
-  return Map(handle).SetStyle(outdoors, dark);
+  return Map(handle).SetStyle(outdoors, static_cast<wearable::View>(view));
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTrails(JNIEnv *, jclass, jlong handle,

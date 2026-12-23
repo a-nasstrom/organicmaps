@@ -54,7 +54,7 @@ internal object WearMapNative {
 
     /** True when the style changed: its symbols then differ too. */
     @JvmStatic
-    external fun nativeSetStyle(map: Long, outdoors: Boolean, dark: Boolean): Boolean
+    external fun nativeSetStyle(map: Long, outdoors: Boolean, view: Int): Boolean
 
     @JvmStatic
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)

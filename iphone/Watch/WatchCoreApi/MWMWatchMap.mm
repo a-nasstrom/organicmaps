@@ -511,15 +511,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return @(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
-- (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
+- (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view
 {
-  MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
-                                  : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
+  MapStyle const style = wearable::GetMapStyle(static_cast<wearable::View>(view), outdoors);
   if (style == _framework->GetStyle())
     return;
   [self setNeedsPlacement];
   _framework->SetStyle(style);
-  // The light and dark symbols differ.
+  // The views' symbols differ.
   CGImageRef const atlas = CreateSymbolsAtlasImage();
   _symbols = std::make_unique<watch::SymbolImages>(atlas, _framework->GetSymbolAtlas());
   CGImageRelease(atlas);

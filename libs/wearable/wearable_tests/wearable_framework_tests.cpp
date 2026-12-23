@@ -233,8 +233,28 @@ UNIT_TEST(WearableFramework_Styles)
   TEST(!outdoors.m_geometry.empty(), ());
   TEST(GetColors(outdoors) != GetColors(light), ());
 
+  // Each view has its own map, and its colors go to the route.
+  auto const routeColor = [&]()
+  {
+    framework.GetUserLayer().SetRoute(
+        {framework.FromScreen(viewport, {50, 50}), framework.FromScreen(viewport, {300, 300})});
+    auto const frame = framework.GetUserFrame(viewport);
+    return std::any_of(frame.m_lines.begin(), frame.m_lines.end(), [&](auto const & line)
+    { return line.m_style.m_color == GetLook(GetView(framework.GetStyle())).m_route; });
+  };
+  for (auto const view : {View::NeonBlue, View::Roadster})
+  {
+    framework.SetStyle(GetMapStyle(view, false /* outdoors */));
+    auto const neon = framework.RenderTile(key);
+    TEST(GetColors(neon) != GetColors(dark), (view));
+    TEST_NOT_EQUAL(neon.m_backgroundColor, dark.m_backgroundColor, (view));
+    TEST_GREATER(framework.GetSymbolAtlas().GetSymbolsCount(), 100, (view));
+    TEST(routeColor(), (view));
+  }
+
   framework.SetStyle(MapStyleDefaultLight);
   TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());
+  TEST(routeColor(), ());
 }
 // The sample terrain block of the repository, kept as on the phone in a version folder.
 std::string CopyTerrain(std::string const & terrainDir)
