@@ -21,15 +21,21 @@ struct SidePanel: View {
   let onOpenPages: (() -> Void)?
 
   /// The sizes are of the narrowest panel (side_panel.hpp), all larger alike with the screen: the core leaves out what
-  /// has no room, so no number is ever drawn smaller to fit.
+  /// has no room, so the large number is never drawn smaller to fit.
   private static let baseWidth: CGFloat = 61.5
   private static let swipe: CGFloat = 20
   /// Of the screen's height, down to under the clock: the system puts it over the panel's top once no button is there.
-  private static let clockShare: CGFloat = 0.125
+  private static let clockShare: CGFloat = 0.145
+  /// What a row keeps free on its left, from the screen's side, and on its right, from the line: of the screen's width.
+  private static let sideGap: CGFloat = 0.05
+  private static let edgeGap: CGFloat = 0.04
+  /// Under the last row: there it clears the roundest corner (57 points on the Ultra 3).
+  private static let cornerGap: CGFloat = 24
 
   private static let edgeWidth: CGFloat = 1
 
   private var scale: CGFloat { width / Self.baseWidth }
+  private var screen: CGSize { WKInterfaceDevice.current().screenBounds.size }
 
   var body: some View {
     Button(action: onOpenMenu) {
@@ -50,13 +56,15 @@ struct SidePanel: View {
         }
         .opacity(isLowerCovered ? 0 : 1)
         .accessibilityHidden(isLowerCovered)
-        Spacer(minLength: 8 * scale)
+        Spacer(minLength: Self.cornerGap * scale)
       }
       .lineLimit(1)
-      .padding(.top, Self.clockShare * WKInterfaceDevice.current().screenBounds.height)
-      .frame(maxHeight: .infinity)
-      .frame(width: width - Self.edgeWidth)
-      .padding(.trailing, Self.edgeWidth)
+      // Each row is in the middle of what the gaps leave.
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .padding(.top, Self.clockShare * screen.height)
+      .padding(.leading, Self.sideGap * screen.width)
+      .padding(.trailing, Self.edgeGap * screen.width + Self.edgeWidth)
+      .frame(width: width)
       .background(palette.panel)
       .overlay(alignment: .trailing) { edge }
       .contentShape(Rectangle())
@@ -143,8 +151,7 @@ struct SidePanel: View {
         .foregroundStyle(palette.turnArrow)
         .frame(height: 33 * scale)
       PanelValue(distance: turn.meters)
-        .line(font: digits(turn.isEmphasised ? 15 : 13, .bold), unitFont: digits(turn.isEmphasised ? 13 : 11, .bold),
-              spacing: 2 * scale)
+        .line(font: digits(turn.isEmphasised ? 15 : 13, .bold), unitFont: digits(turn.isEmphasised ? 13 : 11, .bold))
         .foregroundStyle(palette.primaryText)
         .frame(height: 14 * scale)
         .opacity(turn.isDistanceShown ? 1 : 0)
@@ -156,17 +163,17 @@ struct SidePanel: View {
   private var mainNumber: some View {
     let field = panel.mainField
     let value = PanelValue(field)
-    // A distance has the size of its three digits all the way. A speed has two digits, or a decimal below 10, which is
-    // as wide at a smaller size; only from 100 on it is as a distance.
+    // At the font's own width, never squeezed. A distance has the size of its three digits all the way. A speed has two
+    // digits, or a decimal below 10, which is as wide at a smaller size; only from 100 on it is as a distance.
     let isShort = field.metric == .averageSpeed && (value.number.count < 3 || !value.number.allSatisfy(\.isNumber))
-    let size: CGFloat = !isShort ? 29 : value.number.count < 3 ? 42 : 34
+    let size: CGFloat = !isShort ? 22 : value.number.count < 3 ? 33 : 27
     return VStack(spacing: 2 * scale) {
       Text(value.number)
         .font(digits(size, .heavy))
         .foregroundStyle(isToStart(field) ? palette.approach : palette.primaryText)
         .opacity(panel.isMainDimmed ? 0.5 : 1)
         .fixedSize()
-        .frame(height: (isShort ? 31 : 22) * scale)
+        .frame(height: (isShort ? 26 : 18) * scale)
       HStack(spacing: 3 * scale) {
         if isToStart(field) {
           Image(systemName: "flag.fill")
@@ -196,8 +203,8 @@ struct SidePanel: View {
       VStack(spacing: 3 * scale) {
         ForEach(panel.lines, id: \.metric) { field in
           HStack(spacing: 2 * scale) {
-            lineSign(field, size: 10)
-            lineValue(field, size: 12)
+            lineSign(field, size: 9)
+            lineValue(field, size: 11)
           }
           .frame(height: 13 * scale)
         }
@@ -220,7 +227,7 @@ struct SidePanel: View {
 
   private func lineValue(_ field: WatchPanelField, size: CGFloat) -> some View {
     let value = PanelValue(field)
-    return value.line(font: digits(size, .bold), unitFont: digits(size - 2, .bold), spacing: 2 * scale)
+    return value.line(font: digits(size, .bold), unitFont: digits(size - 2, .bold))
       .foregroundStyle(isToStart(field) ? palette.approach : palette.accent)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
@@ -296,17 +303,16 @@ private struct PanelValue {
     }
   }
 
-  /// In one line; the unit goes where a long number leaves it no room.
-  func line(font: Font, unitFont: Font, spacing: CGFloat) -> some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: spacing) {
-        Text(number).font(font)
-        if !unit.isEmpty {
-          Text(unit).font(unitFont)
-        }
-      }
-      Text(number).font(font).fixedSize()
+  /// In one line; together smaller where a rare long one, as "1234 m", has no room.
+  func line(font: Font, unitFont: Font) -> some View {
+    var text = AttributedString(number)
+    text.font = font
+    if !unit.isEmpty {
+      var end = AttributedString("\u{202F}\(unit)")
+      end.font = unitFont
+      text += end
     }
+    return Text(text).minimumScaleFactor(0.7)
   }
 }
 
