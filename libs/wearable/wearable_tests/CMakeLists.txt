@@ -58,13 +58,15 @@ target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
 if (APPLE)
   target_sources(${PROJECT_NAME} PRIVATE
     watch_bridge_tests.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapLabels.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchPosition.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchSidePanel.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/WatchCanvas.mm
   )
   target_include_directories(${PROJECT_NAME} PRIVATE ${OMIM_ROOT}/iphone/Watch/WatchCoreApi)
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    "-framework Foundation" "-framework CoreLocation" "-framework CoreGraphics")
+    "-framework Foundation" "-framework CoreLocation" "-framework CoreGraphics" "-framework CoreText")
 endif()
 
 # The Wear OS bridge's C++ built for the host against the JDK's jni.h (wear_bridge_tests.cpp): the parity of its JNI

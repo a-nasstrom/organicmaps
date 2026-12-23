@@ -31,6 +31,8 @@ struct MapCamera {
 final class MapLayer: ObservableObject {
   struct Frame {
     let image: CGImage
+    /// Drawn over the image, each at its place there (MapLabelsView).
+    let labels: WatchMapLabels
     /// How the frame shows the map.
     let camera: MapCamera
     let sizePx: CGSize
@@ -476,6 +478,7 @@ final class MapModel: NSObject, ObservableObject {
         guard let self else { return }
         self.map = map
         self.applyStyle()
+        self.updateOuting()
         self.hasMaps = hasMaps
         self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions, brokenIds: brokenIds))
         if !self.hasSavedCenter, self.myLocation == nil {
@@ -494,6 +497,7 @@ final class MapModel: NSObject, ObservableObject {
     let sizePx = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     guard sizePx != self.sizePx else { return }
     self.sizePx = sizePx
+    updateOuting()
     updateFreeArea()
     if fitted?.isPending == true {
       fit()
@@ -650,6 +654,7 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     resumedAt = coordinate
+    updateOuting()
     returning = nil
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -1220,6 +1225,7 @@ final class MapModel: NSObject, ObservableObject {
   var panelWidth = 0.0 {
     didSet {
       if panelWidth != oldValue {
+        updateOuting()
         cameraDidMove()
       }
     }
@@ -1289,6 +1295,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The drawn position, heading, arrow and triangle go to the latest ones: at once, or gliding on a bright screen.
   private func moveShown() {
+    updateOuting()
     let target = shownCoordinate
     let jumps = target.flatMap { target in
       shownPosition.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude)
@@ -1601,12 +1608,13 @@ final class MapModel: NSObject, ObservableObject {
       var pendingTiles = 0
       let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: frameSizePx,
                                pendingTiles: &pendingTiles)
+      let labels = map.labels
       let hasMovedLabels = map.hasMovedLabels
       DispatchQueue.main.async {
         guard let self else { return }
-        if let frame {
+        if let frame, let labels {
           // Placed for the camera now: the map moved on while it was composed.
-          self.layer.frame = MapLayer.Frame(image: frame, camera: camera, sizePx: frameSizePx)
+          self.layer.frame = MapLayer.Frame(image: frame, labels: labels, camera: camera, sizePx: frameSizePx)
           self.updateLayer()
         }
         self.isRendering = false
@@ -1619,6 +1627,18 @@ final class MapModel: NSObject, ObservableObject {
           self.placeLabelsLater()
         }
       }
+    }
+  }
+
+  /// The map of an outing tells only what a hiker reads, and the name of the way being followed: a frame is drawn when
+  /// that changes.
+  private func updateOuting() {
+    let core = core, isOuting = isOuting
+    let position = shownCoordinate ?? resumedAt ?? kCLLocationCoordinate2DInvalid
+    let freeWidthPx = sizePx.width * (1 - panelWidth)
+    queue.async { [weak self] in
+      guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx) == true else { return }
+      DispatchQueue.main.async { self?.requestRender() }
     }
   }
 
@@ -1725,6 +1745,7 @@ extension MapModel {
     guard powerState.isActive != isActive else { return }
     powerState.isActive = isActive
     updatePower()
+    updateOuting()
   }
 
   private func updatePower() {

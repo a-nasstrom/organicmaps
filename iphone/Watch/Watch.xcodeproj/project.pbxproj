@@ -32,6 +32,7 @@
 		D0D0EAD1A1F0C0DE00000001 /* position_heading.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D0D0EAD1A1F0C0DE00000002 /* position_heading.cpp */; };
 		B4C240C4D2ED2C2395F1FA48 /* navigation_screen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0366F6C51867F999DF85DB5F /* navigation_screen.cpp */; };
 		76C9C236C9D95256FCD7EE81 /* MWMWatchPosition.mm in Sources */ = {isa = PBXBuildFile; fileRef = 6137B8062C427629C18E788B /* MWMWatchPosition.mm */; };
+		17BF291EE2951F45A1F88F25 /* MWMWatchMapLabels.mm in Sources */ = {isa = PBXBuildFile; fileRef = BB95EDB4BA207F8BEE4B0A8E /* MWMWatchMapLabels.mm */; };
 		51DE9A7E1000000000000003 /* MWMWatchSidePanel.mm in Sources */ = {isa = PBXBuildFile; fileRef = 51DE9A7E1000000000000004 /* MWMWatchSidePanel.mm */; };
 		99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */; };
 		3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C864B67ECC16931A6941EB37 /* LoopScreen.swift */; };
@@ -58,6 +59,7 @@
 		2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */; };
 		BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */; };
 		55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */; };
+		4EF34E9F8C02424847005534 /* MapLabelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */; };
 		15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C2CB333F82FE11198E3180 /* NavigationControls.swift */; };
 		A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */; };
 		613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */; };
@@ -594,6 +596,7 @@
 		E2E73F0FAC20C294397EDEBE /* MWMWatchPosition.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchPosition.h; sourceTree = "<group>"; };
 		51DE9A7E1000000000000005 /* MWMWatchSidePanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchSidePanel.h; sourceTree = "<group>"; };
 		6137B8062C427629C18E788B /* MWMWatchPosition.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchPosition.mm; sourceTree = "<group>"; };
+		BB95EDB4BA207F8BEE4B0A8E /* MWMWatchMapLabels.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMapLabels.mm; sourceTree = "<group>"; };
 		51DE9A7E1000000000000004 /* MWMWatchSidePanel.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchSidePanel.mm; sourceTree = "<group>"; };
 		BF76EBDABB83CDA69BAD781F /* route_generator.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_generator.hpp; path = ../../libs/wearable/route_generator.hpp; sourceTree = "<group>"; };
 		5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_generator.cpp; path = ../../libs/wearable/route_generator.cpp; sourceTree = "<group>"; };
@@ -624,6 +627,7 @@
 		693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPages.swift; sourceTree = "<group>"; };
 		F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTiles.swift; sourceTree = "<group>"; };
 		A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAhead.swift; sourceTree = "<group>"; };
+		85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLabelsView.swift; sourceTree = "<group>"; };
 		84C2CB333F82FE11198E3180 /* NavigationControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControls.swift; sourceTree = "<group>"; };
 		81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationNotices.swift; sourceTree = "<group>"; };
 		32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAlwaysOn.swift; sourceTree = "<group>"; };
@@ -945,6 +949,7 @@
 				693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */,
 				F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */,
 				A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */,
+				85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */,
 				84C2CB333F82FE11198E3180 /* NavigationControls.swift */,
 				81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */,
 				32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */,
@@ -993,6 +998,7 @@
 				2F77D749C539CDD777AE5E34 /* MWMWatchSearch.mm */,
 				F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */,
 				6137B8062C427629C18E788B /* MWMWatchPosition.mm */,
+				BB95EDB4BA207F8BEE4B0A8E /* MWMWatchMapLabels.mm */,
 				51DE9A7E1000000000000004 /* MWMWatchSidePanel.mm */,
 				7806F138C2948A0029C2B243 /* WatchCanvas.hpp */,
 				D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */,
@@ -1750,6 +1756,7 @@
 				2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */,
 				BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */,
 				55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */,
+				4EF34E9F8C02424847005534 /* MapLabelsView.swift in Sources */,
 				15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */,
 				A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */,
 				613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */,
@@ -1782,6 +1789,7 @@
 				790F319F21FA92EE726F288C /* MWMWatchSearch.mm in Sources */,
 				FEAE813CEE30ED758C39897F /* MWMWatchPower.mm in Sources */,
 				76C9C236C9D95256FCD7EE81 /* MWMWatchPosition.mm in Sources */,
+				17BF291EE2951F45A1F88F25 /* MWMWatchMapLabels.mm in Sources */,
 				51DE9A7E1000000000000003 /* MWMWatchSidePanel.mm in Sources */,
 				6159A645C94657FA70912072 /* place_info.cpp in Sources */,
 				99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */,

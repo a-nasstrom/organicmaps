@@ -1,4 +1,5 @@
 #import "MWMWatchMap+Core.h"
+#import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPlaceInfo+Core.h"
 
 #import "WatchCanvas.hpp"
@@ -101,19 +102,6 @@ bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
 bool SameView(wearable::Viewport const & a, wearable::Viewport const & b)
 {
   return SameScale(a, b) && a.m_center == b.m_center;
-}
-
-void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
-{
-  for (auto & symbol : placed.m_symbols)
-    symbol.m_rect.Offset(d);
-  for (auto & text : placed.m_texts)
-    text.m_center += d;
-  for (auto & target : placed.m_targets)
-  {
-    target.m_rect.Offset(d);
-    target.m_anchor += d;
-  }
 }
 
 CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
@@ -253,6 +241,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   std::string _language;
   std::unique_ptr<watch::SymbolImages> _symbols;
   watch::CoreTextMeasurer _measurer;
+  watch::LabelImages _labelImages;
 
   // Most recently used first.
   std::list<cpu_render::TileKey> _tileOrder;
@@ -399,6 +388,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   [self setNeedsPlacement];
   _framework->GetUserLayer().SetApproach(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
+}
+
+- (BOOL)setOuting:(BOOL)isActive position:(CLLocationCoordinate2D)position freeWidthPx:(CGFloat)freeWidthPx
+{
+  wearable::Outing outing{static_cast<bool>(isActive), {}, static_cast<float>(freeWidthPx)};
+  if (CLLocationCoordinate2DIsValid(position))
+    outing.m_position = mercator::FromLatLon(position.latitude, position.longitude);
+  if (!_framework->SetOuting(outing))
+    return NO;
+  [self setNeedsPlacement];
+  return YES;
 }
 
 - (void)setRegions:(NSArray<NSData *> *)rings
@@ -760,7 +760,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   wearable::UserFrame const user = _framework->GetUserFrame(viewport);
   watch::DrawUserFrame(context, user);
   [self placeOverlaysFor:viewport tiles:tiles userLabels:user.m_labels];
-  watch::DrawOverlays(context, _placed, *_symbols);
+  _labels = [[MWMWatchMapLabels alloc] initWithPlaced:_placed symbols:*_symbols images:_labelImages];
   _lastViewport = viewport;
 
   CGImageRef const frame = CGBitmapContextCreateImage(context);
@@ -786,7 +786,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     {
       m2::PointF const from = _framework->ToScreen(_placedViewport, _placedViewport.m_center);
       m2::PointF const to = _framework->ToScreen(viewport, _placedViewport.m_center);
-      Shift(_placed, to - from);
+      _placed.Shift(to - from);
       _placedViewport = viewport;
       _hasMovedLabels = YES;
       return;
@@ -847,6 +847,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   // The tiles of the last frame are drawn first again when the app comes back: they are the most recent.
   size_t const visible = _framework->GetVisibleTiles(_lastViewport).size();
   [self evictTilesOver:std::min(visible, _tileOrder.size())];
+  _labelImages.Clear();
   LOG(LINFO, ("Kept", _tileOrder.size(), "tile images"));
 }
 

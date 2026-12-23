@@ -2,6 +2,7 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
+#import "MWMWatchMapLabels.h"
 #import "MWMWatchPlaceInfo.h"
 #import "MWMWatchPosition.h"
 
@@ -118,6 +119,12 @@ NS_SWIFT_SENDABLE
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
 - (void)setApproachLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
+/// What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position,
+/// kCLLocationCoordinate2DInvalid while not known, and the screen's width beside the panel. YES when a frame must be
+/// drawn for its labels; the tiles stay.
+- (BOOL)setOuting:(BOOL)isActive
+         position:(CLLocationCoordinate2D)position
+      freeWidthPx:(CGFloat)freeWidthPx NS_SWIFT_NAME(setOuting(_:position:freeWidthPx:));
 /// The regions of the maps on the watch, shown zoomed out: rings of interleaved latitude and longitude floats.
 - (void)setRegions:(NSArray<NSData *> *)rings;
 
@@ -249,6 +256,8 @@ NS_SWIFT_SENDABLE
                                      zoom:(double)zoom
                                    sizePx:(CGSize)sizePx
                              pendingTiles:(NSInteger *)pendingTiles CF_RETURNS_RETAINED;
+/// The labels of the last frame, not in its image.
+@property(nonatomic, readonly, nullable) MWMWatchMapLabels * labels;
 /// The last frame moved the labels of an earlier one with the map instead of placing them: draw a frame
 /// again when the map stops, to place them for it.
 @property(nonatomic, readonly) BOOL hasMovedLabels;
