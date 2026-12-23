@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
@@ -803,5 +804,17 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeL
   std::vector<int> const sizes = {static_cast<int>(MenuEntry::Settings) + 1, static_cast<int>(SettingsRow::Version) + 1,
                                   static_cast<int>(Control::BackToStart) + 1, static_cast<int>(Page::HeartRate) + 1};
   return ToIntArray(env, sizes);
+}
+
+// The colors of every view in the views' order (wearable/look.hpp): Kotlin's Palette follows them by number.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLooks(JNIEnv * env, jclass)
+{
+  std::vector<wearable::Look::Color> looks;
+  for (int view = 0; view < static_cast<int>(wearable::View::Count); ++view)
+  {
+    auto const colors = wearable::GetColors(wearable::GetLook(static_cast<wearable::View>(view)));
+    looks.insert(looks.end(), colors.begin(), colors.end());
+  }
+  return ToIntArray(env, looks);
 }
 }  // extern "C"

@@ -463,4 +463,8 @@ internal object WearMapNative {
     /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
     @JvmStatic
     external fun nativeListSizes(): IntArray
+
+    /** The colors of every view, one after another (wearable::GetColors), for [app.organicmaps.wear.map.Palette]. */
+    @JvmStatic
+    external fun nativeLooks(): IntArray
 }

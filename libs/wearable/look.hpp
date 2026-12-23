@@ -1,0 +1,88 @@
+#pragma once
+
+#include "cpu_render/display_list.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace wearable
+{
+// How the watch apps look: the map's variant, the route, the position and the interface together.
+enum class View : uint8_t
+{
+  Light,
+  Dark,
+  // To be offered in Appearance beside Light and Dark (docs/WEARABLES_PLAN_H.md).
+  NeonBlue,
+  Roadster,
+  Count
+};
+
+std::string DebugPrint(View view);
+
+// The colors of a view by what they tell, not by the widget they are in: 0xAARRGGBB. A widget may lay a surface over
+// the map with its own opacity. The bridges follow the fields by their order: add one there too.
+struct Look
+{
+  using Color = cpu_render::ColorArgb;
+
+  // Under everything told over the map: bars, cards, buttons.
+  Color m_panel;
+  // The line between the panel and the map.
+  Color m_panelEdge;
+  // Of a tile or a row on the panel.
+  Color m_cardSurface;
+
+  Color m_primaryText;
+  Color m_secondaryText;
+  // The one warm color that stands out: a number that matters, a wait, a warning in a text.
+  Color m_accent;
+  // What leads somewhere: To here, the chosen way of travel.
+  Color m_action;
+  // Done, open, on the watch, go on.
+  Color m_good;
+  // Stop, delete, closed, failed.
+  Color m_danger;
+  Color m_pause;
+  Color m_heart;
+  // A text on a button filled with good or pause.
+  Color m_fillText;
+
+  // The next turn's arrow and what it stands on.
+  Color m_turnArrow;
+  Color m_turnSurface;
+  // What is told for a few seconds or until it is settled; its surface by how grave it is.
+  Color m_noticeText;
+  Color m_noticeSurface;
+  Color m_goodSurface;
+  Color m_warningSurface;
+  Color m_dangerSurface;
+
+  // A name on the map while guided: the way's, a place's.
+  Color m_capsule;
+  Color m_capsuleText;
+  // A place a hiker needs or a mark, as a round symbol on the map.
+  Color m_badge;
+  Color m_badgeSymbol;
+
+  Color m_route;
+  Color m_routeOutline;
+  // The way to the route's start.
+  Color m_approach;
+  // The arrows inside the route's line.
+  Color m_chevron;
+  Color m_position;
+  Color m_positionRim;
+  // Of the way along the route.
+  Color m_progressDone;
+  Color m_progressLeft;
+};
+
+Look const & GetLook(View view);
+
+size_t constexpr kLookColorsCount = sizeof(Look) / sizeof(Look::Color);
+// The look's colors in the order of its fields, for the bridges.
+std::array<Look::Color, kLookColorsCount> GetColors(Look const & look);
+}  // namespace wearable

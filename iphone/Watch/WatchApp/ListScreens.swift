@@ -2,6 +2,7 @@ import CoreLocation
 import SwiftUI
 
 struct MenuScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
@@ -90,7 +91,7 @@ struct MenuScreen: View {
           if hasUpdates {
             Spacer()
             Circle()
-              .fill(.red)
+              .fill(palette.danger)
               .frame(width: 8, height: 8)
           }
         }
@@ -174,6 +175,7 @@ extension MapModel.Appearance {
 }
 
 struct MapsScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var library: WatchLibrary
   @EnvironmentObject private var downloader: MapDownloader
@@ -212,13 +214,13 @@ struct MapsScreen: View {
                 MarqueeText(text: L("downloader_update_all_button"))
                 MarqueeText(text: updateAllStatus)
                   .font(.footnote)
-                  .foregroundStyle(refused == nil ? Color.secondary : Color.red)
+                  .foregroundStyle(refused == nil ? Color.secondary : palette.danger)
               }
               Spacer()
               Image(systemName: "arrow.triangle.2.circlepath")
             }
           }
-          .tint(.green)
+          .tint(palette.good)
           .disabled(updates.isEmpty)
         }
       }
@@ -291,6 +293,7 @@ struct MapsScreen: View {
 /// (its file stays until the new one replaces it), an outdated one updated, its download cancelled or retried, a
 /// stored map or a damaged file the catalog does not know offered to delete.
 private struct LocalMapRow: View {
+  @Environment(\.palette) private var palette
   let map: WatchLibrary.LocalMap
   let name: String
   let known: CatalogKnows
@@ -318,12 +321,12 @@ private struct LocalMapRow: View {
           MarqueeText(text: name)
           MarqueeText(text: subtitle(status, tap: tap))
             .font(.footnote)
-            .foregroundStyle([.damaged, .damagedUnknown, .failed].contains(status) ? .red : .secondary)
+            .foregroundStyle([.damaged, .damagedUnknown, .failed].contains(status) ? palette.danger : .secondary)
         }
         Spacer()
         switch status {
         case .damaged, .damagedUnknown:
-          Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
+          Image(systemName: "exclamationmark.triangle").foregroundStyle(palette.danger)
         case .outdated:
           Image(systemName: "arrow.triangle.2.circlepath")
         case .downloading, .waiting, .checking, .failed:
@@ -362,6 +365,7 @@ private struct LocalMapRow: View {
 /// A map being downloaded: its progress, tap to cancel; a failed one with why, tap to retry, or to drop it when
 /// the servers have no such file.
 private struct DownloadingRow: View {
+  @Environment(\.palette) private var palette
   let id: String
   let name: String
   @EnvironmentObject private var app: AppModel
@@ -378,7 +382,7 @@ private struct DownloadingRow: View {
           MarqueeText(text: name)
           MarqueeText(text: downloader.statusText(of: id))
             .font(.footnote)
-            .foregroundStyle(downloader.states[id] == .failed ? .red : .secondary)
+            .foregroundStyle(downloader.states[id] == .failed ? palette.danger : .secondary)
         }
         Spacer()
         DownloadStatusIcon(download: downloader.states[id], failure: downloader.failures[id], isStored: false,
@@ -391,6 +395,7 @@ private struct DownloadingRow: View {
 /// As the Wear OS rows' icons: the progress ring (with a cross where a tap cancels), the check of a stored map,
 /// a failure, or the download arrow.
 private struct DownloadStatusIcon: View {
+  @Environment(\.palette) private var palette
   let download: MapDownloader.State?
   let failure: MapDownloader.Failure?
   let isStored: Bool
@@ -414,11 +419,11 @@ private struct DownloadStatusIcon: View {
         .frame(width: 24, height: 24)
     case .failed:
       Image(systemName: failure?.canRetry == false ? "xmark.circle" : "exclamationmark.triangle")
-        .foregroundStyle(.red)
+        .foregroundStyle(palette.danger)
     case nil:
       if isStored {
         Image(systemName: "checkmark.circle.fill")
-          .foregroundStyle(.green)
+          .foregroundStyle(palette.good)
       } else if isOutdated {
         Image(systemName: "arrow.triangle.2.circlepath")
       } else {
@@ -525,6 +530,7 @@ extension AppModel {
 
 /// Maps on the servers: the one here, a search and the countries tree.
 struct DownloadScreen: View {
+  @Environment(\.palette) private var palette
   let parentId: String?
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
@@ -570,13 +576,13 @@ struct DownloadScreen: View {
                 MarqueeText(text: L("downloader_download_all_button"))
                 MarqueeText(text: downloadAllStatus(missing))
                   .font(.footnote)
-                  .foregroundStyle(refused == nil ? Color.secondary : Color.red)
+                  .foregroundStyle(refused == nil ? Color.secondary : palette.danger)
               }
               Spacer()
               Image(systemName: "arrow.down.circle")
             }
           }
-          .tint(.green)
+          .tint(palette.good)
           .disabled(missing.isEmpty)
         }
       }
@@ -657,6 +663,7 @@ struct DownloadScreen: View {
 /// A map on the servers: its size, and whether it is on the watch or being downloaded. A tap downloads it,
 /// cancels its download or retries a failed one, where it was started.
 private struct CatalogMapRow: View {
+  @Environment(\.palette) private var palette
   let node: WatchCatalogNode
   /// What its download brings, the world maps and the terrain too (the core's); the catalog's until it is known.
   var size: Int64?
@@ -685,7 +692,7 @@ private struct CatalogMapRow: View {
           MarqueeText(text: download == nil ? (size ?? node.sizeBytes).formatted(.byteCount(style: .file))
             : downloader.statusText(of: node.nodeId))
             .font(.footnote)
-            .foregroundStyle(download == .failed ? .red : .secondary)
+            .foregroundStyle(download == .failed ? palette.danger : .secondary)
         }
         Spacer()
         DownloadStatusIcon(download: download, failure: downloader.failures[node.nodeId], isStored: isStored,
@@ -747,6 +754,7 @@ private struct PhoneList<Item: Identifiable, Row: View>: View {
 }
 
 private struct StatusIcon: View {
+  @Environment(\.palette) private var palette
   enum Status {
     case available, pending, stored
   }
@@ -757,12 +765,13 @@ private struct StatusIcon: View {
     switch status {
     case .available: Image(systemName: "arrow.down.circle")
     case .pending: ProgressView().frame(width: 20, height: 20)
-    case .stored: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+    case .stored: Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.good)
     }
   }
 }
 
 struct PhoneMapsScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var library: WatchLibrary
@@ -781,7 +790,7 @@ struct PhoneMapsScreen: View {
             if let failure = phone.mapFailures[map.id] {
               Text(failure.text)
                 .font(.footnote)
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.danger)
             } else {
               Text(map.sizeBytes.formatted(.byteCount(style: .file)))
                 .font(.footnote)

@@ -178,7 +178,7 @@ internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () ->
 @Composable
 private fun PauseStatus(pause: Workout.WorkoutPause, isProvisional: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_pause), contentDescription = null, tint = PAUSE_YELLOW)
+        Icon(painterResource(R.drawable.ic_pause), contentDescription = null, tint = palette.pause)
         // The first seconds of a lost signal read as on the bars, not as a pause (S7, review 9).
         Marquee(
             stringResource(
@@ -189,7 +189,7 @@ private fun PauseStatus(pause: Workout.WorkoutPause, isProvisional: Boolean) {
                 },
             ),
             style = MaterialTheme.typography.labelMedium,
-            color = PAUSE_YELLOW,
+            color = palette.pause,
         )
     }
 }
@@ -198,7 +198,6 @@ private fun PauseStatus(pause: Workout.WorkoutPause, isProvisional: Boolean) {
 // approach to a route's start it waits too: no workout counts yet, as on watchOS.
 private fun ListRows.pauseRow(navigator: Navigator) {
     val isPausedByUser = navigator.workout.pause == Workout.WorkoutPause.BY_USER
-    val color = if (isPausedByUser) AHEAD_GREEN else PAUSE_YELLOW
     row { modifier, transformation ->
         Button(
             onClick = { navigator.setPausedByUser(!isPausedByUser) },
@@ -214,9 +213,9 @@ private fun ListRows.pauseRow(navigator: Navigator) {
             label = { Marquee(stringResource(if (isPausedByUser) R.string.continue_button else R.string.watch_pause)) },
             colors =
                 ButtonDefaults.buttonColors(
-                    containerColor = color,
-                    contentColor = Color.Black,
-                    iconColor = Color.Black,
+                    containerColor = if (isPausedByUser) palette.good else palette.pause,
+                    contentColor = palette.fillText,
+                    iconColor = palette.fillText,
                 ),
         )
     }
@@ -230,7 +229,7 @@ private fun ListRows.stopRow(onClick: () -> Unit) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
             label = { Marquee(stringResource(R.string.navigation_stop_button)) },
-            colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED),
+            colors = dangerButtonColors(),
         )
     }
 }
@@ -281,7 +280,7 @@ private fun ListRows.sensorsRow(state: AppState) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_heart_filled), contentDescription = null) },
             label = { Marquee(stringResource(R.string.watch_health_access_title)) },
-            colors = ButtonDefaults.filledTonalButtonColors(iconColor = STOP_RED),
+            colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.heart),
         )
     }
 }
@@ -294,7 +293,7 @@ private fun ListRows.backToStartRow(onClick: () -> Unit) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_back_to_start), contentDescription = null) },
             label = { Marquee(stringResource(R.string.watch_back_to_start)) },
-            colors = ButtonDefaults.filledTonalButtonColors(iconColor = AHEAD_GREEN),
+            colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.good),
         )
     }
 }
@@ -337,7 +336,7 @@ private fun ListRows.aheadPart(state: AppState, onAhead: () -> Unit, onMap: () -
             modifier = modifier.clickable(role = Role.Button, onClick = onAhead),
             transformation = transformation,
         ) {
-            Marquee(stringResource(R.string.watch_ahead) + "  ›", color = AHEAD_GREEN)
+            Marquee(stringResource(R.string.watch_ahead) + "  ›", color = palette.good)
         }
     }
     highlights.forEach { aheadRow(state, it, onMap) }
@@ -353,6 +352,3 @@ private val CONTROLS_GAP = 12.dp
 
 // At a glance on the first screen, as the first page of the watchOS app.
 private const val MAIN_FIELDS = 4
-internal val STOP_RED = Color(0xFFFF453A)
-private val AHEAD_GREEN = Color(0xFF30D158)
-private val PAUSE_YELLOW = Color(0xFFFFD60A)

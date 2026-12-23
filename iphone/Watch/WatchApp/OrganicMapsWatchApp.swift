@@ -14,6 +14,7 @@ struct OrganicMapsWatchApp: App {
       RootScreen()
         // Toggles' titles in one running line, as every label of the app.
         .toggleStyle(MarqueeToggleStyle())
+        .modifier(MapPalette())
         .environmentObject(app)
         .environmentObject(app.map)
         .environmentObject(app.phone)

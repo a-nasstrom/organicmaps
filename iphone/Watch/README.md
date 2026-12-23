@@ -132,7 +132,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     stored on the watch; `Navigator.swift`: routes built on the watch; `Navigation*.swift`: the
     navigation screen by part (the turn, the bar, the pages and their tiles, what lies ahead, the controls, the
     notices, the wrist down), the route overview, the elevation chart and the cards over the map;
-    `SettingsScreen.swift`: the settings.
+    `SettingsScreen.swift`: the settings; `WatchPalette.swift`: the colors by what they tell, of the core's look.
   - `LocalizedStrings/`: generated from `data/strings/strings.txt` (tag `apple-watch`), do not edit.
 - `WatchCoreApi/`: Objective-C++ bridge. `MWMWatchMap` owns `wearable::WearableFramework` and draws
   frames from cached tile images; `MWMWatchRouter` builds routes and guides along them;

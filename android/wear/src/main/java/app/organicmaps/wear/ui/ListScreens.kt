@@ -95,7 +95,7 @@ internal fun MenuScreen(items: List<MenuItem>) {
                     secondaryLabel = item.subtitle?.let { { Marquee(it) } },
                     colors =
                         if (item.isStop) {
-                            ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED)
+                            dangerButtonColors()
                         } else {
                             ButtonDefaults.filledTonalButtonColors()
                         },
@@ -405,7 +405,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
             if (icon == null) {
                 LocationIcon()
             } else {
-                Icon(painterResource(icon), contentDescription = null, tint = UPDATE_COLOR)
+                Icon(painterResource(icon), contentDescription = null, tint = palette.danger)
             }
         }
         row { modifier, _ ->
@@ -471,6 +471,7 @@ private fun ListRows.choice(label: Int, onClick: () -> Unit, value: (@Composable
 // The location arrow in blue, as the note's image on watchOS.
 @Composable
 private fun LocationIcon() {
+    val color = palette.position
     Canvas(Modifier.size(ICON)) {
         val s = size.width / 2
         val path =
@@ -481,7 +482,7 @@ private fun LocationIcon() {
                 lineTo(s * ARROW_TIP_X, 2 * s)
                 close()
             }
-        drawPath(path, POSITION_BLUE)
+        drawPath(path, color)
     }
 }
 
@@ -493,10 +494,7 @@ private const val MIN_HEART_RATE = 120
 private const val MAX_HEART_RATE = 220
 private const val HEART_RATE_STEP = 5
 
-// The red of the phone's badge on the downloader.
-private val UPDATE_COLOR = Color(0xFFFF453A)
 private val CONTINUE = Color(0xFF2E7D32)
-private val POSITION_BLUE = Color(0xFF1E96F0)
 private const val ARROW_BACK_Y = 0.9f
 private const val ARROW_NOTCH_X = 0.95f
 private const val ARROW_NOTCH_Y = 1.05f

@@ -3,6 +3,7 @@ import SwiftUI
 /// The next turn, as at the top of the phone's navigation screen: its direction, the distance to it, the
 /// street after it and the turn after it when that one follows soon.
 struct TurnPanel: View {
+  @Environment(\.palette) private var palette
   let details: WatchNavigationDetails
 
   /// One thin row, so that the map stays seen on the smallest watch: the turn, its distance, the street running
@@ -38,10 +39,10 @@ struct TurnPanel: View {
           .opacity(0.75)
       }
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(palette.noticeText)
     .padding(.horizontal, 10)
     .frame(height: 28)
-    .background(Color.navigationPanel, in: RoundedRectangle(cornerRadius: 12))
+    .background(palette.turnSurface, in: RoundedRectangle(cornerRadius: 12))
     // A banner, not a control: touches go to the map under it.
     .allowsHitTesting(false)
   }
@@ -50,6 +51,7 @@ struct TurnPanel: View {
 /// The next turn while it is far: its sign and distance in a small pill under the clock, so that the map is seen; the
 /// panel tells it in full shortly before it (wearable::screen::IsTurnPanelDue), as on Wear OS.
 struct TurnSign: View {
+  @Environment(\.palette) private var palette
   let details: WatchNavigationDetails
 
   var body: some View {
@@ -63,10 +65,10 @@ struct TurnSign: View {
           .fixedSize()
       }
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(palette.noticeText)
     .padding(.horizontal, 9)
     .frame(height: 24)
-    .background(Color.navigationPanel, in: Capsule())
+    .background(palette.turnSurface, in: Capsule())
     .allowsHitTesting(false)
     .accessibilityElement(children: .combine)
   }
@@ -74,10 +76,12 @@ struct TurnSign: View {
 
 /// A state of the navigation instead of the next turn: off the route, recalculating.
 struct StatusPanel: View {
+  @Environment(\.palette) private var palette
   let text: String
   let systemImage: String?
   let color: Color
-  var imageColor: Color = .white
+  /// The text's without its own.
+  var imageColor: Color?
   /// Turns the image, degrees clockwise: an arrow pointing a way.
   var imageRotation: Double = 0
   /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
@@ -88,7 +92,7 @@ struct StatusPanel: View {
       if let systemImage {
         Image(systemName: systemImage)
           .rotationEffect(.degrees(imageRotation))
-          .foregroundStyle(imageColor)
+          .foregroundStyle(imageColor ?? palette.noticeText)
       } else {
         ProgressView()
           .frame(width: 16, height: 16)
@@ -103,7 +107,7 @@ struct StatusPanel: View {
       }
     }
     .font(.system(size: 13, weight: .semibold))
-    .foregroundStyle(.white)
+    .foregroundStyle(palette.noticeText)
     .padding(.horizontal, 10)
     // As thin as the turn's.
     .frame(height: 28)

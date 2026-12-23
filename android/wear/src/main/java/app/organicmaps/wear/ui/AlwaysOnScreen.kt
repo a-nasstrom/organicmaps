@@ -68,7 +68,7 @@ internal fun AlwaysOnScreen(navigator: Navigator, ambient: Ambient) {
                     Text(
                         stringResource(R.string.trip_finished),
                         style = MaterialTheme.typography.titleMedium,
-                        color = GREEN,
+                        color = palette.good,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -139,7 +139,7 @@ private fun Glance(navigator: Navigator, ambient: Ambient) {
             Text(
                 stringResource(R.string.watch_waiting_for_gps),
                 style = MaterialTheme.typography.titleMedium,
-                color = ORANGE,
+                color = palette.accent,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(STEP_WIDTH_SHARE),
             )
@@ -214,7 +214,7 @@ private fun Left(state: NavigationState) {
         Text(
             PlaceTexts.distance(state.metersLeft),
             style = MaterialTheme.typography.labelMedium,
-            color = if (state.isOnApproach) GREEN else DIM,
+            color = if (state.isOnApproach) palette.good else DIM,
             maxLines = 1,
         )
     }
@@ -244,11 +244,12 @@ internal data class GlanceContent(val step: GuidanceStep?, val state: Navigation
     }
 }
 
+@Composable
 private fun color(step: GuidanceStep): Color = when (step.tone) {
     GuidanceStep.Tone.PLACE -> (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: DIM
-    GuidanceStep.Tone.TURN, GuidanceStep.Tone.GOOD -> GREEN
-    GuidanceStep.Tone.NOTICE -> ORANGE
-    GuidanceStep.Tone.WARNING -> RED
+    GuidanceStep.Tone.TURN, GuidanceStep.Tone.GOOD -> palette.good
+    GuidanceStep.Tone.NOTICE -> palette.accent
+    GuidanceStep.Tone.WARNING -> palette.danger
 }
 
 private val SHIFTS = listOf(0 to 0, 3 to 2, -3 to -2, -2 to 3, 2 to -3)
@@ -256,6 +257,3 @@ private const val SECONDS_PER_MINUTE = 60.0
 private const val STEP_WIDTH_SHARE = 0.8f
 private val SIGN = 48.dp
 private val DIM = Color(0xFFB0B0B0)
-private val GREEN = Color(0xFF30D158)
-private val ORANGE = Color(0xFFFF9F0A)
-private val RED = Color(0xFFFF453A)

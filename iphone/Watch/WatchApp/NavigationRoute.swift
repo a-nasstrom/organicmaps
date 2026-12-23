@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The built route before the start: its length and time, opening its overview, start and cancel.
 struct RoutePreview: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
@@ -29,7 +30,7 @@ struct RoutePreview: View {
       .minimumScaleFactor(0.7)
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
-      .background(.black.opacity(0.75), in: Capsule())
+      .background(palette.panel.opacity(0.75), in: Capsule())
     }
     .buttonStyle(.plain)
     // The way of travel the route is built for, in green: it starts the guidance. The ruler only measures.
@@ -37,7 +38,7 @@ struct RoutePreview: View {
     Button(action: navigator.start) {
       Image(systemName: type.systemImage)
     }
-    .tint(type.isNavigable ? .green : .gray)
+    .tint(type.isNavigable ? palette.good : .gray)
     .disabled(!type.isNavigable)
     .accessibilityLabel(L("p2p_start"))
     .mainAction(app.path.isEmpty && type.isNavigable)
@@ -47,6 +48,7 @@ struct RoutePreview: View {
 /// The route before the start, as the phone's route planning: the way of travel, time, length and heights,
 /// the points from the start through the stops to the finish, and the start of the guidance.
 struct RouteOverviewScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
@@ -93,8 +95,8 @@ struct RouteOverviewScreen: View {
                            systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
                 .frame(maxWidth: .infinity)
             }
-            .foregroundStyle(.black)
-            .listRowBackground(Capsule().fill(.green).opacity(isBuilding ? 0.4 : 1))
+            .foregroundStyle(palette.fillText)
+            .listRowBackground(Capsule().fill(palette.good).opacity(isBuilding ? 0.4 : 1))
             .disabled(isBuilding)
             .mainAction(!isBuilding)
           }
@@ -107,7 +109,7 @@ struct RouteOverviewScreen: View {
             MarqueeText(text: L("watch_from_nearest_point"))
           } icon: {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-              .foregroundStyle(.green)
+              .foregroundStyle(palette.good)
           }
           Button(marquee: L("watch_from_start")) { navigator.followFromStart() }
         }
@@ -134,7 +136,7 @@ struct RouteOverviewScreen: View {
             MarqueeText(text: L("watch_maps_missing_along"))
           } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
-              .foregroundStyle(.orange)
+              .foregroundStyle(palette.accent)
           }
         }
         MissingMapsSection(ids: missing.ids)
@@ -193,7 +195,7 @@ struct RouteOverviewScreen: View {
       }
     } icon: {
       Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-        .foregroundStyle(.green)
+        .foregroundStyle(palette.good)
     }
   }
 
@@ -228,7 +230,7 @@ struct RouteOverviewScreen: View {
         if let warning = navigator.daylightWarning {
           Label(warning.text, systemImage: "sun.horizon.fill")
             .font(.footnote)
-            .foregroundStyle(warning.color)
+            .foregroundStyle(warning.isDark ? palette.danger : palette.accent)
             .lineLimit(2)
         }
       }
@@ -318,7 +320,7 @@ struct RouteOverviewScreen: View {
         } icon: {
           RouteIcon.addNext.image(size: 20)
         }
-        .foregroundStyle(.blue)
+        .foregroundStyle(palette.action)
       }
     }
   }
@@ -328,7 +330,7 @@ struct RouteOverviewScreen: View {
     Button(action: action) {
       Image(systemName: "trash")
         .font(.footnote)
-        .foregroundStyle(.red)
+        .foregroundStyle(palette.danger)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(L("delete"))
@@ -337,6 +339,7 @@ struct RouteOverviewScreen: View {
 
 /// The ways of travel the watch routes, as the phone's tabs over its route planning.
 struct TypePicker: View {
+  @Environment(\.palette) private var palette
   let selected: WatchRouteType
   let action: (WatchRouteType) -> Void
 
@@ -350,8 +353,8 @@ struct TypePicker: View {
           // A target of 44 points on 40 mm too, its whole cell, not the symbol only (F20).
           Image(systemName: type.systemImage)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .foregroundStyle(type == selected ? Color.blue : .secondary)
-            .background(type == selected ? Color.white.opacity(0.2) : Color.clear, in: Capsule())
+            .foregroundStyle(type == selected ? palette.action : .secondary)
+            .background(type == selected ? palette.primaryText.opacity(0.2) : Color.clear, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -360,7 +363,7 @@ struct TypePicker: View {
       }
     }
     .padding(3)
-    .background(Color.white.opacity(0.08), in: Capsule())
+    .background(palette.primaryText.opacity(0.08), in: Capsule())
   }
 }
 
@@ -392,6 +395,7 @@ struct MissingMapsScreen: View {
 
 /// Rows of maps to download with a button for all of them.
 struct MissingMapsSection: View {
+  @Environment(\.palette) private var palette
   let ids: [String]
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
@@ -416,7 +420,7 @@ struct MissingMapsSection: View {
           } label: {
             MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
           }
-          .tint(.green)
+          .tint(palette.good)
         }
       } else {
         // A section's own modifiers are not run: the loading is the row's.
@@ -437,6 +441,7 @@ struct MissingMapsSection: View {
 
 /// A map: its name and size, its progress while it downloads.
 struct MapDownloadRow: View {
+  @Environment(\.palette) private var palette
   let node: WatchCatalogNode
   @EnvironmentObject private var downloader: MapDownloader
 
@@ -446,10 +451,10 @@ struct MapDownloadRow: View {
       switch downloader.states[node.nodeId] {
       case .downloading(let progress):
         ProgressView(value: progress)
-          .tint(.green)
+          .tint(palette.good)
       case .checking:
         ProgressView(value: 1)
-          .tint(.green)
+          .tint(palette.good)
       default:
         Text(node.sizeBytes.formatted(.byteCount(style: .file)))
           .font(.footnote)

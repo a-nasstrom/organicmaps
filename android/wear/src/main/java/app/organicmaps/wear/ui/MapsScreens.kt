@@ -128,7 +128,7 @@ private fun ListRows.updateAll(maps: MapsState, labels: MapsLabels, refused: Lon
             enabled = !updates.isEmpty,
             modifier = modifier,
             transformation = transformation,
-            icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = STORED_COLOR) },
+            icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = palette.good) },
             label = { Marquee(labels.updateAll) },
             secondaryLabel = {
                 Marquee(
@@ -274,7 +274,7 @@ private fun localMapIcon(
     failure: FailedDownload?,
 ): (@Composable BoxScope.() -> Unit)? = when (status) {
     MapRow.DAMAGED, MapRow.DAMAGED_UNKNOWN -> {
-        { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = FAILED_COLOR) }
+        { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = palette.danger) }
     }
 
     MapRow.OUTDATED -> {
@@ -545,12 +545,12 @@ internal fun StatusIcon(
             Icon(
                 painterResource(if (failure?.canRetry == false) R.drawable.ic_close else R.drawable.ic_error),
                 contentDescription = null,
-                tint = FAILED_COLOR,
+                tint = palette.danger,
             )
 
         null ->
             if (isStored) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = STORED_COLOR)
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = palette.good)
             } else if (isOutdated) {
                 Icon(painterResource(R.drawable.ic_update), contentDescription = null)
             } else {
@@ -681,8 +681,6 @@ private val ICON = 24.dp
 // As large as the ring around it lets it be: the target is the whole row (at least 48 dp), which a tap cancels.
 private val CANCEL_MARK = 16.dp
 private val PROGRESS = 32.dp
-private val STORED_COLOR = Color(0xFF30D158)
-private val FAILED_COLOR = Color(0xFFFF453A)
 
 /**
  * The maps downloaded on the phone, as the watchOS app's PhoneMapsScreen: a tap sends one over, marked on its way, then
@@ -739,8 +737,8 @@ private fun ListRows.phoneMap(maps: MapsState, map: WearPhoneMap, context: Conte
             icon = {
                 when {
                     isPending -> CircularProgressIndicator(Modifier.size(STATUS_ICON))
-                    failure != null -> Icon(painterResource(R.drawable.ic_error), null, tint = FAILED_COLOR)
-                    isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = STORED_GREEN)
+                    failure != null -> Icon(painterResource(R.drawable.ic_error), null, tint = palette.danger)
+                    isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = palette.good)
                     else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
                 }
             },
@@ -749,4 +747,3 @@ private fun ListRows.phoneMap(maps: MapsState, map: WearPhoneMap, context: Conte
 }
 
 private val STATUS_ICON = 24.dp
-private val STORED_GREEN = Color(0xFF30D158)

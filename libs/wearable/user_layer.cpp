@@ -60,22 +60,17 @@ float constexpr kMapsEdgeDash[] = {4, 3};
 // Points of a projected line closer than this are dropped.
 float constexpr kMinPointDistancePx = 1;
 
-cpu_render::ColorArgb constexpr kRouteColor = 0xFF2F7CF6;
 // Chevrons inside the route's line (our choice of size and spacing, as the navigation apps' arrows along the
-// route): white, from street zooms on, where the way between turns is long enough on the screen to need them.
-cpu_render::ColorArgb constexpr kChevronColor = 0xE6FFFFFF;
+// route): from street zooms on, where the way between turns is long enough on the screen to need them.
 float constexpr kChevronSpacing = 36;
 float constexpr kChevronLength = 3;
 float constexpr kChevronWidth = 4.5;
 float constexpr kChevronStroke = 1.2;
 double constexpr kChevronMinZoom = 15;
-cpu_render::ColorArgb constexpr kRouteOutlineColor = 0xFFFFFFFF;
-// The approach to the route's start: green dashes over a white outline, thinner than the route (the user's
+// The approach to the route's start: dashes over the route's outline, thinner than the route (the user's
 // choice: in its own color, plainly not the route).
-cpu_render::ColorArgb constexpr kApproachColor = 0xFF34C759;
 float constexpr kApproachWidthShare = 0.75;
 float constexpr kApproachDash[] = {6, 4};
-cpu_render::ColorArgb constexpr kRouteStartColor = 0xFF2F7CF6;
 cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
 cpu_render::ColorArgb constexpr kMarkHaloColor = 0xFFFFFFFF;
 cpu_render::ColorArgb constexpr kRoutePointTextColor = 0xFFFFFFFF;
@@ -229,7 +224,7 @@ void UserLayer::AddRouteChevrons(m2::RectD const & clipRect, ToScreenFn const & 
   float const spacing = kChevronSpacing * vs;
   float const halfLength = kChevronLength * vs / 2;
   float const halfWidth = kChevronWidth * vs / 2;
-  auto style = MakeLineStyle(kChevronColor, kChevronStroke * vs);
+  auto style = MakeLineStyle(m_look.m_chevron, kChevronStroke * vs);
   // From the route's start, half a spacing in, then each spacing.
   double next = spacing / 2;
   double done = 0;
@@ -326,15 +321,15 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   if (!m_approach.empty())
   {
     float const width = routeWidth * kApproachWidthShare;
-    AddLine(m_approach, MakeLineStyle(kRouteOutlineColor, width + routeOutlineWidth - routeWidth), clipRect, toScreen,
-            frame);
-    auto style = MakeLineStyle(kApproachColor, width);
+    AddLine(m_approach, MakeLineStyle(m_look.m_routeOutline, width + routeOutlineWidth - routeWidth), clipRect,
+            toScreen, frame);
+    auto style = MakeLineStyle(m_look.m_approach, width);
     style.m_dashes = {kApproachDash[0] * static_cast<float>(vs), kApproachDash[1] * static_cast<float>(vs)};
     style.m_cap = cpu_render::LineCap::Butt;
     AddLine(m_approach, style, clipRect, toScreen, frame);
   }
-  AddLine(m_route, MakeLineStyle(kRouteOutlineColor, routeOutlineWidth), clipRect, toScreen, frame);
-  AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);
+  AddLine(m_route, MakeLineStyle(m_look.m_routeOutline, routeOutlineWidth), clipRect, toScreen, frame);
+  AddLine(m_route, MakeLineStyle(m_look.m_route, routeWidth), clipRect, toScreen, frame);
   if (zoom >= kChevronMinZoom)
     AddRouteChevrons(clipRect, toScreen, frame);
 
@@ -388,7 +383,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     m2::PointF const start = toScreen(m_route.front());
     if (markRect.IsPointInside(m2::PointD(start)))
       frame.m_marks.push_back(
-          {start, kRouteStartRadius * vs, kRouteStartRingWidth * vs, kRouteStartFillColor, kRouteStartColor});
+          {start, kRouteStartRadius * vs, kRouteStartRingWidth * vs, kRouteStartFillColor, m_look.m_route});
   }
 
   // Over the route and the other marks, their names inside whatever the names setting.

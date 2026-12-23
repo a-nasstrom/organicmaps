@@ -105,7 +105,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
                 modifier = modifier,
                 transformation = transformation,
                 label = { Marquee(stringResource(R.string.cancel)) },
-                colors = ButtonDefaults.filledTonalButtonColors(contentColor = CLOSED_RED),
+                colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
             )
         }
     }
@@ -123,7 +123,7 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = {
-                Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = ROUTE_BLUE)
+                Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = palette.action)
             },
             label = { Marquee(stringResource(R.string.route_add_destination)) },
         )
@@ -154,9 +154,9 @@ private fun ListRows.startButton(navigator: Navigator) {
             label = { Marquee(stringResource(R.string.p2p_start)) },
             colors =
                 ButtonDefaults.filledTonalButtonColors(
-                    containerColor = START_GREEN,
-                    contentColor = Color.White,
-                    iconColor = Color.White,
+                    containerColor = palette.goodSurface,
+                    contentColor = palette.noticeText,
+                    iconColor = palette.noticeText,
                 ),
         )
     }
@@ -205,7 +205,7 @@ private fun TypePicker(navigator: Navigator) {
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp)
-                .background(Color.White.copy(alpha = PICKER_ALPHA), CircleShape)
+                .background(palette.primaryText.copy(alpha = PICKER_ALPHA), CircleShape)
                 .padding(3.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
@@ -217,7 +217,7 @@ private fun TypePicker(navigator: Navigator) {
                         .weight(1f)
                         .height(TYPE_HEIGHT)
                         .background(
-                            if (selected) Color.White.copy(alpha = SELECTED_ALPHA) else Color.Transparent,
+                            if (selected) palette.primaryText.copy(alpha = SELECTED_ALPHA) else Color.Transparent,
                             CircleShape,
                         )
                         .clickable(role = Role.Button) { navigator.changeType(type) },
@@ -227,7 +227,7 @@ private fun TypePicker(navigator: Navigator) {
                 Icon(
                     painterResource(type.icon),
                     contentDescription = stringResource(type.title),
-                    tint = if (selected) ROUTE_BLUE else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (selected) palette.action else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(TYPE_ICON),
                 )
             }
@@ -279,7 +279,7 @@ private fun Summary(navigator: Navigator) {
                     Text(
                         daylightText(context, it),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (it.isDark) CLOSED_RED else SUNSET_ORANGE,
+                        color = if (it.isDark) palette.danger else palette.accent,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.marquee(),
                         maxLines = 1,
@@ -329,7 +329,7 @@ private fun ListRows.approachRow(route: RouteData) {
             Text(
                 PlaceTexts.distance(route.approach.distanceMeters) + SEPARATOR + PlaceTexts.interval(context, minutes),
                 style = MaterialTheme.typography.bodySmall,
-                color = APPROACH_GREEN,
+                color = palette.good,
                 modifier = Modifier.marquee(),
                 maxLines = 1,
             )
@@ -390,9 +390,9 @@ private fun ListRows.points(
             // The user's position, or the A of a chosen start, as on watchOS.
             icon = {
                 if (start == null) {
-                    Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, tint = START_BLUE)
+                    Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, tint = palette.position)
                 } else {
-                    Letter("A", START_BLUE)
+                    Letter("A", palette.position)
                 }
             },
             label = { Marquee(start?.name?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.p2p_your_location)) },
@@ -487,6 +487,7 @@ private fun PointDialog(
 @Composable
 internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters: Double? = null) {
     val colors = remember(elevation, type) { slopeColors(elevation, type) }
+    val white = palette.primaryText
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DifficultyDot(elevation, type)
@@ -514,14 +515,14 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
                 lineTo(size.width, size.height)
                 close()
             }
-            drawPath(area, Color.White.copy(alpha = AREA_ALPHA))
+            drawPath(area, white.copy(alpha = AREA_ALPHA))
             for (i in 1 until elevation.altitudes.size) {
                 drawLine(colors[i], point(i - 1), point(i), strokeWidth = LINE_WIDTH.toPx())
             }
             passedMeters?.let {
                 val passed = it.toFloat().coerceIn(0f, length)
                 val y = size.height * (1 - (elevation.altitudeAt(passed) - low) / span)
-                drawCircle(Color.White, MARK_RADIUS.toPx(), Offset(size.width * passed / length, y))
+                drawCircle(white, MARK_RADIUS.toPx(), Offset(size.width * passed / length, y))
             }
         }
         AltitudeRange(elevation)
@@ -679,13 +680,7 @@ private val LINE_WIDTH = 2.dp
 private val MARK_RADIUS = 4.dp
 
 // The watchOS system colors and the phone's route point colors.
-private val ROUTE_BLUE = Color(0xFF0A84FF)
-private val START_BLUE = Color(0xFF1E96F0)
-internal val START_GREEN = Color(0xFF248A3D)
 private val STOP_ORANGE = Color(0xFFFF9800)
-private val APPROACH_GREEN = Color(0xFF30D158)
-private val SUNSET_ORANGE = Color(0xFFFF9F0A)
-private val CLOSED_RED = Color(0xFFFF453A)
 
 // ElevationView.slopeColors: green to red.
 private val SLOPE_COLORS =

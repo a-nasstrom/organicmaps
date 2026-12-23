@@ -2,11 +2,12 @@ import SwiftUI
 
 /// What is left of the route, as at the bottom of the phone's navigation screen.
 struct RemainingView: View {
+  @Environment(\.palette) private var palette
   let details: WatchNavigationDetails
   /// Of the workout of the navigation on the watch.
   var heartRate: Double?
-  /// The heart's in its zone's color.
-  var heartColor = Color.red
+  /// The heart's zone's, when it is known.
+  var heartColor: Color?
   /// Paused: told at the line's start, the automatic pause by its own sign.
   var isPaused = false
   var isAutoPause = false
@@ -25,11 +26,11 @@ struct RemainingView: View {
       if let completion = details.completion {
         // Thinner than the system progress bar.
         Capsule()
-          .fill(.white.opacity(0.25))
+          .fill(palette.progressLeft)
           .overlay(alignment: .leading) {
             GeometryReader { geometry in
               Capsule()
-                .fill(.green)
+                .fill(palette.progressDone)
                 .frame(width: geometry.size.width * completion)
             }
           }
@@ -39,23 +40,23 @@ struct RemainingView: View {
     .lineLimit(1)
     .padding(.horizontal, 10)
     .padding(.vertical, 3)
-    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+    .background(palette.panel.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
   }
 
   private func line(ascent showsAscent: Bool, heart showsHeart: Bool) -> some View {
     HStack(spacing: 6) {
       if isPositionLost {
         Image(systemName: "location.slash.fill")
-          .foregroundStyle(.orange)
+          .foregroundStyle(palette.accent)
       } else if isPaused {
         Image(systemName: isAutoPause ? "pause.circle" : "pause.fill")
-          .foregroundStyle(.yellow)
+          .foregroundStyle(palette.pause)
           .accessibilityLabel(L(isAutoPause ? "watch_auto_pause" : "watch_paused"))
       }
       // On the approach: what is left to the route's start, in the approach's green.
       if details.toStart == true {
         Text(L("watch_to_start"))
-          .foregroundStyle(.green)
+          .foregroundStyle(palette.good)
       }
       if let distance = details.remainingDistance {
         Text(distance.formatted)
@@ -69,7 +70,7 @@ struct RemainingView: View {
       if showsHeart, let heartRate {
         HStack(spacing: 1) {
           Image(systemName: "heart.fill")
-            .foregroundStyle(heartColor)
+            .foregroundStyle(heartColor ?? palette.heart)
           Text("\(Int(heartRate.rounded()))")
         }
       }
@@ -81,6 +82,7 @@ struct RemainingView: View {
 
 /// A workout without a route at the bottom of the map: its time, distance and heart rate.
 struct WorkoutPanel: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
 
@@ -92,7 +94,7 @@ struct WorkoutPanel: View {
       if navigator.isPositionLost || navigator.isPauseProvisional || navigator.isWaitingToResume {
         Label(L("watch_waiting_for_gps"), systemImage: "location.slash.fill")
           .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(.orange)
+          .foregroundStyle(palette.accent)
           .lineLimit(1)
           .minimumScaleFactor(0.7)
           .layoutPriority(1)
@@ -101,19 +103,19 @@ struct WorkoutPanel: View {
         let isAuto = navigator.pause == .byItself
         Label(L(isAuto ? "watch_auto_pause" : "watch_paused"), systemImage: isAuto ? "pause.circle" : "pause.fill")
           .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(.yellow)
+          .foregroundStyle(palette.pause)
           .lineLimit(1)
           .minimumScaleFactor(0.7)
       } else if let start = navigator.startTime {
         Text(timerInterval: start ... .distantFuture, countsDown: false)
           .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-          .foregroundStyle(.yellow)
+          .foregroundStyle(palette.pause)
       }
       Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
         .opacity(navigator.isPositionLost ? 0.5 : 1)
       if let heartRate = workout.metrics.heartRate {
         Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
-          .foregroundStyle(workout.color(ofHeartRate: heartRate))
+          .foregroundStyle(workout.color(ofHeartRate: heartRate) ?? palette.heart)
       }
     }
     .font(.system(size: 11, design: .rounded).monospacedDigit())
@@ -121,6 +123,6 @@ struct WorkoutPanel: View {
     .minimumScaleFactor(0.7)
     .padding(.horizontal, 10)
     .padding(.vertical, 4)
-    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+    .background(palette.panel.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
   }
 }

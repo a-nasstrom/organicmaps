@@ -6,6 +6,7 @@ import SwiftUI
 /// colored by its grades, or the heights done) and the heart rate chart in the zones' colors, each a page; the
 /// controls last.
 struct NavigationStatsScreen: View {
+  @Environment(\.palette) var palette
   @EnvironmentObject var app: AppModel
   @EnvironmentObject var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
@@ -98,13 +99,13 @@ struct NavigationStatsScreen: View {
 
   @ViewBuilder private var elevationPage: some View {
     if isNavigating, let elevation = navigator.elevation {
-      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .orange) {
+      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: palette.accent) {
         ElevationView(elevation: elevation, mark: navigator.passedMeters,
                       type: navigator.destination?.type ?? .pedestrian, showsTotals: false)
       }
       .tag(Self.elevationPage)
     } else {
-      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: .green) {
+      ChartCard(title: L("watch_elevation"), image: "mountain.2.fill", color: palette.good) {
         WorkoutAltitudeChart(samples: navigator.samples)
           .equatable()
       }
@@ -113,7 +114,7 @@ struct NavigationStatsScreen: View {
   }
 
   private var heartRatePage: some View {
-    ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: .red) {
+    ChartCard(title: L("watch_heart_rate"), image: "heart.fill", color: palette.heart) {
       WorkoutHeartRateChart(samples: navigator.samples, average: workout.metrics.averageHeartRate,
                             maximum: workout.metrics.maxHeartRate, maxHeartRate: workout.maxHeartRate ?? 0)
         .equatable()
@@ -147,7 +148,7 @@ struct NavigationStatsScreen: View {
         Button(action: workout.askHealth) {
           MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
         }
-        .tint(.red)
+        .tint(palette.heart)
       } else {
         Text(L("watch_health_hint"))
           .font(.system(size: 11))
@@ -182,11 +183,11 @@ struct NavigationStatsScreen: View {
     let metrics = workout.metrics
     switch metric {
     case .elapsedTime:
-      return MetricValue(metric.title, "stopwatch", .yellow, isLuminanceReduced
+      return MetricValue(metric.title, "stopwatch", palette.pause, isLuminanceReduced
         ? Duration.seconds(elapsed).formattedForRoute
         : Duration.seconds(elapsed).formatted(.time(pattern: elapsed >= 3600 ? .hourMinuteSecond : .minuteSecond)))
     case .distance:
-      return MetricValue(metric.title, "point.topleft.down.to.point.bottomright.curvepath", .green,
+      return MetricValue(metric.title, "point.topleft.down.to.point.bottomright.curvepath", palette.good,
                          WatchDistance(value: distance, unit: .meters).formatted)
     case .currentPace:
       return MetricValue(metric.title, "timer", .cyan, navigator.currentSpeed.flatMap {
@@ -202,46 +203,46 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "speedometer", .cyan,
                          navigator.averageSpeed(at: now).map(Measurement.speed) ?? "–")
     case .heartRate:
-      return MetricValue(metric.title, "heart.fill", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+      return MetricValue(metric.title, "heart.fill", metrics.heartRate.flatMap(workout.color(ofHeartRate:)) ?? palette.heart,
                          metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
     case .heartRateZone:
       let zone = metrics.heartRate.flatMap { rate in
         workout.maxHeartRate.map { WatchMetrics.zone(heartRate: rate, maxHeartRate: $0) }
       } ?? 0
-      return MetricValue(metric.title, "heart.circle", metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+      return MetricValue(metric.title, "heart.circle", metrics.heartRate.flatMap(workout.color(ofHeartRate:)) ?? palette.heart,
                          zone > 0 ? "Z\(zone)" : "–")
     case .ascent:
-      return MetricValue(metric.title, "arrow.up.right", .orange,
+      return MetricValue(metric.title, "arrow.up.right", palette.accent,
                          navigator.climbs.map { Measurement.altitude($0.ascent) } ?? "–")
     case .altitude:
-      return MetricValue(metric.title, "mountain.2.fill", .orange,
+      return MetricValue(metric.title, "mountain.2.fill", palette.accent,
                          navigator.currentAltitude.map { Measurement.altitude(Int($0.rounded())) } ?? "–")
     case .energy:
       return MetricValue(metric.title, "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
     case .steps:
-      return MetricValue(metric.title, "shoeprints.fill", .orange, metrics.steps.map { $0.formatted() } ?? "–")
+      return MetricValue(metric.title, "shoeprints.fill", palette.accent, metrics.steps.map { $0.formatted() } ?? "–")
     // On the approach both count the way to the route's start, and say so (G7); the arrival is the whole way's.
     case .remainingDistance:
-      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "flag.checkered", .white,
+      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "flag.checkered", palette.primaryText,
                          details?.remainingDistance?.formatted ?? "–")
     case .remainingTime:
-      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "hourglass", .white,
+      return MetricValue(details?.toStart == true ? L("watch_to_start") : metric.title, "hourglass", palette.primaryText,
                          details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     case .arrival:
       // The watch's own arrival with the rests, else the phone's while its route is shown; "+1" on the next day.
       let phone = navigator.phase == .idle && app.isShowingPhoneRoute ? app.phone.details : nil
-      return MetricValue(metric.title, "clock", .white, navigator.shownArrivalSeconds(phone: phone).map {
+      return MetricValue(metric.title, "clock", palette.primaryText, navigator.shownArrivalSeconds(phone: phone).map {
         let arrival = now.addingTimeInterval($0)
         return arrival.formatted(date: .omitted, time: .shortened) + Navigator.arrivalDayMark(arrival: arrival, now: now)
       } ?? "–")
     case .clockTime:
-      return MetricValue(metric.title, "clock", .white, now.formatted(date: .omitted, time: .shortened))
+      return MetricValue(metric.title, "clock", palette.primaryText, now.formatted(date: .omitted, time: .shortened))
     case .timeToSunset:
       let seconds = navigator.position.flatMap { WatchDaylight.secondsToSunset(at: $0, now: Navigator.now)?.doubleValue }
-      return MetricValue(metric.title, "sun.horizon.fill", .orange,
+      return MetricValue(metric.title, "sun.horizon.fill", palette.accent,
                          seconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
     @unknown default:
-      return MetricValue("", "questionmark", .white, "–")
+      return MetricValue("", "questionmark", palette.primaryText, "–")
     }
   }
 }
@@ -261,6 +262,7 @@ private struct MetricToChange: Identifiable {
 
 /// A chart on a screen of its own, in a card titled as the summary's.
 private struct ChartCard<Content: View>: View {
+  @Environment(\.palette) private var palette
   let title: String
   let image: String
   let color: Color
@@ -277,7 +279,7 @@ private struct ChartCard<Content: View>: View {
       }
       .padding(8)
       .frame(maxWidth: .infinity, alignment: .topLeading)
-      .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+      .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
     }
   }
 }

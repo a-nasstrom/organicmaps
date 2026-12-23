@@ -3,6 +3,7 @@ import SwiftUI
 /// A screen of tiles as the workout's summary cards: two by two (one a row with the large font), each its title
 /// and sign in its color over a large value; holding a tile changes it.
 struct MetricTiles: View {
+  @Environment(\.palette) private var palette
   let values: [MetricValue]
   let isLarge: Bool
   let onHold: (Int) -> Void
@@ -44,7 +45,7 @@ struct MetricTiles: View {
     .padding(.horizontal, 8)
     .padding(.vertical, 6)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+    .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
     .contentShape(RoundedRectangle(cornerRadius: 14))
   }
 }

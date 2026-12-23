@@ -1,9 +1,9 @@
 package app.organicmaps.wear.map
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy: off
@@ -25,19 +25,17 @@ internal data class PositionMark(
 /** Draws a [PositionMark] at screen pixels. Render thread only: paints and paths are reused. */
 internal class PositionPainter(private val density: Float) {
     private val radius = RADIUS_DP * density
-    private val accuracy = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCURACY_COLOR }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = POSITION_COLOR }
-    private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val accuracy = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG)
     private val outline =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
             style = Paint.Style.STROKE
             strokeWidth = ARROW_OUTLINE_DP * density
             strokeJoin = Paint.Join.ROUND
         }
     private val lookEdge =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = POSITION_COLOR
             style = Paint.Style.STROKE
             // Drawn under the white fill: half of it shows around the triangle.
             strokeWidth = 2 * LOOK_EDGE_DP * density
@@ -66,6 +64,16 @@ internal class PositionPainter(private val density: Float) {
             close()
         }
 
+    /** Before the first draw, and as the view changes. */
+    fun setColors(palette: Palette) {
+        val color = palette.position.toArgb()
+        accuracy.color = palette.position.copy(alpha = ACCURACY_ALPHA).toArgb()
+        fill.color = color
+        lookEdge.color = color
+        rim.color = palette.positionRim.toArgb()
+        outline.color = palette.positionRim.toArgb()
+    }
+
     fun draw(canvas: Canvas, mark: PositionMark, x: Float, y: Float, accuracyRadiusPx: Float) {
         if (mark.isDimmed) {
             canvas.saveLayerAlpha(null, DIMMED_ALPHA)
@@ -87,19 +95,19 @@ internal class PositionPainter(private val density: Float) {
                 // White on a thin blue edge: white reads on the dark map and over the route's line, the edge on the
                 // light map.
                 canvas.drawPath(look, lookEdge)
-                canvas.drawPath(look, white)
+                canvas.drawPath(look, rim)
                 canvas.restore()
             }
-            canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, white)
+            canvas.drawCircle(0f, 0f, radius + DOT_RIM_DP * density, rim)
             canvas.drawCircle(0f, 0f, radius, fill)
         }
         canvas.restore()
     }
 
     private companion object {
-        // MyPositionMark: the color, the dot's radius, the triangle about half the dot, the arrow 1.5 times it.
-        const val POSITION_COLOR = 0xFF1E96F0.toInt()
-        const val ACCURACY_COLOR = 0x261E96F0
+        // MyPositionMark: the accuracy's opacity, the dot's radius, the triangle about half the dot, the arrow 1.5
+        // times it.
+        const val ACCURACY_ALPHA = 0.15f
         const val RADIUS_DP = 6f
         const val DOT_RIM_DP = 2f
         const val LOOK_GAP_DP = 1.5f

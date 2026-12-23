@@ -34,6 +34,8 @@ internal fun MapButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val surface = palette.panel.copy(alpha = if (isDarkMap) DARK_ALPHA else LIGHT_ALPHA)
+    val rim = palette.primaryText.copy(alpha = if (isDarkMap) DARK_RIM else LIGHT_RIM)
     Box(
         modifier =
             modifier
@@ -47,8 +49,8 @@ internal fun MapButton(
                 Modifier
                     .size(CIRCLE)
                     .overMap()
-                    .background(Color.Black.copy(alpha = if (isDarkMap) DARK_ALPHA else LIGHT_ALPHA), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = if (isDarkMap) DARK_RIM else LIGHT_RIM), CircleShape),
+                    .background(surface, CircleShape)
+                    .border(1.dp, rim, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             content()
@@ -65,7 +67,7 @@ internal fun MapIconButton(
     onClick: () -> Unit,
 ) {
     MapButton(description, isDarkMap, modifier, onClick) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(ICON))
+        Icon(icon, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(ICON))
     }
 }
 
@@ -97,6 +99,7 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
             facet(size.height, w, SOUTH_LIGHT)
         }
     } else {
+        val color = palette.primaryText
         Canvas(Modifier.size(ARROW)) {
             val s = size.width / 2
             val path =
@@ -109,9 +112,9 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
                     close()
                 }
             if (isFollowing) {
-                drawPath(path, Color.White)
+                drawPath(path, color)
             } else {
-                drawPath(path, Color.White, style = Stroke(width = 1.5.dp.toPx()))
+                drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
             }
         }
     }

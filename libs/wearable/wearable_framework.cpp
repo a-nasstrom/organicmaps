@@ -40,6 +40,12 @@ namespace
 std::string_view constexpr kSymbolsDensity = "xhdpi";
 double constexpr kSymbolsDensityScale = 2.0;
 
+// The look of the interface and the route over a map of this style.
+Look const & GetStyleLook(MapStyle style)
+{
+  return GetLook(MapStyleIsDark(style) ? View::Dark : View::Light);
+}
+
 int GetTileZoom(double zoom)
 {
   return static_cast<int>(std::lround(WearableFramework::ClampZoom(zoom)));
@@ -122,6 +128,7 @@ WearableFramework::WearableFramework(Params const & params)
   , m_userLayer(params.m_visualScale)
   , m_terrain(std::make_unique<terrain::TerrainProvider>())
 {
+  m_userLayer.SetLook(GetStyleLook(params.m_style));
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
   // Names in other scripts stay as they are: the watches have no Latin letters setting (run fixes S4).
   Transliteration::Instance().SetMode(Transliteration::Mode::Disabled);
@@ -373,6 +380,7 @@ void WearableFramework::SetStyle(MapStyle style)
   GetStyleReader().SetCurrentStyle(style);
   m_params.m_style = style;
   m_renderer->SetStyle(style);
+  m_userLayer.SetLook(GetStyleLook(style));
   UpdateRelations();
   LoadSymbols();
   ClearOverlays();

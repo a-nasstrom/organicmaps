@@ -3,17 +3,18 @@ import SwiftUI
 /// A lap ended: its number and moving time, for a few seconds. Dark, not of the laps' yellow: it also lies over the
 /// controls, Pause yellow among them.
 struct LapPanel: View {
+  @Environment(\.palette) private var palette
   let lap: WatchLap
 
   var body: some View {
     let time = Duration.seconds(lap.seconds)
       .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(time)", systemImage: "flag.2.crossed.fill",
-                color: Color(argb: 0xFF20_2124), imageColor: .yellow)
+                color: palette.noticeSurface, imageColor: palette.pause)
   }
 }
 
-/// The finish close to the sunset (within the estimate's margin), after it or in the dark: its words and color.
+/// The finish close to the sunset (within the estimate's margin), after it or in the dark: its words.
 struct DaylightWarning: Equatable {
   let light: WatchArrivalLight
   let sunset: Date?
@@ -28,8 +29,8 @@ struct DaylightWarning: Equatable {
     return "\(words) · \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
   }
 
-  var color: Color {
-    light == .afterDark ? .red : .orange
+  var isDark: Bool {
+    light == .afterDark
   }
 }
 
@@ -53,6 +54,7 @@ struct PositionWaitPanel: View {
 }
 
 private struct WaitPanel: View {
+  @Environment(\.palette) private var palette
   let text: String
   let name: String?
   let onCancel: () -> Void
@@ -72,7 +74,7 @@ private struct WaitPanel: View {
       Button(L("cancel"), role: .cancel, action: onCancel)
     }
     .padding(12)
-    .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
+    .background(palette.panel.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
     .padding(.horizontal, 10)
   }
 }

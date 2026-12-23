@@ -5,6 +5,7 @@ import SwiftUI
 /// the bright screen, and what is left in minutes; recording, the minutes and the distance. Raising the wrist
 /// shows the map and the details.
 struct AlwaysOnScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var navigator: Navigator
   let details: WatchNavigationDetails?
 
@@ -46,22 +47,22 @@ struct AlwaysOnScreen: View {
   /// As the panel at the top of the map, without the arrow back to the route: the compass is off.
   @ViewBuilder private var step: some View {
     if navigator.isRerouting {
-      state(L("watch_rerouting"), "arrow.triangle.2.circlepath", .orange)
+      state(L("watch_rerouting"), "arrow.triangle.2.circlepath", palette.accent)
     } else if navigator.isPositionLost {
-      state(L("watch_waiting_for_gps"), "location.slash.fill", .orange)
+      state(L("watch_waiting_for_gps"), "location.slash.fill", palette.accent)
     } else if navigator.isRouteStarted {
-      state(L("watch_route_start"), "flag.fill", .green)
+      state(L("watch_route_start"), "flag.fill", palette.good)
     } else if navigator.isStopReached {
-      state(L("watch_stop_reached"), "checkmark.circle.fill", .green)
+      state(L("watch_stop_reached"), "checkmark.circle.fill", palette.good)
     } else if navigator.isWrongWay {
-      state(L("watch_turn_around"), "arrow.uturn.backward", .orange)
+      state(L("watch_turn_around"), "arrow.uturn.backward", palette.accent)
     } else if let details, let distance = details.distanceToRoute {
-      state("\(L("watch_off_route")) · \(distance.formatted)", "exclamationmark.triangle.fill", .red)
+      state("\(L("watch_off_route")) · \(distance.formatted)", "exclamationmark.triangle.fill", palette.danger)
     } else if let details, let distance = details.distanceToTurn {
       HStack(spacing: 10) {
         Image(systemName: details.turn.systemImage)
           .font(.system(size: 40, weight: .semibold))
-          .foregroundStyle(Color.navigationPanel)
+          .foregroundStyle(palette.turnSurface)
           .overlay(alignment: .bottomTrailing) {
             if let exit = details.roundaboutExit {
               Text("\(exit)")
@@ -106,7 +107,7 @@ struct AlwaysOnScreen: View {
         HStack(spacing: 6) {
           if details.toStart == true {
             Text(L("watch_to_start"))
-              .foregroundStyle(.green)
+              .foregroundStyle(palette.good)
           } else {
             Image(systemName: "flag.checkered")
           }
@@ -121,7 +122,7 @@ struct AlwaysOnScreen: View {
       } else if let start = navigator.startTime {
         HStack(spacing: 8) {
           Text(Duration.seconds(max(now.timeIntervalSince(start), 0)).formattedForRoute)
-            .foregroundStyle(.yellow)
+            .foregroundStyle(palette.pause)
           Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
             .foregroundStyle(.secondary)
         }

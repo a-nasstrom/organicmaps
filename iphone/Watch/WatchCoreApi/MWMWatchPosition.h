@@ -95,6 +95,56 @@ NS_SWIFT_NAME(WatchLists)
 
 @end
 
+/// How the app looks (wearable::View): the map, the route, the position and the interface.
+typedef NS_ENUM(NSInteger, MWMWatchView) {
+  MWMWatchViewLight,
+  MWMWatchViewDark,
+  MWMWatchViewNeonBlue,
+  MWMWatchViewRoadster,
+} NS_SWIFT_NAME(WatchView);
+
+/// The colors of a view by what they tell, not by the widget they are in, as 0xAARRGGBB (wearable/look.hpp tells more
+/// of each).
+NS_SWIFT_NAME(WatchLook)
+@interface MWMWatchLook : NSObject
+
+- (instancetype)initWithView:(MWMWatchView)view NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(_:));
+- (instancetype)init NS_UNAVAILABLE;
+
+@property(nonatomic, readonly) uint32_t panel;
+@property(nonatomic, readonly) uint32_t panelEdge;
+@property(nonatomic, readonly) uint32_t cardSurface;
+@property(nonatomic, readonly) uint32_t primaryText;
+@property(nonatomic, readonly) uint32_t secondaryText;
+@property(nonatomic, readonly) uint32_t accent;
+@property(nonatomic, readonly) uint32_t action;
+@property(nonatomic, readonly) uint32_t good;
+@property(nonatomic, readonly) uint32_t danger;
+@property(nonatomic, readonly) uint32_t pause;
+@property(nonatomic, readonly) uint32_t heart;
+@property(nonatomic, readonly) uint32_t fillText;
+@property(nonatomic, readonly) uint32_t turnArrow;
+@property(nonatomic, readonly) uint32_t turnSurface;
+@property(nonatomic, readonly) uint32_t noticeText;
+@property(nonatomic, readonly) uint32_t noticeSurface;
+@property(nonatomic, readonly) uint32_t goodSurface;
+@property(nonatomic, readonly) uint32_t warningSurface;
+@property(nonatomic, readonly) uint32_t dangerSurface;
+@property(nonatomic, readonly) uint32_t capsule;
+@property(nonatomic, readonly) uint32_t capsuleText;
+@property(nonatomic, readonly) uint32_t badge;
+@property(nonatomic, readonly) uint32_t badgeSymbol;
+@property(nonatomic, readonly) uint32_t route;
+@property(nonatomic, readonly) uint32_t routeOutline;
+@property(nonatomic, readonly) uint32_t approach;
+@property(nonatomic, readonly) uint32_t chevron;
+@property(nonatomic, readonly) uint32_t position;
+@property(nonatomic, readonly) uint32_t positionRim;
+@property(nonatomic, readonly) uint32_t progressDone;
+@property(nonatomic, readonly) uint32_t progressLeft;
+
+@end
+
 /// The user's position on the watch map, as in libs/wearable/position_mark.hpp: off navigation the dot and the small
 /// triangle at its rim where the watch looks, navigating while moving the arrow where the user goes in place of the
 /// dot, the mark dimmed when the position is lost. Moving and lost by the same stop and lost GPS as a workout's
