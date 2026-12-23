@@ -73,24 +73,6 @@ class TrailTest {
     }
 
     @Test
-    fun loopSettingsStayWithinBounds() {
-        val foot = LoopSettings(length = 60)
-        assertEquals(60, foot.longer(1).length)
-        assertEquals(59, foot.longer(-1).length)
-        assertEquals(1, LoopSettings(length = 1).longer(-1).length)
-        val bicycle = foot.copy(length = 2).by(RouteType.BICYCLE)
-        assertEquals(5, bicycle.length)
-        assertEquals(10, bicycle.longer(1).length)
-        assertEquals(60, bicycle.copy(length = 200).by(RouteType.PEDESTRIAN).length)
-        assertEquals(0, LoopSettings(grade = 0).harder(-1).grade)
-        assertEquals(5, LoopSettings(grade = 5).harder(1).grade)
-        // Any, north … northwest, any again.
-        assertEquals(0, LoopSettings(direction = -1).turned(1).direction)
-        assertEquals(7, LoopSettings(direction = -1).turned(-1).direction)
-        assertEquals(-1, LoopSettings(direction = 7).turned(1).direction)
-    }
-
-    @Test
     fun theWayBackStartsAtTheNearestOfTheLastPositions() {
         val lats = listOf(0.0, 1.0, 2.0, 3.0, 4.0)
         val lons = listOf(10.0, 11.0, 12.0, 13.0, 14.0)

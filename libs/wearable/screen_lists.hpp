@@ -157,6 +157,14 @@ std::vector<std::string> GetSearchCategories(std::vector<std::string> const & ph
 // none has a name.
 std::string GetLoopPlace(std::vector<std::string> const & stopNames);
 
+// The numbers of the wheels, each in its order.
+// A round trip's length, kilometers or miles by the settings' units.
+std::vector<int> GetLoopLengths(bool isBicycle);
+// The offered length nearest this one, as the way of travel changes.
+int GetLoopLength(bool isBicycle, int length);
+// The heart's beats a minute the zones count from; 0, for the one by the age, comes first.
+std::vector<int> GetMaxHeartRates();
+
 std::string DebugPrint(MenuEntry entry);
 std::string DebugPrint(SettingsRow row);
 std::string DebugPrint(Control control);

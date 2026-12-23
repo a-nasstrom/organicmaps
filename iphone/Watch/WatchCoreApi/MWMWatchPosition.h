@@ -119,6 +119,13 @@ NS_SWIFT_NAME(WatchLists)
     NS_SWIFT_NAME(pages(hasAhead:hasMoreFields:hasElevation:hasHeartRate:hasControls:));
 /// What tells a round trip apart in its list: the name of its stop nearest the middle of its way; empty for none.
 + (NSString *)loopPlace:(NSArray<NSString *> *)stopNames NS_SWIFT_NAME(loopPlace(_:));
+/// The lengths of a round trip to choose from, kilometers or miles.
++ (NSArray<NSNumber *> *)loopLengthsByBicycle:(BOOL)isBicycle NS_SWIFT_NAME(loopLengths(isBicycle:));
+/// The one of them nearest this length.
++ (NSInteger)loopLengthByBicycle:(BOOL)isBicycle
+                         nearest:(NSInteger)length NS_SWIFT_NAME(loopLength(isBicycle:nearest:));
+/// The maximum heart rates to choose from, 0 first for the one by the age.
++ (NSArray<NSNumber *> *)maxHeartRates;
 
 @end
 

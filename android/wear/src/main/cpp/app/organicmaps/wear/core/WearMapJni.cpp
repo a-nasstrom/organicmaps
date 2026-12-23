@@ -617,6 +617,24 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLoo
   return env->NewStringUTF(wearable::screen::GetLoopPlace(names).c_str());
 }
 
+// The numbers of the wheels (wearable::screen::GetLoopLengths and the others).
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLoopLengths(JNIEnv * env, jclass,
+                                                                                           jboolean isBicycle)
+{
+  return ToIntArray(env, wearable::screen::GetLoopLengths(isBicycle));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLoopLength(JNIEnv *, jclass,
+                                                                                     jboolean isBicycle, jint length)
+{
+  return wearable::screen::GetLoopLength(isBicycle, length);
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMaxHeartRates(JNIEnv * env, jclass)
+{
+  return ToIntArray(env, wearable::screen::GetMaxHeartRates());
+}
+
 // The watch's look and the user's way, smoothed as on watchOS (wearable::PositionHeading); never freed.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCreate(JNIEnv *, jclass)
 {

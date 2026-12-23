@@ -3,9 +3,21 @@
 #include "base/assert.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace wearable::screen
 {
+namespace
+{
+std::vector<int> GetNumbers(int first, int last, int step)
+{
+  std::vector<int> numbers;
+  for (int number = first; number <= last; number += step)
+    numbers.push_back(number);
+  return numbers;
+}
+}  // namespace
+
 std::vector<MenuEntry> GetMenu(MenuState const & state)
 {
   std::vector<MenuEntry> entries;
@@ -102,6 +114,26 @@ std::string GetLoopPlace(std::vector<std::string> const & stopNames)
         return stopNames[i];
   }
   return {};
+}
+
+std::vector<int> GetLoopLengths(bool isBicycle)
+{
+  return isBicycle ? GetNumbers(5, 200, 5) : GetNumbers(1, 60, 1);
+}
+
+int GetLoopLength(bool isBicycle, int length)
+{
+  auto const lengths = GetLoopLengths(isBicycle);
+  return *std::min_element(lengths.begin(), lengths.end(),
+                           [length](int l, int r) { return std::abs(l - length) < std::abs(r - length); });
+}
+
+std::vector<int> GetMaxHeartRates()
+{
+  // Of anyone from a long retired to a child.
+  auto rates = GetNumbers(120, 220, 5);
+  rates.insert(rates.begin(), 0);
+  return rates;
 }
 
 std::string DebugPrint(MenuEntry entry)

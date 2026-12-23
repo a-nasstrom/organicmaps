@@ -350,6 +350,18 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeLoopPlace(stopNames: Array<String>): String
 
+    /** The lengths of a round trip to choose from, kilometers or miles (wearable::screen::GetLoopLengths). */
+    @JvmStatic
+    external fun nativeLoopLengths(isBicycle: Boolean): IntArray
+
+    /** The one of them nearest this length (wearable::screen::GetLoopLength). */
+    @JvmStatic
+    external fun nativeLoopLength(isBicycle: Boolean, length: Int): Int
+
+    /** The maximum heart rates to choose from, 0 first for none (wearable::screen::GetMaxHeartRates). */
+    @JvmStatic
+    external fun nativeMaxHeartRates(): IntArray
+
     /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
     external fun nativeMenu(

@@ -1201,7 +1201,8 @@ recoveries in `guidance_simulation_tests.cpp`.
 ## Round trip variants
 
 What the user sees: Menu → Routes → Round trip: the way of travel, the length, the difficulty and the direction
-("Any", or one of eight: North … Northwest, each with its arrow). The difficulty is a stepper as the length:
+("Any", or one of eight: North … Northwest, each with its arrow). The length and the difficulty are wheels, turned by
+a swipe or the crown; on Wear OS the direction too. The difficulty:
 0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
 rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find routes" gives up to 3 loops from the
 user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
@@ -1218,18 +1219,23 @@ Rules:
   exact shared segments missed). So fewer than 3 may be offered. Two loops of the same length and climbing
   may still be offered on flat ground: their radius is fitted to the length; their ways differ.
 - The shape: 40 points evenly along the way.
+- The lengths offered: 1–60 by 1 on foot, 5–200 by 5 by bicycle, in kilometers or miles; a kept one is brought to the
+  nearest offered. The maximum heart rate of the settings, a wheel too on Wear OS: by the age, then 120–220 by 5.
+- A wheel among the rows of a list turns after a tap, framed; on Wear OS scrolling the list lets it go. There a value
+  is kept as the wheel turns and shown at its rest: a list composed anew takes the swipe over from the wheel.
 
-Core: `route_generator.*`: `LoopRequest::m_bearing`, `LoopRoute::m_bearing`, `m_outline`;
+Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`;
+`route_generator.*`: `LoopRequest::m_bearing`, `LoopRoute::m_bearing`, `m_outline`;
 `LoopGenerator::GetBearings`, `GetBearing`, `GetNearShare`, `GetOutline`.
 
 watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
 `LoopScreen` (the direction picker, `LoopOutline`, `GradeScale`; the length on one line, as "10 km" broke into
-letters on 40 mm; the grade's name in the header, as the stepper's middle is too narrow on 40 mm; both
-steppers kept within their bounds, as the watch's stepper on a stored value let the grade reach 6); strings
+letters on 40 mm; the grade's name in the header; both wheels on an offered value, whatever was stored); strings
 `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
 `watch_loop_grade_auto`.
 
-Wear OS: `LoopScreen.kt`, `LoopSettings.kt`, `WearRouter::FindLoops`; the shape is `Outline` of `TrailScreens.kt`.
+Wear OS: `LoopScreen.kt`, `WheelChoice.kt` (the wheel), `LoopSettings.kt`, `WearRouter::FindLoops`; the shape is
+`Outline` of `TrailScreens.kt`.
 
 Tests: `route_generator_tests.cpp`: `LoopGenerator_NearShare` (a street alongside is the same way, 200 m off
 another), `LoopGenerator_Bearing` (a square's direction,
@@ -1239,8 +1245,9 @@ of the shape within 100 m of each other (found at most 20%), south and east kept
 walking east in Klagenfurt, the variants once taken for one way are another way (at most 22.5% near).
 
 Regression checks, on 40, 46 and 49 mm: at 46.6257,14.2900, 10 km walking to the South: 3 loops, each shape
-below its white start dot, of other shapes; East: to the right of the dot; the length "− 10 km +" and the
-header "Difficulty … Very hard" on one line; "−" down to "Auto" with grey bars, "+" up to 5 and no further;
+below its white start dot, of other shapes; East: to the right of the dot; the length and the header
+"Difficulty … Very hard" on one line; each wheel by the crown, a slow swipe and a fling, the list still meanwhile;
+the difficulty from "Auto" with grey bars up to 5 and no further;
 "Auto" finds loops; a row opens the route.
 
 History: step 12 of the plan.

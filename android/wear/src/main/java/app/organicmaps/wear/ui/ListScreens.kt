@@ -2,12 +2,19 @@ package app.organicmaps.wear.ui
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -19,8 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
@@ -35,18 +45,27 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.GpsMode
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
+import kotlinx.coroutines.flow.filter
 
 /**
  * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. When
- * [scrollKey] changes to a value, the list scrolls to the row marked by ListRows.scrollTarget.
+ * [scrollKey] changes to a value, the list scrolls to the row marked by ListRows.scrollTarget. [onScroll] is called as
+ * a scroll of it begins; the crown does not scroll it while it is taken by a wheel in it.
  */
 @Composable
-internal fun ListScreen(title: String, scrollKey: Any? = null, content: ListRows.() -> Unit) {
+internal fun ListScreen(
+    title: String,
+    scrollKey: Any? = null,
+    onScroll: () -> Unit = {},
+    isCrownTaken: Boolean = false,
+    content: ListRows.() -> Unit,
+) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     val target = remember { ScrollTarget() }
@@ -56,11 +75,16 @@ internal fun ListScreen(title: String, scrollKey: Any? = null, content: ListRows
         withFrameNanos {}
         target.index?.let { listState.animateScrollToItem(it) }
     }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { onScroll() }
+    }
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
             contentPadding = contentPadding,
             modifier = Modifier.scrolledByGesture(listState),
+            // A list takes the crown before what is in it.
+            rotaryScrollableBehavior = if (isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
         ) {
             val rows = ListRows(this, spec, target)
             rows.row { modifier, transformation ->
@@ -352,15 +376,31 @@ internal fun GpsModeScreen(state: AppState, onDone: () -> Unit) {
 /** What the heart rate's zones count from: the watch does not tell the user's age. */
 @Composable
 internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
-    ChoiceScreen(
-        title = stringResource(R.string.watch_max_heart_rate),
-        options =
-            listOf(stringResource(R.string.auto) to 0) +
-                (MIN_HEART_RATE..MAX_HEART_RATE step HEART_RATE_STEP).map { it.toString() to it },
-        selected = state.settings.maxHeartRate,
-    ) { rate ->
-        state.change(state.settings.copy(maxHeartRate = rate))
-        onDone()
+    val selected = state.settings.maxHeartRate
+    val chosen = remember { mutableIntStateOf(selected) }
+    val rates = remember { WearMapNative.nativeMaxHeartRates().toList() }
+    val auto = stringResource(R.string.auto)
+    ScreenScaffold {
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Marquee(
+                stringResource(R.string.watch_max_heart_rate),
+                modifier = Modifier.padding(top = WHEEL_TITLE_TOP).widthIn(max = WHEEL_TITLE_WIDTH),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Wheel(
+                WheelChoice(rates, selected, { heartRateText(it) ?: auto }, onTurn = { chosen.intValue = it }),
+                isActive = true,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { WheelNumber(heartRateText(it) ?: auto, isLarge = true) }
+            EdgeButton(
+                onClick = {
+                    state.change(state.settings.copy(maxHeartRate = chosen.intValue))
+                    onDone()
+                },
+                buttonSize = EdgeButtonSize.ExtraSmall,
+            ) { Text(stringResource(R.string.ok)) }
+        }
     }
 }
 
@@ -518,14 +558,12 @@ private fun LocationIcon() {
 
 private const val HEALTH_CONNECT = "Health Connect"
 private val ICON = 22.dp
-
-// Of anyone from a long retired to a child.
-private const val MIN_HEART_RATE = 120
-private const val MAX_HEART_RATE = 220
-private const val HEART_RATE_STEP = 5
-
 private val CONTINUE = Color(0xFF2E7D32)
 private const val ARROW_BACK_Y = 0.9f
 private const val ARROW_NOTCH_X = 0.95f
 private const val ARROW_NOTCH_Y = 1.05f
 private const val ARROW_TIP_X = 1.1f
+
+// The title clear of the clock, within the circle there.
+private val WHEEL_TITLE_TOP = 26.dp
+private val WHEEL_TITLE_WIDTH = 120.dp

@@ -115,6 +115,21 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   return @(wearable::screen::GetLoopPlace(names).c_str());
 }
 
++ (NSArray<NSNumber *> *)loopLengthsByBicycle:(BOOL)isBicycle
+{
+  return Numbers(wearable::screen::GetLoopLengths(isBicycle));
+}
+
++ (NSInteger)loopLengthByBicycle:(BOOL)isBicycle nearest:(NSInteger)length
+{
+  return wearable::screen::GetLoopLength(isBicycle, static_cast<int>(length));
+}
+
++ (NSArray<NSNumber *> *)maxHeartRates
+{
+  return Numbers(wearable::screen::GetMaxHeartRates());
+}
+
 @end
 
 static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View::Count));
