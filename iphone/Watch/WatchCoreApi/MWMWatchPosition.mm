@@ -229,13 +229,16 @@ static_assert(wearable::kLookColorsCount == 31);
   return next ? [NSDate dateWithTimeIntervalSinceNow:*next - now] : nil;
 }
 
-+ (MWMWatchPositionMark)markWhenMoving:(BOOL)isMoving
-                            navigating:(BOOL)isNavigating
-                             wayCourse:(double)wayCourse
-                               heading:(double)heading
++ (MWMWatchPositionMark)markInView:(MWMWatchView)view
+                            moving:(BOOL)isMoving
+                        navigating:(BOOL)isNavigating
+                         wayCourse:(double)wayCourse
+                           heading:(double)heading
 {
-  auto const mark = wearable::GetPositionMark(isMoving, isNavigating, wayCourse, heading);
-  return {mark.m_kind == wearable::PositionMark::Kind::WayArrow, mark.m_angle};
+  using Kind = wearable::PositionMark::Kind;
+  auto const mark =
+      wearable::GetPositionMark(static_cast<wearable::View>(view), isMoving, isNavigating, wayCourse, heading);
+  return {mark.m_kind != Kind::Dot, mark.m_kind == Kind::PlainArrow, mark.m_angle};
 }
 
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse

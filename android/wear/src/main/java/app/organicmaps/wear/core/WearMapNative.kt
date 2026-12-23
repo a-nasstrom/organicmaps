@@ -58,7 +58,8 @@ internal object WearMapNative {
 
     /**
      * What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position if known
-     * and the screen's width beside the panel. True when the labels must be placed again; the tiles stay.
+     * and the screen: its width beside the panel, whether it is round. True when the labels must be placed again; the
+     * tiles stay.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -69,6 +70,7 @@ internal object WearMapNative {
         lat: Double,
         lon: Double,
         freeWidthPx: Float,
+        isRoundScreen: Boolean,
     ): Boolean
 
     @JvmStatic
@@ -305,11 +307,12 @@ internal object WearMapNative {
     external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
 
     /**
-     * The mark at the position (wearable::GetPositionMark): 1 for the arrow of the way, 0 for the dot; its angle from
-     * the north, negative for the dot alone. The course and the compass's heading negative when not known.
+     * The mark at the position (wearable::GetPositionMark): its kind's number and its angle from the north, negative
+     * for the dot alone. The course and the compass's heading negative when not known.
      */
     @JvmStatic
     external fun nativePositionMark(
+        view: Int,
         isMoving: Boolean,
         isNavigating: Boolean,
         wayCourse: Double,

@@ -176,6 +176,7 @@ private:
   UserLayer m_userLayer;
   Outing m_outing;
   FollowedWay m_followedWay;
+  PlacesAhead m_placesAhead;
   double m_fontScale = 1;
   cpu_render::SymbolAtlas m_symbols;
   std::unique_ptr<terrain::TerrainProvider> m_terrain;

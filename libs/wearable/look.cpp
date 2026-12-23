@@ -67,13 +67,13 @@ Look constexpr kNeonBlue = {
     .m_dangerSurface = 0xFFB3261E,
     .m_capsule = 0xFF62C2FF,
     .m_capsuleText = 0xFF01040C,
-    .m_badge = 0xFFFFB020,
+    .m_badge = 0xFF62C2FF,
     .m_badgeSymbol = 0xFF01040C,
     .m_route = 0xFFA6FF3D,
     .m_routeOutline = 0x6696FF3C,
     .m_approach = 0xFFFFB020,
     .m_chevron = 0xE6010611,
-    .m_position = 0xFFEAF6FF,
+    .m_position = 0xFFFFFFFF,
     .m_positionRim = 0xFF010611,
     .m_progressDone = 0xFFA6FF3D,
     .m_progressLeft = 0x4062C2FF,
@@ -104,7 +104,7 @@ Look constexpr kRoadster = {
     .m_capsule = 0xFFFFE2DA,
     .m_capsuleText = 0xFF160303,
     .m_badge = 0xFFFF3A28,
-    .m_badgeSymbol = 0xFF160303,
+    .m_badgeSymbol = 0xFFFFE2DA,
     .m_route = 0xFFFFE2DA,
     .m_routeOutline = 0xFFFF3A28,
     .m_approach = 0xFFFFB020,
@@ -140,6 +140,16 @@ MapStyle GetMapStyle(View view, bool outdoors)
   case View::Count: break;
   }
   UNREACHABLE();
+}
+
+bool HasPlainMarks(View view)
+{
+  return view == View::NeonBlue || view == View::Roadster;
+}
+
+bool HasDotBadges(View view)
+{
+  return view == View::Roadster;
 }
 
 View GetView(MapStyle style)

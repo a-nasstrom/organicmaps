@@ -17,6 +17,8 @@ float constexpr kPaddingPx = 2;
 float constexpr kCapsulePaddingX = 0.55f;
 float constexpr kCapsulePaddingY = 0.12f;
 float constexpr kBadgeRadius = 0.8f;
+// Of the texts' size: a badge is seen beside the route, not read as a name.
+float constexpr kBadgeSymbolSize = 0.6f;
 
 std::string_view GetAttribute(std::string_view tag, std::string_view name)
 {
@@ -235,15 +237,18 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
 
     if (overlay->m_form == OverlayForm::Badge)
     {
-      float const size = overlay->m_textStyle.m_fontSize;
+      float const size = overlay->m_textStyle.m_fontSize * kBadgeSymbolSize;
       float const radius = size * kBadgeRadius;
       m2::RectF const rect = MakeRect(position, {2 * radius, 2 * radius});
-      if (collisions.Intersects(rect))
+      // From center to center, with a badge's width between them.
+      auto const isNear = [&](PlacedBadge const & badge)
+      { return badge.m_center.Length(position) < badge.m_radius + 3 * radius; };
+      if (collisions.Intersects(rect) || std::any_of(result.m_badges.begin(), result.m_badges.end(), isNear))
         continue;
       collisions.Add(rect);
       addTarget(*overlay, rect, position);
-      result.m_badges.push_back(
-          {overlay->m_kind, position, radius, size, overlay->m_fillColor, overlay->m_textStyle.m_color});
+      result.m_badges.push_back({overlay->m_kind, position, radius, size, overlay->m_fillColor,
+                                 overlay->m_textStyle.m_color, overlay->m_isDot});
       continue;
     }
 

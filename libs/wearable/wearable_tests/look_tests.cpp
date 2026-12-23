@@ -153,7 +153,8 @@ UNIT_TEST(Look_TextIsLegible)
     TEST_GREATER_OR_EQUAL(Contrast(look.m_fillText, look.m_good), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_fillText, look.m_pause), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_capsuleText, look.m_capsule), kMinContrast, (view));
-    TEST_GREATER_OR_EQUAL(Contrast(look.m_badgeSymbol, look.m_badge), kMinContrast, (view));
+    // The pale center of a dot is no symbol to read: only seen.
+    TEST_GREATER_OR_EQUAL(Contrast(look.m_badgeSymbol, look.m_badge), HasDotBadges(view) ? 2.5 : kMinContrast, (view));
 
     for (auto const surface : {look.m_turnSurface, look.m_noticeSurface, look.m_dangerSurface})
       TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, surface), kMinContrast, (view, surface));

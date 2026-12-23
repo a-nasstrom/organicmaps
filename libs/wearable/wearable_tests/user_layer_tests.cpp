@@ -58,7 +58,7 @@ UNIT_TEST(UserLayer_Look)
   for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
   {
     auto const & look = GetLook(view);
-    layer.SetLook(look);
+    layer.SetView(view);
     auto const frame = layer.Project(kScreen, ToScreen, 16);
     TEST_GREATER(frame.m_lines.size(), 4, (view));
     TEST_EQUAL(frame.m_lines[0].m_style.m_color, look.m_routeOutline, (view));
@@ -67,6 +67,21 @@ UNIT_TEST(UserLayer_Look)
     TEST_EQUAL(frame.m_lines[3].m_style.m_color, look.m_route, (view));
     TEST_EQUAL(frame.m_lines[4].m_style.m_color, look.m_chevron, (view));
     TEST_EQUAL(frame.m_marks[0].m_outlineColor, look.m_route, (view));
+    // The finish as a picture, in the neon views a small dot in the route's colors.
+    auto const & finish = frame.m_labels.back();
+    TEST_EQUAL(finish.m_kind, cpu_render::OverlayKind::RoutePoint, (view));
+    if (HasPlainMarks(view))
+    {
+      TEST(finish.m_symbol.empty() && finish.m_isDot, (view));
+      TEST_EQUAL(finish.m_form, cpu_render::OverlayForm::Badge, (view));
+      TEST_EQUAL(finish.m_fillColor, look.m_route, (view));
+      TEST_EQUAL(frame.m_marks[0].m_color, look.m_chevron, (view));
+    }
+    else
+    {
+      TEST_EQUAL(finish.m_symbol, "route-point-finish", (view));
+      TEST_EQUAL(finish.m_form, cpu_render::OverlayForm::Plain, (view));
+    }
   }
 }
 
@@ -214,6 +229,14 @@ UNIT_TEST(UserLayer_RoutePoints)
   // Not a place of the map under a tap.
   TEST(!frame.m_labels[0].m_isTarget, ());
   TEST_EQUAL(frame.m_labels[1].m_symbol, "route-point-finish", ());
+
+  // In the neon views the stops are of the route's colors too.
+  auto const & look = GetLook(View::Roadster);
+  layer.SetView(View::Roadster);
+  auto const plain = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(plain.m_marks[2].m_color, look.m_route, ());
+  TEST_EQUAL(plain.m_labels[0].m_text, "1", ());
+  TEST_EQUAL(plain.m_labels[0].m_textStyle.m_color, look.m_chevron, ());
 }
 
 UNIT_TEST(UserLayer_Regions)

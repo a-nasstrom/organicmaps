@@ -68,11 +68,11 @@ void PositionTracker::Tick(double seconds)
   m_quality->Tick(seconds);
 }
 
-PositionMark GetPositionMark(bool isMoving, bool isNavigating, double wayCourse, double heading)
+PositionMark GetPositionMark(View view, bool isMoving, bool isNavigating, double wayCourse, double heading)
 {
   auto const normalized = [](double angle) { return angle < 0 ? -1.0 : std::fmod(angle, 360.0); };
   if (isMoving && isNavigating && wayCourse >= 0)
-    return {PositionMark::Kind::WayArrow, normalized(wayCourse)};
+    return {HasPlainMarks(view) ? PositionMark::Kind::PlainArrow : PositionMark::Kind::WayArrow, normalized(wayCourse)};
   return {PositionMark::Kind::Dot, normalized(heading)};
 }
 
@@ -82,6 +82,7 @@ std::string DebugPrint(PositionMark::Kind kind)
   {
   case PositionMark::Kind::Dot: return "Dot";
   case PositionMark::Kind::WayArrow: return "WayArrow";
+  case PositionMark::Kind::PlainArrow: return "PlainArrow";
   }
   UNREACHABLE();
 }

@@ -8,19 +8,22 @@ import androidx.compose.ui.graphics.toArgb
 /**
  * The user's position as on the watchOS app (MapScreen.swift, MyPositionMark), over the circle of the accuracy: off
  * navigation the dot in its white rim and the small triangle just off the rim where the watch looks by the compass;
- * navigating while moving the phone's arrow where the user goes, in place of the dot (plan step 19).
+ * navigating while moving the phone's arrow where the user goes, in place of the dot (plan step 19); in the neon views
+ * that arrow alone, without the accuracy.
  */
 internal data class PositionMark(
     val lat: Double,
     val lon: Double,
     val accuracyMeters: Double,
-    /** Navigating while moving: the arrow in place of the dot. */
-    val isWayArrow: Boolean,
+    val kind: Kind = Kind.DOT,
     /** The arrow's way or the triangle's, degrees clockwise on the screen; null for the dot alone. */
-    val angle: Float?,
+    val angle: Float? = null,
     /** The position lost: dimmed, as the last one known. */
     val isDimmed: Boolean = false,
-)
+) {
+    /** In the order of the core's (wearable::PositionMark::Kind). */
+    enum class Kind { DOT, WAY_ARROW, PLAIN_ARROW }
+}
 
 /** Draws a [PositionMark] at screen pixels. Render thread only: paints and paths are reused. */
 internal class PositionPainter(private val density: Float) {
@@ -32,6 +35,13 @@ internal class PositionPainter(private val density: Float) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = ARROW_OUTLINE_DP * density
+            strokeJoin = Paint.Join.ROUND
+        }
+    private val plainEdge =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            // Under the fill, as the triangle's edge.
+            strokeWidth = 2 * LOOK_EDGE_DP * density
             strokeJoin = Paint.Join.ROUND
         }
     private val lookEdge =
@@ -72,6 +82,7 @@ internal class PositionPainter(private val density: Float) {
         lookEdge.color = color
         rim.color = palette.positionRim.toArgb()
         outline.color = palette.positionRim.toArgb()
+        plainEdge.color = palette.positionRim.toArgb()
     }
 
     fun draw(canvas: Canvas, mark: PositionMark, x: Float, y: Float, accuracyRadiusPx: Float) {
@@ -81,9 +92,14 @@ internal class PositionPainter(private val density: Float) {
             canvas.save()
         }
         canvas.translate(x, y)
-        if (accuracyRadiusPx > radius) canvas.drawCircle(0f, 0f, accuracyRadiusPx, accuracy)
+        val isPlain = mark.kind == PositionMark.Kind.PLAIN_ARROW
+        if (accuracyRadiusPx > radius && !isPlain) canvas.drawCircle(0f, 0f, accuracyRadiusPx, accuracy)
         val angle = mark.angle
-        if (mark.isWayArrow && angle != null) {
+        if (isPlain && angle != null) {
+            canvas.rotate(angle)
+            canvas.drawPath(arrow, plainEdge)
+            canvas.drawPath(arrow, fill)
+        } else if (mark.kind == PositionMark.Kind.WAY_ARROW && angle != null) {
             canvas.rotate(angle)
             // The white outline over the fill, as PositionArrow's stroke over its background.
             canvas.drawPath(arrow, fill)

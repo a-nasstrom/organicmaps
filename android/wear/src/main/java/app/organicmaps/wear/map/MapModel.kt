@@ -823,7 +823,8 @@ internal class MapModel(
         }
         val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
-        renderer.setScene(scene.copy(isOuting = isOuting, freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()))
+        val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
+        renderer.setScene(scene.copy(isOuting = isOuting, freeWidthPx = freeWidthPx, isRoundScreen = isRoundScreen))
         onCameraMoved?.invoke()
     }
 
@@ -834,24 +835,23 @@ internal class MapModel(
         // Before the first fix of a recovered workout, its last journaled position, dimmed, as on watchOS (S11).
         val location =
             myLocation ?: return resumedAt?.let { (lat, lon) ->
-                PositionMark(lat, lon, accuracyMeters = 0.0, isWayArrow = false, angle = null, isDimmed = true)
+                PositionMark(lat, lon, accuracyMeters = 0.0, isDimmed = true)
             }
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
-        val look = shownLook.takeIf { compass.isRunning } ?: -1.0
         val mark =
             WearMapNative.nativePositionMark(
+                view.ordinal,
                 markTracker.isMoving && positionHeading.course != null,
                 isNavigating,
                 shownBearing,
-                look,
+                shownLook.takeIf { compass.isRunning } ?: -1.0,
             )
-        val angle = mark[1]
         return PositionMark(
             lat = shown.first,
             lon = shown.second,
             accuracyMeters = location.accuracy.toDouble(),
-            isWayArrow = mark[0] != 0.0,
-            angle = if (angle >= 0) (angle - camera.heading).toFloat() else null,
+            kind = PositionMark.Kind.entries[mark[0].toInt()],
+            angle = mark[1].takeIf { it >= 0 }?.let { (it - camera.heading).toFloat() },
             isDimmed = markTracker.isPositionLost,
         )
     }

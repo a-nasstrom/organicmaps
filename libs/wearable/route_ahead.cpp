@@ -1,5 +1,6 @@
 #include "wearable/route_ahead.hpp"
 
+#include "routing/base/followed_polyline.hpp"
 #include "routing/route.hpp"
 
 #include "cpu_render/outdoor_places.hpp"
@@ -155,6 +156,95 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
       result.push_back(std::move(point));
   }
   return result;
+}
+
+std::vector<bool> PickNext(routing::FollowedPolyline const & route, std::vector<Place> const & places, size_t count)
+{
+  std::vector<bool> picked(places.size(), false);
+  if (places.empty())
+    return picked;
+
+  struct Passing
+  {
+    size_t m_place;
+    m2::RectD m_corridor;
+    Projection m_nearest;
+    bool m_isFound = false;
+  };
+  std::vector<Passing> passings;
+  passings.reserve(places.size());
+  m2::RectD all;
+  for (size_t i = 0; i < places.size(); ++i)
+  {
+    passings.push_back({i, mercator::RectByCenterXYAndSizeInMeters(places[i].m_point, kCorridorMeters)});
+    all.Add(passings.back().m_corridor);
+  }
+
+  auto const & line = route.GetPolyline();
+  auto const & ends = route.GetSegDistanceMeters();
+  double const from = route.GetDistanceFromStartMeters() - kPassedMeters;
+  // From before the point done, for the places just passed to be known as such.
+  size_t const first = std::lower_bound(ends.begin(), ends.end(), from - kCorridorMeters) - ends.begin();
+  // A passing ends as the route leaves the corridor.
+  auto const finish = [from](Passing & passing)
+  {
+    if (passing.m_nearest.m_offsetMeters > kCorridorMeters)
+      return;
+    if (passing.m_nearest.m_routeMeters >= from)
+      passing.m_isFound = true;
+    else
+      passing.m_nearest = {};
+  };
+  bool wasNearAny = false;
+  for (size_t i = first; i < ends.size(); ++i)
+  {
+    m2::PointD const & a = line.GetPoint(i);
+    m2::PointD const & b = line.GetPoint(i + 1);
+    m2::RectD const segment(a, b);
+    bool const isNearAny = all.IsIntersect(segment);
+    if (!isNearAny && !wasNearAny)
+      continue;
+    wasNearAny = isNearAny;
+    for (auto & passing : passings)
+    {
+      if (passing.m_isFound)
+        continue;
+      double offset = std::numeric_limits<double>::max();
+      m2::PointD closest;
+      if (isNearAny && passing.m_corridor.IsIntersect(segment))
+      {
+        closest = m2::ParametrizedSegment<m2::PointD>(a, b).ClosestPointTo(places[passing.m_place].m_point);
+        offset = mercator::DistanceOnEarth(closest, places[passing.m_place].m_point);
+      }
+      if (offset > kCorridorMeters)
+        finish(passing);
+      else if (offset < passing.m_nearest.m_offsetMeters)
+        passing.m_nearest = {(i > 0 ? ends[i - 1] : 0) + mercator::DistanceOnEarth(a, closest), offset};
+    }
+  }
+  for (auto & passing : passings)
+    if (!passing.m_isFound)
+      finish(passing);
+
+  std::erase_if(passings, [](Passing const & passing) { return !passing.m_isFound; });
+  std::stable_sort(passings.begin(), passings.end(), [](Passing const & l, Passing const & r)
+  { return l.m_nearest.m_routeMeters < r.m_nearest.m_routeMeters; });
+  std::vector<Passing const *> kept;
+  for (auto const & passing : passings)
+  {
+    if (kept.size() == count)
+      break;
+    bool const isSame = std::any_of(kept.begin(), kept.end(), [&](Passing const * other)
+    {
+      return places[other->m_place].m_kind == places[passing.m_place].m_kind &&
+             passing.m_nearest.m_routeMeters - other->m_nearest.m_routeMeters < kSamePlaceMeters;
+    });
+    if (isSame)
+      continue;
+    kept.push_back(&passing);
+    picked[passing.m_place] = true;
+  }
+  return picked;
 }
 
 double GetTimeAt(routing::Route const & route, double routeMeters)

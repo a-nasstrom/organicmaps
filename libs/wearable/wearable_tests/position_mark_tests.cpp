@@ -80,15 +80,29 @@ UNIT_TEST(PositionMark_WayArrowOnlyNavigatingAndMoving)
 {
   using Kind = PositionMark::Kind;
   // Off a route, standing or moving: the dot with its triangle where the watch looks, never the course.
-  TestMark(GetPositionMark(false, false, -1, 30), Kind::Dot, 30);
-  TestMark(GetPositionMark(true, false, 120, 30), Kind::Dot, 30);
+  TestMark(GetPositionMark(View::Light, false, false, -1, 30), Kind::Dot, 30);
+  TestMark(GetPositionMark(View::Light, true, false, 120, 30), Kind::Dot, 30);
   // Navigating and stopped (a route planned only is no navigation): the dot and the triangle again.
-  TestMark(GetPositionMark(false, true, 120, 30), Kind::Dot, 30);
+  TestMark(GetPositionMark(View::Light, false, true, 120, 30), Kind::Dot, 30);
   // Navigating and moving: the arrow along the way, the compass not shown.
-  TestMark(GetPositionMark(true, true, 120, 30), Kind::WayArrow, 120);
-  TestMark(GetPositionMark(true, true, 120, -1), Kind::WayArrow, 120);
+  TestMark(GetPositionMark(View::Light, true, true, 120, 30), Kind::WayArrow, 120);
+  TestMark(GetPositionMark(View::Light, true, true, 120, -1), Kind::WayArrow, 120);
   // Moving without a course yet: the dot.
-  TestMark(GetPositionMark(true, true, -1, 30), Kind::Dot, 30);
+  TestMark(GetPositionMark(View::Light, true, true, -1, 30), Kind::Dot, 30);
+}
+
+// The neon views: the arrow alone while guided and moving, the rest as in the other views.
+UNIT_TEST(PositionMark_PlainArrow)
+{
+  using Kind = PositionMark::Kind;
+  for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
+  {
+    bool const isNeon = view == View::NeonBlue || view == View::Roadster;
+    TestMark(GetPositionMark(view, true, true, 120, 30), isNeon ? Kind::PlainArrow : Kind::WayArrow, 120);
+    TestMark(GetPositionMark(view, false, true, 120, 30), Kind::Dot, 30);
+    TestMark(GetPositionMark(view, true, false, 120, 30), Kind::Dot, 30);
+    TestMark(GetPositionMark(view, true, true, -1, 30), Kind::Dot, 30);
+  }
 }
 
 UNIT_TEST(PositionMark_NoCompass)
@@ -96,19 +110,19 @@ UNIT_TEST(PositionMark_NoCompass)
   using Kind = PositionMark::Kind;
   // Without a compass heading (none on the watch, the setting off, the power saved): the dot alone, never the course
   // in its place.
-  TestMark(GetPositionMark(false, false, -1, -1), Kind::Dot, -1);
-  TestMark(GetPositionMark(true, false, 90, -1), Kind::Dot, -1);
-  TestMark(GetPositionMark(false, true, 90, -1), Kind::Dot, -1);
+  TestMark(GetPositionMark(View::Light, false, false, -1, -1), Kind::Dot, -1);
+  TestMark(GetPositionMark(View::Light, true, false, 90, -1), Kind::Dot, -1);
+  TestMark(GetPositionMark(View::Light, false, true, 90, -1), Kind::Dot, -1);
 }
 
 UNIT_TEST(PositionMark_Angles)
 {
   using Kind = PositionMark::Kind;
   // North is a heading; a full turn is north again.
-  TestMark(GetPositionMark(false, false, -1, 0), Kind::Dot, 0);
-  TestMark(GetPositionMark(false, false, -1, 360), Kind::Dot, 0);
-  TestMark(GetPositionMark(false, false, -1, 359.5), Kind::Dot, 359.5);
-  TestMark(GetPositionMark(true, true, 365, 10), Kind::WayArrow, 5);
+  TestMark(GetPositionMark(View::Light, false, false, -1, 0), Kind::Dot, 0);
+  TestMark(GetPositionMark(View::Light, false, false, -1, 360), Kind::Dot, 0);
+  TestMark(GetPositionMark(View::Light, false, false, -1, 359.5), Kind::Dot, 359.5);
+  TestMark(GetPositionMark(View::Light, true, true, 365, 10), Kind::WayArrow, 5);
 }
 
 UNIT_TEST(PositionMark_WayCourse)

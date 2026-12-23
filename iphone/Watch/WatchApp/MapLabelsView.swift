@@ -99,6 +99,11 @@ private struct MapLabelsCanvas: View, Equatable {
     let center = turn.place(badge.centerPx, sizePx: sizePx)
     let circle = CGRect(origin: center, size: .zero).insetBy(dx: -badge.radiusPx, dy: -badge.radiusPx)
     context.fill(Path(ellipseIn: circle), with: .color(Color(argb: badge.fillArgb)))
+    if badge.isDot {
+      let inner = CGRect(origin: center, size: .zero).insetBy(dx: -badge.symbolSizePx / 2, dy: -badge.symbolSizePx / 2)
+      context.fill(Path(ellipseIn: inner), with: .color(Color(argb: badge.symbolArgb)))
+      return
+    }
     var symbol = context.resolve(Image(systemName: badge.symbol.image))
     symbol.shading = .color(Color(argb: badge.symbolArgb))
     // Within its square, in its own proportions.

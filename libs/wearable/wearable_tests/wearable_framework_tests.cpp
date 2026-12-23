@@ -526,6 +526,9 @@ UNIT_TEST(WearableFramework_Outing)
       std::find_if(before.m_texts.begin(), before.m_texts.end(), [](auto const & text) { return text.m_angle != 0; });
   TEST(street != before.m_texts.end(), ());
   m2::PointD const position = framework.FromScreen(viewport, street->m_center);
+  // Followed, as in the app: at the edge of the screen the name has no room.
+  m2::PointD const middle = viewport.m_center;
+  viewport.m_center = position;
 
   for (double const heading : {0.0, 1.0})
   {
@@ -568,6 +571,7 @@ UNIT_TEST(WearableFramework_Outing)
   TEST(framework.SetOuting({}), ());
   TEST(!framework.SetOuting({}), ());
   viewport.m_heading = 0;
+  viewport.m_center = middle;
   for (auto const & tile : framework.GetVisibleTiles(viewport))
     framework.RenderTile(tile.m_key);
   auto const after = place();

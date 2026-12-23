@@ -77,6 +77,8 @@ cpu_render::ColorArgb constexpr kRoutePointTextColor = 0xFFFFFFFF;
 cpu_render::ColorArgb constexpr kRouteStartFillColor = 0xFFFFFFFF;
 
 std::string_view constexpr kRouteFinishSymbol = "route-point-finish";
+// The finish as a dot is of a badge's size: of its text (OverlayPlacer).
+float constexpr kRouteFinishDotSize = 12;
 
 // User labels are placed before any map label.
 int32_t constexpr kRouteFinishPriority = std::numeric_limits<int32_t>::max();
@@ -383,8 +385,8 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   {
     m2::PointF const start = toScreen(m_route.front());
     if (markRect.IsPointInside(m2::PointD(start)))
-      frame.m_marks.push_back(
-          {start, kRouteStartRadius * vs, kRouteStartRingWidth * vs, kRouteStartFillColor, m_look.m_route});
+      frame.m_marks.push_back({start, kRouteStartRadius * vs, kRouteStartRingWidth * vs,
+                               m_hasPlainMarks ? m_look.m_chevron : kRouteStartFillColor, m_look.m_route});
   }
 
   // Over the route and the other marks, their names inside whatever the names setting.
@@ -395,11 +397,13 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     m2::PointF const center = toScreen(mark.m_point);
     if (!markRect.IsPointInside(m2::PointD(center)))
       continue;
-    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, mark.m_color});
+    cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_route : mark.m_color;
+    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color,
+                             m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor});
     auto & label = frame.m_labels.emplace_back();
     label.m_position = center;
     label.m_text = mark.m_name;
-    label.m_textStyle = {kRoutePointFontSize * vs, kRoutePointTextColor, mark.m_color};
+    label.m_textStyle = {kRoutePointFontSize * vs, m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor, color};
     label.m_priority = kRoutePointPriority;
     label.m_isTarget = false;
     label.m_kind = cpu_render::OverlayKind::RoutePoint;
@@ -409,7 +413,17 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   {
     auto & finish = frame.m_labels.emplace_back();
     finish.m_position = toScreen(m_route.back());
-    finish.m_symbol = kRouteFinishSymbol;
+    if (m_hasPlainMarks)
+    {
+      finish.m_form = cpu_render::OverlayForm::Badge;
+      finish.m_isDot = true;
+      finish.m_fillColor = m_look.m_route;
+      finish.m_textStyle = {kRouteFinishDotSize * vs, m_look.m_chevron, 0 /* haloColor */};
+    }
+    else
+    {
+      finish.m_symbol = kRouteFinishSymbol;
+    }
     finish.m_priority = kRouteFinishPriority;
     finish.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
