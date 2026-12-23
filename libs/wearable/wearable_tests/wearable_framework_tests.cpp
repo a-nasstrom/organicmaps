@@ -3,6 +3,7 @@
 #include "wearable/navigation_screen.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "indexer/classificator_loader.hpp"
 #include "indexer/map_style.hpp"
 
 #include "platform/measurement_utils.hpp"
@@ -251,6 +252,13 @@ UNIT_TEST(WearableFramework_Styles)
     TEST_GREATER(framework.GetSymbolAtlas().GetSymbolsCount(), 100, (view));
     TEST(routeColor(), (view));
   }
+  // Of the styles left only outdoors stays in the memory; chosen again, one draws as before.
+  TEST(!classificator::IsStyleLoaded(MapStyleDefaultLight), ());
+  TEST(!classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
+  TEST(classificator::IsStyleLoaded(MapStyleOutdoorsLight), ());
+  framework.SetStyle(MapStyleDefaultDark);
+  TEST(GetColors(framework.RenderTile(key)) == GetColors(dark), ());
+  framework.SetStyle(MapStyleOutdoorsRoadster);
 
   framework.SetStyle(MapStyleDefaultLight);
   TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());

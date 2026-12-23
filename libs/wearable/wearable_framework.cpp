@@ -378,6 +378,8 @@ void WearableFramework::SetStyle(MapStyle style)
   // As Framework::MarkMapStyle: the classificator stays, the rules of another family load once.
   classificator::EnsureStyleLoaded(style);
   GetStyleReader().SetCurrentStyle(style);
+  // Each style takes megabytes of a watch: a view left is loaded again if it is chosen again.
+  classificator::FreeStyleRules(m_params.m_style);
   m_params.m_style = style;
   m_renderer->SetStyle(style);
   m_userLayer.SetView(GetView(style));

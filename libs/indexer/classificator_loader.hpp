@@ -15,6 +15,11 @@ void Load();
 void EnsureStyleLoaded(MapStyle mapStyle);
 bool IsStyleLoaded(MapStyle mapStyle);
 
+// Frees the drawing rules of mapStyle's family, unless it is the current or the outdoors one: they are loaded again
+// by EnsureStyleLoaded. The trees stay, other threads may still read their types.
+// No readers may access the rules of the family.
+void FreeStyleRules(MapStyle mapStyle);
+
 // This method loads only classificator and types. It does not load and apply
 // style rules. It can be used in separate modules to operate with
 // number-string representations of types.

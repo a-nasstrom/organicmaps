@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/classificator_loader.hpp"
 #include "indexer/drawing_rules.hpp"
 #include "indexer/drules_format.hpp"
@@ -83,6 +84,48 @@ UNIT_TEST(WatchStyles_LoadAloneAndOnlyWhenUsed)
   auto const background = [](MapStyle style) { return GetRules(style).GetBgColor(15); };
   TEST_NOT_EQUAL(background(MapStyleOutdoorsNeonBlue), background(MapStyleOutdoorsRoadster), ());
   TEST_NOT_EQUAL(background(MapStyleOutdoorsNeonBlue), background(MapStyleOutdoorsDark), ());
+}
+
+UNIT_TEST(WatchStyles_FreedAndLoadedAgain)
+{
+  auto const current = GetStyleReader().GetCurrentStyle();
+  SCOPE_GUARD(restore, [current]
+  {
+    GetStyleReader().SetCurrentStyle(current);
+    classificator::Load();
+  });
+  GetStyleReader().SetCurrentStyle(MapStyleOutdoorsNeonBlue);
+  classificator::Load();
+  auto const & tree = classif(MapStyleOutdoorsNeonBlue);
+  // Of a road, by the tree, as the renderer finds them.
+  auto const type = tree.GetTypeByPath({"highway", "primary"});
+  auto const getColors = [&]
+  {
+    std::vector<uint32_t> colors;
+    KeysT keys;
+    tree.GetObject(type)->GetSuitable(16, feature::GeomType::Line, keys);
+    for (auto const & key : keys)
+      if (auto const * line = GetRules(MapStyleOutdoorsNeonBlue).Find(key)->GetLine())
+        colors.push_back(line->color);
+    return colors;
+  };
+  auto const colors = getColors();
+  TEST(!colors.empty(), ());
+
+  // Never the current style or outdoors, which relations draw by.
+  classificator::FreeStyleRules(MapStyleOutdoorsNeonBlue);
+  classificator::FreeStyleRules(MapStyleOutdoorsDark);
+  TEST(classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
+  TEST(classificator::IsStyleLoaded(MapStyleOutdoorsDark), ());
+
+  GetStyleReader().SetCurrentStyle(MapStyleOutdoorsLight);
+  classificator::FreeStyleRules(MapStyleOutdoorsNeonBlue);
+  TEST(!classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
+  TEST_EQUAL(tree.GetTypeByPath({"highway", "primary"}), type, ("The tree stays"));
+
+  classificator::EnsureStyleLoaded(MapStyleOutdoorsNeonBlue);
+  TEST(classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
+  TEST_EQUAL(getColors(), colors, ());
 }
 
 UNIT_TEST(WatchStyles_Kind)

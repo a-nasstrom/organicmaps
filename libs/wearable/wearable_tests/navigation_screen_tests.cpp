@@ -369,11 +369,6 @@ UNIT_TEST(NavigationScreen_PositionLow)
 UNIT_TEST(NavigationScreen_FollowedAnchor)
 {
   double constexpr kEps = 1e-9;
-  auto const test = [&](m2::PointD const & anchor, double x, double y)
-  {
-    TEST_ALMOST_EQUAL_ABS(anchor.x, x, kEps, (anchor));
-    TEST_ALMOST_EQUAL_ABS(anchor.y, y, kEps, (anchor));
-  };
   // Within a pixel, and on a whole one from the middle.
   auto const testPx = [](m2::PointD const & size, m2::PointD const & anchor, double x, double y)
   {
