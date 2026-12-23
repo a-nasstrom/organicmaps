@@ -64,15 +64,8 @@ internal class TiltGlide {
     private var tilt = MapTilt.FLAT
 
     /** Goes to the core's angle, or is there at once; whether it has a way to go. */
-    fun aim(
-        isFollowedOuting: Boolean,
-        isBicycle: Boolean,
-        zoom: Double,
-        settings: MapSettings,
-        isSmooth: Boolean,
-    ): Boolean {
-        val setting = settings.tiltDegrees.toDouble()
-        target = WearMapNative.nativeTiltDegrees(isFollowedOuting, isFollowedOuting, isBicycle, zoom, setting)
+    fun aim(looksAhead: Boolean, isBicycle: Boolean, zoom: Double, settings: MapSettings, isSmooth: Boolean): Boolean {
+        target = WearMapNative.nativeTiltDegrees(looksAhead, isBicycle, zoom, settings.tiltDegrees.toDouble())
         if (!isSmooth) degrees = target
         return degrees != target
     }

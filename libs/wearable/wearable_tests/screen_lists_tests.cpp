@@ -141,4 +141,29 @@ UNIT_TEST(ScreenLists_LoopPlace)
   TEST_EQUAL(GetLoopPlace({"", ""}), "", ());
   TEST_EQUAL(GetLoopPlace({}), "", ());
 }
+
+UNIT_TEST(ScreenLists_Numbers)
+{
+  auto const test = [](std::vector<int> const & numbers, int first, int last, int step)
+  {
+    TEST_EQUAL(numbers.front(), first, ());
+    TEST_EQUAL(numbers.back(), last, ());
+    for (size_t i = 1; i < numbers.size(); ++i)
+      TEST_EQUAL(numbers[i] - numbers[i - 1], step, (i));
+  };
+  test(GetLoopLengths(false /* isBicycle */), 1, 60, 1);
+  test(GetLoopLengths(true), 5, 200, 5);
+  auto rates = GetMaxHeartRates();
+  TEST_EQUAL(rates.front(), 0, ("by the age"));
+  rates.erase(rates.begin());
+  test(rates, 120, 220, 5);
+
+  // From one way of travel to the other, and a length of an earlier build.
+  TEST_EQUAL(GetLoopLength(false, 200), 60, ());
+  TEST_EQUAL(GetLoopLength(false, 25), 25, ());
+  TEST_EQUAL(GetLoopLength(true, 2), 5, ());
+  TEST_EQUAL(GetLoopLength(true, 7), 5, ());
+  TEST_EQUAL(GetLoopLength(true, 8), 10, ());
+  TEST_EQUAL(GetLoopLength(false, 0), 1, ());
+}
 }  // namespace screen_lists_tests

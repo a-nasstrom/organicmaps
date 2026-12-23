@@ -104,10 +104,11 @@ class SidePanelParityTest {
             listOf(SidePanel.Field(Metric.REMAINING_ASCENT, 540.0), SidePanel.Field(Metric.REMAINING_DISTANCE, 7800.0)),
             withTurn.lines,
         )
-        // The finish's distance once: alone in the large number without a workout.
+        // The finish's distance once: alone in the large number without a workout. None at the turn.
         inputs.zip(panels).filter { (_, panel) -> panel.turn != null }.forEach { (input, panel) ->
             val isTold = panel.main.metric == Metric.REMAINING_DISTANCE && panel.main.value != null
-            assertEquals(input[22] == 0.0 || !isTold, panel.turn!!.isDistanceShown)
+            val isHere = input[12] < 10
+            assertEquals(!isHere && (input[22] == 0.0 || !isTold), panel.turn!!.isDistanceShown)
         }
         assertEquals(0.35, withTurn.progress!!, 0.0)
         assertTrue(panels.any { SidePanel.Field(Metric.ARRIVAL, 9000.0) in it.lines })

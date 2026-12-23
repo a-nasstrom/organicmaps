@@ -2,7 +2,6 @@ package app.organicmaps.wear.route
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -70,24 +69,6 @@ class TrailTest {
         assertEquals(413.0, loop.ascent, 0.0)
         assertEquals(3, loop.grade)
         assertEquals(2, loop.outline.size)
-    }
-
-    @Test
-    fun loopSettingsStayWithinBounds() {
-        val foot = LoopSettings(length = 60)
-        assertEquals(60, foot.longer(1).length)
-        assertEquals(59, foot.longer(-1).length)
-        assertEquals(1, LoopSettings(length = 1).longer(-1).length)
-        val bicycle = foot.copy(length = 2).by(RouteType.BICYCLE)
-        assertEquals(5, bicycle.length)
-        assertEquals(10, bicycle.longer(1).length)
-        assertEquals(60, bicycle.copy(length = 200).by(RouteType.PEDESTRIAN).length)
-        assertEquals(0, LoopSettings(grade = 0).harder(-1).grade)
-        assertEquals(5, LoopSettings(grade = 5).harder(1).grade)
-        // Any, north … northwest, any again.
-        assertEquals(0, LoopSettings(direction = -1).turned(1).direction)
-        assertEquals(7, LoopSettings(direction = -1).turned(-1).direction)
-        assertEquals(-1, LoopSettings(direction = 7).turned(1).direction)
     }
 
     /** The layouts of SessionNative.nativeWayBack and nativeBackChoices. */

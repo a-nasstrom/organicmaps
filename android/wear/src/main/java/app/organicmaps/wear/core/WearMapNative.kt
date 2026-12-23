@@ -357,6 +357,18 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeLoopPlace(stopNames: Array<String>): String
 
+    /** The lengths of a round trip to choose from, kilometers or miles (wearable::screen::GetLoopLengths). */
+    @JvmStatic
+    external fun nativeLoopLengths(isBicycle: Boolean): IntArray
+
+    /** The one of them nearest this length (wearable::screen::GetLoopLength). */
+    @JvmStatic
+    external fun nativeLoopLength(isBicycle: Boolean, length: Int): Int
+
+    /** The maximum heart rates to choose from, 0 first for none (wearable::screen::GetMaxHeartRates). */
+    @JvmStatic
+    external fun nativeMaxHeartRates(): IntArray
+
     /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
     external fun nativeMenu(
@@ -503,9 +515,13 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
 
+    /** Whether the map shows more of the way ahead, the position low and the map leaned (screen::LooksAhead). */
+    @JvmStatic
+    external fun nativeLooksAhead(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
+
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
-     * this share of the width at the left edge, low on an outing (wearable::screen::GetFollowedAnchor).
+     * this share of the width at the left edge, low when it looks ahead (wearable::screen::GetFollowedAnchor).
      */
     @JvmStatic
     external fun nativeFollowedAnchor(
@@ -513,18 +529,12 @@ internal object WearMapNative {
         heightPx: Int,
         isRound: Boolean,
         panelWidth: Double,
-        isOuting: Boolean,
+        looksAhead: Boolean,
     ): DoubleArray
 
     /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */
     @JvmStatic
-    external fun nativeTiltDegrees(
-        isOuting: Boolean,
-        isFollowing: Boolean,
-        isBicycle: Boolean,
-        zoom: Double,
-        setting: Double,
-    ): Double
+    external fun nativeTiltDegrees(looksAhead: Boolean, isBicycle: Boolean, zoom: Double, setting: Double): Double
 
     /** The angle shown after the seconds on its way to the target (wearable::StepTilt). */
     @JvmStatic

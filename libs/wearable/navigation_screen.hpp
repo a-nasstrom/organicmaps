@@ -130,13 +130,18 @@ double constexpr kWayNameRoom = 9.5;
 // the rim of a round screen. Empty (x above y) when there is nothing.
 m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, double top, double bottom);
 
+// The map shows more of the way ahead, the position low (GetFollowedAnchor) and the map leaned back (GetTiltDegrees):
+// on an outing (a navigation or a recording) while it follows the position turned to where the user goes. North up the
+// way ahead may go down the screen: the position stays in the middle, seen as far to every side.
+bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned);
+
 // Where the position is while the map follows it, as fractions of the screen from its left top corner, one place for
 // both watches. Across, the middle of the map that a panel at the left edge, panelWidth of the screen's width, leaves
-// free. Down, the middle; on an outing (a navigation or a recording) kOutingHeight, to show more of the way ahead, but
-// on a round screen no lower than leaves the way's name under it whole (kWayNameRoom) beside the panel.
-double constexpr kOutingHeight = 0.75;
+// free. Down, the middle; when it LooksAhead, kAheadHeight, but on a round screen no lower than leaves the way's name
+// under it whole (kWayNameRoom) beside the panel.
+double constexpr kAheadHeight = 0.75;
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isOuting);
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool looksAhead);
 
 // The zoom while an outing goes (a navigation or a recording): close on foot, a level farther by bicycle, up to
 // kGuidedZoomBaseMps; faster, one level less for each doubling of the speed, never below kGuidedZoomMin. The speed is

@@ -136,6 +136,34 @@ UNIT_TEST(SidePanel_Turn)
   TEST(!GetSidePanel(input).m_turn, ());
 }
 
+// No "0 m" under the sign: at the turn it is larger, alone.
+UNIT_TEST(SidePanel_TurnIsHere)
+{
+  auto input = Known(WorkoutKind::Walk, true);
+  auto const test = [&input](double meters, bool isEmphasised, bool isDistanceShown)
+  {
+    input.m_route->m_metersToTurn = meters;
+    auto const turn = GetSidePanel(input).m_turn;
+    TEST_EQUAL(turn->m_isEmphasised, isEmphasised, (meters));
+    TEST_EQUAL(turn->m_isDistanceShown, isDistanceShown, (meters));
+  };
+  test(kTurnHereMeters, false, true);
+  // Not told by the voice, as one right after another.
+  test(kTurnHereMeters - 0.1, true, false);
+  test(0, true, false);
+  input.m_route->m_isTurnDue = true;
+  test(kTurnHereMeters, true, true);
+  test(3, true, false);
+  // The finish, its distance not in the large number.
+  input.m_route->m_isTurnFinish = true;
+  test(3, true, false);
+  input.m_isRecording = false;
+  input.m_route->m_metersLeft = {};
+  test(3, true, false);
+  input.m_isPositionLost = true;
+  test(3, false, false);
+}
+
 // The distance to the finish is in the panel once.
 UNIT_TEST(SidePanel_FinishIsTheTurn)
 {
@@ -343,6 +371,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
         continue;
       with([](auto & i) { i.m_route->m_metersToTurn = {}; });
       with([](auto & i) { i.m_route->m_isTurnDue = true; });
+      with([](auto & i) { i.m_route->m_metersToTurn = 4; });
       with([](auto & i) { i.m_route->m_isTurnFinish = true; });
       with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOffRoute = true; });
       with([](auto & i)

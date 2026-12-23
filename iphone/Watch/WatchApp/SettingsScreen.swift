@@ -109,7 +109,7 @@ struct SettingsScreen: View {
             .foregroundStyle(.secondary)
         }
         .tag(0)
-        ForEach(Array(stride(from: 120, through: 220, by: 5)), id: \.self) { beats in
+        ForEach(WatchLists.maxHeartRates().map(\.intValue).filter { $0 > 0 }, id: \.self) { beats in
           Text("\(beats)").tag(beats)
         }
       } label: {

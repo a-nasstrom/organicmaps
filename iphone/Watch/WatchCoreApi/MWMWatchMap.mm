@@ -589,20 +589,21 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-+ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth outing:(BOOL)isOuting
++ (BOOL)looksAheadForOuting:(BOOL)isOuting following:(BOOL)isFollowing turned:(BOOL)isMapTurned
+{
+  return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
+}
+
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth looksAhead:(BOOL)looksAhead
 {
   auto const anchor =
-      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, isOuting);
+      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, looksAhead);
   return CGPointMake(anchor.x, anchor.y);
 }
 
-+ (double)tiltForOuting:(BOOL)isOuting
-              following:(BOOL)isFollowing
-                bicycle:(BOOL)isBicycle
-                   zoom:(double)zoom
-                setting:(double)setting
++ (double)tiltLookingAhead:(BOOL)looksAhead bicycle:(BOOL)isBicycle zoom:(double)zoom setting:(double)setting
 {
-  return wearable::GetTiltDegrees(isOuting, isFollowing, isBicycle, zoom, setting);
+  return wearable::GetTiltDegrees(looksAhead, isBicycle, zoom, setting);
 }
 
 + (double)stepTiltFrom:(double)shown to:(double)target seconds:(double)seconds

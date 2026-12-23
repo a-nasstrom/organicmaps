@@ -75,6 +75,7 @@ internal class MapModel(
     // bicycle.
     private val isOuting: Boolean get() = isNavigating || isTracking
     private var isBicycle = false
+    private val looksAhead: Boolean get() = WearMapNative.nativeLooksAhead(isOuting, isFollowing, isMapTurned)
     private val isRoundScreen = context.resources.configuration.isScreenRound
 
     // Navigating with the map north up, as asked by the position button; until the next navigation.
@@ -301,6 +302,8 @@ internal class MapModel(
             showMyPosition()
             return
         }
+        // The position glides to its other place with the turn.
+        if (isOuting) returning = Returning.turning(camera())
         if (isNavigating) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
         updateMapHeading(force = true)
         moveShown()
@@ -515,17 +518,17 @@ internal class MapModel(
         (it.latitude + (routeSnap?.lat ?: 0.0)) to (it.longitude + (routeSnap?.lon ?: 0.0))
     }
 
-    // While navigating and following, the map turns with the user and the position sits low; north up otherwise.
+    // While following, the map turns with the user or is north up.
     private fun navigationView(): FollowedView {
         val followed = followedView()
         val back = returning ?: return followed
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: low on an outing, beside the panel.
+    // The core's place of the position: low when the map looks ahead, beside the panel.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isOuting)
+        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, looksAhead)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
 
@@ -680,12 +683,7 @@ internal class MapModel(
         positionHeading.update()
         // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes,
         // held while standing (wearable::TurnMap).
-        val turn =
-            when {
-                isNavigating -> if (isNorthUpNavigating) TURN_NORTH_UP else TURN_ALONG_WAY
-                isHeadingUp -> TURN_ALONG_COMPASS
-                else -> TURN_NORTH_UP
-            }
+        val turn = if (isNavigating) alongWay(!isNorthUpNavigating) else alongCompass(isHeadingUp)
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
         val isTurned = turn != TURN_NORTH_UP
         if (isTurned != isMapTurned) {
@@ -799,7 +797,7 @@ internal class MapModel(
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
     private fun publish() {
-        if (tilt.aim(isOuting && isFollowing, isBicycle, zoomTarget, settings, smoothsMovement())) startAnimating()
+        if (tilt.aim(looksAhead, isBicycle, zoomTarget, settings, smoothsMovement())) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)
         val camera = camera()
@@ -879,6 +877,10 @@ private const val REST_INTERVAL_MS = 15_000L
 private const val TURN_NORTH_UP = 0
 private const val TURN_ALONG_COMPASS = 1
 private const val TURN_ALONG_WAY = 2
+
+private fun alongWay(isTurned: Boolean) = if (isTurned) TURN_ALONG_WAY else TURN_NORTH_UP
+
+private fun alongCompass(isTurned: Boolean) = if (isTurned) TURN_ALONG_COMPASS else TURN_NORTH_UP
 
 /** An angle turned by a share of the shortest way toward another; whether it is there. */
 private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {

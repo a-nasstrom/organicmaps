@@ -208,19 +208,23 @@ NS_SWIFT_SENDABLE
 /// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
+/// Whether the map shows more of the way ahead, the position low and the map leaned back
+/// (wearable::screen::LooksAhead).
++ (BOOL)looksAheadForOuting:(BOOL)isOuting
+                  following:(BOOL)isFollowing
+                     turned:(BOOL)isMapTurned NS_SWIFT_NAME(looksAhead(isOuting:isFollowing:isMapTurned:));
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
-/// at the left edge, low on an outing (wearable::screen::GetFollowedAnchor).
+/// at the left edge, low when it looks ahead (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
                        panelWidth:(double)panelWidth
-                           outing:(BOOL)isOuting NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isOuting:));
+                       looksAhead:(BOOL)looksAhead NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:looksAhead:));
 
 /// The angle the map is leaned back to, degrees; `setting` is that of the trials, negative for the core's own
 /// (wearable::GetTiltDegrees).
-+ (double)tiltForOuting:(BOOL)isOuting
-              following:(BOOL)isFollowing
-                bicycle:(BOOL)isBicycle
-                   zoom:(double)zoom
-                setting:(double)setting NS_SWIFT_NAME(tilt(isOuting:isFollowing:isBicycle:zoom:setting:));
++ (double)tiltLookingAhead:(BOOL)looksAhead
+                   bicycle:(BOOL)isBicycle
+                      zoom:(double)zoom
+                   setting:(double)setting NS_SWIFT_NAME(tilt(looksAhead:isBicycle:zoom:setting:));
 /// The angle shown after the seconds, on its way to the target (wearable::StepTilt).
 + (double)stepTiltFrom:(double)shown
                     to:(double)target

@@ -310,6 +310,15 @@ UNIT_TEST(NavigationScreen_AutoZoomWaits)
   TEST(MayAutoZoom(kAutoZoomWaitSeconds), ());
 }
 
+UNIT_TEST(NavigationScreen_LooksAhead)
+{
+  TEST(LooksAhead(true /* isOuting */, true /* isFollowing */, true /* isMapTurned */), ());
+  // A recording is north up unless asked otherwise, a navigation when asked.
+  TEST(!LooksAhead(true, true, false), ());
+  TEST(!LooksAhead(true, false, true), ("moved away"));
+  TEST(!LooksAhead(false, true, true), ("along the compass without an outing"));
+}
+
 UNIT_TEST(NavigationScreen_FollowedAnchor)
 {
   double constexpr kEps = 1e-9;
@@ -336,9 +345,9 @@ UNIT_TEST(NavigationScreen_FollowedAnchor)
       double const spare = span.y - span.x - (kWayNameRoom + 2 * kWayNameGap) * font;
       TEST_GREATER(spare, -kEps, (size, panel));
       // And as low as that allows.
-      TEST(anchor.y == kOutingHeight || spare < kEps, (size, panel, anchor));
+      TEST(anchor.y == kAheadHeight || spare < kEps, (size, panel, anchor));
     }
-    test(GetFollowedAnchor(size, true, 0, true), 0.5, kOutingHeight);
+    test(GetFollowedAnchor(size, true, 0, true), 0.5, kAheadHeight);
     TEST_ALMOST_EQUAL_ABS(GetFollowedAnchor(size, true, 0.32, true).y, 0.721, 1e-3, ());
   }
   for (auto const & size : rectangular)
