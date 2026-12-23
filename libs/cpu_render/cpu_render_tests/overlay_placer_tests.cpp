@@ -214,6 +214,13 @@ UNIT_TEST(OverlayPlacer_CapsulesAndBadges)
   TEST_EQUAL(placed.m_targets.size(), 2, ());
   TEST_EQUAL(placed.m_targets[1].m_name, "Spring", ());
 
+  // While the map moves they go with it.
+  auto moved = placed;
+  moved.Shift({3, -4});
+  TEST_EQUAL(moved.m_badges[0].m_center, m2::PointF(103, 136), ());
+  TEST_EQUAL(moved.m_capsules[0].m_text.m_center, m2::PointF(103, 96), ());
+  TEST_EQUAL(moved.m_targets[0].m_rect, moved.m_capsules[0].m_rect, ());
+
   // A capsule of nothing is not drawn.
   // Beside a mark's dot.
   town.m_textOffsetX = 7;

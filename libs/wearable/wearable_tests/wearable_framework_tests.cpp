@@ -533,9 +533,9 @@ UNIT_TEST(WearableFramework_Outing)
     for (auto const & tile : framework.GetVisibleTiles(viewport))
       framework.RenderTile(tile.m_key);
     framework.SetOuting({});
-    TEST(framework.SetOuting({true, position, 300}), ());
+    TEST(framework.SetOuting({true, position, 1000}), ());
     // The same again, or a step aside: nothing to place again.
-    TEST(!framework.SetOuting({true, position, 300}), ());
+    TEST(!framework.SetOuting({true, position, 1000}), ());
 
     // Without tiles rendered again: neither icons nor the text of a town stay, and a tap finds nothing hidden.
     auto const onOuting = place();
@@ -545,9 +545,13 @@ UNIT_TEST(WearableFramework_Outing)
     TEST_EQUAL(onOuting.m_wayName->m_text.m_text, street->m_text, ());
     // Upright under the user.
     TEST_EQUAL(onOuting.m_wayName->m_text.m_angle, 0, ());
-    m2::PointF const user = framework.ToScreen(viewport, position);
-    TEST_ALMOST_EQUAL_ABS(onOuting.m_wayName->m_text.m_center.x, user.x, 1e-3f, ());
-    TEST_GREATER(onOuting.m_wayName->m_rect.minY(), user.y, ());
+    TEST_EQUAL(onOuting.m_wayName->m_text.m_center.x, 0, ());
+    TEST_GREATER(onOuting.m_wayName->m_rect.minY(), 0, ());
+    // Its place is kept free.
+    m2::RectF rect = onOuting.m_wayName->m_rect;
+    rect.Offset(framework.ToScreen(viewport, position));
+    for (auto const & target : onOuting.m_targets)
+      TEST(!rect.IsIntersect(target.m_rect), (target.m_name));
   }
 
   // Colors of the view.

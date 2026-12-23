@@ -60,6 +60,8 @@ UNIT_TEST(MapLabels_Forms)
   {
     TEST(GetLabelForm(kind, true /* isOuting */) == form, (kind));
     // Looking at the map without an outing: as it was.
+    if (form == OverlayForm::Badge)
+      TEST_EQUAL(DebugPrint(GetBadgeSymbol(kind)), DebugPrint(kind), ());
     TEST(GetLabelForm(kind, false /* isOuting */) == OverlayForm::Plain, (kind));
   }
 }

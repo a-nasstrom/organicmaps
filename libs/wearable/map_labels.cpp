@@ -95,6 +95,18 @@ std::optional<OverlayForm> GetLabelForm(OverlayKind kind, bool isOuting)
   UNREACHABLE();
 }
 
+AheadKind GetBadgeSymbol(OverlayKind kind)
+{
+  switch (kind)
+  {
+  case OverlayKind::Water: return AheadKind::Water;
+  case OverlayKind::Toilets: return AheadKind::Toilets;
+  case OverlayKind::Shelter: return AheadKind::Shelter;
+  case OverlayKind::Mark: return AheadKind::Mark;
+  default: UNREACHABLE();
+  }
+}
+
 std::string FitText(std::string const & text, float fontSize, float maxWidth, TextMeasurer const & measurer)
 {
   if (maxWidth <= 0 || measurer.Measure(text, fontSize).x <= maxWidth)

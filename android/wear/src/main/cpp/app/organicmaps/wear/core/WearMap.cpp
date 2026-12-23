@@ -66,6 +66,23 @@ public:
     F32(r.maxX());
     F32(r.maxY());
   }
+  void Text(cpu_render::PlacedText const & text)
+  {
+    Str(text.m_text);
+    F32(text.m_style.m_fontSize);
+    U32(text.m_style.m_color);
+    U32(text.m_style.m_haloColor);
+    F32(text.m_center.x);
+    F32(text.m_center.y);
+    F32(text.m_angle);
+  }
+  void Capsule(cpu_render::PlacedCapsule const & capsule)
+  {
+    Text(capsule.m_text);
+    F32(static_cast<float>(capsule.m_rect.SizeX()));
+    F32(static_cast<float>(capsule.m_rect.SizeY()));
+    U32(capsule.m_fillColor);
+  }
   std::vector<uint8_t> && Take() { return std::move(m_bytes); }
 
 private:
@@ -157,19 +174,6 @@ bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
   return a.m_zoom == b.m_zoom && a.m_widthPx == b.m_widthPx && a.m_heightPx == b.m_heightPx &&
          a.m_heading == b.m_heading && a.m_centerOffsetPx == b.m_centerOffsetPx;
 }
-
-void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
-{
-  for (auto & symbol : placed.m_symbols)
-    symbol.m_rect.Offset(d);
-  for (auto & text : placed.m_texts)
-    text.m_center += d;
-  for (auto & target : placed.m_targets)
-  {
-    target.m_rect.Offset(d);
-    target.m_anchor += d;
-  }
-}
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
@@ -251,6 +255,14 @@ bool WearMap::SetStyle(bool outdoors, wearable::View view)
   return true;
 }
 
+bool WearMap::SetOuting(wearable::Outing const & outing)
+{
+  if (!m_framework.SetOuting(outing))
+    return false;
+  m_needsPlacement = true;
+  return true;
+}
+
 void WearMap::SetTrails(bool hiking, bool cycling)
 {
   m_framework.SetTrailsVisible(hiking, cycling);
@@ -328,8 +340,10 @@ std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
   return WriteDisplayList(list);
 }
 
-// Moved flag, then the icons (name, rect in the atlas, rect on the screen) and the labels (text, font size,
-// color, halo color, center, angle).
+// Moved flag, then the icons (rect in the atlas, rect on the screen), the labels (text, font size, color, halo color,
+// center, angle), the capsules (a label, width, height, fill), the badges (wearable::AheadKind, center, radius, the
+// symbol's size, fill, the symbol's color) and, after its flag, the capsule of the way's name, its center from the
+// user's position.
 std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
 {
   wearable::Viewport const viewport = MakeViewport(view);
@@ -343,7 +357,7 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
   {
     m2::PointF const from = m_framework.ToScreen(m_placedViewport, m_placedViewport.m_center);
     m2::PointF const to = m_framework.ToScreen(viewport, m_placedViewport.m_center);
-    Shift(m_placed, to - from);
+    m_placed.Shift(to - from);
     m_hasMovedLabels = true;
   }
   else
@@ -369,15 +383,24 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
   }
   w.I32(static_cast<int32_t>(m_placed.m_texts.size()));
   for (auto const & text : m_placed.m_texts)
+    w.Text(text);
+  w.I32(static_cast<int32_t>(m_placed.m_capsules.size()));
+  for (auto const & capsule : m_placed.m_capsules)
+    w.Capsule(capsule);
+  w.I32(static_cast<int32_t>(m_placed.m_badges.size()));
+  for (auto const & badge : m_placed.m_badges)
   {
-    w.Str(text.m_text);
-    w.F32(text.m_style.m_fontSize);
-    w.U32(text.m_style.m_color);
-    w.U32(text.m_style.m_haloColor);
-    w.F32(text.m_center.x);
-    w.F32(text.m_center.y);
-    w.F32(text.m_angle);
+    w.I32(static_cast<int32_t>(wearable::GetBadgeSymbol(badge.m_kind)));
+    w.F32(badge.m_center.x);
+    w.F32(badge.m_center.y);
+    w.F32(badge.m_radius);
+    w.F32(badge.m_symbolSize);
+    w.U32(badge.m_fillColor);
+    w.U32(badge.m_symbolColor);
   }
+  w.U8(m_placed.m_wayName ? 1 : 0);
+  if (m_placed.m_wayName)
+    w.Capsule(*m_placed.m_wayName);
   return w.Take();
 }
 void WearMap::SetMarks(std::vector<wearable::UserMark> && marks)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wearable/look.hpp"
+#include "wearable/route_ahead.hpp"
 
 #include "cpu_render/overlay_placer.hpp"
 
@@ -21,12 +22,15 @@ struct Outing
   bool m_isActive = false;
   // The user, in mercator; none while not known.
   std::optional<m2::PointD> m_position;
-  // The widest a capsule may be, as beside a panel; 0 for any.
-  float m_maxCapsuleWidthPx = 0;
+  // The screen's width beside the panel, which the capsules keep to; 0 for any.
+  float m_freeWidthPx = 0;
 };
 
 // How an overlay of this kind is drawn; nothing when it is hidden, and then a tap does not find it either.
 std::optional<cpu_render::OverlayForm> GetLabelForm(cpu_render::OverlayKind kind, bool isOuting);
+
+// A badge's symbol is that of the places ahead on a route.
+AheadKind GetBadgeSymbol(cpu_render::OverlayKind kind);
 
 struct OutingStyle
 {

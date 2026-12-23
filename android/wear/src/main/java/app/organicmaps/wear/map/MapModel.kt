@@ -338,6 +338,8 @@ internal class MapModel(
         isTracking = tracking
         power = power.copy(isActive = isNavigating || tracking)
         updatePower()
+        // The map of an outing tells less.
+        publish()
     }
 
     /** The last position on the route's line, as the guidance matched it; null off the route. */
@@ -820,9 +822,8 @@ internal class MapModel(
             onButtonChanged?.invoke()
         }
         val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
-        renderer.setScene(
-            MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin),
-        )
+        val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
+        renderer.setScene(scene.copy(isOuting = isOuting, freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()))
         onCameraMoved?.invoke()
     }
 

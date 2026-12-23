@@ -86,11 +86,14 @@ struct PlacedOverlays
   std::vector<PlacedText> m_texts;
   std::vector<PlacedCapsule> m_capsules;
   std::vector<PlacedBadge> m_badges;
-  // On an outing, the name of the way being followed under the user's position: drawn with the position's mark, which
-  // moves between the frames. None when the way has no name.
+  // On an outing, the name of the way being followed; none when it has no name. Its place is from the user's position:
+  // it is drawn with the position's mark, which moves between the frames.
   std::optional<PlacedCapsule> m_wayName;
   // Of point overlays only, not the labels along lines.
   std::vector<PlacedTarget> m_targets;
+
+  // Moves all but the way's name with the map.
+  void Shift(m2::PointF const & d);
 };
 
 // Overlays of one tile and the transform of its pixels to the screen: screen = tile * m_scale + m_offset.

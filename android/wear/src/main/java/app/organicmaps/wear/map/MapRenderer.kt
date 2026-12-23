@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -20,6 +21,7 @@ import android.view.Choreographer
 import android.view.Surface
 import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.route.AheadKind
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
@@ -39,6 +41,10 @@ internal data class MapScene(
     val minFrameIntervalSeconds: Double = 0.0,
     /** The pin a tap dropped, latitude and longitude: drawn over the map at the screen's rate, as the position. */
     val pin: Pair<Double, Double>? = null,
+    /** A navigation or a recording goes on: the map tells only what a hiker reads (wearable::Outing). */
+    val isOuting: Boolean = false,
+    /** The screen's width beside the panel, pixels. */
+    val freeWidthPx: Float = 0f,
 )
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
@@ -57,12 +63,18 @@ internal data class MapMark(
 
 /**
  * Draws the map on a surface from its own thread, as MapModel and MWMWatchMap do on watchOS (see "Smooth movement"
- * in docs/WEARABLES_FEATURES.md): a frame of tiles and labels, bigger than the screen, is composed now and then and
+ * in docs/WEARABLES_FEATURES.md): a frame of tiles and the route, bigger than the screen, is composed now and then and
  * recorded into a RenderNode; at every vsync while the map moves, the last frame is replayed on the hardware
- * canvas, moved, turned and scaled to the camera, the position drawn over it. Tiles are rasterized once and cached.
+ * canvas, moved, turned and scaled to the camera. The labels are a layer of their own over it: each goes to its place
+ * on the frame, upright and in its size; then the position. Tiles are rasterized once and cached.
  * Public methods may be called from the UI thread.
  */
-internal class MapRenderer(private val density: Float, private val language: String, pin: Drawable) {
+internal class MapRenderer(
+    private val density: Float,
+    private val language: String,
+    pin: Drawable,
+    badgeSymbols: Map<AheadKind, Drawable>,
+) {
     /** Paths end with a slash. Terrain files are kept as on the phone, "<terrain>/<version>/<id>.twm". */
     data class Paths(val maps: String, val terrain: String)
 
@@ -106,7 +118,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
     private var background = DEFAULT_BACKGROUND
     private val margin = (FRAME_MARGIN_DP * density).roundToInt()
     private val rasterizer = TileRasterizer()
-    private val labels = LabelPainter()
+    private val labels = LabelPainter(badgeSymbols)
     private val positionPainter = PositionPainter(density)
     private val userPainter = UserPainter()
     private val pinPainter = PinPainter(pin, density)
@@ -130,6 +142,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
 
     // The last composed frame: recorded for frameCamera on a frameWidth x frameHeight canvas.
     private val frame = RenderNode("MapFrame")
+    private val frameToScreen = Matrix()
     private var hasFrame = false
     private var frameCamera = scene.camera
     private var frameWidth = 0
@@ -521,7 +534,10 @@ internal class MapRenderer(private val density: Float, private val language: Str
         val target = surface ?: return
         if (map == 0L || widthPx == 0 || heightPx == 0) return
         val current = scene
-        if (current.drawsMap && isComposeDue(current)) composeWhenAllowed(current)
+        if (current.drawsMap) {
+            if (setOuting(current)) needsCompose = true
+            if (isComposeDue(current)) composeWhenAllowed(current)
+        }
         val canvas =
             try {
                 target.lockHardwareCanvas()
@@ -544,6 +560,19 @@ internal class MapRenderer(private val density: Float, private val language: Str
             needsCompose = true
             requestDisplay()
         }
+    }
+
+    // Whether the labels change with it.
+    private fun setOuting(current: MapScene): Boolean {
+        val position = current.position
+        return WearMapNative.nativeSetOuting(
+            map,
+            current.isOuting,
+            position != null,
+            position?.lat ?: 0.0,
+            position?.lon ?: 0.0,
+            current.freeWidthPx,
+        )
     }
 
     // While the map moves, at most 15 frames a second are composed: the last one follows in between.
@@ -580,7 +609,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
     }
 
-    // The tiles and labels of the screen and its margin, recorded once for the camera.
+    // The tiles of the screen and its margin, recorded once for the camera, and the labels placed for it.
     private fun compose(camera: MapCamera) {
         Trace.beginSection("Frame")
         needsCompose = false
@@ -590,18 +619,17 @@ internal class MapRenderer(private val density: Float, private val language: Str
         frameCamera = camera
         frame.setPosition(0, 0, frameWidth, frameHeight)
         val canvas = frame.beginRecording(frameWidth, frameHeight)
-        var movedLabels = false
         try {
             canvas.drawColor(background)
             drawTiles(canvas, camera)
             drawUserFrame(canvas, camera)
-            Trace.beginSection("Labels")
-            movedLabels = drawLabels(canvas, camera)
-            Trace.endSection()
         } finally {
             frame.endRecording()
             Trace.endSection()
         }
+        Trace.beginSection("Labels")
+        val movedLabels = placeLabels(camera)
+        Trace.endSection()
         hasFrame = true
         handler.removeCallbacks(labelsAgain)
         if (movedLabels) handler.postDelayed(labelsAgain, LABELS_DELAY_MS)
@@ -614,27 +642,31 @@ internal class MapRenderer(private val density: Float, private val language: Str
         if (hasFrame) {
             val ks = MapCamera.pxPerUnit(tileSizePx, camera.zoom)
             val kf = MapCamera.pxPerUnit(tileSizePx, frameCamera.zoom)
-            canvas.save()
-            canvas.translate(widthPx / 2f + camera.centerOffsetXPx, heightPx / 2f + camera.centerOffsetYPx)
-            canvas.rotate(-camera.heading.toFloat())
-            canvas.translate(
+            val scale = (ks / kf).toFloat()
+            frameToScreen.reset()
+            frameToScreen.preTranslate(widthPx / 2f + camera.centerOffsetXPx, heightPx / 2f + camera.centerOffsetYPx)
+            frameToScreen.preRotate(-camera.heading.toFloat())
+            frameToScreen.preTranslate(
                 ((frameCamera.lon - camera.lon) * ks).toFloat(),
                 ((MapCamera.latToY(camera.lat) - MapCamera.latToY(frameCamera.lat)) * ks).toFloat(),
             )
-            val scale = (ks / kf).toFloat()
-            canvas.scale(scale, scale)
-            canvas.rotate(frameCamera.heading.toFloat())
-            canvas.translate(
+            frameToScreen.preScale(scale, scale)
+            frameToScreen.preRotate(frameCamera.heading.toFloat())
+            frameToScreen.preTranslate(
                 -(frameWidth / 2f + frameCamera.centerOffsetXPx),
                 -(frameHeight / 2f + frameCamera.centerOffsetYPx),
             )
+            canvas.save()
+            canvas.concat(frameToScreen)
             canvas.drawRenderNode(frame)
             canvas.restore()
+            labels.draw(canvas, frameToScreen, symbols)
         }
         current.position?.let { mark ->
             val point = camera.toScreen(mark.lat, mark.lon, widthPx, heightPx, tileSizePx)
             val metersPerPx =
                 EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
+            labels.drawWayName(canvas, point[0], point[1])
             positionPainter.draw(canvas, mark, point[0], point[1], (mark.accuracyMeters / metersPerPx).toFloat())
         }
         current.pin?.let { (lat, lon) ->
@@ -725,7 +757,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
         }
     }
 
-    private fun drawLabels(canvas: Canvas, camera: MapCamera): Boolean {
+    // Whether they were moved with the map instead of placed for it.
+    private fun placeLabels(camera: MapCamera): Boolean {
         val bytes =
             WearMapNative.nativePlaceOverlays(
                 map,
@@ -741,7 +774,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
             )
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val moved = buffer.get().toInt() != 0
-        labels.draw(canvas, buffer, symbols)
+        labels.read(buffer)
         return moved
     }
 
@@ -790,72 +823,5 @@ internal class MapRenderer(private val density: Float, private val language: Str
         // nativeVisibleTiles: the tile space, then each tile.
         const val SPACE_FIELDS = 5
         const val TILE_FIELDS = 7
-    }
-}
-
-/** Draws the icons and labels the core placed for a frame (PlaceOverlays in WearMap.cpp). Render thread only. */
-internal class LabelPainter {
-    private val text =
-        Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val halo =
-        Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            style = Paint.Style.STROKE
-            strokeJoin = Paint.Join.ROUND
-        }
-    private val icon = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val src = Rect()
-    private val dst = RectF()
-    private val metrics = Paint.FontMetrics()
-
-    val measurer =
-        WearMapNative.TextMeasurer { label, fontSize ->
-            text.textSize = fontSize
-            text.getFontMetrics(metrics)
-            val width = text.measureText(label)
-            val height = metrics.descent - metrics.ascent
-            (width.toRawBits().toLong() shl 32) or (height.toRawBits().toLong() and 0xFFFFFFFFL)
-        }
-
-    fun draw(canvas: Canvas, buffer: ByteBuffer, symbols: Bitmap?) {
-        repeat(buffer.int) {
-            src.set(buffer.float.toInt(), buffer.float.toInt(), buffer.float.toInt(), buffer.float.toInt())
-            dst.set(buffer.float, buffer.float, buffer.float, buffer.float)
-            if (symbols != null && !src.isEmpty) canvas.drawBitmap(symbols, src, dst, icon)
-        }
-        repeat(buffer.int) { drawLabel(canvas, buffer) }
-    }
-
-    // A label: text, font size, color, halo color, center, angle.
-    private fun drawLabel(canvas: Canvas, buffer: ByteBuffer) {
-        val bytes = ByteArray(buffer.int)
-        buffer.get(bytes)
-        val label = String(bytes, Charsets.UTF_8)
-        val fontSize = buffer.float
-        text.textSize = fontSize
-        text.color = buffer.int
-        val haloColor = buffer.int
-        val x = buffer.float
-        val y = buffer.float
-        val angle = buffer.float
-        text.getFontMetrics(metrics)
-        // The core places the label's center; the baseline goes half the glyphs' height below it.
-        val baseline = -(metrics.ascent + metrics.descent) / 2
-        canvas.save()
-        canvas.translate(x, y)
-        if (angle != 0f) canvas.rotate(Math.toDegrees(angle.toDouble()).toFloat())
-        if (haloColor ushr 24 != 0) {
-            halo.textSize = fontSize
-            halo.color = haloColor
-            halo.strokeWidth = fontSize * HALO_STROKE
-            canvas.drawText(label, 0f, baseline, halo)
-        }
-        canvas.drawText(label, 0f, baseline, text)
-        canvas.restore()
-    }
-
-    private companion object {
-        // The halo's stroke as a share of the font size, centered on the glyph outline (WatchCanvas.mm).
-        const val HALO_STROKE = 0.24f
     }
 }

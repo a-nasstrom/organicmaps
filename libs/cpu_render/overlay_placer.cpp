@@ -126,6 +126,26 @@ std::string DebugPrint(OverlayForm form)
   UNREACHABLE();
 }
 
+void PlacedOverlays::Shift(m2::PointF const & d)
+{
+  for (auto & symbol : m_symbols)
+    symbol.m_rect.Offset(d);
+  for (auto & text : m_texts)
+    text.m_center += d;
+  for (auto & capsule : m_capsules)
+  {
+    capsule.m_text.m_center += d;
+    capsule.m_rect.Offset(d);
+  }
+  for (auto & badge : m_badges)
+    badge.m_center += d;
+  for (auto & target : m_targets)
+  {
+    target.m_rect.Offset(d);
+    target.m_anchor += d;
+  }
+}
+
 PlacedCapsule MakeCapsule(TextMeasurer const & measurer, std::string const & text, TextStyle const & style,
                           ColorArgb fillColor, m2::PointF const & center)
 {

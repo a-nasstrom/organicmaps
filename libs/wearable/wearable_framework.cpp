@@ -42,6 +42,8 @@ double constexpr kSymbolsDensityScale = 2.0;
 
 // On an outing, before the visual scale: read at a glance, a little over the map's usual labels.
 double constexpr kCapsuleFontSize = 12;
+// Of the free width of the screen: a round one is narrower at the position.
+float constexpr kMaxCapsuleShare = 0.75f;
 // The followed way's name goes below the position's mark, the way's arrow too.
 double constexpr kWayNameOffset = 26;
 
@@ -394,8 +396,8 @@ void WearableFramework::SetStyle(MapStyle style)
 
 bool WearableFramework::SetOuting(Outing const & outing)
 {
-  bool changed = outing.m_isActive != m_outing.m_isActive ||
-                 (outing.m_isActive && outing.m_maxCapsuleWidthPx != m_outing.m_maxCapsuleWidthPx);
+  bool changed =
+      outing.m_isActive != m_outing.m_isActive || (outing.m_isActive && outing.m_freeWidthPx != m_outing.m_freeWidthPx);
   m_outing = outing;
   if (outing.m_isActive && outing.m_position)
   {
@@ -412,7 +414,7 @@ bool WearableFramework::SetOuting(Outing const & outing)
 OutingStyle WearableFramework::GetOutingStyle() const
 {
   return {GetStyleLook(m_params.m_style), static_cast<float>(kCapsuleFontSize * m_params.m_visualScale * m_fontScale),
-          m_outing.m_maxCapsuleWidthPx};
+          kMaxCapsuleShare * m_outing.m_freeWidthPx};
 }
 
 void WearableFramework::ClearOverlays()
@@ -603,10 +605,11 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
   std::vector<m2::RectF> taken;
   if (auto const name = m_followedWay.GetName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
   {
-    m2::PointF const position = ToScreen(viewport, *m_outing.m_position);
-    float const offset = static_cast<float>(kWayNameOffset * m_params.m_visualScale);
-    wayName = MakeWayCapsule(name, position + m2::PointF(0, offset), outingStyle, measurer);
-    taken.push_back(wayName->m_rect);
+    m2::PointF const offset(0, static_cast<float>(kWayNameOffset * m_params.m_visualScale));
+    wayName = MakeWayCapsule(name, offset, outingStyle, measurer);
+    m2::RectF rect = wayName->m_rect;
+    rect.Offset(ToScreen(viewport, *m_outing.m_position));
+    taken.push_back(rect);
   }
   auto placed = cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen, taken);
   placed.m_wayName = std::move(wayName);
