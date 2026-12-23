@@ -13,7 +13,8 @@ internal class FrameShape private constructor(
     val width: Int,
     val height: Int,
     private val screen: Pair<Int, Int>,
-    private val tilt: MapTilt,
+    /** The camera it was composed for. */
+    private val composed: MapCamera,
     private val margin: Int,
 ) {
     /** The frame's pixels of a point of the map. */
@@ -22,20 +23,29 @@ internal class FrameShape private constructor(
 
     /** Turned, scaled or tilted otherwise the frame is blurred, and its labels may come over each other. */
     fun isSameView(camera: MapCamera): Boolean =
-        ground.heading == camera.heading && ground.zoom == camera.zoom && tilt == camera.tilt
+        ground.heading == camera.heading && ground.zoom == camera.zoom && composed.tilt == camera.tilt
 
-    /** Composed for the same screen and zoom, it still fills the screen with half of its margin to spare. */
+    /** Composed for the same screen and zoom, its tiles still fill the screen with half of its margin to spare. */
     fun isEnough(camera: MapCamera, widthPx: Int, heightPx: Int, tileSizePx: Int): Boolean {
         if (screen != widthPx to heightPx || ground.zoom != camera.zoom) return false
-        val spare = margin / 2f
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
         val corners = arrayOf(0f to 0f, w to 0f, 0f to h, w to h)
-        return corners.all { (x, y) ->
+        val points = FloatArray(2 * corners.size)
+        corners.forEachIndexed { i, (x, y) ->
             val point = camera.fromScreen(x, y, widthPx, heightPx, tileSizePx)
-            val inFrame = toFrame(point[0], point[1], tileSizePx)
-            inFrame[0] in spare..width - spare && inFrame[1] in spare..height - spare
+            toFrame(point[0], point[1], tileSizePx).copyInto(points, 2 * i)
         }
+        return WearMapNative.nativeIsSeen(
+            widthPx,
+            heightPx,
+            composed.centerOffsetXPx,
+            composed.centerOffsetYPx,
+            composed.tilt.degrees,
+            margin,
+            points,
+            margin / 2f,
+        )
     }
 
     /** How the frame is turned on the screen, degrees clockwise. */
@@ -79,7 +89,7 @@ internal class FrameShape private constructor(
                 frame[0].toInt(),
                 frame[1].toInt(),
                 widthPx to heightPx,
-                camera.tilt,
+                camera,
                 margin,
             )
         }

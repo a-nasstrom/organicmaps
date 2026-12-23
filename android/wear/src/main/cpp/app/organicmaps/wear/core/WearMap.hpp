@@ -53,6 +53,8 @@ public:
 
   // The frame for the screen: its width, height and the offset of the center from its middle.
   static std::vector<float> GetFrame(View const & view);
+  // Whether its points, two numbers each, are where its tiles are, this far from their edge.
+  static bool IsSeen(View const & view, std::vector<float> const & px, float sparePx);
   // The tile space and the tiles of a frame: anchor x, y, heading in radians, square width, height, then
   // x, y, zoom, minX, minY, maxX, maxY of every tile.
   std::vector<float> GetVisibleTiles(View const & view) const;

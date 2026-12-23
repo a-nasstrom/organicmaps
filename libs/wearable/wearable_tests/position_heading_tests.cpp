@@ -353,6 +353,17 @@ UNIT_TEST(PositionHeading_SlowSwitchbacks)
   }
 }
 
+UNIT_TEST(PositionHeading_MapTurnedOnceADirectionIsKnown)
+{
+  for (auto const turn : {MapTurn::AlongWay, MapTurn::AlongCompass})
+  {
+    TEST(!IsMapTurned(turn, false, -1, -1), ("Still north up"));
+    TEST(IsMapTurned(turn, false, 90, -1) && IsMapTurned(turn, false, -1, 0), ());
+    TEST(IsMapTurned(turn, true, -1, -1), ("The direction is lost, the map stays as it is"));
+  }
+  TEST(!IsMapTurned(MapTurn::NorthUp, true, 90, 90), ());
+}
+
 UNIT_TEST(PositionHeading_SlowTurnBack)
 {
   // Back after a missed turn at 0.8 m/s: the arrow turns round with the user.

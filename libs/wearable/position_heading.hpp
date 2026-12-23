@@ -168,6 +168,9 @@ private:
 // `wayCourse` and `look` negative when not known; the map is kept as it is when neither is. It turns only by
 // kMapTurnDegrees or more (fewer frames), unless forced.
 double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force);
+// Whether the map is turned along a direction: not before the first one is known, the map still north up. Then it stays
+// turned as it was.
+bool IsMapTurned(MapTurn turn, bool wasTurned, double wayCourse, double look);
 
 // The map turns only by this much or more: its frame is composed again at rest when turned.
 double constexpr kMapTurnDegrees = 5;

@@ -328,18 +328,24 @@ m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double pan
 {
   ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
   ASSERT_LESS(panelWidth, 1, ());
+  // On whole pixels from the screen's middle: between them the tiles of a north-up map are drawn soft.
+  auto const at = [&sizePx](double across, double down) -> m2::PointD
+  {
+    return {0.5 + std::round((across - 0.5) * sizePx.x) / sizePx.x,
+            0.5 + std::floor((down - 0.5) * sizePx.y) / sizePx.y};
+  };
   double const across = 0.5 + panelWidth / 2;
   if (!isLow)
-    return {across, 0.5};
+    return at(across, 0.5);
   if (!isRound)
-    return {across, kAheadHeight};
+    return at(across, kAheadHeight);
   // The lowest height at which the rim still leaves the name its room: GetFreeSpan the other way round.
   double const font = kWayNameFont * sizePx.y;
   double const room = (kWayNameRoom + 2 * kWayNameGap) * font / sizePx.x;
   double const reach = std::max(room / 2, room + panelWidth - 0.5);
   double const bottom = 0.5 + std::sqrt(std::max(0.25 - reach * reach, 0.0));
   double const name = bottom - (kWayNameGap + kWayNameHeight / 2) * kWayNameFont;
-  return {across, std::clamp(name - kWayNameOffset, 0.5, kAheadHeight)};
+  return at(across, std::clamp(name - kWayNameOffset, 0.5, kAheadHeight));
 }
 
 double GetGuidedZoom(bool isBicycle, double speedMps)

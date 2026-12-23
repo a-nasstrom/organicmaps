@@ -52,6 +52,23 @@ internal object WearMapNative {
         marginPx: Int,
     ): FloatArray
 
+    /**
+     * Whether the points of that frame, two numbers each, are where its tiles are, this far from their edge
+     * (wearable::WearableFramework::IsSeen).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsSeen(
+        widthPx: Int,
+        heightPx: Int,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
+        points: FloatArray,
+        sparePx: Float,
+    ): Boolean
+
     // Of the frame for the screen. Plain values rather than an object: nothing to unpack on the native side.
     @Suppress("LongParameterList")
     @JvmStatic
@@ -437,6 +454,10 @@ internal object WearMapNative {
     /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
     @JvmStatic
     external fun nativeTurnMap(turn: Int, current: Double, wayCourse: Double, look: Double, force: Boolean): Double
+
+    /** The map is turned along a direction, not before the first one is known (wearable::IsMapTurned). */
+    @JvmStatic
+    external fun nativeIsMapTurned(turn: Int, wasTurned: Boolean, wayCourse: Double, look: Double): Boolean
 
     /**
      * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds

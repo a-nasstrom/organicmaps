@@ -265,6 +265,11 @@ NS_SWIFT_NAME(WatchHeading)
         wayCourse:(double)wayCourse
              look:(double)look
             force:(BOOL)force NS_SWIFT_NAME(turnMap(_:current:wayCourse:look:force:));
+/// Whether the map is turned along a direction, not before the first one is known (wearable::IsMapTurned).
++ (BOOL)isMapTurned:(MWMWatchMapTurn)turn
+          wasTurned:(BOOL)wasTurned
+          wayCourse:(double)wayCourse
+               look:(double)look NS_SWIFT_NAME(isMapTurned(_:wasTurned:wayCourse:look:));
 
 @end
 

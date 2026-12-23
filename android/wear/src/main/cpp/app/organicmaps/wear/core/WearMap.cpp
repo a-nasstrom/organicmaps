@@ -315,6 +315,14 @@ std::vector<float> WearMap::GetFrame(View const & view)
           ground.m_centerOffsetPx.y};
 }
 
+bool WearMap::IsSeen(View const & view, std::vector<float> const & px, float sparePx)
+{
+  std::vector<m2::PointF> points;
+  for (size_t i = 0; i + 1 < px.size(); i += 2)
+    points.emplace_back(px[i], px[i + 1]);
+  return wearable::WearableFramework::IsSeen(MakeFrame(view), points, sparePx);
+}
+
 std::vector<float> WearMap::GetVisibleTiles(View const & view) const
 {
   wearable::Frame const frame = MakeFrame(view);

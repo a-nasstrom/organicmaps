@@ -694,6 +694,15 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTur
   return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
 }
 
+// Whether the map is turned along a direction, not before the first one is known (wearable::IsMapTurned).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsMapTurned(JNIEnv *, jclass, jint turn,
+                                                                                          jboolean wasTurned,
+                                                                                          jdouble wayCourse,
+                                                                                          jdouble look)
+{
+  return wearable::IsMapTurned(static_cast<wearable::MapTurn>(turn), wasTurned, wayCourse, look);
+}
+
 // The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue); secondsSinceTold negative when untold.
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsTurnPanelDue(JNIEnv *, jclass,
                                                                                              jdouble metersToTurn,
@@ -898,6 +907,17 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   jfloatArray array = env->NewFloatArray(static_cast<jsize>(frame.size()));
   env->SetFloatArrayRegion(array, 0, static_cast<jsize>(frame.size()), frame.data());
   return array;
+}
+
+// Whether the points of that frame, two numbers each, are where its tiles are, see WearMap::IsSeen.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsSeen(
+    JNIEnv * env, jclass, jint width, jint height, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees,
+    jint marginPx, jfloatArray points, jfloat sparePx)
+{
+  std::vector<float> px(env->GetArrayLength(points));
+  env->GetFloatArrayRegion(points, 0, static_cast<jsize>(px.size()), px.data());
+  return wear::WearMap::IsSeen(
+      MakeView(0, 0, 0, width, height, 0, centerOffsetXPx, centerOffsetYPx, tiltDegrees, marginPx), px, sparePx);
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeGuidedZoom(JNIEnv *, jclass,

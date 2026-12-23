@@ -644,6 +644,22 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
           CGPointMake(ground.m_centerOffsetPx.x, ground.m_centerOffsetPx.y)};
 }
 
++ (BOOL)isSeen:(NSArray<NSNumber *> *)points
+            sizePx:(CGSize)sizePx
+    centerOffsetPx:(CGPoint)centerOffsetPx
+              tilt:(double)tiltDegrees
+          marginPx:(double)marginPx
+           sparePx:(double)sparePx
+{
+  auto const viewport = MakeViewport({}, 0 /* zoom */, 0 /* heading */, centerOffsetPx, tiltDegrees, sizePx);
+  std::vector<m2::PointF> px;
+  for (NSUInteger i = 0; i + 1 < points.count; i += 2)
+    px.emplace_back(points[i].floatValue, points[i + 1].floatValue);
+  return wearable::WearableFramework::IsSeen(
+      wearable::WearableFramework::GetFrame(viewport, static_cast<uint32_t>(marginPx)), px,
+      static_cast<float>(sparePx));
+}
+
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps
 {
   return wearable::screen::GetGuidedZoom(isBicycle, speedMps);
@@ -892,6 +908,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self evictTilesOver:std::min(visible, _tileOrder.size())];
   _labelImages.Clear();
   LOG(LINFO, ("Kept", _tileOrder.size(), "tile images"));
+}
+
+- (uint32_t)backgroundArgb
+{
+  return _background;
 }
 
 - (BOOL)hasMovedLabels

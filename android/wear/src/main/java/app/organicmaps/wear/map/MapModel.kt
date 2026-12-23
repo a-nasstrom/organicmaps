@@ -252,11 +252,28 @@ internal class MapModel(
         isDragging = true
         slide = null
         fit.dropAll()
-        isFollowing = false
+        stopFollowing()
         val moved = camera().dragged(dx, dy, tileSize)
         lat = moved.lat
         lon = moved.lon
         publish()
+    }
+
+    // The user takes the map: it is north up, flat and centered again, what is in the middle staying there.
+    private fun stopFollowing() {
+        if (!isFollowing) return
+        coordinateAt(widthPx / 2f, heightPx / 2f)?.let { (middleLat, middleLon) ->
+            lat = middleLat
+            lon = middleLon
+        }
+        isFollowing = false
+    }
+
+    // Before the followed position's place on the screen changes, as an outing or its panel ends: it glides there.
+    private fun glideInPlace() {
+        if (!isFollowing || !smoothsMovement() || widthPx == 0) return
+        returning = Returning.turning(camera())
+        startAnimating()
     }
 
     fun endDrag() {
@@ -302,8 +319,6 @@ internal class MapModel(
             showMyPosition()
             return
         }
-        // Without a route the position glides to its other place with the turn.
-        if (isOuting) returning = Returning.turning(camera())
         if (isNavigating) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
         updateMapHeading(force = true)
         moveShown()
@@ -315,6 +330,7 @@ internal class MapModel(
         markTracker.setBicycle(isBicycle)
         this.isBicycle = isBicycle
         if (isNavigating == navigating) return
+        glideInPlace()
         isNavigating = navigating
         power = power.copy(isActive = navigating || isTracking)
         isNorthUpNavigating = false
@@ -326,6 +342,7 @@ internal class MapModel(
 
     /** A workout runs: its way needs the precise positions with the wrist down too. */
     fun setTracking(tracking: Boolean) {
+        if (isTracking != tracking) glideInPlace()
         isTracking = tracking
         power = power.copy(isActive = isNavigating || tracking)
         updatePower()
@@ -425,14 +442,8 @@ internal class MapModel(
      */
     fun showAll(latLons: FloatArray) {
         if (latLons.size < 2) return
-        val ends =
-            doubleArrayOf(
-                latLons[0].toDouble(),
-                latLons[1].toDouble(),
-                latLons[latLons.size - 2].toDouble(),
-                latLons[latLons.size - 1].toDouble(),
-            )
-        showBounds(latLons, ends)
+        val ends = latLons.take(2) + latLons.takeLast(2)
+        showBounds(latLons, ends.map { it.toDouble() }.toDoubleArray())
     }
 
     /**
@@ -467,7 +478,7 @@ internal class MapModel(
     /** The map moves to the point, as MapModel.slide on watchOS: the selected place in the middle. */
     fun slideTo(lat: Double, lon: Double) {
         fit.dropFit()
-        isFollowing = false
+        stopFollowing()
         slide = Slide(this.lat to this.lon, lat to lon, SystemClock.uptimeMillis())
         startAnimating()
     }
@@ -495,13 +506,7 @@ internal class MapModel(
         if (zoom < minZoom) animateZoom(minZoom)
         val tileSize = renderer.tileSizePx
         if (smoothsMovement() && widthPx > 0 && tileSize > 0) {
-            returning =
-                Returning.of(
-                    from,
-                    from.toScreen(target.first, target.second, widthPx, heightPx, tileSize),
-                    widthPx,
-                    heightPx,
-                )
+            returning = Returning.of(from, target, widthPx, heightPx, tileSize)
             if (returning != null) {
                 startAnimating()
                 return
@@ -540,6 +545,7 @@ internal class MapModel(
     var panelWidth = 0.0
         set(value) {
             if (field == value) return
+            glideInPlace()
             field = value
             publish()
         }
@@ -686,8 +692,10 @@ internal class MapModel(
         // held while standing (wearable::TurnMap).
         val turn = if (isNavigating) alongWay(!isNorthUpNavigating) else alongCompass(isHeadingUp)
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
-        val isTurned = turn != TURN_NORTH_UP
+        val isTurned = WearMapNative.nativeIsMapTurned(turn, isMapTurned, bearing(), heading ?: -1.0)
         if (isTurned != isMapTurned) {
+            // The position goes low with the turn, or back.
+            if (isOuting) glideInPlace()
             isMapTurned = isTurned
             onButtonChanged?.invoke()
         }
@@ -779,16 +787,7 @@ internal class MapModel(
             locationSource.stop()
             return
         }
-        // Ten meters for a map looked at, the best for guidance. On a rest the core asks for coarse ones; here the GPS
-        // looks now and then instead, not to miss the user leaving.
-        locationSource.start(
-            LocationSource.Request(
-                isFine = isResting || plan.location != LocationAccuracy.COARSE,
-                distanceMeters = if (isPositionAwaited) 0f else plan.distanceFilterMeters.toFloat(),
-                intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
-            ),
-            ::didUpdate,
-        )
+        locationSource.start(LocationSource.Request.of(plan, isResting, isPositionAwaited), ::didUpdate)
     }
 
     private fun updateCompass() {
@@ -869,10 +868,6 @@ private const val FULL_TURN = 360.0
 
 // How often the automatic appearance checks the sun.
 private const val APPEARANCE_CHECK_MS = 60_000L
-
-// Between positions; on a rest seldom (our choice: the user is back on the guidance some steps after it).
-private const val INTERVAL_MS = 1000L
-private const val REST_INTERVAL_MS = 15_000L
 
 // wearable::MapTurn.
 private const val TURN_NORTH_UP = 0

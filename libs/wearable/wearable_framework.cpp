@@ -542,6 +542,25 @@ Frame WearableFramework::GetFrame(Viewport const & screen, uint32_t marginPx)
   return frame;
 }
 
+bool WearableFramework::IsSeen(Frame const & frame, std::vector<m2::PointF> const & points, float sparePx)
+{
+  auto seen = frame.m_seen;
+  if (seen.empty())
+  {
+    float const w = frame.m_ground.m_widthPx, h = frame.m_ground.m_heightPx;
+    seen = {{0, 0}, {w, 0}, {w, h}, {0, h}};
+  }
+  // Convex and clockwise on the screen: inside is on the right of each side.
+  for (size_t i = 0; i < seen.size(); ++i)
+  {
+    m2::PointF const & from = seen[i];
+    m2::PointF const side = (seen[(i + 1) % seen.size()] - from).Normalize();
+    if (!std::ranges::all_of(points, [&](m2::PointF const & p) { return CrossProduct(side, p - from) >= sparePx; }))
+      return false;
+  }
+  return true;
+}
+
 m2::PointF WearableFramework::ToScreen(Viewport const & viewport, m2::PointD const & mercator) const
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
@@ -567,7 +586,8 @@ TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
   // The farthest screen corner from the anchor bounds the square at any heading.
   float const dx = std::max(space.m_anchor.x, viewport.m_widthPx - space.m_anchor.x);
   float const dy = std::max(space.m_anchor.y, viewport.m_heightPx - space.m_anchor.y);
-  auto const side = static_cast<uint32_t>(std::ceil(2 * std::hypot(dx, dy)));
+  // Even: its center is on a whole pixel, as the anchor is.
+  uint32_t const side = 2 * static_cast<uint32_t>(std::ceil(std::hypot(dx, dy)));
   space.m_viewport.m_widthPx = space.m_viewport.m_heightPx = side;
   space.m_viewport.m_heading = 0;
   space.m_viewport.m_centerOffsetPx = {0, 0};

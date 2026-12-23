@@ -250,6 +250,14 @@ NS_SWIFT_SENDABLE
                                      tilt:(double)tiltDegrees
                                  marginPx:(double)marginPx
     NS_SWIFT_NAME(frameShape(sizePx:centerOffsetPx:tilt:marginPx:));
+/// Whether the points of that frame, two numbers each, are where its tiles are, this far from their edge
+/// (wearable::WearableFramework::IsSeen).
++ (BOOL)isSeen:(NSArray<NSNumber *> *)points
+            sizePx:(CGSize)sizePx
+    centerOffsetPx:(CGPoint)centerOffsetPx
+              tilt:(double)tiltDegrees
+          marginPx:(double)marginPx
+           sparePx:(double)sparePx NS_SWIFT_NAME(isSeen(_:sizePx:centerOffsetPx:tilt:marginPx:sparePx:));
 
 /// The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom).
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps NS_SWIFT_NAME(guidedZoom(isBicycle:speed:));
@@ -314,6 +322,8 @@ NS_SWIFT_SENDABLE
 /// The last frame moved the labels of an earlier one with the map instead of placing them: draw a frame
 /// again when the map stops, to place them for it.
 @property(nonatomic, readonly) BOOL hasMovedLabels;
+/// The ground's color of the last frame.
+@property(nonatomic, readonly) uint32_t backgroundArgb;
 /// Renders the tiles missing in the last frame, the nearest to the center first, at least one and more for
 /// up to `seconds`. Returns how many were rendered.
 - (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds NS_SWIFT_NAME(renderPendingTiles(for:));

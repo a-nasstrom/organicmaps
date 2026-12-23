@@ -341,4 +341,9 @@ static_assert(wearable::kLookColorsCount == 31);
   return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
 }
 
++ (BOOL)isMapTurned:(MWMWatchMapTurn)turn wasTurned:(BOOL)wasTurned wayCourse:(double)wayCourse look:(double)look
+{
+  return wearable::IsMapTurned(static_cast<wearable::MapTurn>(turn), wasTurned, wayCourse, look);
+}
+
 @end

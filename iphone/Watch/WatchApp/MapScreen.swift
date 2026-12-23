@@ -816,6 +816,7 @@ private struct MapLayerView: View {
       }
     }
     .frame(width: size.width, height: size.height)
+    .background(layer.frame?.background)
   }
 
   /// The projection of the frame's pixels to the screen's in the points of the image itself, centered on the screen.
