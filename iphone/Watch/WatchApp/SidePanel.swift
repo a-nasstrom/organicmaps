@@ -46,6 +46,9 @@ struct SidePanel: View {
         if let turn = panel.turn {
           turnSign(turn)
           gap
+        } else if let meters = panel.metersToRoute?.doubleValue {
+          offRouteSign(meters)
+          gap
         }
         Group {
           mainNumber
@@ -166,6 +169,21 @@ struct SidePanel: View {
         .accessibilityHidden(!turn.isDistanceShown)
     }
     .opacity(turn.isEmphasised ? 1 : 0.8)
+  }
+
+  /// In the turn's place, of its size when not near: the route is this far.
+  private func offRouteSign(_ meters: Double) -> some View {
+    VStack(spacing: 2 * scale) {
+      Image(systemName: "exclamationmark.triangle.fill")
+        .font(.system(size: 23 * scale, weight: .semibold))
+        .foregroundStyle(palette.danger)
+        .frame(height: 33 * scale)
+        .accessibilityLabel(L("watch_off_route"))
+      PanelValue(distance: meters)
+        .line(font: digits(13, .bold), unitFont: digits(11, .bold))
+        .foregroundStyle(palette.primaryText)
+        .frame(height: 14 * scale)
+    }
   }
 
   private var mainNumber: some View {
@@ -379,6 +397,8 @@ extension AppModel {
         : navigator.isTurnPanelDue
     }
     route.isOffRoute = details?.distanceToRoute != nil
+    // The phone tells it only once it is sure, as on Wear OS.
+    route.metersToRoute = followsPhone ? nil : navigator.metersToRoute.map(NSNumber.init)
     route.isWrongWay = navigator.isWrongWay
     route.isOnApproach = details?.toStart == true
     route.metersLeft = details?.remainingDistance.map { NSNumber(value: $0.meters) }

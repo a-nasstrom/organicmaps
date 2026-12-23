@@ -129,10 +129,10 @@ struct NavigationStatsScreen: View {
   }
 
   private var controlsPage: some View {
-    VStack(spacing: 4) {
-      // Away from the map its notices are told here too, in a line of their own: the cards stay seen and in reach. No
-      // turn is drawn here to give way to.
-      let notice = app.notice(beside: app.sidePanel, isTurnShown: false)
+    // Away from the map its notices are told here too, in a line of their own: the cards stay seen and in reach. No turn
+    // is drawn here to give way to.
+    let notice = app.notice(beside: app.sidePanel, isTurnShown: false)
+    return VStack(spacing: 4) {
       if notice != .none {
         NoticePanel(notice: notice)
           .environment(\.isNoticeOneLine, true)
@@ -159,6 +159,7 @@ struct NavigationStatsScreen: View {
         }
       }
     }
+    .seenNotice(notice, on: .cards, isOnTop: page == Self.controlsPage && app.path.last == .navigationStats)
     .tag(Self.controlsPage)
   }
 

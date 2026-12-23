@@ -208,6 +208,7 @@ struct MapScreen: View {
   var body: some View {
     let panel = app.sidePanel
     let panelWidth = Self.width(of: panel)
+    let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
     GeometryReader { geometry in
       ZStack {
         // With the wrist down the map is not drawn (AlwaysOnScreen over it).
@@ -331,7 +332,6 @@ struct MapScreen: View {
     }
     .overlay(alignment: .top) {
       Group {
-        let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
         if notice != .none {
           // One at a time, over the map's part.
           NoticePanel(notice: notice)
@@ -348,6 +348,7 @@ struct MapScreen: View {
       .padding(.horizontal, 4)
       .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
+    .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && app.placeDetails == nil)
     .environment(\.layoutDirection, .leftToRight)
     .overlay {
       if navigator.phase == .building {
