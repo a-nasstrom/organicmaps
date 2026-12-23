@@ -536,12 +536,13 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-// The mark at the position: 1 for the arrow of the way, 0 for the dot; its angle from the north, negative for none.
+// The mark at the position: its kind's number and its angle from the north, negative for none.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePositionMark(
-    JNIEnv * env, jclass, jboolean isMoving, jboolean isNavigating, jdouble wayCourse, jdouble heading)
+    JNIEnv * env, jclass, jint view, jboolean isMoving, jboolean isNavigating, jdouble wayCourse, jdouble heading)
 {
-  auto const mark = wearable::GetPositionMark(isMoving, isNavigating, wayCourse, heading);
-  double const values[] = {mark.m_kind == wearable::PositionMark::Kind::WayArrow ? 1.0 : 0.0, mark.m_angle};
+  auto const mark =
+      wearable::GetPositionMark(static_cast<wearable::View>(view), isMoving, isNavigating, wayCourse, heading);
+  double const values[] = {static_cast<double>(mark.m_kind), mark.m_angle};
   jdoubleArray array = env->NewDoubleArray(2);
   env->SetDoubleArrayRegion(array, 0, 2, values);
   return array;

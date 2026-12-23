@@ -305,13 +305,14 @@ internal object WearMapNative {
     external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
 
     /**
-     * The mark at the position (wearable::GetPositionMark): 1 for the arrow of the way, 0 for the dot; its angle from
-     * the north, negative for the dot alone. The course and the compass's heading negative when not known.
+     * The mark at the position (wearable::GetPositionMark): its kind's number and its angle from the north, negative
+     * for the dot alone. The course and the compass's heading negative when not known.
      */
     @JvmStatic
     external fun nativePositionMark(
         isMoving: Boolean,
         isNavigating: Boolean,
+        view: Int,
         wayCourse: Double,
         heading: Double,
     ): DoubleArray

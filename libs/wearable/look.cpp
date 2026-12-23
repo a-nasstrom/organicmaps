@@ -73,7 +73,7 @@ Look constexpr kNeonBlue = {
     .m_routeOutline = 0x6696FF3C,
     .m_approach = 0xFFFFB020,
     .m_chevron = 0xE6010611,
-    .m_position = 0xFFEAF6FF,
+    .m_position = 0xFFFFFFFF,
     .m_positionRim = 0xFF010611,
     .m_progressDone = 0xFFA6FF3D,
     .m_progressLeft = 0x4062C2FF,
@@ -140,6 +140,16 @@ MapStyle GetMapStyle(View view, bool outdoors)
   case View::Count: break;
   }
   UNREACHABLE();
+}
+
+bool HasPlainMarks(View view)
+{
+  return view == View::NeonBlue || view == View::Roadster;
+}
+
+bool HasDotBadges(View view)
+{
+  return view == View::Roadster;
 }
 
 View GetView(MapStyle style)

@@ -52,6 +52,8 @@ final class MapLayer: ObservableObject {
     var point: CGPoint
     /// Navigating while moving: the arrow where the user goes in place of the dot (libs/wearable/position_mark.hpp).
     var isWayArrow = false
+    /// That arrow alone, without the accuracy, in the neon views.
+    var isPlain = false
     /// The arrow's way, or where the triangle at the dot's rim points by the compass, degrees clockwise from the
     /// screen's up; nil for the dot alone.
     var angle: Double?
@@ -1552,10 +1554,11 @@ final class MapModel: NSObject, ObservableObject {
       // Off navigation, a route only planned, navigating and stopped: the dot and the triangle at its rim where the
       // watch looks by the compass; navigating while moving the arrow where the user goes, in place of the dot,
       // without the compass too (plan step 19).
-      let mark = WatchPosition.mark(isMoving: movingCourse != nil, isNavigating: isNavigating, wayCourse: shownBearing,
-                                    heading: shownLook ?? -1)
+      let mark = WatchPosition.mark(view: view, isMoving: movingCourse != nil, isNavigating: isNavigating,
+                                    wayCourse: shownBearing, heading: shownLook ?? -1)
       position = MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale),
                                    isWayArrow: mark.isWayArrow,
+                                   isPlain: mark.isPlain,
                                    angle: mark.angle >= 0 ? mark.angle - camera.heading : nil,
                                    accuracyRadius: hypot(edge.x - point.x, edge.y - point.y) / scale,
                                    isDimmed: isPositionLost)

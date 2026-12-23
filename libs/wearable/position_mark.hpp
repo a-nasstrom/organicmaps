@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/look.hpp"
+
 #include "wearable/position_quality.hpp"
 #include "wearable/workout_route.hpp"
 
@@ -60,6 +62,8 @@ struct PositionMark
     Dot,
     // The arrow of the way in place of the dot.
     WayArrow,
+    // The same alone: no circle of the accuracy, only a thin edge. In the views with plain marks.
+    PlainArrow,
   };
 
   Kind m_kind = Kind::Dot;
@@ -70,7 +74,7 @@ struct PositionMark
 // The mark for the moving and the navigation (started) with the way's course (GetWayCourse) and the compass's
 // heading, each negative when not known. The arrow only navigating, moving and with a course; the triangle never from
 // the course.
-PositionMark GetPositionMark(bool isMoving, bool isNavigating, double wayCourse, double heading);
+PositionMark GetPositionMark(View view, bool isMoving, bool isNavigating, double wayCourse, double heading);
 
 std::string DebugPrint(PositionMark::Kind kind);
 

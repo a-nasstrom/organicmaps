@@ -8,6 +8,8 @@ typedef struct NS_SWIFT_NAME(WatchPositionMark)
 {
   /// Navigating while moving: the arrow of the way in place of the dot.
   bool isWayArrow;
+  /// That arrow alone, without the accuracy, in the neon views.
+  bool isPlain;
   /// The arrow's way, or where the dot's triangle points, from the north; negative for the dot alone.
   double angle;
 } MWMWatchPositionMark;
@@ -187,10 +189,11 @@ NS_SWIFT_NAME(WatchPosition)
 
 /// The mark for the moving and the navigation (started), with the way's course and the compass's heading, each
 /// negative when not known: the arrow only navigating, moving and with a course.
-+ (MWMWatchPositionMark)markWhenMoving:(BOOL)isMoving
-                            navigating:(BOOL)isNavigating
-                             wayCourse:(double)wayCourse
-                               heading:(double)heading NS_SWIFT_NAME(mark(isMoving:isNavigating:wayCourse:heading:));
++ (MWMWatchPositionMark)markInView:(MWMWatchView)view
+                            moving:(BOOL)isMoving
+                        navigating:(BOOL)isNavigating
+                         wayCourse:(double)wayCourse
+                           heading:(double)heading NS_SWIFT_NAME(mark(view:isMoving:isNavigating:wayCourse:heading:));
 
 /// Where the user goes: along the route while on it, else the course.
 + (double)wayCourse:(double)course routeCourse:(double)routeCourse NS_SWIFT_NAME(wayCourse(_:routeCourse:));

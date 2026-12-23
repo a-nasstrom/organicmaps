@@ -29,6 +29,12 @@ MapStyle GetMapStyle(View view, bool outdoors);
 // The view of a map drawn in this style.
 View GetView(MapStyle style);
 
+// The neon views carry almost nothing on the map: a plain arrow at the position, the route's points as small marks in
+// its colors and not as pictures.
+bool HasPlainMarks(View view);
+// Roadster's places are dots with a pale center, without a symbol.
+bool HasDotBadges(View view);
+
 // The colors of a view by what they tell, not by the widget they are in: 0xAARRGGBB. A widget may lay a surface over
 // the map with its own opacity. The bridges follow the fields by their order: add one there too.
 struct Look
