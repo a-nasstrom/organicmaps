@@ -780,7 +780,7 @@ UNIT_TEST(WatchBridge_MapLabels)
   cpu_render::SymbolAtlas const atlas;
   watch::SymbolImages symbols(nullptr, atlas);
   watch::LabelImages images;
-  auto labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed symbols:symbols images:images];
+  auto labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed marks:{} symbols:symbols images:images];
   TEST_EQUAL(labels.labels.count, 2, ());
   TEST(labels.labels[0].image == labels.labels[1].image, ());
   TEST_EQUAL(labels.labels[0].centerPx.x, 50, ());
@@ -809,7 +809,18 @@ UNIT_TEST(WatchBridge_MapLabels)
   // The images outlive the cache.
   images.Clear();
   TEST_EQUAL(CGImageGetWidth(labels.capsules[0].image), 202, ());
-  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed symbols:symbols images:images];
+  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed marks:{} symbols:symbols images:images];
   TEST(labels.wayName.image == labels.capsules[0].image, ());
+
+  // The user's marks are under the labels, those of a kind with one image.
+  wearable::UserFrame::Mark mark;
+  mark.m_center = {70, 80};
+  mark.m_radius = 10;
+  mark.m_outlineWidth = 2;
+  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed marks:{mark, mark} symbols:symbols images:images];
+  TEST_EQUAL(labels.labels.count, 4, ());
+  TEST_EQUAL(labels.labels[0].centerPx.x, 70, ());
+  TEST_GREATER(labels.labels[0].sizePx.width, 24, ());
+  TEST(labels.labels[0].image == labels.labels[1].image, ());
 }
 }  // namespace watch_bridge_tests

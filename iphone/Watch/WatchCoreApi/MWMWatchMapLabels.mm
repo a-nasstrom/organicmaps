@@ -57,6 +57,7 @@
 @implementation MWMWatchMapLabels
 
 - (instancetype)initWithPlaced:(cpu_render::PlacedOverlays const &)placed
+                         marks:(std::vector<wearable::UserFrame::Mark> const &)marks
                        symbols:(watch::SymbolImages &)symbols
                         images:(watch::LabelImages &)images
 {
@@ -64,6 +65,8 @@
   if (self)
   {
     NSMutableArray<MWMWatchMapLabel *> * labels = [NSMutableArray array];
+    for (auto const & mark : marks)
+      [labels addObject:[[MWMWatchMapLabel alloc] initWithImage:images.GetMark(mark) center:mark.m_center angle:0]];
     for (auto const & symbol : placed.m_symbols)
     {
       CGImageRef const image = symbols.Get(symbol.m_name);

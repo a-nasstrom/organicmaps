@@ -19,6 +19,14 @@ struct SettingsScreen: View {
           ForEach(group.rows, id: \.self) { row($0) }
         }
       }
+#if DEBUG
+      // For trials of the tilted map; not for the users, so not translated.
+      Picker("Tilt (debug)", selection: $model.tiltSetting) {
+        ForEach([-1.0, 0, 20, 25, 30, 35], id: \.self) { degrees in
+          Text(verbatim: degrees < 0 ? "Auto" : "\(Int(degrees))°")
+        }
+      }
+#endif
     }
     .navigationTitle(L("settings"))
   }

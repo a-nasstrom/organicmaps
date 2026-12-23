@@ -1,8 +1,9 @@
+import simd
 import SwiftUI
 
 /// The labels over the map's frame, a layer of their own: the frame is moved, turned and scaled to the camera, a label
-/// only goes to its place there, upright and in its size, but a text along a line turns with the line. On an outing the
-/// name of the way being followed is under the position.
+/// only goes to its place there, upright and in its size, but a text along a line turns with the line. The user's marks
+/// are among them. On an outing the name of the way being followed is under the position.
 struct MapLabelsView: View {
   @EnvironmentObject private var model: MapModel
   @ObservedObject var layer: MapLayer
@@ -12,10 +13,11 @@ struct MapLabelsView: View {
     Color.clear
       .overlay {
         if let frame = layer.frame {
-          MapLabelsCanvas(labels: frame.labels, sizePx: frame.sizePx, scale: model.scale,
-                          turn: MapLabelsCanvas.Turn(layer.placement))
+          let place = MapLabelsCanvas.Place(layer.placement, sizePx: frame.sizePx)
+          MapLabelsCanvas(labels: frame.labels, sizePx: place.isWhole ? frame.screenPx : frame.sizePx,
+                          scale: model.scale, place: place)
             .equatable()
-            .offset(layer.placement.offset)
+            .offset(place.isWhole ? .zero : layer.placement.offset)
         }
       }
       .overlay {
@@ -30,37 +32,36 @@ struct MapLabelsView: View {
   }
 }
 
-/// Drawn again only for other labels or when the frame is turned or scaled: moved, it goes as it is.
+/// Drawn again only for other labels or when the frame is turned or scaled: moved, it goes as it is. Tilted, each label
+/// moves by its own way: it is drawn again for every step.
 private struct MapLabelsCanvas: View, Equatable {
-  /// How the frame is turned and scaled around its anchor, as MapLayer.Placement.
-  struct Turn: Equatable {
+  /// Where the frame's pixels go, as MapLayer.Placement.
+  struct Place: Equatable {
     let degrees: Double
-    let scale: Double
-    let anchor: UnitPoint
+    let matrix: simd_double3x3
+    /// To the screen's pixels, the frame's move too; within the frame otherwise.
+    let isWhole: Bool
 
-    init(_ placement: MapLayer.Placement) {
+    init(_ placement: MapLayer.Placement, sizePx: CGSize) {
       degrees = placement.rotation
-      scale = placement.scale
-      anchor = placement.anchor
-    }
-
-    func place(_ pointPx: CGPoint, sizePx: CGSize) -> CGPoint {
-      let center = CGPoint(x: anchor.x * sizePx.width, y: anchor.y * sizePx.height)
-      let transform = CGAffineTransform(translationX: center.x, y: center.y)
-        .rotated(by: degrees * .pi / 180)
-        .scaledBy(x: scale, y: scale)
-        .translatedBy(x: -center.x, y: -center.y)
-      return pointPx.applying(transform)
+      isWhole = placement.projection != nil
+      let center = CGPoint(x: placement.anchor.x * sizePx.width, y: placement.anchor.y * sizePx.height)
+      matrix = placement.projection ?? simd_double3x3(
+        CGAffineTransform(translationX: center.x, y: center.y)
+          .rotated(by: placement.rotation * .pi / 180)
+          .scaledBy(x: placement.scale, y: placement.scale)
+          .translatedBy(x: -center.x, y: -center.y)
+      )
     }
   }
 
   let labels: WatchMapLabels
   let sizePx: CGSize
   let scale: CGFloat
-  let turn: Turn
+  let place: Place
 
   nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.labels === rhs.labels && lhs.sizePx == rhs.sizePx && lhs.scale == rhs.scale && lhs.turn == rhs.turn
+    lhs.labels === rhs.labels && lhs.sizePx == rhs.sizePx && lhs.scale == rhs.scale && lhs.place == rhs.place
   }
 
   var body: some View {
@@ -81,7 +82,7 @@ private struct MapLabelsCanvas: View, Equatable {
   }
 
   private func draw(_ label: WatchMapLabel, in context: GraphicsContext) {
-    let center = turn.place(label.centerPx, sizePx: sizePx), size = label.sizePx
+    let center = place.matrix.project(label.centerPx), size = label.sizePx
     let image = Image(decorative: label.image, scale: 1)
     guard label.angle != 0 else {
       // On whole pixels a text is sharp.
@@ -91,12 +92,12 @@ private struct MapLabelsCanvas: View, Equatable {
     }
     var context = context
     context.translateBy(x: center.x, y: center.y)
-    context.rotate(by: .radians(label.angle) + .degrees(turn.degrees))
+    context.rotate(by: .radians(label.angle) + .degrees(place.degrees))
     context.draw(image, in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
   }
 
   private func draw(_ badge: WatchMapBadge, in context: GraphicsContext) {
-    let center = turn.place(badge.centerPx, sizePx: sizePx)
+    let center = place.matrix.project(badge.centerPx)
     let circle = CGRect(origin: center, size: .zero).insetBy(dx: -badge.radiusPx, dy: -badge.radiusPx)
     context.fill(Path(ellipseIn: circle), with: .color(Color(argb: badge.fillArgb)))
     if badge.isDot {
