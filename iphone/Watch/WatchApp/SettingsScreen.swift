@@ -9,6 +9,7 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
   @AppStorage(Navigator.lapsKey) private var laps = false
+  @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
@@ -117,6 +118,12 @@ struct SettingsScreen: View {
     case .routingOptions:
       NavigationLink(value: Screen.routeOptions) {
         MarqueeText(text: L("driving_options_title"))
+      }
+    case .backLeads:
+      Picker(marquee: L("watch_back_leads"), selection: $backSetting) {
+        MarqueeText(text: WatchBackMode.track.title).tag(WatchBackSetting.track)
+        MarqueeText(text: WatchBackMode.shortest.title).tag(WatchBackSetting.shortest)
+        MarqueeText(text: L("watch_back_ask")).tag(WatchBackSetting.ask)
       }
     case .units:
       Picker(marquee: L("measurement_units"), selection: $model.imperialUnits) {

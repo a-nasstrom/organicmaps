@@ -3,8 +3,8 @@ import SwiftUI
 /// The workout's metrics in the summary's look, a screen at a time (the crown or a swipe): pages of four tiles
 /// (two larger with the large font setting) set by the kind of workout (wearable::workout_metrics), a tile
 /// changed by holding it; navigating, a page of what is left of the route; the elevation chart (the route's,
-/// colored by its grades, or the heights done) and the heart rate chart in the zones' colors, each a page; the
-/// controls last.
+/// colored by its grades, or the heights done) and the heart rate chart in the zones' colors, each a page. The
+/// controls' cards are first.
 struct NavigationStatsScreen: View {
   @Environment(\.palette) var palette
   @EnvironmentObject var app: AppModel
@@ -16,12 +16,12 @@ struct NavigationStatsScreen: View {
   /// Grows when the user changes a field: the kept pages are read again.
   @State private var changes = 0
   /// The page shown, kept across the screen's updates each second.
-  @State private var page = 0
+  @State private var page = Self.controlsPage
 
   static let aheadPage = 99
   private static let elevationPage = 100
   private static let heartRatePage = 101
-  private static let controlsPage = 102
+  fileprivate static let controlsPage = 102
 
   private var kind: WatchWorkoutKind { navigator.workoutKind }
   private var isNavigating: Bool { navigator.phase == .navigating }
@@ -36,8 +36,8 @@ struct NavigationStatsScreen: View {
       .map { $0.compactMap { WatchMetric(rawValue: $0.intValue) } }
   }
 
-  /// The pages in the core's order, the same as on Wear OS (wearable::screen::GetPages): what lies ahead right after
-  /// the first fields, as wanted at a stop; the controls next.
+  /// The pages in the core's order, the same as on Wear OS (wearable::screen::GetPages): the controls first, what lies
+  /// ahead right after the first fields, as wanted at a stop.
   private var pageOrder: [WatchPage] {
     WatchLists.pages(hasAhead: isNavigating && !navigator.upcomingAhead.isEmpty,
                      hasMoreFields: pages.count > 1,
@@ -49,7 +49,13 @@ struct NavigationStatsScreen: View {
   }
 
   var body: some View {
-    TabView(selection: $page) {
+    // With the wrist down there are no controls: the first fields stand for them, and they are back with it up.
+    TabView(selection: Binding(get: { isLuminanceReduced && page == Self.controlsPage ? 0 : page },
+                               set: { shown in
+                                 if !isLuminanceReduced {
+                                   page = shown
+                                 }
+                               })) {
       ForEach(pageOrder, id: \.self) { page in
         switch page {
         case .fields: fieldsPage(0)
@@ -123,37 +129,37 @@ struct NavigationStatsScreen: View {
   }
 
   private var controlsPage: some View {
-    ScrollView {
-      VStack(spacing: 8) {
-        NavigationControls()
-        healthAccess
+    GeometryReader { geometry in
+      ScrollView {
+        VStack(spacing: 6) {
+          OutingCards(height: geometry.size.height)
+          healthAccess
+        }
       }
     }
-    // A lap by hand is taken here, away from the map's banner: told here too, at the top wherever the page is scrolled,
-    // not under the controls out of sight. The buttons under it still take their taps.
+    // A lap and a mark by hand are taken here, away from the map's banner: told here too, at the top wherever the page
+    // is scrolled. The cards under it still take their taps.
     .overlay(alignment: .top) {
-      if let lap = navigator.lapNotice {
-        LapPanel(lap: lap)
-          .padding(.horizontal, 6)
-          .allowsHitTesting(false)
+      Group {
+        if let mark = navigator.markNotice {
+          MarkPanel(mark: mark)
+        } else if let lap = navigator.lapNotice {
+          LapPanel(lap: lap)
+        }
       }
+      .padding(.horizontal, 6)
+      .allowsHitTesting(false)
     }
     .tag(Self.controlsPage)
   }
 
-  /// Not measured: asked again while the system can ask, else where the access is changed.
+  /// Not measured: asked again while the system can ask.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring, !workout.isEndedBySystem {
-      if workout.canAskHealth {
-        Button(action: workout.askHealth) {
-          MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
-        }
-        .tint(palette.heart)
-      } else {
-        Text(L("watch_health_hint"))
-          .font(.system(size: 11))
-          .foregroundStyle(.secondary)
+    if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
+      Button(action: workout.askHealth) {
+        MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
       }
+      .tint(palette.heart)
     }
   }
 

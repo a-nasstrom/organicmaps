@@ -131,6 +131,44 @@ std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice con
   return back;
 }
 
+WayBack GetResumeWayBack(std::vector<ms::LatLon> const & line, std::vector<RouteBreak> const & breaks,
+                         double passedMeters, ms::LatLon const & user)
+{
+  // The line saved is rounded: its meters are not quite the route's.
+  double constexpr kRoundingMeters = 2;
+  auto const getLength = [](std::vector<ms::LatLon> const & points)
+  {
+    double length = 0;
+    for (size_t i = 1; i < points.size(); ++i)
+      length += ms::DistanceOnEarth(points[i - 1], points[i]);
+    return length;
+  };
+  auto const rest = GetResumeLine(line, passedMeters, user);
+  WayBack back;
+  if (rest.empty())
+    return back;
+  back.m_target = rest.back();
+  back.m_line = {rest.front()};
+  double const length = getLength(line);
+  double meters = length - getLength(rest);
+  auto next = breaks.begin();
+  while (next != breaks.end() && next->m_toMeters <= meters + kRoundingMeters)
+    ++next;
+  for (size_t i = 1; i < rest.size(); ++i)
+  {
+    meters += ms::DistanceOnEarth(rest[i - 1], rest[i]);
+    if (next != breaks.end() && meters > next->m_fromMeters + kRoundingMeters)
+    {
+      if (meters < next->m_toMeters - kRoundingMeters && i + 1 < rest.size())
+        continue;
+      back.m_breaks.push_back(back.m_line.size());
+      ++next;
+    }
+    back.m_line.push_back(rest[i]);
+  }
+  return back;
+}
+
 std::string DebugPrint(BackChoice const & choice)
 {
   return (choice.m_mark == 0 ? "start" : "mark " + std::to_string(choice.m_mark)) +

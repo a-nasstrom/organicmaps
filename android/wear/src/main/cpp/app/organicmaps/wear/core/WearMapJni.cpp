@@ -582,13 +582,6 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeS
   return ToIntArray(env, wearable::screen::GetSettings(true /* hasHealthConnect */));
 }
 
-JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeControls(JNIEnv * env, jclass,
-                                                                                        jboolean countsLaps,
-                                                                                        jboolean canGoBackToStart)
-{
-  return ToIntArray(env, wearable::screen::GetControls(countsLaps, canGoBackToStart));
-}
-
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePages(
     JNIEnv * env, jclass, jboolean hasAhead, jboolean hasMoreFields, jboolean hasElevation, jboolean hasHeartRate,
     jboolean hasControls)
@@ -918,7 +911,7 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeL
 {
   using namespace wearable::screen;
   std::vector<int> const sizes = {static_cast<int>(MenuEntry::Settings) + 1, static_cast<int>(SettingsRow::Version) + 1,
-                                  static_cast<int>(Control::BackToStart) + 1, static_cast<int>(Page::HeartRate) + 1};
+                                  static_cast<int>(Page::HeartRate) + 1};
   return ToIntArray(env, sizes);
 }
 

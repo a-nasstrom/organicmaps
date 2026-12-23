@@ -82,6 +82,7 @@ internal class AppSession private constructor(private val app: Context, platform
         model.onPlanChanged = workout::planChanged
         model.onMotion = workout::motion
         workout.onMark = model::setWorkoutMark
+        workout.onMarks = renderer::setOutingMarks
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
         // The setting the waiting rows follow, after a restart too (review 9), until a download starts with its own.
@@ -125,6 +126,7 @@ internal class AppSession private constructor(private val app: Context, platform
             )
         navigator.onLocationNeeded = state::needLocation
         state.onHealthConnect = ::changeHealthConnect
+        state.onMarkPlace = ::markPlace
         // To the phone's health data only once the user kept it, deleted there when deleted here (review 2 P1-9).
         val healthHold = HealthHold(File(app.filesDir, HEALTH_HOLD_DIR))
         navigator.onWorkoutDone = { if (state.settings.healthConnect) healthHold.hold(it) }
@@ -192,15 +194,27 @@ internal class AppSession private constructor(private val app: Context, platform
     /** The last of the start's access questions is answered: the workout begins now if it went nowhere yet. */
     fun accessAnswered() = navigator.workout.accessAnswered()
 
-    /** A recording of the kind last chosen in the menu; during any workout the place is marked, named by its time. */
+    /** A recording of the kind last chosen in the menu; during any workout the place is marked. */
     fun recordOrMark() {
         if (navigator.workout.isRunning) {
-            val name = DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME)
-            if (state.markPosition(name)) taps.told()
+            markPlace()
         } else {
             state.clearSelection()
             navigator.startWorkout(navigator.startKind)
         }
+    }
+
+    /**
+     * A mark where the user is, a waypoint of the way: the outing's, told and on the map at once, and a place of My
+     * places named by its time. The same spot again is the same mark.
+     */
+    private fun markPlace() {
+        val (lat, lon) = model.myPosition() ?: return
+        val isNew = navigator.workout.dropMark(lat, lon)
+        if (isNew == false) return
+        state.library.save(DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME), lat, lon)
+        // On the approach to a route's start: a place only.
+        if (isNew == null) taps.told()
     }
 
     private fun changeHealthConnect(isOn: Boolean) {

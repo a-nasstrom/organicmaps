@@ -120,6 +120,17 @@ std::vector<m2::PointD> FloatLatLonsToPoints(JNIEnv * env, jfloatArray latLons)
   return points;
 }
 
+// Two values each, as nativeBreaks gives them.
+std::vector<wearable::RouteBreak> ToBreaks(JNIEnv * env, jdoubleArray values)
+{
+  std::vector<double> meters(static_cast<size_t>(env->GetArrayLength(values)));
+  env->GetDoubleArrayRegion(values, 0, static_cast<jsize>(meters.size()), meters.data());
+  std::vector<wearable::RouteBreak> breaks;
+  for (size_t i = 0; i + 1 < meters.size(); i += 2)
+    breaks.push_back({meters[i], meters[i + 1]});
+  return breaks;
+}
+
 jbyteArray ToJavaBytes(JNIEnv * env, std::vector<uint8_t> const & bytes)
 {
   jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
@@ -654,14 +665,24 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetHig
   reinterpret_cast<wear::WearMap *>(map)->SetHighlight(std::move(lines), static_cast<uint32_t>(argb));
 }
 
-// The planned route on the map, drawn under the labels; empty arrays clear it.
+// The planned route on the map, drawn under the labels, with its breaks (nativeBreaks); empty arrays clear it.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetRoute(JNIEnv * env, jclass, jlong map,
                                                                                    jfloatArray route,
-                                                                                   jfloatArray approach)
+                                                                                   jfloatArray approach,
+                                                                                   jdoubleArray breaks)
 {
   reinterpret_cast<wear::WearMap *>(map)->SetRoute(router_jni::FloatLatLonsToPoints(env, route),
-                                                   router_jni::FloatLatLonsToPoints(env, approach));
+                                                   router_jni::FloatLatLonsToPoints(env, approach),
+                                                   router_jni::ToBreaks(env, breaks));
 }
+
+// The marks dropped on the outing (SessionNative.nativeMarks), in their order; an empty array clears them.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetOutingMarks(JNIEnv * env, jclass,
+                                                                                         jlong map, jfloatArray latLons)
+{
+  reinterpret_cast<wear::WearMap *>(map)->SetOutingMarks(router_jni::FloatLatLonsToPoints(env, latLons));
+}
+
 // The lists' tracks: latitude and longitude pairs, the points of each line, its color.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTracks(JNIEnv * env, jclass, jlong map,
                                                                                     jfloatArray latLons,

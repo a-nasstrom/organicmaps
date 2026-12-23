@@ -197,6 +197,9 @@ internal class AppState(
     /** Asks on the phone, or forgets what waits there. */
     var onHealthConnect: ((Boolean) -> Unit)? = null
 
+    /** A mark where the user is during an outing (AppSession). */
+    var onMarkPlace: (() -> Unit)? = null
+
     fun setHealthConnect(on: Boolean) {
         change(settings.copy(healthConnect = on))
         onHealthConnect?.invoke(on)
@@ -515,14 +518,6 @@ internal class AppState(
         } else {
             library.save(title, place.lat, place.lon)
         }
-    }
-
-    /** The user's position among the saved places, as a waypoint of the way; false without one. */
-    fun markPosition(name: String): Boolean {
-        val (lat, lon) = model.myPosition() ?: return false
-        // Pressed twice at one place, it is one mark.
-        library.save(name, lat, lon)
-        return true
     }
 
     /** The lists' bookmarks and tracks, the hearts of My places, and the selection's halo, unless the pin marks it. */

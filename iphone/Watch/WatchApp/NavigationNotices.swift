@@ -13,6 +13,8 @@ struct StatusPanel: View {
   /// A number under the text, never running with it nor cut (V-45): the distance back to the route. Beside the side
   /// panel one line has no room for both.
   var value: String?
+  /// The text shrinks down to this share before it runs.
+  var fitScale: CGFloat = 1
 
   var body: some View {
     HStack(spacing: 6) {
@@ -25,7 +27,7 @@ struct StatusPanel: View {
           .frame(width: 16, height: 16)
       }
       VStack(alignment: .leading, spacing: 0) {
-        MarqueeText(text: text)
+        MarqueeText(text: text, fitScale: fitScale)
         if let value {
           Text(value)
             .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
@@ -58,6 +60,18 @@ struct LapPanel: View {
       .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     StatusPanel(text: "\(L("watch_lap")) \(lap.number) · \(time)", systemImage: "flag.2.crossed.fill",
                 color: palette.noticeSurface, imageColor: palette.pause)
+  }
+}
+
+/// A mark dropped, or the one already at this spot: its number, for a few seconds.
+struct MarkPanel: View {
+  @Environment(\.palette) private var palette
+  let mark: WatchMark
+
+  var body: some View {
+    // The number on a line of its own: beside the side panel the word leaves it no room.
+    StatusPanel(text: L("watch_mark"), systemImage: "mappin", color: palette.noticeSurface,
+                imageColor: palette.accent, value: "\(mark.number)", fitScale: 0.75)
   }
 }
 

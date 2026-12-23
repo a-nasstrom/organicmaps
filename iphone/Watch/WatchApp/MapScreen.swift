@@ -558,6 +558,7 @@ struct MapScreen: View {
       (.routeStart, navigator.isRouteStarted),
       (.stopReached, navigator.isStopReached),
       (.lap, navigator.lapNotice != nil),
+      (.mark, navigator.markNotice != nil),
       (.daylight, navigator.daylightNotice != nil),
       (.placeAhead, navigator.nearAhead != nil),
     ]
@@ -592,6 +593,10 @@ struct MapScreen: View {
       // A lap ended: its number and moving time, a few seconds.
       if let lap = navigator.lapNotice {
         LapPanel(lap: lap)
+      }
+    case .mark:
+      if let mark = navigator.markNotice {
+        MarkPanel(mark: mark)
       }
     case .daylight:
       // The finish after the sunset, newly: a few seconds.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/guidance.hpp"
 #include "wearable/look.hpp"
 
 #include "cpu_render/display_list.hpp"
@@ -103,8 +104,12 @@ public:
   explicit UserLayer(double visualScale) : m_visualScale(visualScale) {}
 
   void SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks);
-  // An empty polyline clears the route.
-  void SetRoute(std::vector<m2::PointD> && polyline);
+  // An empty polyline clears the route. Over the breaks of a way back it is drawn as an approach: there it is only the
+  // map's proposal.
+  void SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks = {});
+  // The marks dropped on the outing under way, in their order: badges over the map's, the later ones first. A mark is
+  // saved with the heart too: until the outing ends its badge stands alone, without the heart and its name.
+  void SetOutingMarks(std::vector<m2::PointD> && marks) { m_outingMarks = std::move(marks); }
   // The approach to the route's start (Guidance), drawn apart from the route: dashed in its own color, not
   // to be taken for the route. An empty polyline clears it.
   void SetApproach(std::vector<m2::PointD> && polyline) { m_approach = std::move(polyline); }
@@ -133,9 +138,12 @@ public:
 private:
   void AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style, m2::RectD const & clipRect,
                ToScreenFn const & toScreen, UserFrame & frame) const;
-  // Chevrons along the route's line, pointing the way, as the navigation apps draw them: at a fixed spacing on
-  // the screen from the route's start, so that they stay on their places as the map moves or turns.
-  void AddRouteChevrons(m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const;
+  // Chevrons along a line of the route, pointing the way, as the navigation apps draw them: at a fixed spacing on
+  // the screen from the line's start, so that they stay on their places as the map moves or turns.
+  void AddRouteChevrons(std::vector<m2::PointD> const & points, m2::RectD const & clipRect, ToScreenFn const & toScreen,
+                        UserFrame & frame) const;
+  void AddApproach(std::vector<m2::PointD> const & points, m2::RectD const & clipRect, ToScreenFn const & toScreen,
+                   UserFrame & frame) const;
 
   double m_visualScale;
   Look m_look = GetLook(View::Light);
@@ -144,7 +152,11 @@ private:
   double m_fontScale = 1.0;
   std::vector<UserLine> m_tracks;
   std::vector<UserMark> m_bookmarks;
+  std::vector<m2::PointD> m_outingMarks;
   std::vector<m2::PointD> m_route;
+  // The same line cut at its breaks; what is between two parts is a break.
+  std::vector<std::vector<m2::PointD>> m_routeParts;
+  std::vector<std::vector<m2::PointD>> m_breaks;
   std::vector<m2::PointD> m_approach;
   std::vector<std::vector<m2::PointD>> m_regions;
   std::vector<std::vector<m2::PointD>> m_regionsOutline;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/guidance.hpp"
 #include "wearable/workout_session.hpp"
 
 #include "geometry/latlon.hpp"
@@ -66,6 +67,12 @@ double constexpr kWayBackToleranceMeters = 5;
 
 // None for a mark the outing does not have, or before its first position.
 std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice const & choice);
+
+// The rest of a way back followed when the app was killed, to be followed anew: from the route's line and its breaks
+// (Guidance::GetBreaks), both saved by the watch, and the progress journaled (GetResumeLine). The ways found over the
+// breaks are left out, RouteBuilder::BuildWayBack finds them again.
+WayBack GetResumeWayBack(std::vector<ms::LatLon> const & line, std::vector<RouteBreak> const & breaks,
+                         double passedMeters, ms::LatLon const & user);
 
 std::string DebugPrint(BackChoice const & choice);
 }  // namespace wearable

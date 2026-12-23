@@ -145,9 +145,16 @@ internal class RouteData(
     var arrivalSeconds = timeSeconds + approach.timeSeconds
         private set
 
+    /** Of a way back, from and to in meters along the line: there it is only the map's proposal. */
+    var breaks = DoubleArray(0)
+        private set
+
     companion object {
+        /** The route the router keeps, on its thread; null for none. */
+        fun of(router: Long): RouteData? = read(RouterNative.nativeRouteData(router), RouterNative.nativeBreaks(router))
+
         /** The layout of WearRouter::GetRouteData; null for an empty buffer. */
-        fun read(bytes: ByteArray): RouteData? {
+        fun read(bytes: ByteArray, breaks: DoubleArray = DoubleArray(0)): RouteData? {
             if (bytes.isEmpty()) return null
             val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             val line = buffer.latLons()
@@ -157,6 +164,7 @@ internal class RouteData(
             val elevation = Elevation.read(buffer)
             return RouteData(line, distance, time, approach, elevation, Composition.read(buffer)).apply {
                 arrivalSeconds = buffer.double
+                this.breaks = breaks
             }
         }
     }

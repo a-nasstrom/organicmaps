@@ -143,6 +143,7 @@ std::string DebugPrint(Notice notice)
   case Notice::RouteStart: return "RouteStart";
   case Notice::StopReached: return "StopReached";
   case Notice::Lap: return "Lap";
+  case Notice::Mark: return "Mark";
   case Notice::Daylight: return "Daylight";
   case Notice::PlaceAhead: return "PlaceAhead";
   }

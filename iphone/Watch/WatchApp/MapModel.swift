@@ -920,10 +920,12 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
-  func setRoute(_ state: WatchRouteState, isNew: Bool) {
+  /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks).
+  func setRoute(_ state: WatchRouteState, breaks: [Double], isNew: Bool) {
     let latLons = state.polyline?.coordinates
+    let meters = breaks.map { NSNumber(value: $0) }
     let core = core
-    queue.async { core.map?.setRouteLatLons(latLons) }
+    queue.async { core.map?.setRouteLatLons(latLons, breaks: meters) }
     let startsNavigation = state.isNavigating && !isNavigating
     shownRoute = state.isNavigating ? nil : state.polyline?.latLons
     isNavigating = state.isNavigating
@@ -940,6 +942,26 @@ final class MapModel: NSObject, ObservableObject {
       showRoute(polyline.latLons)
     }
     requestRender()
+  }
+
+  /// The marks dropped on the outing.
+  func setOutingMarks(_ marks: [WatchMark]) {
+    outingMarks = marks.map(\.coordinate)
+    let latLons = WatchPolyline(latLons: outingMarks.map { ($0.latitude, $0.longitude) }).coordinates
+    let core = core
+    queue.async { core.map?.setOutingMarksLatLons(latLons) }
+    updateTracks()
+  }
+
+  private var outingMarks: [CLLocationCoordinate2D] = []
+
+  /// A mark is saved to My Places too: until the outing ends it is its badge alone, not a heart under it.
+  private func isOutingMark(_ bookmark: WatchMapBookmark) -> Bool {
+    // About a meter.
+    let same = 1e-5
+    return outingMarks.contains {
+      abs($0.latitude - bookmark.coordinate.latitude) < same && abs($0.longitude - bookmark.coordinate.longitude) < same
+    }
   }
 
   func setCollections(_ collections: [WatchLibrary.Collection]) {
@@ -1077,7 +1099,7 @@ final class MapModel: NSObject, ObservableObject {
 
   private func updateTracks() {
     let tracks = collectionTracks + highlightedTrail
-    let bookmarks = collectionBookmarks + stopMarks + [selectionMark].compactMap { $0 }
+    let bookmarks = collectionBookmarks.filter { !isOutingMark($0) } + stopMarks + [selectionMark].compactMap { $0 }
     let core = core
     queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
     requestRender()

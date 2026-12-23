@@ -249,6 +249,7 @@ internal enum class PanelNotice {
     ROUTE_START,
     STOP_REACHED,
     LAP,
+    MARK,
     DAYLIGHT,
     PLACE_AHEAD,
     ;

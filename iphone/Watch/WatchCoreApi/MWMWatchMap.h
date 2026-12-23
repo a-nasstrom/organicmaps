@@ -123,7 +123,11 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D countryMapsCenter;
 
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
-- (void)setRouteLatLons:(nullable NSData *)latLons;
+/// `breaks` of a way back (`WatchRouter.wayBackBreaks`: pairs of from and to, meters along it) are drawn as an
+/// approach.
+- (void)setRouteLatLons:(nullable NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks;
+/// The marks dropped on the outing, interleaved as the route; nil clears them.
+- (void)setOutingMarksLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
 - (void)setApproachLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
