@@ -762,12 +762,13 @@ final class AppModel: ObservableObject {
     let onObjectShare = 0.35
     let place = tap.place.flatMap { tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare ? $0 : nil }
     // A tap by the way on an empty place of an outing's map would cover it with a card: only a long one there.
-    if place == nil, isOnOuting {
+    let routePoint = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters)
+    if place == nil, routePoint == nil, isOnOuting {
       return
     }
     shownLines = nil
     trailPreview = nil
-    if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
+    if let point = routePoint {
       pin = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
