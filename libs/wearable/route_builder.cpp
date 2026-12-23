@@ -27,6 +27,7 @@
 #include "geometry/parametrized_segment.hpp"
 
 #include "base/logging.hpp"
+#include "base/timer.hpp"
 
 #include "defines.hpp"
 
@@ -41,17 +42,13 @@ using namespace routing;
 
 namespace
 {
-// A route the watch cannot find in this time is not worth the battery: the router gives up (Cancelled),
-// as BRouter bounds its search; the phone's routes take seconds.
-uint32_t constexpr kBuildTimeoutSeconds = 30;
-
 // Out of time is not found, not cancelled by the user: the app tells it.
 RouterResultCode CheckTimeout(RouterResultCode code, RouterDelegate const & delegate)
 {
   if (code != RouterResultCode::Cancelled ||
       delegate.GetCancellable().CancellationStatus() != base::Cancellable::Status::DeadlineExceeded)
     return code;
-  LOG(LINFO, ("No route in", kBuildTimeoutSeconds, "seconds"));
+  LOG(LINFO, ("No route in time"));
   return RouterResultCode::RouteNotFound;
 }
 
@@ -323,10 +320,23 @@ RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const &
                                             std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
                                             std::shared_ptr<Route> & route, std::vector<RouteBreak> & routeBreaks)
 {
+  base::Timer const timer;
+  WayFinder const finder{
+      [&](m2::PointD const & from, m2::PointD const & to, uint32_t seconds, std::shared_ptr<Route> & way)
+  { return Build(type, {from, to}, way, seconds); }, [&timer] { return timer.ElapsedSeconds(); }};
+  return BuildWayBack(type, user, line, breaks, finder, route, routeBreaks);
+}
+
+RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const & user,
+                                            std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
+                                            WayFinder const & finder, std::shared_ptr<Route> & route,
+                                            std::vector<RouteBreak> & routeBreaks)
+{
   route.reset();
   routeBreaks.clear();
   if (line.size() < 2)
     return RouterResultCode::RouteNotFound;
+  double const deadline = finder.m_now() + kBuildTimeoutSeconds;
   WayBackLine way(user);
   auto nextBreak = breaks.begin();
   for (size_t i = 0; i < line.size(); ++i)
@@ -340,10 +350,16 @@ RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const &
       continue;
     }
     std::shared_ptr<Route> found;
-    auto const code = BuildApproach(type, way.m_last, line[i], found);
-    if (code == RouterResultCode::Cancelled)
-      return code;
-    way.AddBreak(code == RouterResultCode::NoError ? found : nullptr, line[i]);
+    double const left = deadline - finder.m_now();
+    if (left >= 1 && mercator::DistanceOnEarth(way.m_last, line[i]) > kApproachMeters)
+    {
+      auto const code = finder.m_find(way.m_last, line[i], static_cast<uint32_t>(left), found);
+      if (code == RouterResultCode::Cancelled)
+        return code;
+      if (code != RouterResultCode::NoError)
+        found.reset();
+    }
+    way.AddBreak(found, line[i]);
   }
   auto const code = BuildTrack(type, user, way.m_track, route);
   if (code == RouterResultCode::NoError)
@@ -519,7 +535,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
-                                     std::shared_ptr<Route> & route)
+                                     std::shared_ptr<Route> & route, uint32_t timeoutSeconds)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
@@ -535,7 +551,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
 
   // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();
-  m_delegate.SetTimeout(kBuildTimeoutSeconds);
+  m_delegate.SetTimeout(timeoutSeconds);
   RoutesResult result("watch", 0 /* routesId */);
   std::vector<m2::PointD> const points = checkpoints;
   RouterResultCode const code = CheckTimeout(

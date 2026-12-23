@@ -574,6 +574,44 @@ UNIT_TEST(WayBack_AnotherWayOverABreak)
   TEST(detour.m_finished, ());
 }
 
+// Three breaks and a router that finds nothing in time: all within one limit, the breaks left go straight.
+UNIT_TEST(WayBack_BuiltInOneLimit)
+{
+  std::vector<m2::PointD> const line = {At(0, 1400), At(0, 1200), At(0, 1000), At(0, 800),
+                                        At(0, 600),  At(0, 400),  At(0, 200),  At(0, 0)};
+  std::vector<size_t> const breaks = {2, 4, 6};
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  // Seconds a break takes; how many are asked for, the last within what is left.
+  struct Case
+  {
+    double m_seconds;
+    std::vector<uint32_t> m_limits;
+  };
+  for (auto const & c : std::vector<Case>{{30, {30}}, {20, {30, 10}}, {1, {30, 29, 28}}})
+  {
+    double now = 100;
+    std::vector<uint32_t> limits;
+    RouteBuilder::WayFinder const finder{
+        [&](m2::PointD const &, m2::PointD const &, uint32_t seconds, std::shared_ptr<routing::Route> &)
+    {
+      limits.push_back(seconds);
+      now += std::min<double>(seconds, c.m_seconds);
+      return RouterResultCode::RouteNotFound;
+    }, [&now] { return now; }};
+    Built built;
+    TEST_EQUAL(builder.BuildWayBack(VehicleType::Pedestrian, line.front(), line, breaks, finder, built.m_route,
+                                    built.m_breaks),
+               RouterResultCode::NoError, ());
+    TEST_EQUAL(limits, c.m_limits, ());
+    TEST_LESS_OR_EQUAL(now, 100 + RouteBuilder::kBuildTimeoutSeconds, ());
+    TEST_EQUAL(built.m_breaks.size(), 3, ());
+    for (auto const & b : built.m_breaks)
+      TEST_ALMOST_EQUAL_ABS(b.m_toMeters - b.m_fromMeters, 200.0, 2.0, ());
+    TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 1400.0, 5.0, ());
+  }
+}
+
 // Rebuilt over the break: from the user to its end, the rest as it was, its later breaks too.
 UNIT_TEST(WayBack_Rebuild)
 {
