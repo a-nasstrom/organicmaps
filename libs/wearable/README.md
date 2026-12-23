@@ -9,6 +9,8 @@ Depends on `cpu_render`, `routing`, `storage` (country borders and tree, the ter
 the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 
 - `wearable_framework.*`: `WearableFramework`, with the phone's map settings and the place under a tap.
+- `tilt.*`: the map leaned back on an outing: the angles, the matrix both watches draw the flat frame through, and
+  the position's place.
 - `user_layer.*`: the route, tracks and bookmarks projected to a frame.
 - `route_builder.*`: routes on the watch with `routing::IndexRouter`, along tracks and trails with
   `routing::TrackRouter`, trails of the map data.

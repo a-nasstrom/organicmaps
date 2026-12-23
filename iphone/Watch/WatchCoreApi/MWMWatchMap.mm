@@ -27,7 +27,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <list>
 #include <map>
 #include <memory>
@@ -64,13 +63,14 @@ wearable::screen::Screen MakeScreen(NSArray<NSNumber *> * controls, CGSize sizeP
 }
 
 wearable::Viewport MakeViewport(CLLocationCoordinate2D center, double zoom, double headingDegrees,
-                                CGPoint centerOffsetPx, CGSize sizePx)
+                                CGPoint centerOffsetPx, double tiltDegrees, CGSize sizePx)
 {
   wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
                               wearable::WearableFramework::ClampZoom(zoom), static_cast<uint32_t>(sizePx.width),
                               static_cast<uint32_t>(sizePx.height)};
   viewport.m_heading = headingDegrees * M_PI / 180;
   viewport.m_centerOffsetPx = {static_cast<float>(centerOffsetPx.x), static_cast<float>(centerOffsetPx.y)};
+  viewport.m_tilt = wearable::MakeTilt(tiltDegrees, sizePx.height);
   return viewport;
 }
 
@@ -93,15 +93,9 @@ os_log_t SignpostLog()
   return log;
 }
 
-bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
+bool SameView(wearable::Frame const & a, wearable::Frame const & b)
 {
-  return a.m_zoom == b.m_zoom && a.m_widthPx == b.m_widthPx && a.m_heightPx == b.m_heightPx &&
-         a.m_heading == b.m_heading && a.m_centerOffsetPx == b.m_centerOffsetPx;
-}
-
-bool SameView(wearable::Viewport const & a, wearable::Viewport const & b)
-{
-  return SameScale(a, b) && a.m_center == b.m_center;
+  return a.IsMoved(b) && a.m_ground.m_center == b.m_ground.m_center;
 }
 
 CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
@@ -251,10 +245,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   cpu_render::ColorArgb _background;
 
   double _headingDegrees;
-  wearable::Viewport _lastViewport;
-  // The labels and icons of the last frame, placed for _placedViewport at _placedTime.
+  double _tiltDegrees;
+  wearable::Frame _lastFrame;
+  // The labels and icons of the last frame, placed for _placedFrame at _placedTime.
   cpu_render::PlacedOverlays _placed;
-  wearable::Viewport _placedViewport;
+  wearable::Frame _placedFrame;
   double _placedTime;
   // Something drawn changed since the last frame; something that changes the labels did.
   BOOL _needsFrame;
@@ -592,6 +587,38 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CGPointMake(anchor.x, anchor.y);
 }
 
++ (double)tiltForOuting:(BOOL)isOuting
+              following:(BOOL)isFollowing
+                bicycle:(BOOL)isBicycle
+                   zoom:(double)zoom
+                setting:(double)setting
+{
+  return wearable::GetTiltDegrees(isOuting, isFollowing, isBicycle, zoom, setting);
+}
+
++ (double)stepTiltFrom:(double)shown to:(double)target seconds:(double)seconds
+{
+  return wearable::StepTilt(shown, target, seconds);
+}
+
++ (simd_double3x3)tiltMatrix:(double)degrees screenHeightPx:(double)heightPx
+{
+  auto const m = wearable::MakeTilt(degrees, heightPx).GetMatrix();
+  return simd_matrix_from_rows(simd_make_double3(m[0], m[1], m[2]), simd_make_double3(m[3], m[4], m[5]),
+                               simd_make_double3(m[6], m[7], m[8]));
+}
+
++ (MWMWatchFrameShape)frameShapeForSizePx:(CGSize)sizePx
+                           centerOffsetPx:(CGPoint)centerOffsetPx
+                                     tilt:(double)tiltDegrees
+                                 marginPx:(double)marginPx
+{
+  auto const viewport = MakeViewport({}, 0 /* zoom */, 0 /* heading */, centerOffsetPx, tiltDegrees, sizePx);
+  auto const ground = wearable::WearableFramework::GetFrame(viewport, static_cast<uint32_t>(marginPx)).m_ground;
+  return {CGSizeMake(ground.m_widthPx, ground.m_heightPx),
+          CGPointMake(ground.m_centerOffsetPx.x, ground.m_centerOffsetPx.y)};
+}
+
 + (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps
 {
   return wearable::screen::GetGuidedZoom(isBicycle, speedMps);
@@ -618,13 +645,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CGPointMake(move.x, move.y);
 }
 
-- (wearable::Viewport)viewportWithCenter:(CLLocationCoordinate2D)center zoom:(double)zoom sizePx:(CGSize)sizePx
+- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx tilt:(double)tiltDegrees
 {
-  return MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, sizePx);
-}
-
-- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx
-{
+  _tiltDegrees = tiltDegrees;
   _headingDegrees = heading;
   _centerOffsetPx = centerOffsetPx;
 }
@@ -644,9 +667,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                        zoom:(double)zoom
                                     heading:(double)heading
                              centerOffsetPx:(CGPoint)centerOffsetPx
+                                       tilt:(double)tiltDegrees
                                      sizePx:(CGSize)sizePx
 {
-  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx);
   ms::LatLon const latLon = mercator::ToLatLon(
       _framework->FromScreen(viewport, {static_cast<float>(pointPx.x), static_cast<float>(pointPx.y)}));
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
@@ -657,9 +681,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                         zoom:(double)zoom
                      heading:(double)heading
               centerOffsetPx:(CGPoint)centerOffsetPx
+                        tilt:(double)tiltDegrees
                       sizePx:(CGSize)sizePx
 {
-  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx);
   m2::PointF const point =
       _framework->ToScreen(viewport, mercator::FromLatLon(coordinate.latitude, coordinate.longitude));
   return CGPointMake(point.x, point.y);
@@ -667,35 +692,16 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 - (MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx radiusPx:(CGFloat)radiusPx
 {
-  m2::PointF const point(static_cast<float>(pointPx.x), static_cast<float>(pointPx.y));
-  cpu_render::PlacedTarget const * nearest = nullptr;
-  // Within the fingertip of its icon and label; the nearest by its icon (the anchor), so that a line
-  // crossing a long caption is nearer than the object.
   float constexpr kIconRadius = 8;
-  float const iconRadiusPx = kIconRadius * static_cast<float>(_scale);
-  float nearestDistance = std::numeric_limits<float>::max();
-  for (auto const & target : _placed.m_targets)
-  {
-    // A nameless icon tells about its object, as on the phone.
-    if (target.m_name.empty() && !target.m_featureId.IsValid())
-      continue;
-    m2::RectF rect = target.m_rect;
-    rect.Inflate(static_cast<float>(radiusPx), static_cast<float>(radiusPx));
-    if (!rect.IsPointInside(point))
-      continue;
-    float const distance = std::max(static_cast<float>(target.m_anchor.Length(point)) - iconRadiusPx, 0.0f);
-    if (distance < nearestDistance)
-    {
-      nearest = &target;
-      nearestDistance = distance;
-    }
-  }
+  auto const [nearest, distance] = wearable::WearableFramework::GetTapped(
+      _placedFrame, _placed, {static_cast<float>(pointPx.x), static_cast<float>(pointPx.y)},
+      static_cast<float>(radiusPx), kIconRadius * static_cast<float>(_scale));
   if (!nearest)
     return nil;
-  m2::PointD const mercator = _framework->FromScreen(_lastViewport, nearest->m_anchor);
+  m2::PointD const mercator = _framework->FromScreen(_placedFrame.m_ground, nearest->m_anchor);
   return [[MWMWatchPlace alloc] initWithName:nearest->m_name
                                     mercator:mercator
-                                  distancePx:nearestDistance
+                                  distancePx:distance
                                    featureId:nearest->m_featureId];
 }
 
@@ -712,11 +718,15 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 - (CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
                             zoom:(double)zoom
                           sizePx:(CGSize)sizePx
+                        marginPx:(double)marginPx
                     pendingTiles:(NSInteger *)pendingTiles
 {
-  wearable::Viewport const viewport = [self viewportWithCenter:center zoom:zoom sizePx:sizePx];
+  wearable::Frame const frame = wearable::WearableFramework::GetFrame(
+      MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, _tiltDegrees, sizePx),
+      static_cast<uint32_t>(marginPx));
+  wearable::Viewport const & ground = frame.m_ground;
   // Nothing new to show: the frame on the screen stays, as drape stops drawing when idle.
-  if (!_needsFrame && !_hasMovedLabels && SameView(viewport, _lastViewport))
+  if (!_needsFrame && !_hasMovedLabels && SameView(frame, _lastFrame))
   {
     if (pendingTiles)
       *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
@@ -725,15 +735,15 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _needsFrame = NO;
   os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
   os_signpost_interval_begin(SignpostLog(), signpost, "Frame");
-  auto const tiles = _framework->GetVisibleTiles(viewport);
+  auto const tiles = _framework->GetVisibleTiles(frame);
 
-  CGContextRef const context = watch::CreateFlippedContext(viewport.m_widthPx, viewport.m_heightPx);
+  CGContextRef const context = watch::CreateFlippedContext(ground.m_widthPx, ground.m_heightPx);
   watch::SetFillColor(context, _background);
-  CGContextFillRect(context, CGRectMake(0, 0, sizePx.width, sizePx.height));
+  CGContextFillRect(context, CGRectMake(0, 0, ground.m_widthPx, ground.m_heightPx));
   CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
 
   // Tiles go to their north-up square, turned by the heading around the center's point on the screen.
-  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(viewport);
+  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(ground);
   m2::PointF const screenCenter(space.m_viewport.m_widthPx / 2.0f, space.m_viewport.m_heightPx / 2.0f);
   CGContextSaveGState(context);
   CGContextTranslateCTM(context, space.m_anchor.x, space.m_anchor.y);
@@ -764,46 +774,47 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   std::sort(_pendingTiles.begin(), _pendingTiles.end(),
             [&](auto const & l, auto const & r) { return distance(l) < distance(r); });
 
-  wearable::UserFrame const user = _framework->GetUserFrame(viewport);
+  wearable::UserFrame const user = _framework->GetUserFrame(frame);
   watch::DrawUserFrame(context, user);
-  [self placeOverlaysFor:viewport tiles:tiles userLabels:user.m_labels];
-  _labels = [[MWMWatchMapLabels alloc] initWithPlaced:_placed symbols:*_symbols images:_labelImages];
-  _lastViewport = viewport;
+  [self placeOverlaysFor:frame tiles:tiles userLabels:user.m_labels];
+  _labels = [[MWMWatchMapLabels alloc] initWithPlaced:_placed marks:user.m_marks symbols:*_symbols images:_labelImages];
+  _lastFrame = frame;
 
-  CGImageRef const frame = CGBitmapContextCreateImage(context);
+  CGImageRef const image = CGBitmapContextCreateImage(context);
   CGContextRelease(context);
   if (pendingTiles)
     *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
   os_signpost_interval_end(SignpostLog(), signpost, "Frame");
-  return frame;
+  return image;
 }
 
 /// The labels and icons of the frame, also what a tap may select. While the map only moves, the last ones
 /// move with it until kLabelsIntervalSeconds passes; then they are placed again, also for new tiles.
-- (void)placeOverlaysFor:(wearable::Viewport const &)viewport
+- (void)placeOverlaysFor:(wearable::Frame const &)frame
                    tiles:(std::vector<wearable::VisibleTile> const &)tiles
               userLabels:(std::vector<cpu_render::Overlay> const &)userLabels
 {
   double const now = base::Timer::LocalTime();
-  if (!_needsPlacement && SameScale(viewport, _placedViewport))
+  if (!_needsPlacement && frame.IsMoved(_placedFrame))
   {
-    if (viewport.m_center == _placedViewport.m_center && !_hasMovedLabels)
+    m2::PointD const & placedCenter = _placedFrame.m_ground.m_center;
+    if (frame.m_ground.m_center == placedCenter && !_hasMovedLabels)
       return;
     if (now - _placedTime < kLabelsIntervalSeconds)
     {
-      m2::PointF const from = _framework->ToScreen(_placedViewport, _placedViewport.m_center);
-      m2::PointF const to = _framework->ToScreen(viewport, _placedViewport.m_center);
+      m2::PointF const from = _framework->ToScreen(_placedFrame.m_ground, placedCenter);
+      m2::PointF const to = _framework->ToScreen(frame.m_ground, placedCenter);
       _placed.Shift(to - from);
-      _placedViewport = viewport;
+      _placedFrame = frame;
       _hasMovedLabels = YES;
       return;
     }
   }
   os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
   os_signpost_interval_begin(SignpostLog(), signpost, "Labels");
-  _placed = _framework->PlaceOverlays(viewport, tiles, _measurer, userLabels);
+  _placed = _framework->PlaceOverlays(frame, tiles, _measurer, userLabels);
   os_signpost_interval_end(SignpostLog(), signpost, "Labels");
-  _placedViewport = viewport;
+  _placedFrame = frame;
   _placedTime = now;
   _needsPlacement = NO;
   _hasMovedLabels = NO;
@@ -852,7 +863,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 - (void)trimCaches
 {
   // The tiles of the last frame are drawn first again when the app comes back: they are the most recent.
-  size_t const visible = _framework->GetVisibleTiles(_lastViewport).size();
+  size_t const visible = _framework->GetVisibleTiles(_lastFrame).size();
   [self evictTilesOver:std::min(visible, _tileOrder.size())];
   _labelImages.Clear();
   LOG(LINFO, ("Kept", _tileOrder.size(), "tile images"));
@@ -896,7 +907,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                "ms,", list.m_geometry.size(), "primitives"));
   _tileOrder.push_front(key);
   CGImageRef const image = _tileImages[key];
-  [self evictTilesOver:GetTileImagesLimit(CGImageGetBytesPerRow(image) * CGImageGetHeight(image))];
+  // Never fewer than the frame shows, or the missing ones would be rendered over and over.
+  size_t const visible = _framework->GetVisibleTiles(_lastFrame).size();
+  [self evictTilesOver:std::max(visible, GetTileImagesLimit(CGImageGetBytesPerRow(image) * CGImageGetHeight(image)))];
   return YES;
 }
 

@@ -168,12 +168,6 @@ std::vector<uint8_t> WriteUserFrame(wearable::UserFrame const & frame)
   }
   return w.Take();
 }
-
-bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
-{
-  return a.m_zoom == b.m_zoom && a.m_widthPx == b.m_widthPx && a.m_heightPx == b.m_heightPx &&
-         a.m_heading == b.m_heading && a.m_centerOffsetPx == b.m_centerOffsetPx;
-}
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
@@ -236,13 +230,14 @@ std::string WearMap::GetSymbolsPng() const
   return png;
 }
 
-wearable::Viewport WearMap::MakeViewport(View const & view) const
+wearable::Frame WearMap::MakeFrame(View const & view)
 {
   wearable::Viewport viewport{mercator::FromLatLon(view.m_lat, view.m_lon),
                               wearable::WearableFramework::ClampZoom(view.m_zoom), view.m_widthPx, view.m_heightPx};
   viewport.m_heading = view.m_headingDegrees * M_PI / 180;
   viewport.m_centerOffsetPx = view.m_centerOffsetPx;
-  return viewport;
+  viewport.m_tilt = wearable::MakeTilt(view.m_tiltDegrees, view.m_heightPx);
+  return wearable::WearableFramework::GetFrame(viewport, view.m_marginPx);
 }
 
 bool WearMap::SetStyle(bool outdoors, wearable::View view)
@@ -313,11 +308,18 @@ void WearMap::InvalidateTiles()
   m_needsPlacement = true;
 }
 
+std::vector<float> WearMap::GetFrame(View const & view)
+{
+  auto const ground = MakeFrame(view).m_ground;
+  return {static_cast<float>(ground.m_widthPx), static_cast<float>(ground.m_heightPx), ground.m_centerOffsetPx.x,
+          ground.m_centerOffsetPx.y};
+}
+
 std::vector<float> WearMap::GetVisibleTiles(View const & view) const
 {
-  wearable::Viewport const viewport = MakeViewport(view);
-  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(viewport);
-  auto const tiles = m_framework.GetVisibleTiles(viewport);
+  wearable::Frame const frame = MakeFrame(view);
+  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(frame.m_ground);
+  auto const tiles = m_framework.GetVisibleTiles(frame);
   std::vector<float> out = {space.m_anchor.x, space.m_anchor.y, static_cast<float>(space.m_heading),
                             static_cast<float>(space.m_viewport.m_widthPx),
                             static_cast<float>(space.m_viewport.m_heightPx)};
@@ -346,30 +348,32 @@ std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
 // user's position.
 std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
 {
-  wearable::Viewport const viewport = MakeViewport(view);
+  wearable::Frame const frame = MakeFrame(view);
+  wearable::Viewport const & ground = frame.m_ground;
   double const now = base::Timer::LocalTime();
-  bool const sameScale = !m_needsPlacement && SameScale(viewport, m_placedViewport);
-  if (sameScale && viewport.m_center == m_placedViewport.m_center && !m_hasMovedLabels)
+  bool const isMoved = !m_needsPlacement && frame.IsMoved(m_placedFrame);
+  m2::PointD const & placedCenter = m_placedFrame.m_ground.m_center;
+  if (isMoved && ground.m_center == placedCenter && !m_hasMovedLabels)
   {
     // The same frame: the labels stay.
   }
-  else if (sameScale && now - m_placedTime < kLabelsIntervalSeconds)
+  else if (isMoved && now - m_placedTime < kLabelsIntervalSeconds)
   {
-    m2::PointF const from = m_framework.ToScreen(m_placedViewport, m_placedViewport.m_center);
-    m2::PointF const to = m_framework.ToScreen(viewport, m_placedViewport.m_center);
+    m2::PointF const from = m_framework.ToScreen(m_placedFrame.m_ground, placedCenter);
+    m2::PointF const to = m_framework.ToScreen(ground, placedCenter);
     m_placed.Shift(to - from);
     m_hasMovedLabels = true;
   }
   else
   {
-    auto const tiles = m_framework.GetVisibleTiles(viewport);
+    auto const tiles = m_framework.GetVisibleTiles(frame);
     // The marks' names first, as the watchOS app places them before the map's labels.
-    m_placed = m_framework.PlaceOverlays(viewport, tiles, measurer, m_framework.GetUserFrame(viewport).m_labels);
+    m_placed = m_framework.PlaceOverlays(frame, tiles, measurer, m_framework.GetUserFrame(frame).m_labels);
     m_placedTime = now;
     m_needsPlacement = false;
     m_hasMovedLabels = false;
   }
-  m_placedViewport = viewport;
+  m_placedFrame = frame;
 
   Writer w;
   w.U8(m_hasMovedLabels ? 1 : 0);
@@ -440,32 +444,13 @@ void WearMap::UpdateUserLayer()
 
 std::vector<uint8_t> WearMap::GetUserFrame(View const & view) const
 {
-  return WriteUserFrame(m_framework.GetUserFrame(MakeViewport(view)));
+  return WriteUserFrame(m_framework.GetUserFrame(MakeFrame(view)));
 }
 
 std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float iconRadiusPx)
 {
-  m2::PointF const point(x, y);
-  cpu_render::PlacedTarget const * nearest = nullptr;
-  float nearestDistance = std::numeric_limits<float>::max();
-  for (auto const & target : m_placed.m_targets)
-  {
-    // A nameless icon tells about its object, as on the phone.
-    if (target.m_name.empty() && !target.m_featureId.IsValid())
-      continue;
-    m2::RectF rect = target.m_rect;
-    rect.Inflate(radiusPx, radiusPx);
-    if (!rect.IsPointInside(point))
-      continue;
-    // Within the fingertip of its icon and label; the nearest by its icon (the anchor), so that a line crossing a
-    // long caption is nearer than the object.
-    float const distance = std::max(static_cast<float>(target.m_anchor.Length(point)) - iconRadiusPx, 0.0f);
-    if (distance < nearestDistance)
-    {
-      nearest = &target;
-      nearestDistance = distance;
-    }
-  }
+  auto const [nearest, distance] =
+      wearable::WearableFramework::GetTapped(m_placedFrame, m_placed, {x, y}, radiusPx, iconRadiusPx);
   Writer w;
   if (!nearest)
   {
@@ -473,12 +458,12 @@ std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float ic
     return w.Take();
   }
   m_picked = nearest->m_featureId;
-  ms::LatLon const latLon = mercator::ToLatLon(m_framework.FromScreen(m_placedViewport, nearest->m_anchor));
+  ms::LatLon const latLon = mercator::ToLatLon(m_framework.FromScreen(m_placedFrame.m_ground, nearest->m_anchor));
   w.U8(1);
   w.Str(nearest->m_name);
   w.F64(latLon.m_lat);
   w.F64(latLon.m_lon);
-  w.F32(nearestDistance);
+  w.F32(distance);
   w.U8(nearest->m_featureId.IsValid() ? 1 : 0);
   return w.Take();
 }

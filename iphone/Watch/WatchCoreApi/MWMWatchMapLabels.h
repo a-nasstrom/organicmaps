@@ -37,6 +37,7 @@ NS_SWIFT_SENDABLE
 NS_SWIFT_NAME(WatchMapLabels)
 NS_SWIFT_SENDABLE
 @interface MWMWatchMapLabels : NSObject
+/// The user's marks under the map's labels.
 @property(nonatomic, readonly) NSArray<MWMWatchMapLabel *> * labels;
 @property(nonatomic, readonly) NSArray<MWMWatchMapBadge *> * badges;
 @property(nonatomic, readonly) NSArray<MWMWatchMapLabel *> * capsules;

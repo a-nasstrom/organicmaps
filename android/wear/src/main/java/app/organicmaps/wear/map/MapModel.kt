@@ -9,11 +9,8 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.NavigationState
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -137,6 +134,7 @@ internal class MapModel(
     private val heading: Double? get() = positionHeading.look
 
     private var mapHeading = 0.0
+    private val tilt = TiltGlide()
     private var shownLat: Double? = null
     private var shownLon = 0.0
     private var shownMapHeading = 0.0
@@ -180,16 +178,6 @@ internal class MapModel(
 
     private val markTracker = MarkTracker(onMovingChanged = { movingChanged() }, onCheck = { moveShown() })
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-
-    private data class ZoomAnimation(val from: Double, val to: Double, val start: Long)
-
-    private data class Slide(
-        val fromLat: Double,
-        val fromLon: Double,
-        val toLat: Double,
-        val toLon: Double,
-        val start: Long,
-    )
 
     private var slide: Slide? = null
 
@@ -477,7 +465,7 @@ internal class MapModel(
     fun slideTo(lat: Double, lon: Double) {
         fit.dropFit()
         isFollowing = false
-        slide = Slide(this.lat, this.lon, lat, lon, SystemClock.uptimeMillis())
+        slide = Slide(this.lat to this.lon, lat to lon, SystemClock.uptimeMillis())
         startAnimating()
     }
 
@@ -489,7 +477,7 @@ internal class MapModel(
         slideTo(center[0], center[1])
     }
 
-    fun camera(): MapCamera = navigationView().camera(lat, lon, zoom)
+    fun camera(): MapCamera = navigationView().camera(lat, lon, zoom, tilt.on(heightPx))
 
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
     fun showMyPosition() {
@@ -504,15 +492,14 @@ internal class MapModel(
         if (zoom < minZoom) animateZoom(minZoom)
         val tileSize = renderer.tileSizePx
         if (smoothsMovement() && widthPx > 0 && tileSize > 0) {
-            val point = from.toScreen(target.first, target.second, widthPx, heightPx, tileSize)
-            val screens =
-                hypot(
-                    point[0] - widthPx / 2.0 - from.centerOffsetXPx,
-                    point[1] - heightPx / 2.0 - from.centerOffsetYPx,
-                ) / min(widthPx, heightPx)
-            val seconds = max(RETURN_MIN_S, screens / RETURN_SCREENS_PER_S)
-            if (seconds <= RETURN_MAX_S) {
-                returning = Returning(from, SystemClock.uptimeMillis(), (seconds * MS_PER_S).toLong())
+            returning =
+                Returning.of(
+                    from,
+                    from.toScreen(target.first, target.second, widthPx, heightPx, tileSize),
+                    widthPx,
+                    heightPx,
+                )
+            if (returning != null) {
                 startAnimating()
                 return
             }
@@ -600,10 +587,11 @@ internal class MapModel(
     // A step of the glides, the return and the zoom at the screen's rate while any goes on.
     private fun step() {
         val now = SystemClock.uptimeMillis()
-        val glided = stepShown((now - lastStep) / MS_PER_S)
+        val seconds = (now - lastStep) / MS_PER_S
+        val glided = stepShown(seconds)
         lastStep = now
-        // Both stepped every frame: the zoom and the slide go on together.
-        val zoomedAndSlid = stepZoom(now) and stepSlide(now)
+        // All stepped every frame: the zoom, the slide and the tilt go on together.
+        val zoomedAndSlid = stepZoom(now) and stepSlide(now) and tilt.step(seconds)
         val returned = (returning?.share ?: 1.0) >= 1.0
         val shown = shownLat
         if (isFollowing && shown != null) {
@@ -663,11 +651,10 @@ internal class MapModel(
     // Ease out over the pan's time; true once the map is there.
     private fun stepSlide(now: Long): Boolean {
         val current = slide ?: return true
-        val time = min((now - current.start) / SLIDE_MS, 1.0)
-        val share = 1 - (1 - time).pow(EASE_POWER)
-        lat = current.fromLat + (current.toLat - current.fromLat) * share
-        lon = current.fromLon + (current.toLon - current.fromLon) * share
-        if (time < 1) return false
+        val (center, isThere) = current.at(now)
+        lat = center.first
+        lon = center.second
+        if (!isThere) return false
         slide = null
         fit.slideEnded()
         return true
@@ -681,10 +668,10 @@ internal class MapModel(
     // True once the zoom is there.
     private fun stepZoom(now: Long): Boolean {
         val animation = zoomAnimation ?: return true
-        val progress = min((now - animation.start) / ZOOM_ANIMATION_MS, 1.0)
-        zoom = animation.from + (animation.to - animation.from) * (1 - (1 - progress).pow(EASE_POWER))
+        val (reached, isThere) = animation.at(now)
+        zoom = reached
         lastZoomChange = now
-        if (progress < 1) return false
+        if (!isThere) return false
         zoomAnimation = null
         return true
     }
@@ -812,6 +799,7 @@ internal class MapModel(
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
     private fun publish() {
+        if (tilt.aim(isOuting && isFollowing, isBicycle, zoomTarget, settings, smoothsMovement())) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)
         val camera = camera()
@@ -873,13 +861,7 @@ private const val TURN_SMOOTHING_S = 0.12
 private const val SMOOTHING_MAX_JUMP_M = 300.0
 private const val GLIDE_DONE_M = 0.3
 private const val GLIDE_DONE_DEGREES = 0.5
-private const val RETURN_SCREENS_PER_S = 7.0
-private const val RETURN_MIN_S = 0.35
-private const val RETURN_MAX_S = 1.5
 private const val RETURN_DELAY_MS = 10_000L
-private const val ZOOM_ANIMATION_MS = 300.0
-private const val SLIDE_MS = 350.0
-private const val EASE_POWER = 3.0
 
 // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.
 private const val ZOOM_SETTLE_MS = 2 * 1000L / 15

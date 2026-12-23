@@ -5,6 +5,7 @@
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -96,6 +97,8 @@ struct PlacedOverlays
 
   // Moves all but the way's name with the map.
   void Shift(m2::PointF const & d);
+  // Each of them but the way's name goes to its new place, upright and in its size.
+  void Move(std::function<m2::PointF(m2::PointF const &)> const & toPlace);
 };
 
 // Overlays of one tile and the transform of its pixels to the screen: screen = tile * m_scale + m_offset.

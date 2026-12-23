@@ -54,6 +54,13 @@ std::string ToString(JNIEnv * env, jstring s)
   return result;
 }
 
+jdoubleArray ToDoubles(JNIEnv * env, std::vector<double> const & values)
+{
+  jdoubleArray array = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  env->SetDoubleArrayRegion(array, 0, static_cast<jsize>(values.size()), values.data());
+  return array;
+}
+
 jbyteArray ToBytes(JNIEnv * env, void const * data, size_t size)
 {
   jbyteArray array = env->NewByteArray(static_cast<jsize>(size));
@@ -67,7 +74,7 @@ wear::WearMap & Map(jlong handle)
 }
 
 wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint height, jdouble heading,
-                    jfloat centerOffsetXPx, jfloat centerOffsetYPx)
+                    jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jint marginPx)
 {
   return {lat,
           lon,
@@ -75,7 +82,9 @@ wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint hei
           static_cast<uint32_t>(width),
           static_cast<uint32_t>(height),
           heading,
-          {centerOffsetXPx, centerOffsetYPx}};
+          {centerOffsetXPx, centerOffsetYPx},
+          tiltDegrees,
+          static_cast<uint32_t>(marginPx)};
 }
 
 // Measures with the Paint that draws the labels (WearMapNative.TextMeasurer), on the render thread that
@@ -178,10 +187,10 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
 
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeVisibleTiles(
     JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
-    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx)
+    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jint marginPx)
 {
-  std::vector<float> const tiles =
-      Map(handle).GetVisibleTiles(MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx));
+  std::vector<float> const tiles = Map(handle).GetVisibleTiles(
+      MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx, tiltDegrees, marginPx));
   jfloatArray array = env->NewFloatArray(static_cast<jsize>(tiles.size()));
   env->SetFloatArrayRegion(array, 0, static_cast<jsize>(tiles.size()), tiles.data());
   return array;
@@ -197,12 +206,14 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceOverlays(
     JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
-    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jobject measurer)
+    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jint marginPx,
+    jobject measurer)
 {
   wear::WearMap & map = Map(handle);
   JavaTextMeasurer const javaMeasurer(env, measurer, map.GetTextSizes());
   std::vector<uint8_t> const bytes = map.PlaceOverlays(
-      MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx), javaMeasurer);
+      MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx, tiltDegrees, marginPx),
+      javaMeasurer);
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
@@ -305,10 +316,10 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMar
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeUserFrame(
     JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
-    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx)
+    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jint marginPx)
 {
-  std::vector<uint8_t> const bytes =
-      Map(handle).GetUserFrame(MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx));
+  std::vector<uint8_t> const bytes = Map(handle).GetUserFrame(
+      MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx, tiltDegrees, marginPx));
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
@@ -811,9 +822,43 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
 {
   m2::PointD const anchor = wearable::screen::GetFollowedAnchor(
       m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isOuting);
-  jdouble const values[] = {anchor.x, anchor.y};
-  jdoubleArray array = env->NewDoubleArray(2);
-  env->SetDoubleArrayRegion(array, 0, 2, values);
+  return ToDoubles(env, {anchor.x, anchor.y});
+}
+
+// The angle the map is leaned back to, degrees (wearable::GetTiltDegrees).
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTiltDegrees(
+    JNIEnv *, jclass, jboolean isOuting, jboolean isFollowing, jboolean isBicycle, jdouble zoom, jdouble setting)
+{
+  return wearable::GetTiltDegrees(isOuting, isFollowing, isBicycle, zoom, setting);
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeStepTilt(JNIEnv *, jclass, jdouble shown,
+                                                                                      jdouble target, jdouble seconds)
+{
+  return wearable::StepTilt(shown, target, seconds);
+}
+
+// The matrix of the tilt and its inverse, row by row (wearable::Tilt).
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTiltMatrices(JNIEnv * env, jclass,
+                                                                                               jdouble degrees,
+                                                                                               jint screenHeightPx)
+{
+  auto const tilt = wearable::MakeTilt(degrees, screenHeightPx);
+  auto const matrix = tilt.GetMatrix(), inverse = tilt.GetInverse();
+  std::vector<double> values(matrix.begin(), matrix.end());
+  values.insert(values.end(), inverse.begin(), inverse.end());
+  return ToDoubles(env, values);
+}
+
+// The frame composed for a screen, see WearMap::GetFrame.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFrame(
+    JNIEnv * env, jclass, jint width, jint height, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees,
+    jint marginPx)
+{
+  std::vector<float> const frame = wear::WearMap::GetFrame(
+      MakeView(0, 0, 0, width, height, 0, centerOffsetXPx, centerOffsetYPx, tiltDegrees, marginPx));
+  jfloatArray array = env->NewFloatArray(static_cast<jsize>(frame.size()));
+  env->SetFloatArrayRegion(array, 0, static_cast<jsize>(frame.size()), frame.data());
   return array;
 }
 

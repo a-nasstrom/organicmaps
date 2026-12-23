@@ -1,3 +1,4 @@
+import simd
 import SwiftUI
 import WatchKit
 
@@ -770,11 +771,17 @@ private struct MapLayerView: View {
       if let frame = layer.frame {
         let placement = layer.placement
         // Bigger than the screen, centered on it.
-        Image(decorative: frame.image, scale: model.scale)
-          .scaleEffect(placement.scale, anchor: placement.anchor)
-          .rotationEffect(.degrees(placement.rotation), anchor: placement.anchor)
-          .offset(placement.offset)
-          .frame(width: size.width, height: size.height)
+        if let projection = placement.projection {
+          Image(decorative: frame.image, scale: model.scale)
+            .projectionEffect(ProjectionTransform(inPoints(projection, of: frame)))
+            .frame(width: size.width, height: size.height)
+        } else {
+          Image(decorative: frame.image, scale: model.scale)
+            .scaleEffect(placement.scale, anchor: placement.anchor)
+            .rotationEffect(.degrees(placement.rotation), anchor: placement.anchor)
+            .offset(placement.offset)
+            .frame(width: size.width, height: size.height)
+        }
         MapLabelsView(layer: layer)
       } else {
         ProgressView()
@@ -790,6 +797,15 @@ private struct MapLayerView: View {
       }
     }
     .frame(width: size.width, height: size.height)
+  }
+
+  /// The projection of the frame's pixels to the screen's in the points of the image itself, centered on the screen.
+  private func inPoints(_ projection: simd_double3x3, of frame: MapLayer.Frame) -> simd_double3x3 {
+    let scale = model.scale
+    let x = (size.width - frame.sizePx.width / scale) / 2, y = (size.height - frame.sizePx.height / scale) / 2
+    let toPixels = CGAffineTransform(scaleX: scale, y: scale)
+    let toPoints = CGAffineTransform(translationX: -x, y: -y).scaledBy(x: 1 / scale, y: 1 / scale)
+    return simd_double3x3(toPoints) * projection * simd_double3x3(toPixels)
   }
 }
 

@@ -1,5 +1,8 @@
 package app.organicmaps.wear.map
 
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tan
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,6 +26,29 @@ class MapCameraTest {
             assertEquals(x, back[0], EPS_PX)
             assertEquals(y, back[1], EPS_PX)
         }
+    }
+
+    @Test
+    fun tiltedScreenAndMapRoundTrip() {
+        // As wearable::Tilt gives them for 30 degrees on a screen of 384 pixels.
+        val pitch = Math.toRadians(30.0)
+        val matrix = doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(pitch), 0.0, 0.0, -sin(pitch) / 384, 1.0)
+        val inverse = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1 / cos(pitch), 0.0, 0.0, tan(pitch) / 384, 1.0)
+        val tilt = MapTilt(30.0, matrix, inverse)
+        val camera = MapCamera(42.5, 1.52, 17.0, heading = 123.0, centerOffsetYPx = 96f, tilt = tilt)
+        for ((x, y) in listOf(0f to 0f, 384f to 0f, 100f to 300f, 384f to 384f)) {
+            val point = camera.fromScreen(x, y, 384, 384, tileSize)
+            val back = camera.toScreen(point[0], point[1], 384, 384, tileSize)
+            assertEquals(x, back[0], EPS_PX)
+            assertEquals(y, back[1], EPS_PX)
+        }
+        // The position keeps its place; what is ahead is nearer to it than on the flat map.
+        val center = camera.toScreen(42.5, 1.52, 384, 384, tileSize)
+        assertEquals(192f, center[0], EPS_PX)
+        assertEquals(288f, center[1], EPS_PX)
+        val flat = camera.copy(tilt = MapTilt.FLAT)
+        val ahead = flat.fromScreen(192f, 0f, 384, 384, tileSize)
+        assert(camera.toScreen(ahead[0], ahead[1], 384, 384, tileSize)[1] > 50f)
     }
 
     @Test
