@@ -6,9 +6,12 @@
 #include "wearable/side_panel.hpp"
 #include "wearable/workout_session.hpp"
 
+#include "platform/measurement_utils.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace side_panel_tests
@@ -31,7 +34,7 @@ SidePanelInput Known(WorkoutKind kind, bool hasRoute)
   input.m_heartRate = 131;
   input.m_metersDone = 4200;
   input.m_ascent = 310;
-  input.m_speed = 5.5;
+  input.m_averageSpeed = 5.5;
   if (hasRoute)
   {
     input.m_route = FollowedRoute();
@@ -44,81 +47,75 @@ SidePanelInput Known(WorkoutKind kind, bool hasRoute)
   return input;
 }
 
-void TestField(std::optional<SidePanel::Field> const & field, Metric metric, std::optional<double> value)
+// Their values are always known.
+using Lines = std::vector<std::pair<Metric, double>>;
+
+void TestMain(SidePanel const & panel, Metric metric, std::optional<double> value)
 {
-  TEST(field, (metric));
-  TEST_EQUAL(field->m_metric, metric, ());
-  TEST_EQUAL(field->m_value, value, (metric));
+  TEST_EQUAL(panel.m_main.m_metric, metric, ());
+  TEST_EQUAL(panel.m_main.m_value, value, (metric));
+}
+
+void TestLines(SidePanel const & panel, Lines const & lines)
+{
+  Lines actual;
+  for (auto const & line : panel.m_lines)
+    actual.emplace_back(line.m_metric, *line.m_value);
+  TEST_EQUAL(actual, lines, ());
 }
 
 UNIT_TEST(SidePanel_Table)
 {
-  auto panel = GetSidePanel(Known(WorkoutKind::Walk, true));
-  TestField(panel.m_main, Metric::RemainingDistance, 7800);
-  TestField(panel.m_accent, Metric::RemainingAscent, 540);
-  TEST_EQUAL(panel.m_heartRate, 131, ());
-  TEST(panel.m_turn, ());
-  TEST_EQUAL(panel.m_turn->m_meters, 120, ());
-  TEST_EQUAL(panel.m_progress, 0.35, ());
+  // One for a walk and a ride.
+  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
+  {
+    auto panel = GetSidePanel(Known(kind, true));
+    TestMain(panel, Metric::AverageSpeed, 5.5);
+    TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::RemainingDistance, 7800}});
+    TEST_EQUAL(panel.m_heartRate, 131, ());
+    TEST(panel.m_turn, ());
+    TEST_EQUAL(panel.m_turn->m_meters, 120, ());
+    TEST(panel.m_turn->m_isDistanceShown, ());
+    TEST_EQUAL(panel.m_progress, 0.35, ());
 
-  panel = GetSidePanel(Known(WorkoutKind::Ride, true));
-  TestField(panel.m_main, Metric::CurrentSpeed, 5.5);
-  TestField(panel.m_accent, Metric::RemainingDistance, 7800);
-  TEST(panel.m_turn, ());
-
-  panel = GetSidePanel(Known(WorkoutKind::Walk, false));
-  TestField(panel.m_main, Metric::Distance, 4200);
-  TestField(panel.m_accent, Metric::Ascent, 310);
-  TEST(!panel.m_turn && !panel.m_progress && !panel.m_isToStart, ());
-
-  panel = GetSidePanel(Known(WorkoutKind::Ride, false));
-  TestField(panel.m_main, Metric::CurrentSpeed, 5.5);
-  TestField(panel.m_accent, Metric::Distance, 4200);
-  TEST(!panel.m_turn && !panel.m_progress, ());
+    panel = GetSidePanel(Known(kind, false));
+    TestMain(panel, Metric::AverageSpeed, 5.5);
+    TestLines(panel, {{Metric::Ascent, 310}, {Metric::Distance, 4200}});
+    TEST(!panel.m_turn && !panel.m_progress && !panel.m_isToStart, ());
+  }
 }
 
 UNIT_TEST(SidePanel_MissingData)
 {
-  // A walk on a route without heights: the arrival; neither: no line. A climb left of 0 is known.
+  // A line whose value is not known is not there; a climb left of 0 is known.
   auto input = Known(WorkoutKind::Walk, true);
   input.m_route->m_ascentLeft = 0;
-  TestField(GetSidePanel(input).m_accent, Metric::RemainingAscent, 0);
+  TestLines(GetSidePanel(input), {{Metric::RemainingAscent, 0}, {Metric::RemainingDistance, 7800}});
   input.m_route->m_ascentLeft = {};
-  TestField(GetSidePanel(input).m_accent, Metric::Arrival, 9000);
-  input.m_route->m_arrivalSeconds = {};
-  TEST(!GetSidePanel(input).m_accent, ());
+  TestLines(GetSidePanel(input), {{Metric::RemainingDistance, 7800}});
+  input.m_route->m_metersLeft = {};
+  TestLines(GetSidePanel(input), {});
+  input = Known(WorkoutKind::Walk, false);
+  input.m_ascent = {};
+  TestLines(GetSidePanel(input), {{Metric::Distance, 4200}});
+  input = Known(WorkoutKind::Walk, false);
+  input.m_metersDone = {};
+  TestLines(GetSidePanel(input), {{Metric::Ascent, 310}});
 
-  // The large number stays what it is, a dash without its value: never the distance in place of the speed.
+  // The large number stays what it is, a dash without its value: the first seconds.
   for (bool const hasRoute : {false, true})
   {
     input = Known(WorkoutKind::Ride, hasRoute);
-    input.m_speed = {};
-    TestField(GetSidePanel(input).m_main, Metric::CurrentSpeed, {});
+    input.m_averageSpeed = {};
+    TestMain(GetSidePanel(input), Metric::AverageSpeed, {});
   }
-  input = Known(WorkoutKind::Walk, true);
-  input.m_route->m_metersLeft = {};
-  TestField(GetSidePanel(input).m_main, Metric::RemainingDistance, {});
-  input = Known(WorkoutKind::Walk, false);
-  input.m_metersDone = {};
-  TestField(GetSidePanel(input).m_main, Metric::Distance, {});
-
-  // The other kinds have nothing in the accent's place.
-  input = Known(WorkoutKind::Ride, true);
-  input.m_route->m_metersLeft = {};
-  TEST(!GetSidePanel(input).m_accent, ());
-  input = Known(WorkoutKind::Walk, false);
-  input.m_ascent = {};
-  TEST(!GetSidePanel(input).m_accent, ());
-  input = Known(WorkoutKind::Ride, false);
-  input.m_metersDone = {};
-  TEST(!GetSidePanel(input).m_accent, ());
 
   // No reading, no heart; nothing at all known yet.
   input = {};
   input.m_screen = kWatch40;
   input.m_route = FollowedRoute();
   auto const panel = GetSidePanel(input);
-  TEST(!panel.m_heartRate && !panel.m_turn && !panel.m_accent && !panel.m_progress, ());
+  TEST(!panel.m_heartRate && !panel.m_turn && panel.m_lines.empty() && !panel.m_progress, ());
 }
 
 UNIT_TEST(SidePanel_Turn)
@@ -139,6 +136,66 @@ UNIT_TEST(SidePanel_Turn)
   TEST(!GetSidePanel(input).m_turn, ());
 }
 
+// The distance to the finish is in the panel once.
+UNIT_TEST(SidePanel_FinishIsTheTurn)
+{
+  auto input = Known(WorkoutKind::Walk, true);
+  input.m_route->m_isTurnFinish = true;
+  input.m_route->m_metersToTurn = input.m_route->m_metersLeft;
+  auto panel = GetSidePanel(input);
+  TEST_EQUAL(panel.m_turn->m_meters, 7800, ());
+  TEST(panel.m_turn->m_isDistanceShown, ());
+  TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::Arrival, 9000}});
+  // To the route's start too.
+  input.m_route->m_isOnApproach = true;
+  TestLines(GetSidePanel(input), {{Metric::Arrival, 9000}});
+  input.m_route->m_isOnApproach = false;
+  // Not told by the turn: off the route it is not shown.
+  input.m_route->m_isOffRoute = true;
+  TestLines(GetSidePanel(input), {{Metric::RemainingAscent, 540}, {Metric::RemainingDistance, 7800}});
+  input.m_route->m_isOffRoute = false;
+  input.m_route->m_arrivalSeconds = {};
+  TestLines(GetSidePanel(input), {{Metric::RemainingAscent, 540}});
+
+  // Along the phone's route it is the large number: the finish's sign is alone, but where that is a dash.
+  input.m_isRecording = false;
+  TEST(!GetSidePanel(input).m_turn->m_isDistanceShown, ());
+  input.m_route->m_metersLeft = {};
+  TEST(GetSidePanel(input).m_turn->m_isDistanceShown, ());
+}
+
+UNIT_TEST(SidePanel_SpeedText)
+{
+  using measurement_utils::ToStringPrecision, measurement_utils::Units;
+  auto const metric = [](double kmph) { return GetSpeedText(kmph / 3.6, Units::Metric); };
+  TEST_EQUAL(metric(0), ToStringPrecision(0, 1), ());
+  TEST_EQUAL(metric(5.54), ToStringPrecision(5.5, 1), ());
+  TEST_EQUAL(metric(9.94), ToStringPrecision(9.9, 1), ());
+  // Never "10.0".
+  TEST_EQUAL(metric(9.96), "10", ());
+  TEST_EQUAL(metric(15.4), "15", ());
+  TEST_EQUAL(metric(104.6), "105", ());
+  // By the number shown: 15 km/h are 9.3 mph.
+  TEST_EQUAL(GetSpeedText(15 / 3.6, Units::Imperial), ToStringPrecision(9.3, 1), ());
+  TEST_EQUAL(GetSpeedText(20 / 3.6, Units::Imperial), "12", ());
+}
+
+UNIT_TEST(SidePanel_ArrivalText)
+{
+  time_t constexpr kMidnight = 20'000 * 86'400;
+  auto const at = [](int hours, int minutes, bool is24Hours, int32_t offset = 0)
+  { return GetArrivalText(kMidnight + hours * 3600 + minutes * 60 + 59, offset, is24Hours); };
+  TEST_EQUAL(at(9, 5, true), "9:05", ());
+  TEST_EQUAL(at(22, 45, true), "22:45", ());
+  TEST_EQUAL(at(22, 45, false), "10:45", ());
+  TEST_EQUAL(at(0, 5, true), "0:05", ());
+  TEST_EQUAL(at(0, 5, false), "12:05", ());
+  TEST_EQUAL(at(12, 0, false), "12:00", ());
+  // The local time, also a day before or after.
+  TEST_EQUAL(at(23, 30, true, 5 * 3600 + 1800), "5:00", ());
+  TEST_EQUAL(at(1, 0, true, -3 * 3600), "22:00", ());
+}
+
 UNIT_TEST(SidePanel_Approach)
 {
   // To the start: the climb left is the route's, not this way's.
@@ -146,8 +203,7 @@ UNIT_TEST(SidePanel_Approach)
   input.m_route->m_isOnApproach = true;
   auto const panel = GetSidePanel(input);
   TEST(panel.m_isToStart, ());
-  TestField(panel.m_main, Metric::RemainingDistance, 7800);
-  TestField(panel.m_accent, Metric::Arrival, 9000);
+  TestLines(panel, {{Metric::RemainingDistance, 7800}});
 }
 
 UNIT_TEST(SidePanel_State)
@@ -173,21 +229,19 @@ UNIT_TEST(SidePanel_State)
   test(input, OutingState::PositionLost, false);
 }
 
-// Along the phone's route with nothing measured here: a ride has no speed to show.
+// Along the phone's route with nothing measured here there is no speed to show.
 UNIT_TEST(SidePanel_PhoneRouteWithoutWorkout)
 {
-  auto input = Known(WorkoutKind::Ride, true);
-  input.m_isRecording = false;
-  input.m_heartRate = input.m_metersDone = input.m_ascent = input.m_speed = {};
-  auto panel = GetSidePanel(input);
-  TestField(panel.m_main, Metric::RemainingDistance, 7800);
-  TEST(!panel.m_accent, ());
-  TEST(panel.m_turn, ());
-
-  input.m_kind = WorkoutKind::Walk;
-  panel = GetSidePanel(input);
-  TestField(panel.m_main, Metric::RemainingDistance, 7800);
-  TestField(panel.m_accent, Metric::RemainingAscent, 540);
+  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
+  {
+    auto input = Known(kind, true);
+    input.m_isRecording = false;
+    input.m_heartRate = input.m_metersDone = input.m_ascent = input.m_averageSpeed = {};
+    auto const panel = GetSidePanel(input);
+    TestMain(panel, Metric::RemainingDistance, 7800);
+    TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::Arrival, 9000}});
+    TEST(panel.m_turn->m_isDistanceShown, ());
+  }
 }
 
 UNIT_TEST(SidePanel_Progress)
@@ -202,51 +256,11 @@ UNIT_TEST(SidePanel_Progress)
   TEST(!GetSidePanel(input).m_progress, ());
 }
 
-UNIT_TEST(SidePanel_Accent)
-{
-  // By the screen: not on the smallest round one, where the column with it is higher than the circle leaves.
-  TEST(!ShowsAccent(kWearSmall, AccentMode::ByScreen), ());
-  TEST(ShowsAccent(kWearLarge, AccentMode::ByScreen), ());
-  TEST(ShowsAccent(kWearXl, AccentMode::ByScreen), ());
-  TEST(ShowsAccent(kWatch40, AccentMode::ByScreen), ());
-  TEST(ShowsAccent(kWatchUltra, AccentMode::ByScreen), ());
-  TEST(!ShowsAccent({156, 189, false}, AccentMode::ByScreen), ());
-  TEST(ShowsAccent({225, 225, true}, AccentMode::ByScreen), ());
-  TEST(!ShowsAccent({224, 224, true}, AccentMode::ByScreen), ());
-  for (auto const & screen : {kWearSmall, kWatchUltra})
-  {
-    TEST(ShowsAccent(screen, AccentMode::Always), ());
-    TEST(!ShowsAccent(screen, AccentMode::Never), ());
-  }
-
-  auto input = Known(WorkoutKind::Walk, true);
-  input.m_screen = kWearSmall;
-  TEST(!GetSidePanel(input).m_accent, ());
-  TestField(GetSidePanel(input).m_main, Metric::RemainingDistance, 7800);
-  input.m_accentMode = AccentMode::Always;
-  TestField(GetSidePanel(input).m_accent, Metric::RemainingAscent, 540);
-  input.m_screen = kWatchUltra;
-  input.m_accentMode = AccentMode::Never;
-  TEST(!GetSidePanel(input).m_accent, ());
-}
-
-// The geometry the constants are from: the panel is wide enough for the number, and the circle high enough at the
-// panel's outermost row (the heart rate, 35 wide, 4 from the edge line) for the column.
+// The panel is wide enough for the large number.
 UNIT_TEST(SidePanel_FitsTheSmallestScreens)
 {
   for (auto const & screen : {kWatch40, kWatchUltra, kWearSmall, kWearLarge, kWearXl})
     TEST_GREATER_OR_EQUAL(screen.m_width * GetPanelShare(screen.m_isRound), 61, (screen.m_width));
-
-  auto const height = [](ScreenSize const & screen)
-  {
-    double const radius = screen.m_width / 2;
-    double const x = radius - (screen.m_width * kPanelShareRound - 4 - 35);
-    return 2 * std::sqrt(radius * radius - x * x);
-  };
-  double constexpr kColumn = 155, kColumnWithoutAccent = 115;
-  TEST_GREATER_OR_EQUAL(height(kWearSmall), kColumnWithoutAccent, ());
-  TEST_LESS(height(kWearSmall), kColumn, ());
-  TEST_GREATER_OR_EQUAL(height({kMinAccentHeightRound, kMinAccentHeightRound, true}), kColumn, ());
 }
 
 UNIT_TEST(SidePanel_Notice)
@@ -308,13 +322,9 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       auto const known = Known(kind, hasRoute);
       for (auto const & screen : {kWatch40, kWatchUltra, kWearSmall, kWearLarge, kWearXl})
       {
-        for (auto const mode : {AccentMode::ByScreen, AccentMode::Always, AccentMode::Never})
-        {
-          auto input = known;
-          input.m_screen = screen;
-          input.m_accentMode = mode;
-          add(ToLine(input));
-        }
+        auto input = known;
+        input.m_screen = screen;
+        add(ToLine(input));
       }
       auto const with = [&](auto && change)
       {
@@ -325,7 +335,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       with([](auto & i) { i.m_heartRate = {}; });
       with([](auto & i) { i.m_metersDone = {}; });
       with([](auto & i) { i.m_ascent = {}; });
-      with([](auto & i) { i.m_speed = {}; });
+      with([](auto & i) { i.m_averageSpeed = {}; });
       with([](auto & i) { i.m_isPositionLost = i.m_isAutoPaused = true; });
       with([](auto & i) { i.m_isPausedByUser = true; });
       with([](auto & i) { i.m_isAutoPaused = true; });
@@ -333,6 +343,24 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
         continue;
       with([](auto & i) { i.m_route->m_metersToTurn = {}; });
       with([](auto & i) { i.m_route->m_isTurnDue = true; });
+      with([](auto & i) { i.m_route->m_isTurnFinish = true; });
+      with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOffRoute = true; });
+      with([](auto & i)
+      {
+        i.m_route->m_isTurnFinish = true;
+        i.m_route->m_metersLeft = {};
+      });
+      with([](auto & i)
+      {
+        i.m_route->m_isTurnFinish = true;
+        i.m_isRecording = false;
+      });
+      with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOnApproach = true; });
+      with([](auto & i)
+      {
+        i.m_route->m_isTurnFinish = true;
+        i.m_route->m_arrivalSeconds = {};
+      });
       with([](auto & i) { i.m_route->m_isTurnDue = i.m_isPositionLost = true; });
       with([](auto & i) { i.m_route->m_isOffRoute = true; });
       with([](auto & i) { i.m_route->m_isWrongWay = true; });
@@ -365,7 +393,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       input.m_kind = kind;
       input.m_screen = std::fmod(seconds, 120) == 0 ? kWatch40 : kWearSmall;
       input.m_metersDone = s[5];
-      input.m_speed = s[6];
+      input.m_averageSpeed = s[7];
       input.m_ascent = s[9];
       input.m_heartRate = s[11];
       input.m_isPositionLost = *s[13] != 0;
@@ -380,8 +408,9 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       {
         size_t const i = next - navs.begin() - 1;
         auto const & n = navs[i].m_values;
-        input.m_route = {n[13], *n[12] != 0, *n[7] != 0, *n[5] != 0, *n[8] != 0, n[14], {}, arrivals[i].m_values[1],
-                         n[17]};
+        // The turn is the finish where it is as far as the route's end.
+        input.m_route = {n[13], *n[13] == *n[16],        *n[12] != 0, *n[7] != 0, *n[5] != 0, *n[8] != 0, n[14],
+                         {},    arrivals[i].m_values[1], n[17]};
         if (input.m_route->m_isOffRoute)
           waiting.push_back(Notice::OffRoute);
         if (input.m_route->m_isWrongWay)

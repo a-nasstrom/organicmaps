@@ -19,7 +19,7 @@ class SidePanelViewTest {
         val small = PanelPlace(192f, 192f, 0.32f, isRound = true)
         // At the middle nearly the whole panel; at the top and the bottom less, yet a third of it.
         assertTrue(small.right - small.left(Slot.MAIN) > 0.27f * 192)
-        listOf(Slot.TOP, Slot.ACCENT).forEach { slot ->
+        listOf(Slot.TOP, Slot.LINE, Slot.SECOND_OF_TWO).forEach { slot ->
             assertTrue(slot.name, small.left(slot) > small.left(Slot.MAIN))
             assertTrue(slot.name, small.right - small.left(slot) > 0.11f * 192)
         }
@@ -27,8 +27,11 @@ class SidePanelViewTest {
 
     @Test
     fun theSlotsFollowOneAnother() {
+        val two = setOf(Slot.FIRST_OF_TWO, Slot.SECOND_OF_TWO)
         val slots = Slot.entries - Slot.TOP_WITHOUT_TURN
-        slots.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
+        (slots - two).zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
+        val withTwo = slots - setOf(Slot.LINE_ICON, Slot.LINE)
+        withTwo.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
         assertTrue(Slot.TOP_WITHOUT_TURN.bottom < Slot.MAIN.top)
     }
 

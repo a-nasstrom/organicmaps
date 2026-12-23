@@ -100,20 +100,28 @@ History: 334a862; one-line panels after step 6; the side panel in stage H.
 
 What the user sees: during an outing (a recording, a route followed, the phone's navigation) a near-black panel on
 the left of the map. From the top: the heart rate, or the sign of a lost position or a pause in its place; the next
-turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; one number, the
-largest text of the screen, with its unit; an accent line with its sign. One thin bright line parts the panel from the
+turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; the average
+speed, the largest text of the screen, with its unit; two warm lines, the climb and the distance left, each beside its
+sign. One thin bright line parts the panel from the
 map; the progress along the route fills it from the bottom in the route's color. A tap opens the menu. One notice at a time is told over the map's part.
 
-Rules: the core's, one for both watches: which numbers by the kind of outing, what is left out on a small screen, the
+Rules: the core's, one for both watches: which numbers, the
 panel's width, the notice of those that wait. The apps never draw a number smaller to fit.
 - On the way to a route's start the distance left is to it: the start's flag beside it.
+- One panel for a walk and a ride, for now (the owner's choice of 2026-12-23). Without a route the lines are the climb and
+  the distance done. Along the phone's route, not measured on the watch, the large number is the distance left, the lines
+  the climb left and the arrival.
+- The distance to the finish is there once: with the finish as the next turn it is under the flag and the arrival is in
+  the line. Where the large number is that distance, the flag is alone.
+- Two lines on every screen; where only one is known, it is larger under its sign.
+- The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
 - The followed position is in the middle of the map's part.
 
-Core: `side_panel.*` (`GetSidePanel`, `GetNotice`), `GetFollowedAnchor`.
+Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
 
 watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
 finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
-metric: two digits for a speed, shown whole, three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
+metric: two digits for the speed (smaller with a decimal), three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 

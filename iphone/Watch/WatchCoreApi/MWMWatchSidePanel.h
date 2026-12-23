@@ -4,13 +4,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Whether the panel's accent line shows (wearable::screen::AccentMode); for the screenshots also whatever the screen.
-typedef NS_ENUM(NSInteger, MWMWatchAccentMode) {
-  MWMWatchAccentModeByScreen,
-  MWMWatchAccentModeAlways,
-  MWMWatchAccentModeNever,
-} NS_SWIFT_NAME(WatchAccentMode);
-
 /// Whether the panel's numbers are of now (wearable::screen::OutingState).
 typedef NS_ENUM(NSInteger, MWMWatchOutingState) {
   MWMWatchOutingStateCurrent,
@@ -38,6 +31,8 @@ typedef NS_ENUM(NSInteger, MWMWatchNotice) {
 NS_SWIFT_NAME(WatchFollowedRoute)
 @interface MWMWatchFollowedRoute : NSObject
 @property(nonatomic, nullable) NSNumber * metersToTurn;
+/// The turn is the end of the way.
+@property(nonatomic) BOOL isTurnFinish;
 /// Near the turn, or just told (MWMWatchNavigationState.turnPanelDue).
 @property(nonatomic) BOOL isTurnDue;
 @property(nonatomic) BOOL isOffRoute;
@@ -57,12 +52,11 @@ NS_SWIFT_NAME(WatchSidePanelInput)
 /// In points.
 @property(nonatomic) CGSize screenSize;
 @property(nonatomic) BOOL isRound;
-@property(nonatomic) MWMWatchAccentMode accentMode;
 @property(nonatomic, nullable) NSNumber * heartRate;
 @property(nonatomic, nullable) NSNumber * metersDone;
 @property(nonatomic, nullable) NSNumber * ascent;
-/// Meters per second.
-@property(nonatomic, nullable) NSNumber * speed;
+/// Meters per second, over the moving time.
+@property(nonatomic, nullable) NSNumber * averageSpeed;
 /// No position for a while, or a pause that may be the GPS's.
 @property(nonatomic) BOOL isPositionLost;
 @property(nonatomic) BOOL isPausedByUser;
@@ -75,11 +69,15 @@ NS_SWIFT_NAME(WatchSidePanelInput)
 /// The next turn in the panel.
 NS_SWIFT_NAME(WatchPanelTurn)
 @interface MWMWatchPanelTurn : NSObject
-- (instancetype)initWithMeters:(double)meters emphasised:(BOOL)isEmphasised NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithMeters:(double)meters
+                    emphasised:(BOOL)isEmphasised
+                 distanceShown:(BOOL)isDistanceShown NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 @property(nonatomic, readonly) double meters;
 /// Near, or just told: drawn to be noticed.
 @property(nonatomic, readonly) BOOL isEmphasised;
+/// Not at the finish while the large number is the same distance: the sign alone.
+@property(nonatomic, readonly) BOOL isDistanceShown;
 @end
 
 /// A number of the panel; without its value a dash.
@@ -106,14 +104,19 @@ NS_SWIFT_NAME(WatchSidePanel)
 @property(nonatomic, readonly) MWMWatchPanelField * mainField;
 /// Paused: the large number stands still.
 @property(nonatomic, readonly) BOOL isMainDimmed;
-/// Its value always known.
-@property(nonatomic, readonly, nullable) MWMWatchPanelField * accentField;
+/// Under it, from the top down: two at most, their values always known.
+@property(nonatomic, readonly) NSArray<MWMWatchPanelField *> * lines;
 /// The distance left is to the route's start.
 @property(nonatomic, readonly) BOOL isToStart;
 /// Along the route, from 0 to 1; nil without a route.
 @property(nonatomic, readonly, nullable) NSNumber * progress;
 /// Of the screen's width.
 @property(nonatomic, readonly) double share;
+
+/// The speed's number in the units of the settings, without its unit (wearable::screen::GetSpeedText).
++ (NSString *)speedText:(double)metersPerSecond NS_SWIFT_NAME(text(speed:));
+/// In the watch's time zone (wearable::screen::GetArrivalText).
++ (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours NS_SWIFT_NAME(text(arrival:is24Hours:));
 
 /// The notice to tell of those that wait (numbers of MWMWatchNotice), with the panel's turn.
 + (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting

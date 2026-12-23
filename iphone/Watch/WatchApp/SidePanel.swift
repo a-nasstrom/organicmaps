@@ -43,9 +43,9 @@ struct SidePanel: View {
         }
         Group {
           mainNumber
-          if let accent = panel.accentField {
+          if !panel.lines.isEmpty {
             gap
-            accentLine(accent)
+            lines
           }
         }
         .opacity(isLowerCovered ? 0 : 1)
@@ -147,6 +147,8 @@ struct SidePanel: View {
               spacing: 2 * scale)
         .foregroundStyle(palette.primaryText)
         .frame(height: 14 * scale)
+        .opacity(turn.isDistanceShown ? 1 : 0)
+        .accessibilityHidden(!turn.isDistanceShown)
     }
     .opacity(turn.isEmphasised ? 1 : 0.8)
   }
@@ -154,12 +156,13 @@ struct SidePanel: View {
   private var mainNumber: some View {
     let field = panel.mainField
     let value = PanelValue(field)
-    // By what the number is, not by its value, so that it does not change size on the way: a speed has two digits, a
-    // distance three.
-    let isShort = field.metric == .currentSpeed && value.number.count < 3
+    // A distance has the size of its three digits all the way. A speed has two digits, or a decimal below 10, which is
+    // as wide at a smaller size; only from 100 on it is as a distance.
+    let isShort = field.metric == .averageSpeed && (value.number.count < 3 || !value.number.allSatisfy(\.isNumber))
+    let size: CGFloat = !isShort ? 29 : value.number.count < 3 ? 42 : 34
     return VStack(spacing: 2 * scale) {
       Text(value.number)
-        .font(digits(isShort ? 42 : 29, .heavy))
+        .font(digits(size, .heavy))
         .foregroundStyle(isToStart(field) ? palette.approach : palette.primaryText)
         .opacity(panel.isMainDimmed ? 0.5 : 1)
         .fixedSize()
@@ -180,25 +183,47 @@ struct SidePanel: View {
     .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
   }
 
-  private func accentLine(_ field: WatchPanelField) -> some View {
-    let value = PanelValue(field)
-    let isStart = isToStart(field)
-    return VStack(spacing: 2 * scale) {
-      Group {
-        if field.metric == .remainingDistance, !isStart {
-          TurnGlyph(turn: .destination, size: 13 * scale)
-        } else {
-          Image(systemName: isStart ? "flag.fill" : field.metric.panelImage)
-            .font(.system(size: 12 * scale, weight: .heavy))
+  /// Under the large number, warm: one number under its symbol, two each beside its own.
+  @ViewBuilder private var lines: some View {
+    if panel.lines.count == 1 {
+      VStack(spacing: 2 * scale) {
+        lineSign(panel.lines[0], size: 13)
+          .frame(height: 13 * scale)
+        lineValue(panel.lines[0], size: 14)
+          .frame(height: 14 * scale)
+      }
+    } else {
+      VStack(spacing: 3 * scale) {
+        ForEach(panel.lines, id: \.metric) { field in
+          HStack(spacing: 2 * scale) {
+            lineSign(field, size: 10)
+            lineValue(field, size: 12)
+          }
+          .frame(height: 13 * scale)
         }
       }
-      .frame(height: 13 * scale)
-      value.line(font: digits(14, .bold), unitFont: digits(12, .bold), spacing: 2 * scale)
-        .frame(height: 14 * scale)
     }
-    .foregroundStyle(isStart ? palette.approach : palette.accent)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
+  }
+
+  private func lineSign(_ field: WatchPanelField, size: CGFloat) -> some View {
+    Group {
+      if field.metric == .remainingDistance, !isToStart(field) {
+        TurnGlyph(turn: .destination, size: size * scale)
+      } else {
+        Image(systemName: isToStart(field) ? "flag.fill" : field.metric.panelImage)
+          .font(.system(size: (size - 1) * scale, weight: .heavy))
+      }
+    }
+    .foregroundStyle(isToStart(field) ? palette.approach : palette.accent)
+    .accessibilityHidden(true)
+  }
+
+  private func lineValue(_ field: WatchPanelField, size: CGFloat) -> some View {
+    let value = PanelValue(field)
+    return value.line(font: digits(size, .bold), unitFont: digits(size - 2, .bold), spacing: 2 * scale)
+      .foregroundStyle(isToStart(field) ? palette.approach : palette.accent)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
   }
 
   /// On the approach the distance left is to the route's start: told by the start's flag and its color.
@@ -241,10 +266,7 @@ private struct PanelValue {
       number = "–"
       return
     }
-    let speed = Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
-      .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour).value
-    // Whole: tenths would take the size from the digits.
-    number = speed.formatted(.number.precision(.fractionLength(0)))
+    number = WatchSidePanel.text(speed: metersPerSecond)
   }
 
   init(ascent meters: Double) {
@@ -259,13 +281,14 @@ private struct PanelValue {
   init(_ field: WatchPanelField) {
     let value = field.value?.doubleValue
     switch (field.metric, value) {
-    case (.currentSpeed, _):
+    case (.averageSpeed, _):
       self.init(speed: value)
     case (.ascent, let value?), (.remainingAscent, let value?):
       self.init(ascent: value)
     case (.arrival, let value?):
-      self.init(number: Date.now.addingTimeInterval(value)
-        .formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+      let hours = Locale.current.hourCycle
+      self.init(number: WatchSidePanel.text(arrival: Date.now.addingTimeInterval(value),
+                                            is24Hours: hours == .zeroToTwentyThree || hours == .oneToTwentyFour))
     case (_, let value?):
       self.init(distance: value)
     default:
@@ -288,7 +311,7 @@ private struct PanelValue {
 }
 
 private extension WatchMetric {
-  /// In the accent line.
+  /// In the lines under the large number.
   var panelImage: String {
     switch self {
     case .ascent, .remainingAscent: "arrow.up"
@@ -315,7 +338,7 @@ extension WatchSidePanel {
     input.heartRate = heartRate.map(NSNumber.init)
     input.metersDone = NSNumber(value: navigator.traveledDistance)
     input.ascent = navigator.climbs.map { NSNumber(value: $0.ascent) }
-    input.speed = navigator.currentSpeed.map(NSNumber.init)
+    input.averageSpeed = navigator.averageSpeed(at: .now).map(NSNumber.init)
     // Also the first seconds of a lost signal, and Continue's wait for the first position.
     input.isPositionLost = navigator.isPositionLost || navigator.isPauseProvisional || navigator.isWaitingToResume
     input.isPausedByUser = navigator.pause == .byUser
@@ -324,6 +347,7 @@ extension WatchSidePanel {
     let route = WatchFollowedRoute()
     if let turnMeters = details?.distanceToTurn?.meters {
       route.metersToTurn = NSNumber(value: turnMeters)
+      route.isTurnFinish = details?.turn == .destination
       // The phone's turn by the same rule, by its distance and way of travel only, as on Wear OS.
       route.isTurnDue = followsPhone
         ? WatchPosition.isTurnPanelDue(metersToTurn: turnMeters, bicycle: isBicycle, secondsSinceTold: -1)

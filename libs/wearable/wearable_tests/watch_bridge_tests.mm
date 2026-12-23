@@ -691,11 +691,10 @@ Line AskSidePanel(Line const & in)
     input.kind = static_cast<MWMWatchWorkoutKind>(core.m_kind);
     input.screenSize = CGSizeMake(core.m_screen.m_width, core.m_screen.m_height);
     input.isRound = core.m_screen.m_isRound;
-    input.accentMode = static_cast<MWMWatchAccentMode>(core.m_accentMode);
     input.heartRate = number(core.m_heartRate);
     input.metersDone = number(core.m_metersDone);
     input.ascent = number(core.m_ascent);
-    input.speed = number(core.m_speed);
+    input.averageSpeed = number(core.m_averageSpeed);
     input.isPositionLost = core.m_isPositionLost;
     input.isPausedByUser = core.m_isPausedByUser;
     input.isAutoPaused = core.m_isAutoPaused;
@@ -704,6 +703,7 @@ Line AskSidePanel(Line const & in)
     {
       MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
       route.metersToTurn = number(core.m_route->m_metersToTurn);
+      route.isTurnFinish = core.m_route->m_isTurnFinish;
       route.isTurnDue = core.m_route->m_isTurnDue;
       route.isOffRoute = core.m_route->m_isOffRoute;
       route.isWrongWay = core.m_route->m_isWrongWay;
@@ -716,20 +716,23 @@ Line AskSidePanel(Line const & in)
     }
     MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:input];
     MWMWatchPanelTurn * turn = panel.turn;
-    MWMWatchPanelField * accent = panel.accentField;
-    return MakeLine("panel",
-                    {static_cast<double>(panel.state), Known(panel.heartRate),
-                     turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
-                     static_cast<double>(panel.mainField.metric), Known(panel.mainField.value),
-                     accent ? std::optional<double>(accent.metric) : std::nullopt, Known(accent.value),
-                     panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share, panel.isMainDimmed ? 1.0 : 0.0});
+    auto const line = [panel](NSUInteger i) { return i < panel.lines.count ? panel.lines[i] : nil; };
+    auto const metric = [&line](NSUInteger i)
+    { return line(i) ? std::optional<double>(line(i).metric) : std::nullopt; };
+    return MakeLine(
+        "panel", {static_cast<double>(panel.state), Known(panel.heartRate),
+                  turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
+                  static_cast<double>(panel.mainField.metric), Known(panel.mainField.value), metric(0),
+                  Known(line(0).value), panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share,
+                  panel.isMainDimmed ? 1.0 : 0.0, turn.isDistanceShown ? 1.0 : 0.0, metric(1), Known(line(1).value)});
   }
   auto const input = ToNoticeInput(in);
   NSMutableArray<NSNumber *> * waiting = [NSMutableArray array];
   for (auto const notice : input.m_waiting)
     [waiting addObject:@(static_cast<NSInteger>(notice))];
   MWMWatchPanelTurn * turn = input.m_turn ? [[MWMWatchPanelTurn alloc] initWithMeters:input.m_turn->m_meters
-                                                                           emphasised:input.m_turn->m_isEmphasised]
+                                                                           emphasised:input.m_turn->m_isEmphasised
+                                                                        distanceShown:YES]
                                           : nil;
   return MakeLine("notice", {static_cast<double>([MWMWatchSidePanel noticeOfWaiting:waiting turn:turn])});
 }
@@ -740,6 +743,13 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
 {
   if (!RegenerationFolder())
     side_panel_cases::TestFixture("watchOS", &AskSidePanel);
+  TEST_EQUAL(std::string([MWMWatchSidePanel speedText:15 / 3.6].UTF8String),
+             wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  NSDate * arrival = [NSDate dateWithTimeIntervalSince1970:1'798'000'000];
+  auto const offset = static_cast<int32_t>([NSTimeZone.localTimeZone secondsFromGMTForDate:arrival]);
+  for (bool const is24Hours : {false, true})
+    TEST_EQUAL(std::string([MWMWatchSidePanel arrivalText:arrival is24Hours:is24Hours].UTF8String),
+               wearable::screen::GetArrivalText(1'798'000'000, offset, is24Hours), ());
 }
 
 UNIT_TEST(WatchBridge_CardsFollowTheWayBack)

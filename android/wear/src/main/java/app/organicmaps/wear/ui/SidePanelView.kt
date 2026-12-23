@@ -48,11 +48,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.NavigationState
-import app.organicmaps.wear.route.arrivalDayMark
 import java.io.File
-import java.util.Date
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -97,7 +98,7 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit
             // Under a place's card the numbers make way; the turn over it stays seen.
             if (!state.showsPlaceCard) {
                 MainRows(state, panel, place)
-                panel.accent?.let { AccentRows(state, it, panel.isToStart, place) }
+                LineRows(state, panel, place)
             }
         }
     }
@@ -114,8 +115,12 @@ internal enum class Slot(val top: Float, val bottom: Float) {
     TURN_DISTANCE(0.356f, 0.401f),
     MAIN(0.479f, 0.625f),
     UNIT(0.648f, 0.680f),
-    ACCENT_ICON(0.725f, 0.769f),
-    ACCENT(0.798f, 0.845f),
+    LINE_ICON(0.725f, 0.769f),
+    LINE(0.798f, 0.845f),
+
+    // Two lines in the place of one and its icon, higher up: the circle narrows there.
+    FIRST_OF_TWO(0.720f, 0.756f),
+    SECOND_OF_TWO(0.786f, 0.822f),
 }
 
 /** The panel on a screen of the size in dp: the width the circle leaves a row at its height. */
@@ -204,6 +209,7 @@ private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, plac
             }
         }
     }
+    if (!shown.isDistanceShown) return
     InSlot(place, Slot.TURN_DISTANCE) { room ->
         PanelText(PlaceTexts.distance(shown.meters), place.text(TURN_TEXT * scale), palette.primaryText, room)
     }
@@ -225,20 +231,39 @@ private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPla
     }
 }
 
-// The second number, warm, under its symbol.
+// What is under the large number, warm: one number under its symbol, two each beside its own.
 @Composable
-private fun BoxScope.AccentRows(state: AppState, field: SidePanel.Field, isToStart: Boolean, place: PanelPlace) {
-    val isLeftToStart = isToStart && field.metric == Metric.REMAINING_DISTANCE
-    val color = if (isLeftToStart) palette.approach else palette.accent
-    val icon =
-        when (field.metric) {
-            Metric.ASCENT, Metric.REMAINING_ASCENT -> R.drawable.ic_climb
-            Metric.ARRIVAL -> R.drawable.ic_operating_hours
-            Metric.REMAINING_DISTANCE -> if (isLeftToStart) R.drawable.ic_route_start else R.drawable.ic_route_finish
-            else -> R.drawable.ic_track
+private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPlace) {
+    val lines = panel.lines.map { field ->
+        val isLeftToStart = panel.isToStart && field.metric == Metric.REMAINING_DISTANCE
+        val icon =
+            when {
+                isLeftToStart -> R.drawable.ic_route_start
+                field.metric == Metric.REMAINING_DISTANCE -> R.drawable.ic_route_finish
+                field.metric == Metric.ARRIVAL -> R.drawable.ic_operating_hours
+                field.metric == Metric.DISTANCE -> R.drawable.ic_track
+                else -> R.drawable.ic_climb
+            }
+        Triple(icon, fieldText(state, field), if (isLeftToStart) palette.approach else palette.accent)
+    }
+    lines.singleOrNull()?.let { (icon, text, color) ->
+        InSlot(place, Slot.LINE_ICON) { Symbol(icon, color, (place.height * LINE_ICON).dp) }
+        InSlot(place, Slot.LINE) { room -> PanelText(text, place.text(LINE_TEXT), color, room) }
+        return
+    }
+    lines.zip(listOf(Slot.FIRST_OF_TWO, Slot.SECOND_OF_TWO)).forEach { (line, slot) ->
+        val (icon, text, color) = line
+        InSlot(place, slot) { room ->
+            val size = (place.height * TWO_LINES_ICON).dp
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(LINE_GAP),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Symbol(icon, color, size)
+                PanelText(text, place.text(TWO_LINES_TEXT), color, room - size - LINE_GAP)
+            }
         }
-    InSlot(place, Slot.ACCENT_ICON) { Symbol(icon, color, (place.height * ACCENT_ICON).dp) }
-    InSlot(place, Slot.ACCENT) { room -> PanelText(fieldText(state, field), place.text(ACCENT_TEXT), color, room) }
+    }
 }
 
 // The icons leave a margin around what they show: over the slot's height.
@@ -309,20 +334,25 @@ private object PanelFont {
         }
 }
 
-/** As the pages show the metric, from the value the core gave; a dash when it is not known. */
+/** The metric with its unit, from the value the core gave; a dash when it is not known. */
 @Composable
 private fun fieldText(state: AppState, field: SidePanel.Field): String {
     val value = field.value ?: return WorkoutTexts.NOTHING
     val context = LocalContext.current
     return when (field.metric) {
-        Metric.CURRENT_SPEED -> WorkoutTexts.speed(context, value, state.settings.imperialUnits, isShort = true)
+        Metric.AVERAGE_SPEED ->
+            SidePanelNative.nativeSpeedText(value) + " " +
+                WorkoutTexts.speedUnit(context, state.settings.imperialUnits)
 
         Metric.ASCENT, Metric.REMAINING_ASCENT -> PlaceTexts.altitudeValue(value)
 
         Metric.ARRIVAL -> {
-            val now = rememberSecond()
-            val arrival = now + (value * MS_PER_S).toLong()
-            DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+            val arrival = rememberSecond() + (value * MS_PER_S).toLong()
+            SidePanelNative.nativeArrivalText(
+                TimeUnit.MILLISECONDS.toSeconds(arrival),
+                TimeUnit.MILLISECONDS.toSeconds(TimeZone.getDefault().getOffset(arrival).toLong()).toInt(),
+                DateFormat.is24HourFormat(context),
+            )
         }
 
         else -> PlaceTexts.distance(value)
@@ -348,10 +378,13 @@ private const val TURN_TEXT = 0.063f
 private const val EXIT_TEXT = 0.05f
 private const val MAIN_TEXT = 0.206f
 private const val UNIT_TEXT = 0.045f
-private const val ACCENT_ICON = 0.065f
-private const val ACCENT_TEXT = 0.066f
+private const val LINE_ICON = 0.065f
+private const val LINE_TEXT = 0.066f
+private const val TWO_LINES_ICON = 0.05f
+private const val TWO_LINES_TEXT = 0.051f
 private const val EMPHASIS = 1.15f
 private val HEART_GAP = 2.dp
+private val LINE_GAP = 1.dp
 
 // Of the font's size: its capitals and digits, and the outline that makes them heavier and rounder.
 private const val CAPITALS_SHARE = 0.711f

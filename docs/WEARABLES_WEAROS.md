@@ -521,5 +521,4 @@ screen came first before W5.2.
 Copy maps onto a watch or emulator with
 `android/wear/scripts/copy_maps_to_watch.sh <adb serial> data/World.mwm data/WorldCoasts.mwm <Country>.mwm`;
 walk an emulator with `android/wear/scripts/simulate_walk.sh` (see "GPS simulator" in the specs). A watch paired with
-the phone emulator gets no positions of its own from the fused provider: open the app with `--ez platformGps true`. With
-`--es accent ALWAYS` or `NEVER` the panel has its second number, or not, whatever the screen.
+the phone emulator gets no positions of its own from the fused provider: open the app with `--ez platformGps true`.

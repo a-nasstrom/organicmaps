@@ -148,6 +148,9 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativ
                                                                                        jboolean);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
                                                                                    jboolean);
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(JNIEnv *, jclass, jdouble);
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(JNIEnv *, jclass, jlong,
+                                                                                           jint, jboolean);
 }
 
 // The watch's Platform reads the APK through Android: not built for the host. The map's catalog refers to it; the
@@ -1232,7 +1235,14 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 11, 4, 3, static_cast<jint>(wearable::Metric::Count), 23, 12}), ());
+             (std::vector<jint>{6, 11, 4, static_cast<jint>(wearable::Metric::Count), 23, 15}), ());
+  TEST_EQUAL(
+      FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
+      wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  for (bool const is24Hours : {false, true})
+    TEST_EQUAL(FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(
+                   jni.Env(), nullptr, 1'798'000'000, 3600, is24Hours)),
+               wearable::screen::GetArrivalText(1'798'000'000, 3600, is24Hours), ());
 }
 
 class FakeMeasurer : public cpu_render::TextMeasurer
