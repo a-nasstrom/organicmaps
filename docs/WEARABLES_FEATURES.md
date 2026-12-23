@@ -122,6 +122,7 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the line. Where the large number is that distance, the flag is alone.
 - Two lines on every screen; where only one is known, it is larger under its sign.
 - The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
+- Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.

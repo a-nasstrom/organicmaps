@@ -50,7 +50,13 @@ SidePanel GetSidePanel(SidePanelInput const & input)
   {
     auto const & route = *input.m_route;
     if (route.m_metersToTurn && !route.m_isOffRoute && !route.m_isWrongWay)
-      panel.m_turn = {*route.m_metersToTurn, route.m_isTurnDue && panel.m_state != OutingState::PositionLost};
+    {
+      double const meters = *route.m_metersToTurn;
+      bool const isHere = meters < kTurnHereMeters;
+      // The last position's is not one to act on.
+      bool const isEmphasised = (route.m_isTurnDue || isHere) && panel.m_state != OutingState::PositionLost;
+      panel.m_turn = {meters, isEmphasised, !isHere};
+    }
     panel.m_isToStart = route.m_isOnApproach;
     if (route.m_completion)
       panel.m_progress = std::clamp(*route.m_completion, 0.0, 1.0);
@@ -69,8 +75,8 @@ SidePanel GetSidePanel(SidePanelInput const & input)
     {
       panel.m_main = left;
       panel.m_lines = GetKnown({climb, arrival});
-      if (isFinishTold)
-        panel.m_turn->m_isDistanceShown = !left.m_value;
+      if (isFinishTold && left.m_value)
+        panel.m_turn->m_isDistanceShown = false;
     }
   }
   else

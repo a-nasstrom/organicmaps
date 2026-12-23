@@ -91,7 +91,7 @@ struct SidePanel
     double m_meters = 0;
     // Near, or just told: drawn to be noticed.
     bool m_isEmphasised = false;
-    // Not at the finish while the large number is the same distance: the sign alone.
+    // Not within kTurnHereMeters, nor at the finish while the large number is the same distance: the sign alone.
     bool m_isDistanceShown = true;
   };
 
@@ -118,6 +118,9 @@ struct SidePanel
   std::optional<double> m_progress;
   double m_share = 0;
 };
+
+// This near the turn is here: its sign tells to take it, not a distance that ends as "0 m".
+double constexpr kTurnHereMeters = 10;
 
 // One panel for a walk and a ride, for now (the owner's choice of 2026-12-23; before, a walk's large number was the
 // distance and a ride's the speed now).
