@@ -28,6 +28,7 @@ import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.showsPhoneRouteAtOnce
@@ -290,8 +291,9 @@ internal class AppState(
         isOfferingPhoneRoute = false
         isShowingPhoneRoute = true
         clearSelection()
-        drawPhoneRoute()
-        model.showAll(route.latLons)
+        phoneRouteShown()
+        // Guided by the phone, the map follows the position.
+        if (!isPhoneGuiding) model.showAll(route.latLons)
     }
 
     /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
@@ -305,7 +307,7 @@ internal class AppState(
         isAskingPhoneStop = false
         isShowingPhoneRoute = false
         if (phoneRoute.route != null) phoneRoute.hide()
-        drawPhoneRoute()
+        phoneRouteShown()
     }
 
     /**
@@ -402,10 +404,15 @@ internal class AppState(
         if (phoneRoute.navigationKey == 0L) showsWhenNavigating = false
         if (showsWhenNavigating && phoneRoute.route != null) {
             showsWhenNavigating = false
-            if (isFreeForPhoneRoute()) showPhoneRoute() else drawPhoneRoute()
+            if (isFreeForPhoneRoute()) showPhoneRoute() else phoneRouteShown()
         } else {
-            drawPhoneRoute()
+            phoneRouteShown()
         }
+    }
+
+    private fun phoneRouteShown() {
+        drawPhoneRoute()
+        model.setPhoneGuiding(isPhoneGuiding, phoneRoute.type == RouteType.BICYCLE)
     }
 
     // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.

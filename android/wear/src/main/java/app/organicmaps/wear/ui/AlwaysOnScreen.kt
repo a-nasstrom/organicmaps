@@ -247,7 +247,7 @@ internal data class GlanceContent(val step: GuidanceStep?, val state: Navigation
 @Composable
 private fun color(step: GuidanceStep): Color = when (step.tone) {
     GuidanceStep.Tone.PLACE -> (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: DIM
-    GuidanceStep.Tone.TURN, GuidanceStep.Tone.GOOD -> palette.good
+    GuidanceStep.Tone.GOOD -> palette.good
     GuidanceStep.Tone.NOTICE -> palette.accent
     GuidanceStep.Tone.WARNING -> palette.danger
 }

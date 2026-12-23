@@ -273,7 +273,7 @@ How every step goes:
   and zooms it by the speed; moved by the finger, the map comes back after 10 s, and the position button keeps it
   north up. The next turn and the numbers are in the panel at the left (`SidePanelView`, of the core's `GetSidePanel`),
   whose edge is the way done; one notice at a time is told beside it (`OutingNotice`, by `GetNotice`), and a tap on the
-  panel opens the menu. What is planned is in `BottomLens`, a lens along the round screen's rim, with the cross and the start
+  panel opens the outing's cards. What is planned is in `BottomLens`, a lens along the round screen's rim, with the cross and the start
   along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
   sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
   of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
@@ -317,9 +317,8 @@ How every step goes:
   [back to start](WEARABLES_FEATURES.md#back-to-start) the way done (`WayDone`, the core's `WorkoutRouteFilter`) or by
   the shortest route; the arrival tells the way measured. Tracks of the phone come with W5, a workout's way
   (`WayPreviewCard`) with W4.
-- After W3.7, as the user asked: the next turn is told in full only shortly before it (60 m on foot, 150 m by bicycle,
-  400 m by car: some half a minute) and for 8 s with the voice; farther `TurnSign` has its sign and distance between
-  the buttons under the clock, so that the map is seen. Labels and titles never wrap: they run along their line as
+- After W3.7, as the user asked: the next turn is told larger only shortly before it (60 m on foot, 150 m by bicycle:
+  some half a minute) and for 8 s with the voice; since stage H in the side panel, always there. Labels and titles never wrap: they run along their line as
   long as they are seen (`Modifier.marquee()`; Compose's own stops after three rounds).
 
 **W4. Workouts**

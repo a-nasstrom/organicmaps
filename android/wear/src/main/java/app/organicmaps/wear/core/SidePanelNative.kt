@@ -102,6 +102,13 @@ internal object SidePanelNative {
     external fun nativeArrivalText(arrivalSeconds: Long, utcOffsetSeconds: Int, is24Hours: Boolean): String
 
     /**
+     * The turn as the voice says it (wearable::VoiceNotices::GetDirectionText) in a locale of its words; `turn` is
+     * [app.organicmaps.wear.route.Turn]'s ordinal, routing::turns::CarDirection.
+     */
+    @JvmStatic
+    external fun nativeTurnText(locale: String, turn: Int, roundaboutExit: Int): String
+
+    /**
      * wearable::screen::GetCards of a session (SessionNative's), 0 before there is one, by the setting of the way back
      * (SessionNative.BACK_SETTING_*): by two, a [ScreenLists.Card] and 1 when it is enabled.
      */

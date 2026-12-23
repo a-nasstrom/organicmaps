@@ -67,15 +67,11 @@ internal class MapModel(
     var northOnScreen = 0.0
         private set
 
-    // While navigating the map turns with the user and comes back to the position by itself.
-    private var isNavigating = false
-    private var isTracking = false
-
-    // A navigation or a recording goes on: the map is shown close (wearable::screen::GetGuidedZoom), a level farther by
-    // bicycle.
-    private val isOuting: Boolean get() = isNavigating || isTracking
+    // Guided, the map turns with the user and comes back to the position by itself; on an outing it is shown close
+    // (wearable::screen::GetGuidedZoom), a level farther by bicycle.
+    private var outing = MapOuting()
     private var isBicycle = false
-    private val looksAhead: Boolean get() = WearMapNative.nativeLooksAhead(isOuting, isFollowing, isMapTurned)
+    private val looksAhead: Boolean get() = WearMapNative.nativeLooksAhead(outing.isOuting, isFollowing, isMapTurned)
     private val isRoundScreen = context.resources.configuration.isScreenRound
 
     // Navigating with the map north up, as asked by the position button; until the next navigation.
@@ -175,7 +171,7 @@ internal class MapModel(
 
     private val animationStep = Choreographer.FrameCallback { step() }
     private val settle = Runnable { publish() }
-    private val returnToPosition = Runnable { if (isNavigating && !isFollowing) showMyPosition() }
+    private val returnToPosition = Runnable { if (outing.isGuided && !isFollowing) showMyPosition() }
 
     private val markTracker = MarkTracker(onMovingChanged = { movingChanged() }, onCheck = { moveShown() })
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -268,7 +264,7 @@ internal class MapModel(
     /** While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at. */
     fun returnLater() {
         handler.removeCallbacks(returnToPosition)
-        if (isNavigating) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
+        if (outing.isGuided) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
 
     /** The crown sets the zoom at once, as the Digital Crown does. */
@@ -303,8 +299,8 @@ internal class MapModel(
             return
         }
         // Without a route the position glides to its other place with the turn.
-        if (isOuting) returning = Returning.turning(camera())
-        if (isNavigating) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
+        if (outing.isOuting) returning = Returning.turning(camera())
+        if (outing.isGuided) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
         updateMapHeading(force = true)
         moveShown()
         onButtonChanged?.invoke()
@@ -312,25 +308,40 @@ internal class MapModel(
 
     /** The guidance starts or ends: the precise positions, the map along the way and the position low while it goes. */
     fun setNavigating(navigating: Boolean, isBicycle: Boolean = false) {
-        markTracker.setBicycle(isBicycle)
-        this.isBicycle = isBicycle
-        if (isNavigating == navigating) return
-        isNavigating = navigating
-        power = power.copy(isActive = navigating || isTracking)
-        isNorthUpNavigating = false
-        handler.removeCallbacks(returnToPosition)
-        updatePower()
-        updateMapHeading(force = true)
-        if (navigating) showMyPosition() else moveShown()
+        setBicycle(isBicycle)
+        changeOuting(outing.copy(isNavigating = navigating))
+    }
+
+    /** The phone navigates along its route shown here: the map is as along the watch's own. */
+    fun setPhoneGuiding(guiding: Boolean, isBicycle: Boolean) {
+        if (outing.isPhoneGuiding == guiding) return
+        if (guiding && !outing.isNavigating) setBicycle(isBicycle)
+        changeOuting(outing.copy(isPhoneGuiding = guiding))
     }
 
     /** A workout runs: its way needs the precise positions with the wrist down too. */
-    fun setTracking(tracking: Boolean) {
-        isTracking = tracking
-        power = power.copy(isActive = isNavigating || tracking)
+    fun setTracking(tracking: Boolean) = changeOuting(outing.copy(isTracking = tracking))
+
+    private fun setBicycle(isBicycle: Boolean) {
+        markTracker.setBicycle(isBicycle)
+        this.isBicycle = isBicycle
+    }
+
+    private fun changeOuting(new: MapOuting) {
+        val old = outing
+        if (new == old) return
+        outing = new
+        power = power.copy(isActive = new.isActive)
         updatePower()
-        // The map of an outing tells less.
-        publish()
+        if (new.isNavigating == old.isNavigating && new.isGuided == old.isGuided) {
+            // The map of an outing tells less.
+            publish()
+            return
+        }
+        isNorthUpNavigating = false
+        handler.removeCallbacks(returnToPosition)
+        updateMapHeading(force = true)
+        if (new.isGuided) showMyPosition() else moveShown()
     }
 
     /** The last position on the route's line, as the guidance matched it; null off the route. */
@@ -424,15 +435,7 @@ internal class MapModel(
      * overview). `latLons` are latitude and longitude pairs.
      */
     fun showAll(latLons: FloatArray) {
-        if (latLons.size < 2) return
-        val ends =
-            doubleArrayOf(
-                latLons[0].toDouble(),
-                latLons[1].toDouble(),
-                latLons[latLons.size - 2].toDouble(),
-                latLons[latLons.size - 1].toDouble(),
-            )
-        showBounds(latLons, ends)
+        if (latLons.size >= 2) showBounds(latLons, ends(latLons))
     }
 
     /**
@@ -491,7 +494,7 @@ internal class MapModel(
         slide = null
         val target = shownLat?.let { it to shownLon } ?: myLocation?.let { it.latitude to it.longitude } ?: return
         val minZoom =
-            if (isOuting) WearMapNative.nativeGuidedZoom(isBicycle, positionHeading.speed) else MY_POSITION_ZOOM
+            if (outing.isOuting) WearMapNative.nativeGuidedZoom(isBicycle, positionHeading.speed) else MY_POSITION_ZOOM
         if (zoom < minZoom) animateZoom(minZoom)
         val tileSize = renderer.tileSizePx
         if (smoothsMovement() && widthPx > 0 && tileSize > 0) {
@@ -528,7 +531,7 @@ internal class MapModel(
     // The core's place of the position: beside the panel, low along a route or while the map looks ahead.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val isLow = WearMapNative.nativeIsPositionLow(isNavigating, isTracking, isFollowing, isMapTurned)
+        val isLow = WearMapNative.nativeIsPositionLow(outing.isGuided, outing.isTracking, isFollowing, isMapTurned)
         val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
@@ -684,7 +687,7 @@ internal class MapModel(
         positionHeading.update()
         // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes,
         // held while standing (wearable::TurnMap).
-        val turn = if (isNavigating) alongWay(!isNorthUpNavigating) else alongCompass(isHeadingUp)
+        val turn = if (outing.isGuided) alongWay(!isNorthUpNavigating) else alongCompass(isHeadingUp)
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
         val isTurned = turn != TURN_NORTH_UP
         if (isTurned != isMapTurned) {
@@ -723,7 +726,7 @@ internal class MapModel(
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
-            if (isOuting && settings.autoZoom) {
+            if (outing.isOuting && settings.autoZoom) {
                 zoom = WearMapNative.nativeAutoZoom(zoom, isBicycle, speed, (now - zoomedAt) / MS_PER_S)
             }
         }
@@ -779,16 +782,7 @@ internal class MapModel(
             locationSource.stop()
             return
         }
-        // Ten meters for a map looked at, the best for guidance. On a rest the core asks for coarse ones; here the GPS
-        // looks now and then instead, not to miss the user leaving.
-        locationSource.start(
-            LocationSource.Request(
-                isFine = isResting || plan.location != LocationAccuracy.COARSE,
-                distanceMeters = if (isPositionAwaited) 0f else plan.distanceFilterMeters.toFloat(),
-                intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
-            ),
-            ::didUpdate,
-        )
+        locationSource.start(plan.request(isResting, isPositionAwaited), ::didUpdate)
     }
 
     private fun updateCompass() {
@@ -811,7 +805,9 @@ internal class MapModel(
         val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
-        renderer.setScene(scene.copy(isOuting = isOuting, freeWidthPx = freeWidthPx, isRoundScreen = isRoundScreen))
+        renderer.setScene(
+            scene.copy(isOuting = outing.isOuting, freeWidthPx = freeWidthPx, isRoundScreen = isRoundScreen),
+        )
         onCameraMoved?.invoke()
     }
 
@@ -829,7 +825,7 @@ internal class MapModel(
             WearMapNative.nativePositionMark(
                 view.ordinal,
                 markTracker.isMoving && positionHeading.course != null,
-                isNavigating,
+                outing.isGuided,
                 shownBearing,
                 shownLook.takeIf { compass.isRunning } ?: -1.0,
             )
@@ -889,6 +885,18 @@ private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boo
     if (abs(difference) <= GLIDE_DONE_DEGREES) return target to true
     return (angle + difference * share).mod(FULL_TURN) to false
 }
+
+// Ten meters for a map looked at, the best for guidance. On a rest the core asks for coarse ones; here the GPS looks
+// now and then instead, not to miss the user leaving.
+private fun PowerPlan.request(isResting: Boolean, isPositionAwaited: Boolean) = LocationSource.Request(
+    isFine = isResting || location != LocationAccuracy.COARSE,
+    distanceMeters = if (isPositionAwaited) 0f else distanceFilterMeters.toFloat(),
+    intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
+)
+
+// The first and the last point.
+private fun ends(latLons: FloatArray): DoubleArray =
+    (latLons.take(2) + latLons.takeLast(2)).map(Float::toDouble).toDoubleArray()
 
 private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val result = FloatArray(1)

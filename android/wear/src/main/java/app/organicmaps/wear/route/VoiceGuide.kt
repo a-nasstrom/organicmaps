@@ -46,7 +46,7 @@ internal class VoiceGuide(private val context: Context, private val isEnabled: (
     fun warmUp() {
         main.removeCallbacks(release)
         if (speech != null) return
-        locale = voiceLocale(Locale.getDefault(), localesOfWords())
+        locale = wordsLocale(context)
         onLocale?.invoke(locale)
         if (!isEnabled()) return
         speech = TextToSpeech(context) { status -> main.post { didStart(status) } }
@@ -127,19 +127,19 @@ internal class VoiceGuide(private val context: Context, private val isEnabled: (
         isReady = false
     }
 
-    // "en.json" for "en" in data/sound-strings.
-    private fun localesOfWords(): Set<String> = context.assets
-        .list(WORDS_DIR)
-        .orEmpty()
-        .map { it.removeSuffix(".json") }
-        .toSet()
-
     companion object {
         private const val TAG = "VoiceGuide"
         private const val WORDS_DIR = "sound-strings"
         private const val ENGLISH = "en"
         private const val WORTH_SAYING_MS = 8000L
         private const val KEPT_MS = 60_000L
+
+        /** The words' locale for the app's language now. */
+        fun wordsLocale(context: Context): String {
+            // "en.json" for "en" in data/sound-strings.
+            val files = context.assets.list(WORDS_DIR).orEmpty()
+            return voiceLocale(Locale.getDefault(), files.map { it.removeSuffix(".json") }.toSet())
+        }
 
         /**
          * The words' locale for the app's language: its script or region when there is one (zh-Hant, pt-BR), else the

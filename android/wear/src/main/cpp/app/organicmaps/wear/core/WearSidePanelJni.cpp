@@ -1,5 +1,6 @@
 #include "wearable/screen_lists.hpp"
 #include "wearable/side_panel.hpp"
+#include "wearable/voice_notices.hpp"
 
 #include "platform/measurement_utils.hpp"
 
@@ -144,6 +145,17 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeA
 {
   return env->NewStringUTF(
       wearable::screen::GetArrivalText(static_cast<time_t>(arrivalSeconds), utcOffsetSeconds, is24Hours).c_str());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeTurnText(JNIEnv * env, jclass,
+                                                                                        jstring locale, jint turn,
+                                                                                        jint roundaboutExit)
+{
+  char const * chars = env->GetStringUTFChars(locale, nullptr);
+  auto const text = wearable::VoiceNotices::GetDirectionText(chars, static_cast<routing::turns::CarDirection>(turn),
+                                                             static_cast<uint8_t>(roundaboutExit));
+  env->ReleaseStringUTFChars(locale, chars);
+  return env->NewStringUTF(text.c_str());
 }
 
 // The cards of a session (SessionNative's), 0 before there is one.

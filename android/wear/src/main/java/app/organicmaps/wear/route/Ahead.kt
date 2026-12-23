@@ -14,7 +14,7 @@ internal enum class AheadKind(val icon: Int, private val type: String?, private 
     HUT(R.drawable.ic_ahead_hut, "tourism-wilderness_hut"),
     VIEWPOINT(R.drawable.ic_ahead_viewpoint, "tourism-viewpoint"),
     PEAK(R.drawable.ic_ahead_peak, "natural-peak"),
-    MARK(R.drawable.ic_heart_filled, null, R.string.core_my_places),
+    MARK(R.drawable.ic_mark, null, R.string.core_my_places),
     STOP(R.drawable.ic_route_add_stop, null, R.string.watch_stop),
     FINISH(R.drawable.ic_route_finish, null, R.string.watch_finish),
     ;
