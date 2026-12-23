@@ -89,9 +89,11 @@ public:
     // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
     // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
     bool m_routeStarted = false;
+    // In a break of a way back (Guidance::SetBreaks): the way there is a proposal by the map, not the walked track.
+    bool m_isInBreak = false;
     // Off the way for sure where a new one is built from the user, when RouteRebuild's pauses allow (Guidance): off
-    // the approach (a new approach) or off a route by the roads (a new route); off a track or a trail the way back to
-    // it is shown instead.
+    // the approach (a new approach), off a route by the roads (a new route) or in a break of a way back (a new way over
+    // it); off a track or a trail the way back to it is shown instead.
     bool m_rebuilds = false;
     // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
     // RouteRebuild starts no later try without it, watchos F14).

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/guidance.hpp"
 #include "wearable/route_composition.hpp"
 
 #include "routing/route.hpp"
@@ -83,16 +84,32 @@ public:
   routing::RouterResultCode BuildTrack(routing::VehicleType type, m2::PointD const & start,
                                        kml::TrackGeometry const & track, std::shared_ptr<routing::Route> & route);
   // The approach: the way from the user to the start of a route, a track or a trail when it is farther than
-  // 60 m, by the map's roads and paths for the way of travel, guided before the
+  // kApproachMeters, by the map's roads and paths for the way of travel, guided before the
   // route and not counted in it. Null nearer (the route starts at the user) or when no way is found.
   routing::RouterResultCode BuildApproach(routing::VehicleType type, m2::PointD const & user, m2::PointD const & start,
                                           std::shared_ptr<routing::Route> & approach);
+  // Farther than this from the start, the way to it is an approach by the map's roads and paths, as OsmAnd rejoins a
+  // track by a route beyond 60 m: a straight line crosses rails, rivers and buildings. Nearer, the route starts at the
+  // user.
+  static double constexpr kApproachMeters = 60;
   // Along the track from the user: from its first point with the approach to it when that is far, straight
   // from the user otherwise.
   routing::RouterResultCode BuildTrackWithApproach(routing::VehicleType type, m2::PointD const & user,
                                                    kml::TrackGeometry const & track,
                                                    std::shared_ptr<routing::Route> & route,
                                                    std::shared_ptr<routing::Route> & approach);
+  // Along a way back (GetWayBack's line and breaks) from the user, always from its first point: one track route. Over
+  // its breaks, and from the user to its first point when farther than kApproachMeters, it goes by the map's roads and
+  // paths, straight where none lead; `routeBreaks` tells where along the route, for Guidance::SetBreaks.
+  routing::RouterResultCode BuildWayBack(routing::VehicleType type, m2::PointD const & user,
+                                         std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
+                                         std::shared_ptr<routing::Route> & route,
+                                         std::vector<RouteBreak> & routeBreaks);
+  // Off the way over the break the user is in: a new way from the user to its end, then the way back as it was. No
+  // route when none is found: the last one is still the way.
+  routing::RouterResultCode RebuildWayBack(routing::VehicleType type, m2::PointD const & user,
+                                           Guidance const & guidance, std::shared_ptr<routing::Route> & route,
+                                           std::vector<RouteBreak> & routeBreaks);
   // A route along the trail, as the phone follows a selected one: from the entry (a tap on the trail) on
   // the line nearest to it, in the trail's direction or `reverse`; without an entry, along the longest
   // line from its end nearer to the start.

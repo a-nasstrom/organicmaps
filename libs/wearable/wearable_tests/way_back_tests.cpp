@@ -1,0 +1,582 @@
+#include "testing/testing.hpp"
+
+#include "wearable/wearable_tests/gps_simulator.hpp"
+
+#include "wearable/guidance.hpp"
+#include "wearable/route_builder.hpp"
+#include "wearable/way_back.hpp"
+#include "wearable/wearable_framework.hpp"
+#include "wearable/workout_session.hpp"
+
+#include "geometry/distance_on_sphere.hpp"
+#include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
+
+#include "base/file_name_utils.hpp"
+#include "base/logging.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace way_back_tests
+{
+using namespace wearable;
+using routing::RouterResultCode;
+using routing::VehicleType;
+using Notice = RouteFollower::Notice;
+
+double constexpr kMono = 5000;
+int64_t constexpr kWall = 1'766'000'000'000;
+m2::PointD const kBase = mercator::FromLatLon(46.62, 14.30);
+
+m2::PointD At(double east, double north)
+{
+  double const perMeter = mercator::MetersToMercator(1) / std::cos(46.62 * M_PI / 180);
+  return kBase + m2::PointD(east * perMeter, north * perMeter);
+}
+
+ms::LatLon LatLonAt(double east, double north)
+{
+  return mercator::ToLatLon(At(east, north));
+}
+
+std::vector<m2::PointD> ToPoints(std::vector<ms::LatLon> const & line)
+{
+  std::vector<m2::PointD> points;
+  for (auto const & latLon : line)
+    points.push_back(mercator::FromLatLon(latLon));
+  return points;
+}
+
+double Length(std::vector<m2::PointD> const & line)
+{
+  double length = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+    length += mercator::DistanceOnEarth(line[i - 1], line[i]);
+  return length;
+}
+
+double DistanceTo(std::vector<m2::PointD> const & line, m2::PointD const & point)
+{
+  double nearest = std::numeric_limits<double>::max();
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    nearest =
+        std::min(nearest, mercator::DistanceOnEarth(
+                              point, m2::ParametrizedSegment<m2::PointD>(line[i - 1], line[i]).ClosestPointTo(point)));
+  }
+  return nearest;
+}
+
+// An outing on foot, a position each second with an error wandering within 2 m.
+class Outing
+{
+public:
+  explicit Outing(m2::PointD const & start = At(0, 0)) : m_place(start)
+  {
+    WorkoutSession::Config config;
+    config.m_autoPause = true;
+    config.m_isFree = true;
+    config.m_distanceFilterMeters = 5;
+    m_session = std::make_unique<WorkoutSession>(config, "", kMono, kWall);
+    Fix();
+  }
+
+  Outing & Go(m2::PointD const & to, double speed = 1.4)
+  {
+    m2::PointD const from = m_place;
+    double const seconds = mercator::DistanceOnEarth(from, to) / speed;
+    for (double t = 1; t < seconds; ++t)
+    {
+      ++m_seconds;
+      m_place = from + (to - from) * (t / seconds);
+      Fix(speed);
+    }
+    ++m_seconds;
+    m_place = to;
+    Fix(speed);
+    return *this;
+  }
+  Outing & GoAlong(std::vector<m2::PointD> const & line)
+  {
+    for (auto const & point : line)
+      Go(point);
+    return *this;
+  }
+  // No position until there.
+  Outing & Lose(m2::PointD const & to, double seconds)
+  {
+    for (double t = 1; t < seconds; ++t)
+      m_session->Tick(kMono + m_seconds + t, kWall + std::llround((m_seconds + t) * 1000));
+    m_seconds += seconds;
+    m_place = to;
+    Fix();
+    return *this;
+  }
+  Outing & SetPaused(bool paused)
+  {
+    m_session->SetPaused(kMono + m_seconds, paused);
+    return *this;
+  }
+  // The motion coprocessor says moving: the way across a gap of the GPS is counted, straight.
+  Outing & SetMoving()
+  {
+    m_session->OnMotion(kMono + m_seconds, false /* isStill */);
+    return *this;
+  }
+  Outing & Mark()
+  {
+    TEST(m_session->DropMark(kMono + m_seconds, mercator::ToLatLon(m_place)), ());
+    return *this;
+  }
+
+  WorkoutSession const & Get() const { return *m_session; }
+  m2::PointD const & GetPlace() const { return m_place; }
+
+private:
+  void Fix(double speed = 0)
+  {
+    double const perMeter = mercator::MetersToMercator(1) / std::cos(46.62 * M_PI / 180);
+    auto const latLon = mercator::ToLatLon(
+        m_place + m2::PointD(2 * std::sin(m_seconds * 0.1) * perMeter, 2 * std::cos(m_seconds * 0.07) * perMeter));
+    activity_journal::Fix fix;
+    fix.m_lat = latLon.m_lat;
+    fix.m_lon = latLon.m_lon;
+    fix.m_horizontalAccuracy = 5;
+    fix.m_speed = speed;
+    fix.m_speedAccuracy = 0.3;
+    m_session->OnFix(kMono + m_seconds, fix);
+    m_session->Tick(kMono + m_seconds, kWall + std::llround(m_seconds * 1000));
+  }
+
+  std::unique_ptr<WorkoutSession> m_session;
+  m2::PointD m_place;
+  double m_seconds = 0;
+};
+
+struct Built
+{
+  std::shared_ptr<routing::Route> m_route;
+  std::vector<RouteBreak> m_breaks;
+};
+
+// Without a map: the breaks are straight.
+Built Build(WayBack const & back, m2::PointD const & user)
+{
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  Built built;
+  TEST_EQUAL(builder.BuildWayBack(VehicleType::Pedestrian, user, ToPoints(back.m_line), back.m_breaks, built.m_route,
+                                  built.m_breaks),
+             RouterResultCode::NoError, ());
+  return built;
+}
+
+struct Told
+{
+  size_t m_offRoute = 0;
+  size_t m_backOnRoute = 0;
+  size_t m_turnAround = 0;
+  size_t m_offRoutePositions = 0;
+  size_t m_rebuilds = 0;
+  size_t m_inBreak = 0;
+  bool m_finished = false;
+  // Of the way walked, when it finished.
+  double m_finishedAtShare = 0;
+};
+
+Told Walk(Built const & built, std::vector<m2::PointD> const & way, double noise = 5)
+{
+  Guidance guidance(built.m_route, VehicleType::Pedestrian);
+  guidance.SetBreaks(built.m_breaks);
+  wearable_tests::GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  simulation.m_noiseMeters = noise;
+  auto const fixes = wearable_tests::Simulate(way, 1.4, simulation);
+  Told told;
+  for (size_t i = 0; i < fixes.size() && !told.m_finished; ++i)
+  {
+    auto const state = guidance.Update(fixes[i]);
+    TEST(!state.m_onApproach && !state.m_routeStarted, ());
+    told.m_offRoute += state.m_notice == Notice::OffRoute ? 1 : 0;
+    told.m_backOnRoute += state.m_notice == Notice::BackOnRoute ? 1 : 0;
+    told.m_turnAround += state.m_notice == Notice::TurnAround ? 1 : 0;
+    told.m_offRoutePositions += state.m_offRoute ? 1 : 0;
+    told.m_rebuilds += state.m_rebuilds ? 1 : 0;
+    told.m_inBreak += state.m_isInBreak ? 1 : 0;
+    told.m_finished = state.m_finished;
+    told.m_finishedAtShare = static_cast<double>(i + 1) / fixes.size();
+  }
+  return told;
+}
+
+// The route walked to its end: nothing told off it, the end not before the end.
+void TestWalkedToItsEnd(WayBack const & back, m2::PointD const & user, std::string const & name)
+{
+  auto const built = Build(back, user);
+  auto const told = Walk(built, built.m_route->GetPoly().GetPoints());
+  TEST_EQUAL(told.m_offRoute, 0, (name));
+  TEST_EQUAL(told.m_backOnRoute, 0, (name));
+  TEST_EQUAL(told.m_turnAround, 0, (name));
+  TEST_EQUAL(told.m_offRoutePositions, 0, (name));
+  TEST(told.m_finished, (name));
+  TEST_GREATER(told.m_finishedAtShare, 0.9, (name));
+}
+
+WayBack Back(Outing const & outing, int mark = 0)
+{
+  auto back = GetWayBack(outing.Get(), {mark, BackMode::Track});
+  TEST(back, ());
+  return *back;
+}
+
+bool IsAt(ms::LatLon const & point, m2::PointD const & place, double meters = 8)
+{
+  return ms::DistanceOnEarth(point, mercator::ToLatLon(place)) <= meters;
+}
+
+UNIT_TEST(WayBack_PlainLine)
+{
+  std::vector<m2::PointD> const way = {At(0, 0), At(0, 600), At(500, 600), At(500, 900)};
+  Outing outing;
+  outing.GoAlong(way);
+  auto const back = Back(outing);
+  TEST(back.m_breaks.empty(), (back.m_breaks));
+  TEST(IsAt(back.m_line.front(), At(500, 900)), ());
+  TEST(IsAt(back.m_line.back(), At(0, 0)), ());
+  TEST(IsAt(back.m_target, At(0, 0)), ());
+  // Some points at the bends rather than 280 positions, and still the way walked.
+  TEST_LESS(back.m_line.size(), 15, ());
+  TEST_GREATER(outing.Get().GetTrack().size(), 250, ());
+  auto const line = ToPoints(back.m_line);
+  TEST_ALMOST_EQUAL_ABS(Length(line), 1400.0, 20.0, ());
+  for (auto const & p : outing.Get().GetTrack())
+    TEST_LESS(DistanceTo(line, mercator::FromLatLon(p.m_lat, p.m_lon)), kWayBackToleranceMeters + 0.1, ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "plain");
+
+  // The shortest: the target alone, for the router.
+  auto const shortest = GetWayBack(outing.Get(), {0, BackMode::Shortest});
+  TEST(shortest && shortest->m_line.empty(), ());
+  TEST(IsAt(shortest->m_target, At(0, 0)), ());
+}
+
+// Entered at the current end however near the walked track passes on its way: a loop, a there-and-back and a
+// spur are kept as walked.
+UNIT_TEST(WayBack_LoopAndThereAndBack)
+{
+  Outing loop;
+  loop.GoAlong({At(0, 400), At(600, 400), At(600, 1000), At(0, 1000), At(0, 420)});
+  auto back = Back(loop);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2780.0, 40.0, ());
+  TestWalkedToItsEnd(back, loop.GetPlace(), "loop");
+
+  // To a hut 500 m off the way and back, then on.
+  Outing spur;
+  spur.GoAlong({At(0, 600), At(500, 600), At(0, 600), At(0, 1100)});
+  back = Back(spur);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2100.0, 40.0, ());
+  TestWalkedToItsEnd(back, spur.GetPlace(), "spur");
+
+  // On the way home already.
+  Outing thereAndBack;
+  thereAndBack.GoAlong({At(0, 900), At(0, 300)});
+  back = Back(thereAndBack);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1500.0, 40.0, ());
+  TestWalkedToItsEnd(back, thereAndBack.GetPlace(), "there and back");
+}
+
+// The start 3 km away and the middle of the track near the user: still from the track's end.
+UNIT_TEST(WayBack_EnteredAtItsEnd)
+{
+  Outing outing;
+  outing.GoAlong({At(3000, 0), At(3000, 500), At(2900, 500), At(2900, 60)});
+  // Off by 100 m from the track's end, and 40 m from its middle.
+  auto const back = Back(outing);
+  auto const built = Build(back, At(2850, -40));
+  TEST_EQUAL(built.m_breaks.size(), 1, ());
+  TEST_EQUAL(built.m_breaks[0].m_fromMeters, 0, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters, 111.8, 8.0, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 112.0 + 4040.0, 60.0, ());
+}
+
+// Where the way is not known the line breaks: a gap of the GPS, counted or not, a vehicle, a pause by hand while
+// moving.
+UNIT_TEST(WayBack_Breaks)
+{
+  struct Case
+  {
+    std::string m_name;
+    std::function<void(Outing &)> m_across;
+    // Of the break.
+    double m_meters;
+  };
+  std::vector<Case> const cases = {
+      {"gps gap", [](Outing & o) { o.Lose(At(300, 800), 60); }, 424},
+      {"counted gps gap", [](Outing & o) { o.SetMoving().Lose(At(300, 800), 300); }, 424},
+      {"vehicle", [](Outing & o) { o.Go(At(3000, 500), 15); }, 3000},
+      {"pause by hand", [](Outing & o) { o.SetPaused(true).Go(At(400, 500)).SetPaused(false); }, 400},
+  };
+  for (auto const & c : cases)
+  {
+    Outing outing;
+    outing.Go(At(0, 500));
+    c.m_across(outing);
+    m2::PointD const after = outing.GetPlace();
+    outing.Go(after + (At(0, 500) - At(0, 0)));
+    auto const & track = outing.Get().GetTrack();
+    auto const stretches = std::count_if(track.begin(), track.end(), [](auto const & p) { return p.m_startsStretch; });
+    TEST_EQUAL(stretches, c.m_name == "counted gps gap" ? 1 : 2, (c.m_name));
+    auto const back = Back(outing);
+    TEST_EQUAL(back.m_breaks.size(), 1, (c.m_name));
+    size_t const at = back.m_breaks[0];
+    TEST(at > 0 && at < back.m_line.size(), (c.m_name, at));
+    TEST_ALMOST_EQUAL_ABS(ms::DistanceOnEarth(back.m_line[at - 1], back.m_line[at]), c.m_meters, 60.0, (c.m_name));
+
+    auto const built = Build(back, outing.GetPlace());
+    TEST_EQUAL(built.m_breaks.size(), 1, (c.m_name));
+    TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_fromMeters, 500.0, 60.0, (c.m_name));
+    TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters - built.m_breaks[0].m_fromMeters, c.m_meters, 60.0, (c.m_name));
+    TestWalkedToItsEnd(back, outing.GetPlace(), c.m_name);
+  }
+}
+
+// A pause at one place and a gap of a few meters break nothing: the line goes on straight.
+UNIT_TEST(WayBack_ShortGapsAreNoBreaks)
+{
+  Outing outing;
+  outing.Go(At(0, 500)).SetPaused(true).Go(At(30, 500)).SetPaused(false).Go(At(30, 900)).Lose(At(30, 940), 120);
+  outing.Go(At(30, 1200));
+  auto const back = Back(outing);
+  TEST(back.m_breaks.empty(), (back.m_breaks));
+  TestWalkedToItsEnd(back, outing.GetPlace(), "short gaps");
+}
+
+// Two marks: to the last one the way ends there, to the start it passes by both.
+UNIT_TEST(WayBack_Marks)
+{
+  Outing outing;
+  outing.Go(At(0, 400)).Mark().GoAlong({At(0, 800), At(400, 800)}).Mark().Go(At(400, 1300));
+  auto const & marks = outing.Get().GetMarks();
+  TEST_EQUAL(marks.size(), 2, ());
+
+  auto const toMark = Back(outing, 2);
+  TEST_EQUAL(toMark.m_target, marks[1].m_position, ());
+  TEST(IsAt(toMark.m_line.back(), At(400, 800), 1), ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(toMark.m_line)), 500.0, 15.0, ());
+  TestWalkedToItsEnd(toMark, outing.GetPlace(), "to the mark");
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(Back(outing, 1).m_line)), 1300.0, 25.0, ());
+
+  auto const toStart = Back(outing);
+  for (auto const & mark : marks)
+    TEST_LESS(DistanceTo(ToPoints(toStart.m_line), mercator::FromLatLon(mark.m_position)), 10, ());
+  TestWalkedToItsEnd(toStart, outing.GetPlace(), "past the marks");
+
+  TEST(!GetWayBack(outing.Get(), {3, BackMode::Track}), ());
+}
+
+// The track passes the mark's place twice: the way back ends where the mark was dropped, not where it passes first.
+UNIT_TEST(WayBack_MarkPassedTwice)
+{
+  Outing outing;
+  outing.Go(At(0, 300)).Mark().GoAlong({At(0, 800), At(400, 800), At(400, 300), At(0, 300), At(-400, 300)});
+  auto const back = Back(outing, 1);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2200.0, 40.0, ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "passed twice");
+}
+
+// Dropped in a pause while moving, off the track: led to all the same, over breaks.
+UNIT_TEST(WayBack_MarkInAPause)
+{
+  Outing outing;
+  outing.Go(At(0, 500)).SetPaused(true).Go(At(200, 500)).Mark().Go(At(400, 500)).SetPaused(false).Go(At(400, 900));
+  auto const back = Back(outing, 1);
+  TEST_EQUAL(back.m_breaks.size(), 1, ());
+  TEST(IsAt(back.m_line.back(), At(200, 500), 1), ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "mark in a pause");
+}
+
+UNIT_TEST(WayBack_Choices)
+{
+  auto const choices = [](Outing const & outing, BackSetting setting) { return GetBackChoices(outing.Get(), setting); };
+  using Choices = std::vector<BackChoice>;
+  BackChoice const startByTrack{0, BackMode::Track}, startShortest{0, BackMode::Shortest};
+
+  // Under 50 m from the start and no marks: no Back at all.
+  Outing outing;
+  outing.Go(At(0, 40));
+  for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
+    TEST_EQUAL(choices(outing, setting), Choices(), ());
+  // The way there is still whole: the line is not asked for its length.
+  TEST(!Back(outing).m_line.empty(), ());
+
+  outing.Go(At(0, 400));
+  TEST_EQUAL(choices(outing, BackSetting::Track), Choices({startByTrack}), ());
+  TEST_EQUAL(choices(outing, BackSetting::Shortest), Choices({startShortest}), ());
+  TEST_EQUAL(choices(outing, BackSetting::Ask), Choices({startByTrack, startShortest}), ());
+
+  // Standing at the mark just dropped, back is to the start alone.
+  outing.Mark();
+  TEST_EQUAL(choices(outing, BackSetting::Track), Choices({startByTrack}), ());
+
+  outing.Go(At(0, 800));
+  BackChoice const markByTrack{1, BackMode::Track}, markShortest{1, BackMode::Shortest};
+  TEST_EQUAL(choices(outing, BackSetting::Track), Choices({markByTrack, startByTrack}), ());
+  TEST_EQUAL(choices(outing, BackSetting::Shortest), Choices({markShortest, startShortest}), ());
+  TEST_EQUAL(choices(outing, BackSetting::Ask), Choices({markByTrack, startByTrack, markShortest, startShortest}), ());
+
+  // Back at the start, the mark far: to the mark alone.
+  outing.Go(At(0, 10));
+  TEST_EQUAL(choices(outing, BackSetting::Track), Choices({markByTrack}), ());
+}
+
+UNIT_TEST(WayBack_NoPositionYet)
+{
+  WorkoutSession const session({}, "", kMono, kWall);
+  TEST(GetBackChoices(session, BackSetting::Ask).empty(), ());
+  TEST(!GetWayBack(session, {}), ());
+}
+
+// Over a break the user goes another way, 150 m beside the straight line: nothing is told, a new way is asked for, and
+// on the walked track again the guidance goes on to the end. On the track itself a detour is told as before.
+UNIT_TEST(WayBack_AnotherWayOverABreak)
+{
+  Outing outing;
+  outing.GoAlong({At(0, 500)}).Lose(At(800, 500), 700).Go(At(800, 1000));
+  auto const back = Back(outing);
+  TEST_EQUAL(back.m_breaks.size(), 1, ());
+  auto const built = Build(back, outing.GetPlace());
+
+  auto const across = Walk(built, {At(800, 1000), At(800, 500), At(800, 350), At(150, 350), At(0, 450), At(0, 0)});
+  TEST_EQUAL(across.m_offRoute, 0, ());
+  TEST_EQUAL(across.m_backOnRoute, 0, ());
+  TEST_GREATER(across.m_rebuilds, 10, ());
+  TEST_GREATER(across.m_inBreak, 10, ());
+  TEST(across.m_finished, ());
+
+  auto const detour = Walk(built, {At(800, 1000), At(800, 900), At(950, 900), At(950, 600), At(800, 600), At(800, 500),
+                                   At(0, 500), At(0, 0)});
+  TEST_GREATER(detour.m_offRoute, 0, ());
+  TEST_EQUAL(detour.m_backOnRoute, 1, ());
+  TEST_EQUAL(detour.m_rebuilds, 0, ());
+  TEST(detour.m_finished, ());
+}
+
+// Rebuilt over the break: from the user to its end, the rest as it was, its later breaks too.
+UNIT_TEST(WayBack_Rebuild)
+{
+  Outing outing;
+  outing.GoAlong({At(0, 500)}).Lose(At(400, 500), 350).Go(At(400, 1000)).Lose(At(800, 1000), 350).Go(At(800, 1300));
+  auto const back = Back(outing);
+  TEST_EQUAL(back.m_breaks.size(), 2, ());
+  auto const built = Build(back, outing.GetPlace());
+  Guidance guidance(built.m_route, VehicleType::Pedestrian);
+  guidance.SetBreaks(built.m_breaks);
+
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  std::shared_ptr<routing::Route> route;
+  std::vector<RouteBreak> breaks;
+  // On the walked track there is nothing to rebuild.
+  TEST_NOT_EQUAL(builder.RebuildWayBack(VehicleType::Pedestrian, outing.GetPlace(), guidance, route, breaks),
+                 RouterResultCode::NoError, ());
+
+  wearable_tests::GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  auto const fixes = wearable_tests::Simulate({At(800, 1300), At(800, 1000), At(460, 960)}, 1.4, simulation);
+  for (auto const & fix : fixes)
+    guidance.Update(fix);
+  TEST_EQUAL(guidance.GetCurrentBreak(), std::optional<size_t>(0), ());
+  // No map here and the break's end 72 m away: none found, the last route stays.
+  TEST_NOT_EQUAL(builder.RebuildWayBack(VehicleType::Pedestrian, At(460, 960), guidance, route, breaks),
+                 RouterResultCode::NoError, ());
+  TEST(!route, ());
+  // Within 60 m, straight.
+  TEST_EQUAL(builder.RebuildWayBack(VehicleType::Pedestrian, At(430, 970), guidance, route, breaks),
+             RouterResultCode::NoError, ());
+  TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters(), 42.0 + 500 + 400 + 500, 30.0, ());
+  TEST_EQUAL(breaks.size(), 2, ());
+  TEST_EQUAL(breaks[0].m_fromMeters, 0, ());
+  TEST_ALMOST_EQUAL_ABS(breaks[0].m_toMeters, 42.0, 10.0, ());
+  TEST_ALMOST_EQUAL_ABS(breaks[1].m_fromMeters, 542.0, 20.0, ());
+  TEST_ALMOST_EQUAL_ABS(breaks[1].m_toMeters, 942.0, 30.0, ());
+  auto const told = Walk({route, breaks}, route->GetPoly().GetPoints());
+  TEST_EQUAL(told.m_offRoute, 0, ());
+  TEST(told.m_finished, ());
+}
+
+// On the real map (OMIM_ROUTE_MAP, Carinthia): a break goes by its roads and paths, and is built anew from beside them.
+UNIT_TEST(WayBack_BreakByTheMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+
+  std::shared_ptr<routing::Route> walked;
+  TEST_EQUAL(builder.Build(VehicleType::Pedestrian, mercator::FromLatLon(46.6215, 14.2878),
+                           mercator::FromLatLon(46.6307, 14.2586), walked),
+             RouterResultCode::NoError, ());
+  auto const & points = walked->GetPoly().GetPoints();
+  // The GPS lost over the middle third.
+  size_t const third = points.size() / 3;
+  Outing outing(points.front());
+  outing.GoAlong({points.begin(), points.begin() + third});
+  double const lost = Length({points.begin() + third - 1, points.begin() + 2 * third + 1});
+  outing.Lose(points[2 * third], lost / 1.3).GoAlong({points.begin() + 2 * third, points.end()});
+  auto const back = Back(outing);
+  TEST_EQUAL(back.m_breaks.size(), 1, ());
+  Built built;
+  TEST_EQUAL(builder.BuildWayBack(VehicleType::Pedestrian, outing.GetPlace(), ToPoints(back.m_line), back.m_breaks,
+                                  built.m_route, built.m_breaks),
+             RouterResultCode::NoError, ());
+  TEST_EQUAL(built.m_breaks.size(), 1, ());
+  // The router's way over it, as long as the one walked, not the straight line.
+  double const straight = ms::DistanceOnEarth(back.m_line[back.m_breaks[0] - 1], back.m_line[back.m_breaks[0]]);
+  double const byMap = built.m_breaks[0].m_toMeters - built.m_breaks[0].m_fromMeters;
+  LOG(LINFO, ("Over the break:", byMap, "m, straight", straight, "walked", lost, "points", back.m_line.size(), "of",
+              outing.Get().GetTrack().size()));
+  TEST_GREATER(byMap, straight * 1.02, ());
+  TEST_ALMOST_EQUAL_ABS(byMap, lost, 0.15 * lost, ());
+  auto const told = Walk(built, built.m_route->GetPoly().GetPoints());
+  TEST_EQUAL(told.m_offRoute, 0, ());
+  TEST_EQUAL(told.m_offRoutePositions, 0, ());
+  TEST_EQUAL(told.m_turnAround, 0, ());
+  TEST(told.m_finished, ());
+
+  // Off it in the middle of the break: a new way to its end, then the rest as walked.
+  Guidance guidance(built.m_route, VehicleType::Pedestrian);
+  guidance.SetBreaks(built.m_breaks);
+  std::vector<m2::PointD> half;
+  auto const & line = built.m_route->GetPoly().GetPoints();
+  for (size_t i = 0; i < line.size() && (half.size() < 2 || Length(half) < built.m_breaks[0].m_fromMeters + byMap / 3);
+       ++i)
+    half.push_back(line[i]);
+  wearable_tests::GpsSimulation simulation;
+  simulation.m_stepMeters = 5;
+  for (auto const & fix : wearable_tests::Simulate(half, 1.4, simulation))
+    guidance.Update(fix);
+  double const perMeter = mercator::MetersToMercator(1) / std::cos(46.62 * M_PI / 180);
+  m2::PointD const user = half.back() + m2::PointD(0, 200 * perMeter);
+  std::shared_ptr<routing::Route> route;
+  std::vector<RouteBreak> breaks;
+  TEST_EQUAL(builder.RebuildWayBack(VehicleType::Pedestrian, user, guidance, route, breaks), RouterResultCode::NoError,
+             ());
+  TEST_EQUAL(breaks.size(), 1, ());
+  TEST_GREATER(breaks[0].m_toMeters, 60, ());
+  TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters() - breaks[0].m_toMeters,
+                        built.m_route->GetTotalDistanceMeters() - built.m_breaks[0].m_toMeters, 1.0, ());
+}
+}  // namespace way_back_tests
