@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,15 +61,15 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.RouteType
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
- * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left, the position at the top right,
- * the +/- buttons on the right when the setting asks for them (placed among the other controls), a shade under the
- * clock. The crown or the bezel zooms with a tick at every half level; a double tap toggles two zooms.
+ * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left (during an outing the panel at the
+ * left opens it), the position at the top right, the +/- buttons on the right when the setting asks for them (placed
+ * among the other controls), a shade under the clock. The crown or the bezel zooms with a tick at every half level; a
+ * double tap toggles two zooms.
  */
 @Composable
 internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
@@ -97,11 +98,15 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         val density = LocalDensity.current.density
         val isRound = LocalConfiguration.current.isScreenRound
         val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
+        // The panel's part of the width also with the wrist down: the map is not moved by it.
+        val panel = if (state.showsSidePanel) sidePanel(state) else null
+        SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls) {
-                MapButtons(state, maxWidth, maxHeight, links.menu)
+                MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
+                panel?.let { SidePanelView(state, it, links.menu, links.route) }
                 state.longPressAt?.let { LongPressRing(it) }
-                MapCards(state, maxWidth, maxHeight, links)
+                MapCards(state, panel, maxWidth, maxHeight, links)
             }
         }
     }
@@ -122,7 +127,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
 
 // The cards over the bottom of the map and the planning in its middle: the place, the planned route, a map to download.
 @Composable
-private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
+private fun BoxScope.MapCards(state: AppState, panel: SidePanel?, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
     val card =
         Modifier
             .align(Alignment.BottomCenter)
@@ -132,7 +137,7 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
     val navigator = state.navigator
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
     val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
-    TopPanels(state, maxWidth, maxHeight)
+    TopPanels(state, panel, maxWidth, maxHeight)
     if (state.showsPlaceCard) {
         // Over the place's buttons along the rim, as the watchOS card over its bar.
         PlaceCard(
@@ -152,10 +157,9 @@ private fun BoxScope.MapCards(state: AppState, maxWidth: Dp, maxHeight: Dp, link
         RoutePointHint(navigator, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
         RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.route)
-    } else if (navigator.phase == Navigator.Phase.NAVIGATING) {
-        RemainingBar(navigator, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
-    } else if (navigator.phase == Navigator.Phase.IDLE && navigator.workout.isRunning) {
-        WorkoutBar(state, onOpen = links.route, modifier = Modifier.align(Alignment.BottomCenter))
+    } else if (navigator.workout.isRunning || navigator.phase == Navigator.Phase.NAVIGATING) {
+        // An outing's numbers are in the panel: nothing at the bottom.
+        Unit
     } else if (state.trails.way != null && navigator.phase == Navigator.Phase.IDLE) {
         WayPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
     } else if (state.showsPhoneRouteBar) {
@@ -173,40 +177,32 @@ private fun BoxScope.NoMapsOverlay(state: AppState, maxWidth: Dp, onMaps: () -> 
     NoMapsHint(onMaps, Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
 }
 
-// Over the map's top the lap that just ended, or the guidance; the planning in its middle.
+// What the core tells of the outing, on this screen's own dp.
 @Composable
-private fun BoxScope.TopPanels(state: AppState, maxWidth: Dp, maxHeight: Dp) {
-    val guidance =
+private fun sidePanel(state: AppState): SidePanel {
+    val configuration = LocalConfiguration.current
+    val width = configuration.screenWidthDp.toDouble()
+    val height = configuration.screenHeightDp.toDouble()
+    return SidePanel.of(state.sidePanelInput(width, height, configuration.isScreenRound))
+}
+
+// Over the top of the map's part one notice of the outing; the planning in its middle.
+@Composable
+private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp, maxHeight: Dp) {
+    val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
+    val left = maxOf(panelWidth + NOTICE_GAP, maxWidth * NOTICE_LEFT_SHARE)
+    val notice =
         Modifier
-            .align(Alignment.TopCenter)
-            .padding(top = maxHeight * GUIDANCE_TOP_SHARE)
-            .width(maxWidth * GUIDANCE_WIDTH_SHARE)
+            .align(Alignment.TopStart)
+            .padding(start = left, top = maxHeight * GUIDANCE_TOP_SHARE)
+            .width(maxWidth * NOTICE_RIGHT_SHARE - left)
             .overMap()
-    val sign = Modifier.align(Alignment.TopCenter).padding(top = maxHeight * SIGN_TOP_SHARE).overMap()
-    val lap = state.shownLap
-    val isTellingRouteNotRestored = rememberRouteNotRestored(state.navigator)
-    if (isTellingRouteNotRestored) {
-        RouteNotRestoredPanel(guidance)
-    } else if (lap != null) {
-        LapPanel(lap.first, lap.second, guidance)
-    } else if (state.navigator.phase == Navigator.Phase.NAVIGATING) {
-        TurnSign(state, sign)
-        GuidancePanel(state, guidance)
-    } else if (state.navigator.phase == Navigator.Phase.IDLE || state.navigator.isStartingAtOnce) {
-        // The phone's numbers also while the watch builds its route to follow it at once: they do not freeze.
-        state.phoneTurn?.let { turn ->
-            // Close as the watch's own turns are, by the phone's way of travel (wearable::screen::IsTurnPanelDue), as
-            // on watchOS: the phone tells no moment its voice spoke.
-            val isBicycle = state.phoneRoute.type == RouteType.BICYCLE
-            val isClose = WearMapNative.nativeIsTurnPanelDue(turn.metersToTurn, isBicycle, NOT_TOLD)
-            TurnSign(turn, isClose, sign)
-            if (isClose) TurnPanel(turn, guidance)
-        }
-    }
+    OutingNotice(state, panel?.turn, rememberRouteNotRestored(state.navigator), notice)
+    val center = Modifier.align(Alignment.Center).offset(x = panelWidth / 2)
     if (state.navigator.phase == Navigator.Phase.BUILDING) {
-        PlanningPanel(state.navigator, Modifier.align(Alignment.Center))
+        PlanningPanel(state.navigator, center)
     } else if (state.navigator.phase == Navigator.Phase.PREVIEW && state.navigator.isWaitingForPosition) {
-        PositionWaitPanel(state.navigator, Modifier.align(Alignment.Center))
+        PositionWaitPanel(state.navigator, center)
     }
 }
 
@@ -322,7 +318,7 @@ private fun LongPressRing(at: Offset) {
 
 // The shade under the clock and the buttons over the map, not drawn with the wrist down.
 @Composable
-private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: () -> Unit) {
+private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: (() -> Unit)?) {
     // A shade under the clock and the buttons, as the watch's own map apps have: the time reads over a light map.
     Box(
         Modifier
@@ -339,13 +335,16 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     )
     // The buttons' centers at 45 degrees inside the round screen, their small circles clear of the rim.
     val diagonal = (minOf(width, height) / 2 - BUTTON_CIRCLE / 2 - RIM) * COS_45
-    MapIconButton(
-        icon = painterResource(R.drawable.ic_menu),
-        description = stringResource(R.string.menu),
-        isDarkMap = state.isDarkMap,
-        modifier = Modifier.centeredAt(width / 2 - diagonal, height / 2 - diagonal),
-        onClick = onMenu,
-    )
+    // During an outing the panel opens the menu.
+    if (onMenu != null) {
+        MapIconButton(
+            icon = painterResource(R.drawable.ic_menu),
+            description = stringResource(R.string.menu),
+            isDarkMap = state.isDarkMap,
+            modifier = Modifier.centeredAt(width / 2 - diagonal, height / 2 - diagonal),
+            onClick = onMenu,
+        )
+    }
     // "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
     val positionLabel = R.string.core_my_position
     val main =
@@ -417,17 +416,15 @@ private const val QUARTER_TURN = 90f
 private const val CARD_WIDTH_SHARE = 0.70f
 private const val CARD_BOTTOM_SHARE = 0.15f
 
-// The next turn right under the clock and the buttons, where the round screen is nearly its full width.
+// A notice right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f
 
 private const val MS_PER_S = 1000.0
 
-// The phone tells no moment its voice spoke: its turn is close by the distance only.
-private const val NOT_TOLD = -1.0
-private const val GUIDANCE_WIDTH_SHARE = 0.86f
-
-// Right under the clock, between the menu and the compass.
-private const val SIGN_TOP_SHARE = 0.125f
+// The free width there: to the rim on both sides, less the margins.
+private const val NOTICE_LEFT_SHARE = 0.07f
+private const val NOTICE_RIGHT_SHARE = 0.93f
+private val NOTICE_GAP = 4.dp
 private const val HINT_SIDE_SHARE = 0.12f
 private val BUTTON_CIRCLE = 32.dp
 private val RIM = 4.dp

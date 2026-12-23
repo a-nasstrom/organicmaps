@@ -203,6 +203,9 @@ internal object WorkoutTexts {
     private const val METERS_PER_KM = 1000.0
     private const val METERS_PER_MILE = 1609.344
 
+    // Where a decimal would round up to 10.0.
+    private const val SHORT_FROM = 9.95
+
     // Slower is standing.
     private const val MAX_PACE_SECONDS = 100 * MINUTE
 
@@ -226,10 +229,12 @@ internal object WorkoutTexts {
         return if (seconds < MAX_PACE_SECONDS) seconds.roundToInt() else null
     }
 
-    fun speed(context: Context, speed: Double, imperial: Boolean): String {
+    /** Short, without the decimal from ten up, as the distances have it: three digits at most in the panel. */
+    fun speed(context: Context, speed: Double, imperial: Boolean, isShort: Boolean = false): String {
         val value = speed * HOUR / if (imperial) METERS_PER_MILE else METERS_PER_KM
+        val decimals = if (isShort && value >= SHORT_FROM) 0 else 1
         val unit = context.getString(if (imperial) R.string.miles_per_hour else R.string.kilometers_per_hour)
-        return String.format(Locale.getDefault(), "%.1f ", value) + unit
+        return String.format(Locale.getDefault(), "%.${decimals}f ", value) + unit
     }
 }
 
