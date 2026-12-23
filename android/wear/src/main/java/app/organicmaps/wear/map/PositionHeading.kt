@@ -36,6 +36,12 @@ internal class PositionHeading {
     /** Whether the user moves, by the session or the map's tracker (its same stop). */
     fun setMoving(isMoving: Boolean) = WearMapNative.nativeHeadingMoving(heading, isMoving, now())
 
+    /** An outing goes on: it begins without the course held from before it. */
+    fun setOuting(isOuting: Boolean) {
+        WearMapNative.nativeHeadingOuting(heading, isOuting)
+        update()
+    }
+
     fun stopCompass() {
         WearMapNative.nativeHeadingStopCompass(heading)
         update()

@@ -245,6 +245,20 @@ void PositionHeading::SetMoving(std::optional<bool> isMoving, double seconds)
     m_untrustedSince = seconds;
 }
 
+void PositionHeading::SetOuting(bool isOuting)
+{
+  if (isOuting && !m_isOuting)
+  {
+    m_course.Reset();
+    m_isCourseTrusted = false;
+    m_untrustedSince.reset();
+    // Nor by a step begun before it.
+    m_anchor.reset();
+    m_lastStep.reset();
+  }
+  m_isOuting = isOuting;
+}
+
 void PositionHeading::OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds)
 {
   if (!IsFinite(lat) || !IsFinite(lon))

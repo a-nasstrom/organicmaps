@@ -110,6 +110,9 @@ public:
   void StopCompass();
   // Whether the user moves, by the session; none where nothing says.
   void SetMoving(std::optional<bool> isMoving, double seconds);
+  // An outing goes on: a route followed or a recording. It begins without a course: the one still held is the last
+  // outing's or of the way before it, and would be taken for its own (PositionMarker keeps it).
+  void SetOuting(bool isOuting);
   // A position, with the GPS's course and speed when it has them (negative when not).
   void OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds);
   // The time goes on: the means glide toward their last samples.
@@ -134,6 +137,7 @@ private:
   std::optional<double> m_lastCompass;
   bool m_isCourseTrusted = false;
   std::optional<bool> m_isMoving;
+  bool m_isOuting = false;
   // Since when no trusted course came while slower or standing.
   std::optional<double> m_untrustedSince;
   double m_trustedSeconds = 0;

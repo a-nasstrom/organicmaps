@@ -264,6 +264,8 @@ NS_SWIFT_NAME(WatchHeading)
 /// Whether the user moves, by the running workout's session or the map's tracker (its same stop): moving, the course
 /// is trusted from 0.5 m/s; standing, it is held for 8 s, then gone.
 - (void)setMoving:(BOOL)isMoving;
+/// An outing goes on: it begins without the course held from before it.
+- (void)setOuting:(BOOL)isOuting;
 - (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
 /// Where the watch looks, for the position's mark and the needle.
 @property(nonatomic, readonly) double look;

@@ -174,6 +174,61 @@ UNIT_TEST(PositionMark_StandingKeepsTheLastDirection)
   }
 }
 
+// Two outings, the second begun at once and by another way: none of the first one's direction in it, with the GPS's
+// course and with the one of the positions only.
+UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
+{
+  for (bool const hasGpsCourse : {false, true})
+  {
+    for (double const look : {-1.0, 200.0})
+    {
+      PositionHeading heading;
+      PositionMarker marker;
+      double lat = 46.62, lon = 14.30, t = 0;
+      auto const aim = [&](bool isOuting)
+      {
+        heading.SetOuting(isOuting);
+        heading.Advance(t);
+        marker.Aim(isOuting, heading.GetCourse().value_or(-1), look);
+        marker.Step(kAtOnce);
+      };
+      // Returns the meters gone until the arrow points along the way.
+      auto const walk = [&](double north, double east, double course, double inherited)
+      {
+        std::optional<double> known;
+        for (int i = 1; i <= 60; ++i)
+        {
+          t += 1;
+          lat += 1.4 * north / 111'320.0;
+          lon += 1.4 * east / 76'480.0;
+          heading.OnFix(lat, lon, 5, hasGpsCourse ? course : -1, hasGpsCourse ? 1.4 : -1, t);
+          aim(true);
+          double const angle = marker.Get(View::Light).m_angle;
+          if (inherited >= 0 && angle >= 0)
+            TEST_GREATER(std::abs(std::remainder(angle - inherited, 360.0)), 45, (i, angle));
+          bool const isAlong = angle >= 0 && std::abs(std::remainder(angle - course, 360.0)) < 5;
+          if (isAlong && !known)
+            known = 1.4 * i;
+          // Before the first course of its own: where the watch looks, else the dot alone.
+          if (!known)
+            TestMark(marker, look < 0 ? Shown::Dot : Shown::Arrow, look, "No own course yet");
+        }
+        TEST(known, ());
+        return *known;
+      };
+      heading.SetMoving(true, 0);
+      heading.OnFix(lat, lon, 5, -1, -1, t);
+      aim(true);
+      walk(1, 0, 0, -1);
+      aim(false);
+      t += 2;
+      aim(true);
+      TestMark(marker, look < 0 ? Shown::Dot : Shown::Arrow, look, "The second begins");
+      TEST_LESS(walk(0, 1, 90, 0), 40, (hasGpsCourse));
+    }
+  }
+}
+
 // The tip at the dot grows into the arrow, turning to the way by the shorter side, and back.
 UNIT_TEST(PositionMark_TheTipGrowsIntoTheArrow)
 {

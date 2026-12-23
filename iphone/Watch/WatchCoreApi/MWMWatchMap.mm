@@ -796,6 +796,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextRotateCTM(context, -space.m_heading);
   CGContextTranslateCTM(context, -screenCenter.x, -screenCenter.y);
   _pendingTiles.clear();
+  _isFrameWhole = YES;
   for (auto const & tile : tiles)
   {
     // Whole pixels, so that neighbour tiles share edges without seams.
@@ -806,7 +807,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     if (!image)
     {
       _pendingTiles.push_back(tile.m_key);
-      [self drawFallbackOf:tile.m_key inRect:rect context:context];
+      if (![self drawFallbackOf:tile.m_key inRect:rect context:context])
+        _isFrameWhole = NO;
       continue;
     }
     DrawImage(context, image, rect);
@@ -867,10 +869,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 }
 
 /// Until a tile is rendered, the cached tiles of the zooms around it, as the phone keeps the previous zoom's
-/// tiles: a coarser one stretched, then finer ones shrunk over it. Zooming then shows no empty squares.
-- (void)drawFallbackOf:(cpu_render::TileKey const &)key inRect:(CGRect)rect context:(CGContextRef)context
+/// tiles: a coarser one stretched, then finer ones shrunk over it. Whether they cover the square: zoomed far at once,
+/// there may be none.
+- (BOOL)drawFallbackOf:(cpu_render::TileKey const &)key inRect:(CGRect)rect context:(CGContextRef)context
 {
   int constexpr kMaxLevelsUp = 3;
+  BOOL isCovered = NO;
   CGContextSaveGState(context);
   CGContextClipToRect(context, rect);
   for (int up = 1; up <= kMaxLevelsUp && key.m_zoom - up >= 0; ++up)
@@ -884,16 +888,22 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     DrawImage(context, image,
               CGRectMake(rect.origin.x - (key.m_x - (parent.m_x << up)) * w,
                          rect.origin.y - (key.m_y - (parent.m_y << up)) * h, w * count, h * count));
+    isCovered = YES;
     break;
   }
   CGFloat const w = rect.size.width / 2, h = rect.size.height / 2;
+  int children = 0;
   for (int i = 0; i < 4; ++i)
   {
     cpu_render::TileKey const child{key.m_x * 2 + i % 2, key.m_y * 2 + i / 2, key.m_zoom + 1};
-    if (CGImageRef const image = [self tileImage:child])
-      DrawImage(context, image, CGRectMake(rect.origin.x + (i % 2) * w, rect.origin.y + (i / 2) * h, w, h));
+    CGImageRef const image = [self tileImage:child];
+    if (!image)
+      continue;
+    DrawImage(context, image, CGRectMake(rect.origin.x + (i % 2) * w, rect.origin.y + (i / 2) * h, w, h));
+    ++children;
   }
   CGContextRestoreGState(context);
+  return isCovered || children == 4;
 }
 
 - (void)evictTilesOver:(size_t)limit

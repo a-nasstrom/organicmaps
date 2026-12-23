@@ -688,6 +688,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
   reinterpret_cast<wearable::PositionHeading *>(heading)->SetMoving(static_cast<bool>(isMoving), seconds);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingOuting(JNIEnv *, jclass, jlong heading,
+                                                                                        jboolean isOuting)
+{
+  reinterpret_cast<wearable::PositionHeading *>(heading)->SetOuting(isOuting);
+}
+
 // NaN for an unknown accuracy, course or speed.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingFix(JNIEnv *, jclass, jlong heading,
                                                                                      jdouble lat, jdouble lon,

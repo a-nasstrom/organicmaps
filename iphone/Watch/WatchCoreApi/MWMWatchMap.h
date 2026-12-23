@@ -328,6 +328,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL hasMovedLabels;
 /// The ground's color of the last frame.
 @property(nonatomic, readonly) uint32_t backgroundArgb;
+/// The last frame shows the ground everywhere, if only by the tiles of the zooms around: no empty squares.
+@property(nonatomic, readonly) BOOL isFrameWhole;
 /// Renders the tiles missing in the last frame, the nearest to the center first, at least one and more for
 /// up to `seconds`. Returns how many were rendered.
 - (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds NS_SWIFT_NAME(renderPendingTiles(for:));

@@ -113,8 +113,9 @@ final class MapModel: NSObject, ObservableObject {
     /// Frames are composed this many points bigger on each side, so that the last one, moved, still fills the
     /// screen; a new one is composed when less than half of it is left (our choice).
     static let frameMarginPoints = 48.0
-    /// The view waits this long for a frame zoomed out to, then shows the ground's color around the last one.
-    static let frameWaitSeconds: TimeInterval = 0.3
+    /// The view waits this long at most for a frame zoomed out to, with all its tiles, then shows what there is: longer,
+    /// the map would seem stuck (our choice).
+    static let frameWaitSeconds: TimeInterval = 1.5
     /// Back to the position as the phone's camera moves (drape's animation_constants): 7 screens a second,
     /// farther than 1.5 s at once; at least 0.35 s, as the panning here.
     static let returnScreensPerSecond = 7.0
@@ -970,6 +971,7 @@ final class MapModel: NSObject, ObservableObject {
       glideInPlace()
     }
     isNavigating = state.isNavigating
+    updateDirection()
     updateMapHeading(force: true)
     moveShown()
     if startsNavigation {
@@ -1466,6 +1468,12 @@ final class MapModel: NSObject, ObservableObject {
     return done && headingDone && positionMarker.isSettled && positionHeading.isSettled
   }
 
+  /// An outing began or ended: one begins without the direction of the last (wearable::PositionHeading::SetOuting).
+  private func updateDirection() {
+    positionHeading.setOuting(isOuting)
+    aimMark()
+  }
+
   private func aimMark() {
     positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1)
   }
@@ -1599,7 +1607,8 @@ final class MapModel: NSObject, ObservableObject {
         // It is still ahead.
         camera.zoom = last
       } else {
-        camera.zoom = max(zoomTarget, zoom - 1)
+        // With the last frame kept meanwhile, nothing is shown wide: the end at once.
+        camera.zoom = keepsFrame ? zoomTarget : max(zoomTarget, zoom - 1)
       }
       camera.tilt = tilt
     } else if animation != nil {
@@ -1669,6 +1678,15 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Since when the view waits for a frame, nil when it does not.
   private var waitsSince: TimeInterval?
+  /// Zooming out, the next frame had empty squares and was not shown: its tiles are being rendered.
+  private var keepsFrame = false
+
+  /// Whether the last frame stays while the next one's tiles are rendered: zooming out, as long as the view waits.
+  private var mayKeepFrame: Bool {
+    guard let frame = layer.frame, camera.zoom < frame.camera.zoom, !isDragging else { return false }
+    guard let waitsSince else { return true }
+    return ProcessInfo.processInfo.systemUptime - waitsSince < Constants.frameWaitSeconds
+  }
 
   /// Zoomed out by a glide or at once, the last frame would be a small picture in the middle: what is seen stays until
   /// the next one comes, for a moment at most.
@@ -1801,9 +1819,17 @@ final class MapModel: NSObject, ObservableObject {
                                pendingTiles: &pendingTiles)
       let labels = map.labels
       let hasMovedLabels = map.hasMovedLabels
+      let isWhole = map.isFrameWhole
       let background = map.backgroundArgb
       DispatchQueue.main.async {
         guard let self else { return }
+        // One not kept any more is shown even when it has empty squares.
+        self.keepsFrame = !isWhole && pendingTiles > 0 && self.mayKeepFrame
+        if self.keepsFrame {
+          self.needsRender = false
+          self.renderPendingTiles()
+          return
+        }
         if let frame, let labels {
           // Placed for the camera now: the map moved on while it was composed.
           var ground = camera
@@ -1943,6 +1969,7 @@ extension MapModel {
     guard powerState.isActive != isActive else { return }
     glideInPlace()
     powerState.isActive = isActive
+    updateDirection()
     updatePower()
     moveShown()
   }

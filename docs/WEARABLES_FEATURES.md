@@ -581,7 +581,8 @@ Rules:
     guidance too) the arrow where the user goes, moving, standing or paused, without the circle of the accuracy. It
     is the core's trusted course (the GPS's, else the last positions'), on the route along it, as
     [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
-    outing's last one. Before the outing's first course it points where the watch looks, by the compass.
+    outing's last one, and no other's: a new outing begins without the course held from before it
+    (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass.
   - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
     just off it, the arrow's tip where the watch looks: the compass only, never the course.
   - No direction known, on an outing too: the dot alone.
@@ -616,6 +617,7 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
 
 Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
+`PositionMark_ANewOutingInheritsNoDirection`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
 sparse courses, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
@@ -662,6 +664,9 @@ Rules:
   dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
   the zoom changes, and at rest when the frame is turned or scaled (sharp again, the labels upright).
   Moved only, the frame goes by whole pixels and stays sharp.
+- Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
+  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS only: `MWMWatchMap.isFrameWhole`,
+  `MapModel.keepsFrame`, `waitsForFrame`).
 - Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
   least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
 - Jumps over 300 m (a position fixed anew) and a screen not bright: the latest at once, a frame composed for

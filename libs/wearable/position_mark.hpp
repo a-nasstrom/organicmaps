@@ -77,7 +77,8 @@ class PositionMarker
 public:
   // An outing: a route followed (the approach and the way back too) or a recording, moving, standing or paused. The
   // way's course (GetWayCourse) and the compass's heading, each negative when not known. The course is dropped soon
-  // after a stop: the outing's last one is kept. Before its first one the arrow points where the watch looks.
+  // after a stop: the outing's last one is kept, and only its own (PositionHeading::SetOuting). Before its first one
+  // the arrow points where the watch looks.
   void Aim(bool isOuting, double wayCourse, double heading);
   // One step of the glide; infinite seconds: at once.
   void Step(double seconds);
