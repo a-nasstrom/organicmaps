@@ -106,8 +106,9 @@ sign. One thin bright line parts the panel from the
 map; the progress along the route fills it from the bottom in the route's color. A tap opens the menu. One notice at a time is told over the map's part.
 
 Rules: the core's, one for both watches: which numbers, the panel's width, the notice of those that wait.
-- Every row is in the middle of the width seen at its height, between the screen's edge and the line: on Wear OS at least
-  5% of the screen's width free on the left, 4% on the right. The large number is never squeezed: one that does not fit
+- On Wear OS every row ends at the line on the right (the owner's choice of 2026-12-23), 3% of the screen's width from it
+  and at least as far from the screen's edge; a sign is on the right of its number, where it stays as the digits change,
+  the speed's unit under it. The large number is never squeezed: one that does not fit
   is smaller, by how many digits it has; a distance always has the size of three.
 - On the way to a route's start the distance left is to it: the start's flag beside it.
 - One panel for a walk and a ride, for now (the owner's choice of 2026-12-23). Without a route the lines are the climb and

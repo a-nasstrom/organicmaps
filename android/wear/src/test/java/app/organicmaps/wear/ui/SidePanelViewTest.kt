@@ -23,14 +23,14 @@ class SidePanelViewTest {
                 listOf(slot.top, slot.bottom).forEach { y ->
                     val fromMiddle = (y - 0.5f) * round.height
                     val rim = radius - sqrt(radius * radius - fromMiddle * fromMiddle)
-                    assertTrue(slot.name, round.left(slot) - rim > 0.0499f * round.width)
+                    assertTrue(slot.name, round.left(slot) - rim > 0.0299f * round.width)
                 }
                 // Room for three digits and a sign yet.
                 assertTrue(slot.name, round.right - round.left(slot) > 0.115f * round.width)
             }
-            assertEquals(0.04f * round.width, 0.32f * round.width - round.line - round.right, 0.01f)
+            assertEquals(0.03f * round.width, 0.32f * round.width - round.line - round.right, 0.01f)
             // The large number has nearly the whole panel.
-            assertTrue(round.right - round.left(Slot.MAIN) > 0.215f * round.width)
+            assertTrue(round.right - round.left(Slot.MAIN) > 0.235f * round.width)
         }
     }
 
@@ -39,7 +39,7 @@ class SidePanelViewTest {
         val two = setOf(Slot.FIRST_OF_TWO, Slot.SECOND_OF_TWO)
         val slots = Slot.entries - Slot.TOP_WITHOUT_TURN
         (slots - two).zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
-        val withTwo = slots - setOf(Slot.LINE_ICON, Slot.LINE)
+        val withTwo = slots - Slot.LINE
         withTwo.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
         assertTrue(Slot.TOP_WITHOUT_TURN.bottom < Slot.MAIN.top)
     }
@@ -48,7 +48,7 @@ class SidePanelViewTest {
     fun aRectangularScreenLeavesEveryRowTheSame() {
         val square = PanelPlace(180f, 210f, 0.38f, isRound = false)
         assertEquals(1, Slot.entries.map { square.left(it) }.distinct().size)
-        assertEquals(0.05f * square.width, square.left(Slot.MAIN), 0.01f)
-        assertEquals(0.04f * square.width, square.share * square.width - square.line - square.right, 0.01f)
+        assertEquals(0.03f * square.width, square.left(Slot.MAIN), 0.01f)
+        assertEquals(0.03f * square.width, square.share * square.width - square.line - square.right, 0.01f)
     }
 }
