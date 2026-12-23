@@ -22,6 +22,10 @@ internal class WorkoutEvents(private val onTold: () -> Unit) {
     var markNotice by mutableStateOf<Int?>(null)
         private set
 
+    /** The mark of [markNotice] waits for a position: it was dropped while the GPS is lost. */
+    var isMarkWaiting by mutableStateOf(false)
+        private set
+
     var countsLaps by mutableStateOf(false)
         private set
 
@@ -42,11 +46,15 @@ internal class WorkoutEvents(private val onTold: () -> Unit) {
     private fun clear() {
         lapNotice = null
         markNotice = null
+        isMarkWaiting = false
     }
 
     fun tell(number: Int, lap: Lap) = tell(LAP_NOTICE_MS) { lapNotice = number to lap }
 
-    fun tellMark(number: Int) = tell(MARK_NOTICE_MS) { markNotice = number }
+    fun tellMark(number: Int, isWaiting: Boolean) = tell(MARK_NOTICE_MS) {
+        markNotice = number
+        isMarkWaiting = isWaiting
+    }
 
     // The last one done is told, alone.
     private fun tell(millis: Long, show: () -> Unit) {

@@ -319,7 +319,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
 }
 
 // The mark at the position (wearable::WorkoutSession::DropMark): its MARK_SIZE values, then 1 when new, 0 for the last
-// one at the same spot; empty once the workout ended.
+// one at the same spot, then 1 when it waits for a position; empty once the workout ended.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(JNIEnv * env, jclass,
                                                                                            jlong handle, jdouble mono,
                                                                                            jdouble lat, jdouble lon)
@@ -329,7 +329,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   if (auto const marked = session.DropMark(mono, ms::LatLon(lat, lon)))
   {
     session_jni::AddMark(values, session, marked->m_mark);
-    values.push_back(marked->m_isNew ? 1.0 : 0.0);
+    values.insert(values.end(), {marked->m_isNew ? 1.0 : 0.0, marked->m_isWaiting ? 1.0 : 0.0});
   }
   return session_jni::ToJava(env, values);
 }
@@ -414,13 +414,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
                       s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
 }
 
-// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds
-// and its rests' seconds.
+// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds,
+// its rests' seconds and the meters done along the route before a kill.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv * env, jclass,
                                                                                          jlong handle, jdouble mono)
 {
   auto const outing = wearable::RestRatio::GetOuting(session_jni::Get(handle), mono);
-  return session_jni::ToJava(env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds});
+  return session_jni::ToJava(
+      env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds, outing.m_doneMeters});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

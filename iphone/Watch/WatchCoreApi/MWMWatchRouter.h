@@ -154,7 +154,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL snapped;
 /// The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
 @property(nonatomic, readonly) double routeCourse;
-/// Off the route for sure, not a position or two of drift: the banner, the alert, rebuilding the route.
+/// Off the route for sure, not a position or two of drift, as the screens show it: not in a break of a way back
+/// (wearable::RouteFollower::State::m_isOffRouteShown). A new route is asked for by `rebuilds`.
 @property(nonatomic, readonly) BOOL offRoute;
 /// While off the route: the point to rejoin it, ahead of the way done, its distance and direction (degrees
 /// clockwise from the north).
@@ -197,6 +198,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) int64_t outingId;
 @property(nonatomic, readonly) double movingSeconds;
 @property(nonatomic, readonly) double restSeconds;
+/// The way done along the route before a kill: `completion` goes on from it.
+@property(nonatomic, readonly) double doneMeters;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -703,6 +706,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSInteger number;
 @property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
 @property(nonatomic, readonly) NSDate * date;
+/// Dropped while the position is lost: it is placed at the next one, `coordinate` is the last known till then.
+@property(nonatomic, readonly) BOOL isWaiting;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -846,7 +851,7 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
 /// A mark at the position shown, also while paused (wearable::WorkoutSession::DropMark): a new one, or the last one
-/// when it is at the same spot, `isNew` tells; nil once the workout ended.
+/// when it is at the same spot, `isNew` tells; nil once the workout ended. One that waits is not among `marks` yet.
 - (nullable MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate
                                 isNew:(nullable BOOL *)isNew NS_SWIFT_NAME(dropMark(at:isNew:));
 /// The outing's marks in their order, a recovered outing's too.

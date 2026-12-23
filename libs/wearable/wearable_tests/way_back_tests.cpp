@@ -3,6 +3,7 @@
 #include "wearable/wearable_tests/gps_simulator.hpp"
 
 #include "wearable/guidance.hpp"
+#include "wearable/personal_pace.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -12,17 +13,22 @@
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
 
+#include "platform/platform.hpp"
+
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace way_back_tests
@@ -185,6 +191,7 @@ struct Told
   size_t m_backOnRoute = 0;
   size_t m_turnAround = 0;
   size_t m_offRoutePositions = 0;
+  size_t m_offRouteShown = 0;
   size_t m_rebuilds = 0;
   size_t m_inBreak = 0;
   bool m_finished = false;
@@ -209,6 +216,8 @@ Told Walk(Built const & built, std::vector<m2::PointD> const & way, double noise
     told.m_backOnRoute += state.m_notice == Notice::BackOnRoute ? 1 : 0;
     told.m_turnAround += state.m_notice == Notice::TurnAround ? 1 : 0;
     told.m_offRoutePositions += state.m_offRoute ? 1 : 0;
+    told.m_offRouteShown += state.m_isOffRouteShown ? 1 : 0;
+    TEST(!state.m_isOffRouteShown || !state.m_isInBreak, (i));
     told.m_rebuilds += state.m_rebuilds ? 1 : 0;
     told.m_inBreak += state.m_isInBreak ? 1 : 0;
     told.m_finished = state.m_finished;
@@ -267,8 +276,8 @@ UNIT_TEST(WayBack_PlainLine)
   TEST(IsAt(shortest->m_target, At(0, 0)), ());
 }
 
-// Entered at the current end however near the walked track passes on its way: a loop, a there-and-back and a
-// spur are kept as walked.
+// Entered at the current end however near the walked track passes on its way: a loop is kept as walked, a stretch
+// walked there and back is not walked again.
 UNIT_TEST(WayBack_LoopAndThereAndBack)
 {
   Outing loop;
@@ -281,15 +290,81 @@ UNIT_TEST(WayBack_LoopAndThereAndBack)
   Outing spur;
   spur.GoAlong({At(0, 600), At(500, 600), At(0, 600), At(0, 1100)});
   back = Back(spur);
-  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2100.0, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1100.0, 40.0, ());
   TestWalkedToItsEnd(back, spur.GetPlace(), "spur");
 
   // On the way home already.
   Outing thereAndBack;
   thereAndBack.GoAlong({At(0, 900), At(0, 300)});
   back = Back(thereAndBack);
-  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1500.0, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 300.0, 20.0, ());
   TestWalkedToItsEnd(back, thereAndBack.GetPlace(), "there and back");
+}
+
+// On the way home already Back leads on home, not out again to where the user turned: once, after more turns, and
+// from 40 m after the turn.
+UNIT_TEST(WayBack_Again)
+{
+  struct Case
+  {
+    std::vector<double> m_norths;
+    double m_meters;
+  };
+  for (auto const & c : std::vector<Case>{{{900, 300}, 300}, {{900, 300, 700, 200}, 200}, {{900, 860}, 860}})
+  {
+    Outing outing;
+    for (double const north : c.m_norths)
+      outing.Go(At(0, north));
+    auto const back = Back(outing);
+    TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), c.m_meters, 20.0, (c.m_norths));
+    TEST(IsAt(back.m_line.back(), At(0, 0)), (c.m_norths));
+    TestWalkedToItsEnd(back, outing.GetPlace(), "again");
+  }
+
+  // Around by another way, then home along the way out: the round is left out.
+  Outing lollipop;
+  lollipop.GoAlong({At(0, 400), At(600, 400), At(600, 1000), At(0, 1000), At(0, 200)});
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(Back(lollipop).m_line)), 200.0, 20.0, ());
+}
+
+// A round back to the start, then out another way: home by that way, finished at the start's first pass.
+UNIT_TEST(WayBack_PastTheStart)
+{
+  Outing outing;
+  outing.GoAlong({At(0, 1250), At(1250, 1250), At(1250, 0), At(0, 0), At(-2500, 0)});
+  auto const back = Back(outing);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2500.0, 40.0, ());
+  TEST(IsAt(back.m_line.back(), At(0, 0)), ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "past the start");
+}
+
+// Home past the last mark: to it by the shortest part of the track, not out to the turn first.
+UNIT_TEST(WayBack_PastTheMark)
+{
+  Outing outing;
+  outing.Go(At(0, 600)).Mark().GoAlong({At(0, 900), At(0, 200)});
+  auto const back = Back(outing, 1);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 400.0, 20.0, ());
+  TEST(IsAt(back.m_line.back(), At(0, 600), 1), ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "past the mark");
+}
+
+// The legs of a path's hairpins are near each other and walked against each other, yet each once: none is left out, the
+// line does not go straight down the slope.
+UNIT_TEST(WayBack_Hairpins)
+{
+  Outing outing;
+  std::vector<m2::PointD> way = {At(0, 200)};
+  for (int leg = 0; leg < 6; ++leg)
+  {
+    way.push_back(At(leg % 2 == 0 ? 80 : 0, 200 + 15 * leg));
+    way.push_back(way.back() + (At(0, 15) - At(0, 0)));
+  }
+  way.push_back(way.back() + (At(0, 200) - At(0, 0)));
+  outing.GoAlong(way);
+  auto const back = Back(outing);
+  way.insert(way.begin(), At(0, 0));
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), Length(way), 30.0, ());
 }
 
 // The start 3 km away and the middle of the track near the user: still from the track's end.
@@ -366,24 +441,98 @@ UNIT_TEST(WayBack_Resumed)
   TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3, 6}), ());
   TEST_EQUAL(back.m_target, line.back(), ());
 
-  // In the first break: from the user to its end.
+  // In the first break: from the user to its end, wherever the old way over it went.
   back = resume(450);
-  TEST_EQUAL(back.m_line.size(), 5, ());
-  TEST_EQUAL(back.m_line[1], line[5], ());
-  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1, 4}), ());
-  auto const built = Build(back, At(0, 450));
+  TEST_EQUAL(back.m_line, (std::vector<ms::LatLon>{line[5], line[6], line[7], line[9]}), ());
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3}), ());
+  auto built = Build(back, At(0, 450));
   TEST_EQUAL(built.m_breaks.size(), 2, ());
+  TEST_EQUAL(built.m_breaks[0].m_fromMeters, 0, ());
   TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters, 250.0, 1.0, ());
+  // 200 m beside the old way over it.
+  back = GetResumeWayBack(line, breaks, 450, mercator::ToLatLon(At(200, 500)));
+  built = Build(back, At(200, 500));
+  TEST_EQUAL(built.m_breaks.size(), 2, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters, 282.8, 2.0, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 282.8 + 500, 3.0, ());
 
   // Past it; in the last one; without any.
   back = resume(800);
   TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3}), ());
   back = resume(1050);
-  TEST_EQUAL(back.m_line.size(), 2, ());
-  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1}), ());
+  TEST_EQUAL(back.m_line, (std::vector<ms::LatLon>{line[9]}), ());
+  TEST(back.m_breaks.empty(), ());
+  built = Build(back, At(0, 1050));
+  TEST_EQUAL(built.m_breaks.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 150.0, 2.0, ());
+  // Near its end no way over it is left to find.
+  built = Build(back, At(0, 1170));
+  TEST(built.m_breaks.empty(), ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 30.0, 1.0, ());
   back = GetResumeWayBack(line, {}, 100, mercator::ToLatLon(At(0, 100)));
   TEST(back.m_breaks.empty(), ());
   TEST_EQUAL(back.m_line, GetResumeLine(line, 100, mercator::ToLatLon(At(0, 100))), ());
+}
+
+// Killed twice on a way back of 2 km: each time the rest of the line is followed anew, and the way done goes on from
+// what it was, not from zero. Another line afterwards begins at zero.
+UNIT_TEST(WayBack_ProgressAfterAKill)
+{
+  auto const path = GetPlatform().TmpPathForFile("way_back_progress.journal");
+  auto session = std::make_unique<WorkoutSession>(WorkoutSession::Config{}, path, kMono, kWall);
+  std::vector<ms::LatLon> line = {LatLonAt(0, 2000), LatLonAt(0, 1000), LatLonAt(0, 0)};
+  std::vector<RouteBreak> breaks;
+  double mono = kMono;
+  int64_t wall = kWall;
+  // As the watches: followed from `from` on, the progress of the new line zero, then told along it to `to`; the
+  // completions first and last.
+  auto const follow = [&](double from, double to)
+  {
+    auto const built = Build({LatLonAt(0, 0), line, {}}, At(0, from));
+    Guidance guidance(built.m_route, VehicleType::Pedestrian);
+    session->OnProgress(mono, 0);
+    std::vector<double> told;
+    wearable_tests::GpsSimulation simulation;
+    simulation.m_stepMeters = 5;
+    for (auto const & fix : wearable_tests::Simulate({At(0, from), At(0, to)}, 1.4, simulation))
+    {
+      guidance.SetDoneMeters(RestRatio::GetOuting(*session, ++mono).m_doneMeters);
+      auto const state = guidance.Update(fix);
+      session->OnProgress(mono, built.m_route->GetTotalDistanceMeters() - state.m_distanceToEndMeters);
+      told.push_back(state.m_completion);
+    }
+    return std::make_pair(told.front(), told.back());
+  };
+  auto const kill = [&](double at)
+  {
+    session.reset();
+    session = WorkoutSession::Recover(path, mono += 60, wall += 3'600'000);
+    TEST(session, ());
+    line = GetResumeWayBack(line, breaks, session->GetPassedMeters().value_or(0), LatLonAt(0, at)).m_line;
+  };
+
+  auto [first, last] = follow(2000, 1100);
+  TEST_LESS(first, 0.02, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.45, 0.02, ());
+  kill(1100);
+  std::tie(first, last) = follow(1100, 500);
+  TEST_ALMOST_EQUAL_ABS(first, 0.45, 0.02, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.75, 0.02, ());
+  // Relaunched twice before the route is there again.
+  kill(500);
+  session.reset();
+  session = WorkoutSession::Recover(path, mono += 60, wall += 60'000);
+  std::tie(first, last) = follow(500, 200);
+  TEST_ALMOST_EQUAL_ABS(first, 0.75, 0.02, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.9, 0.02, ());
+
+  line = {LatLonAt(0, 200), LatLonAt(0, 0)};
+  std::tie(first, last) = follow(200, 100);
+  TEST_LESS(first, 0.1, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.5, 0.1, ());
+  TEST_EQUAL(session->GetDoneBeforeMeters(), 0, ());
+  session.reset();
+  std::filesystem::remove(path);
 }
 
 // A pause at one place and a gap of a few meters break nothing: the line goes on straight.
@@ -420,13 +569,14 @@ UNIT_TEST(WayBack_Marks)
   TEST(!GetWayBack(outing.Get(), {3, BackMode::Track}), ());
 }
 
-// The track passes the mark's place twice: the way back ends where the mark was dropped, not where it passes first.
+// The track passes the mark's place twice: the way back ends at the first pass on it, at the mark.
 UNIT_TEST(WayBack_MarkPassedTwice)
 {
   Outing outing;
   outing.Go(At(0, 300)).Mark().GoAlong({At(0, 800), At(400, 800), At(400, 300), At(0, 300), At(-400, 300)});
   auto const back = Back(outing, 1);
-  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2200.0, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 400.0, 20.0, ());
+  TEST(IsAt(back.m_line.back(), At(0, 300), 1), ());
   TestWalkedToItsEnd(back, outing.GetPlace(), "passed twice");
 }
 
@@ -494,6 +644,8 @@ UNIT_TEST(WayBack_AnotherWayOverABreak)
 
   auto const across = Walk(built, {At(800, 1000), At(800, 500), At(800, 350), At(150, 350), At(0, 450), At(0, 0)});
   TEST_EQUAL(across.m_offRoute, 0, ());
+  TEST_GREATER(across.m_offRoutePositions, 10, ());
+  TEST_EQUAL(across.m_offRouteShown, 0, ());
   TEST_EQUAL(across.m_backOnRoute, 0, ());
   TEST_GREATER(across.m_rebuilds, 10, ());
   TEST_GREATER(across.m_inBreak, 10, ());
@@ -502,9 +654,49 @@ UNIT_TEST(WayBack_AnotherWayOverABreak)
   auto const detour = Walk(built, {At(800, 1000), At(800, 900), At(950, 900), At(950, 600), At(800, 600), At(800, 500),
                                    At(0, 500), At(0, 0)});
   TEST_GREATER(detour.m_offRoute, 0, ());
+  TEST_GREATER(detour.m_offRouteShown, 10, ());
+  TEST_EQUAL(detour.m_offRouteShown, detour.m_offRoutePositions, ());
   TEST_EQUAL(detour.m_backOnRoute, 1, ());
   TEST_EQUAL(detour.m_rebuilds, 0, ());
   TEST(detour.m_finished, ());
+}
+
+// Three breaks and a router that finds nothing in time: all within one limit, the breaks left go straight.
+UNIT_TEST(WayBack_BuiltInOneLimit)
+{
+  std::vector<m2::PointD> const line = {At(0, 1400), At(0, 1200), At(0, 1000), At(0, 800),
+                                        At(0, 600),  At(0, 400),  At(0, 200),  At(0, 0)};
+  std::vector<size_t> const breaks = {2, 4, 6};
+  WearableFramework framework({});
+  RouteBuilder builder(framework.GetDataSource());
+  // Seconds a break takes; how many are asked for, the last within what is left.
+  struct Case
+  {
+    double m_seconds;
+    std::vector<uint32_t> m_limits;
+  };
+  for (auto const & c : std::vector<Case>{{30, {30}}, {20, {30, 10}}, {1, {30, 29, 28}}})
+  {
+    double now = 100;
+    std::vector<uint32_t> limits;
+    RouteBuilder::WayFinder const finder{
+        [&](m2::PointD const &, m2::PointD const &, uint32_t seconds, std::shared_ptr<routing::Route> &)
+    {
+      limits.push_back(seconds);
+      now += std::min<double>(seconds, c.m_seconds);
+      return RouterResultCode::RouteNotFound;
+    }, [&now] { return now; }};
+    Built built;
+    TEST_EQUAL(builder.BuildWayBack(VehicleType::Pedestrian, line.front(), line, breaks, finder, built.m_route,
+                                    built.m_breaks),
+               RouterResultCode::NoError, ());
+    TEST_EQUAL(limits, c.m_limits, ());
+    TEST_LESS_OR_EQUAL(now, 100 + RouteBuilder::kBuildTimeoutSeconds, ());
+    TEST_EQUAL(built.m_breaks.size(), 3, ());
+    for (auto const & b : built.m_breaks)
+      TEST_ALMOST_EQUAL_ABS(b.m_toMeters - b.m_fromMeters, 200.0, 2.0, ());
+    TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 1400.0, 5.0, ());
+  }
 }
 
 // Rebuilt over the break: from the user to its end, the rest as it was, its later breaks too.

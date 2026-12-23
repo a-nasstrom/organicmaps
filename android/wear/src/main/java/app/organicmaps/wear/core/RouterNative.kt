@@ -273,17 +273,29 @@ internal object RouterNative {
 
     /**
      * The workout's outing so far ([SessionNative.nativeOuting]), before each position on the router's thread: the
-     * rests the arrival counts, learned for the way of travel.
+     * rests the arrival counts, learned for the way of travel, and the way done before a kill.
      */
     @JvmStatic
-    external fun nativeSetOuting(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double)
+    external fun nativeSetOuting(
+        router: Long,
+        outingId: Long,
+        movingSeconds: Double,
+        restSeconds: Double,
+        doneMeters: Double,
+    )
 
     /**
      * The arrival with the rests now, the outing ([SessionNative.nativeOuting]) set first: each second while the
      * workout is paused, as no position comes then; 0 without a route. From any thread.
      */
     @JvmStatic
-    external fun nativeArrivalSeconds(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double): Double
+    external fun nativeArrivalSeconds(
+        router: Long,
+        outingId: Long,
+        movingSeconds: Double,
+        restSeconds: Double,
+        doneMeters: Double,
+    ): Double
 
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic

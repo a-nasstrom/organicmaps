@@ -266,14 +266,15 @@ final class AppModel: ObservableObject {
   /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
     guard let location = map.myLocation else { return }
-    switch navigator.dropMark(at: location.coordinate) {
-    case true?: break
-    case false?: return
-    // On the approach to a route's start: a place only.
-    case nil: WKInterfaceDevice.current().play(.click)
+    let name = Date.now.formatted(date: .abbreviated, time: .shortened)
+    let save = { [library] (coordinate: CLLocationCoordinate2D) in
+      library.save(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
-    library.save(name: Date.now.formatted(date: .abbreviated, time: .shortened),
-                 latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+    // On the approach to a route's start: a place only.
+    if navigator.dropMark(at: location.coordinate, onPlaced: save) == nil {
+      save(location.coordinate)
+      WKInterfaceDevice.current().play(.click)
+    }
   }
 
   private init() {

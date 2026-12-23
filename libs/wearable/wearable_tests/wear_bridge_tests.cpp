@@ -135,10 +135,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPace
                                                                                   jstring);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv *, jclass, jlong, jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong, jlong,
-                                                                                   jdouble, jdouble);
+                                                                                   jdouble, jdouble, jdouble);
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass, jlong,
-                                                                                           jlong, jdouble, jdouble);
+                                                                                           jlong, jdouble, jdouble,
+                                                                                           jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(JNIEnv *, jclass, jlong,
                                                                                        jdouble);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong, jdouble,
@@ -548,9 +549,9 @@ public:
   {
     auto const & o =
         FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeOuting(Env(), nullptr, m_handle, mono));
-    TEST_EQUAL(o.size(), 3, ());
+    TEST_EQUAL(o.size(), 4, ());
     m_raw.push_back(Raw("outing", o));
-    return {static_cast<int64_t>(o[0]), o[1], o[2]};
+    return {static_cast<int64_t>(o[0]), o[1], o[2], o[3]};
   }
 
   Lines const & GetRaw() const { return m_raw; }
@@ -626,7 +627,7 @@ public:
     auto const & outing = FakeJni::Doubles(
         Java_app_organicmaps_wear_core_SessionNative_nativeOuting(env, nullptr, session, kMonoStart + seconds));
     Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(env, nullptr, m_handle, static_cast<jlong>(outing[0]),
-                                                                outing[1], outing[2]);
+                                                                outing[1], outing[2], outing[3]);
     auto const & bytes = FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(
         env, nullptr, m_handle, seconds, fix.m_lat, fix.m_lon, AsFloat(fix.m_horizontalAccuracy),
         fix.m_speed ? AsFloat(fix.m_speed) : -1.0, fix.m_course ? AsFloat(fix.m_course) : -1.0));
@@ -918,15 +919,16 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   auto const outing =
       FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeOuting(env, nullptr, session, 2400));
   auto const core = wearable::RestRatio::GetOuting(*reinterpret_cast<wearable::WorkoutSession *>(session), 2400);
-  TEST_EQUAL(outing.size(), 3, ());
+  TEST_EQUAL(outing.size(), 4, ());
   TEST_EQUAL(static_cast<int64_t>(outing[0]), core.m_id, ());
   TEST_EQUAL(outing[1], core.m_movingSeconds, ());
   TEST_EQUAL(outing[2], core.m_restSeconds, ());
+  TEST_EQUAL(outing[3], core.m_doneMeters, ());
   TEST_EQUAL(core.m_restSeconds, 600.0, ());
   Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(env, nullptr, session);
 
   Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(env, nullptr, handle, core.m_id, core.m_movingSeconds,
-                                                              core.m_restSeconds);
+                                                              core.m_restSeconds, core.m_doneMeters);
   wearable::RestRatio rides;
   rides.SetOuting(core);
   TEST_ALMOST_EQUAL_ABS(planned(), routeSeconds * (1 + rides.Get()), 1e-6, ());
@@ -957,9 +959,10 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   auto paused = core;
   paused.m_restSeconds += 300;
   rides.SetOuting(paused);
-  TEST_ALMOST_EQUAL_ABS(Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
-                            env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds),
-                        leftSeconds * (1 + rides.Get()), 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(
+      Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
+          env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds, paused.m_doneMeters),
+      leftSeconds * (1 + rides.Get()), 1e-6, ());
 }
 // The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
 UNIT_TEST(WearBridge_WantsTerrainIsTheCore)
@@ -1083,9 +1086,10 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   for (double n = 0; n <= 420; n += 1.4, ++mono)
     fix(0, n);
   auto const first = drop(0, 420);
-  TEST_EQUAL(first.size(), 5, ());
+  TEST_EQUAL(first.size(), 6, ());
   TEST_EQUAL(first[0], 1, ());
   TEST_EQUAL(first[4], 1, ("new"));
+  TEST_EQUAL(first[5], 0, ("not waiting"));
   auto const same = drop(8, 424);
   TEST_EQUAL(std::vector<double>(same.begin(), same.begin() + 4), std::vector<double>(first.begin(), first.begin() + 4),
              ());
@@ -1118,7 +1122,7 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   TEST_ALMOST_EQUAL_ABS(breaks[1], 820.0, 5.0, ());
 
   // Down the track, then over the break 100 m south of its straight line.
-  int rebuilds = 0, inBreak = 0;
+  int rebuilds = 0, inBreak = 0, offRoute = 0;
   double seconds = 0;
   auto const go = [&](ms::LatLon const & p, double course)
   {
@@ -1128,7 +1132,8 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
     auto const flags = Take<int32_t>(bytes, offset);
     auto const notice = static_cast<wearable::RouteFollower::Notice>(Take<int32_t>(bytes, offset));
     TEST_NOT_EQUAL(notice, wearable::RouteFollower::Notice::OffRoute, (seconds));
-    // NavigationState's REBUILDS 8 and IN_BREAK 12.
+    // NavigationState's OFF_ROUTE 5, REBUILDS 8 and IN_BREAK 12.
+    offRoute += (flags >> 5) & 1;
     rebuilds += (flags >> 8) & 1;
     inBreak += (flags >> 12) & 1;
     TEST(((flags >> 8) & 1) == 0 || ((flags >> 12) & 1) == 1, ("Rebuilt in the break only"));
@@ -1139,6 +1144,7 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
     go(at(e, 320), 270);
   TEST_GREATER(rebuilds, 0, ());
   TEST_GREATER(inBreak, 0, ());
+  TEST_EQUAL(offRoute, 0, ("Not shown in the break"));
   // Straight from here, within 60 m of the break's end is not: 104 m away, none without a map, the kept way stays.
   TEST_NOT_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(env, nullptr, handle,
                                                                                   at(30, 320).m_lat, at(30, 320).m_lon),

@@ -67,6 +67,20 @@ class FollowedRouteTest {
         assertNull(read.resumeWayBack(0.0, 46.62, 14.30))
     }
 
+    /** The history's name of an outing on a way back is kept over a kill: not the way back's own. */
+    @Test
+    fun keepsTheOutingsNameOnAWayBack() {
+        val file = folder.newFile("named.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        for (name in listOf("Lakeside", "", null)) {
+            FollowedRoute(RouteType.PEDESTRIAN, "Start", line, entry = FollowedRoute.Entry(outingName = name))
+                .write(file)
+            val read = FollowedRoute.read(file)!!
+            assertEquals("Start", read.name)
+            assertEquals(name, read.entry.outingName)
+        }
+    }
+
     /** A file of the first version, without stops, is still read. */
     @Test
     fun readsTheFirstVersion() {

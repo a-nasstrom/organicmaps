@@ -446,9 +446,9 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   if (state.m_rebuilds)
     state.m_hasMapHere = m_builder.HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
 
-  bool const flags[] = {state.m_onRoute,  state.m_finished, state.m_stopReached,    state.m_wrongWay,
-                        state.m_snapped,  state.m_offRoute, state.m_onApproach,     state.m_routeStarted,
-                        state.m_rebuilds, state.m_isBrief,  state.m_isTurnPanelDue, state.m_hasMapHere,
+  bool const flags[] = {state.m_onRoute,  state.m_finished,        state.m_stopReached,    state.m_wrongWay,
+                        state.m_snapped,  state.m_isOffRouteShown, state.m_onApproach,     state.m_routeStarted,
+                        state.m_rebuilds, state.m_isBrief,         state.m_isTurnPanelDue, state.m_hasMapHere,
                         state.m_isInBreak};
   int32_t mask = 0;
   for (size_t i = 0; i < std::size(flags); ++i)
@@ -521,8 +521,10 @@ void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)
   if (!rests)
     return;
   rests->SetOuting(outing);
-  if (m_guidance)
-    m_guidance->SetRestRatio(rests->Get());
+  if (!m_guidance)
+    return;
+  m_guidance->SetRestRatio(rests->Get());
+  m_guidance->SetDoneMeters(outing.m_doneMeters);
 }
 
 double WearRouter::GetArrivalSeconds(wearable::RestRatio::Outing const & outing)

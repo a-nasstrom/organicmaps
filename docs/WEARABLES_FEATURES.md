@@ -485,11 +485,15 @@ leads" (Settings, Outing): the way I came (the default), the shortest route, or 
 tell both.
 
 Rules: the core's, one for both watches.
-- Along the track: from its last point, as walked, loops too, with its small bends left out (5 m).
+- Along the track: from its last point to the target's first pass (within 25 m, once 50 m away), with its small bends left
+  out (5 m). Loops stay as walked. What was walked there and back (within 20 m of itself) is left out: on the way home
+  already, Back leads on home. It takes 100 m of it, 25 m from the user on: the legs of hairpins are as near.
 - A break is where the way is not known: over 60 m not counted, or across a GPS gap. A way is built there by the roads,
   straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
   break is built, the rest stays.
-- After a kill the breaks come back with the route.
+- After a kill the breaks come back with the route; killed inside one, the way begins at its end, from the user.
+- The history names the outing as without Back: the route followed before, the workout's own name, or where it began.
+- The progress line goes on after a kill from what was done before it, on any route followed.
 
 Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
 `Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
