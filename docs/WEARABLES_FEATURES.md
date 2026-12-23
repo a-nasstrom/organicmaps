@@ -22,7 +22,7 @@ History: the commits that changed the behavior, newest first.
 Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Arrival, stops and loops](#arrival-stops-and-loops), [Stops while navigating](#stops-while-navigating),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
-[Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Back to start](#back-to-start),
+[Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Cards](#cards), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
@@ -128,7 +128,8 @@ Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNoti
 
 watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
 finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
-metric: two digits for the speed (smaller with a decimal), three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
+metric: two digits for the speed (smaller with a decimal), three for a distance. A swipe over the panel or Double Tap opens the
+[cards](#cards) and the metric pages after them; the small chevron at the panel's bottom tells of it. Under a place's card and the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 
@@ -440,27 +441,66 @@ History: after step 2 of the plan.
 
 
 
+## Cards
+
+What the user sees: the outing's controls as small cards, two by two, one move from the map: Pause (Continue while
+paused by hand) · Mark · Back · Stop; Lap under them only with laps on. A card that does nothing now is pale and keeps
+its place. Stop asks once, as set.
+
+A mark is a place on the outing, "I was here": one press drops it where the user is, also while paused, with a tap, "Mark
+3" for 4 s and a badge on the map at once. It is also saved to My Places, named by its time.
+
+Rules: the core's, one for both watches.
+- Within 15 m of the last mark it is the same mark: told again, not dropped nor saved again.
+- On the approach to a route's start, where nothing is counted yet, only Stop works. The Action button saves the place alone there.
+- Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it.
+- The notice waits after a lap's, before what is told in passing.
+
+Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
+`Notice::Mark`, `UserLayer::SetOutingMarks`.
+
+watchOS: `Cards.swift` (`OutingCards`), first of `NavigationStatsScreen`'s pages; `StopNavigationButton`;
+`Navigator.cards`, `dropMark`, `marks`, `markNotice`; `AppModel.markPlace` (the card and the Action button);
+`MapModel.setOutingMarks`; strings `watch_mark`, `watch_back`.
+
+Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workout.dropMark`, `WorkoutEvents.markNotice`;
+`AppSession.markPlace` (the card and the extra button); `MapRenderer.setOutingMarks`.
+
+Tests: `screen_lists_tests.cpp`, `user_layer_tests.cpp`, `side_panel_tests.cpp`.
+
+Regression checks: record a walk, a swipe over the panel: the cards; Pause, Continue; Mark, twice: "Mark 1" both times,
+one badge on the map.
+
 ## Back to start
 
-What the user sees: during a workout (recording or navigating) more than 50 m from its start, "Back to
-start": the same way back along the recorded positions, or the shortest route; the workout goes on and
-ends there.
+What the user sees: the Back card, more than 50 m from the outing's start or its last mark. One press leads back at once;
+when both are away, one question: to the last mark or to the start. The outing goes on and ends there. The setting "Back
+leads" (Settings, Outing): the way I came (the default), the shortest route, or ask each time, then the question's rows
+tell both.
 
-Rules: the way back starts at the recorded point nearest to the user among the last 50, not at the last
-one; as the Compass app's Backtrack.
+Rules: the core's, one for both watches.
+- Along the track: from its last point, as walked, loops too, with its small bends left out (5 m).
+- A break is where the way is not known: over 60 m not counted, or across a GPS gap. A way is built there by the roads,
+  straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
+  break is built, the rest stays.
+- After a kill the breaks come back with the route.
 
-Core: `RouteBuilder::BuildTrack` (the same way) or `Build` (the shortest).
+Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
+`Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
 
-watchOS: `Navigator.backToStart(sameWay:)`, `canGoBackToStart`.
+watchOS: `Navigator.backChoices`, `goBack`, `rebuildWayBack`, `routeBreaks`, `FollowedRoute.breaks`; `WaysBack`
+(`Cards.swift`); `SettingsScreen` (`.backLeads`); strings `watch_back_to_mark`, `watch_back_to_the_start`,
+`watch_back_leads`, `watch_back_ask`, `watch_back_same_way`, `watch_back_by_route`.
 
-Wear OS: `Cards.kt` (`OutingCards`, `BackDialog`), `Workout.dropMark`, `backChoices`, `wayBack`; `AppSession.markPlace`
-(the card and the extra button); `Navigator.goBack`, `WayBack.kt`, `Guide.rebuild` (another way over a break),
-`FollowedRoute.resumeWayBack` (its breaks are in the file); `BackLeadsScreen`; `MapRenderer.setOutingMarks`;
-`TrailTest.kt`, `FollowedRouteTest.kt`.
+Wear OS: `Navigator.goBack`, `Workout.backChoices`, `wayBack`, `WayBack.kt`; `Guide.rebuild` (another way over a break);
+`FollowedRoute.resumeWayBack` (its breaks are in the file); `BackDialog` (`Cards.kt`), `BackLeadsScreen`.
 
-Tests: the core calls are covered by the track and route tests; regression checks for the choice.
+Tests: `way_back_tests.cpp`, `user_layer_tests.cpp`, `TrailTest.kt`, `FollowedRouteTest.kt`.
 
-History: eeaf11f.
+Regression checks: record a walk, a mark, a pause by hand over 100 m of it, walk on; Back: the question; to the start:
+the breaks are dashed; walk off inside one: a new way; kill the app: Continue leads on, the breaks still dashed.
+
+History: eeaf11f; by the core, with marks, in stage H.
 
 ## Compass button and map orientation
 
@@ -736,15 +776,14 @@ What the user sees:
   | A route built (bottom bar) | start |
   | The route's overview | start |
   | A trail, a way walked, the phone's route | start along it |
-  | Navigating, recording | open the workout's metrics |
+  | Navigating, recording | open the outing's cards |
   | Lists, the metrics, the summary | the system's: scroll |
 
 - The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, "Record Track"): a
   press starts a recording of the kind last chosen in the menu's "Record Track" (a walk before any), the map at the
   position; an Action button set to Walking or Cycling before keeps that kind (the system keeps an intent the user
   configured);
-  during any workout of the app (a navigation or a recording) a press saves the position to My Places,
-  named by its time, with a tap.
+  during any workout of the app (a navigation or a recording) a press drops a mark, as the [Mark card](#cards).
 
 Rules:
 - One main action at a time (Apple: one per scene): the map's buttons take it only with no screen over the
@@ -752,8 +791,7 @@ Rules:
 - The Action button's intents are in the watch app itself, not an extension (Apple's Action button article);
   the start opens the app (`openAppWhenRun`); the in-workout press is donated at each workout's start
   (`donate(result: .result(actionButtonIntent:))`), only the last one counts.
-- Pausing a workout (Action and side buttons together) is not offered: the app's workouts have no pause yet
-  (step 11).
+- Pausing a workout (Action and side buttons together) is not offered.
 
 Core: none.
 
@@ -784,13 +822,13 @@ History: step 4 of the plan.
 
 What the user sees: a tap on the workout's panel at the bottom of the map (Wear OS) or a swipe over the side panel
 (watchOS) opens its metrics in the look of its
-summary, a screen at a time (a swipe or the crown): pages of four tiles, two by two, each a rounded card with
+summary, a screen at a time (a swipe or the crown), on watchOS after the [cards](#cards): pages of four tiles, two by two, each a rounded card with
 its title and sign in its color (a long title runs in its line) over a large value; with the "Large font"
 setting two tiles a page, one a row. Then the elevation chart on a page of its own (navigating, the route's
 chart of the overview, its line colored by the grades for the way of travel as the phone's, without the totals
 of the overview and the summary: a tap on it tells its point's height and kilometer and, ahead, the way and
-the climbing to it from the position; recording, the heights done, green), the heart rate chart in the zones' colors, and last the controls (Stop, back to start)
-with the Health access and "Hold a field to change it.". Holding a tile lists what it may show instead
+the climbing to it from the position; recording, the heights done, green), and the heart rate chart in the zones' colors. Under
+the first page "Hold a field to change it."; the Health access is under the cards. Holding a tile lists what it may show instead
 ("Show here"), what the pages already show left out; the choice is kept for that kind of workout,
 navigating or not.
 
@@ -837,7 +875,7 @@ Tests: `workout_metrics_tests.cpp` (the presets of every kind, the choices, larg
 broken ones, the current speed over the window, the zones, the climbing over noise).
 
 Regression checks: record a walk (`simctl location start --speed=1.4`), open the metrics: time, distance,
-pace near 12 min/km, heart rate; the second page; hold a field, pick another, it stays; the controls last.
+pace near 12 min/km, heart rate; the second page; hold a field, pick another, it stays.
 Large font: two fields a page (not checked in the simulator).
 
 History: step 5 of the plan.
@@ -987,7 +1025,7 @@ Core: `voice_notices.*` (`VoiceNotices`: `SetLocale`, `SetUnits`, `GetText`, `Ge
 watchOS: `MWMWatchNavigationState.voiceText`, `MWMWatchRouter.setVoiceLocale`, `followsTrack`,
 `recalculatingVoiceText`, `arrivedVoiceText`; `VoiceGuide` (`AVSpeechSynthesizer`, `AVAudioSession` playback
 with voice prompts, ducking others; `WatchVoice` in UserDefaults; logged under the "voice" category);
-`Navigator.voice`; `NavigationControls`; `SettingsScreen`; data/sound-strings bundled; strings `watch_voice`,
+`Navigator.voice`; `SettingsScreen`; data/sound-strings bundled; strings `watch_voice`,
 `watch_voice_repeat`, `pref_tts_enable_title`.
 
 Wear OS: `route/VoiceGuide.kt` (`TextToSpeech`, warmed up at the start, audio focus that ducks others; English when the
@@ -1082,8 +1120,8 @@ History: step 10 of the plan.
 What the user sees: walking or riding, the workout pauses while the user stands (a tap, "⏸ Paused" in place of
 the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
 time, the pace and the splits are the moving ones. With Laps on in the settings (off by default: a hiking
-tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand under the
-controls ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
+tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand with
+its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
 route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
 by default.
 
@@ -1110,7 +1148,7 @@ watchOS: `MWMWatchAutoPause`, `MWMWatchLaps`, `MWMWatchLap`, `MWMWatchBackAtStar
 `startTime` moved on by the pauses, `elapsedSeconds(at:)`, `setUpWorkoutEvents`, `handleWorkoutEvents`, the pause
 ticker, `markLap`, `lapNotice`, `isOfferingEndAtStart`; `WorkoutSession.pause`, `resume`; `WorkoutSummary.
 pausedSeconds`, `laps`, `duration` the moving time; samples in moving time; the summary's laps and short
-workout; `NavigationControls` (Lap); the banners and the dialog in `MapScreen`; `SettingsScreen`; strings
+workout; `OutingCards` (Lap); the banners and the dialog in `MapScreen`; `SettingsScreen`; strings
 `watch_auto_pause`, `watch_paused`, `watch_lap`, `watch_laps` (also the setting), `watch_short_workout`,
 `watch_back_at_start`; `Navigator.lapsKey`, `countsLaps`.
 
@@ -1123,7 +1161,7 @@ paused, a traffic light by bicycle, no speed from the GPS, the GPS silent while 
 laps by distance and by hand, back at the start of a loop and not too soon).
 
 Regression checks: record a walk (`simctl location start --speed=1.4`), then `simctl location set` to stand:
-"Paused" after some 15 s, the time stands; walk on: resumed; Lap under the controls: "Lap 1 · 1:50" over the
+"Paused" after some 15 s, the time stands; walk on: resumed; the Lap card: "Lap 1 · 1:50" over the
 map (with Laps on); stop under 400 m: the summary offers to delete it and lists the lap. Back at the start: a
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 

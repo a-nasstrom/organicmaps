@@ -63,7 +63,7 @@ struct RecordWorkoutIntent: StartWorkoutIntent {
   }
 }
 
-/// The Action button during a workout: the position saved to My Places, as a waypoint of the way.
+/// The Action button during a workout: a mark where the user is, as the Mark card.
 struct MarkPlaceIntent: AppIntent {
   static let title: LocalizedStringResource = "watch_mark_place"
 
