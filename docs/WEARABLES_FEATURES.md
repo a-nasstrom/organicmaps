@@ -88,7 +88,7 @@ turn's lead distance, whichever is larger. Source: Valhalla joins two maneuvers 
 
 Core: `RouteFollower::State::m_thenTurn`, `m_thenPedestrianTurn`.
 
-watchOS: `TurnPanel` in `NavigationViews.swift`: one thin row (28 pt, its text 12–16 pt) on every watch, so that the map stays
+watchOS: `TurnPanel` in `NavigationTurn.swift`: one thin row (28 pt, its text 12–16 pt) on every watch, so that the map stays
 seen on the 40 mm: the turn, its distance, the street running in the rest of the line, the turn after it; the
 states (off the route, rerouting) as thin. Under the buttons by the safe area, not a fixed offset (the Ultra's
 sit lower). At the bottom one line too: the distance left, the climbing and the heart rate while they
@@ -603,7 +603,7 @@ Rules:
 
 Core: `power_policy.*` (`m_drawsMap`; the dimmed map's labels and frame interval are gone).
 
-watchOS: `AlwaysOnScreen` (`NavigationViews.swift`: `interval`, `step`, `summary`), shown by `MapScreen` over
+watchOS: `AlwaysOnScreen` (`NavigationAlwaysOn.swift`: `interval`, `step`, `summary`), shown by `MapScreen` over
 everything when `isLuminanceReduced`, the map's layer and the bottom bar removed then; `MapModel.updatePower`.
 
 Wear OS: `ui/AlwaysOnScreen.kt` in ambient mode (`AmbientLifecycleObserver`), over whatever screen was open: the time,
@@ -778,7 +778,7 @@ Core: `workout_metrics.*` (`Metric`, `WorkoutKind`, `GetDefaultPages`, `IsAvaila
 `ToLargeType`, `ToString`, `FromString`, `GetCurrentSpeed`, `GetZone`, `GetClimbs`).
 
 watchOS: `MWMWatchMetrics`, `MWMWatchClimbs` (`MWMWatchRouter`); `NavigationStatsScreen`, `MetricTiles`,
-`ChartCard`, `MetricChoices`, `WatchMetric.title` (`NavigationViews.swift`); `WorkoutHeartRateChart`,
+`ChartCard`, `MetricChoices`, `WatchMetric.title` (`NavigationPages.swift`, `NavigationTiles.swift`); `WorkoutHeartRateChart`,
 `WorkoutAltitudeChart`, `WorkoutCharts` shared with the summary (`WorkoutSummary.swift`), drawn anew only when a
 sample comes; `Navigator.workoutKind`, `currentSpeed`,
 `currentAltitude`, `climbs` (updated with each sample); `WorkoutSummary.climbs` by the core; strings
