@@ -124,6 +124,26 @@ UNIT_TEST(SidePanel_Turn)
   TEST(!GetSidePanel(input).m_turn, ());
 }
 
+// The turn's place is not left empty off the route, before that is sure either.
+UNIT_TEST(SidePanel_OffRoute)
+{
+  auto input = Known(true);
+  TEST(!GetSidePanel(input).m_metersToRoute, ());
+  input.m_route->m_metersToRoute = 35;
+  for (bool const isSure : {false, true})
+  {
+    input.m_route->m_isOffRoute = isSure;
+    auto const panel = GetSidePanel(input);
+    TEST_EQUAL(panel.m_metersToRoute, 35, (isSure));
+    TEST(!panel.m_turn, (isSure));
+    // The rest stays as it is.
+    TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::RemainingDistance, 7800}});
+  }
+  // To turn around is told instead.
+  input.m_route->m_isWrongWay = true;
+  TEST(!GetSidePanel(input).m_metersToRoute && !GetSidePanel(input).m_turn, ());
+}
+
 // No "0 m" under the sign: at the turn it is larger, alone.
 UNIT_TEST(SidePanel_TurnIsHere)
 {
@@ -361,6 +381,13 @@ UNIT_TEST(SidePanel_Notice)
     TEST_EQUAL(GetNotice({notice}, far), notice, ());
   }
   TEST_EQUAL(GetNotice({Lap, Daylight}, close), Lap, ());
+
+  for (auto const notice : order)
+  {
+    TEST_EQUAL(TellsMark(notice, false), notice == Mark, (notice));
+    TEST_EQUAL(TellsMark(notice, true), notice == Mark || notice == PositionLost, (notice));
+  }
+  TEST(!TellsMark(None, true), ());
 }
 
 // The committed answers are the core's; the inputs are every row of the table with each value missing, every state of
@@ -431,6 +458,17 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
     });
     with([](auto & i) { i.m_route->m_isTurnDue = i.m_isPositionLost = true; });
     with([](auto & i) { i.m_route->m_isOffRoute = true; });
+    with([](auto & i) { i.m_route->m_metersToRoute = 35; });
+    with([](auto & i)
+    {
+      i.m_route->m_isOffRoute = true;
+      i.m_route->m_metersToRoute = 60;
+    });
+    with([](auto & i)
+    {
+      i.m_route->m_isWrongWay = true;
+      i.m_route->m_metersToRoute = 35;
+    });
     with([](auto & i) { i.m_route->m_isWrongWay = true; });
     with([](auto & i) { i.m_route->m_isOnApproach = true; });
     with([](auto & i) { i.m_route->m_metersLeft = {}; });
@@ -478,8 +516,18 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
         size_t const i = next - navs.begin() - 1;
         auto const & n = navs[i].m_values;
         // The turn is the finish where it is as far as the route's end.
-        input.m_route = {n[13], *n[13] == *n[16],        *n[12] != 0, *n[7] != 0, *n[5] != 0, *n[8] != 0, n[14],
-                         {},    arrivals[i].m_values[1], n[17]};
+        input.m_route = {.m_metersToTurn = n[13],
+                         .m_isTurnFinish = *n[13] == *n[16],
+                         .m_isTurnDue = *n[12] != 0,
+                         .m_isOffRoute = *n[7] != 0,
+                         .m_isWrongWay = *n[5] != 0,
+                         .m_isOnApproach = *n[8] != 0,
+                         .m_metersLeft = n[14],
+                         .m_arrivalSeconds = arrivals[i].m_values[1],
+                         .m_completion = n[17]};
+        // The way back to it.
+        if (input.m_route->m_isOffRoute)
+          input.m_route->m_metersToRoute = n[18];
         if (input.m_route->m_isOffRoute)
           waiting.push_back(Notice::OffRoute);
         if (input.m_route->m_isWrongWay)

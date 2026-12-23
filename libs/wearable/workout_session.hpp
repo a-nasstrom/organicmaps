@@ -251,6 +251,14 @@ public:
   std::vector<Mark> const & GetMarks() const { return m_marks; }
   // Dropped while the position is lost, not placed yet.
   bool IsMarkWaiting() const { return m_waitingMark.has_value(); }
+  std::optional<Mark> const & GetWaitingMark() const { return m_waitingMark; }
+  // The number of the mark the user is still to be told of, the answer to the press: the last one pressed for, new or
+  // not, until the screen has told it for kMarkToldSeconds in a row. What matters more only puts it off.
+  static double constexpr kMarkToldSeconds = 4;
+  std::optional<int> const & GetMarkToTell() const { return m_markToTell; }
+  // Whether the screen tells it now (screen::TellsMark): each time what is told changes, and again after the seconds
+  // returned; none when there is nothing to end.
+  std::optional<double> OnMarkTold(double mono, bool isTold);
   // The last position taken, kept for the way or not; none before the first.
   std::optional<ms::LatLon> const & GetLastPosition() const { return m_lastFixLatLon; }
   // Writes End and flushes; the platform deletes the file once the summary is saved.
@@ -468,6 +476,8 @@ private:
   std::vector<TrackPoint> m_track;
   std::vector<Mark> m_marks;
   std::optional<Mark> m_waitingMark;
+  std::optional<int> m_markToTell;
+  std::optional<double> m_markToldFrom;
   void PlaceWaitingMark(ms::LatLon const & position);
   // The position was lost at some record since the last one: also when the user, who walked on, has stopped to mark.
   bool m_wasLost = false;

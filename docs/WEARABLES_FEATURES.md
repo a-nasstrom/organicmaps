@@ -130,9 +130,13 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the cards. A route being planned without a recording has no panel.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
+- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
+  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. Not in a break of
+  a way back; on the approach only once it is sure; against the route the notice alone tells it.
 - The followed position is in the middle of the map's part.
 
-Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
+Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;
+`RouteFollower::State::m_metersToRouteShown` (`Guidance`).
 
 watchOS: `SidePanel.swift` (`AppModel.sidePanel` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
 finish's flag, one stroke), `AppModel.notice` (`NavigationNotices.swift`), `MapModel.panelWidth`. The large number's size goes by its
@@ -320,7 +324,8 @@ History: step 2 (rebuilt when off for sure), 8b91a10, 668cb22 (30 s limit).
 What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route · 50 m" with an arrow
 to the point of the route ahead to rejoin it (turned as the compass needle, by the north of the watch); the
 tap again after a minute, then after 2.5 and 6 minutes while it lasts; back on the route, a tap
-(`.directionUp`) and the next turn again. A position or two of drift beside the route shows nothing.
+(`.directionUp`) and the next turn again. A position or two of drift beside the route is not told; the
+[side panel](#the-side-panel) has the distance to the route meanwhile.
 
 Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off the route"):
 - Off the route for sure: positions not matching the route (matching: on foot 20 m, bike 30 m, or
@@ -475,18 +480,21 @@ Rules: the core's, one for both watches.
 - Within 15 m of the last mark it is the same mark: told again, not dropped nor saved again.
 - On the approach to a route's start, where nothing is counted yet, only Stop works. The Action button saves the place alone there.
 - Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it (`UserLayer`).
-- The notice waits after a lap's, before what is told in passing.
+- The notice waits after a lap's, before what is told in passing. It is never lost: near a turn, or while something more
+  important is told, it waits, and has its 4 s in a row once there is room; of two marks the last one is told.
+- Dropped while the position is lost a mark waits for the next one: the lost position's notice says so instead of its own
+  words, "Mark 3 waits for GPS", as long as it waits.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
   end. Only the settings are there, one row.
 
 Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
-`Notice::Mark`, `UserLayer::SetOutingMarks`.
+`GetMarkToTell`, `OnMarkTold`, `GetWaitingMark`, `Notice::Mark`, `UserLayer::SetOutingMarks`.
 
 watchOS: `Cards.swift` (`OutingCards`), first of `NavigationStatsScreen`'s pages; `StopNavigationButton`;
 `Navigator.cards`, `dropMark`, `marks`, `markNotice`; `AppModel.markPlace` (the card and the Action button);
 `MapModel.setOutingMarks`; strings `watch_mark`, `watch_back`.
 
-Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workout.dropMark`, `WorkoutEvents.markNotice`;
+Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workout.dropMark`, `WorkoutEvents` (`markNotice`, `waitingMark`);
 `AppSession.markPlace` (the card and the extra button); `MapRenderer.setOutingMarks`.
 
 Tests: `screen_lists_tests.cpp`, `user_layer_tests.cpp`, `side_panel_tests.cpp`.

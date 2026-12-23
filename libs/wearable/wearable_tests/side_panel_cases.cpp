@@ -56,13 +56,14 @@ Line ToLine(SidePanelInput const & input)
                                route.m_metersLeft,
                                route.m_ascentLeft,
                                route.m_arrivalSeconds,
-                               route.m_completion});
+                               route.m_completion,
+                               route.m_metersToRoute});
 }
 
 SidePanelInput ToPanelInput(Line const & line)
 {
   auto const & v = line.m_values;
-  TEST_EQUAL(v.size(), 23, ());
+  TEST_EQUAL(v.size(), 24, ());
   auto const flag = [&v](size_t i) { return *v[i] != 0; };
   SidePanelInput input;
   input.m_isRoundScreen = flag(0);
@@ -78,7 +79,7 @@ SidePanelInput ToPanelInput(Line const & line)
   input.m_isAutoPaused = flag(10);
   input.m_isRecording = flag(11);
   if (flag(12))
-    input.m_route = {v[13], flag(14), flag(15), flag(16), flag(17), flag(18), v[19], v[20], v[21], v[22]};
+    input.m_route = {v[13], flag(14), flag(15), flag(16), v[23], flag(17), flag(18), v[19], v[20], v[21], v[22]};
   return input;
 }
 
@@ -92,7 +93,7 @@ Line ToLine(SidePanel const & panel)
       "panel", {E(panel.m_state), panel.m_heartRate, panel.m_heartZone ? E(*panel.m_heartZone) : Value(),
                 B(panel.m_isPositionLostTold), turn ? Value(turn->m_meters) : Value(), B(turn && turn->m_isEmphasised),
                 B(turn && turn->m_isDistanceShown), E(panel.m_main.m_metric), panel.m_main.m_value, metric(0), value(0),
-                metric(1), value(1), B(panel.m_isToStart), panel.m_progress, panel.m_share});
+                metric(1), value(1), B(panel.m_isToStart), panel.m_progress, panel.m_share, panel.m_metersToRoute});
 }
 
 Line ToLine(MapState const & state)

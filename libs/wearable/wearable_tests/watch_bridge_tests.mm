@@ -644,6 +644,13 @@ UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
   TEST_EQUAL(mark.number, 1, ());
   TEST(!isNew, ());
   TEST_EQUAL(workout.marks.count, 1, ());
+  // Told for its time once the screen has room for it.
+  TEST_EQUAL(workout.markToTell.intValue, 1, ());
+  TEST(!workout.waitingMark, ());
+  TEST(![workout onNotice:MWMWatchNoticeOffRoute], ());
+  TEST_EQUAL([workout onNotice:MWMWatchNoticeMark].doubleValue, wearable::WorkoutSession::kMarkToldSeconds, ());
+  SetClock(kMonoStart + 20, 1'766'000'020'000);
+  TEST(![workout onNotice:MWMWatchNoticeMark] && !workout.markToTell, ());
   TEST_EQUAL([workout backChoicesFor:MWMWatchBackSettingAsk].count, 0, ("No position yet"));
   TEST(![workout wayBackFor:[[MWMWatchBackChoice alloc] initWithMark:0 mode:MWMWatchBackModeTrack]], ());
   [workout end];
@@ -657,9 +664,11 @@ UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
     // As wearable::Guidance tells it.
     state.m_offRoute = true;
     state.m_isOffRouteShown = !inBreak;
+    state.m_metersToRouteShown = inBreak ? std::optional<double>() : 60;
     MWMWatchNavigationState * watchState = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0];
     TEST_EQUAL(static_cast<bool>(watchState.inBreak), inBreak, ());
     TEST_EQUAL(static_cast<bool>(watchState.offRoute), !inBreak, ());
+    TEST_EQUAL(watchState.metersToRoute.doubleValue, inBreak ? 0 : 60, ());
   }
   ResetClock();
 }
@@ -713,6 +722,7 @@ Line AskSidePanel(Line const & in)
       route.isTurnFinish = core.m_route->m_isTurnFinish;
       route.isTurnDue = core.m_route->m_isTurnDue;
       route.isOffRoute = core.m_route->m_isOffRoute;
+      route.metersToRoute = number(core.m_route->m_metersToRoute);
       route.isWrongWay = core.m_route->m_isWrongWay;
       route.isOnApproach = core.m_route->m_isOnApproach;
       route.metersLeft = number(core.m_route->m_metersLeft);
@@ -726,12 +736,13 @@ Line AskSidePanel(Line const & in)
     auto const line = [panel](NSUInteger i) { return i < panel.lines.count ? panel.lines[i] : nil; };
     auto const metric = [&line](NSUInteger i)
     { return line(i) ? std::optional<double>(line(i).metric) : std::nullopt; };
-    return MakeLine("panel", {static_cast<double>(panel.state), Known(panel.heartRate), Known(panel.heartZone),
-                              panel.isPositionLostTold ? 1.0 : 0.0,
-                              turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
-                              turn.isDistanceShown ? 1.0 : 0.0, static_cast<double>(panel.mainField.metric),
-                              Known(panel.mainField.value), metric(0), Known(line(0).value), metric(1),
-                              Known(line(1).value), panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share});
+    return MakeLine(
+        "panel",
+        {static_cast<double>(panel.state), Known(panel.heartRate), Known(panel.heartZone),
+         panel.isPositionLostTold ? 1.0 : 0.0, turn ? std::optional<double>(turn.meters) : std::nullopt,
+         turn.isEmphasised ? 1.0 : 0.0, turn.isDistanceShown ? 1.0 : 0.0, static_cast<double>(panel.mainField.metric),
+         Known(panel.mainField.value), metric(0), Known(line(0).value), metric(1), Known(line(1).value),
+         panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share, Known(panel.metersToRoute)});
   }
   if (in.m_key == "map_in")
   {

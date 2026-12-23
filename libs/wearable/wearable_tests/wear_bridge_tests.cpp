@@ -76,6 +76,9 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(JNIEnv *, jclass, jlong,
                                                                                            jdouble, jdouble, jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarks(JNIEnv *, jclass, jlong);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarksToTell(JNIEnv *, jclass, jlong);
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOnNotice(JNIEnv *, jclass, jlong, jdouble,
+                                                                                      jint);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeBackChoices(JNIEnv *, jclass, jlong,
                                                                                               jint);
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWayBack(JNIEnv *, jclass, jlong, jint,
@@ -643,8 +646,8 @@ public:
       value = Take<double>(bytes, at);
     // The flags' bits: ON_ROUTE 0, FINISHED 1, STOP_REACHED 2, WRONG_WAY 3, SNAPPED 4, OFF_ROUTE 5, ON_APPROACH 6,
     // ROUTE_STARTED 7, REBUILDS 8, BRIEF 9, TURN_PANEL_DUE 10; then the meters to the turn, left, the seconds left,
-    // the route's meters left, the completion, the shown point and course, the way back and its course; the texts; the
-    // arrival with the rests last.
+    // the route's meters left, the completion, the shown point and course, the way back and its course, the panel's
+    // meters to the route; the texts; the arrival with the rests last.
     std::vector<std::optional<double>> nav = {seconds, static_cast<double>(notice)};
     for (int bit = 0; bit < 11; ++bit)
       nav.push_back((flags >> bit) & 1 ? 1.0 : 0.0);
@@ -653,6 +656,12 @@ public:
     nav.push_back(values[8]);
     nav.push_back(values[9]);
     m_lines.push_back(MakeLine("nav", nav));
+    // The panel's way to the route: the way back once off it for sure, none on it.
+    auto const metersToRoute = Take<double>(bytes, at);
+    if ((flags >> 5) & 1)
+      TEST_EQUAL(metersToRoute, values[8], (seconds));
+    else
+      TEST_EQUAL(std::isnan(metersToRoute), (flags & 1) != 0, (seconds));
     double arrival = 0;
     std::memcpy(&arrival, bytes.data() + bytes.size() - sizeof(double), sizeof(double));
     m_lines.push_back(MakeLine("arrival", {seconds, arrival}));
@@ -1096,6 +1105,23 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   TEST_EQUAL(std::vector<double>(same.begin(), same.begin() + 4), std::vector<double>(first.begin(), first.begin() + 4),
              ());
   TEST_EQUAL(same[4], 0, ("the same spot"));
+  // The mark to tell and the one waiting; its time from the notice that tells it.
+  using wearable::screen::Notice;
+  auto const toTell = [&]
+  {
+    return FakeJni::Doubles(
+        Java_app_organicmaps_wear_core_SessionNative_nativeMarksToTell(env, nullptr, target.Handle()));
+  };
+  auto const onNotice = [&](double seconds, Notice notice)
+  {
+    return Java_app_organicmaps_wear_core_SessionNative_nativeOnNotice(env, nullptr, target.Handle(), mono + seconds,
+                                                                       static_cast<jint>(notice));
+  };
+  TEST_EQUAL(toTell(), (std::vector<double>{1, 0}), ());
+  TEST(std::isnan(onNotice(0, Notice::PositionLost)), ("Of no mark: none waits"));
+  TEST_EQUAL(onNotice(1, Notice::Mark), wearable::WorkoutSession::kMarkToldSeconds, ());
+  TEST(std::isnan(onNotice(1 + wearable::WorkoutSession::kMarkToldSeconds, Notice::Mark)), ());
+  TEST_EQUAL(toTell(), (std::vector<double>{0, 0}), ());
   // Lost for five minutes, then 400 m to the east.
   mono += 300;
   for (double n = 420; n <= 840; n += 1.4, ++mono)
@@ -1267,7 +1293,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 23, 16}), ());
+             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17}), ());
   TEST_EQUAL(
       FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
       wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());

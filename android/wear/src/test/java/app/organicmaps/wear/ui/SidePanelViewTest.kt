@@ -47,6 +47,7 @@ class SidePanelViewTest {
             heartZone = null,
             isPositionLostTold = false,
             turn = null,
+            metersToRoute = null,
             main = left,
             lines = listOf(speed),
             isToStart = isToStart,

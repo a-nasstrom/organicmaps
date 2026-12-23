@@ -40,6 +40,8 @@ internal data class SidePanelInput(
         /** Near the turn, or just told (NavigationState.isTurnPanelDue). */
         val isTurnDue: Boolean = false,
         val isOffRoute: Boolean = false,
+        /** How far it is, from the first position off it; null on it (NavigationState.metersToRoute). */
+        val metersToRoute: Double? = null,
         val isWrongWay: Boolean = false,
         val isOnApproach: Boolean = false,
         val metersLeft: Double? = null,
@@ -76,6 +78,7 @@ internal data class SidePanelInput(
         values[Input.ASCENT_LEFT] = number(way.ascentLeft)
         values[Input.ARRIVAL_SECONDS] = number(way.arrivalSeconds)
         values[Input.COMPLETION] = number(way.completion)
+        values[Input.METERS_TO_ROUTE] = number(way.metersToRoute)
         return values
     }
 
@@ -148,6 +151,7 @@ private fun AppState.ownRoute(): SidePanelInput.Route {
         isTurnFinish = now.turn == Turn.DESTINATION,
         isTurnDue = now.isTurnPanelDue,
         isOffRoute = now.isOffRoute,
+        metersToRoute = now.metersToRoute,
         isWrongWay = now.isWrongWay,
         isOnApproach = now.isOnApproach,
         metersLeft = now.metersLeft,
@@ -189,6 +193,8 @@ internal data class SidePanel(
     /** PanelNotice.POSITION_LOST waits to be told. */
     val isPositionLostTold: Boolean,
     val turn: Turn?,
+    /** Off the route, in the turn's place: how far it is. */
+    val metersToRoute: Double?,
     /** The large number: a dash without its value, never another one. */
     val main: Field,
     /** Under it, from the top down: two at most, their values always known. */
@@ -233,6 +239,7 @@ internal data class SidePanel(
                             isDistanceShown = values[Panel.IS_TURN_DISTANCE_SHOWN] != 0.0,
                         )
                     },
+                metersToRoute = known(Panel.METERS_TO_ROUTE),
                 main = Field(Metric.entries[values[Panel.MAIN_METRIC].toInt()], known(Panel.MAIN_VALUE)),
                 lines =
                     listOfNotNull(

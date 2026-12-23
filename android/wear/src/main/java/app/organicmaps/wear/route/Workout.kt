@@ -91,7 +91,7 @@ internal class Workout(
     }
 
     val way = WayDone()
-    val events = WorkoutEvents(taps::told)
+    val events = WorkoutEvents({ session }, taps::told)
 
     // The core's wearable::WorkoutSession; 0 without one.
     private var session = 0L
@@ -326,8 +326,7 @@ internal class Workout(
         val mark = SessionNative.nativeDropMark(session, now(), lat, lon)
         if (mark.isEmpty()) return null
         val isNew = mark[SessionNative.MARK_SIZE] != 0.0
-        val isWaiting = mark[SessionNative.MARK_SIZE + 1] != 0.0
-        events.tellMark(mark[0].toInt(), isWaiting)
+        events.tellMark()
         if (isNew) onMarkPlaced = onPlaced
         update()
         return isNew
@@ -611,6 +610,7 @@ internal class Workout(
             )
         readSamplesAndWay(handle)
         showMarks(SessionNative.nativeMarks(handle))
+        events.readMarks()
         schedule(handle)
     }
 
@@ -743,7 +743,7 @@ internal class Workout(
         private const val EVENT_LAP_SECONDS = 5
 
         // The monotonic clock that counts in sleep, as the positions' times.
-        private fun now() = SystemClock.elapsedRealtimeNanos() / NANOS_PER_S
+        internal fun now() = SystemClock.elapsedRealtimeNanos() / NANOS_PER_S
 
         private val Double.known: Double? get() = takeUnless { it.isNaN() }
 

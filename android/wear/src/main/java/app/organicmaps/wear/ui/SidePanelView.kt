@@ -102,9 +102,11 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
             val turn = state.shownTurn
             val shownTurn = panel.turn
             // Over what covers the numbers too.
-            val isTop = shownTurn != null || areNumbersCovered
+            val metersToRoute = panel.metersToRoute
+            val isTop = shownTurn != null || metersToRoute != null || areNumbersCovered
             TopRow(panel, place, if (isTop) Slot.TOP else Slot.TOP_WITHOUT_TURN)
             if (turn != null && shownTurn != null) TurnRows(turn, shownTurn, place)
+            metersToRoute?.let { OffRouteRows(it, place) }
             if (!areNumbersCovered) {
                 MainRows(state, panel, place)
                 LineRows(state, panel, place)
@@ -243,6 +245,19 @@ private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, plac
     if (!shown.isDistanceShown) return
     InSlot(place, Slot.TURN_DISTANCE) { room ->
         PanelText(PlaceTexts.distance(shown.meters), place.text(TURN_TEXT * scale), palette.primaryText, room)
+    }
+}
+
+// In the turn's place: the route is this far.
+@Composable
+private fun BoxScope.OffRouteRows(meters: Double, place: PanelPlace) {
+    val text = stringResource(R.string.watch_off_route)
+    InSlot(place, Slot.ARROW, Modifier.clearAndSetSemantics { contentDescription = text }) {
+        val size = (place.height * TURN_ICON).dp
+        Symbol(R.drawable.ic_error, palette.danger, size, Modifier.absoluteOffset(x = size * TURN_ICON_MARGIN))
+    }
+    InSlot(place, Slot.TURN_DISTANCE) { room ->
+        PanelText(PlaceTexts.distance(meters), place.text(TURN_TEXT), palette.primaryText, room)
     }
 }
 

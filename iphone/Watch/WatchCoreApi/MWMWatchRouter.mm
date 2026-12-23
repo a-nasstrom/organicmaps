@@ -355,6 +355,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _rejoinCoordinate = CLLocationCoordinate2DMake(rejoin.m_lat, rejoin.m_lon);
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
     _rejoinCourse = state.m_rejoinBearing;
+    _metersToRoute = state.m_metersToRouteShown ? @(*state.m_metersToRouteShown) : nil;
     _wrongWay = state.m_wrongWay;
     _snapped = state.m_snapped;
     ms::LatLon const shown = mercator::ToLatLon(state.m_shownPoint);
@@ -1900,6 +1901,11 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
     *isNew = marked && marked->m_isNew;
   return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session isWaiting:marked->m_isWaiting]
                 : nil;
+}
+
+- (std::optional<double>)onMarkTold:(bool)isTold
+{
+  return _session->OnMarkTold(MonoNow(), isTold);
 }
 
 - (NSArray<MWMWatchMark *> *)marks

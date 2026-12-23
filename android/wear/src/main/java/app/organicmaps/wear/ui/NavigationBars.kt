@@ -1,6 +1,7 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +43,13 @@ import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
+import app.organicmaps.wear.route.WorkoutEvents
 
 /** Above the cards, which a notice must leave their room: in one line. */
 internal val LocalNoticeOneLine = staticCompositionLocalOf { false }
+
+/** The notice is seen: not of the map under another screen, which stays composed. */
+internal val LocalNoticeSeen = compositionLocalOf { true }
 
 /**
  * What is told beside the panel, in one row under the clock over the map's part, or above the outing's cards: the one
@@ -55,9 +61,11 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val guide = navigator.guide.takeIf { navigator.phase == Navigator.Phase.NAVIGATING }
     val now = guide?.state
     val passing = guide?.passingStep()
-    val lap = navigator.workout.events.lapNotice
     val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
-    when (PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })) {
+    val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })
+    val events = navigator.workout.events
+    TellTheCore(told, events)
+    when (told) {
         PanelNotice.NONE -> Unit
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel(modifier)
@@ -65,26 +73,26 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
         PanelNotice.REROUTING -> StepPanel(GuidanceStep.Rerouting, state.north, modifier)
 
         // The turn and the distances are the last position's: not told as current (V-17).
-        PanelNotice.POSITION_LOST ->
-            StatusPanel(
-                stringResource(R.string.watch_waiting_for_gps),
-                Sign(icon = null),
-                palette.warningSurface,
-                modifier,
-            )
+        PanelNotice.POSITION_LOST -> PositionLostPanel(events.waitingMark, modifier)
 
         PanelNotice.WRONG_WAY -> StepPanel(GuidanceStep.WrongWay, state.north, modifier)
 
         PanelNotice.OFF_ROUTE ->
             now?.let { StepPanel(GuidanceStep.OffRoute(it.rejoinMeters, it.rejoinCourse), state.north, modifier) }
 
-        PanelNotice.LAP -> lap?.let { (number, times) -> LapPanel(number, times, modifier) }
+        PanelNotice.LAP -> events.lapNotice?.let { (number, times) -> LapPanel(number, times, modifier) }
 
-        PanelNotice.MARK -> navigator.workout.events.markNotice?.let { MarkPanel(it, modifier) }
+        PanelNotice.MARK -> events.markNotice?.let { MarkPanel(it, events.waitingMark == it, modifier) }
 
         PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
             passing?.let { StepPanel(it, state.north, modifier) }
     }
+}
+
+// The core counts by it how long a mark was told.
+@Composable
+private fun TellTheCore(told: PanelNotice, events: WorkoutEvents) {
+    if (LocalNoticeSeen.current) LaunchedEffect(told, events.markNotice) { events.onNotice(told.ordinal) }
 }
 
 // All there is to tell; which of it is shown is the core's choice.
@@ -223,11 +231,15 @@ private fun NoticeText(text: String, modifier: Modifier) {
 @Composable
 private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     val height = if (LocalNoticeOneLine.current) Modifier.height(ONE_LINE_HEIGHT) else Modifier.heightIn(PANEL_HEIGHT)
+    val shape = RoundedCornerShape(PANEL_HEIGHT / 2)
+    // The dark one melts into a dark map and into the cards.
+    val edge = if (color == palette.noticeSurface) Modifier.border(1.dp, palette.panelEdge, shape) else Modifier
     Row(
         modifier =
             modifier
                 .then(height)
-                .background(color, RoundedCornerShape(PANEL_HEIGHT / 2))
+                .background(color, shape)
+                .then(edge)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -249,14 +261,26 @@ private fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     StatusPanel(text, Sign(R.drawable.ic_lap, palette.pause), palette.noticeSurface, modifier)
 }
 
+/** The mark dropped meanwhile waits for the position too. */
+@Composable
+private fun PositionLostPanel(waitingMark: Int?, modifier: Modifier) = StatusPanel(
+    waitingMark?.let { waitingMarkText(it) } ?: stringResource(R.string.watch_waiting_for_gps),
+    Sign(icon = null),
+    palette.warningSurface,
+    modifier,
+)
+
 /** A mark dropped, or the one already at this spot. */
 @Composable
-private fun MarkPanel(number: Int, modifier: Modifier) = StatusPanel(
-    markName(number),
+private fun MarkPanel(number: Int, isWaiting: Boolean, modifier: Modifier) = StatusPanel(
+    if (isWaiting) waitingMarkText(number) else markName(number),
     Sign(R.drawable.ic_mark, palette.accent),
     palette.noticeSurface,
     modifier,
 )
+
+@Composable
+private fun waitingMarkText(number: Int): String = stringResource(R.string.watch_mark_waiting_for_gps, number)
 
 @Composable
 internal fun markName(number: Int): String = stringResource(R.string.watch_mark) + " $number"

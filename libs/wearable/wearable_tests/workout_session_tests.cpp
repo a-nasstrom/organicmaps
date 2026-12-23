@@ -2331,6 +2331,8 @@ UNIT_TEST(WorkoutSession_MarkInAGap)
       auto const waiting = session->DropMark(kMonoStart + 600, last);
       TEST(waiting && waiting->m_isNew && waiting->m_isWaiting, (stops));
       TEST_EQUAL(waiting->m_mark.m_number, 2, ());
+      TEST_EQUAL(session->GetWaitingMark()->m_number, 2, ());
+      TEST_EQUAL(session->GetMarkToTell(), 2, ());
       auto const again = session->DropMark(kMonoStart + 601, last);
       TEST(again && !again->m_isNew && again->m_isWaiting, ());
       TEST_EQUAL(again->m_mark.m_number, 2, ());
@@ -2342,6 +2344,9 @@ UNIT_TEST(WorkoutSession_MarkInAGap)
         mono = 100;
         session = WorkoutSession::Recover(path, mono, kWallStart + 700'000);
         TEST(session && session->IsMarkWaiting(), ());
+        // Answered before the kill; the lost position's notice still says that it waits.
+        TEST(!session->GetMarkToTell(), ());
+        TEST_EQUAL(session->GetWaitingMark()->m_number, 2, ());
         TEST_EQUAL(session->GetMarks().size(), 1, ());
       }
       auto fix = At(820, 0);
@@ -2368,6 +2373,39 @@ UNIT_TEST(WorkoutSession_MarkInAGap)
   session.End(kMonoStart + 610, kWallStart + 610'000);
   TEST_EQUAL(session.GetMarks().size(), 1, ());
   TEST_LESS(ms::DistanceOnEarth(session.GetMarks()[0].m_position, *session.GetLastPosition()), 1, ());
+}
+
+// The answer to the press is told for its time in a row, however long what matters more puts it off.
+UNIT_TEST(WorkoutSession_MarkIsTold)
+{
+  double constexpr kTold = WorkoutSession::kMarkToldSeconds;
+  Run run;
+  WorkoutSession session(WalkConfig(), "", kMonoStart, kWallStart);
+  Feed(session, Walk(), 0, 300, kMonoStart, kWallStart, run);
+  double const mono = kMonoStart + 300;
+  TEST(!session.GetMarkToTell() && !session.OnMarkTold(mono, true), ());
+
+  // At once.
+  session.DropMark(mono, LatLonAt(420, 0));
+  TEST_EQUAL(session.GetMarkToTell(), 1, ());
+  TEST_EQUAL(session.OnMarkTold(mono, true), kTold, ());
+  TEST_ALMOST_EQUAL_ABS(*session.OnMarkTold(mono + 1, true), kTold - 1, 1e-9, ());
+  TEST(!session.OnMarkTold(mono + kTold, true) && !session.GetMarkToTell(), ());
+
+  // Near a turn for half a minute; then cut short: its whole time again. The same spot is told as well.
+  TEST(!session.DropMark(mono + 10, LatLonAt(421, 0))->m_isNew, ());
+  TEST(!session.OnMarkTold(mono + 10, false), ());
+  TEST(!session.OnMarkTold(mono + 40, false), ());
+  TEST_EQUAL(session.GetMarkToTell(), 1, ());
+  TEST_EQUAL(session.OnMarkTold(mono + 41, true), kTold, ());
+  TEST(!session.OnMarkTold(mono + 42, false), ());
+  TEST_EQUAL(session.OnMarkTold(mono + 50, true), kTold, ());
+
+  // Pressed again while it is told: from then on; of two only the last.
+  session.DropMark(mono + 52, LatLonAt(500, 0));
+  TEST_EQUAL(session.GetMarkToTell(), 2, ());
+  TEST_ALMOST_EQUAL_ABS(*session.OnMarkTold(mono + 50 + kTold, true), 2.0, 1e-9, ());
+  TEST(!session.OnMarkTold(mono + 52 + kTold, true) && !session.GetMarkToTell(), ());
 }
 
 // A mark is no input of the workout's numbers.

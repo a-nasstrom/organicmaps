@@ -249,6 +249,20 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeDropMark(session: Long, mono: Double, lat: Double, lon: Double): DoubleArray
 
+    /**
+     * The number of the mark still to be told (wearable::WorkoutSession::GetMarkToTell) and of the one that waits for a
+     * position, 0 for none.
+     */
+    @JvmStatic
+    external fun nativeMarksToTell(session: Long): DoubleArray
+
+    /**
+     * What the screen tells now, a PanelNotice: the seconds after which to say it again, when the mark it tells is told
+     * (wearable::WorkoutSession::OnMarkTold); NaN when it tells none.
+     */
+    @JvmStatic
+    external fun nativeOnNotice(session: Long, mono: Double, notice: Int): Double
+
     /** The outing's marks, [MARK_SIZE] values each: the number from 1, latitude, longitude, the wall time. */
     @JvmStatic
     external fun nativeMarks(session: Long): DoubleArray

@@ -19,11 +19,12 @@ std::string const kFixture = "side_panel";
 // The screen round, the heart rate and its maximum, the meters done, the climb, the average speed, the position lost, a
 // pause provisional, a recovered route waiting, paused by the user, paused by itself, measured on this watch, a route
 // followed and its: meters to the turn, the turn the finish, the turn due, off it, against it, on the approach, meters
-// left, climb left, seconds to the arrival, completion.
+// left, climb left, seconds to the arrival, completion, meters to the route.
 parity::Line ToLine(wearable::screen::SidePanelInput const & input);
 wearable::screen::SidePanelInput ToPanelInput(parity::Line const & line);
 // The state, the heart rate and its zone, the lost position told, the turn's meters, emphasis and distance shown, the
-// large number's metric and value, the two lines', to the start, the progress, the share of the width.
+// large number's metric and value, the two lines', to the start, the progress, the share of the width, the meters to
+// the route.
 parity::Line ToLine(wearable::screen::SidePanel const & panel);
 
 // "map_in": the phase, the phone's route taken over, measured on this watch, the phone guiding, a card over the map;

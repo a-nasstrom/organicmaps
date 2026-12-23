@@ -62,7 +62,9 @@ SidePanel GetSidePanel(SidePanelInput const & input)
   if (input.m_route)
   {
     auto const & route = *input.m_route;
-    if (route.m_metersToTurn && !route.m_isOffRoute && !route.m_isWrongWay)
+    if (!route.m_isWrongWay)
+      panel.m_metersToRoute = route.m_metersToRoute;
+    if (route.m_metersToTurn && !route.m_isOffRoute && !route.m_metersToRoute && !route.m_isWrongWay)
     {
       double const meters = *route.m_metersToTurn;
       bool const isHere = meters < kTurnHereMeters;
@@ -129,6 +131,11 @@ Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::T
   if (notice >= Notice::Daylight && turn && !MayNoticeOverTurn(turn->m_meters))
     return Notice::None;
   return notice;
+}
+
+bool TellsMark(Notice notice, bool isMarkWaiting)
+{
+  return notice == Notice::Mark || (notice == Notice::PositionLost && isMarkWaiting);
 }
 
 std::string DebugPrint(OutingPhase phase)

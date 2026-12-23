@@ -53,6 +53,8 @@ NS_SWIFT_NAME(WatchFollowedRoute)
 /// Near the turn, or just told (MWMWatchNavigationState.turnPanelDue).
 @property(nonatomic) BOOL isTurnDue;
 @property(nonatomic) BOOL isOffRoute;
+/// How far it is, from the first position off it (MWMWatchNavigationState.metersToRoute).
+@property(nonatomic, nullable) NSNumber * metersToRoute;
 @property(nonatomic) BOOL isWrongWay;
 @property(nonatomic) BOOL isOnApproach;
 @property(nonatomic, nullable) NSNumber * metersLeft;
@@ -124,6 +126,8 @@ NS_SWIFT_NAME(WatchSidePanel)
 /// WatchNotice.positionLost waits to be told; not for a pause that may be the GPS's.
 @property(nonatomic, readonly) BOOL isPositionLostTold;
 @property(nonatomic, readonly, nullable) MWMWatchPanelTurn * turn;
+/// Off the route, in the turn's place: the sign of it with the distance back.
+@property(nonatomic, readonly, nullable) NSNumber * metersToRoute;
 /// The large number: never another one for want of its value.
 @property(nonatomic, readonly) MWMWatchPanelField * mainField;
 /// Under it, from the top down: two at most, their values always known.
@@ -155,6 +159,19 @@ NS_SWIFT_NAME(WatchSidePanel)
 + (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting
                              turn:(nullable MWMWatchPanelTurn *)turn NS_SWIFT_NAME(notice(waiting:turn:));
 
+@end
+
+/// The notice of a mark dropped, until it was told (wearable::WorkoutSession::GetMarkToTell): MWMWatchNoticeMark waits
+/// with it, and what matters more only puts it off.
+@interface MWMWatchWorkout (Notices)
+/// The mark's number; nil when there is none to tell.
+@property(nonatomic, readonly, nullable) NSNumber * markToTell;
+/// The number of the mark that waits for a position: the notice of the mark says so, and the one of the lost position
+/// while there is such a mark.
+@property(nonatomic, readonly, nullable) NSNumber * waitingMark;
+/// What the screen tells now, each time it changes and after a press: the seconds after which to say it again, when
+/// the mark it tells is told; nil when it tells none.
+- (nullable NSNumber *)onNotice:(MWMWatchNotice)notice NS_SWIFT_NAME(onNotice(_:));
 @end
 
 NS_ASSUME_NONNULL_END

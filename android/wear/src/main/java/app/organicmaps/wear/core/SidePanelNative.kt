@@ -36,7 +36,8 @@ internal object SidePanelNative {
         const val ASCENT_LEFT = 20
         const val ARRIVAL_SECONDS = 21
         const val COMPLETION = 22
-        const val SIZE = 23
+        const val METERS_TO_ROUTE = 23
+        const val SIZE = 24
     }
 
     /** The layout of [nativePanel]'s answer. */
@@ -57,7 +58,8 @@ internal object SidePanelNative {
         const val IS_TO_START = 13
         const val PROGRESS = 14
         const val SHARE = 15
-        const val SIZE = 16
+        const val METERS_TO_ROUTE = 16
+        const val SIZE = 17
     }
 
     init {

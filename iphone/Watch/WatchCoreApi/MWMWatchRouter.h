@@ -162,6 +162,9 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
+/// For the panel: how far the route is, from the first position off it; nil on it and where another way is no mistake
+/// (wearable::RouteFollower::State::m_metersToRouteShown).
+@property(nonatomic, readonly, nullable) NSNumber * metersToRoute;
 /// On the approach to the route's start: the state is the approach's, `leftMeters` and `leftSeconds` are to the
 /// start and `arrivalSeconds` the whole way; shown "to the start" (run G7).
 @property(nonatomic, readonly) BOOL onApproach;

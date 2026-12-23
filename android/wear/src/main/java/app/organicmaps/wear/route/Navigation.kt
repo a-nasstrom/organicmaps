@@ -71,6 +71,11 @@ internal data class NavigationState(
     /** Where to rejoin the route ahead: how far and which way, degrees from the north, negative when not known. */
     val rejoinMeters: Double,
     val rejoinCourse: Double,
+    /**
+     * For the panel: how far the route is, from the first position off it; null on it and where another way is no
+     * mistake.
+     */
+    val metersToRoute: Double?,
     val nextStreet: String,
     /** What to say now; empty for nothing. */
     val voiceText: String,
@@ -126,6 +131,7 @@ internal data class NavigationState(
                         .takeIf { flag(SNAPPED) },
                 rejoinMeters = buffer.double,
                 rejoinCourse = buffer.double,
+                metersToRoute = buffer.double.takeUnless { it.isNaN() },
                 nextStreet = buffer.text(),
                 voiceText = buffer.text(),
                 isRouteStarted = flag(ROUTE_STARTED),

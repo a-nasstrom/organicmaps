@@ -218,6 +218,8 @@ Told Walk(Built const & built, std::vector<m2::PointD> const & way, double noise
     told.m_offRoutePositions += state.m_offRoute ? 1 : 0;
     told.m_offRouteShown += state.m_isOffRouteShown ? 1 : 0;
     TEST(!state.m_isOffRouteShown || !state.m_isInBreak, (i));
+    TEST(!state.m_metersToRouteShown || !state.m_isInBreak, (i));
+    TEST(!state.m_isOffRouteShown || state.m_metersToRouteShown == state.m_rejoinDistanceMeters, (i));
     told.m_rebuilds += state.m_rebuilds ? 1 : 0;
     told.m_inBreak += state.m_isInBreak ? 1 : 0;
     told.m_finished = state.m_finished;
