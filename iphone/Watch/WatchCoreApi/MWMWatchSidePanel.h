@@ -38,6 +38,8 @@ typedef NS_ENUM(NSInteger, MWMWatchNotice) {
 NS_SWIFT_NAME(WatchFollowedRoute)
 @interface MWMWatchFollowedRoute : NSObject
 @property(nonatomic, nullable) NSNumber * metersToTurn;
+/// The turn is the end of the way.
+@property(nonatomic) BOOL isTurnFinish;
 /// Near the turn, or just told (MWMWatchNavigationState.turnPanelDue).
 @property(nonatomic) BOOL isTurnDue;
 @property(nonatomic) BOOL isOffRoute;
@@ -114,6 +116,11 @@ NS_SWIFT_NAME(WatchSidePanel)
 @property(nonatomic, readonly, nullable) NSNumber * progress;
 /// Of the screen's width.
 @property(nonatomic, readonly) double share;
+
+/// The speed's number in the units of the settings, without its unit (wearable::screen::GetSpeedText).
++ (NSString *)speedText:(double)metersPerSecond NS_SWIFT_NAME(text(speed:));
+/// In the watch's time zone (wearable::screen::GetArrivalText).
++ (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours NS_SWIFT_NAME(text(arrival:is24Hours:));
 
 /// The notice to tell of those that wait (numbers of MWMWatchNotice), with the panel's turn.
 + (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting

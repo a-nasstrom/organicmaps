@@ -6,6 +6,8 @@
 #include "wearable/side_panel.hpp"
 #include "wearable/workout_session.hpp"
 
+#include "platform/measurement_utils.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -137,6 +139,63 @@ UNIT_TEST(SidePanel_Turn)
   input.m_route->m_isOffRoute = false;
   input.m_route->m_isWrongWay = true;
   TEST(!GetSidePanel(input).m_turn, ());
+}
+
+// The distance to the finish is in the panel once.
+UNIT_TEST(SidePanel_FinishIsTheTurn)
+{
+  auto input = Known(WorkoutKind::Ride, true);
+  input.m_route->m_isTurnFinish = true;
+  input.m_route->m_metersToTurn = input.m_route->m_metersLeft;
+  TEST_EQUAL(GetSidePanel(input).m_turn->m_meters, 7800, ());
+  TestField(GetSidePanel(input).m_accent, Metric::Arrival, 9000);
+  // To the route's start too.
+  input.m_route->m_isOnApproach = true;
+  TestField(GetSidePanel(input).m_accent, Metric::Arrival, 9000);
+  input.m_route->m_isOnApproach = false;
+  // Not told by the turn: off the route it is not shown.
+  input.m_route->m_isOffRoute = true;
+  TestField(GetSidePanel(input).m_accent, Metric::RemainingDistance, 7800);
+  input.m_route->m_isOffRoute = false;
+  input.m_route->m_arrivalSeconds = {};
+  TEST(!GetSidePanel(input).m_accent, ());
+
+  // A walk has its climb left there.
+  input = Known(WorkoutKind::Walk, true);
+  input.m_route->m_isTurnFinish = true;
+  TestField(GetSidePanel(input).m_accent, Metric::RemainingAscent, 540);
+}
+
+UNIT_TEST(SidePanel_SpeedText)
+{
+  using measurement_utils::ToStringPrecision, measurement_utils::Units;
+  auto const metric = [](double kmph) { return GetSpeedText(kmph / 3.6, Units::Metric); };
+  TEST_EQUAL(metric(0), ToStringPrecision(0, 1), ());
+  TEST_EQUAL(metric(5.54), ToStringPrecision(5.5, 1), ());
+  TEST_EQUAL(metric(9.94), ToStringPrecision(9.9, 1), ());
+  // Never "10.0".
+  TEST_EQUAL(metric(9.96), "10", ());
+  TEST_EQUAL(metric(15.4), "15", ());
+  TEST_EQUAL(metric(104.6), "105", ());
+  // By the number shown: 15 km/h are 9.3 mph.
+  TEST_EQUAL(GetSpeedText(15 / 3.6, Units::Imperial), ToStringPrecision(9.3, 1), ());
+  TEST_EQUAL(GetSpeedText(20 / 3.6, Units::Imperial), "12", ());
+}
+
+UNIT_TEST(SidePanel_ArrivalText)
+{
+  time_t constexpr kMidnight = 20'000 * 86'400;
+  auto const at = [](int hours, int minutes, bool is24Hours, int32_t offset = 0)
+  { return GetArrivalText(kMidnight + hours * 3600 + minutes * 60 + 59, offset, is24Hours); };
+  TEST_EQUAL(at(9, 5, true), "9:05", ());
+  TEST_EQUAL(at(22, 45, true), "22:45", ());
+  TEST_EQUAL(at(22, 45, false), "10:45", ());
+  TEST_EQUAL(at(0, 5, true), "0:05", ());
+  TEST_EQUAL(at(0, 5, false), "12:05", ());
+  TEST_EQUAL(at(12, 0, false), "12:00", ());
+  // The local time, also a day before or after.
+  TEST_EQUAL(at(23, 30, true, 5 * 3600 + 1800), "5:00", ());
+  TEST_EQUAL(at(1, 0, true, -3 * 3600), "22:00", ());
 }
 
 UNIT_TEST(SidePanel_Approach)
@@ -333,6 +392,14 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
         continue;
       with([](auto & i) { i.m_route->m_metersToTurn = {}; });
       with([](auto & i) { i.m_route->m_isTurnDue = true; });
+      with([](auto & i) { i.m_route->m_isTurnFinish = true; });
+      with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOffRoute = true; });
+      with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOnApproach = true; });
+      with([](auto & i)
+      {
+        i.m_route->m_isTurnFinish = true;
+        i.m_route->m_arrivalSeconds = {};
+      });
       with([](auto & i) { i.m_route->m_isTurnDue = i.m_isPositionLost = true; });
       with([](auto & i) { i.m_route->m_isOffRoute = true; });
       with([](auto & i) { i.m_route->m_isWrongWay = true; });
@@ -380,8 +447,9 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       {
         size_t const i = next - navs.begin() - 1;
         auto const & n = navs[i].m_values;
-        input.m_route = {n[13], *n[12] != 0, *n[7] != 0, *n[5] != 0, *n[8] != 0, n[14], {}, arrivals[i].m_values[1],
-                         n[17]};
+        // The turn is the finish where it is as far as the route's end.
+        input.m_route = {n[13], *n[13] == *n[16],        *n[12] != 0, *n[7] != 0, *n[5] != 0, *n[8] != 0, n[14],
+                         {},    arrivals[i].m_values[1], n[17]};
         if (input.m_route->m_isOffRoute)
           waiting.push_back(Notice::OffRoute);
         if (input.m_route->m_isWrongWay)

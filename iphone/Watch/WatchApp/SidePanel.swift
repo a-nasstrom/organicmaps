@@ -154,12 +154,13 @@ struct SidePanel: View {
   private var mainNumber: some View {
     let field = panel.mainField
     let value = PanelValue(field)
-    // By what the number is, not by its value, so that it does not change size on the way: a speed has two digits, a
-    // distance three.
-    let isShort = field.metric == .currentSpeed && value.number.count < 3
+    // A distance has the size of its three digits all the way. A speed has two digits, or a decimal below 10, which is
+    // as wide at a smaller size; only from 100 on it is as a distance.
+    let isShort = field.metric == .currentSpeed && (value.number.count < 3 || !value.number.allSatisfy(\.isNumber))
+    let size: CGFloat = !isShort ? 29 : value.number.count < 3 ? 42 : 34
     return VStack(spacing: 2 * scale) {
       Text(value.number)
-        .font(digits(isShort ? 42 : 29, .heavy))
+        .font(digits(size, .heavy))
         .foregroundStyle(isToStart(field) ? palette.approach : palette.primaryText)
         .opacity(panel.isMainDimmed ? 0.5 : 1)
         .fixedSize()
@@ -241,10 +242,7 @@ private struct PanelValue {
       number = "–"
       return
     }
-    let speed = Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
-      .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour).value
-    // Whole: tenths would take the size from the digits.
-    number = speed.formatted(.number.precision(.fractionLength(0)))
+    number = WatchSidePanel.text(speed: metersPerSecond)
   }
 
   init(ascent meters: Double) {
@@ -264,8 +262,9 @@ private struct PanelValue {
     case (.ascent, let value?), (.remainingAscent, let value?):
       self.init(ascent: value)
     case (.arrival, let value?):
-      self.init(number: Date.now.addingTimeInterval(value)
-        .formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+      let hours = Locale.current.hourCycle
+      self.init(number: WatchSidePanel.text(arrival: Date.now.addingTimeInterval(value),
+                                            is24Hours: hours == .zeroToTwentyThree || hours == .oneToTwentyFour))
     case (_, let value?):
       self.init(distance: value)
     default:
@@ -324,6 +323,7 @@ extension WatchSidePanel {
     let route = WatchFollowedRoute()
     if let turnMeters = details?.distanceToTurn?.meters {
       route.metersToTurn = NSNumber(value: turnMeters)
+      route.isTurnFinish = details?.turn == .destination
       // The phone's turn by the same rule, by its distance and way of travel only, as on Wear OS.
       route.isTurnDue = followsPhone
         ? WatchPosition.isTurnPanelDue(metersToTurn: turnMeters, bicycle: isBicycle, secondsSinceTold: -1)

@@ -3,6 +3,7 @@
 #include "wearable/navigation_screen.hpp"
 
 #include "base/assert.hpp"
+#include "base/string_utils.hpp"
 
 #include <algorithm>
 #include <initializer_list>
@@ -74,7 +75,9 @@ SidePanel GetSidePanel(SidePanelInput const & input)
     else if (isRide)
     {
       panel.m_main = {Metric::CurrentSpeed, input.m_speed};
-      accent = FirstKnown({left});
+      // The distance to the finish once.
+      bool const isLeftTold = panel.m_turn && route.m_isTurnFinish;
+      accent = FirstKnown({isLeftTold ? SidePanel::Field{Metric::Arrival, route.m_arrivalSeconds} : left});
     }
     else
     {
@@ -98,6 +101,24 @@ SidePanel GetSidePanel(SidePanelInput const & input)
   if (ShowsAccent(input.m_screen, input.m_accentMode))
     panel.m_accent = accent;
   return panel;
+}
+
+std::string GetSpeedText(double metersPerSecond, measurement_utils::Units units)
+{
+  // Where the decimal would round up to 10.0.
+  double constexpr kWholeFrom = 9.95;
+  double const kmph = measurement_utils::MpsToKmph(metersPerSecond);
+  double const speed = units == measurement_utils::Units::Imperial ? measurement_utils::KmphToMiph(kmph) : kmph;
+  return measurement_utils::ToStringPrecision(speed, speed < kWholeFrom ? 1 : 0);
+}
+
+std::string GetArrivalText(time_t arrival, int32_t utcOffsetSeconds, bool is24Hours)
+{
+  auto const minutes = (static_cast<int64_t>(arrival) + utcOffsetSeconds) / 60;
+  auto hours = minutes / 60 % 24;
+  if (!is24Hours)
+    hours = hours % 12 == 0 ? 12 : hours % 12;
+  return std::to_string(hours) + ":" + strings::to_string_width(minutes % 60, 2);
 }
 
 Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn)

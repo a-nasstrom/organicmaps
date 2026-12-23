@@ -704,6 +704,7 @@ Line AskSidePanel(Line const & in)
     {
       MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
       route.metersToTurn = number(core.m_route->m_metersToTurn);
+      route.isTurnFinish = core.m_route->m_isTurnFinish;
       route.isTurnDue = core.m_route->m_isTurnDue;
       route.isOffRoute = core.m_route->m_isOffRoute;
       route.isWrongWay = core.m_route->m_isWrongWay;
@@ -740,6 +741,13 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
 {
   if (!RegenerationFolder())
     side_panel_cases::TestFixture("watchOS", &AskSidePanel);
+  TEST_EQUAL(std::string([MWMWatchSidePanel speedText:15 / 3.6].UTF8String),
+             wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  NSDate * arrival = [NSDate dateWithTimeIntervalSince1970:1'798'000'000];
+  auto const offset = static_cast<int32_t>([NSTimeZone.localTimeZone secondsFromGMTForDate:arrival]);
+  for (bool const is24Hours : {false, true})
+    TEST_EQUAL(std::string([MWMWatchSidePanel arrivalText:arrival is24Hours:is24Hours].UTF8String),
+               wearable::screen::GetArrivalText(1'798'000'000, offset, is24Hours), ());
 }
 
 UNIT_TEST(WatchBridge_CardsFollowTheWayBack)

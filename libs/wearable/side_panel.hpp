@@ -2,7 +2,10 @@
 
 #include "wearable/workout_metrics.hpp"
 
+#include "platform/measurement_utils.hpp"
+
 #include <cstdint>
+#include <ctime>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,7 +14,8 @@ namespace wearable::screen
 {
 // The panel on the left of the map during an outing, in place of the turn's panel and the bottom bars: what it shows
 // and in which order, one rule for both watches (docs/WEARABLES_PLAN_H.md, proposal 2). Each app only draws it. The
-// values are in meters, m/s, seconds and beats per minute, none when not known: the apps format them.
+// values are in meters, m/s, seconds and beats per minute, none when not known; the texts by GetSpeedText and
+// GetArrivalText here, the distances by platform::Distance.
 
 // The screen in points (watchOS) or dp (Wear OS).
 struct ScreenSize
@@ -50,6 +54,8 @@ bool ShowsAccent(ScreenSize const & screen, AccentMode mode);
 struct FollowedRoute
 {
   std::optional<double> m_metersToTurn;
+  // It is the end of the way: the distance to it is the distance left.
+  bool m_isTurnFinish = false;
   // IsTurnPanelDue: near the turn, or just told by the voice.
   bool m_isTurnDue = false;
   bool m_isOffRoute = false;
@@ -130,11 +136,18 @@ struct SidePanel
 
 //                 | the large number  | the accent line, the first known
 // Walk on a route | distance left     | climb left (not on the approach: it is the route's), arrival
-// Ride on a route | speed             | distance left
+// Ride on a route | speed             | distance left, but with the finish as the turn, which tells it: arrival
 // Walk, free      | distance done     | climb done
 // Ride, free      | speed             | distance done
 // A ride along the phone's route not measured here has no speed: the distance left and no accent line.
 SidePanel GetSidePanel(SidePanelInput const & input);
+
+// The speed's number in the panel, without its unit: whole from 10 up, with one decimal below.
+std::string GetSpeedText(double metersPerSecond, measurement_utils::Units units);
+
+// The arrival in the accent line: "9:45", the hours and minutes only. "AM" and "PM" or the day after ("+1") make it
+// wider than the narrowest panel (65 points of 61 at the line's size); the pages tell them.
+std::string GetArrivalText(time_t arrival, int32_t utcOffsetSeconds, bool is24Hours);
 
 // What is told for a while, or while it lasts, beside the panel, the most important first.
 enum class Notice : uint8_t

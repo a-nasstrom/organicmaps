@@ -37,6 +37,7 @@ class SidePanelParityTest {
             val route =
                 SidePanelInput.Route(
                     metersToTurn = known(13),
+                    isTurnFinish = flag(23),
                     isTurnDue = flag(14),
                     isOffRoute = flag(15),
                     isWrongWay = flag(16),

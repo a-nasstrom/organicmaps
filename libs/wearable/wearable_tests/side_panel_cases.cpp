@@ -58,13 +58,14 @@ Line ToLine(SidePanelInput const & input)
                                route.m_ascentLeft,
                                route.m_arrivalSeconds,
                                route.m_completion,
-                               B(input.m_isRecording)});
+                               B(input.m_isRecording),
+                               B(route.m_isTurnFinish)});
 }
 
 SidePanelInput ToPanelInput(Line const & line)
 {
   auto const & v = line.m_values;
-  TEST_EQUAL(v.size(), 23, ());
+  TEST_EQUAL(v.size(), 24, ());
   auto const flag = [&v](size_t i) { return *v[i] != 0; };
   SidePanelInput input;
   input.m_kind = static_cast<WorkoutKind>(*v[0]);
@@ -79,7 +80,7 @@ SidePanelInput ToPanelInput(Line const & line)
   input.m_isAutoPaused = flag(11);
   input.m_isRecording = flag(22);
   if (flag(12))
-    input.m_route = {v[13], flag(14), flag(15), flag(16), flag(17), v[18], v[19], v[20], v[21]};
+    input.m_route = {v[13], flag(23), flag(14), flag(15), flag(16), flag(17), v[18], v[19], v[20], v[21]};
   return input;
 }
 

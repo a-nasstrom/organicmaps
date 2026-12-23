@@ -8,6 +8,7 @@ import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.Turn
 import app.organicmaps.wear.route.Workout
 import app.organicmaps.wear.route.WorkoutKind
 
@@ -38,6 +39,7 @@ internal data class SidePanelInput(
 
     data class Route(
         val metersToTurn: Double? = null,
+        val isTurnFinish: Boolean = false,
         /** Near the turn, or just told (NavigationState.isTurnPanelDue). */
         val isTurnDue: Boolean = false,
         val isOffRoute: Boolean = false,
@@ -69,6 +71,7 @@ internal data class SidePanelInput(
         values[Input.HAS_ROUTE] = number(route != null)
         val way = route ?: Route()
         values[Input.METERS_TO_TURN] = number(way.metersToTurn)
+        values[Input.IS_TURN_FINISH] = number(way.isTurnFinish)
         values[Input.IS_TURN_DUE] = number(way.isTurnDue)
         values[Input.IS_OFF_ROUTE] = number(way.isOffRoute)
         values[Input.IS_WRONG_WAY] = number(way.isWrongWay)
@@ -142,6 +145,7 @@ private fun AppState.ownRoute(): SidePanelInput.Route {
     val now = navigator.guide.state ?: return SidePanelInput.Route()
     return SidePanelInput.Route(
         metersToTurn = now.metersToTurn.takeIf { now.onRoute },
+        isTurnFinish = now.turn == Turn.DESTINATION,
         isTurnDue = now.isTurnPanelDue,
         isOffRoute = now.isOffRoute,
         isWrongWay = now.isWrongWay,
@@ -157,6 +161,7 @@ private fun AppState.followedPhoneRoute(): SidePanelInput.Route {
     val details = phoneRoute.details ?: return SidePanelInput.Route()
     return SidePanelInput.Route(
         metersToTurn = details.metersToTurn,
+        isTurnFinish = phoneTurn?.turn == Turn.DESTINATION,
         // By the phone's way of travel, as on watchOS: the phone tells no moment its voice spoke.
         isTurnDue =
             details.metersToTurn?.let {

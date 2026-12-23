@@ -19,7 +19,7 @@ std::string const kFixture = "side_panel";
 // The kind, the screen's width, height and roundness, the accent's mode, the heart rate, the meters done, the climb,
 // the speed, the position lost, paused by the user, paused by itself, a route followed and its: meters to the turn,
 // the turn due, off it, against it, on the approach, meters left, climb left, seconds to the arrival, completion;
-// measured on this watch.
+// measured on this watch, the turn the finish.
 parity::Line ToLine(wearable::screen::SidePanelInput const & input);
 wearable::screen::SidePanelInput ToPanelInput(parity::Line const & line);
 // The state, the heart rate, the turn's meters and emphasis, the large number's metric and value, the accent's, to the

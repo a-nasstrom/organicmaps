@@ -48,11 +48,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.NavigationState
-import app.organicmaps.wear.route.arrivalDayMark
 import java.io.File
-import java.util.Date
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -309,20 +310,25 @@ private object PanelFont {
         }
 }
 
-/** As the pages show the metric, from the value the core gave; a dash when it is not known. */
+/** The metric with its unit, from the value the core gave; a dash when it is not known. */
 @Composable
 private fun fieldText(state: AppState, field: SidePanel.Field): String {
     val value = field.value ?: return WorkoutTexts.NOTHING
     val context = LocalContext.current
     return when (field.metric) {
-        Metric.CURRENT_SPEED -> WorkoutTexts.speed(context, value, state.settings.imperialUnits, isShort = true)
+        Metric.CURRENT_SPEED ->
+            SidePanelNative.nativeSpeedText(value) + " " +
+                WorkoutTexts.speedUnit(context, state.settings.imperialUnits)
 
         Metric.ASCENT, Metric.REMAINING_ASCENT -> PlaceTexts.altitudeValue(value)
 
         Metric.ARRIVAL -> {
-            val now = rememberSecond()
-            val arrival = now + (value * MS_PER_S).toLong()
-            DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+            val arrival = rememberSecond() + (value * MS_PER_S).toLong()
+            SidePanelNative.nativeArrivalText(
+                TimeUnit.MILLISECONDS.toSeconds(arrival),
+                TimeUnit.MILLISECONDS.toSeconds(TimeZone.getDefault().getOffset(arrival).toLong()).toInt(),
+                DateFormat.is24HourFormat(context),
+            )
         }
 
         else -> PlaceTexts.distance(value)

@@ -107,13 +107,15 @@ map; the progress along the route fills it from the bottom in the route's color.
 Rules: the core's, one for both watches: which numbers by the kind of outing, what is left out on a small screen, the
 panel's width, the notice of those that wait. The apps never draw a number smaller to fit.
 - On the way to a route's start the distance left is to it: the start's flag beside it.
+- On a ride with the finish as the next turn the accent line has the arrival: the distance left is under the flag.
+- The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
 - The followed position is in the middle of the map's part.
 
-Core: `side_panel.*` (`GetSidePanel`, `GetNotice`), `GetFollowedAnchor`.
+Core: `side_panel.*` (`GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`), `GetFollowedAnchor`.
 
 watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
 finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
-metric: two digits for a speed, shown whole, three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
+metric: two digits for a speed (smaller with a decimal), three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 

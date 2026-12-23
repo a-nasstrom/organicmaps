@@ -2,6 +2,8 @@
 
 #include "wearable/side_panel.hpp"
 
+#include "platform/measurement_utils.hpp"
+
 #include <optional>
 #include <vector>
 
@@ -95,6 +97,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
     {
       auto & route = core.m_route.emplace();
       route.m_metersToTurn = side_panel_bridge::Known(from.metersToTurn);
+      route.m_isTurnFinish = from.isTurnFinish;
       route.m_isTurnDue = from.isTurnDue;
       route.m_isOffRoute = from.isOffRoute;
       route.m_isWrongWay = from.isWrongWay;
@@ -119,6 +122,18 @@ NSNumber * ToNumber(std::optional<double> const & value)
     _share = panel.m_share;
   }
   return self;
+}
+
++ (NSString *)speedText:(double)metersPerSecond
+{
+  return @(wearable::screen::GetSpeedText(metersPerSecond, measurement_utils::GetMeasurementUnits()).c_str());
+}
+
++ (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours
+{
+  auto const offset = static_cast<int32_t>([NSTimeZone.localTimeZone secondsFromGMTForDate:arrival]);
+  auto const seconds = static_cast<time_t>(arrival.timeIntervalSince1970);
+  return @(wearable::screen::GetArrivalText(seconds, offset, is24Hours).c_str());
 }
 
 + (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting turn:(MWMWatchPanelTurn *)turn

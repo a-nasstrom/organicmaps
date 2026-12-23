@@ -36,7 +36,8 @@ internal object SidePanelNative {
         const val ARRIVAL_SECONDS = 20
         const val COMPLETION = 21
         const val IS_RECORDING = 22
-        const val SIZE = 23
+        const val IS_TURN_FINISH = 23
+        const val SIZE = 24
     }
 
     /** The layout of [nativePanel]'s answer. */
@@ -79,6 +80,14 @@ internal object SidePanelNative {
     /** wearable::screen::GetSidePanel, by [Input] and [Panel]. */
     @JvmStatic
     external fun nativePanel(input: DoubleArray): DoubleArray
+
+    /** wearable::screen::GetSpeedText in the units of the settings: the number, without its unit. */
+    @JvmStatic
+    external fun nativeSpeedText(metersPerSecond: Double): String
+
+    /** wearable::screen::GetArrivalText. */
+    @JvmStatic
+    external fun nativeArrivalText(arrivalSeconds: Long, utcOffsetSeconds: Int, is24Hours: Boolean): String
 
     /**
      * wearable::screen::GetCards of a session (SessionNative's), 0 before there is one, by the setting of the way back

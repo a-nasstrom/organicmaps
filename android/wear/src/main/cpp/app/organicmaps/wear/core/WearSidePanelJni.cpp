@@ -1,6 +1,8 @@
 #include "wearable/screen_lists.hpp"
 #include "wearable/side_panel.hpp"
 
+#include "platform/measurement_utils.hpp"
+
 #include "base/assert.hpp"
 
 #include <jni.h>
@@ -17,7 +19,7 @@ namespace side_panel_jni
 using namespace wearable;
 using namespace wearable::screen;
 
-jsize constexpr kInputSize = 23;
+jsize constexpr kInputSize = 24;
 jsize constexpr kPanelSize = 12;
 
 std::optional<double> Known(double value)
@@ -75,6 +77,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   {
     auto & route = input.m_route.emplace();
     route.m_metersToTurn = Known(v[13]);
+    route.m_isTurnFinish = v[23] != 0;
     route.m_isTurnDue = v[14] != 0;
     route.m_isOffRoute = v[15] != 0;
     route.m_isWrongWay = v[16] != 0;
@@ -104,6 +107,22 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   auto const array = env->NewDoubleArray(kPanelSize);
   env->SetDoubleArrayRegion(array, 0, kPanelSize, result);
   return array;
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(JNIEnv * env, jclass,
+                                                                                         jdouble metersPerSecond)
+{
+  return env->NewStringUTF(
+      wearable::screen::GetSpeedText(metersPerSecond, measurement_utils::GetMeasurementUnits()).c_str());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(JNIEnv * env, jclass,
+                                                                                           jlong arrivalSeconds,
+                                                                                           jint utcOffsetSeconds,
+                                                                                           jboolean is24Hours)
+{
+  return env->NewStringUTF(
+      wearable::screen::GetArrivalText(static_cast<time_t>(arrivalSeconds), utcOffsetSeconds, is24Hours).c_str());
 }
 
 // The cards of a session (SessionNative's), 0 before there is one.
