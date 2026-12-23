@@ -217,13 +217,16 @@ internal class AppState(
 
     /**
      * A tap drops a pin right there, the map staying as it is: on the object when the finger is right on its icon or
-     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin).
+     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin). A tap by
+     * the way on an empty place of an outing's map would cover it with a card: only a long one there.
      */
     fun dropPin(x: Float, y: Float) {
-        tap(x, y) { lat, lon, place ->
+        tap(x, y) { lat, lon, nearest ->
+            val place = nearest?.takeIf { it.distanceShare <= ON_OBJECT_SHARE }
+            if (place == null && navigator.isOnOuting) return@tap
             trails.show(null)
             if (selectRoutePoint(x, y, lat, lon)) return@tap
-            if (place != null && place.distanceShare <= ON_OBJECT_SHARE) {
+            if (place != null) {
                 model.pin = place.lat to place.lon
                 select(place.selected())
             } else {
@@ -233,7 +236,10 @@ internal class AppState(
         }
     }
 
-    /** A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap. */
+    /**
+     * A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap; on
+     * an outing it drops a pin where there is none.
+     */
     fun selectNearest(x: Float, y: Float) {
         tap(x, y) { lat, lon, place ->
             // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
@@ -265,6 +271,11 @@ internal class AppState(
             // While navigating, a trail does not change the route being followed.
             if (nearest == null || !navigator.canChangeRoute) {
                 trails.show(null)
+                if (navigator.isOnOuting) {
+                    model.pin = lat to lon
+                    select(SelectedPlace(name = null, lat = lat, lon = lon))
+                    model.slideAbove(lat, lon, PLACE_ABOVE_SHARE)
+                }
             } else {
                 trails.show(TrailsState.Preview(found, 0, lat to lon))
                 model.slideTo(lat, lon)

@@ -103,6 +103,13 @@ internal val AppState.panelShow: PanelShow
             PanelShow.entries[show]
         }
 
+/** A route followed or a recording without one being planned (AppModel.isOnOuting). */
+internal val Navigator.isOnOuting: Boolean
+    get() = isOnOuting(phase, workout.isRunning)
+
+internal fun isOnOuting(phase: Navigator.Phase, isRecording: Boolean): Boolean =
+    phase == Navigator.Phase.NAVIGATING || (phase == Navigator.Phase.IDLE && isRecording)
+
 /** The guidance whose turn is shown: the watch's, else the phone's. */
 internal val AppState.shownTurn: NavigationState?
     get() = if (navigator.phase == Navigator.Phase.NAVIGATING) navigator.guide.state else phoneTurn

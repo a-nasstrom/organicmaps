@@ -12,13 +12,13 @@ import kotlin.math.hypot
 
 /** What the fingers do on the map besides dragging it: points in pixels of the map. */
 internal interface MapTouches {
-    /** A tap drops a pin. */
+    /** A tap drops a pin; on an outing it only selects an object. */
     fun onTap(x: Float, y: Float)
 
     /** The ring of a long tap shows there, or goes. */
     fun onLongPressRing(x: Float, y: Float, shown: Boolean)
 
-    /** The long tap's ring is full: it selects the nearest object. */
+    /** The long tap's ring is full: it selects the nearest object, on an outing any point. */
     fun onLongPress(x: Float, y: Float)
 
     /** A double tap toggles two zooms. */
