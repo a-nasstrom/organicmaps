@@ -149,7 +149,8 @@ UNIT_TEST(Look_TextIsLegible)
   {
     auto const & look = GetLook(view);
     Color const card = Over(look.m_cardSurface, look.m_panel);
-    for (auto const surface : {look.m_panel, card})
+    // Black: the screen with the wrist down, under any view.
+    for (auto const surface : {look.m_panel, card, Color{0xFF000000}})
     {
       for (auto const text : {look.m_primaryText, look.m_secondaryText, look.m_accent, look.m_action, look.m_good,
                               look.m_danger, look.m_pause, look.m_heart})
@@ -157,7 +158,8 @@ UNIT_TEST(Look_TextIsLegible)
         TEST_GREATER_OR_EQUAL(Contrast(text, surface), kMinContrast, (view, text, surface));
       }
     }
-    TEST_GREATER_OR_EQUAL(Contrast(look.m_turnArrow, look.m_panel), kMinContrast, (view));
+    for (auto const surface : {look.m_panel, Color{0xFF000000}})
+      TEST_GREATER_OR_EQUAL(Contrast(look.m_turnArrow, surface), kMinContrast, (view, surface));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_fillText, look.m_good), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_fillText, look.m_pause), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_capsuleText, look.m_capsule), kMinContrast, (view));
