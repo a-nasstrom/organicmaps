@@ -49,6 +49,8 @@ struct NavigationStatsScreen: View {
   }
 
   var body: some View {
+    // Away from the map its notices are told on the controls' page too. No turn is drawn there to give way to.
+    let notice = app.notice(beside: app.sidePanel, isTurnShown: false)
     // With the wrist down there are no controls: the first fields stand for them, and they are back with it up.
     TabView(selection: Binding(get: { isLuminanceReduced && page == Self.controlsPage ? 0 : page },
                                set: { shown in
@@ -60,7 +62,7 @@ struct NavigationStatsScreen: View {
         switch page {
         case .fields: fieldsPage(0)
         case .ahead: aheadPage
-        case .controls: controlsPage
+        case .controls: controlsPage(telling: notice)
         case .moreFields:
           ForEach(1 ..< pages.count, id: \.self) { fieldsPage($0) }
         case .elevation: elevationPage
@@ -70,6 +72,8 @@ struct NavigationStatsScreen: View {
       }
     }
     .tabViewStyle(.verticalPage)
+    // Not on the controls' page, which is gone with the wrist down and could not tell that it is not seen any more.
+    .seenNotice(notice, on: .cards, isOnTop: page == Self.controlsPage && app.path.last == .navigationStats)
     .navigationTitle(navigator.destination?.name ?? L("watch_workout"))
     .sheet(item: $changing) { change in
       MetricChoices(choices: choices(replacing: change.metric)) { metric in
@@ -128,11 +132,9 @@ struct NavigationStatsScreen: View {
     .tag(Self.heartRatePage)
   }
 
-  private var controlsPage: some View {
-    // Away from the map its notices are told here too, in a line of their own: the cards stay seen and in reach. No turn
-    // is drawn here to give way to.
-    let notice = app.notice(beside: app.sidePanel, isTurnShown: false)
-    return VStack(spacing: 4) {
+  /// The notice in a line of its own: the cards stay seen and in reach.
+  private func controlsPage(telling notice: WatchNotice) -> some View {
+    VStack(spacing: 4) {
       if notice != .none {
         NoticePanel(notice: notice)
           .environment(\.isNoticeOneLine, true)
@@ -159,7 +161,6 @@ struct NavigationStatsScreen: View {
         }
       }
     }
-    .seenNotice(notice, on: .cards, isOnTop: page == Self.controlsPage && app.path.last == .navigationStats)
     .tag(Self.controlsPage)
   }
 
