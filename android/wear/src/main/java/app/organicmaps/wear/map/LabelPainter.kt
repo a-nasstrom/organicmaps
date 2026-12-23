@@ -33,7 +33,8 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     private class Capsule(val label: Label, val width: Float, val height: Float, val fill: Int)
 
     private class Badge(
-        val symbol: AheadKind,
+        /** None for a dot with a plain center. */
+        val symbol: AheadKind?,
         val center: PointF,
         val radius: Float,
         val symbolSize: Float,
@@ -150,6 +151,11 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     private fun drawBadge(canvas: Canvas, badge: Badge, x: Float, y: Float) {
         fill.color = badge.fill
         canvas.drawCircle(x, y, badge.radius, fill)
+        if (badge.symbol == null) {
+            fill.color = badge.color
+            canvas.drawCircle(x, y, badge.symbolSize / 2, fill)
+            return
+        }
         val symbol = badgeSymbols[badge.symbol] ?: return
         val half = (badge.symbolSize / 2).toInt()
         symbol.setTint(badge.color)
@@ -184,7 +190,7 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     )
 
     private fun readBadge(buffer: ByteBuffer) = Badge(
-        symbol = AheadKind.entries[buffer.int],
+        symbol = AheadKind.entries.getOrNull(buffer.int),
         center = PointF(buffer.float, buffer.float),
         radius = buffer.float,
         symbolSize = buffer.float,

@@ -34,6 +34,12 @@ double constexpr kOnRouteMeters = 30;
 // The way is looked for again after this much of moving.
 double constexpr kStepMeters = 3;
 
+// The places told ahead on a route (our choice: the reference's map has two or three marks on it).
+size_t constexpr kPlacesAhead = 3;
+// The user is looked for on the route this far back and ahead of the last place on it, before the rest of the route.
+double constexpr kProgressBackMeters = 50;
+double constexpr kProgressAheadMeters = 200;
+
 // The point of the line nearest to the point, and the meters to it.
 std::pair<m2::PointD, double> GetNearest(std::vector<m2::PointD> const & line, m2::PointD const & point)
 {
@@ -132,15 +138,18 @@ std::string FitText(std::string const & text, float fontSize, float maxWidth, Te
 void DressForOuting(std::vector<Overlay> & overlays, OutingStyle const & style, TextMeasurer const & measurer)
 {
   std::erase_if(overlays, [](Overlay const & overlay) { return !GetLabelForm(overlay.m_kind, true /* isOuting */); });
+  auto const & look = GetLook(style.m_view);
   for (auto & overlay : overlays)
   {
-    overlay.m_form = *GetLabelForm(overlay.m_kind, true /* isOuting */);
-    if (overlay.m_form == OverlayForm::Plain)
+    auto const form = *GetLabelForm(overlay.m_kind, true /* isOuting */);
+    // As they are: the route's points have their form already.
+    if (form == OverlayForm::Plain)
       continue;
+    overlay.m_form = form;
     bool const isCapsule = overlay.m_form == OverlayForm::Capsule;
-    overlay.m_fillColor = isCapsule ? style.m_look.m_capsule : style.m_look.m_badge;
-    overlay.m_textStyle = {style.m_fontSize, isCapsule ? style.m_look.m_capsuleText : style.m_look.m_badgeSymbol,
-                           0 /* haloColor */};
+    overlay.m_fillColor = isCapsule ? look.m_capsule : look.m_badge;
+    overlay.m_textStyle = {style.m_fontSize, isCapsule ? look.m_capsuleText : look.m_badgeSymbol, 0 /* haloColor */};
+    overlay.m_isDot = !isCapsule && HasDotBadges(style.m_view);
     // Under the dot of a saved place; at the point itself for the map's: their icons are not drawn.
     if (overlay.m_kind != OverlayKind::SavedPlace)
       overlay.m_textOffsetY = 0;
@@ -159,9 +168,45 @@ void DressForOuting(std::vector<Overlay> & overlays, OutingStyle const & style, 
 PlacedCapsule MakeWayCapsule(std::string const & name, m2::PointF const & center, OutingStyle const & style,
                              TextMeasurer const & measurer)
 {
-  TextStyle const text{style.m_fontSize, style.m_look.m_capsuleText, 0 /* haloColor */};
+  auto const & look = GetLook(style.m_view);
+  TextStyle const text{style.m_fontSize, look.m_capsuleText, 0 /* haloColor */};
   return MakeCapsule(measurer, FitText(name, style.m_fontSize, style.m_maxCapsuleWidthPx, measurer), text,
-                     style.m_look.m_capsule, center);
+                     look.m_capsule, center);
+}
+
+void PlacesAhead::Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position)
+{
+  if (route.size() < 2)
+  {
+    Reset();
+    return;
+  }
+  if (!m_route.IsValid() || m_route.GetPolyline().GetPoints() != route)
+    m_route = routing::FollowedPolyline(route.begin(), route.end());
+  if (!position)
+    return;
+  // Near the last place first: a route may come back along the same way.
+  double const done = m_route.GetDistanceFromStartMeters();
+  auto const rect = mercator::RectByCenterXYAndSizeInMeters(*position, kOnRouteMeters);
+  if (!m_route.UpdateTrackMatchingProjection({.m_positionRect = rect,
+                                              .m_minProgressM = std::max(done - kProgressBackMeters, 0.0),
+                                              .m_maxProgressM = done + kProgressAheadMeters,
+                                              .m_toleranceM = kStepMeters}))
+  {
+    m_route.UpdateProjection(rect);
+  }
+}
+
+std::vector<bool> PlacesAhead::Pick(std::vector<route_ahead::Place> const & places) const
+{
+  if (!m_route.IsValid())
+    return std::vector<bool>(places.size(), true);
+  return route_ahead::PickNext(m_route, places, kPlacesAhead);
+}
+
+bool IsPlaceBadge(OverlayKind kind)
+{
+  return kind != OverlayKind::Mark && GetLabelForm(kind, true /* isOuting */) == OverlayForm::Badge;
 }
 
 std::optional<std::string> FollowedWay::Choose(std::vector<Way> const & ways, std::optional<std::string> const & last)

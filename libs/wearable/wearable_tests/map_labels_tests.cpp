@@ -2,6 +2,8 @@
 
 #include "wearable/map_labels.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -36,7 +38,7 @@ Overlay MakeOverlay(OverlayKind kind, std::string const & text = "Name")
 
 OutingStyle MakeStyle(float maxWidth = 0)
 {
-  return {GetLook(View::NeonBlue), 10, maxWidth};
+  return {View::NeonBlue, 10, maxWidth};
 }
 
 UNIT_TEST(MapLabels_Forms)
@@ -103,6 +105,72 @@ UNIT_TEST(MapLabels_DressForOuting)
       break;
     }
   }
+}
+
+// Roadster's badges are dots; the route's points stay in the form they came in.
+UNIT_TEST(MapLabels_Dots)
+{
+  FakeMeasurer const measurer;
+  for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
+  {
+    std::vector<Overlay> overlays = {MakeOverlay(OverlayKind::Water), MakeOverlay(OverlayKind::RoutePoint),
+                                     MakeOverlay(OverlayKind::Place)};
+    overlays[1].m_form = OverlayForm::Badge;
+    overlays[1].m_isDot = true;
+    DressForOuting(overlays, {view, 10, 0}, measurer);
+    TEST_EQUAL(overlays[0].m_isDot, view == View::Roadster, (view));
+    TEST_EQUAL(overlays[1].m_form, OverlayForm::Badge, (view));
+    TEST(overlays[1].m_isDot, (view));
+    TEST_EQUAL(overlays[1].m_textStyle.m_color, 0xFF010203, (view));
+    TEST(!overlays[2].m_isDot, (view));
+  }
+}
+
+UNIT_TEST(MapLabels_PlacesAhead)
+{
+  using Kind = AheadKind;
+  using Picked = std::vector<bool>;
+  // A point the meters east and north of a start in Klagenfurt.
+  auto const at = [](double east, double north)
+  { return mercator::FromLatLon(46.62 + north / 111320.0, 14.30 + east / (111320.0 * 0.687)); };
+  // Out and back by the same street.
+  std::vector<m2::PointD> const route = {at(0, 0), at(1000, 0), at(1000, 5), at(0, 5)};
+  std::vector<route_ahead::Place> const places = {{Kind::Toilets, at(900, 20)}, {Kind::Water, at(100, 20)},
+                                                  {Kind::Water, at(110, -20)},  {Kind::Shelter, at(300, 50)},
+                                                  {Kind::Water, at(500, 200)},  // far from the route
+                                                  {Kind::Water, at(600, 0)},    {Kind::Toilets, at(120, 0)}};
+  PlacesAhead ahead;
+  // Without a route all are told.
+  ahead.Update({}, at(0, 0));
+  TEST_EQUAL(ahead.Pick(places), Picked(places.size(), true), ());
+
+  // The nearest three, one tap of the two beside each other.
+  ahead.Update(route, {});
+  TEST_EQUAL(ahead.Pick(places), Picked({false, true, false, true, false, false, true}), ());
+  // Just passed, still told; then the next ones.
+  ahead.Update(route, at(110, 0));
+  TEST_EQUAL(ahead.Pick(places), Picked({false, true, false, true, false, false, true}), ());
+  ahead.Update(route, at(200, 0));
+  TEST_EQUAL(ahead.Pick(places), Picked({true, false, false, true, false, true, false}), ());
+  // Off the route the last place on it holds.
+  ahead.Update(route, at(200, 500));
+  TEST_EQUAL(ahead.Pick(places), Picked({true, false, false, true, false, true, false}), ());
+  // To the far end, step by step, and back: the same places come again, in their order there.
+  for (double east = 200; east <= 1000; east += 50)
+    ahead.Update(route, at(east, 0));
+  for (double east = 990; east >= 800; east -= 50)
+    ahead.Update(route, at(east, 5));
+  TEST_EQUAL(ahead.Pick(places), Picked({false, false, false, true, false, true, true}), ());
+  // Another route is followed from its start.
+  std::vector<m2::PointD> const another = {at(0, 0), at(1000, 0)};
+  ahead.Update(another, {});
+  TEST_EQUAL(ahead.Pick(places), Picked({false, true, false, true, false, false, true}), ());
+  ahead.Reset();
+  TEST_EQUAL(ahead.Pick(places), Picked(places.size(), true), ());
+  TEST(ahead.Pick({}).empty(), ());
+
+  TEST(IsPlaceBadge(OverlayKind::Water) && IsPlaceBadge(OverlayKind::Shelter), ());
+  TEST(!IsPlaceBadge(OverlayKind::Mark) && !IsPlaceBadge(OverlayKind::RoutePoint), ());
 }
 
 UNIT_TEST(MapLabels_PeakWithItsHeight)

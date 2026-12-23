@@ -839,8 +839,8 @@ internal class MapModel(
         val shown = shownLat?.let { it to shownLon } ?: shownCoordinate() ?: return null
         val mark =
             WearMapNative.nativePositionMark(
-                markTracker.isMoving && positionHeading.course != null,
                 view.ordinal,
+                markTracker.isMoving && positionHeading.course != null,
                 isNavigating,
                 shownBearing,
                 shownLook.takeIf { compass.isRunning } ?: -1.0,

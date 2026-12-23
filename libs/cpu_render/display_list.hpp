@@ -117,6 +117,8 @@ struct Overlay
   // A capsule or a badge is filled with m_fillColor; its text or symbol is of m_textStyle's color and size.
   OverlayForm m_form = OverlayForm::Plain;
   ColorArgb m_fillColor = 0;
+  // Of a badge: a plain center in place of the symbol.
+  bool m_isDot = false;
   m2::PointF m_position;  // tile pixels
   std::string m_symbol;   // name in the symbols atlas, may be empty
   std::string m_text;

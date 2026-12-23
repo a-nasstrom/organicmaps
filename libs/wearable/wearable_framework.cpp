@@ -47,12 +47,6 @@ float constexpr kMaxCapsuleShare = 0.75f;
 // The followed way's name goes below the position's mark, the way's arrow too.
 double constexpr kWayNameOffset = 26;
 
-// The look of the interface and the route over a map of this style.
-Look const & GetStyleLook(MapStyle style)
-{
-  return GetLook(GetView(style));
-}
-
 int GetTileZoom(double zoom)
 {
   return static_cast<int>(std::lround(WearableFramework::ClampZoom(zoom)));
@@ -135,7 +129,7 @@ WearableFramework::WearableFramework(Params const & params)
   , m_userLayer(params.m_visualScale)
   , m_terrain(std::make_unique<terrain::TerrainProvider>())
 {
-  m_userLayer.SetLook(GetStyleLook(params.m_style));
+  m_userLayer.SetView(GetView(params.m_style));
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
   // Names in other scripts stay as they are: the watches have no Latin letters setting (run fixes S4).
   Transliteration::Instance().SetMode(Transliteration::Mode::Disabled);
@@ -388,7 +382,7 @@ void WearableFramework::SetStyle(MapStyle style)
   GetStyleReader().SetCurrentStyle(style);
   m_params.m_style = style;
   m_renderer->SetStyle(style);
-  m_userLayer.SetLook(GetStyleLook(style));
+  m_userLayer.SetView(GetView(style));
   UpdateRelations();
   LoadSymbols();
   ClearOverlays();
@@ -399,6 +393,10 @@ bool WearableFramework::SetOuting(Outing const & outing)
   bool changed =
       outing.m_isActive != m_outing.m_isActive || (outing.m_isActive && outing.m_freeWidthPx != m_outing.m_freeWidthPx);
   m_outing = outing;
+  if (outing.m_isActive)
+    m_placesAhead.Update(m_userLayer.GetRoute(), outing.m_position);
+  else
+    m_placesAhead.Reset();
   if (outing.m_isActive && outing.m_position)
   {
     changed |= m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(),
@@ -413,7 +411,7 @@ bool WearableFramework::SetOuting(Outing const & outing)
 
 OutingStyle WearableFramework::GetOutingStyle() const
 {
-  return {GetStyleLook(m_params.m_style), static_cast<float>(kCapsuleFontSize * m_params.m_visualScale * m_fontScale),
+  return {GetView(m_params.m_style), static_cast<float>(kCapsuleFontSize * m_params.m_visualScale * m_fontScale),
           kMaxCapsuleShare * m_outing.m_freeWidthPx};
 }
 
@@ -599,6 +597,20 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
       }
     }
     sources.push_back({&overlays, 1, {0, 0}});
+  }
+  if (m_outing.m_isActive)
+  {
+    // Each source has its own copy, in the same order.
+    std::vector<route_ahead::Place> places;
+    for (auto const & source : sources)
+      for (auto const & overlay : *source.m_overlays)
+        if (IsPlaceBadge(overlay.m_kind))
+          places.push_back({GetBadgeSymbol(overlay.m_kind),
+                            FromScreen(viewport, overlay.m_position * source.m_scale + source.m_offset)});
+    auto const isTold = m_placesAhead.Pick(places);
+    size_t index = 0;
+    for (auto & copy : copies)
+      std::erase_if(copy, [&](auto const & overlay) { return IsPlaceBadge(overlay.m_kind) && !isTold[index++]; });
   }
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
   std::optional<cpu_render::PlacedCapsule> wayName;

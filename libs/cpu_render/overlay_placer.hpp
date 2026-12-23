@@ -62,9 +62,11 @@ struct PlacedBadge
   OverlayKind m_kind = OverlayKind::Other;
   m2::PointF m_center;  // screen pixels
   float m_radius = 0;
-  float m_symbolSize = 0;  // pixels, of the symbol's square
+  float m_symbolSize = 0;  // pixels, of the symbol's square or across the dot's center
   ColorArgb m_fillColor = 0;
   ColorArgb m_symbolColor = 0;
+  // A plain center in place of the symbol.
+  bool m_isDot = false;
 };
 
 // A capsule of the text around the point.
@@ -105,7 +107,8 @@ struct OverlaySource
 };
 
 // Places icons and labels of all visible tiles in screen space, most important first, dropping the ones
-// that overlap already placed ones or a taken rect (but the route's points). Icons are drawn at m_symbolScale of their
+// that overlap already placed ones or a taken rect (but the route's points), and the badges nearer to each other than
+// a badge's width. Icons are drawn at m_symbolScale of their
 // atlas size.
 class OverlayPlacer
 {

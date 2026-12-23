@@ -390,7 +390,7 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
   w.I32(static_cast<int32_t>(m_placed.m_badges.size()));
   for (auto const & badge : m_placed.m_badges)
   {
-    w.I32(static_cast<int32_t>(wearable::GetBadgeSymbol(badge.m_kind)));
+    w.I32(badge.m_isDot ? -1 : static_cast<int32_t>(wearable::GetBadgeSymbol(badge.m_kind)));
     w.F32(badge.m_center.x);
     w.F32(badge.m_center.y);
     w.F32(badge.m_radius);

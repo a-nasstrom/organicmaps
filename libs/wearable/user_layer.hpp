@@ -116,8 +116,13 @@ public:
   m2::RectD GetBounds() const;
   bool IsEmpty() const { return m_route.empty() && m_tracks.empty() && m_bookmarks.empty(); }
 
-  // The colors of the route and of the approach; the light view's until given.
-  void SetLook(Look const & look) { m_look = look; }
+  // The colors of the route and of the approach, and its points as pictures or as plain marks; the light view's until
+  // given.
+  void SetView(View view)
+  {
+    m_look = GetLook(view);
+    m_hasPlainMarks = HasPlainMarks(view);
+  }
   void SetNamePlacement(NamePlacement placement) { m_namePlacement = placement; }
   // The names larger, as the phone's large font setting.
   void SetFontScale(double fontScale) { m_fontScale = fontScale; }
@@ -134,6 +139,7 @@ private:
 
   double m_visualScale;
   Look m_look = GetLook(View::Light);
+  bool m_hasPlainMarks = false;
   NamePlacement m_namePlacement = NamePlacement::Bottom;
   double m_fontScale = 1.0;
   std::vector<UserLine> m_tracks;

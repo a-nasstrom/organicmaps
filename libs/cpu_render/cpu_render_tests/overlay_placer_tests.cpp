@@ -208,8 +208,11 @@ UNIT_TEST(OverlayPlacer_CapsulesAndBadges)
   TEST_EQUAL(placed.m_badges[0].m_kind, OverlayKind::Water, ());
   TEST_EQUAL(placed.m_badges[0].m_center, m2::PointF(100, 140), ());
   TEST_EQUAL(placed.m_badges[0].m_fillColor, 0xFF0000FF, ());
-  TEST_EQUAL(placed.m_badges[0].m_symbolSize, 10, ());
-  TEST_GREATER(placed.m_badges[0].m_radius, 5, ());
+  // Smaller than a text.
+  TEST_ALMOST_EQUAL_ABS(placed.m_badges[0].m_symbolSize, 6.0f, 1e-3f, ());
+  TEST_GREATER(placed.m_badges[0].m_radius, 3, ());
+  TEST_LESS(placed.m_badges[0].m_radius, 6, ());
+  TEST(!placed.m_badges[0].m_isDot, ());
   // Its name is not drawn but told on a tap.
   TEST_EQUAL(placed.m_targets.size(), 2, ());
   TEST_EQUAL(placed.m_targets[1].m_name, "Spring", ());
@@ -231,6 +234,29 @@ UNIT_TEST(OverlayPlacer_CapsulesAndBadges)
   town.m_capsuleText.clear();
   placed = Place({town});
   TEST(placed.m_capsules.empty() && placed.m_targets.empty(), ());
+}
+
+// A badge's width at least between two badges.
+UNIT_TEST(OverlayPlacer_BadgesApart)
+{
+  auto const place = [](float distance)
+  {
+    Overlay first = MakeLabel({100, 100}, "First", 5);
+    first.m_kind = OverlayKind::Water;
+    first.m_form = OverlayForm::Badge;
+    first.m_isDot = true;
+    Overlay second = first;
+    second.m_position.x += distance;
+    second.m_priority = 4;
+    return Place({second, first});
+  };
+  auto const alone = place(0);
+  TEST_EQUAL(alone.m_badges.size(), 1, ());
+  TEST(alone.m_badges[0].m_isDot, ());
+  float const width = 2 * alone.m_badges[0].m_radius;
+  TEST_EQUAL(place(1.9f * width).m_badges.size(), 1, ());
+  TEST_EQUAL(place(1.9f * width).m_targets.size(), 1, ());
+  TEST_EQUAL(place(2.1f * width).m_badges.size(), 2, ());
 }
 
 UNIT_TEST(OverlayPlacer_TakenRect)

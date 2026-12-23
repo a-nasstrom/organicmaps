@@ -1201,7 +1201,21 @@ UNIT_TEST(WearBridge_MapLabelsOfAnOuting)
   for (auto const & capsule : during.m_capsules)
     TEST(isFound(capsule.m_center), (capsule.m_text));
   for (auto const & badge : during.m_badges)
+  {
     TEST(isFound(badge.m_center), (badge.m_symbol));
+    TEST_GREATER_OR_EQUAL(badge.m_symbol, 0, ());
+  }
+  // The finish of a route in Roadster is a dot: no symbol.
+  auto const at = [&](double lon) { return mercator::FromLatLon(view.m_lat, lon); };
+  map.SetStyle(true /* outdoors */, wearable::View::Roadster);
+  map.SetRoute({at(view.m_lon), at(view.m_lon + 0.001)}, {});
+  Labels const guided(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(guided.m_badges.size(), 1, ());
+  TEST_EQUAL(guided.m_badges[0].m_symbol, -1, ());
+  map.SetRoute({}, {});
+  map.SetStyle(false /* outdoors */, wearable::View::Light);
+  for (size_t i = 5; i + 6 < tiles.size(); i += 7)
+    map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));
 
   TEST(map.SetOuting({}), ());
   Labels const after(map.PlaceOverlays(view, measurer));

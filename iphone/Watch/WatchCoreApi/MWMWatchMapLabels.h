@@ -17,10 +17,12 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-/// A round badge with a symbol in place of a label.
+/// A round badge with a symbol in place of a label, or a dot with a plain center.
 NS_SWIFT_NAME(WatchMapBadge)
 NS_SWIFT_SENDABLE
 @interface MWMWatchMapBadge : NSObject
+/// The center is of the symbol's color and size; no symbol is drawn then.
+@property(nonatomic, readonly) BOOL isDot;
 @property(nonatomic, readonly) MWMWatchAheadKind symbol;
 @property(nonatomic, readonly) CGPoint centerPx;
 @property(nonatomic, readonly) CGFloat radiusPx;

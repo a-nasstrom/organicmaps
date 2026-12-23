@@ -310,9 +310,9 @@ internal object WearMapNative {
      */
     @JvmStatic
     external fun nativePositionMark(
+        view: Int,
         isMoving: Boolean,
         isNavigating: Boolean,
-        view: Int,
         wayCourse: Double,
         heading: Double,
     ): DoubleArray

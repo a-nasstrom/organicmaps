@@ -5,6 +5,8 @@
 
 #include "cpu_render/overlay_placer.hpp"
 
+#include "routing/base/followed_polyline.hpp"
+
 #include "geometry/point2d.hpp"
 
 #include <optional>
@@ -34,7 +36,7 @@ AheadKind GetBadgeSymbol(cpu_render::OverlayKind kind);
 
 struct OutingStyle
 {
-  Look m_look;
+  View m_view = View::Light;
   // Of the capsules' text, pixels.
   float m_fontSize = 0;
   float m_maxCapsuleWidthPx = 0;
@@ -51,6 +53,23 @@ cpu_render::PlacedCapsule MakeWayCapsule(std::string const & name, m2::PointF co
 // The text cut to the width with an ellipsis.
 std::string FitText(std::string const & text, float fontSize, float maxWidth,
                     cpu_render::TextMeasurer const & measurer);
+
+// The places a hiker needs that a route's map tells: the next few along it, not each tap of a town.
+class PlacesAhead
+{
+public:
+  // How far along the route the user is; off it, it stays where it was.
+  void Update(std::vector<m2::PointD> const & route, std::optional<m2::PointD> const & position);
+  void Reset() { m_route = {}; }
+  // For each place whether it is told: all without a route, then only their distance from each other thins them.
+  std::vector<bool> Pick(std::vector<route_ahead::Place> const & places) const;
+
+private:
+  routing::FollowedPolyline m_route;
+};
+
+// Whether PlacesAhead chooses among these: the map's places, not the user's marks or the route's points.
+bool IsPlaceBadge(cpu_render::OverlayKind kind);
 
 // The name of the way the user goes along.
 class FollowedWay

@@ -680,7 +680,10 @@ UNIT_TEST(WatchBridge_MapLabels)
   cpu_render::PlacedOverlays placed;
   placed.m_texts = {text, text};
   placed.m_capsules = {capsule};
-  placed.m_badges = {{OverlayKind::Toilets, {30, 40}, 12, 15, 0xFF111111, 0xFF222222}, {OverlayKind::Mark, {1, 2}}};
+  // The finish as a dot has no symbol of the places ahead.
+  placed.m_badges = {{OverlayKind::Toilets, {30, 40}, 12, 15, 0xFF111111, 0xFF222222},
+                     {OverlayKind::Mark, {1, 2}},
+                     {OverlayKind::RoutePoint, {3, 4}, 5, 6, 0xFF333333, 0xFF444444, true /* isDot */}};
 
   cpu_render::SymbolAtlas const atlas;
   watch::SymbolImages symbols(nullptr, atlas);
@@ -698,7 +701,9 @@ UNIT_TEST(WatchBridge_MapLabels)
   TEST_EQUAL(labels.capsules[0].centerPx.x, 200, ());
   TEST_EQUAL(labels.capsules[0].sizePx.width, 202, ());
   TEST_EQUAL(labels.capsules[0].sizePx.height, 38, ());
-  TEST_EQUAL(labels.badges.count, 2, ());
+  TEST_EQUAL(labels.badges.count, 3, ());
+  TEST(!labels.badges[0].isDot && !labels.badges[1].isDot && labels.badges[2].isDot, ());
+  TEST_EQUAL(labels.badges[2].symbolSizePx, 6, ());
   TEST_EQUAL(labels.badges[0].symbol, MWMWatchAheadKindToilets, ());
   TEST_EQUAL(labels.badges[0].centerPx.y, 40, ());
   TEST_EQUAL(labels.badges[0].radiusPx, 12, ());
