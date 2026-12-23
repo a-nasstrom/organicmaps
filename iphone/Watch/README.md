@@ -129,8 +129,9 @@ It runs without the phone once maps are on the watch. Where the work stands and 
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a
     chart shows the distance and height there, and from the mark how far and how high it is.
   - `PhoneLink.swift`: WatchConnectivity on the watch; `WatchLibrary.swift`: maps and bookmark lists
-    stored on the watch; `Navigator.swift`: routes built on the watch; `NavigationViews.swift`: the
-    navigation screen, the route overview, the elevation chart and a selected place;
+    stored on the watch; `Navigator.swift`: routes built on the watch; `Navigation*.swift`: the
+    navigation screen by part (the turn, the bar, the pages and their tiles, what lies ahead, the controls, the
+    notices, the wrist down), the route overview, the elevation chart and the cards over the map;
     `SettingsScreen.swift`: the settings.
   - `LocalizedStrings/`: generated from `data/strings/strings.txt` (tag `apple-watch`), do not edit.
 - `WatchCoreApi/`: Objective-C++ bridge. `MWMWatchMap` owns `wearable::WearableFramework` and draws
