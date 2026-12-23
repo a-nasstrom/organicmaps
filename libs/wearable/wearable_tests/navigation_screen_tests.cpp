@@ -323,26 +323,33 @@ UNIT_TEST(NavigationScreen_FollowedAnchor)
   m2::PointD const rectangular[] = {{324, 394}, {410, 502}};
   for (auto const & size : round)
   {
-    // No panel: the navigation's place as it was, the middle without one.
-    test(GetFollowedAnchor(size, true, 0, true), 0.5, 0.65);
-    test(GetFollowedAnchor(size, true, 0, false), 0.5, 0.5);
-    // The studied screen's: (308, 290) of 466.
-    test(GetFollowedAnchor(size, true, 0.32, true), 0.66, 0.62);
-    test(GetFollowedAnchor(size, true, 0.32, false), 0.66, 0.5);
-    // Lower for a tilted map: as asked without a panel, nearer the center beside it.
-    test(GetFollowedAnchor(size, true, 0, true, 0.75), 0.5, 0.75);
-    test(GetFollowedAnchor(size, true, 0.32, true, 0.75), 0.66, 0.5 + std::sqrt(0.25 * 0.25 - 0.16 * 0.16));
+    for (double const panel : {0.0, 0.32})
+    {
+      test(GetFollowedAnchor(size, true, panel, false), 0.5 + panel / 2, 0.5);
+      // Under the position the way's name of kWayNameRoom is whole beside the panel and inside the rim.
+      auto const anchor = GetFollowedAnchor(size, true, panel, true);
+      TEST_ALMOST_EQUAL_ABS(anchor.x, 0.5 + panel / 2, kEps, ());
+      double const font = kWayNameFont * size.y;
+      double const y = (anchor.y + kWayNameOffset) * size.y;
+      double const half = (kWayNameHeight / 2 + kWayNameGap) * font;
+      auto const span = GetFreeSpan(size, true, panel * size.x, y - half, y + half);
+      double const spare = span.y - span.x - (kWayNameRoom + 2 * kWayNameGap) * font;
+      TEST_GREATER(spare, -kEps, (size, panel));
+      // And as low as that allows.
+      TEST(anchor.y == kOutingHeight || spare < kEps, (size, panel, anchor));
+    }
+    test(GetFollowedAnchor(size, true, 0, true), 0.5, kOutingHeight);
+    TEST_ALMOST_EQUAL_ABS(GetFollowedAnchor(size, true, 0.32, true).y, 0.721, 1e-3, ());
   }
   for (auto const & size : rectangular)
   {
-    test(GetFollowedAnchor(size, false, 0, true), 0.5, 0.65);
+    test(GetFollowedAnchor(size, false, 0, true), 0.5, 0.75);
     test(GetFollowedAnchor(size, false, 0, false), 0.5, 0.5);
-    test(GetFollowedAnchor(size, false, 0.32, true), 0.66, 0.65);
-    test(GetFollowedAnchor(size, false, 0.32, false), 0.66, 0.5);
-    test(GetFollowedAnchor(size, false, 0.32, true, 0.75), 0.66, 0.75);
+    test(GetFollowedAnchor(size, false, 0.38, true), 0.69, 0.75);
+    test(GetFollowedAnchor(size, false, 0.38, false), 0.69, 0.5);
   }
   // A panel so wide that no height is left on the circle: the middle, not a broken number.
-  test(GetFollowedAnchor({384, 384}, true, 0.5, true), 0.75, 0.5);
+  test(GetFollowedAnchor({384, 384}, true, 0.6, true), 0.8, 0.5);
 }
 
 UNIT_TEST(NavigationScreen_GuidedZoom)

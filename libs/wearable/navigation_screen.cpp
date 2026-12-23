@@ -295,22 +295,32 @@ bool MayAutoZoom(double secondsSinceZoom)
   return secondsSinceZoom >= kAutoZoomWaitSeconds;
 }
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isNavigating,
-                             double heightFraction)
+m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, double top, double bottom)
+{
+  m2::PointD const middle = sizePx / 2;
+  double const far = std::max(std::abs(top - middle.y), std::abs(bottom - middle.y)) / middle.y;
+  if (far >= 1)
+    return {middle.x, middle.x - 1};
+  double const reach = isRound ? middle.x * std::sqrt(1 - far * far) : middle.x;
+  return {std::max(panelPx, middle.x - reach), middle.x + reach};
+}
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isOuting)
 {
   ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
   ASSERT_LESS(panelWidth, 1, ());
-  double const across = panelWidth / 2;
-  double down = isNavigating ? heightFraction - 0.5 : 0;
-  if (isRound && down > 0)
-  {
-    // In pixels: a round screen may be a little higher than wide.
-    double const side = std::min(sizePx.x, sizePx.y);
-    double const reachPx = std::max(kRoundReach * side, down * sizePx.y);
-    double const acrossPx = across * sizePx.x;
-    down = std::min(down, std::sqrt(std::max(reachPx * reachPx - acrossPx * acrossPx, 0.0)) / sizePx.y);
-  }
-  return {0.5 + across, 0.5 + down};
+  double const across = 0.5 + panelWidth / 2;
+  if (!isOuting)
+    return {across, 0.5};
+  if (!isRound)
+    return {across, kOutingHeight};
+  // The lowest height at which the rim still leaves the name its room: GetFreeSpan the other way round.
+  double const font = kWayNameFont * sizePx.y;
+  double const room = (kWayNameRoom + 2 * kWayNameGap) * font / sizePx.x;
+  double const reach = std::max(room / 2, room + panelWidth - 0.5);
+  double const bottom = 0.5 + std::sqrt(std::max(0.25 - reach * reach, 0.0));
+  double const name = bottom - (kWayNameGap + kWayNameHeight / 2) * kWayNameFont;
+  return {across, std::clamp(name - kWayNameOffset, 0.5, kOutingHeight)};
 }
 
 double GetGuidedZoom(bool isBicycle, double speedMps)

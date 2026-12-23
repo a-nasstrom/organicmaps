@@ -453,7 +453,7 @@ UNIT_TEST(WearableFramework_FollowedBesideAPanel)
     for (double const panel : {0.0, 0.32})
     {
       m2::PointD const size(width, height);
-      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isNavigating */);
+      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isOuting */);
       // The screen, then a frame composed bigger around it, as both watches draw it.
       for (uint32_t const margin : {0, 96})
       {
@@ -536,9 +536,10 @@ UNIT_TEST(WearableFramework_Outing)
     for (auto const & tile : framework.GetVisibleTiles(viewport))
       framework.RenderTile(tile.m_key);
     framework.SetOuting({});
-    TEST(framework.SetOuting({true, position, 1000}), ());
+    m2::PointF const screen(416, 496);
+    TEST(framework.SetOuting({true, position, 416, false, screen}), ());
     // The same again, or a step aside: nothing to place again.
-    TEST(!framework.SetOuting({true, position, 1000}), ());
+    TEST(!framework.SetOuting({true, position, 416, false, screen}), ());
 
     // Without tiles rendered again: neither icons nor the text of a town stay, and a tap finds nothing hidden.
     auto const onOuting = place();
@@ -556,6 +557,21 @@ UNIT_TEST(WearableFramework_Outing)
     for (auto const & target : onOuting.m_targets)
       TEST(!rect.IsIntersect(target.m_rect), (target.m_name));
   }
+
+  // On a round screen inside a bigger frame the name keeps to the screen's rim, not to the frame's.
+  viewport.m_heading = 0;
+  viewport.m_centerOffsetPx = {50, 40};
+  for (auto const & tile : framework.GetVisibleTiles(viewport))
+    framework.RenderTile(tile.m_key);
+  framework.SetOuting({true, position, 200, true, {200, 200}});
+  auto const inFrame = place();
+  TEST(inFrame.m_wayName, ());
+  m2::RectF rect = inFrame.m_wayName->m_rect;
+  rect.Offset(framework.ToScreen(viewport, position) - m2::PointF(208, 248));
+  for (auto const & corner : {rect.LeftTop(), rect.RightTop(), rect.LeftBottom(), rect.RightBottom()})
+    TEST_LESS(corner.Length(), 100, (rect));
+  viewport.m_centerOffsetPx = {0, 0};
+  framework.SetOuting({true, position, 416, false, {416, 496}});
 
   // Colors of the view.
   framework.SetStyle(MapStyleOutdoorsRoadster);

@@ -545,7 +545,7 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749; the glide to north up after step 7.
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
 each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
 position every 20 m, and at the map's turns); the position button brings the map back to the position
-gliding, also its turn and the position's place low on the screen while navigating. With the wrist down no
+gliding, also its turn and the position's place low on the screen on an outing. With the wrist down no
 map is drawn (see [Always On](#always-on)); the camera follows the latest position at once, so the map is
 there when the wrist comes up.
 

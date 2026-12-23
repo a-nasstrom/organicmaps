@@ -27,6 +27,8 @@ struct Outing
   // The screen's width beside the panel, which the capsules keep to; 0 for any.
   float m_freeWidthPx = 0;
   bool m_isRoundScreen = false;
+  // The screen's size: the frame around it is bigger.
+  m2::PointF m_screenPx{0, 0};
 };
 
 // How an overlay of this kind is drawn; nothing when it is hidden, and then a tap does not find it either.
@@ -47,21 +49,12 @@ struct OutingStyle
 void DressForOuting(std::vector<cpu_render::Overlay> & overlays, OutingStyle const & style,
                     cpu_render::TextMeasurer const & measurer);
 
-// The name of the way being followed as a capsule.
-cpu_render::PlacedCapsule MakeWayCapsule(std::string const & name, m2::PointF const & center, OutingStyle const & style,
-                                         cpu_render::TextMeasurer const & measurer);
-
-// Of the followed way's name: its middle below the position, negative above it, and the most width it may have.
-struct WayNamePlace
-{
-  float m_offsetY = 0;
-  float m_maxWidthPx = 0;
-};
-
-// Under the position, or over it when the edge of the screen, or the rim of a round one, leaves no room there; no wider
-// than the rim lets at that height. None where neither has room, as for a position at the very edge.
-std::optional<WayNamePlace> GetWayNamePlace(m2::PointF const & position, m2::PointF const & screenSize, bool isRound,
-                                            float offset, OutingStyle const & style);
+// The name of the followed way as a capsule, its center from the position: under it, or over it when the edge of the
+// screen or the rim of a round one leaves no room there. Moved aside to be whole beside the panel and inside the rim,
+// cut only when it is wider than the map there. None where neither side has room, as for a position off the map.
+std::optional<cpu_render::PlacedCapsule> PlaceWayName(std::string const & name, m2::PointF const & position,
+                                                      Outing const & outing, View view, double fontScale,
+                                                      cpu_render::TextMeasurer const & measurer);
 
 // The text cut to the width with an ellipsis.
 std::string FitText(std::string const & text, float fontSize, float maxWidth,

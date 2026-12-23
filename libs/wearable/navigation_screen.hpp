@@ -116,17 +116,27 @@ double constexpr kAutoZoomWaitSeconds = 10;
 
 bool MayAutoZoom(double secondsSinceZoom);
 
+// The followed way's name under the position, shares of the screen's height, the studied screen's: its text's size and
+// its middle from the position's, past the arrow and a gap.
+double constexpr kWayNameFont = 0.05;
+double constexpr kWayNameOffset = 0.12;
+// Of its text's size: the capsule's height and its gap from the screen's edge.
+double constexpr kWayNameHeight = 1.5;
+double constexpr kWayNameGap = 0.2;
+// The capsule this wide always has room on a round screen, a name of about 18 letters.
+double constexpr kWayNameRoom = 9.5;
+
+// From left to right what the map shows whole between the two heights, pixels: beside a panel at the left edge, inside
+// the rim of a round screen. Empty (x above y) when there is nothing.
+m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, double top, double bottom);
+
 // Where the position is while the map follows it, as fractions of the screen from its left top corner, one place for
 // both watches. Across, the middle of the map that a panel at the left edge, panelWidth of the screen's width, leaves
-// free. Down, the middle; while navigating heightFraction, lower, to show more of the way ahead (a tilted map will ask
-// for more). On a round screen the position keeps no farther from the center than kRoundReach of the screen, or than
-// heightFraction alone puts it when that is more: beside a panel it goes up a little, the rim cutting the map around it
-// (a panel of 0.32: 0.66 across and 0.62 down, as the studied screen has it).
-double constexpr kGuidedHeight = 0.65;
-double constexpr kRoundReach = 0.2;
+// free. Down, the middle; on an outing (a navigation or a recording) kOutingHeight, to show more of the way ahead, but
+// on a round screen no lower than leaves the way's name under it whole (kWayNameRoom) beside the panel.
+double constexpr kOutingHeight = 0.75;
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isNavigating,
-                             double heightFraction = kGuidedHeight);
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isOuting);
 
 // The zoom while an outing goes (a navigation or a recording): close on foot, a level farther by bicycle, up to
 // kGuidedZoomBaseMps; faster, one level less for each doubling of the speed, never below kGuidedZoomMin. The speed is

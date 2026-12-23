@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/map_labels.hpp"
+#include "wearable/navigation_screen.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -126,36 +127,79 @@ UNIT_TEST(MapLabels_Dots)
   }
 }
 
-UNIT_TEST(MapLabels_WayNamePlace)
+UNIT_TEST(MapLabels_WayName)
 {
-  OutingStyle const style{View::NeonBlue, 24, 288};
-  float constexpr kOffset = 52;
-  m2::PointF const size(384, 384);
-  // Guided, in the middle and beside a panel, on the round and the rectangular screen: under the position.
-  for (bool const isRound : {true, false})
+  FakeMeasurer const measurer;
+  struct Watch
   {
-    for (m2::PointF const & position : {m2::PointF(192, 250), m2::PointF(253, 238), m2::PointF(192, 288)})
+    m2::PointF m_size;
+    bool m_isRound;
+    float m_panel;
+  };
+  // The smallest and the largest of both watches, where the map follows the position on an outing.
+  for (auto const & [size, isRound, panelShare] : {Watch{{384, 384}, true, 0.32f},
+                                                   {{480, 480}, true, 0.32f},
+                                                   {{324, 394}, false, 0.38f},
+                                                   {{410, 502}, false, 0.38f},
+                                                   {{384, 384}, true, 0}})
+  {
+    float const panel = panelShare * size.x;
+    Outing const outing{true, {}, size.x - panel, isRound, size};
+    auto const anchor = screen::GetFollowedAnchor(m2::PointD(size), isRound, panelShare, true);
+    m2::PointF const position(anchor.x * size.x, anchor.y * size.y);
+    // The capsule's corners on the screen.
+    auto const isInside = [&](PlacedCapsule const & capsule)
     {
-      auto const place = GetWayNamePlace(position, size, isRound, kOffset, style);
-      TEST(place, (position));
-      TEST_EQUAL(place->m_offsetY, kOffset, (isRound, position));
-      TEST_LESS_OR_EQUAL(place->m_maxWidthPx, style.m_maxCapsuleWidthPx, ());
-      if (!isRound)
-        continue;
-      // Its lower corners are inside the rim.
-      m2::PointF const corner(std::abs(position.x - 192) + place->m_maxWidthPx / 2, position.y + kOffset + 18 - 192);
-      TEST_LESS(corner.Length(), 192, (position));
-    }
+      m2::RectF rect = capsule.m_rect;
+      rect.Offset(position);
+      m2::PointF const far(std::max(size.x / 2 - rect.minX(), rect.maxX() - size.x / 2),
+                           std::abs(rect.maxY() - size.y / 2));
+      return rect.minX() > panel && rect.maxX() < size.x && rect.maxY() < size.y &&
+             (!isRound || far.Length() < size.x / 2);
+    };
+    auto const place = [&](std::string const & name)
+    { return PlaceWayName(name, position, outing, View::NeonBlue, 1, measurer); };
+
+    // A short name is right under the position, its text a twentieth of the screen's height.
+    auto const shortName = place("Weg 3");
+    TEST(shortName && isInside(*shortName), (size));
+    TEST_EQUAL(shortName->m_text.m_center.x, 0, (size));
+    TEST_ALMOST_EQUAL_ABS(shortName->m_text.m_center.y, 0.12f * size.y, 1e-3f, (size));
+    TEST_ALMOST_EQUAL_ABS(shortName->m_text.m_style.m_fontSize, 0.05f * size.y, 1e-3f, (size));
+    TEST_EQUAL(shortName->m_fillColor, GetLook(View::NeonBlue).m_capsule, ());
+    TEST_EQUAL(shortName->m_text.m_style.m_color, GetLook(View::NeonBlue).m_capsuleText, ());
+
+    // A name as wide as the free map is cut to it, whatever its length.
+    std::string const endless(60, 'w');
+    auto const cut = place(endless);
+    TEST(cut && isInside(*cut), (size));
+    TEST_NOT_EQUAL(cut->m_text.m_text, endless, ());
+
+    // Of the names whole at this place none is cut: the longest is moved aside where the rim is.
+    std::string longest;
+    for (std::string name = "w"; place(name)->m_text.m_text == name; name += 'w')
+      longest = name;
+    auto const whole = place(longest);
+    TEST(isInside(*whole), (size, longest));
+    if (isRound)
+      TEST_GREATER(whole->m_rect.SizeX(), 9 * 0.05f * size.y - measurer.Measure("w", 0.05f * size.y).x, (longest));
+    if (isRound && panel > 0)
+      TEST_LESS(whole->m_text.m_center.x, 0, (longest));
   }
-  // Low on the screen it goes over the position; nowhere when that is at the edge.
+
   for (bool const isRound : {true, false})
   {
-    auto const place = GetWayNamePlace({192, 340}, size, isRound, kOffset, style);
-    TEST(place, (isRound));
-    TEST_EQUAL(place->m_offsetY, -kOffset, (isRound));
+    Outing const outing{true, {}, 261, isRound, {384, 384}};
+    auto const place = [&](m2::PointF const & position)
+    { return PlaceWayName("Weg 3", position, outing, View::NeonBlue, 1, measurer); };
+    // Low on the screen it goes over the position; nowhere when that is off the map or under the panel.
+    auto const over = place({220, 345});
+    TEST(over, (isRound));
+    TEST_LESS(over->m_text.m_center.y, 0, (isRound));
+    TEST(!place({384, 192}), (isRound));
+    TEST(!place({60, 192}), (isRound));
+    TEST(!place({220, 500}), (isRound));
   }
-  TEST(!GetWayNamePlace({384, 192}, size, true, kOffset, style), ());
-  TEST(!GetWayNamePlace({-50, 192}, size, false, kOffset, style), ());
 }
 
 UNIT_TEST(MapLabels_PlacesAhead)
@@ -237,16 +281,6 @@ UNIT_TEST(MapLabels_FitText)
   // By characters, not bytes.
   TEST_EQUAL(FitText("Улица", 10, 36, measurer), "Ул…", ());
   TEST_EQUAL(FitText("Main", 10, 1, measurer), "…", ());
-}
-
-UNIT_TEST(MapLabels_WayCapsule)
-{
-  FakeMeasurer const measurer;
-  auto const capsule = MakeWayCapsule("Main street", {100, 50}, MakeStyle(40), measurer);
-  TEST_EQUAL(capsule.m_text.m_text, "Main…", ());
-  TEST_EQUAL(capsule.m_text.m_center, m2::PointF(100, 50), ());
-  TEST_EQUAL(capsule.m_fillColor, GetLook(View::NeonBlue).m_capsule, ());
-  TEST_EQUAL(capsule.m_text.m_style.m_color, GetLook(View::NeonBlue).m_capsuleText, ());
 }
 
 UNIT_TEST(MapLabels_FollowedWay)

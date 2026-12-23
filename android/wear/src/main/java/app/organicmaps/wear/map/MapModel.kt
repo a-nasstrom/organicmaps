@@ -535,10 +535,10 @@ internal class MapModel(
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: low while navigating, beside the panel.
+    // The core's place of the position: low on an outing, beside the panel.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isNavigating)
+        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isOuting)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
 
