@@ -726,8 +726,13 @@ struct HeartRateZones: View {
   static func color(of heartRate: Double, maxHeartRate: Double) -> Color {
     let bounds = WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue)
     guard heartRate >= bounds[0] * maxHeartRate else { return restColor }
-    let zone = bounds.dropFirst().firstIndex { heartRate < $0 * maxHeartRate }.map { $0 - 1 } ?? colors.count - 1
-    return colors[zone]
+    let zone = bounds.dropFirst().firstIndex { heartRate < $0 * maxHeartRate } ?? colors.count
+    return color(ofZone: zone)
+  }
+
+  /// 1 to 5, 0 below the first.
+  static func color(ofZone zone: Int) -> Color {
+    zone > 0 ? colors[zone - 1] : restColor
   }
 
   /// A line's colors by zone from its lowest to its highest heart rate, for a gradient upwards. The colors

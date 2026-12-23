@@ -2,6 +2,7 @@
 
 #include "wearable/side_panel.hpp"
 
+#include "platform/distance.hpp"
 #include "platform/measurement_utils.hpp"
 
 #include <optional>
@@ -186,6 +187,11 @@ NSNumber * ToNumber(std::optional<double> const & value)
 + (NSString *)speedText:(double)metersPerSecond
 {
   return @(wearable::screen::GetSpeedText(metersPerSecond, measurement_utils::GetMeasurementUnits()).c_str());
+}
+
++ (NSString *)climbText:(double)meters
+{
+  return @(platform::Distance::FormatAltitude(meters).c_str());
 }
 
 + (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours

@@ -20,13 +20,13 @@ extension AppModel {
     isShowingPhoneRoute && (navigator.phase == .idle || navigator.isStartingAtOnce)
   }
 
-  /// The one to tell now of what waits, the core's choice (wearable::screen::GetNotice); `turn` is the one drawn beside
-  /// it, nil where none is.
-  func notice(turn: WatchPanelTurn?, isRouteNotRestored: Bool = false) -> WatchNotice {
+  /// The one to tell now of what waits, the core's choice (wearable::screen::GetNotice). `isTurnShown`: it is beside the
+  /// panel and gives way to its turn.
+  func notice(beside panel: WatchSidePanel?, isTurnShown: Bool = true, isRouteNotRestored: Bool = false) -> WatchNotice {
     let states: [(WatchNotice, Bool)] = [
       (.routeNotRestored, isRouteNotRestored),
       (.rerouting, navigator.isRerouting),
-      (.positionLost, navigator.isPositionLost || navigator.isWaitingToResume),
+      (.positionLost, panel?.isPositionLostTold == true),
       (.wrongWay, navigator.isWrongWay),
       (.offRoute, navigationDetails?.distanceToRoute != nil),
       (.routeStart, navigator.isRouteStarted),
@@ -36,7 +36,8 @@ extension AppModel {
       (.daylight, navigator.daylightNotice != nil),
       (.placeAhead, navigator.nearAhead != nil),
     ]
-    return WatchSidePanel.notice(waiting: states.filter(\.1).map { NSNumber(value: $0.0.rawValue) }, turn: turn)
+    return WatchSidePanel.notice(waiting: states.filter(\.1).map { NSNumber(value: $0.0.rawValue) },
+                                 turn: isTurnShown ? panel?.turn : nil)
   }
 }
 

@@ -7,6 +7,8 @@
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "platform/distance.hpp"
+
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
@@ -756,6 +758,10 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
     side_panel_cases::TestFixture("watchOS", &AskSidePanel);
   TEST_EQUAL(std::string([MWMWatchSidePanel speedText:15 / 3.6].UTF8String),
              wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  // Four digits have no room for a separator in the panel.
+  TEST_EQUAL(std::string([MWMWatchSidePanel climbText:1234.4].UTF8String), platform::Distance::FormatAltitude(1234.4),
+             ());
+  TEST([[MWMWatchSidePanel climbText:1234.4] hasPrefix:@"1234"], ([MWMWatchSidePanel climbText:1234.4].UTF8String));
   NSDate * arrival = [NSDate dateWithTimeIntervalSince1970:1'798'000'000];
   auto const offset = static_cast<int32_t>([NSTimeZone.localTimeZone secondsFromGMTForDate:arrival]);
   for (bool const is24Hours : {false, true})

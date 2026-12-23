@@ -132,7 +132,7 @@ struct NavigationStatsScreen: View {
     VStack(spacing: 4) {
       // Away from the map its notices are told here too, in a line of their own: the cards stay seen and in reach. No
       // turn is drawn here to give way to.
-      let notice = app.notice(turn: nil)
+      let notice = app.notice(beside: app.sidePanel, isTurnShown: false)
       if notice != .none {
         NoticePanel(notice: notice)
           .environment(\.isNoticeOneLine, true)

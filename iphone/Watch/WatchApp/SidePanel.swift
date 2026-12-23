@@ -6,7 +6,6 @@ import WatchKit
 /// cards: the handle at its bottom tells so. Along the phone's route, which has none here, a tap opens the menu.
 struct SidePanel: View {
   @Environment(\.palette) private var palette
-  @EnvironmentObject private var workout: WorkoutSession
   let panel: WatchSidePanel
   /// The turn's sign.
   let details: WatchNavigationDetails?
@@ -102,13 +101,13 @@ struct SidePanel: View {
       .frame(maxHeight: 10 * scale)
   }
 
-  /// The one thin line between the panel and the map; the way done fills it from the bottom, brighter, in the route's color.
+  /// The one thin line between the panel and the map; the way done fills it from the bottom, brighter.
   private var edge: some View {
-    palette.panelEdge.opacity(0.5)
+    palette.panelEdge
       .overlay(alignment: .bottom) {
         GeometryReader { geometry in
           let height = geometry.size.height * (panel.progress?.doubleValue ?? 0)
-          palette.route
+          palette.progressDone
             .frame(height: height)
             .offset(y: geometry.size.height - height)
         }
@@ -131,7 +130,7 @@ struct SidePanel: View {
         HStack(spacing: 2 * scale) {
           Image(systemName: "heart.fill")
             .font(.system(size: 9 * scale))
-            .foregroundStyle(workout.color(ofHeartRate: heartRate) ?? palette.heart)
+            .foregroundStyle(panel.heartZone.map { HeartRateZones.color(ofZone: $0.intValue) } ?? palette.heart)
           Text("\(Int(heartRate.rounded()))")
             .font(digits(13, .semibold))
             .foregroundStyle(palette.primaryText)
@@ -266,8 +265,15 @@ private struct PanelValue {
   }
 
   init(distance meters: Double) {
-    // The core's text ends with its unit, after a space of one kind or another.
-    let text = MWMWatchMap.formattedDistance(meters)
+    self.init(text: MWMWatchMap.formattedDistance(meters))
+  }
+
+  init(ascent meters: Double) {
+    self.init(text: WatchSidePanel.text(climb: meters))
+  }
+
+  /// The core's text ends with its unit, after a space of one kind or another.
+  private init(text: String) {
     if let space = text.lastIndex(where: \.isWhitespace) {
       number = String(text[..<space])
       unit = String(text[text.index(after: space)...])
@@ -283,15 +289,6 @@ private struct PanelValue {
       return
     }
     number = WatchSidePanel.text(speed: metersPerSecond)
-  }
-
-  init(ascent meters: Double) {
-    let height = Measurement(value: meters, unit: UnitLength.meters).converted(to: MapModel.isImperial ? .feet : .meters)
-    // Four digits have no room for a separator.
-    number = height.value.formatted(.number.precision(.fractionLength(0)).grouping(.never))
-    let formatter = MeasurementFormatter()
-    formatter.unitStyle = .medium
-    unit = formatter.string(from: height.unit)
   }
 
   init(_ field: WatchPanelField) {
@@ -337,18 +334,32 @@ private extension WatchMetric {
 }
 
 @MainActor
-extension WatchSidePanel {
-  /// Of the outing now: a recording or a route followed, on the watch or, `isPhone`, by the iPhone; nil without one.
-  /// `details` are of that route.
-  static func of(navigator: Navigator, heartRate: Double?, phone: PhoneLink,
-                 details: WatchNavigationDetails?, isPhone: Bool) -> WatchSidePanel? {
-    let followsPhone = isPhone && details != nil
+extension AppModel {
+  /// Whether the panel is beside the map, the core's choice; `hasCard`: a card of what is looked at lies over it.
+  func panelShow(hasCard: Bool) -> WatchPanelShow {
+    let phase: WatchOutingPhase = switch navigator.phase {
+    case .idle: .idle
+    case .building: .building
+    case .preview: .preview
+    case .navigating: .navigating
+    }
+    return WatchSidePanel.show(phase: phase, isStartingAtOnce: navigator.isStartingAtOnce,
+                               isRecording: navigator.activity != nil,
+                               isPhoneGuiding: isShowingPhoneRoute && phone.details != nil, hasCard: hasCard)
+  }
+
+  /// Of the outing now: a recording or a route followed, on the watch or by the iPhone; nil without one.
+  var sidePanel: WatchSidePanel? {
+    guard panelShow(hasCard: false) != .hidden else { return nil }
+    let details = navigationDetails
+    let followsPhone = showsPhoneRoute && details != nil
     let isNavigating = navigator.phase == .navigating
-    guard isNavigating || navigator.activity != nil || followsPhone else { return nil }
+    let workout = navigator.workout
     let input = WatchSidePanelInput()
     input.isRecording = navigator.activity != nil
     let isBicycle = phone.routeState.watchType == .bicycle
-    input.heartRate = heartRate.map(NSNumber.init)
+    input.heartRate = workout.metrics.heartRate.map(NSNumber.init)
+    input.maxHeartRate = workout.maxHeartRate.map(NSNumber.init)
     input.metersDone = NSNumber(value: navigator.traveledDistance)
     input.ascent = navigator.climbs.map { NSNumber(value: $0.ascent) }
     input.averageSpeed = navigator.averageSpeed(at: .now).map(NSNumber.init)

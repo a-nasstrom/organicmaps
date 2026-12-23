@@ -171,6 +171,7 @@ struct MapScreen: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
+  /// This and the workout are read through the app: here for their changes.
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
@@ -194,12 +195,6 @@ struct MapScreen: View {
       || (app.missingMap != nil && app.selection == nil)
   }
 
-  /// The panel of the outing now, nil without one.
-  private var sidePanel: WatchSidePanel? {
-    WatchSidePanel.of(navigator: navigator, heartRate: workout.metrics.heartRate, phone: phone,
-                      details: app.navigationDetails, isPhone: app.showsPhoneRoute)
-  }
-
   /// The system mirrors the bars, not the map under them: the menu, over the panel, stays at the left.
   private var isRightToLeft: Bool {
     layoutDirection == .rightToLeft
@@ -211,7 +206,7 @@ struct MapScreen: View {
   }
 
   var body: some View {
-    let panel = sidePanel
+    let panel = app.sidePanel
     let panelWidth = Self.width(of: panel)
     GeometryReader { geometry in
       ZStack {
@@ -336,7 +331,7 @@ struct MapScreen: View {
     }
     .overlay(alignment: .top) {
       Group {
-        let notice = app.notice(turn: panel?.turn, isRouteNotRestored: isTellingRouteNotRestored)
+        let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
         if notice != .none {
           // One at a time, over the map's part.
           NoticePanel(notice: notice)
@@ -490,7 +485,7 @@ struct MapScreen: View {
     case .way:
       WayPreviewButtons()
     case .phoneRoute:
-      let isBesidePanel = sidePanel != nil
+      let isBesidePanel = app.sidePanel != nil
       if isBesidePanel, !isRightToLeft {
         Spacer()
       }
@@ -564,7 +559,7 @@ struct MapScreen: View {
 
   /// A card or the buttons of a route being planned lie over the panel's lower part.
   private var isPanelLowerCovered: Bool {
-    (showsBottomCard && !isPlaceBesidePanel) || navigator.phase == .building || navigator.phase == .preview
+    app.panelShow(hasCard: showsBottomCard && !isPlaceBesidePanel) == .numbersCovered
   }
 
   /// A place looked at during an outing: its card, with its buttons, keeps to the map's part.
