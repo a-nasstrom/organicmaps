@@ -319,6 +319,53 @@ UNIT_TEST(NavigationScreen_LooksAhead)
   TEST(!LooksAhead(false, true, true), ("along the compass without an outing"));
 }
 
+UNIT_TEST(NavigationScreen_PositionLow)
+{
+  struct Map
+  {
+    bool m_isNavigating;
+    bool m_isRecording;
+    bool m_isTurned;
+    bool m_isFollowing = true;
+
+    bool IsLow() const { return IsPositionLow(m_isNavigating, m_isRecording, m_isFollowing, m_isTurned); }
+    bool IsLeaned() const { return LooksAhead(m_isNavigating || m_isRecording, m_isFollowing, m_isTurned); }
+  };
+
+  // Along a route, recorded or not, the compass turns the map and leaves the position low; north up the map is flat.
+  for (bool const isRecording : {false, true})
+  {
+    Map map{true /* m_isNavigating */, isRecording, true /* m_isTurned */};
+    TEST(map.IsLow() && map.IsLeaned(), ());
+    map.m_isTurned = false;
+    TEST(map.IsLow() && !map.IsLeaned(), ("the compass pressed"));
+    map.m_isTurned = true;
+    TEST(map.IsLow() && map.IsLeaned(), ("and again"));
+
+    // Moved away by the user and brought back, turned or north up.
+    for (bool const isTurned : {false, true})
+    {
+      map.m_isTurned = isTurned;
+      map.m_isFollowing = false;
+      TEST(!map.IsLow() && !map.IsLeaned(), (isTurned));
+      map.m_isFollowing = true;
+      TEST(map.IsLow(), (isTurned));
+      TEST_EQUAL(map.IsLeaned(), isTurned, ());
+    }
+  }
+
+  // A recording without a route: north up the way ahead may go down the screen.
+  Map recording{false, true, false};
+  TEST(!recording.IsLow() && !recording.IsLeaned(), ());
+  recording.m_isTurned = true;
+  TEST(recording.IsLow() && recording.IsLeaned(), ());
+  recording.m_isFollowing = false;
+  TEST(!recording.IsLow(), ("moved away"));
+
+  // No outing, the map along the compass.
+  TEST(!(Map{false, false, true}.IsLow()), ());
+}
+
 UNIT_TEST(NavigationScreen_FollowedAnchor)
 {
   double constexpr kEps = 1e-9;

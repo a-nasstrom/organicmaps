@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,8 +42,6 @@ import app.organicmaps.wear.route.LoopRequest
 import app.organicmaps.wear.route.LoopSettings
 import app.organicmaps.wear.route.RouteType
 
-private enum class LoopWheel { LENGTH, GRADE, DIRECTION }
-
 /**
  * A round trip where no trail fits, as LoopScreen in the watchOS app: on foot or by bicycle, about how long, how hard
  * and which way; the routes found from the user, else from the map's middle, back to it, to plan as any route.
@@ -51,15 +50,15 @@ private enum class LoopWheel { LENGTH, GRADE, DIRECTION }
 internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     val context = LocalContext.current
     val trails = state.trails
-    // The settings shown; those kept may be ahead of them while a wheel turns.
+    // The settings shown; the length kept may be ahead of them while its wheel turns.
     var asked by remember { mutableStateOf(LoopSettings.load(context)) }
     val show = { asked = LoopSettings.load(context) }
-    val change = { new: LoopSettings ->
-        new.save(context)
+    val change = { step: LoopSettings.() -> LoopSettings ->
+        LoopSettings.load(context).step().save(context)
         show()
     }
-    // Which wheel the crown turns; none while the list is scrolled.
-    val active = remember { mutableStateOf<LoopWheel?>(null) }
+    // The crown turns the length's wheel, not the list; until the list is scrolled.
+    val isWheelActive = remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { trails.cancelLoops() } }
     val unit = if (state.settings.imperialUnits) MILE_M else KILOMETER_M
     val title = stringResource(R.string.watch_loop_title)
@@ -68,22 +67,30 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     ListScreen(
         title,
         scrollKey = trails.loops?.size,
-        onScroll = { active.value = null },
-        isCrownTaken = active.value != null,
+        onScroll = { isWheelActive.value = false },
+        isCrownTaken = isWheelActive.value,
     ) {
         plain {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TypeButton(RouteType.PEDESTRIAN, asked, Modifier.weight(1f)) {
-                    change(it)
+                    change { by(RouteType.PEDESTRIAN) }
                     trails.forgetLoops()
                 }
                 TypeButton(RouteType.BICYCLE, asked, Modifier.weight(1f)) {
-                    change(it)
+                    change { by(RouteType.BICYCLE) }
                     trails.forgetLoops()
                 }
             }
         }
-        wheels(asked, unit, active, show)
+        plain { LengthWheel(asked, unit, isWheelActive, show) }
+        plain {
+            Stepper(gradeTitle(asked.grade), { change { harder(it) } }) { GradeScale(asked.grade) }
+        }
+        plain {
+            Stepper(stringResource(R.string.watch_loop_direction), { change { turned(it) } }) {
+                Direction(asked.direction)
+            }
+        }
         search(state, unit)
         trails.loops?.let { loops ->
             scrollTarget()
@@ -100,48 +107,19 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     }
 }
 
-private fun ListRows.wheels(asked: LoopSettings, unit: Double, active: MutableState<LoopWheel?>, onRest: () -> Unit) {
-    plain {
-        val lengths = remember(asked.type) { asked.lengths }
-        // Whole, without the "9.0" of a measured distance.
-        val unitName = splitUnit(PlaceTexts.distance(lengths.last() * unit)).second
-        val keep = kept { copy(length = it) }
-        val choice = WheelChoice(lengths, asked.length, { "$it $unitName" }, keep, onRest)
-        LoopWheelRow(LoopWheel.LENGTH, stringResource(R.string.length), choice, active) {
-            WheelNumber("$it $unitName")
-        }
-    }
-    plain {
-        val names = GRADES.map { stringResource(it) }
-        val title = stringResource(R.string.elevation_profile_difficulty) + " • " + names[asked.grade]
-        val keep = kept { copy(grade = it) }
-        val choice = WheelChoice(LoopSettings.GRADES, asked.grade, names::get, keep, onRest)
-        LoopWheelRow(LoopWheel.GRADE, title, choice, active) { GradeScale(it) }
-    }
-    plain {
-        val names = LoopSettings.DIRECTIONS.associateWith { stringResource(directionName(it)) }
-        val title = stringResource(R.string.watch_loop_direction)
-        val keep = kept { copy(direction = it) }
-        val choice = WheelChoice(LoopSettings.DIRECTIONS, asked.direction, names::getValue, keep, onRest)
-        LoopWheelRow(LoopWheel.DIRECTION, title, choice, active) { Direction(it) }
-    }
-}
-
-// Keeps what a wheel is turned to.
+// The length turned to is kept at once and shown at rest (WheelChoice).
 @Composable
-private fun kept(change: LoopSettings.(Int) -> LoopSettings): (Int) -> Unit {
+private fun LengthWheel(asked: LoopSettings, unit: Double, isActive: MutableState<Boolean>, onRest: () -> Unit) {
     val context = LocalContext.current
-    return { LoopSettings.load(context).change(it).save(context) }
+    val lengths = remember(asked.type) { asked.lengths }
+    // Whole, without the "9.0" of a measured distance.
+    val unitName = splitUnit(PlaceTexts.distance(lengths.last() * unit)).second
+    val keep = { length: Int -> LoopSettings.load(context).copy(length = length).save(context) }
+    val choice = WheelChoice(lengths, asked.length, { "$it $unitName" }, keep, onRest)
+    WheelRow(stringResource(R.string.length), choice, isActive.value, { isActive.value = true }) {
+        WheelNumber("$it $unitName")
+    }
 }
-
-@Composable
-private fun LoopWheelRow(
-    wheel: LoopWheel,
-    title: String,
-    choice: WheelChoice<Int>,
-    active: MutableState<LoopWheel?>,
-    option: @Composable (Int) -> Unit,
-) = WheelRow(title, choice, active.value == wheel, { active.value = wheel }, option)
 
 // Looks for them, or tells how far the search is and stops it.
 private fun ListRows.search(state: AppState, unit: Double) {
@@ -212,10 +190,10 @@ private fun NotFound() {
 }
 
 @Composable
-private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier, onChange: (LoopSettings) -> Unit) {
+private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier, onClick: () -> Unit) {
     val isChosen = type == asked.type
     FilledTonalIconButton(
-        onClick = { onChange(asked.by(type)) },
+        onClick = onClick,
         modifier = modifier,
         colors =
             if (isChosen) {
@@ -229,8 +207,30 @@ private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier,
     ) { Icon(painterResource(type.icon), contentDescription = null) }
 }
 
-private fun directionName(direction: Int): Int =
-    if (direction < 0) R.string.watch_direction_any else DIRECTIONS[direction]
+// A title over a value between a minus and a plus.
+@Composable
+private fun Stepper(title: String, onStep: (Int) -> Unit, value: @Composable () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Marquee(
+            title,
+            style = MaterialTheme.typography.bodyExtraSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(STEP)) {
+                Icon(painterResource(R.drawable.ic_minus), contentDescription = null)
+            }
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { value() }
+            FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(STEP)) {
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun gradeTitle(grade: Int): String =
+    stringResource(R.string.elevation_profile_difficulty) + " • " + stringResource(GRADES[grade])
 
 // Five bars rising from easy to very hard, lit up to the grade; none for any difficulty.
 @Composable
@@ -254,7 +254,7 @@ private fun Direction(direction: Int) {
             )
         }
         Text(
-            stringResource(directionName(direction)),
+            stringResource(if (direction < 0) R.string.watch_direction_any else DIRECTIONS[direction]),
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
         )
@@ -264,6 +264,7 @@ private fun Direction(direction: Int) {
 private const val MILE_M = 1609.344
 private const val KILOMETER_M = 1000.0
 private const val EIGHTH_TURN = 45.0
+private val STEP = 40.dp
 private val SHAPE = 32.dp
 private val ARROW = 18.dp
 private val GRADES =

@@ -208,16 +208,21 @@ NS_SWIFT_SENDABLE
 /// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
-/// Whether the map shows more of the way ahead, the position low and the map leaned back
-/// (wearable::screen::LooksAhead).
+/// Whether the way ahead goes up the screen, so that the map may be leaned back (wearable::screen::LooksAhead).
 + (BOOL)looksAheadForOuting:(BOOL)isOuting
                   following:(BOOL)isFollowing
                      turned:(BOOL)isMapTurned NS_SWIFT_NAME(looksAhead(isOuting:isFollowing:isMapTurned:));
+/// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
++ (BOOL)isPositionLowNavigating:(BOOL)isNavigating
+                      recording:(BOOL)isRecording
+                      following:(BOOL)isFollowing
+                         turned:(BOOL)isMapTurned
+    NS_SWIFT_NAME(isPositionLow(isNavigating:isRecording:isFollowing:isMapTurned:));
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
-/// at the left edge, low when it looks ahead (wearable::screen::GetFollowedAnchor).
+/// at the left edge, or low (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
                        panelWidth:(double)panelWidth
-                       looksAhead:(BOOL)looksAhead NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:looksAhead:));
+                              low:(BOOL)isLow NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isLow:));
 
 /// The angle the map is leaned back to, degrees; `setting` is that of the trials, negative for the core's own
 /// (wearable::GetTiltDegrees).

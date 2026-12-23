@@ -453,7 +453,7 @@ UNIT_TEST(WearableFramework_FollowedBesideAPanel)
     for (double const panel : {0.0, 0.32})
     {
       m2::PointD const size(width, height);
-      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isOuting */);
+      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isLow */);
       // The screen, then a frame composed bigger around it, as both watches draw it.
       for (uint32_t const margin : {0, 96})
       {

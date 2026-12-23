@@ -44,7 +44,7 @@ Viewport MakeScreen(Watch const & watch, m2::PointD const & position, double zoo
 {
   Viewport screen{position, zoom, watch.m_width, watch.m_height};
   m2::PointD const size(watch.m_width, watch.m_height);
-  auto const anchor = screen::GetFollowedAnchor(size, watch.m_isRound, panel, true /* isOuting */);
+  auto const anchor = screen::GetFollowedAnchor(size, watch.m_isRound, panel, true /* isLow */);
   screen.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
   screen.m_heading = headingDegrees * std::numbers::pi / 180;
   screen.m_tilt = MakeTilt(tiltDegrees, watch.m_height);

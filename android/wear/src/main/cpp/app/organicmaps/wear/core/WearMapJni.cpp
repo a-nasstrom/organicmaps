@@ -827,7 +827,7 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFo
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-// Whether the map shows more of the way ahead (wearable::screen::LooksAhead).
+// Whether the way ahead goes up the screen (wearable::screen::LooksAhead).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLooksAhead(JNIEnv *, jclass,
                                                                                          jboolean isOuting,
                                                                                          jboolean isFollowing,
@@ -836,12 +836,19 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLo
   return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
 }
 
+// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsPositionLow(
+    JNIEnv *, jclass, jboolean isNavigating, jboolean isRecording, jboolean isFollowing, jboolean isMapTurned)
+{
+  return wearable::screen::IsPositionLow(isNavigating, isRecording, isFollowing, isMapTurned);
+}
+
 // The position's place while the map follows it, as fractions of the screen (wearable::screen::GetFollowedAnchor).
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFollowedAnchor(
-    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean looksAhead)
+    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean isLow)
 {
   m2::PointD const anchor = wearable::screen::GetFollowedAnchor(
-      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, looksAhead);
+      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isLow);
   return ToDoubles(env, {anchor.x, anchor.y});
 }
 

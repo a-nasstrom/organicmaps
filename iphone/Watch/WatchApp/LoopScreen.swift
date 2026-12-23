@@ -25,7 +25,6 @@ struct LoopScreen: View {
   private var lengths: [Int] { WatchLists.loopLengths(isBicycle: type == .bicycle).map(\.intValue) }
   /// One of them, whichever was stored.
   private var chosenLength: Int { WatchLists.loopLength(isBicycle: type == .bicycle, nearest: length) }
-  private var chosenGrade: Int { min(max(grade, 0), 5) }
 
   var body: some View {
     ScrollViewReader { proxy in
@@ -52,21 +51,17 @@ struct LoopScreen: View {
         .listRowBackground(Color.clear)
       }
       Section(L("length")) {
-        wheel(L("length"), selection: Binding(get: { chosenLength }, set: { length = $0 }), of: lengths) { length in
-          // Heavy and rounded, as the side panel's digits; whole, without the "9.0" of a measured distance.
-          Text("\(length) \(L(model.imperialUnits ? "mi" : "km"))")
-            .font(.system(size: 26, weight: .heavy, design: .rounded))
-            .foregroundStyle(palette.primaryText)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-        }
+        lengthWheel
       }
-      // Each grade lights one more bar of a rising scale; its name in the header.
+      // Each step lights one more bar of a rising scale; its name in the header, as the middle of the stepper is too
+      // narrow for it on 40 mm.
       Section {
-        wheel(L("elevation_profile_difficulty"), selection: Binding(get: { chosenGrade }, set: { grade = $0 }),
-              of: Array(0 ... 5)) { GradeScale(grade: $0) }
+        Stepper(value: clamped($grade, 0 ... 5), in: 0 ... 5) {
+          GradeScale(grade: clamped($grade, 0 ... 5).wrappedValue)
+            .frame(maxWidth: .infinity)
+        }
       } header: {
-        let grade = chosenGrade
+        let grade = clamped($grade, 0 ... 5).wrappedValue
         HStack {
           Text(L("elevation_profile_difficulty"))
             .lineLimit(1)
@@ -117,6 +112,8 @@ struct LoopScreen: View {
     }
     .navigationTitle(L("watch_loop_title"))
     .onChange(of: type) { length = chosenLength }
+    // A value stored out of bounds by an earlier build.
+    .onAppear { grade = min(max(grade, 0), 5) }
     .onDisappear {
       if progress != nil {
         navigator.cancelLoops()
@@ -140,12 +137,23 @@ struct LoopScreen: View {
     .buttonStyle(.plain)
   }
 
-  /// The platform's wheel: a swipe turns it, and the crown once it is tapped.
-  private func wheel(_ title: String, selection: Binding<Int>, of values: [Int],
-                     @ViewBuilder row: @escaping (Int) -> some View) -> some View {
-    Picker(title, selection: selection) {
-      ForEach(values, id: \.self) { value in
-        row(value).tag(value)
+  /// The watch's stepper on a stored value let a tap past its bound (the grade became 6): kept within it.
+  private func clamped(_ value: Binding<Int>, _ range: ClosedRange<Int>) -> Binding<Int> {
+    Binding(get: { min(max(value.wrappedValue, range.lowerBound), range.upperBound) },
+            set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) })
+  }
+
+  /// The platform's wheel for a number: a swipe turns it, and the crown once it is tapped.
+  private var lengthWheel: some View {
+    Picker(L("length"), selection: Binding(get: { chosenLength }, set: { length = $0 })) {
+      ForEach(lengths, id: \.self) { length in
+        // Heavy and rounded, as the side panel's digits; whole, without the "9.0" of a measured distance.
+        Text("\(length) \(L(model.imperialUnits ? "mi" : "km"))")
+          .font(.system(size: 26, weight: .heavy, design: .rounded))
+          .foregroundStyle(palette.primaryText)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .tag(length)
       }
     }
     .pickerStyle(.wheel)
@@ -200,7 +208,7 @@ struct LoopScreen: View {
     loops = nil
     progress = 0
     let lengthMeters = Double(chosenLength) * unitMeters
-    let grade = chosenGrade
+    let grade = clamped($grade, 0 ... 5).wrappedValue
     let bearing = direction >= 0 ? Double(direction) * 45 : nil
     Task {
       let found = await navigator.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,

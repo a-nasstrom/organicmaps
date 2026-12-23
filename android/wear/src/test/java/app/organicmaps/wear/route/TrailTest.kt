@@ -71,6 +71,16 @@ class TrailTest {
         assertEquals(2, loop.outline.size)
     }
 
+    @Test
+    fun loopSettingsStayWithinBounds() {
+        assertEquals(0, LoopSettings(grade = 0).harder(-1).grade)
+        assertEquals(5, LoopSettings(grade = 5).harder(1).grade)
+        // Any, north … northwest, any again.
+        assertEquals(0, LoopSettings(direction = -1).turned(1).direction)
+        assertEquals(7, LoopSettings(direction = -1).turned(-1).direction)
+        assertEquals(-1, LoopSettings(direction = 7).turned(1).direction)
+    }
+
     /** The layouts of SessionNative.nativeWayBack and nativeBackChoices. */
     @Test
     fun readsTheWayBackAndItsChoices() {

@@ -594,10 +594,18 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
 }
 
-+ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth looksAhead:(BOOL)looksAhead
++ (BOOL)isPositionLowNavigating:(BOOL)isNavigating
+                      recording:(BOOL)isRecording
+                      following:(BOOL)isFollowing
+                         turned:(BOOL)isMapTurned
+{
+  return wearable::screen::IsPositionLow(isNavigating, isRecording, isFollowing, isMapTurned);
+}
+
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth low:(BOOL)isLow
 {
   auto const anchor =
-      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, looksAhead);
+      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, isLow);
   return CGPointMake(anchor.x, anchor.y);
 }
 

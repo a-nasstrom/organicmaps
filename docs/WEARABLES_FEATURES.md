@@ -605,8 +605,10 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749; the glide to north up after step 7.
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
 each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
 position every 20 m, and at the map's turns); the position button brings the map back to the position
-gliding, also its turn and the position's place low on the screen on an outing with the map turned (north up,
-where the way may go down the screen, it stays in the middle and the map flat: the core's `LooksAhead`). With the wrist down no
+gliding, also its turn and the position's place low on the screen on an outing: along a route
+always, the compass button only turns the map around it; on a recording without a route while the map is turned (north
+up, where the way may go down the screen, it stays in the middle; the core's `IsPositionLow`). North up the map is flat
+(`LooksAhead`). With the wrist down no
 map is drawn (see [Always On](#always-on)); the camera follows the latest position at once, so the map is
 there when the wrist comes up.
 
@@ -1252,8 +1254,9 @@ recoveries in `guidance_simulation_tests.cpp`.
 ## Round trip variants
 
 What the user sees: Menu → Routes → Round trip: the way of travel, the length, the difficulty and the direction
-("Any", or one of eight: North … Northwest, each with its arrow). The length and the difficulty are wheels, turned by
-a swipe or the crown; on Wear OS the direction too. The difficulty:
+("Any", or one of eight: North … Northwest, each with its arrow). The length is a wheel, turned by a swipe or
+the crown, as only numbers are (the owner's choice of 2026-12-23). The difficulty is a stepper, on Wear OS the
+direction too:
 0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
 rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find routes" gives up to 3 loops from the
 user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
@@ -1281,7 +1284,9 @@ Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`;
 
 watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
 `LoopScreen` (the direction picker, `LoopOutline`, `GradeScale`; the length on one line, as "10 km" broke into
-letters on 40 mm; the grade's name in the header; both wheels on an offered value, whatever was stored); strings
+letters on 40 mm; the grade's name in the header, as the stepper's middle is too narrow on 40 mm; the stepper kept
+within its bounds, as the watch's stepper on a stored value let the grade reach 6; the wheel on an offered value);
+strings
 `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
 `watch_loop_grade_auto`.
 
@@ -1297,8 +1302,8 @@ walking east in Klagenfurt, the variants once taken for one way are another way 
 
 Regression checks, on 40, 46 and 49 mm: at 46.6257,14.2900, 10 km walking to the South: 3 loops, each shape
 below its white start dot, of other shapes; East: to the right of the dot; the length and the header
-"Difficulty … Very hard" on one line; each wheel by the crown, a slow swipe and a fling, the list still meanwhile;
-the difficulty from "Auto" with grey bars up to 5 and no further;
+"Difficulty … Very hard" on one line; the length's wheel by the crown, a slow swipe and a fling, the list still
+meanwhile; the difficulty's "−" down to "Auto" with grey bars, "+" up to 5 and no further;
 "Auto" finds loops; a row opens the route.
 
 History: step 12 of the plan.

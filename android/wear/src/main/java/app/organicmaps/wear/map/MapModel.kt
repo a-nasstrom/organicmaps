@@ -302,7 +302,7 @@ internal class MapModel(
             showMyPosition()
             return
         }
-        // The position glides to its other place with the turn.
+        // Without a route the position glides to its other place with the turn.
         if (isOuting) returning = Returning.turning(camera())
         if (isNavigating) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
         updateMapHeading(force = true)
@@ -525,10 +525,11 @@ internal class MapModel(
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: low when the map looks ahead, beside the panel.
+    // The core's place of the position: beside the panel, low along a route or while the map looks ahead.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, looksAhead)
+        val isLow = WearMapNative.nativeIsPositionLow(isNavigating, isTracking, isFollowing, isMapTurned)
+        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
 

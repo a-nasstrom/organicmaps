@@ -58,8 +58,8 @@ internal class WheelChoice<T>(
 )
 
 /**
- * One of a few values by a wheel, the platform's picker, turned by a swipe or the crown while it [isActive]. In a list
- * the others leave both to the list, so that it is scrolled past them.
+ * A number by a wheel, the platform's picker, turned by a swipe or the crown while it [isActive]; otherwise it leaves
+ * both to the list it is in, so that the list is scrolled past it.
  */
 @Composable
 internal fun <T> Wheel(
