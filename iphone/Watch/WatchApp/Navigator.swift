@@ -132,6 +132,8 @@ final class Navigator: ObservableObject {
   /// The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule, by the
   /// guidance's state); false without guidance.
   @Published private(set) var isTurnPanelDue = false
+  /// For the panel: how far the route is, from the first position off it; nil on it and where another way is no mistake.
+  @Published private(set) var metersToRoute: Double?
   /// Off the route for sure: the direction to the point of the route ahead to rejoin it, degrees clockwise from
   /// the north; nil on the route.
   @Published private(set) var rejoinCourse: Double?
@@ -1848,6 +1850,7 @@ final class Navigator: ObservableObject {
     isRerouting = false
     isWrongWay = false
     isTurnPanelDue = false
+    metersToRoute = nil
     waitingLocation = nil
     rejoinCourse = nil
     routeSnap = nil
@@ -2026,6 +2029,9 @@ final class Navigator: ObservableObject {
     arrivalSeconds = state.arrivalSeconds
     if isTurnPanelDue != state.turnPanelDue {
       isTurnPanelDue = state.turnPanelDue
+    }
+    if metersToRoute != state.metersToRoute?.doubleValue {
+      metersToRoute = state.metersToRoute?.doubleValue
     }
     rejoinCourse = state.offRoute && state.rejoinCourse >= 0 ? state.rejoinCourse : nil
     routeSnap = state.snapped
