@@ -1,9 +1,12 @@
 #include "testing/testing.hpp"
 
+#include "cpu_render/outdoor_places.hpp"
 #include "cpu_render/tile_renderer.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
+#include "indexer/feature_data.hpp"
 #include "indexer/map_style_reader.hpp"
 
 #include "platform/local_country_file.hpp"
@@ -12,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <numbers>
 #include <variant>
 #include <vector>
@@ -101,6 +105,58 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_City)
     if (overlay.m_isPathText)
       TEST(std::abs(overlay.m_angle) <= std::numbers::pi / 2 + 1e-5, (overlay.m_angle));
   }
+}
+
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_OverlayKinds)
+{
+  TileRenderer::Params params;
+  params.m_visualScale = 2;
+  TileRenderer const renderer(m_dataSource, params);
+  std::map<OverlayKind, size_t> counts;
+  for (int const zoom : {13, 17, 18})
+  {
+    auto const center = TileAt(m_cityCenter, zoom);
+    for (int dx = -2; dx <= 2; ++dx)
+    {
+      for (int dy = -2; dy <= 2; ++dy)
+      {
+        auto const list = renderer.Render({center.m_x + dx, center.m_y + dy, zoom});
+        for (auto const & overlay : list.m_overlays)
+        {
+          ++counts[overlay.m_kind];
+          TEST_EQUAL(overlay.m_isPathText, overlay.m_kind == OverlayKind::Way, (overlay.m_text));
+          TEST_EQUAL(overlay.m_form, OverlayForm::Plain, (overlay.m_text));
+          if (overlay.m_kind == OverlayKind::HouseNumber)
+            TEST(overlay.m_symbol.empty(), (overlay.m_text));
+        }
+      }
+    }
+  }
+  for (auto const kind : {OverlayKind::Other, OverlayKind::Way, OverlayKind::HouseNumber, OverlayKind::Place})
+    TEST_GREATER(counts[kind], 0, (kind, counts));
+}
+
+UNIT_TEST(OutdoorPlaces_ByTypes)
+{
+  classificator::Load();
+  auto const get = [](std::vector<base::StringIL> const & paths)
+  {
+    feature::TypesHolder types;
+    for (auto const & path : paths)
+      types.Add(classif().GetTypeByPath(path));
+    return GetOutdoorPlace(types);
+  };
+  TEST_EQUAL(get({{"natural", "spring"}}), OutdoorPlace::Water, ());
+  TEST_EQUAL(get({{"amenity", "drinking_water"}}), OutdoorPlace::Water, ());
+  TEST_EQUAL(get({{"amenity", "toilets"}}), OutdoorPlace::Toilets, ());
+  TEST_EQUAL(get({{"amenity", "shelter"}}), OutdoorPlace::Shelter, ());
+  TEST_EQUAL(get({{"amenity", "shelter", "basic_hut"}}), OutdoorPlace::Hut, ());
+  TEST_EQUAL(get({{"tourism", "alpine_hut"}}), OutdoorPlace::Hut, ());
+  TEST_EQUAL(get({{"natural", "peak"}}), OutdoorPlace::Peak, ());
+  TEST(!get({{"amenity", "cafe"}}), ());
+  // A stop's shelter.
+  TEST(!get({{"amenity", "shelter", "public_transport"}}), ());
+  TEST(!get({{"amenity", "shelter"}, {"highway", "bus_stop"}}), ());
 }
 
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_EmptyTile)
