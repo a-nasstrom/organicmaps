@@ -414,13 +414,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
                       s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
 }
 
-// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds
-// and its rests' seconds.
+// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds,
+// its rests' seconds and the meters done along the route before a kill.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv * env, jclass,
                                                                                          jlong handle, jdouble mono)
 {
   auto const outing = wearable::RestRatio::GetOuting(session_jni::Get(handle), mono);
-  return session_jni::ToJava(env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds});
+  return session_jni::ToJava(
+      env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds, outing.m_doneMeters});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

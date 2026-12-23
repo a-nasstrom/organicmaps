@@ -3,6 +3,7 @@
 #include "wearable/wearable_tests/gps_simulator.hpp"
 
 #include "wearable/guidance.hpp"
+#include "wearable/personal_pace.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -12,17 +13,22 @@
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
 
+#include "platform/platform.hpp"
+
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace way_back_tests
@@ -466,6 +472,67 @@ UNIT_TEST(WayBack_Resumed)
   back = GetResumeWayBack(line, {}, 100, mercator::ToLatLon(At(0, 100)));
   TEST(back.m_breaks.empty(), ());
   TEST_EQUAL(back.m_line, GetResumeLine(line, 100, mercator::ToLatLon(At(0, 100))), ());
+}
+
+// Killed twice on a way back of 2 km: each time the rest of the line is followed anew, and the way done goes on from
+// what it was, not from zero. Another line afterwards begins at zero.
+UNIT_TEST(WayBack_ProgressAfterAKill)
+{
+  auto const path = GetPlatform().TmpPathForFile("way_back_progress.journal");
+  auto session = std::make_unique<WorkoutSession>(WorkoutSession::Config{}, path, kMono, kWall);
+  std::vector<ms::LatLon> line = {LatLonAt(0, 2000), LatLonAt(0, 1000), LatLonAt(0, 0)};
+  std::vector<RouteBreak> breaks;
+  double mono = kMono;
+  int64_t wall = kWall;
+  // As the watches: followed from `from` on, the progress of the new line zero, then told along it to `to`; the
+  // completions first and last.
+  auto const follow = [&](double from, double to)
+  {
+    auto const built = Build({LatLonAt(0, 0), line, {}}, At(0, from));
+    Guidance guidance(built.m_route, VehicleType::Pedestrian);
+    session->OnProgress(mono, 0);
+    std::vector<double> told;
+    wearable_tests::GpsSimulation simulation;
+    simulation.m_stepMeters = 5;
+    for (auto const & fix : wearable_tests::Simulate({At(0, from), At(0, to)}, 1.4, simulation))
+    {
+      guidance.SetDoneMeters(RestRatio::GetOuting(*session, ++mono).m_doneMeters);
+      auto const state = guidance.Update(fix);
+      session->OnProgress(mono, built.m_route->GetTotalDistanceMeters() - state.m_distanceToEndMeters);
+      told.push_back(state.m_completion);
+    }
+    return std::make_pair(told.front(), told.back());
+  };
+  auto const kill = [&](double at)
+  {
+    session.reset();
+    session = WorkoutSession::Recover(path, mono += 60, wall += 3'600'000);
+    TEST(session, ());
+    line = GetResumeWayBack(line, breaks, session->GetPassedMeters().value_or(0), LatLonAt(0, at)).m_line;
+  };
+
+  auto [first, last] = follow(2000, 1100);
+  TEST_LESS(first, 0.02, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.45, 0.02, ());
+  kill(1100);
+  std::tie(first, last) = follow(1100, 500);
+  TEST_ALMOST_EQUAL_ABS(first, 0.45, 0.02, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.75, 0.02, ());
+  // Relaunched twice before the route is there again.
+  kill(500);
+  session.reset();
+  session = WorkoutSession::Recover(path, mono += 60, wall += 60'000);
+  std::tie(first, last) = follow(500, 200);
+  TEST_ALMOST_EQUAL_ABS(first, 0.75, 0.02, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.9, 0.02, ());
+
+  line = {LatLonAt(0, 200), LatLonAt(0, 0)};
+  std::tie(first, last) = follow(200, 100);
+  TEST_LESS(first, 0.1, ());
+  TEST_ALMOST_EQUAL_ABS(last, 0.5, 0.1, ());
+  TEST_EQUAL(session->GetDoneBeforeMeters(), 0, ());
+  session.reset();
+  std::filesystem::remove(path);
 }
 
 // A pause at one place and a gap of a few meters break nothing: the line goes on straight.

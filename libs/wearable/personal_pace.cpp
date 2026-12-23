@@ -206,6 +206,7 @@ RestRatio::Outing RestRatio::GetOuting(WorkoutSession const & session, double mo
   auto const snapshot = session.GetSnapshot(monoNow, false /* isNow */);
   outing.m_movingSeconds = snapshot.m_movingSeconds;
   outing.m_restSeconds = GetRestSeconds(session.GetPauses());
+  outing.m_doneMeters = session.GetDoneBeforeMeters();
   // To the snapshot's time, as the moving time.
   if (auto const start = session.GetPauseStartSeconds(); start && !session.IsPauseProvisional())
     outing.m_restSeconds += std::clamp(snapshot.m_totalSeconds - *start, 0.0, kMaxRestSeconds);

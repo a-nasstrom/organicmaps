@@ -521,8 +521,10 @@ void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)
   if (!rests)
     return;
   rests->SetOuting(outing);
-  if (m_guidance)
-    m_guidance->SetRestRatio(rests->Get());
+  if (!m_guidance)
+    return;
+  m_guidance->SetRestRatio(rests->Get());
+  m_guidance->SetDoneMeters(outing.m_doneMeters);
 }
 
 double WearRouter::GetArrivalSeconds(wearable::RestRatio::Outing const & outing)

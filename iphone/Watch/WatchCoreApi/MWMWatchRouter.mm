@@ -452,13 +452,14 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     _outingId = outing.m_id;
     _movingSeconds = outing.m_movingSeconds;
     _restSeconds = outing.m_restSeconds;
+    _doneMeters = outing.m_doneMeters;
   }
   return self;
 }
 
 - (wearable::RestRatio::Outing)coreOuting
 {
-  return {_outingId, _movingSeconds, _restSeconds};
+  return {_outingId, _movingSeconds, _restSeconds, _doneMeters};
 }
 
 @end
@@ -667,8 +668,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     return;
   if (outing)
     rests->SetOuting(outing.coreOuting);
-  if (_guidance)
-    _guidance->SetRestRatio(rests->Get());
+  if (!_guidance)
+    return;
+  _guidance->SetRestRatio(rests->Get());
+  if (outing)
+    _guidance->SetDoneMeters(outing.doneMeters);
 }
 
 - (double)plannedArrivalSeconds

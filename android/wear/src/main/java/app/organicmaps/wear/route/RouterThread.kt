@@ -86,6 +86,7 @@ internal class RouterThread(
             outing[SessionNative.Outing.ID].toLong(),
             outing[SessionNative.Outing.MOVING_SECONDS],
             outing[SessionNative.Outing.REST_SECONDS],
+            outing[SessionNative.Outing.DONE_METERS],
         )
     }
 

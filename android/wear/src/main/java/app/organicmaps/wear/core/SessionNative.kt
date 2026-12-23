@@ -302,6 +302,9 @@ internal object SessionNative {
 
         /** Its pauses, each up to a cap; a provisional one not yet. */
         const val REST_SECONDS = 2
+
+        /** The way done along the route before a kill, meters: the guidance's completion goes on from it. */
+        const val DONE_METERS = 3
     }
 
     /** The outing so far for the arrival's rests (wearable::RestRatio::GetOuting); see [Outing]. */

@@ -135,10 +135,11 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPace
                                                                                   jstring);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv *, jclass, jlong, jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong, jlong,
-                                                                                   jdouble, jdouble);
+                                                                                   jdouble, jdouble, jdouble);
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass, jlong,
-                                                                                           jlong, jdouble, jdouble);
+                                                                                           jlong, jdouble, jdouble,
+                                                                                           jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(JNIEnv *, jclass, jlong,
                                                                                        jdouble);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong, jdouble,
@@ -548,9 +549,9 @@ public:
   {
     auto const & o =
         FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeOuting(Env(), nullptr, m_handle, mono));
-    TEST_EQUAL(o.size(), 3, ());
+    TEST_EQUAL(o.size(), 4, ());
     m_raw.push_back(Raw("outing", o));
-    return {static_cast<int64_t>(o[0]), o[1], o[2]};
+    return {static_cast<int64_t>(o[0]), o[1], o[2], o[3]};
   }
 
   Lines const & GetRaw() const { return m_raw; }
@@ -626,7 +627,7 @@ public:
     auto const & outing = FakeJni::Doubles(
         Java_app_organicmaps_wear_core_SessionNative_nativeOuting(env, nullptr, session, kMonoStart + seconds));
     Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(env, nullptr, m_handle, static_cast<jlong>(outing[0]),
-                                                                outing[1], outing[2]);
+                                                                outing[1], outing[2], outing[3]);
     auto const & bytes = FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(
         env, nullptr, m_handle, seconds, fix.m_lat, fix.m_lon, AsFloat(fix.m_horizontalAccuracy),
         fix.m_speed ? AsFloat(fix.m_speed) : -1.0, fix.m_course ? AsFloat(fix.m_course) : -1.0));
@@ -918,15 +919,16 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   auto const outing =
       FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeOuting(env, nullptr, session, 2400));
   auto const core = wearable::RestRatio::GetOuting(*reinterpret_cast<wearable::WorkoutSession *>(session), 2400);
-  TEST_EQUAL(outing.size(), 3, ());
+  TEST_EQUAL(outing.size(), 4, ());
   TEST_EQUAL(static_cast<int64_t>(outing[0]), core.m_id, ());
   TEST_EQUAL(outing[1], core.m_movingSeconds, ());
   TEST_EQUAL(outing[2], core.m_restSeconds, ());
+  TEST_EQUAL(outing[3], core.m_doneMeters, ());
   TEST_EQUAL(core.m_restSeconds, 600.0, ());
   Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(env, nullptr, session);
 
   Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(env, nullptr, handle, core.m_id, core.m_movingSeconds,
-                                                              core.m_restSeconds);
+                                                              core.m_restSeconds, core.m_doneMeters);
   wearable::RestRatio rides;
   rides.SetOuting(core);
   TEST_ALMOST_EQUAL_ABS(planned(), routeSeconds * (1 + rides.Get()), 1e-6, ());
@@ -957,9 +959,10 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   auto paused = core;
   paused.m_restSeconds += 300;
   rides.SetOuting(paused);
-  TEST_ALMOST_EQUAL_ABS(Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
-                            env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds),
-                        leftSeconds * (1 + rides.Get()), 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(
+      Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
+          env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds, paused.m_doneMeters),
+      leftSeconds * (1 + rides.Get()), 1e-6, ());
 }
 // The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
 UNIT_TEST(WearBridge_WantsTerrainIsTheCore)

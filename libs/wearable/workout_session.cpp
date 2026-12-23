@@ -392,6 +392,9 @@ void WorkoutSession::Apply(Record const & record)
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
+      if (data.m_passedMeters == 0)
+        m_doneBeforeMeters = m_isLineCut ? m_doneBeforeMeters + m_passedMeters.value_or(0) : 0;
+      m_isLineCut = false;
       m_passedMeters = data.m_passedMeters;
     }
     else if constexpr (std::is_same_v<T, Terrain>)
@@ -422,6 +425,7 @@ void WorkoutSession::Apply(Record const & record)
       if (!data.m_isRelaunch)
         return;
       m_floorMs = std::max(m_floorMs, record.m_timeMs);
+      m_isLineCut = true;
       if (!kRelaunchGapIsPause || m_state == State::Ended || m_state == State::ManuallyPaused)
         return;
       // From the last record before the kill: the user decides whether to go on. Told, as any pause (finding R-2).

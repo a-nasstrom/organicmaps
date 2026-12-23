@@ -270,6 +270,11 @@ uint32_t Guidance::GetOffRouteCount() const
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
+  if (m_doneMeters > 0)
+  {
+    double const total = GetRoute().GetTotalDistanceMeters();
+    state.m_completion = (m_doneMeters + state.m_completion * total) / (m_doneMeters + total);
+  }
   ApplyBreaks(state);
   // Gone off in a break and on the route after it, until that is sure: nothing to show either.
   m_isOffInBreak = state.m_offRoute && (state.m_isInBreak || (m_isOffInBreak && state.m_onRoute));

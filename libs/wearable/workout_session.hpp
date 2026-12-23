@@ -213,6 +213,10 @@ public:
   void OnTerrain(double mono, double lat, double lon, double meters);
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
+  // Along the line followed when the app was killed, up to there: a recovered navigation follows the rest of it as a
+  // new line, and the way done on it goes on from this (Guidance::SetDoneMeters). After more kills their sum; 0 once
+  // another line is followed.
+  double GetDoneBeforeMeters() const { return m_doneBeforeMeters; }
   // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
   void SetPaused(double mono, bool paused);
   // ManuallyPaused by the user's SetPaused, not by a relaunch's gap (the recovery's question).
@@ -343,6 +347,9 @@ private:
   bool m_isGpsResting = false;
   std::optional<bool> m_isStill;
   std::optional<double> m_passedMeters;
+  double m_doneBeforeMeters = 0;
+  // Relaunched, and no progress since: the next new line is the rest of the last one.
+  bool m_isLineCut = false;
   WorkoutRouteFilter m_route;
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;

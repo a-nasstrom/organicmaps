@@ -276,7 +276,7 @@ public:
     @autoreleasepool
     {
       MWMWatchOuting * o = m_workout.outing;
-      return {o.outingId, o.movingSeconds, o.restSeconds};
+      return {o.outingId, o.movingSeconds, o.restSeconds, o.doneMeters};
     }
   }
   Lines TakeEvents() override

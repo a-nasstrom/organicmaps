@@ -198,6 +198,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) int64_t outingId;
 @property(nonatomic, readonly) double movingSeconds;
 @property(nonatomic, readonly) double restSeconds;
+/// The way done along the route before a kill: `completion` goes on from it.
+@property(nonatomic, readonly) double doneMeters;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

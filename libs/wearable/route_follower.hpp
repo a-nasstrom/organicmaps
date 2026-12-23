@@ -65,7 +65,7 @@ public:
     bool m_isTurnPanelDue = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
-    // Of the route passed, from 0 to 1.
+    // Of the route passed, from 0 to 1; after a kill of the whole of it (Guidance::SetDoneMeters).
     double m_completion = 0;
     // Off the route: how far it is, to get back to it.
     double m_distanceToRouteMeters = 0;
