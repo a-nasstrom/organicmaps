@@ -46,13 +46,14 @@ NSNumber * ToNumber(std::optional<double> const & value)
 
 @implementation MWMWatchPanelTurn
 
-- (instancetype)initWithMeters:(double)meters emphasised:(BOOL)isEmphasised
+- (instancetype)initWithMeters:(double)meters emphasised:(BOOL)isEmphasised distanceShown:(BOOL)isDistanceShown
 {
   self = [super init];
   if (self)
   {
     _meters = meters;
     _isEmphasised = isEmphasised;
+    _isDistanceShown = isDistanceShown;
   }
   return self;
 }
@@ -88,7 +89,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
     core.m_heartRate = side_panel_bridge::Known(input.heartRate);
     core.m_metersDone = side_panel_bridge::Known(input.metersDone);
     core.m_ascent = side_panel_bridge::Known(input.ascent);
-    core.m_speed = side_panel_bridge::Known(input.speed);
+    core.m_averageSpeed = side_panel_bridge::Known(input.averageSpeed);
     core.m_isPositionLost = input.isPositionLost;
     core.m_isPausedByUser = input.isPausedByUser;
     core.m_isAutoPaused = input.isAutoPaused;
@@ -112,10 +113,14 @@ NSNumber * ToNumber(std::optional<double> const & value)
     _state = static_cast<MWMWatchOutingState>(panel.m_state);
     _heartRate = side_panel_bridge::ToNumber(panel.m_heartRate);
     if (panel.m_turn)
-      _turn = [[MWMWatchPanelTurn alloc] initWithMeters:panel.m_turn->m_meters emphasised:panel.m_turn->m_isEmphasised];
+      _turn = [[MWMWatchPanelTurn alloc] initWithMeters:panel.m_turn->m_meters
+                                             emphasised:panel.m_turn->m_isEmphasised
+                                          distanceShown:panel.m_turn->m_isDistanceShown];
     _mainField = [[MWMWatchPanelField alloc] initWithField:panel.m_main];
-    if (panel.m_accent)
-      _accentField = [[MWMWatchPanelField alloc] initWithField:*panel.m_accent];
+    NSMutableArray<MWMWatchPanelField *> * lines = [NSMutableArray array];
+    for (auto const & line : panel.m_lines)
+      [lines addObject:[[MWMWatchPanelField alloc] initWithField:line]];
+    _lines = lines;
     _isMainDimmed = panel.m_isMainDimmed;
     _isToStart = panel.m_isToStart;
     _progress = side_panel_bridge::ToNumber(panel.m_progress);

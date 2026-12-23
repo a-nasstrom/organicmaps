@@ -57,7 +57,7 @@ class SidePanelParityTest {
                     heartRate = known(5),
                     metersDone = known(6),
                     ascent = known(7),
-                    speed = known(8),
+                    averageSpeed = known(8),
                     isPositionLost = flag(9),
                     isPausedByUser = flag(10),
                     isAutoPaused = flag(11),
@@ -74,15 +74,10 @@ class SidePanelParityTest {
         val inputs = lines("panel_in")
         assertEquals(inputs.size, panels.size)
         inputs.zip(panels).forEach { (input, panel) ->
-            val isRide = input[0].toInt() == WorkoutKind.RIDE.code
             val hasRoute = input[12] != 0.0
+            // One for a walk and a ride, but along the phone's route not measured here.
             val isRecording = input[22] != 0.0
-            val main =
-                when {
-                    isRide && isRecording -> Metric.CURRENT_SPEED
-                    hasRoute -> Metric.REMAINING_DISTANCE
-                    else -> Metric.DISTANCE
-                }
+            val main = if (hasRoute && !isRecording) Metric.REMAINING_DISTANCE else Metric.AVERAGE_SPEED
             assertEquals(main, panel.main.metric)
             val isCurrent = panel.state == SidePanel.State.CURRENT
             assertEquals(input[5].takeIf { !it.isNaN() && isCurrent }, panel.heartRate)
@@ -95,9 +90,9 @@ class SidePanelParityTest {
                 state = SidePanel.State.CURRENT,
                 heartRate = 131.0,
                 turn = null,
-                main = SidePanel.Field(Metric.DISTANCE, 4200.0),
+                main = SidePanel.Field(Metric.AVERAGE_SPEED, 5.5),
                 isMainDimmed = false,
-                accent = SidePanel.Field(Metric.ASCENT, 310.0),
+                lines = listOf(SidePanel.Field(Metric.ASCENT, 310.0), SidePanel.Field(Metric.DISTANCE, 4200.0)),
                 isToStart = false,
                 progress = null,
                 share = 0.38,
@@ -106,9 +101,17 @@ class SidePanelParityTest {
         )
         val withTurn = panels.first { it.turn?.isEmphasised == true }
         assertEquals(SidePanel.Turn(120.0, true), withTurn.turn)
-        assertEquals(SidePanel.Field(Metric.REMAINING_ASCENT, 540.0), withTurn.accent)
+        assertEquals(
+            listOf(SidePanel.Field(Metric.REMAINING_ASCENT, 540.0), SidePanel.Field(Metric.REMAINING_DISTANCE, 7800.0)),
+            withTurn.lines,
+        )
+        // The finish's distance once: alone in the large number without a workout.
+        inputs.zip(panels).filter { (_, panel) -> panel.turn != null }.forEach { (input, panel) ->
+            val isTold = panel.main.metric == Metric.REMAINING_DISTANCE && panel.main.value != null
+            assertEquals(input[23] == 0.0 || !isTold, panel.turn!!.isDistanceShown)
+        }
         assertEquals(0.35, withTurn.progress!!, 0.0)
-        assertTrue(panels.any { it.accent?.metric == Metric.ARRIVAL && it.accent?.value == 9000.0 })
+        assertTrue(panels.any { SidePanel.Field(Metric.ARRIVAL, 9000.0) in it.lines })
         assertEquals(SidePanel.State.entries.toSet(), panels.map { it.state }.toSet())
     }
 }

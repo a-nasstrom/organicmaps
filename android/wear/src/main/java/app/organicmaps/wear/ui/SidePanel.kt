@@ -23,8 +23,8 @@ internal data class SidePanelInput(
     val heartRate: Double? = null,
     val metersDone: Double? = null,
     val ascent: Double? = null,
-    /** Meters per second. */
-    val speed: Double? = null,
+    /** Meters per second, over the moving time. */
+    val averageSpeed: Double? = null,
     /** No position for a while, or a pause that may be the GPS's. */
     val isPositionLost: Boolean = false,
     val isPausedByUser: Boolean = false,
@@ -34,7 +34,7 @@ internal data class SidePanelInput(
     /** The route followed, the watch's or the phone's. */
     val route: Route? = null,
 ) {
-    /** Whether the accent line shows; for the screenshots also whatever the screen. */
+    /** Whether both lines under the large number show; for the screenshots also whatever the screen. */
     enum class AccentMode { BY_SCREEN, ALWAYS, NEVER }
 
     data class Route(
@@ -63,7 +63,7 @@ internal data class SidePanelInput(
         values[Input.HEART_RATE] = number(heartRate)
         values[Input.METERS_DONE] = number(metersDone)
         values[Input.ASCENT] = number(ascent)
-        values[Input.SPEED] = number(speed)
+        values[Input.AVERAGE_SPEED] = number(averageSpeed)
         values[Input.IS_POSITION_LOST] = number(isPositionLost)
         values[Input.IS_PAUSED_BY_USER] = number(isPausedByUser)
         values[Input.IS_AUTO_PAUSED] = number(isAutoPaused)
@@ -127,7 +127,7 @@ internal fun AppState.sidePanelInput(width: Double, height: Double, isRound: Boo
         heartRate = workout.readings.heartRate.takeIf { isRunning },
         metersDone = values?.meters,
         ascent = values?.ascent,
-        speed = values?.speed,
+        averageSpeed = values?.averageSpeed,
         isPositionLost = waitsForPosition,
         isPausedByUser = workout.pause == Workout.WorkoutPause.BY_USER,
         isAutoPaused = workout.pause == Workout.WorkoutPause.BY_ITSELF,
@@ -189,8 +189,8 @@ internal data class SidePanel(
     val main: Field,
     /** Paused: the large number stands still. */
     val isMainDimmed: Boolean,
-    /** Its value always known. */
-    val accent: Field?,
+    /** Under it, from the top down: two at most, their values always known. */
+    val lines: List<Field>,
     /** The distance left is to the route's start. */
     val isToStart: Boolean,
     /** Along the route, from 0 to 1; null without a route. */
@@ -201,7 +201,12 @@ internal data class SidePanel(
     /** Whether the numbers are of now. */
     enum class State { CURRENT, POSITION_LOST, PAUSED, AUTO_PAUSED }
 
-    data class Turn(val meters: Double, val isEmphasised: Boolean)
+    data class Turn(
+        val meters: Double,
+        val isEmphasised: Boolean,
+        /** Not at the finish while the large number is the same distance: the sign alone. */
+        val isDistanceShown: Boolean = true,
+    )
 
     data class Field(val metric: Metric, val value: Double?)
 
@@ -212,14 +217,25 @@ internal data class SidePanel(
         fun read(values: DoubleArray): SidePanel {
             fun known(index: Int) = values[index].takeIf { !it.isNaN() }
 
-            fun metric(index: Int) = known(index)?.let { Metric.entries[it.toInt()] }
+            fun line(metric: Int, value: Int) = known(metric)?.let { Field(Metric.entries[it.toInt()], known(value)) }
             return SidePanel(
                 state = State.entries[values[Panel.STATE].toInt()],
                 heartRate = known(Panel.HEART_RATE),
-                turn = known(Panel.TURN_METERS)?.let { Turn(it, values[Panel.IS_TURN_EMPHASISED] != 0.0) },
+                turn =
+                    known(Panel.TURN_METERS)?.let {
+                        Turn(
+                            meters = it,
+                            isEmphasised = values[Panel.IS_TURN_EMPHASISED] != 0.0,
+                            isDistanceShown = values[Panel.IS_TURN_DISTANCE_SHOWN] != 0.0,
+                        )
+                    },
                 main = Field(Metric.entries[values[Panel.MAIN_METRIC].toInt()], known(Panel.MAIN_VALUE)),
                 isMainDimmed = values[Panel.IS_MAIN_DIMMED] != 0.0,
-                accent = metric(Panel.ACCENT_METRIC)?.let { Field(it, known(Panel.ACCENT_VALUE)) },
+                lines =
+                    listOfNotNull(
+                        line(Panel.LINE_METRIC, Panel.LINE_VALUE),
+                        line(Panel.SECOND_LINE_METRIC, Panel.SECOND_LINE_VALUE),
+                    ),
                 isToStart = values[Panel.IS_TO_START] != 0.0,
                 progress = known(Panel.PROGRESS),
                 share = values[Panel.SHARE],

@@ -21,7 +21,7 @@ internal object SidePanelNative {
         const val HEART_RATE = 5
         const val METERS_DONE = 6
         const val ASCENT = 7
-        const val SPEED = 8
+        const val AVERAGE_SPEED = 8
         const val IS_POSITION_LOST = 9
         const val IS_PAUSED_BY_USER = 10
         const val IS_AUTO_PAUSED = 11
@@ -48,13 +48,16 @@ internal object SidePanelNative {
         const val IS_TURN_EMPHASISED = 3
         const val MAIN_METRIC = 4
         const val MAIN_VALUE = 5
-        const val ACCENT_METRIC = 6
-        const val ACCENT_VALUE = 7
+        const val LINE_METRIC = 6
+        const val LINE_VALUE = 7
         const val IS_TO_START = 8
         const val PROGRESS = 9
         const val SHARE = 10
         const val IS_MAIN_DIMMED = 11
-        const val SIZE = 12
+        const val IS_TURN_DISTANCE_SHOWN = 12
+        const val SECOND_LINE_METRIC = 13
+        const val SECOND_LINE_VALUE = 14
+        const val SIZE = 15
     }
 
     init {

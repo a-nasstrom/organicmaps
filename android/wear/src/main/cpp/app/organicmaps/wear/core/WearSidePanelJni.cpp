@@ -20,7 +20,7 @@ using namespace wearable;
 using namespace wearable::screen;
 
 jsize constexpr kInputSize = 24;
-jsize constexpr kPanelSize = 12;
+jsize constexpr kPanelSize = 15;
 
 std::optional<double> Known(double value)
 {
@@ -68,7 +68,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   input.m_heartRate = Known(v[5]);
   input.m_metersDone = Known(v[6]);
   input.m_ascent = Known(v[7]);
-  input.m_speed = Known(v[8]);
+  input.m_averageSpeed = Known(v[8]);
   input.m_isPositionLost = v[9] != 0;
   input.m_isPausedByUser = v[10] != 0;
   input.m_isAutoPaused = v[11] != 0;
@@ -90,20 +90,25 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
 
   auto const panel = GetSidePanel(input);
   auto const & turn = panel.m_turn;
-  auto const & accent = panel.m_accent;
+  auto const & lines = panel.m_lines;
   double const nan = OrNan({});
+  auto const metric = [&](size_t i) { return i < lines.size() ? static_cast<double>(lines[i].m_metric) : nan; };
+  auto const value = [&](size_t i) { return i < lines.size() ? OrNan(lines[i].m_value) : nan; };
   jdouble const result[kPanelSize] = {static_cast<double>(panel.m_state),
                                       OrNan(panel.m_heartRate),
                                       turn ? turn->m_meters : nan,
                                       turn && turn->m_isEmphasised ? 1.0 : 0.0,
                                       static_cast<double>(panel.m_main.m_metric),
                                       OrNan(panel.m_main.m_value),
-                                      accent ? static_cast<double>(accent->m_metric) : nan,
-                                      accent ? OrNan(accent->m_value) : nan,
+                                      metric(0),
+                                      value(0),
                                       panel.m_isToStart ? 1.0 : 0.0,
                                       OrNan(panel.m_progress),
                                       panel.m_share,
-                                      panel.m_isMainDimmed ? 1.0 : 0.0};
+                                      panel.m_isMainDimmed ? 1.0 : 0.0,
+                                      turn && turn->m_isDistanceShown ? 1.0 : 0.0,
+                                      metric(1),
+                                      value(1)};
   auto const array = env->NewDoubleArray(kPanelSize);
   env->SetDoubleArrayRegion(array, 0, kPanelSize, result);
   return array;

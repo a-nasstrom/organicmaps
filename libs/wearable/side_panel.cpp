@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <iterator>
 
 namespace wearable::screen
 {
@@ -21,12 +22,12 @@ OutingState GetState(SidePanelInput const & input)
   return input.m_isAutoPaused ? OutingState::AutoPaused : OutingState::Current;
 }
 
-std::optional<SidePanel::Field> FirstKnown(std::initializer_list<SidePanel::Field> fields)
+std::vector<SidePanel::Field> GetKnown(std::initializer_list<SidePanel::Field> fields)
 {
-  for (auto const & field : fields)
-    if (field.m_value)
-      return field;
-  return {};
+  std::vector<SidePanel::Field> known;
+  std::copy_if(fields.begin(), fields.end(), std::back_inserter(known),
+               [](auto const & field) { return field.m_value.has_value(); });
+  return known;
 }
 }  // namespace
 
@@ -35,12 +36,12 @@ double GetPanelShare(bool isRound)
   return isRound ? kPanelShareRound : kPanelShareRectangular;
 }
 
-bool ShowsAccent(ScreenSize const & screen, AccentMode mode)
+bool HasTwoLines(ScreenSize const & screen, AccentMode mode)
 {
   switch (mode)
   {
   case AccentMode::ByScreen:
-    return screen.m_height >= (screen.m_isRound ? kMinAccentHeightRound : kMinAccentHeightRectangular);
+    return screen.m_height >= (screen.m_isRound ? kMinTwoLinesHeightRound : kMinTwoLinesHeightRectangular);
   case AccentMode::Always: return true;
   case AccentMode::Never: return false;
   }
@@ -49,7 +50,6 @@ bool ShowsAccent(ScreenSize const & screen, AccentMode mode)
 
 SidePanel GetSidePanel(SidePanelInput const & input)
 {
-  bool const isRide = input.m_kind == WorkoutKind::Ride;
   SidePanel panel;
   panel.m_state = GetState(input);
   if (panel.m_state == OutingState::Current)
@@ -57,7 +57,7 @@ SidePanel GetSidePanel(SidePanelInput const & input)
   panel.m_isMainDimmed = input.m_isPausedByUser || input.m_isAutoPaused;
   panel.m_share = GetPanelShare(input.m_screen.m_isRound);
 
-  std::optional<SidePanel::Field> accent;
+  panel.m_main = {Metric::AverageSpeed, input.m_averageSpeed};
   if (input.m_route)
   {
     auto const & route = *input.m_route;
@@ -68,38 +68,30 @@ SidePanel GetSidePanel(SidePanelInput const & input)
       panel.m_progress = std::clamp(*route.m_completion, 0.0, 1.0);
 
     SidePanel::Field const left{Metric::RemainingDistance, route.m_metersLeft};
-    if (isRide && !input.m_isRecording)
+    SidePanel::Field const arrival{Metric::Arrival, route.m_arrivalSeconds};
+    SidePanel::Field const climb{Metric::RemainingAscent,
+                                 route.m_isOnApproach ? std::optional<double>() : route.m_ascentLeft};
+    // The distance to the finish once: under its sign, or in the large number.
+    bool const isFinishTold = panel.m_turn && route.m_isTurnFinish;
+    if (input.m_isRecording)
     {
-      panel.m_main = left;
-    }
-    else if (isRide)
-    {
-      panel.m_main = {Metric::CurrentSpeed, input.m_speed};
-      // The distance to the finish once.
-      bool const isLeftTold = panel.m_turn && route.m_isTurnFinish;
-      accent = FirstKnown({isLeftTold ? SidePanel::Field{Metric::Arrival, route.m_arrivalSeconds} : left});
+      panel.m_lines = GetKnown({climb, isFinishTold ? arrival : left});
     }
     else
     {
       panel.m_main = left;
-      accent =
-          FirstKnown({{Metric::RemainingAscent, route.m_isOnApproach ? std::optional<double>() : route.m_ascentLeft},
-                      {Metric::Arrival, route.m_arrivalSeconds}});
+      panel.m_lines = GetKnown({climb, arrival});
+      if (isFinishTold)
+        panel.m_turn->m_isDistanceShown = !left.m_value;
     }
-  }
-  else if (isRide)
-  {
-    panel.m_main = {Metric::CurrentSpeed, input.m_speed};
-    accent = FirstKnown({{Metric::Distance, input.m_metersDone}});
   }
   else
   {
-    panel.m_main = {Metric::Distance, input.m_metersDone};
-    accent = FirstKnown({{Metric::Ascent, input.m_ascent}});
+    panel.m_lines = GetKnown({{Metric::Ascent, input.m_ascent}, {Metric::Distance, input.m_metersDone}});
   }
 
-  if (ShowsAccent(input.m_screen, input.m_accentMode))
-    panel.m_accent = accent;
+  if (panel.m_lines.size() > 1 && !HasTwoLines(input.m_screen, input.m_accentMode))
+    panel.m_lines.erase(panel.m_lines.begin());
   return panel;
 }
 

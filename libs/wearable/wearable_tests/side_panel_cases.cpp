@@ -44,7 +44,7 @@ Line ToLine(SidePanelInput const & input)
                                input.m_heartRate,
                                input.m_metersDone,
                                input.m_ascent,
-                               input.m_speed,
+                               input.m_averageSpeed,
                                B(input.m_isPositionLost),
                                B(input.m_isPausedByUser),
                                B(input.m_isAutoPaused),
@@ -74,7 +74,7 @@ SidePanelInput ToPanelInput(Line const & line)
   input.m_heartRate = v[5];
   input.m_metersDone = v[6];
   input.m_ascent = v[7];
-  input.m_speed = v[8];
+  input.m_averageSpeed = v[8];
   input.m_isPositionLost = flag(9);
   input.m_isPausedByUser = flag(10);
   input.m_isAutoPaused = flag(11);
@@ -87,11 +87,13 @@ SidePanelInput ToPanelInput(Line const & line)
 Line ToLine(SidePanel const & panel)
 {
   auto const & turn = panel.m_turn;
-  auto const & accent = panel.m_accent;
+  auto const & lines = panel.m_lines;
+  auto const metric = [&lines](size_t i) { return i < lines.size() ? E(lines[i].m_metric) : Value(); };
+  auto const value = [&lines](size_t i) { return i < lines.size() ? lines[i].m_value : Value(); };
   return MakeLine("panel", {E(panel.m_state), panel.m_heartRate, turn ? Value(turn->m_meters) : Value(),
-                            B(turn && turn->m_isEmphasised), E(panel.m_main.m_metric), panel.m_main.m_value,
-                            accent ? E(accent->m_metric) : Value(), accent ? accent->m_value : Value(),
-                            B(panel.m_isToStart), panel.m_progress, panel.m_share, B(panel.m_isMainDimmed)});
+                            B(turn && turn->m_isEmphasised), E(panel.m_main.m_metric), panel.m_main.m_value, metric(0),
+                            value(0), B(panel.m_isToStart), panel.m_progress, panel.m_share, B(panel.m_isMainDimmed),
+                            B(turn && turn->m_isDistanceShown), metric(1), value(1)});
 }
 
 Line ToLine(NoticeInput const & input)
