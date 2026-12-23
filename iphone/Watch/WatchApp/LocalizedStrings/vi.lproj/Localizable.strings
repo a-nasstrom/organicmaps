@@ -446,6 +446,9 @@
 /* Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. */
 "watch_rerouting" = "Đang tính lại tuyến đường…";
 
+/* Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. */
+"watch_mark_waiting_for_gps" = "Mark %d waits for GPS";
+
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "Lệch tuyến";
 
@@ -776,7 +779,7 @@
 /* Watch apps: a row of the question where to go back to: the start of the outing. */
 "watch_back_to_the_start" = "Đến điểm xuất phát";
 
-/* Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. */
+/* Watch apps, settings: the way the Back card of an outing leads by; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. */
 "watch_back_leads" = "Đường quay lại";
 
 /* Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. */

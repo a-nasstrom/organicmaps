@@ -323,6 +323,8 @@
     <string name="watch_route_calculating">Planning the route…</string>
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
     <string name="watch_rerouting">Recalculating the route…</string>
+    <!-- Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. -->
+    <string name="watch_mark_waiting_for_gps">Mark %d waits for GPS</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
     <string name="watch_off_route">Off the route</string>
     <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
@@ -525,8 +527,8 @@
     <string name="watch_back_to_mark">To the last mark</string>
     <!-- Watch apps: a row of the question where to go back to: the start of the outing. -->
     <string name="watch_back_to_the_start">To the start</string>
-    <!-- Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
-    <string name="watch_back_leads">Back leads</string>
+    <!-- Watch apps, settings: the way the Back card of an outing leads by; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
+    <string name="watch_back_leads">Way back</string>
     <!-- Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. -->
     <string name="watch_back_ask">Ask each time</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->

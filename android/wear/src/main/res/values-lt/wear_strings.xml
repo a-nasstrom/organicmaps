@@ -525,7 +525,7 @@
     <string name="watch_back_to_mark">Iki paskutinės žymos</string>
     <!-- Watch apps: a row of the question where to go back to: the start of the outing. -->
     <string name="watch_back_to_the_start">Į pradžią</string>
-    <!-- Watch apps, settings: what the Back card of an outing does; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
+    <!-- Watch apps, settings: the way the Back card of an outing leads by; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
     <string name="watch_back_leads">Atgal veda</string>
     <!-- Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. -->
     <string name="watch_back_ask">Klausti kaskart</string>
