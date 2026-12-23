@@ -207,9 +207,21 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetStyle(JNIEnv *, jclass, jlong handle,
-                                                                                       jboolean outdoors, jboolean dark)
+                                                                                       jboolean outdoors, jint view)
 {
-  return Map(handle).SetStyle(outdoors, dark);
+  return Map(handle).SetStyle(outdoors, static_cast<wearable::View>(view));
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetOuting(JNIEnv *, jclass, jlong handle,
+                                                                                        jboolean isActive,
+                                                                                        jboolean hasPosition,
+                                                                                        jdouble lat, jdouble lon,
+                                                                                        jfloat freeWidthPx)
+{
+  wearable::Outing outing{static_cast<bool>(isActive), {}, freeWidthPx};
+  if (hasPosition)
+    outing.m_position = mercator::FromLatLon(lat, lon);
+  return Map(handle).SetOuting(outing);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTrails(JNIEnv *, jclass, jlong handle,

@@ -9,11 +9,6 @@ internal enum class View {
     DARK,
     NEON_BLUE,
     ROADSTER,
-    ;
-
-    companion object {
-        fun of(isDarkMap: Boolean): View = if (isDarkMap) DARK else LIGHT
-    }
 }
 
 /**

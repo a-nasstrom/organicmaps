@@ -4,6 +4,7 @@
 #include "cpu_render/overlay_placer.hpp"
 #include "cpu_render/tile_renderer.hpp"
 
+#include "wearable/map_labels.hpp"
 #include "wearable/user_layer.hpp"
 
 #include "indexer/map_style.hpp"
@@ -151,6 +152,10 @@ public:
   void SetStyle(MapStyle style);
   MapStyle GetStyle() const { return m_params.m_style; }
 
+  // Starts and ends the outing's look of the map (map_labels.hpp) and follows the user on it; the tiles stay. Returns
+  // whether the labels must be placed again.
+  bool SetOuting(Outing const & outing);
+
   UserLayer & GetUserLayer() { return m_userLayer; }
   UserFrame GetUserFrame(Viewport const & viewport) const;
 
@@ -159,6 +164,7 @@ private:
   void UpdateRelations();
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);
   void ClearOverlays();
+  OutingStyle GetOutingStyle() const;
 
   Params m_params;
   std::unique_ptr<FrozenDataSource> m_dataSource;
@@ -168,6 +174,9 @@ private:
   std::set<std::string> m_brokenMaps;
   m2::RectD m_countryBounds;
   UserLayer m_userLayer;
+  Outing m_outing;
+  FollowedWay m_followedWay;
+  double m_fontScale = 1;
   cpu_render::SymbolAtlas m_symbols;
   std::unique_ptr<terrain::TerrainProvider> m_terrain;
   bool m_terrainVisible = false;

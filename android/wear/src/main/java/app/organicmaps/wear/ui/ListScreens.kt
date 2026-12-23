@@ -174,14 +174,7 @@ private class SettingsTexts(
         fun of(state: AppState): SettingsTexts {
             val settings = state.settings
             return SettingsTexts(
-                appearance =
-                    stringResource(
-                        when (settings.appearance) {
-                            Appearance.AUTO -> R.string.auto
-                            Appearance.LIGHT -> R.string.pref_appearance_light
-                            Appearance.DARK -> R.string.pref_appearance_dark
-                        },
-                    ),
+                appearance = settings.appearance.title(),
                 units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres),
                 namePlacement = stringResource(settings.namePlacement.title),
                 gpsMode = stringResource(settings.gpsMode.title),
@@ -363,6 +356,20 @@ internal fun NamePlacementScreen(state: AppState, onDone: () -> Unit) {
         state.change(state.settings.copy(namePlacement = placement))
         onDone()
     }
+}
+
+@Composable
+internal fun Appearance.title(): String = when (this) {
+    Appearance.AUTO -> stringResource(R.string.auto)
+
+    Appearance.LIGHT -> stringResource(R.string.pref_appearance_light)
+
+    Appearance.DARK -> stringResource(R.string.pref_appearance_dark)
+
+    // Names, the same in every language.
+    Appearance.NEON_BLUE -> "Neon Blue"
+
+    Appearance.ROADSTER -> "Roadster"
 }
 
 private val NamePlacement.title: Int

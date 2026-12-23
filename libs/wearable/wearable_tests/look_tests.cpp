@@ -71,6 +71,21 @@ UNIT_TEST(Look_EveryRoleIsSet)
   }
 }
 
+UNIT_TEST(Look_MapStyleOfAView)
+{
+  TEST_EQUAL(GetMapStyle(View::Light, false), MapStyleDefaultLight, ());
+  TEST_EQUAL(GetMapStyle(View::Dark, false), MapStyleDefaultDark, ());
+  TEST_EQUAL(GetMapStyle(View::Light, true), MapStyleOutdoorsLight, ());
+  TEST_EQUAL(GetMapStyle(View::Dark, true), MapStyleOutdoorsDark, ());
+  for (bool const outdoors : {false, true})
+  {
+    TEST_EQUAL(GetMapStyle(View::NeonBlue, outdoors), MapStyleOutdoorsNeonBlue, ());
+    TEST_EQUAL(GetMapStyle(View::Roadster, outdoors), MapStyleOutdoorsRoadster, ());
+    for (auto const view : kViews)
+      TEST_EQUAL(GetView(GetMapStyle(view, outdoors)), view, (outdoors));
+  }
+}
+
 UNIT_TEST(Look_ColorsInTheOrderOfTheFields)
 {
   auto const & look = GetLook(View::NeonBlue);

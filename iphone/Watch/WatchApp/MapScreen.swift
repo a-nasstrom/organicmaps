@@ -775,6 +775,7 @@ private struct MapLayerView: View {
           .rotationEffect(.degrees(placement.rotation), anchor: placement.anchor)
           .offset(placement.offset)
           .frame(width: size.width, height: size.height)
+        MapLabelsView(layer: layer)
       } else {
         ProgressView()
           .frame(maxWidth: .infinity, maxHeight: .infinity)

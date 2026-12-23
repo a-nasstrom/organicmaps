@@ -129,6 +129,29 @@ std::string DebugPrint(View view)
   return "Unknown";
 }
 
+MapStyle GetMapStyle(View view, bool outdoors)
+{
+  switch (view)
+  {
+  case View::Light: return outdoors ? MapStyleOutdoorsLight : MapStyleDefaultLight;
+  case View::Dark: return outdoors ? MapStyleOutdoorsDark : MapStyleDefaultDark;
+  case View::NeonBlue: return MapStyleOutdoorsNeonBlue;
+  case View::Roadster: return MapStyleOutdoorsRoadster;
+  case View::Count: break;
+  }
+  UNREACHABLE();
+}
+
+View GetView(MapStyle style)
+{
+  switch (style)
+  {
+  case MapStyleOutdoorsNeonBlue: return View::NeonBlue;
+  case MapStyleOutdoorsRoadster: return View::Roadster;
+  default: return MapStyleIsDark(style) ? View::Dark : View::Light;
+  }
+}
+
 Look const & GetLook(View view)
 {
   switch (view)
