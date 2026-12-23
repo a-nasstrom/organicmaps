@@ -271,6 +271,9 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
   ApplyBreaks(state);
+  // Gone off in a break and on the route after it, until that is sure: nothing to show either.
+  m_isOffInBreak = state.m_offRoute && (state.m_isInBreak || (m_isOffInBreak && state.m_onRoute));
+  state.m_isOffRouteShown = state.m_offRoute && !m_isOffInBreak;
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || state.m_isInBreak || !GetRoute().IsTrack());
   m_toFinishSeconds = 0.0;
   if (!state.m_finished)

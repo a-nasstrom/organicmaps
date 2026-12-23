@@ -95,6 +95,9 @@ public:
     // the approach (a new approach), off a route by the roads (a new route) or in a break of a way back (a new way over
     // it); off a track or a trail the way back to it is shown instead.
     bool m_rebuilds = false;
+    // For the screens (Guidance): the notice, the panel and the arrow back to the route. Off the route, but not in a
+    // break of a way back, where another way than the one proposed is no mistake.
+    bool m_isOffRouteShown = false;
     // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
     // RouteRebuild starts no later try without it, watchos F14).
     bool m_hasMapHere = true;

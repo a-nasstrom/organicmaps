@@ -154,7 +154,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL snapped;
 /// The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
 @property(nonatomic, readonly) double routeCourse;
-/// Off the route for sure, not a position or two of drift: the banner, the alert, rebuilding the route.
+/// Off the route for sure, not a position or two of drift, as the screens show it: not in a break of a way back
+/// (wearable::RouteFollower::State::m_isOffRouteShown). A new route is asked for by `rebuilds`.
 @property(nonatomic, readonly) BOOL offRoute;
 /// While off the route: the point to rejoin it, ahead of the way done, its distance and direction (degrees
 /// clockwise from the north).

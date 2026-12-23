@@ -340,7 +340,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     case wearable::RouteFollower::Notice::BackOnRoute: _notice = MWMWatchTurnNoticeBackOnRoute; break;
     case wearable::RouteFollower::Notice::RouteStart: _notice = MWMWatchTurnNoticeRouteStart; break;
     }
-    _offRoute = state.m_offRoute;
+    _offRoute = state.m_isOffRouteShown;
     _onApproach = state.m_onApproach;
     _routeStarted = state.m_routeStarted;
     _rebuilds = state.m_rebuilds;

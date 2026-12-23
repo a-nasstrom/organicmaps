@@ -185,6 +185,7 @@ struct Told
   size_t m_backOnRoute = 0;
   size_t m_turnAround = 0;
   size_t m_offRoutePositions = 0;
+  size_t m_offRouteShown = 0;
   size_t m_rebuilds = 0;
   size_t m_inBreak = 0;
   bool m_finished = false;
@@ -209,6 +210,8 @@ Told Walk(Built const & built, std::vector<m2::PointD> const & way, double noise
     told.m_backOnRoute += state.m_notice == Notice::BackOnRoute ? 1 : 0;
     told.m_turnAround += state.m_notice == Notice::TurnAround ? 1 : 0;
     told.m_offRoutePositions += state.m_offRoute ? 1 : 0;
+    told.m_offRouteShown += state.m_isOffRouteShown ? 1 : 0;
+    TEST(!state.m_isOffRouteShown || !state.m_isInBreak, (i));
     told.m_rebuilds += state.m_rebuilds ? 1 : 0;
     told.m_inBreak += state.m_isInBreak ? 1 : 0;
     told.m_finished = state.m_finished;
@@ -561,6 +564,8 @@ UNIT_TEST(WayBack_AnotherWayOverABreak)
 
   auto const across = Walk(built, {At(800, 1000), At(800, 500), At(800, 350), At(150, 350), At(0, 450), At(0, 0)});
   TEST_EQUAL(across.m_offRoute, 0, ());
+  TEST_GREATER(across.m_offRoutePositions, 10, ());
+  TEST_EQUAL(across.m_offRouteShown, 0, ());
   TEST_EQUAL(across.m_backOnRoute, 0, ());
   TEST_GREATER(across.m_rebuilds, 10, ());
   TEST_GREATER(across.m_inBreak, 10, ());
@@ -569,6 +574,8 @@ UNIT_TEST(WayBack_AnotherWayOverABreak)
   auto const detour = Walk(built, {At(800, 1000), At(800, 900), At(950, 900), At(950, 600), At(800, 600), At(800, 500),
                                    At(0, 500), At(0, 0)});
   TEST_GREATER(detour.m_offRoute, 0, ());
+  TEST_GREATER(detour.m_offRouteShown, 10, ());
+  TEST_EQUAL(detour.m_offRouteShown, detour.m_offRoutePositions, ());
   TEST_EQUAL(detour.m_backOnRoute, 1, ());
   TEST_EQUAL(detour.m_rebuilds, 0, ());
   TEST(detour.m_finished, ());

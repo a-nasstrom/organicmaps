@@ -652,8 +652,12 @@ UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
   for (bool const inBreak : {false, true})
   {
     state.m_isInBreak = inBreak;
-    TEST_EQUAL(static_cast<bool>([[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0].inBreak),
-               inBreak, ());
+    // As wearable::Guidance tells it.
+    state.m_offRoute = true;
+    state.m_isOffRouteShown = !inBreak;
+    MWMWatchNavigationState * watchState = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0];
+    TEST_EQUAL(static_cast<bool>(watchState.inBreak), inBreak, ());
+    TEST_EQUAL(static_cast<bool>(watchState.offRoute), !inBreak, ());
   }
   ResetClock();
 }

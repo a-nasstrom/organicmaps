@@ -174,6 +174,8 @@ private:
   std::optional<size_t> m_currentBreak;
   // Off the route was told since the user left it: only then coming back is.
   bool m_isOffRouteTold = false;
+  // Off the route since a break: not shown (RouteFollower::State::m_isOffRouteShown).
+  bool m_isOffInBreak = false;
 
   std::optional<PersonalPace> m_pace;
   double m_restRatio = 0;

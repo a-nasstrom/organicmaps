@@ -45,7 +45,7 @@ internal data class NavigationState(
     val isFinished: Boolean,
     val isStopReached: Boolean,
     val isWrongWay: Boolean,
-    /** Off the route for sure, not a position or two of drift. */
+    /** Off the route for sure, not a position or two of drift, as the screens show it: not in a break of a way back. */
     val isOffRoute: Boolean,
     /**
      * On the way to the route's start: [metersLeft] and [secondsLeft] are to it, the arrival the whole way; shown "to

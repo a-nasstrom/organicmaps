@@ -1118,7 +1118,7 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   TEST_ALMOST_EQUAL_ABS(breaks[1], 820.0, 5.0, ());
 
   // Down the track, then over the break 100 m south of its straight line.
-  int rebuilds = 0, inBreak = 0;
+  int rebuilds = 0, inBreak = 0, offRoute = 0;
   double seconds = 0;
   auto const go = [&](ms::LatLon const & p, double course)
   {
@@ -1128,7 +1128,8 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
     auto const flags = Take<int32_t>(bytes, offset);
     auto const notice = static_cast<wearable::RouteFollower::Notice>(Take<int32_t>(bytes, offset));
     TEST_NOT_EQUAL(notice, wearable::RouteFollower::Notice::OffRoute, (seconds));
-    // NavigationState's REBUILDS 8 and IN_BREAK 12.
+    // NavigationState's OFF_ROUTE 5, REBUILDS 8 and IN_BREAK 12.
+    offRoute += (flags >> 5) & 1;
     rebuilds += (flags >> 8) & 1;
     inBreak += (flags >> 12) & 1;
     TEST(((flags >> 8) & 1) == 0 || ((flags >> 12) & 1) == 1, ("Rebuilt in the break only"));
@@ -1139,6 +1140,7 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
     go(at(e, 320), 270);
   TEST_GREATER(rebuilds, 0, ());
   TEST_GREATER(inBreak, 0, ());
+  TEST_EQUAL(offRoute, 0, ("Not shown in the break"));
   // Straight from here, within 60 m of the break's end is not: 104 m away, none without a map, the kept way stays.
   TEST_NOT_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(env, nullptr, handle,
                                                                                   at(30, 320).m_lat, at(30, 320).m_lon),
