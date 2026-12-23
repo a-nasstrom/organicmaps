@@ -241,5 +241,16 @@ UNIT_TEST(OverlayPlacer_TakenRect)
                           .Place({{&overlays, 1, {}}}, m2::RectF(0, 0, 200, 200), {m2::RectF(80, 90, 120, 110)});
   TEST_EQUAL(placed.m_texts.size(), 1, ());
   TEST_EQUAL(placed.m_texts[0].m_text, "Free", ());
+
+  // The route's finish stays also there.
+  auto finish = MakeLabel({100, 100}, "Finish", 6);
+  finish.m_kind = OverlayKind::RoutePoint;
+  std::vector<Overlay> const withFinish = {overlays[0], finish, overlays[1]};
+  auto const placedFinish =
+      OverlayPlacer(measurer, SymbolAtlas(), 1)
+          .Place({{&withFinish, 1, {}}}, m2::RectF(0, 0, 200, 200), {m2::RectF(80, 90, 120, 110)});
+  TEST_EQUAL(placedFinish.m_texts.size(), 2, ());
+  TEST_EQUAL(placedFinish.m_texts[0].m_text, "Finish", ());
+  TEST_EQUAL(placedFinish.m_texts[1].m_text, "Free", ());
 }
 }  // namespace overlay_placer_tests

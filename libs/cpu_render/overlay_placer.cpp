@@ -181,8 +181,7 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
 
   PlacedOverlays result;
   Collisions collisions;
-  for (auto const & rect : taken)
-    collisions.Add(rect);
+  bool isTakenAdded = false;
   auto const addTarget = [&](Overlay const & overlay, m2::RectF const & rect, m2::PointF const & position)
   {
     if (overlay.m_isTarget)
@@ -193,6 +192,14 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
     m2::PointF const position = overlay->m_position * source->m_scale + source->m_offset;
     if (!screenRect.IsPointInside(position))
       continue;
+
+    // The route's points, the first by their priority, are not hidden by anything.
+    if (!isTakenAdded && overlay->m_kind != OverlayKind::RoutePoint)
+    {
+      for (auto const & rect : taken)
+        collisions.Add(rect);
+      isTakenAdded = true;
+    }
 
     if (overlay->m_isPathText)
     {

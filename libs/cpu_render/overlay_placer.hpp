@@ -105,7 +105,8 @@ struct OverlaySource
 };
 
 // Places icons and labels of all visible tiles in screen space, most important first, dropping the ones
-// that overlap already placed ones or a taken rect. Icons are drawn at m_symbolScale of their atlas size.
+// that overlap already placed ones or a taken rect (but the route's points). Icons are drawn at m_symbolScale of their
+// atlas size.
 class OverlayPlacer
 {
 public:
