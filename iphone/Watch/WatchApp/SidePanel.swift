@@ -24,8 +24,9 @@ struct SidePanel: View {
   /// has no room, so the large number is never drawn smaller to fit.
   private static let baseWidth: CGFloat = 61.5
   private static let swipe: CGFloat = 20
-  /// Of the screen's height, down to under the clock: the system puts it over the panel's top once no button is there.
-  private static let clockShare: CGFloat = 0.145
+  /// Above the first row, of the screen's height: it clears the roundest corner. The clock is in the middle of the map's
+  /// side of the screen (MapScreen keeps it there), not over the panel.
+  private static let topShare: CGFloat = 0.07
   /// What a row keeps free on its left, from the screen's side, and on its right, from the line: of the screen's width.
   private static let sideGap: CGFloat = 0.05
   private static let edgeGap: CGFloat = 0.04
@@ -61,7 +62,7 @@ struct SidePanel: View {
       .lineLimit(1)
       // Each row is in the middle of what the gaps leave.
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .padding(.top, Self.clockShare * screen.height)
+      .padding(.top, Self.topShare * screen.height)
       .padding(.leading, Self.sideGap * screen.width)
       .padding(.trailing, Self.edgeGap * screen.width + Self.edgeWidth)
       .frame(width: width)
