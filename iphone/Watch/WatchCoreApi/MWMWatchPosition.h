@@ -84,7 +84,6 @@ typedef NS_ENUM(NSInteger, MWMWatchPage) {
   MWMWatchPageMoreFields,
   MWMWatchPageElevation,
   MWMWatchPageHeartRate,
-  MWMWatchPageSettings,
 } NS_SWIFT_NAME(WatchPage);
 
 /// What both watch apps list and in which order, from the core once (wearable/screen_lists.hpp): numbers of the enums

@@ -46,8 +46,6 @@ struct NavigationStatsScreen: View {
                      hasHeartRate: navigator.samples.contains { $0.heartRate != nil },
                      hasControls: !isLuminanceReduced)
       .compactMap { WatchPage(rawValue: $0.intValue) }
-      // TODO: (settings on watchOS): the row at the end.
-      .filter { $0 != .settings }
   }
 
   var body: some View {
@@ -67,7 +65,6 @@ struct NavigationStatsScreen: View {
           ForEach(1 ..< pages.count, id: \.self) { fieldsPage($0) }
         case .elevation: elevationPage
         case .heartRate: heartRatePage
-        case .settings: EmptyView()
         @unknown default: EmptyView()
         }
       }

@@ -456,7 +456,7 @@ Rules: the core's, one for both watches.
 - Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it (`UserLayer`).
 - The notice waits after a lap's, before what is told in passing.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
-  end. Only the settings are there, under everything (`Page::Settings`).
+  end. Only the settings are there, one row.
 
 Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
 `Notice::Mark`, `UserLayer::SetOutingMarks`.

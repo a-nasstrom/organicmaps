@@ -64,8 +64,6 @@ std::vector<Page> GetPages(PagesState const & state)
     pages.push_back(Page::Elevation);
   if (state.m_hasHeartRate)
     pages.push_back(Page::HeartRate);
-  if (state.m_hasControls)
-    pages.push_back(Page::Settings);
   return pages;
 }
 
@@ -177,7 +175,6 @@ std::string DebugPrint(Page page)
   case Page::MoreFields: return "MoreFields";
   case Page::Elevation: return "Elevation";
   case Page::HeartRate: return "HeartRate";
-  case Page::Settings: return "Settings";
   }
   UNREACHABLE();
 }
