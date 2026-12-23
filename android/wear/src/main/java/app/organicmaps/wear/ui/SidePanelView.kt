@@ -41,7 +41,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -105,22 +104,23 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit
 }
 
 /**
- * Where the rows are, from the top down in shares of the screen's height: measured on the round reference
- * (docs/wearables_research/screens/popka_side.png). For a text its capitals, not its line.
+ * Where the rows are, from the top down in shares of the screen's height: in the order and the proportions of the
+ * reference (docs/wearables_research/screens/popka_side.png), but nearer to the middle, where the circle leaves them
+ * room between their gaps ([PanelPlace]). For a text its capitals, not its line.
  */
 internal enum class Slot(val top: Float, val bottom: Float) {
-    TOP(0.115f, 0.155f),
-    TOP_WITHOUT_TURN(0.34f, 0.38f),
-    ARROW(0.19f, 0.312f),
-    TURN_DISTANCE(0.356f, 0.401f),
-    MAIN(0.479f, 0.625f),
-    UNIT(0.648f, 0.680f),
-    LINE_ICON(0.725f, 0.769f),
-    LINE(0.798f, 0.845f),
+    TOP(0.190f, 0.220f),
+    TOP_WITHOUT_TURN(0.395f, 0.425f),
+    ARROW(0.250f, 0.362f),
+    TURN_DISTANCE(0.388f, 0.431f),
+    MAIN(0.468f, 0.580f),
+    UNIT(0.600f, 0.629f),
+    LINE_ICON(0.652f, 0.692f),
+    LINE(0.708f, 0.747f),
 
-    // Two lines in the place of one and its icon, higher up: the circle narrows there.
-    FIRST_OF_TWO(0.720f, 0.756f),
-    SECOND_OF_TWO(0.786f, 0.822f),
+    // Two lines in the place of one and its icon.
+    FIRST_OF_TWO(0.655f, 0.687f),
+    SECOND_OF_TWO(0.711f, 0.743f),
 }
 
 /** The panel on a screen of the size in dp: the width the circle leaves a row at its height. */
@@ -129,18 +129,21 @@ internal class PanelPlace(val width: Float, val height: Float, val share: Float,
     val line: Float get() = width * LINE_SHARE
 
     fun left(slot: Slot): Float {
-        val margin = width * MARGIN_SHARE
-        if (!isRound) return margin
+        val gap = width * RIM_GAP
+        if (!isRound) return gap
         val far = maxOf(abs(slot.top - HALF), abs(slot.bottom - HALF)) * height
         val radius = width * HALF
-        return margin + radius - sqrt((radius * radius - far * far).coerceAtLeast(0f))
+        return gap + radius - sqrt((radius * radius - far * far).coerceAtLeast(0f))
     }
 
-    val right: Float get() = width * (share - MARGIN_SHARE) - line
+    val right: Float get() = width * (share - LINE_GAP) - line
 
     private companion object {
         const val HALF = 0.5f
-        const val MARGIN_SHARE = 0.01f
+
+        // What a row keeps free on its left, from the circle or the screen's side, and on its right, from the line.
+        const val RIM_GAP = 0.05f
+        const val LINE_GAP = 0.04f
 
         // 2 pixels of the reference's 466.
         const val LINE_SHARE = 2f / 466
@@ -160,7 +163,7 @@ private fun DrawScope.drawEdge(panel: SidePanel, place: PanelPlace, edge: Color,
     if (share > 0) drawLine(done, Offset(x, end - 2 * seen * share), bottom, width)
 }
 
-/** A row in the middle of the width the circle leaves in its slot; what is given is that width. */
+/** A row in the middle of the width its slot has between the gaps; what is given is that width. */
 @Composable
 private fun BoxScope.InSlot(place: PanelPlace, slot: Slot, content: @Composable (Dp) -> Unit) {
     val left = place.left(slot)
@@ -224,7 +227,11 @@ private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPla
     // Mixed with the panel, not let through: a transparent outline would show over the digits.
     val dimmed = color.copy(alpha = DIMMED_ALPHA).compositeOver(palette.panel)
     InSlot(place, Slot.MAIN) { room ->
-        PanelText(number, place.text(MAIN_TEXT), if (panel.isMainDimmed) dimmed else color, room)
+        // A distance has the size of its three digits all the way.
+        val isDistance = panel.main.metric == Metric.REMAINING_DISTANCE && number.length <= DISTANCE.length
+        val widest = if (isDistance) DISTANCE else number
+        val style = rememberFit(widest, place.text(MAIN_TEXT), room, PanelFont.natural)
+        PanelText(number, style, if (panel.isMainDimmed) dimmed else color)
     }
     if (unit.isNotEmpty()) {
         InSlot(place, Slot.UNIT) { room -> PanelText(unit, place.text(UNIT_TEXT), palette.secondaryText, room) }
@@ -275,40 +282,47 @@ private fun Symbol(icon: Int, color: Color, size: Dp) =
 private fun PanelPlace.text(share: Float): TextUnit = with(LocalDensity.current) { (height * share).dp.toSp() }
 
 /**
- * A line of the panel, heavy and round, as high as its capitals. In a narrow room the digits are narrower, never lower:
- * by how many they are, not by which, so that they do not change as they count.
+ * The style [text] fits the room in: of a narrower face of [families], then smaller, never squeezed. By how many digits
+ * it has, not by which, so that it does not change as they count.
  */
 @Composable
-private fun PanelText(text: String, size: TextUnit, color: Color, room: Dp = Dp.Infinity) {
+private fun rememberFit(
+    text: String,
+    size: TextUnit,
+    room: Dp,
+    families: List<FontFamily> = PanelFont.families,
+): TextStyle {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val widest = text.map { if (it.isDigit()) '0' else it }.joinToString("")
-    val style =
-        remember(widest, size, room, density) {
-            val styles = PanelFont.families.map {
-                TextStyle(
-                    fontFamily = it,
-                    fontSize = size,
-                    letterSpacing =
-                        size * OUTLINE / 2,
-                )
-            }
-            val available = with(density) { room.toPx() }
-            fun width(style: TextStyle) = measurer.measure(widest, style, maxLines = 1).size.width
-            styles.firstOrNull { width(it) <= available } ?: styles.last().let {
-                // The usual face narrows little by itself: squeezed for the rest.
-                it.copy(textGeometricTransform = TextGeometricTransform(scaleX = available / width(it)))
-            }
-        }
+    val measured = text.map { if (it.isDigit()) '0' else it }.joinToString("")
+    return remember(measured, size, room, density, families) {
+        fun style(family: FontFamily, size: TextUnit) =
+            TextStyle(fontFamily = family, fontSize = size, letterSpacing = size * OUTLINE / 2)
+        val available = with(density) { room.toPx() }
+        fun width(style: TextStyle) = measurer.measure(measured, style, maxLines = 1).size.width
+        families.map { style(it, size) }.firstOrNull { width(it) <= available }
+            ?: families.last().let { style(it, size * (available / width(style(it, size)))) }
+    }
+}
+
+@Composable
+private fun PanelText(text: String, size: TextUnit, color: Color, room: Dp = Dp.Infinity) =
+    PanelText(text, rememberFit(text, size, room), color)
+
+/** A line of the panel, heavy and round, as high as its capitals. */
+@Composable
+private fun PanelText(text: String, style: TextStyle, color: Color) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     val layout = remember(text, style, density) { measurer.measure(text, style, maxLines = 1) }
-    val (width, height) = with(density) { layout.size.width.toDp() to (size.toPx() * CAPITALS_SHARE).toDp() }
+    val (width, height) = with(density) { layout.size.width.toDp() to (style.fontSize.toPx() * CAPITALS_SHARE).toDp() }
     Spacer(
         Modifier
             .requiredSize(width, height)
             .semantics { this.text = AnnotatedString(text) }
             .drawBehind {
                 val at = Offset(0f, this.size.height - layout.firstBaseline)
-                val stroke = Stroke(size.toPx() * OUTLINE, join = StrokeJoin.Round, cap = StrokeCap.Round)
+                val stroke = Stroke(style.fontSize.toPx() * OUTLINE, join = StrokeJoin.Round, cap = StrokeCap.Round)
                 // The style told in both: a layout keeps the last one drawn with.
                 drawText(layout, color, at, drawStyle = Fill)
                 drawText(layout, color, at, drawStyle = stroke)
@@ -325,13 +339,16 @@ private object PanelFont {
 
     // An axis the font has not is passed over; a watch without either file has its own bold.
     val families: List<FontFamily> =
-        (100 downTo 50 step 5).map { width ->
+        (100 downTo 75 step 5).map { width ->
             val axes = "'wght' 800, 'ROND' 100, 'wdth' $width"
             val typeface = file.takeIf(File::canRead)?.let {
                 Typeface.Builder(it).setFontVariationSettings(axes).build()
             }
             FontFamily(typeface ?: Typeface.DEFAULT_BOLD)
         }
+
+    // The large number's: of its own width only.
+    val natural: List<FontFamily> = families.take(1)
 }
 
 /** The metric with its unit, from the value the core gave; a dash when it is not known. */
@@ -370,19 +387,20 @@ private const val MS_PER_S = 1000.0
 private const val NARROW_SPACE = '\u202F'
 
 // Of the screen's height, measured as the slots are: the texts by their font's size, the icons with their margins.
-private const val HEART = 0.042f
-private const val HEART_TEXT = 0.052f
-private const val STATE_SIGN = 0.075f
-private const val TURN_ICON = 0.17f
-private const val TURN_TEXT = 0.063f
-private const val EXIT_TEXT = 0.05f
-private const val MAIN_TEXT = 0.206f
-private const val UNIT_TEXT = 0.045f
-private const val LINE_ICON = 0.065f
-private const val LINE_TEXT = 0.066f
-private const val TWO_LINES_ICON = 0.05f
-private const val TWO_LINES_TEXT = 0.051f
+private const val HEART = 0.036f
+private const val HEART_TEXT = 0.042f
+private const val STATE_SIGN = 0.065f
+private const val TURN_ICON = 0.142f
+private const val TURN_TEXT = 0.054f
+private const val EXIT_TEXT = 0.045f
+private const val MAIN_TEXT = 0.158f
+private const val UNIT_TEXT = 0.041f
+private const val LINE_ICON = 0.058f
+private const val LINE_TEXT = 0.055f
+private const val TWO_LINES_ICON = 0.042f
+private const val TWO_LINES_TEXT = 0.045f
 private const val EMPHASIS = 1.15f
+private const val DISTANCE = "000"
 private val HEART_GAP = 2.dp
 private val LINE_GAP = 1.dp
 
