@@ -158,7 +158,7 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, o
         val save = @Composable { SaveButton(state, place, title) }
         if (navigator.isAppending && navigator.canAppendDestination) {
             save()
-            ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination, ROUTE_TO_COLOR) {
+            ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination, palette.action) {
                 route { navigator.appendDestination(title, place.lat, place.lon) }
             }
             return@Row
@@ -186,7 +186,7 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, o
         }
         val routeTo = { route { navigator.routeTo(title, place.lat, place.lon) } }
         val main = rememberMainAction(R.string.p2p_to_here, routeTo)
-        ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, ROUTE_TO_COLOR, main, routeTo)
+        ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, palette.action, main, routeTo)
     }
 }
 
@@ -196,7 +196,7 @@ private fun SaveButton(state: AppState, place: SelectedPlace, title: String) {
     ActionButton(
         if (isSaved) R.drawable.ic_heart_filled else R.drawable.ic_heart,
         if (isSaved) R.string.delete else R.string.save,
-        if (isSaved) SAVED_COLOR else Color.White,
+        if (isSaved) palette.heart else palette.primaryText,
     ) { state.toggleSaved(place, title) }
 }
 
@@ -204,7 +204,7 @@ private fun SaveButton(state: AppState, place: SelectedPlace, title: String) {
 private fun ActionButton(
     icon: Int,
     description: Int,
-    tint: Color = Color.White,
+    tint: Color = palette.primaryText,
     main: MainAction? = null,
     onClick: () -> Unit,
 ) {
@@ -272,7 +272,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
                 Text(
                     status.state + (status.details?.let { SEPARATOR + it } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (status.isOpen) OPEN_COLOR else CLOSED_COLOR,
+                    color = if (status.isOpen) palette.good else palette.danger,
                     maxLines = 1,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.marquee(),
@@ -299,7 +299,7 @@ private fun ListRows.openingHours(hours: String) {
             Spacer(Modifier.width(8.dp))
             Column {
                 if (status != null) {
-                    Marquee(status.state, color = if (status.isOpen) OPEN_COLOR else CLOSED_COLOR)
+                    Marquee(status.state, color = if (status.isOpen) palette.good else palette.danger)
                     status.details?.let {
                         Text(
                             it,
@@ -429,7 +429,6 @@ private val ACTION_ICON = 24.dp
 private val ACTION_BUTTON = 44.dp
 
 // The watchOS app's blue of "Route to".
-internal val ROUTE_TO_COLOR = Color(0xFF0A84FF)
 private val PROPERTY_ICON = 20.dp
 
 // As the buttons' content, so that text rows line up with them.
@@ -437,6 +436,3 @@ private val HEADER_PADDING = 14.dp
 private val WEEK_PADDING = 16.dp
 
 // The watchOS system colors on a dark screen: the heart red, open green, closed red.
-internal val SAVED_COLOR = Color(0xFFFF453A)
-private val OPEN_COLOR = Color(0xFF30D158)
-private val CLOSED_COLOR = Color(0xFFFF453A)

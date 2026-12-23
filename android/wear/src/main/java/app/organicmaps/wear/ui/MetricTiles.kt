@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -89,7 +90,7 @@ private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHol
         modifier =
             modifier
                 .clip(RoundedCornerShape(TILE_CORNER))
-                .background(Color.White.copy(alpha = TILE_ALPHA))
+                .background(palette.cardSurface)
                 .combinedClickable(onLongClick = onHold, onClick = {}, enabled = onHold != null)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
@@ -100,7 +101,11 @@ private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHol
             style = if (isLarge) typography.bodySmall else typography.bodyExtraSmall,
             color = value.color,
         )
-        Marquee(value.text, style = if (isLarge) typography.titleLarge else typography.labelMedium, color = Color.White)
+        Marquee(
+            value.text,
+            style = if (isLarge) typography.titleLarge else typography.labelMedium,
+            color = palette.primaryText,
+        )
     }
 }
 
@@ -230,14 +235,16 @@ internal object WorkoutTexts {
 
 /** As the watchOS app colors the fields. */
 internal val Metric.Tone.color: Color
+    @Composable
+    @ReadOnlyComposable
     get() =
         when (this) {
-            Metric.Tone.WAY -> Color.White.copy(alpha = 0.7f)
-            Metric.Tone.TIME -> Color(0xFFFFD60A)
-            Metric.Tone.DISTANCE -> Color(0xFF30D158)
+            Metric.Tone.WAY -> palette.secondaryText
+            Metric.Tone.TIME -> palette.pause
+            Metric.Tone.DISTANCE -> palette.good
             Metric.Tone.SPEED -> Color(0xFF64D2FF)
-            Metric.Tone.HEART -> Color(0xFFFF453A)
-            Metric.Tone.HEIGHT -> Color(0xFFFF9F0A)
+            Metric.Tone.HEART -> palette.heart
+            Metric.Tone.HEIGHT -> palette.accent
             Metric.Tone.ENERGY -> Color(0xFFFF6482)
         }
 
@@ -253,5 +260,4 @@ private val MEASURED = setOf(Metric.HEART_RATE, Metric.HEART_RATE_ZONE, Metric.E
 private val REMAINING = setOf(Metric.REMAINING_DISTANCE, Metric.REMAINING_TIME, Metric.ARRIVAL)
 private const val SECOND_MS = 1000L
 private const val MS_PER_S = 1000.0
-private const val TILE_ALPHA = 0.12f
 private val TILE_CORNER = 16.dp

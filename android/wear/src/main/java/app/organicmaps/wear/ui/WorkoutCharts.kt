@@ -71,9 +71,9 @@ internal object ChartData {
     }
 }
 
-/** A heart rate in its zone's color; red without the maximum, gray under the first zone. */
-internal fun heartColor(rate: Double, maxHeartRate: Int): Color {
-    if (maxHeartRate <= 0) return Metric.Tone.HEART.color
+/** A heart rate in its zone's color; `plain` without the maximum, gray under the first zone. */
+internal fun heartColor(rate: Double, maxHeartRate: Int, plain: Color): Color {
+    if (maxHeartRate <= 0) return plain
     val zone = MetricsNative.nativeZone(rate, maxHeartRate.toDouble())
     return if (zone == 0) REST else ZONE_COLORS[zone - 1]
 }
@@ -96,8 +96,9 @@ internal fun HeartRateChart(samples: List<Sample>, average: Double?, maximum: Do
             average?.let { stringResource(R.string.watch_average) + " ${it.roundToInt()}" },
             maximum?.let { stringResource(R.string.watch_maximum) + " ${it.roundToInt()}" },
         )
-    ChartCard(R.string.watch_heart_rate, Metric.Tone.HEART.color, told.joinToString(SEPARATOR)) {
-        drawChart(points, HEART_PADDING, level = average) { heartColor(it, maxHeartRate) }
+    val plain = palette.heart
+    ChartCard(R.string.watch_heart_rate, plain, told.joinToString(SEPARATOR)) {
+        drawChart(points, HEART_PADDING, level = average) { heartColor(it, maxHeartRate, plain) }
     }
 }
 
@@ -106,8 +107,9 @@ internal fun SpeedChart(samples: List<Sample>, maxSpeed: Double, imperial: Boole
     val context = LocalContext.current
     val points = remember(samples) { ChartData.smoothed(ChartData.speeds(samples), window = 30.0) }
     val told = stringResource(R.string.watch_maximum) + " " + WorkoutTexts.speed(context, maxSpeed, imperial)
-    ChartCard(R.string.watch_speed, Metric.Tone.SPEED.color, told) {
-        drawChart(points, padding = 0.1, fill = true) { Metric.Tone.SPEED.color }
+    val color = Metric.Tone.SPEED.color
+    ChartCard(R.string.watch_speed, color, told) {
+        drawChart(points, padding = 0.1, fill = true) { color }
     }
 }
 
@@ -122,8 +124,9 @@ internal fun AltitudeChart(samples: List<Sample>) {
     if (points.size < 2) return
     val low = PlaceTexts.altitudeValue(points.minOf { it.y })
     val high = PlaceTexts.altitudeValue(points.maxOf { it.y })
-    ChartCard(R.string.watch_elevation, Metric.Tone.DISTANCE.color, "$low – $high") {
-        drawChart(points, HEIGHT_PADDING, fill = true) { Metric.Tone.DISTANCE.color }
+    val color = Metric.Tone.DISTANCE.color
+    ChartCard(R.string.watch_elevation, color, "$low – $high") {
+        drawChart(points, HEIGHT_PADDING, fill = true) { color }
     }
 }
 

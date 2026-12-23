@@ -104,7 +104,7 @@ internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Uni
             CardButton(
                 R.drawable.ic_download,
                 stringResource(R.string.downloader_download_map),
-                DOWNLOAD_COLOR,
+                palette.good,
             ) { maps.download(map.id) }
         }
     }
@@ -127,11 +127,11 @@ internal fun RoutePointHint(navigator: Navigator, onSearch: () -> Unit, modifier
             Icon(
                 painterResource(if (asksStart) R.drawable.ic_route_start else R.drawable.ic_route_finish),
                 contentDescription = null,
-                tint = Color.White,
+                tint = palette.primaryText,
                 modifier = Modifier.size(CARD_ICON),
             )
         }
-        CardButton(R.drawable.ic_search, stringResource(R.string.search), Color.White, onSearch)
+        CardButton(R.drawable.ic_search, stringResource(R.string.search), palette.primaryText, onSearch)
     }
 }
 
@@ -159,11 +159,11 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.downloader_no_downloaded_maps_title),
         style = MaterialTheme.typography.bodySmall,
-        color = Color.White,
+        color = palette.primaryText,
         textAlign = TextAlign.Center,
         modifier =
             modifier
-                .background(Color.Black.copy(alpha = HINT_ALPHA), RoundedCornerShape(CARD_CORNER))
+                .background(palette.panel.copy(alpha = HINT_ALPHA), RoundedCornerShape(CARD_CORNER))
                 .clickable(role = Role.Button, onClick = onMaps)
                 .padding(10.dp),
     )
@@ -184,7 +184,7 @@ private fun BottomCard(
     Column(
         modifier =
             modifier
-                .background(Color.Black.copy(alpha = CARD_ALPHA), RoundedCornerShape(CARD_CORNER))
+                .background(palette.panel.copy(alpha = CARD_ALPHA), RoundedCornerShape(CARD_CORNER))
                 .then(open)
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp),
     ) {
@@ -198,10 +198,10 @@ private fun BottomCard(
                 Icon(
                     painterResource(R.drawable.ic_close),
                     contentDescription = stringResource(R.string.close),
-                    tint = Color.White,
+                    tint = palette.primaryText,
                     modifier =
                         Modifier
-                            .background(Color.White.copy(alpha = CLOSE_ALPHA), CircleShape)
+                            .background(palette.primaryText.copy(alpha = CLOSE_ALPHA), CircleShape)
                             .padding(5.dp)
                             .size(16.dp),
                 )
@@ -264,4 +264,3 @@ private val CLOSE_TARGET = 36.dp
 private val CARD_ICON = 28.dp
 
 // The watchOS green of the download arrow.
-private val DOWNLOAD_COLOR = Color(0xFF30D158)

@@ -470,6 +470,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
 
     private fun applyStyle(old: Look, new: Look, force: Boolean): Boolean {
         if (!force && old.outdoors == new.outdoors && old.dark == new.dark) return false
+        positionPainter.setColors(Palette.of(View.of(new.dark)))
         // The light and the dark symbols differ.
         if (WearMapNative.nativeSetStyle(map, new.outdoors, new.dark) || force) {
             val png = WearMapNative.nativeSymbolsPng(map)

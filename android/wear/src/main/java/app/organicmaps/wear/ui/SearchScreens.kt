@@ -139,7 +139,7 @@ private fun ListRows.foundRow(state: AppState, found: FoundPlace, closed: String
                 if (details.isEmpty() && !found.isClosed) {
                     null
                 } else {
-                    { Marquee(detailsText(details, closed.takeIf { found.isClosed })) }
+                    { Marquee(detailsText(details, closed.takeIf { found.isClosed }, palette.danger)) }
                 },
         )
     }
@@ -157,11 +157,11 @@ private fun ListRows.recent(query: String, onSearch: (String, Boolean) -> Unit) 
     }
 }
 
-private fun detailsText(details: String, closed: String?) = buildAnnotatedString {
+private fun detailsText(details: String, closed: String?, closedColor: Color) = buildAnnotatedString {
     append(details)
     if (closed != null) {
         if (details.isNotEmpty()) append(SEPARATOR)
-        withStyle(SpanStyle(color = CLOSED_COLOR)) { append(closed) }
+        withStyle(SpanStyle(color = closedColor)) { append(closed) }
     }
 }
 
@@ -196,4 +196,3 @@ private fun searchInput(hint: String) = RemoteInputIntentHelper.createActionRemo
 private const val QUERY_KEY = "query"
 private val ICON = 24.dp
 private val PROGRESS = 32.dp
-private val CLOSED_COLOR = Color(0xFFFF453A)

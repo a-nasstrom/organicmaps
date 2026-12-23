@@ -50,7 +50,7 @@ internal fun BottomLens(
                 .fillMaxHeight(HEIGHT_SHARE)
                 .overMap()
                 .clip(LENS)
-                .background(Color.Black.copy(alpha = ALPHA))
+                .background(palette.panel.copy(alpha = ALPHA))
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -63,7 +63,14 @@ internal fun BottomLens(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = content,
             )
-            below?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MUTED, maxLines = 1) }
+            below?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.primaryText.copy(alpha = MUTED_ALPHA),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -72,7 +79,7 @@ internal fun BottomLens(
 @Composable
 internal fun LensDistance(meters: Double, ascent: Double?, isCurrent: Boolean = true) {
     // Without a position for a while the distance is the last one known: dimmed.
-    val color = if (isCurrent) Color.Unspecified else STALE
+    val color = if (isCurrent) Color.Unspecified else palette.primaryText.copy(alpha = STALE_ALPHA)
     Text(
         PlaceTexts.distance(meters),
         style = MaterialTheme.typography.titleSmall,
@@ -105,6 +112,6 @@ private const val HEIGHT_SHARE = 0.21f
 private const val UPPER_RADIUS = 1.1f
 private const val TEXT_WIDTH_SHARE = 0.56f
 private const val ALPHA = 0.8f
+private const val MUTED_ALPHA = 0.75f
+private const val STALE_ALPHA = 0.45f
 private val TEXT_TOP = 7.dp
-private val MUTED = Color.White.copy(alpha = 0.75f)
-private val STALE = Color.White.copy(alpha = 0.45f)

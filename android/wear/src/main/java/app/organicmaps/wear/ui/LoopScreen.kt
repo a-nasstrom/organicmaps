@@ -175,7 +175,10 @@ private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier,
         modifier = modifier,
         colors =
             if (isChosen) {
-                IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Color.Black)
+                IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = palette.primaryText,
+                    contentColor = palette.panel,
+                )
             } else {
                 IconButtonDefaults.filledTonalIconButtonColors()
             },
@@ -212,7 +215,7 @@ private fun gradeTitle(grade: Int): String =
 private fun GradeScale(grade: Int) {
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (bar in 1..LoopSettings.HARDEST) {
-            val color = if (bar <= grade) gradeColor(bar) else Color.White.copy(alpha = 0.2f)
+            val color = if (bar <= grade) gradeColor(bar) else palette.primaryText.copy(alpha = 0.2f)
             Box(Modifier.width(8.dp).height((6 + bar * 5).dp).background(color, RoundedCornerShape(2.dp)))
         }
     }

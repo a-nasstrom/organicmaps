@@ -289,6 +289,8 @@ private fun LongPressRing(at: Offset) {
         progress.animateTo(1f, tween(millis, easing = LinearEasing))
     }
     val size = with(LocalDensity.current) { RING_SIZE.toPx() }
+    val trackColor = palette.panel.copy(alpha = RING_TRACK_ALPHA)
+    val color = palette.good
     Canvas(
         Modifier
             .offset { IntOffset((at.x - size / 2).roundToInt(), (at.y - size / 2).roundToInt()) }
@@ -298,7 +300,7 @@ private fun LongPressRing(at: Offset) {
         val inset = width / 2
         val arcSize = Size(this.size.width - width, this.size.height - width)
         drawArc(
-            Color.Black.copy(alpha = RING_TRACK_ALPHA),
+            trackColor,
             0f,
             FULL_TURN,
             false,
@@ -307,7 +309,7 @@ private fun LongPressRing(at: Offset) {
             style = Stroke(width),
         )
         drawArc(
-            RING_COLOR,
+            color,
             -QUARTER_TURN,
             FULL_TURN * progress.value,
             false,
@@ -329,7 +331,7 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color.Black.copy(alpha = if (state.isDarkMap) DARK_SHADE else LIGHT_SHADE),
+                        palette.panel.copy(alpha = if (state.isDarkMap) DARK_SHADE else LIGHT_SHADE),
                         Color.Transparent,
                     ),
                 ),
@@ -406,7 +408,6 @@ private val RING_SIZE = 58.dp
 private val RING_WIDTH = 5.dp
 
 // watchOS green on a dark screen.
-private val RING_COLOR = Color(0xFF30D158)
 private const val RING_TRACK_ALPHA = 0.35f
 private const val FULL_TURN = 360f
 private const val QUARTER_TURN = 90f

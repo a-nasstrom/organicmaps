@@ -28,6 +28,8 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
+import app.organicmaps.wear.map.Palette
+import app.organicmaps.wear.map.View
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 
@@ -36,9 +38,14 @@ import app.organicmaps.wear.route.Navigator
 internal fun WearApp(state: AppState) {
     ScaledToWatch {
         MaterialTheme {
-            CompositionLocalProvider(LocalMainActions provides state.mainActions) { Screens(state) }
-            // Over whatever screen was open: raising the wrist shows it again.
-            state.ambient?.let { AlwaysOnScreen(state.navigator, it) }
+            CompositionLocalProvider(
+                LocalMainActions provides state.mainActions,
+                LocalPalette provides Palette.of(View.of(state.isDarkMap)),
+            ) {
+                Screens(state)
+                // Over whatever screen was open: raising the wrist shows it again.
+                state.ambient?.let { AlwaysOnScreen(state.navigator, it) }
+            }
         }
     }
 }

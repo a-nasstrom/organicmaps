@@ -59,7 +59,7 @@ internal fun StartWorkoutScreen(onStart: (WorkoutKind) -> Unit) {
                             Modifier
                                 .size(TYPE_BUTTON)
                                 .clip(CircleShape)
-                                .background(START_GREEN)
+                                .background(palette.goodSurface)
                                 .clickable(role = Role.Button) { onStart(kind) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -127,7 +127,7 @@ internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier 
             FittingMarquee(
                 stringResource(R.string.watch_waiting_for_gps),
                 style.copy(textAlign = TextAlign.Center),
-                NO_POSITION_COLOR,
+                palette.accent,
             )
         } else {
             StopSign(workout)
@@ -163,7 +163,7 @@ internal fun NoPositionSign() {
     Icon(
         painterResource(R.drawable.ic_my_location),
         contentDescription = stringResource(R.string.watch_waiting_for_gps),
-        tint = NO_POSITION_COLOR,
+        tint = palette.accent,
         modifier = Modifier.size(PAUSE_ICON),
     )
 }
@@ -262,7 +262,7 @@ internal fun RecoveryDialog(state: AppState) {
                 onClick = navigator::resumeRecovered,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.continue_button)) },
-                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE_GREEN),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.good),
             )
         }
         item {
@@ -282,7 +282,7 @@ internal fun RecoveryDialog(state: AppState) {
                 onClick = { isAskingDelete = true },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.delete)) },
-                colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED),
+                colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
             )
         }
     }
@@ -308,9 +308,7 @@ private fun DeleteRecoveredDialog(visible: Boolean, onDelete: () -> Unit, onDism
 }
 
 private val PAUSE_ICON = 14.dp
-private val NO_POSITION_COLOR = Color(0xFFFF9F0A)
 private val KIND_ICON = 16.dp
-private val CONTINUE_GREEN = Color(0xFF30D158)
 
 private val TYPE_BUTTON = 52.dp
 private val TYPE_ICON = 26.dp
