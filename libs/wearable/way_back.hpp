@@ -71,7 +71,8 @@ std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice con
 
 // The rest of a way back followed when the app was killed, to be followed anew: from the route's line and its breaks
 // (Guidance::GetBreaks), both saved by the watch, and the progress journaled (GetResumeLine). The ways found over the
-// breaks are left out, RouteBuilder::BuildWayBack finds them again.
+// breaks are left out, RouteBuilder::BuildWayBack finds them again; killed in a break, it begins at the break's end,
+// which may be the target alone.
 WayBack GetResumeWayBack(std::vector<ms::LatLon> const & line, std::vector<RouteBreak> const & breaks,
                          double passedMeters, ms::LatLon const & user);
 

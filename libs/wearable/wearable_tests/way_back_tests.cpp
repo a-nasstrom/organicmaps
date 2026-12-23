@@ -435,21 +435,34 @@ UNIT_TEST(WayBack_Resumed)
   TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3, 6}), ());
   TEST_EQUAL(back.m_target, line.back(), ());
 
-  // In the first break: from the user to its end.
+  // In the first break: from the user to its end, wherever the old way over it went.
   back = resume(450);
-  TEST_EQUAL(back.m_line.size(), 5, ());
-  TEST_EQUAL(back.m_line[1], line[5], ());
-  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1, 4}), ());
-  auto const built = Build(back, At(0, 450));
+  TEST_EQUAL(back.m_line, (std::vector<ms::LatLon>{line[5], line[6], line[7], line[9]}), ());
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3}), ());
+  auto built = Build(back, At(0, 450));
   TEST_EQUAL(built.m_breaks.size(), 2, ());
+  TEST_EQUAL(built.m_breaks[0].m_fromMeters, 0, ());
   TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters, 250.0, 1.0, ());
+  // 200 m beside the old way over it.
+  back = GetResumeWayBack(line, breaks, 450, mercator::ToLatLon(At(200, 500)));
+  built = Build(back, At(200, 500));
+  TEST_EQUAL(built.m_breaks.size(), 2, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_breaks[0].m_toMeters, 282.8, 2.0, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 282.8 + 500, 3.0, ());
 
   // Past it; in the last one; without any.
   back = resume(800);
   TEST_EQUAL(back.m_breaks, (std::vector<size_t>{3}), ());
   back = resume(1050);
-  TEST_EQUAL(back.m_line.size(), 2, ());
-  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1}), ());
+  TEST_EQUAL(back.m_line, (std::vector<ms::LatLon>{line[9]}), ());
+  TEST(back.m_breaks.empty(), ());
+  built = Build(back, At(0, 1050));
+  TEST_EQUAL(built.m_breaks.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 150.0, 2.0, ());
+  // Near its end no way over it is left to find.
+  built = Build(back, At(0, 1170));
+  TEST(built.m_breaks.empty(), ());
+  TEST_ALMOST_EQUAL_ABS(built.m_route->GetTotalDistanceMeters(), 30.0, 1.0, ());
   back = GetResumeWayBack(line, {}, 100, mercator::ToLatLon(At(0, 100)));
   TEST(back.m_breaks.empty(), ());
   TEST_EQUAL(back.m_line, GetResumeLine(line, 100, mercator::ToLatLon(At(0, 100))), ());

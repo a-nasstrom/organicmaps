@@ -308,6 +308,15 @@ public:
     Add(to);
     m_breaks.push_back({from, m_meters});
   }
+  // From the user when it is the target alone.
+  kml::TrackGeometry GetTrack(m2::PointD const & user) const
+  {
+    if (m_track.size() > 1)
+      return m_track;
+    kml::TrackGeometry track = {{user, geometry::kInvalidAltitude}};
+    track.insert(track.end(), m_track.begin(), m_track.end());
+    return track;
+  }
 
   m2::PointD m_last;
   double m_meters = 0;
@@ -334,7 +343,7 @@ RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const &
 {
   route.reset();
   routeBreaks.clear();
-  if (line.size() < 2)
+  if (line.empty())
     return RouterResultCode::RouteNotFound;
   double const deadline = finder.m_now() + kBuildTimeoutSeconds;
   WayBackLine way(user);
@@ -361,7 +370,7 @@ RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const &
     }
     way.AddBreak(found, line[i]);
   }
-  auto const code = BuildTrack(type, user, way.m_track, route);
+  auto const code = BuildTrack(type, user, way.GetTrack(user), route);
   if (code == RouterResultCode::NoError)
     routeBreaks = std::move(way.m_breaks);
   return code;
@@ -394,10 +403,7 @@ RouterResultCode RouteBuilder::RebuildWayBack(VehicleType type, m2::PointD const
     way.Add(points[i]);
   for (size_t i = *current + 1; i < breaks.size(); ++i)
     way.m_breaks.push_back({breaks[i].m_fromMeters + shift, breaks[i].m_toMeters + shift});
-  // At the target already.
-  if (way.m_track.size() < 2)
-    way.m_track.insert(way.m_track.begin(), {user, geometry::kInvalidAltitude});
-  auto const code = BuildTrack(type, user, way.m_track, route);
+  auto const code = BuildTrack(type, user, way.GetTrack(user), route);
   if (code == RouterResultCode::NoError)
     routeBreaks = std::move(way.m_breaks);
   return code;

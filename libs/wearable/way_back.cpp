@@ -280,13 +280,25 @@ WayBack GetResumeWayBack(std::vector<ms::LatLon> const & line, std::vector<Route
   if (rest.empty())
     return back;
   back.m_target = rest.back();
-  back.m_line = {rest.front()};
   double const length = getLength(line);
   double meters = length - getLength(rest);
   auto next = breaks.begin();
   while (next != breaks.end() && next->m_toMeters <= meters + kRoundingMeters)
     ++next;
-  for (size_t i = 1; i < rest.size(); ++i)
+  size_t begin = 0;
+  if (next != breaks.end() && meters > next->m_fromMeters + kRoundingMeters)
+  {
+    // Killed in a break: the user may be far from the way proposed over it, and is led to its end from where they are.
+    do
+    {
+      ++begin;
+      meters += ms::DistanceOnEarth(rest[begin - 1], rest[begin]);
+    }
+    while (meters < next->m_toMeters - kRoundingMeters && begin + 1 < rest.size());
+    ++next;
+  }
+  back.m_line = {rest[begin]};
+  for (size_t i = begin + 1; i < rest.size(); ++i)
   {
     meters += ms::DistanceOnEarth(rest[i - 1], rest[i]);
     if (next != breaks.end() && meters > next->m_fromMeters + kRoundingMeters)

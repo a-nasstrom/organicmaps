@@ -491,7 +491,7 @@ Rules: the core's, one for both watches.
 - A break is where the way is not known: over 60 m not counted, or across a GPS gap. A way is built there by the roads,
   straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
   break is built, the rest stays.
-- After a kill the breaks come back with the route.
+- After a kill the breaks come back with the route; killed inside one, the way begins at its end, from the user.
 
 Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
 `Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
