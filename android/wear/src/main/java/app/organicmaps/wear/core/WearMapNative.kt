@@ -443,6 +443,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingMoving(heading: Long, isMoving: Boolean, seconds: Double)
 
+    /** An outing goes on: it begins without the course held from before it. */
+    @JvmStatic
+    external fun nativeHeadingOuting(heading: Long, isOuting: Boolean)
+
     /** NaN for an unknown accuracy, course or speed. */
     @Suppress("LongParameterList")
     @JvmStatic

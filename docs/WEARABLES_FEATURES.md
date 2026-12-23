@@ -581,7 +581,8 @@ Rules:
     guidance too) the arrow where the user goes, moving, standing or paused, without the circle of the accuracy. It
     is the core's trusted course (the GPS's, else the last positions'), on the route along it, as
     [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
-    outing's last one. Before the outing's first course it points where the watch looks, by the compass.
+    outing's last one, and no other's: a new outing begins without the course held from before it
+    (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass.
   - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
     just off it, the arrow's tip where the watch looks: the compass only, never the course.
   - No direction known, on an outing too: the dot alone.
@@ -616,6 +617,7 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
 
 Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
+`PositionMark_ANewOutingInheritsNoDirection`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
 sparse courses, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);

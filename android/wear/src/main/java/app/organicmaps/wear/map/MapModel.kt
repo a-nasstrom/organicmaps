@@ -340,6 +340,8 @@ internal class MapModel(
         if (new == old) return
         glideInPlace()
         outing = new
+        positionHeading.setOuting(new.isOuting)
+        aimMark()
         power = power.copy(isActive = new.isActive)
         updatePower()
         if (new.isNavigating == old.isNavigating && new.isGuided == old.isGuided) {

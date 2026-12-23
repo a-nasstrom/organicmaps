@@ -360,6 +360,11 @@ static_assert(wearable::kLookColorsCount == 30);
   _heading.StopCompass();
 }
 
+- (void)setOuting:(BOOL)isOuting
+{
+  _heading.SetOuting(isOuting);
+}
+
 - (void)setMoving:(BOOL)isMoving
 {
   _heading.SetMoving(static_cast<bool>(isMoving), Now());

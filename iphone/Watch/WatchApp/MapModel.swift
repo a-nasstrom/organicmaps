@@ -970,6 +970,7 @@ final class MapModel: NSObject, ObservableObject {
       glideInPlace()
     }
     isNavigating = state.isNavigating
+    updateDirection()
     updateMapHeading(force: true)
     moveShown()
     if startsNavigation {
@@ -1466,6 +1467,12 @@ final class MapModel: NSObject, ObservableObject {
     return done && headingDone && positionMarker.isSettled && positionHeading.isSettled
   }
 
+  /// An outing began or ended: one begins without the direction of the last (wearable::PositionHeading::SetOuting).
+  private func updateDirection() {
+    positionHeading.setOuting(isOuting)
+    aimMark()
+  }
+
   private func aimMark() {
     positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1)
   }
@@ -1943,6 +1950,7 @@ extension MapModel {
     guard powerState.isActive != isActive else { return }
     glideInPlace()
     powerState.isActive = isActive
+    updateDirection()
     updatePower()
     moveShown()
   }
