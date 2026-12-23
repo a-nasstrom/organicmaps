@@ -257,7 +257,8 @@ private fun tileTitle(state: AppState, metric: Metric): Int {
 }
 
 private val MEASURED = setOf(Metric.HEART_RATE, Metric.HEART_RATE_ZONE, Metric.ENERGY, Metric.STEPS)
-private val REMAINING = setOf(Metric.REMAINING_DISTANCE, Metric.REMAINING_TIME, Metric.ARRIVAL)
+private val REMAINING =
+    setOf(Metric.REMAINING_DISTANCE, Metric.REMAINING_TIME, Metric.ARRIVAL, Metric.REMAINING_ASCENT)
 private const val SECOND_MS = 1000L
 private const val MS_PER_S = 1000.0
 private val TILE_CORNER = 16.dp

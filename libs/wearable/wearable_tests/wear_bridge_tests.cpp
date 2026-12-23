@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
@@ -123,6 +124,13 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeco
                                                                                     jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv *, jclass, jlong,
                                                                                          jdouble);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv *, jclass);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv *, jclass,
+                                                                                          jdoubleArray);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jboolean,
+                                                                                       jdouble, jboolean);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
+                                                                                   jboolean);
 }
 
 // The watch's Platform reads the APK through Android: not built for the host. The map's catalog refers to it; the
@@ -144,6 +152,7 @@ struct Object
   std::vector<double> m_doubles;
   std::vector<float> m_floats;
   std::vector<jbyte> m_bytes;
+  std::vector<jint> m_ints;
   std::string m_text;
 };
 
@@ -161,7 +170,7 @@ public:
     m_table.GetArrayLength = [](JNIEnv *, jarray array)
     {
       auto const & o = *reinterpret_cast<Object *>(array);
-      return static_cast<jsize>(std::max({o.m_doubles.size(), o.m_floats.size(), o.m_bytes.size()}));
+      return static_cast<jsize>(std::max({o.m_doubles.size(), o.m_floats.size(), o.m_bytes.size(), o.m_ints.size()}));
     };
     m_table.SetDoubleArrayRegion = [](JNIEnv *, jdoubleArray array, jsize start, jsize size, jdouble const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_doubles.begin() + start); };
@@ -169,6 +178,24 @@ public:
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_floats.begin() + start); };
     m_table.SetByteArrayRegion = [](JNIEnv *, jbyteArray array, jsize start, jsize size, jbyte const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_bytes.begin() + start); };
+    m_table.NewIntArray = [](JNIEnv * env, jsize size)
+    {
+      auto * object = Self(env).New(0, 0, 0);
+      object->m_ints.resize(size);
+      return reinterpret_cast<jintArray>(object);
+    };
+    m_table.SetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint const * values)
+    { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_ints.begin() + start); };
+    m_table.GetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint * values)
+    {
+      auto const & ints = reinterpret_cast<Object *>(array)->m_ints;
+      std::copy(ints.begin() + start, ints.begin() + start + size, values);
+    };
+    m_table.GetDoubleArrayRegion = [](JNIEnv *, jdoubleArray array, jsize start, jsize size, jdouble * values)
+    {
+      auto const & doubles = reinterpret_cast<Object *>(array)->m_doubles;
+      std::copy(doubles.begin() + start, doubles.begin() + start + size, values);
+    };
     m_table.GetFloatArrayRegion = [](JNIEnv *, jfloatArray array, jsize start, jsize size, jfloat * values)
     {
       auto const & floats = reinterpret_cast<Object *>(array)->m_floats;
@@ -196,6 +223,20 @@ public:
     return reinterpret_cast<jfloatArray>(object);
   }
 
+  jdoubleArray Doubles(std::vector<double> const & values)
+  {
+    auto * object = New(values.size(), 0, 0);
+    object->m_doubles = values;
+    return reinterpret_cast<jdoubleArray>(object);
+  }
+  jintArray Ints(std::vector<jint> const & values)
+  {
+    auto * object = New(0, 0, 0);
+    object->m_ints = values;
+    return reinterpret_cast<jintArray>(object);
+  }
+
+  static std::vector<jint> const & Ints(jintArray array) { return reinterpret_cast<Object *>(array)->m_ints; }
   static std::vector<double> const & Doubles(jdoubleArray array)
   {
     return reinterpret_cast<Object *>(array)->m_doubles;
@@ -962,5 +1003,55 @@ UNIT_TEST(WearBridge_WalkersUTurn)
   TEST_GREATER(bytes.size(), sizeof(values), ());
   std::memcpy(values, bytes.data(), sizeof(values));
   TEST(values[2] == 8 || values[2] == 9, (values[2]));
+}
+
+// The side panel, the cards and the notices as SidePanelNative.kt asks for them: the fixture's lines are its arrays.
+Line AskSidePanel(Line const & in)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  double const nan = std::numeric_limits<double>::quiet_NaN();
+  auto const & v = in.m_values;
+  Line line;
+  if (in.m_key == "panel_in")
+  {
+    line.m_key = "panel";
+    std::vector<double> values;
+    for (auto const & value : v)
+      values.push_back(value.value_or(nan));
+    for (double const value : FakeJni::Doubles(
+             Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(env, nullptr, jni.Doubles(values))))
+      line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
+  }
+  else if (in.m_key == "cards_in")
+  {
+    line.m_key = "cards";
+    for (auto const card : FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(
+             env, nullptr, *v[0] != 0, v[1].value_or(nan), *v[2] != 0)))
+      line.m_values.push_back(card);
+  }
+  else
+  {
+    line.m_key = "notice";
+    std::vector<jint> waiting;
+    for (size_t i = 2; i < v.size(); ++i)
+      waiting.push_back(static_cast<jint>(*v[i]));
+    line.m_values.push_back(Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(
+        env, nullptr, jni.Ints(waiting), v[0].value_or(nan), *v[1] != 0));
+  }
+  return line;
+}
+
+// Mutations tried, each failing it (2026-12-23): the climb read from the speed, off the route from against it, the
+// meters from the start dropped.
+UNIT_TEST(WearBridge_SidePanelIsTheCore)
+{
+  if (RegenerationFolder())
+    return;
+  side_panel_cases::TestFixture("Wear OS", &AskSidePanel);
+  // What the Kotlin side checks its own enums and layouts against.
+  FakeJni jni;
+  TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
+             (std::vector<jint>{6, 11, 4, 3, static_cast<jint>(wearable::Metric::Count), 22, 11}), ());
 }
 }  // namespace wear_bridge_tests
