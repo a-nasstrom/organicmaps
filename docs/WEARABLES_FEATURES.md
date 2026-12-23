@@ -828,7 +828,8 @@ setting two tiles a page, one a row. Then the elevation chart on a page of its o
 chart of the overview, its line colored by the grades for the way of travel as the phone's, without the totals
 of the overview and the summary: a tap on it tells its point's height and kilometer and, ahead, the way and
 the climbing to it from the position; recording, the heights done, green), and the heart rate chart in the zones' colors. Under
-the first page "Hold a field to change it."; the Health access is under the cards. Holding a tile lists what it may show instead
+the first page "Hold a field to change it."; the button for the Health access is under the
+cards while the system can still ask for it. Holding a tile lists what it may show instead
 ("Show here"), what the pages already show left out; the choice is kept for that kind of workout,
 navigating or not.
 
