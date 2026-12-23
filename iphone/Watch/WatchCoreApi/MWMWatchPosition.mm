@@ -1,5 +1,6 @@
 #import "MWMWatchPosition.h"
 
+#include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
@@ -83,6 +84,55 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   for (NSString * name in stopNames)
     names.emplace_back(name.UTF8String);
   return @(wearable::screen::GetLoopPlace(names).c_str());
+}
+
+@end
+
+static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View::Count));
+// A color added to the core's look is added here too.
+static_assert(wearable::kLookColorsCount == 31);
+
+@implementation MWMWatchLook
+
+- (instancetype)initWithView:(MWMWatchView)view
+{
+  self = [super init];
+  if (self)
+  {
+    auto const & look = wearable::GetLook(static_cast<wearable::View>(view));
+    _panel = look.m_panel;
+    _panelEdge = look.m_panelEdge;
+    _cardSurface = look.m_cardSurface;
+    _primaryText = look.m_primaryText;
+    _secondaryText = look.m_secondaryText;
+    _accent = look.m_accent;
+    _action = look.m_action;
+    _good = look.m_good;
+    _danger = look.m_danger;
+    _pause = look.m_pause;
+    _heart = look.m_heart;
+    _fillText = look.m_fillText;
+    _turnArrow = look.m_turnArrow;
+    _turnSurface = look.m_turnSurface;
+    _noticeText = look.m_noticeText;
+    _noticeSurface = look.m_noticeSurface;
+    _goodSurface = look.m_goodSurface;
+    _warningSurface = look.m_warningSurface;
+    _dangerSurface = look.m_dangerSurface;
+    _capsule = look.m_capsule;
+    _capsuleText = look.m_capsuleText;
+    _badge = look.m_badge;
+    _badgeSymbol = look.m_badgeSymbol;
+    _route = look.m_route;
+    _routeOutline = look.m_routeOutline;
+    _approach = look.m_approach;
+    _chevron = look.m_chevron;
+    _position = look.m_position;
+    _positionRim = look.m_positionRim;
+    _progressDone = look.m_progressDone;
+    _progressLeft = look.m_progressLeft;
+  }
+  return self;
 }
 
 @end
