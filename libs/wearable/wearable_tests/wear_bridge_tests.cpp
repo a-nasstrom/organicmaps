@@ -144,8 +144,8 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv *, jclass);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv *, jclass,
                                                                                           jdoubleArray);
-JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jboolean,
-                                                                                       jdouble, jboolean);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jlong, jint,
+                                                                                       jboolean);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
                                                                                    jboolean);
 }
@@ -1171,7 +1171,7 @@ UNIT_TEST(WearBridge_WalkersUTurn)
   TEST(values[2] == 8 || values[2] == 9, (values[2]));
 }
 
-// The side panel, the cards and the notices as SidePanelNative.kt asks for them: the fixture's lines are its arrays.
+// The side panel and the notices as SidePanelNative.kt asks for them: the fixture's lines are its arrays.
 Line AskSidePanel(Line const & in)
 {
   FakeJni jni;
@@ -1189,13 +1189,6 @@ Line AskSidePanel(Line const & in)
              Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(env, nullptr, jni.Doubles(values))))
       line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
   }
-  else if (in.m_key == "cards_in")
-  {
-    line.m_key = "cards";
-    for (auto const card : FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(
-             env, nullptr, *v[0] != 0, v[1].value_or(nan), *v[2] != 0)))
-      line.m_values.push_back(card);
-  }
   else
   {
     line.m_key = "notice";
@@ -1206,6 +1199,27 @@ Line AskSidePanel(Line const & in)
         env, nullptr, jni.Ints(waiting), v[0].value_or(nan), *v[1] != 0));
   }
   return line;
+}
+
+UNIT_TEST(WearBridge_CardsFollowTheWayBack)
+{
+  using wearable::screen::Card;
+  using wearable::screen::CardItem;
+  WearTarget target;
+  // As ScreenLists.cards reads them: by two, the card and whether it is enabled.
+  auto const read = [&](jlong session, wearable::BackSetting setting, bool countsLaps)
+  {
+    auto const & values = FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(
+        target.Jni().Env(), nullptr, session, static_cast<jint>(setting), countsLaps));
+    std::vector<CardItem> cards;
+    for (size_t i = 0; i + 2 <= values.size(); i += 2)
+      cards.push_back({static_cast<Card>(values[i]), values[i + 1] != 0});
+    return cards;
+  };
+  TEST_EQUAL(read(0, wearable::BackSetting::Ask, false),
+             (std::vector<CardItem>{{Card::Pause}, {Card::Mark}, {Card::Back, false}, {Card::Stop}}), ());
+  TestCards(target,
+            [&](wearable::BackSetting setting, bool countsLaps) { return read(target.Handle(), setting, countsLaps); });
 }
 
 // Mutations tried, each failing it (2026-12-23): the climb read from the speed, off the route from against it, the

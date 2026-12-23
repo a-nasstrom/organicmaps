@@ -2,11 +2,13 @@
 
 #include "wearable/screen_lists.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
 namespace screen_lists_tests
 {
+using namespace wearable;
 using namespace wearable::screen;
 
 UNIT_TEST(ScreenLists_Menu)
@@ -46,15 +48,59 @@ UNIT_TEST(ScreenLists_Controls)
 UNIT_TEST(ScreenLists_Cards)
 {
   using enum Card;
-  // No position yet, at the start, just at the limit: the way back is disabled, and nothing moves.
-  std::vector<CardItem> const atStart = {{Pause}, {Mark}, {Back, false}, {Stop}};
-  TEST_EQUAL(GetCards({}), atStart, ());
-  TEST_EQUAL(GetCards({.m_metersFromStart = 0}), atStart, ());
-  TEST_EQUAL(GetCards({.m_metersFromStart = kMinBackMeters}), atStart, ());
-  TEST_EQUAL(GetCards({.m_metersFromStart = kMinBackMeters + 1}),
-             (std::vector<CardItem>{{Pause}, {Mark}, {Back}, {Stop}}), ());
+  WorkoutSession::Config config;
+  config.m_isFree = true;
+  WorkoutSession session(config, "", 1000, 1'766'000'000'000);
+  double mono = 1000;
+  // The user walks to this many meters north of the start.
+  double place = 0;
+  auto const goTo = [&](double meters)
+  {
+    while (place != meters)
+    {
+      place += std::clamp(meters - place, -5.0, 5.0);
+      activity_journal::Fix fix;
+      fix.m_lat = 46.62 + place / 111'195;
+      fix.m_lon = 14.30;
+      fix.m_horizontalAccuracy = 5;
+      fix.m_speed = 5;
+      session.OnFix(++mono, fix);
+    }
+  };
+  auto const drop = [&] { TEST(session.DropMark(mono, *session.GetLastPosition()), ()); };
+  auto const isBackEnabled = [&](bool expected)
+  {
+    std::vector<CardItem> const cards = {{Pause}, {Mark}, {Back, expected}, {Stop}};
+    for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
+    {
+      // One rule: the card is enabled exactly when Back has something to offer.
+      TEST_EQUAL(GetBackChoices(session, setting).empty(), !expected, (place));
+      TEST_EQUAL(GetCards(&session, setting, false), cards, (place));
+    }
+  };
+
+  // On the approach, no position yet, near the start: the way back is disabled, and nothing moves.
+  TEST_EQUAL(GetCards(nullptr, BackSetting::Ask, false),
+             (std::vector<CardItem>{{Pause}, {Mark}, {Back, false}, {Stop}}), ());
+  isBackEnabled(false);
+  goTo(5);
+  isBackEnabled(false);
+  goTo(kMinBackMeters);
+  isBackEnabled(false);
+  goTo(200);
+  isBackEnabled(true);
+  // At the start again with the mark far: back to the mark, where the meters from the start alone would disable it.
+  drop();
+  goTo(5);
+  isBackEnabled(true);
+  // Near both the start and the last mark.
+  drop();
+  isBackEnabled(false);
+
   // Laps under the four; Continue in Pause's place.
-  TEST_EQUAL(GetCards({.m_isPausedByUser = true, .m_metersFromStart = 900, .m_countsLaps = true}),
+  goTo(200);
+  session.SetPaused(mono, true);
+  TEST_EQUAL(GetCards(&session, BackSetting::Track, true),
              (std::vector<CardItem>{{Continue}, {Mark}, {Back}, {Stop}, {Lap}}), ());
 }
 

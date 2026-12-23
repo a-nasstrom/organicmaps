@@ -647,6 +647,7 @@
 		D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMap.h; sourceTree = "<group>"; };
 		7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMap.mm; sourceTree = "<group>"; };
 		1D61EEA5CA8AEA0478F35982 /* MWMWatchMap+Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MWMWatchMap+Core.h"; sourceTree = "<group>"; };
+		7B1D5C2E9A4F46038E21D7A3 /* MWMWatchWorkout+Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MWMWatchWorkout+Core.h"; sourceTree = "<group>"; };
 		796E9EE035E6A63EB40F8F06 /* MWMWatchMapsCatalog.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchMapsCatalog.h; sourceTree = "<group>"; };
 		4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMapsCatalog.mm; sourceTree = "<group>"; };
 		F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchRouter.h; sourceTree = "<group>"; };
@@ -986,6 +987,7 @@
 				D49FC4D8468B997966C4E0A5 /* MWMWatchMap.h */,
 				7278A50C590B4FB578DE0B42 /* MWMWatchMap.mm */,
 				1D61EEA5CA8AEA0478F35982 /* MWMWatchMap+Core.h */,
+				7B1D5C2E9A4F46038E21D7A3 /* MWMWatchWorkout+Core.h */,
 				796E9EE035E6A63EB40F8F06 /* MWMWatchMapsCatalog.h */,
 				4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */,
 				F8150827A6CC3C58885F76CB /* MWMWatchRouter.h */,

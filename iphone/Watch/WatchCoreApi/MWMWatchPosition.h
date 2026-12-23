@@ -1,6 +1,8 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
+#import "MWMWatchRouter.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// The mark at the position (wearable::GetPositionMark).
@@ -103,11 +105,10 @@ NS_SWIFT_NAME(WatchLists)
 + (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps
                              canGoBackToStart:(BOOL)canGoBackToStart
     NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
-/// The meters from the start as the crow flies, nil before the first position.
-+ (NSArray<MWMWatchCardItem *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
-                                       metersFromStart:(nullable NSNumber *)metersFromStart
-                                            countsLaps:(BOOL)countsLaps
-    NS_SWIFT_NAME(cards(isPausedByUser:metersFromStart:countsLaps:));
+/// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
++ (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
+                                    backSetting:(MWMWatchBackSetting)backSetting
+                                     countsLaps:(BOOL)countsLaps NS_SWIFT_NAME(cards(of:backSetting:countsLaps:));
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields
                               elevation:(BOOL)hasElevation

@@ -388,6 +388,8 @@ public:
     return lines;
   }
 
+  MWMWatchWorkout * GetWorkout() const { return m_workout; }
+
   // The pauses settled at their resume (settledSince, date), wall ms, as Navigator adds them to Health.
   std::vector<std::pair<double, double>> m_settled;
 
@@ -677,7 +679,7 @@ UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
   TEST(!workout.wantsTerrain, ("The barometer stopped"));
 }
 
-// The side panel, the cards and the notices as Swift asks for them, for the inputs of the fixture.
+// The side panel and the notices as Swift asks for them, for the inputs of the fixture.
 Line AskSidePanel(Line const & in)
 {
   using namespace side_panel_cases;
@@ -722,16 +724,6 @@ Line AskSidePanel(Line const & in)
                      accent ? std::optional<double>(accent.metric) : std::nullopt, Known(accent.value),
                      panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share, panel.isMainDimmed ? 1.0 : 0.0});
   }
-  if (in.m_key == "cards_in")
-  {
-    auto const state = ToCardsState(in);
-    std::vector<std::optional<double>> cards;
-    for (MWMWatchCardItem * item in [MWMWatchLists cardsWhenPausedByUser:state.m_isPausedByUser
-                                                         metersFromStart:number(state.m_metersFromStart)
-                                                              countsLaps:state.m_countsLaps])
-      cards.insert(cards.end(), {static_cast<double>(item.card), item.isEnabled ? 1.0 : 0.0});
-    return MakeLine("cards", std::move(cards));
-  }
   auto const input = ToNoticeInput(in);
   NSMutableArray<NSNumber *> * waiting = [NSMutableArray array];
   for (auto const notice : input.m_waiting)
@@ -748,6 +740,26 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
 {
   if (!RegenerationFolder())
     side_panel_cases::TestFixture("watchOS", &AskSidePanel);
+}
+
+UNIT_TEST(WatchBridge_CardsFollowTheWayBack)
+{
+  using wearable::screen::Card;
+  using wearable::screen::CardItem;
+  auto const read = [](MWMWatchWorkout * workout, wearable::BackSetting setting, bool countsLaps)
+  {
+    std::vector<CardItem> cards;
+    for (MWMWatchCardItem * item in [MWMWatchLists cardsOfWorkout:workout
+                                                      backSetting:static_cast<MWMWatchBackSetting>(setting)
+                                                       countsLaps:countsLaps])
+      cards.push_back({static_cast<Card>(item.card), static_cast<bool>(item.isEnabled)});
+    return cards;
+  };
+  TEST_EQUAL(read(nil, wearable::BackSetting::Ask, false),
+             (std::vector<CardItem>{{Card::Pause}, {Card::Mark}, {Card::Back, false}, {Card::Stop}}), ());
+  WatchTarget target;
+  TestCards(target, [&](wearable::BackSetting setting, bool countsLaps)
+  { return read(target.GetWorkout(), setting, countsLaps); });
 }
 
 // The labels go to the app as the core placed them, each image once.

@@ -93,26 +93,6 @@ Line ToLine(SidePanel const & panel)
                             B(panel.m_isToStart), panel.m_progress, panel.m_share, B(panel.m_isMainDimmed)});
 }
 
-Line ToLine(CardsState const & state)
-{
-  return MakeLine("cards_in", {B(state.m_isPausedByUser), state.m_metersFromStart, B(state.m_countsLaps)});
-}
-
-CardsState ToCardsState(Line const & line)
-{
-  auto const & v = line.m_values;
-  TEST_EQUAL(v.size(), 3, ());
-  return {*v[0] != 0, v[1], *v[2] != 0};
-}
-
-Line ToLine(std::vector<CardItem> const & cards)
-{
-  std::vector<Value> values;
-  for (auto const & [card, isEnabled] : cards)
-    values.insert(values.end(), {E(card), B(isEnabled)});
-  return MakeLine("cards", std::move(values));
-}
-
 Line ToLine(NoticeInput const & input)
 {
   auto const & turn = input.m_turn;
@@ -143,8 +123,6 @@ Line Answer(Line const & in)
 {
   if (in.m_key == "panel_in")
     return ToLine(GetSidePanel(ToPanelInput(in)));
-  if (in.m_key == "cards_in")
-    return ToLine(GetCards(ToCardsState(in)));
   TEST_EQUAL(in.m_key, "notice_in", ());
   auto const input = ToNoticeInput(in);
   return ToLine(GetNotice(input.m_waiting, input.m_turn));

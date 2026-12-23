@@ -47,12 +47,13 @@ std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart)
   return controls;
 }
 
-std::vector<CardItem> GetCards(CardsState const & state)
+std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)
 {
-  bool const canGoBack = state.m_metersFromStart && *state.m_metersFromStart > kMinBackMeters;
+  bool const isPausedByUser = session && session->IsPausedByUser();
+  bool const canGoBack = session && !GetBackChoices(*session, setting).empty();
   std::vector<CardItem> cards = {
-      {state.m_isPausedByUser ? Card::Continue : Card::Pause}, {Card::Mark}, {Card::Back, canGoBack}, {Card::Stop}};
-  if (state.m_countsLaps)
+      {isPausedByUser ? Card::Continue : Card::Pause}, {Card::Mark}, {Card::Back, canGoBack}, {Card::Stop}};
+  if (countsLaps)
     cards.push_back({Card::Lap});
   return cards;
 }

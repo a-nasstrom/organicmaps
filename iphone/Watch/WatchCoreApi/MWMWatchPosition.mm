@@ -1,5 +1,7 @@
 #import "MWMWatchPosition.h"
 
+#import "MWMWatchWorkout+Core.h"
+
 #include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
 #include "wearable/position_heading.hpp"
@@ -81,17 +83,13 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   return Numbers(wearable::screen::GetControls(countsLaps, canGoBackToStart));
 }
 
-+ (NSArray<MWMWatchCardItem *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
-                                       metersFromStart:(NSNumber *)metersFromStart
-                                            countsLaps:(BOOL)countsLaps
++ (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(MWMWatchWorkout *)workout
+                                    backSetting:(MWMWatchBackSetting)backSetting
+                                     countsLaps:(BOOL)countsLaps
 {
-  wearable::screen::CardsState state;
-  state.m_isPausedByUser = isPausedByUser;
-  if (metersFromStart)
-    state.m_metersFromStart = metersFromStart.doubleValue;
-  state.m_countsLaps = countsLaps;
   NSMutableArray<MWMWatchCardItem *> * cards = [NSMutableArray array];
-  for (auto const & [card, isEnabled] : wearable::screen::GetCards(state))
+  for (auto const & [card, isEnabled] : wearable::screen::GetCards(
+           workout ? &workout.session : nullptr, static_cast<wearable::BackSetting>(backSetting), countsLaps))
     [cards addObject:[[MWMWatchCardItem alloc] initWithCard:static_cast<MWMWatchCard>(card) enabled:isEnabled]];
   return cards;
 }

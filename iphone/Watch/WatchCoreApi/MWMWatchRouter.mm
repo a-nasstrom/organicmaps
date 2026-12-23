@@ -1,6 +1,7 @@
 #import "MWMWatchRouter.h"
 
 #import "MWMWatchMap+Core.h"
+#import "MWMWatchWorkout+Core.h"
 
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
@@ -1688,6 +1689,11 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
   config.m_routeId = routeId.UTF8String;
   return [self initWithSession:std::make_unique<wearable::WorkoutSession>(config, journalPath.UTF8String, MonoNow(),
                                                                           WallMsNow())];
+}
+
+- (wearable::WorkoutSession const &)session
+{
+  return *_session;
 }
 
 + (MWMWatchWorkoutKind)kindForType:(MWMWatchRouteType)type

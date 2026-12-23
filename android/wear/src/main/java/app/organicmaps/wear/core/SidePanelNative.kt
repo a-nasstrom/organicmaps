@@ -80,9 +80,12 @@ internal object SidePanelNative {
     @JvmStatic
     external fun nativePanel(input: DoubleArray): DoubleArray
 
-    /** wearable::screen::GetCards: by two, a [ScreenLists.Card] and 1 when it is enabled. */
+    /**
+     * wearable::screen::GetCards of a session (SessionNative's), 0 before there is one, by the setting of the way back
+     * (SessionNative.BACK_SETTING_*): by two, a [ScreenLists.Card] and 1 when it is enabled.
+     */
     @JvmStatic
-    external fun nativeCards(isPausedByUser: Boolean, metersFromStart: Double, countsLaps: Boolean): IntArray
+    external fun nativeCards(session: Long, backSetting: Int, countsLaps: Boolean): IntArray
 
     /** wearable::screen::GetNotice, as [PanelNotice]; the panel's turn, NaN without one. */
     @JvmStatic

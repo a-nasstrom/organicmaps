@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/way_back.hpp"
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -100,22 +102,11 @@ enum class Card : uint8_t
   Continue,
   // "I was here": a mark at the position.
   Mark,
-  // The way back to the start: always there, or Stop would move under the finger where it appears.
+  // The way back to the start or a mark: always there, or Stop would move under the finger where it appears.
   Back,
   Stop,
   Lap,
 };
-
-struct CardsState
-{
-  bool m_isPausedByUser = false;
-  // As the crow flies; none before the first position.
-  std::optional<double> m_metersFromStart;
-  bool m_countsLaps = false;
-};
-
-// Nearer to the start there is no way back to speak of: Card::Back is disabled.
-double constexpr kMinBackMeters = 50;
 
 struct CardItem
 {
@@ -126,7 +117,9 @@ struct CardItem
   bool m_isEnabled = true;
 };
 
-std::vector<CardItem> GetCards(CardsState const & state);
+// Back is disabled when GetBackChoices offers nothing by the user's setting. No session on the approach to a route's
+// start: nothing to go back to yet.
+std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps);
 
 // The pages behind the map while a workout runs, in their order (pages on watchOS, sections of one list on Wear OS).
 enum class Page : uint8_t

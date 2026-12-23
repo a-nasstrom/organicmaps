@@ -106,15 +106,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
   return array;
 }
 
+// The cards of a session (SessionNative's), 0 before there is one.
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv * env, jclass,
-                                                                                       jboolean isPausedByUser,
-                                                                                       jdouble metersFromStart,
+                                                                                       jlong session, jint backSetting,
                                                                                        jboolean countsLaps)
 {
   using namespace side_panel_jni;
   std::vector<jint> cards;
   for (auto const & [card, isEnabled] :
-       GetCards({static_cast<bool>(isPausedByUser), Known(metersFromStart), static_cast<bool>(countsLaps)}))
+       GetCards(reinterpret_cast<WorkoutSession const *>(session), static_cast<BackSetting>(backSetting), countsLaps))
     cards.insert(cards.end(), {static_cast<jint>(card), isEnabled ? 1 : 0});
   return ToArray(env, cards);
 }

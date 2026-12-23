@@ -1203,6 +1203,37 @@ Lines WayBackLines(int marks, std::function<std::vector<BackChoice>(BackSetting)
   return lines;
 }
 
+void TestCards(Target & target,
+               std::function<std::vector<screen::CardItem>(BackSetting, bool countsLaps)> const & cards)
+{
+  using enum screen::Card;
+  using Cards = std::vector<screen::CardItem>;
+  target.Start(ToHeader(WalkConfig()), "", kMonoStart, kWallStart);
+  double mono = kMonoStart;
+  double north = 0;
+  auto const goTo = [&](double meters)
+  {
+    for (; north <= meters; north += 1.4)
+    {
+      Fix fix;
+      auto const latLon = mercator::ToLatLon(At(0, north));
+      fix.m_lat = latLon.m_lat;
+      fix.m_lon = latLon.m_lon;
+      fix.m_horizontalAccuracy = 5;
+      fix.m_speed = 1.4;
+      target.Fix(++mono, fix);
+    }
+  };
+  goTo(20);
+  for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
+    TEST_EQUAL(cards(setting, false), (Cards{{Pause}, {Mark}, {Back, false}, {Stop}}), ());
+  goTo(100);
+  for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
+    TEST_EQUAL(cards(setting, false), (Cards{{Pause}, {Mark}, {Back}, {Stop}}), ());
+  target.SetPaused(mono, true);
+  TEST_EQUAL(cards(BackSetting::Ask, true), (Cards{{Continue}, {Mark}, {Back}, {Stop}, {Lap}}), ());
+}
+
 std::optional<double> GetEnergy(WorkoutKind kind, std::vector<WorkoutPoint> const & samples)
 {
   // As the watchOS bridge makes the segments of the samples: a height not known climbs nothing.

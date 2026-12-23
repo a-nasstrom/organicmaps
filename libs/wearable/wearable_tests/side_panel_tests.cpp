@@ -390,15 +390,8 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       add(ToLine(input));
       waiting.insert(waiting.end(), {Notice::PlaceAhead, Notice::Lap});
       add(ToLine(NoticeInput{GetSidePanel(input).m_turn, waiting}));
-      add(ToLine(CardsState{input.m_isPausedByUser, input.m_metersDone, kind == WorkoutKind::Ride}));
     }
   }
-
-  for (bool const isPaused : {false, true})
-    for (bool const countsLaps : {false, true})
-      for (std::optional<double> const meters :
-           {std::optional<double>(), {0}, {screen::kMinBackMeters}, {screen::kMinBackMeters + 1}})
-        add(ToLine(CardsState{isPaused, meters, countsLaps}));
 
   for (std::optional<SidePanel::Turn> const & turn :
        {std::optional<SidePanel::Turn>(), {{40, true}}, {{140, false}}, {{151, false}}})

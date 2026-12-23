@@ -71,9 +71,12 @@ internal object ScreenLists {
     fun controls(countsLaps: Boolean, canGoBackToStart: Boolean): List<Control> =
         WearMapNative.nativeControls(countsLaps, canGoBackToStart).map { Control.entries[it] }
 
-    /** [metersFromStart] as the crow flies, null before the first position. */
-    fun cards(isPausedByUser: Boolean, metersFromStart: Double?, countsLaps: Boolean): List<CardItem> = SidePanelNative
-        .nativeCards(isPausedByUser, metersFromStart ?: Double.NaN, countsLaps)
+    /**
+     * Of a session (SessionNative's), 0 before there is one, by the setting of the way back
+     * (SessionNative.BACK_SETTING_*): Back is enabled when SessionNative.nativeBackChoices offers something.
+     */
+    fun cards(session: Long, backSetting: Int, countsLaps: Boolean): List<CardItem> = SidePanelNative
+        .nativeCards(session, backSetting, countsLaps)
         .toList()
         .chunked(2) { (card, isEnabled) -> CardItem(Card.entries[card], isEnabled != 0) }
 

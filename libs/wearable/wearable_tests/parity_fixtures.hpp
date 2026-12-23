@@ -3,6 +3,7 @@
 #include "wearable/activity_journal.hpp"
 #include "wearable/personal_pace.hpp"
 #include "wearable/route_follower.hpp"
+#include "wearable/screen_lists.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/workout_session.hpp"
 
@@ -137,6 +138,11 @@ Lines FinalLines(wearable::WorkoutSession const & session);
 // mark, latitude, longitude, 1 where the way to it is not known).
 Lines WayBackLines(int marks, std::function<std::vector<wearable::BackChoice>(wearable::BackSetting)> const & choices,
                    std::function<std::optional<wearable::WayBack>(wearable::BackChoice const &)> const & wayBack);
+// The cards a target's bridge tells of its session along a short walk: Back disabled near the start, enabled away from
+// it, Continue after the user's pause (wearable::screen::GetCards).
+void TestCards(
+    Target & target,
+    std::function<std::vector<wearable::screen::CardItem>(wearable::BackSetting, bool countsLaps)> const & cards);
 // The body the fixtures' energy is estimated for (wearable::WorkoutEnergy, without the heart-rate path).
 double constexpr kEnergyWeightKg = 75;
 // The "energy" line's value: the samples' active energy for that body, as the watchOS app estimates it when Health
