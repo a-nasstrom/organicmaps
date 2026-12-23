@@ -6,6 +6,7 @@ import SwiftUI
 /// point of a trail. Two taps on the chart put the points A (orange) and B (white) to measure how far and how
 /// much up and down it is between them; a third tap starts again, a tap at a point removes both.
 struct ElevationView: View {
+  @Environment(\.palette) private var palette
   let elevation: WatchElevation
   /// Meters from the start; the trail's tapped point by default.
   var mark: Double?
@@ -82,7 +83,7 @@ struct ElevationView: View {
   }
 
   /// A small label on the chart.
-  private static func tip(_ text: String, _ color: Color) -> some View {
+  private func tip(_ text: String, _ color: Color) -> some View {
     Text(text)
       .font(.system(size: 11, weight: .semibold))
       .foregroundStyle(color)
@@ -90,7 +91,7 @@ struct ElevationView: View {
       .fixedSize()
       .padding(.horizontal, 4)
       .padding(.vertical, 1)
-      .background(.black.opacity(0.75), in: Capsule())
+      .background(palette.panel.opacity(0.75), in: Capsule())
   }
 
   /// While on the way, of a tapped point: its height and where it is on the way; ahead, how far and how much up
@@ -105,12 +106,12 @@ struct ElevationView: View {
       }
     }
     .font(.system(size: 11, weight: .semibold).monospacedDigit())
-    .foregroundStyle(.white)
+    .foregroundStyle(palette.primaryText)
     .lineLimit(1)
     .fixedSize()
     .padding(.horizontal, 5)
     .padding(.vertical, 2)
-    .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
+    .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 6))
   }
 
   /// Up and down along the way between two points, in the way's direction whichever was tapped first.
@@ -165,7 +166,7 @@ struct ElevationView: View {
       ForEach(points) { point in
         AreaMark(x: .value("distance", point.distance), yStart: .value("low", low),
                  yEnd: .value("altitude", point.altitude))
-          .foregroundStyle(.linearGradient(colors: [.white.opacity(0.25), .white.opacity(0.03)], startPoint: .top,
+          .foregroundStyle(.linearGradient(colors: [palette.primaryText.opacity(0.25), palette.primaryText.opacity(0.03)], startPoint: .top,
                                            endPoint: .bottom))
           .interpolationMethod(.monotone)
       }
@@ -193,7 +194,7 @@ struct ElevationView: View {
           .annotation(position: .top, spacing: 2,
                       overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
             if showsTotals {
-              Self.tip(Measurement.altitude(Int(point.altitude.rounded())), color)
+              tip(Measurement.altitude(Int(point.altitude.rounded())), color)
             } else {
               pointTip(point, of: points)
             }
@@ -205,12 +206,12 @@ struct ElevationView: View {
         let (up, down) = Self.climbs(from: pointA, to: pointB, of: points)
         RuleMark(xStart: .value("A", min(pointA, pointB)), xEnd: .value("B", max(pointA, pointB)),
                  y: .value("bottom", low))
-          .foregroundStyle(.white.opacity(0.8))
+          .foregroundStyle(palette.primaryText.opacity(0.8))
           .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
           .annotation(position: .bottom, spacing: 1,
                       overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-            Self.tip("↔ \(WatchDistance(value: abs(pointB - pointA), unit: .meters).formatted)  ↗ \(Measurement.altitude(up)) ↘ \(Measurement.altitude(down))",
-                     .white)
+            tip("↔ \(WatchDistance(value: abs(pointB - pointA), unit: .meters).formatted)  ↗ \(Measurement.altitude(up)) ↘ \(Measurement.altitude(down))",
+                palette.primaryText)
           }
       }
     }

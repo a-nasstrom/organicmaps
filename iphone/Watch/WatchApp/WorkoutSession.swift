@@ -51,9 +51,9 @@ final class WorkoutSession: NSObject, ObservableObject {
     profile.ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) }
   }
 
-  /// A heart rate in its zone's color, as the summaries' zones; red without a maximum.
-  func color(ofHeartRate heartRate: Double) -> Color {
-    maxHeartRate.map { HeartRateZones.color(of: heartRate, maxHeartRate: $0) } ?? .red
+  /// A heart rate in its zone's color, as the summaries' zones; nil without a maximum.
+  func color(ofHeartRate heartRate: Double) -> Color? {
+    maxHeartRate.map { HeartRateZones.color(of: heartRate, maxHeartRate: $0) }
   }
 
   /// The app's short note is shown before the system's Health request, as Apple asks: what the data is
@@ -742,6 +742,7 @@ extension WorkoutSession: HKLiveWorkoutBuilderDelegate {
 /// what comes next, in a few lines rather than the system's screens alone. Answered by its buttons: without
 /// the access the app goes on without what it gives.
 struct AccessNote: View {
+  @Environment(\.palette) private var palette
   let image: String
   let color: Color
   let title: String
@@ -762,7 +763,7 @@ struct AccessNote: View {
           .multilineTextAlignment(.center)
           .foregroundStyle(.secondary)
         Button { answer(true) } label: { answer(L("continue_button")) }
-          .tint(.green)
+          .tint(palette.good)
         Button(role: .cancel) { answer(false) } label: { answer(L("later")) }
       }
     }

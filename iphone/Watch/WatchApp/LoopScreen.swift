@@ -4,6 +4,7 @@ import SwiftUI
 /// A round trip where no trail fits: the way of travel, about how long and how hard; the routes found from
 /// the user (or the map's center) back to it, to plan as any route.
 struct LoopScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var model: MapModel
@@ -133,9 +134,9 @@ struct LoopScreen: View {
       // The chosen one filled, as a segmented control.
       Image(systemName: image)
         .font(.title3)
-        .foregroundStyle(type == value ? .black : .white)
+        .foregroundStyle(type == value ? palette.panel : palette.primaryText)
         .frame(maxWidth: .infinity, minHeight: 40)
-        .background(type == value ? Color.white : Color.white.opacity(0.15), in: Capsule())
+        .background(type == value ? palette.primaryText : palette.primaryText.opacity(0.15), in: Capsule())
     }
     // A row with several buttons needs a style, or a tap triggers all of them.
     .buttonStyle(.plain)
@@ -211,6 +212,7 @@ struct LoopScreen: View {
 
 /// The loop's shape, north up, in the color of its grade, with its start: where it goes from the user.
 private struct LoopOutline: View {
+  @Environment(\.palette) private var palette
   let loop: WatchLoop
   let color: Color
 
@@ -236,7 +238,7 @@ private struct LoopOutline: View {
       path.addLines(local.map(place))
       context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
       let start = place(local[0])
-      context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(.white))
+      context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(palette.primaryText))
     }
     .accessibilityHidden(true)
   }
@@ -244,13 +246,14 @@ private struct LoopOutline: View {
 
 /// Five bars rising from easy to very hard, lit up to the grade in the grades' colors; none for any difficulty.
 private struct GradeScale: View {
+  @Environment(\.palette) private var palette
   let grade: Int
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 4) {
       ForEach(1 ... 5, id: \.self) { bar in
         RoundedRectangle(cornerRadius: 2)
-          .fill(bar <= grade ? ElevationView.slopeColors[bar - 1] : Color.white.opacity(0.2))
+          .fill(bar <= grade ? ElevationView.slopeColors[bar - 1] : palette.primaryText.opacity(0.2))
           .frame(width: 7, height: 6 + CGFloat(bar) * 5)
       }
     }

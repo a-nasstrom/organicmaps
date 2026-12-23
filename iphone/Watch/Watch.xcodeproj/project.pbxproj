@@ -63,7 +63,7 @@
 		E28F7991A731C31C23A1B307 /* NavigationRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87EEC84270065B371497B0C2 /* NavigationRoute.swift */; };
 		72B3FECB34AB5C2E0880CD0C /* NavigationElevation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6454D86D8D84E9837CA7F06 /* NavigationElevation.swift */; };
 		FF77FDD98D4972B0C49E4583 /* NavigationPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E2185CCCADDED71B6574E4 /* NavigationPreviews.swift */; };
-		96B9411F1907B4657CE2284C /* NavigationColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D0BA308FC975B1ACFA7F06 /* NavigationColors.swift */; };
+		96B9411F1907B4657CE2284C /* WatchPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D0BA308FC975B1ACFA7F06 /* WatchPalette.swift */; };
 		586E8CCA5F6015226CC64A89 /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */; };
 		32BAC66753382C15ACE5801D /* WorkoutSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */; };
 		D32AFDDC859238407FD8DFA0 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04677A8608A521DB21470E9E /* SettingsScreen.swift */; };
@@ -623,7 +623,7 @@
 		87EEC84270065B371497B0C2 /* NavigationRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRoute.swift; sourceTree = "<group>"; };
 		B6454D86D8D84E9837CA7F06 /* NavigationElevation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationElevation.swift; sourceTree = "<group>"; };
 		71E2185CCCADDED71B6574E4 /* NavigationPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPreviews.swift; sourceTree = "<group>"; };
-		34D0BA308FC975B1ACFA7F06 /* NavigationColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationColors.swift; sourceTree = "<group>"; };
+		34D0BA308FC975B1ACFA7F06 /* WatchPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPalette.swift; sourceTree = "<group>"; };
 		0C7D8F901CFC5D072820E351 /* WorkoutSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSession.swift; sourceTree = "<group>"; };
 		BA2FC714016D7F6163F14CCD /* WorkoutSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSummary.swift; sourceTree = "<group>"; };
 		04677A8608A521DB21470E9E /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
@@ -940,7 +940,7 @@
 				87EEC84270065B371497B0C2 /* NavigationRoute.swift */,
 				B6454D86D8D84E9837CA7F06 /* NavigationElevation.swift */,
 				71E2185CCCADDED71B6574E4 /* NavigationPreviews.swift */,
-				34D0BA308FC975B1ACFA7F06 /* NavigationColors.swift */,
+				34D0BA308FC975B1ACFA7F06 /* WatchPalette.swift */,
 				CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */,
 				8586CD391E78D74677C79AA4 /* Marquee.swift */,
 				C864B67ECC16931A6941EB37 /* LoopScreen.swift */,
@@ -1738,7 +1738,7 @@
 				E28F7991A731C31C23A1B307 /* NavigationRoute.swift in Sources */,
 				72B3FECB34AB5C2E0880CD0C /* NavigationElevation.swift in Sources */,
 				FF77FDD98D4972B0C49E4583 /* NavigationPreviews.swift in Sources */,
-				96B9411F1907B4657CE2284C /* NavigationColors.swift in Sources */,
+				96B9411F1907B4657CE2284C /* WatchPalette.swift in Sources */,
 				7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */,
 				D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */,
 				3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */,

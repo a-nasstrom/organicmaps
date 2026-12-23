@@ -5,6 +5,7 @@ import WatchKit
 /// sight: its name, length and climbing (a tap opens its details); the other trails under the finger are
 /// flipped through.
 struct TrailPreviewCard: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
 
   var body: some View {
@@ -41,7 +42,7 @@ struct TrailPreviewCard: View {
       }
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
-      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+      .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
     }
   }
 
@@ -60,6 +61,7 @@ struct TrailPreviewCard: View {
 
 /// The bottom bar under a trail tapped on the map: close it, or navigate along it from the tapped point.
 struct TrailPreviewButtons: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
 
   var body: some View {
@@ -75,7 +77,7 @@ struct TrailPreviewButtons: View {
       } label: {
         Image(systemName: trail.kind.routeType == .bicycle ? "bicycle" : "figure.walk")
       }
-      .tint(.green)
+      .tint(palette.good)
       .mainAction(app.path.isEmpty)
     }
   }
@@ -84,6 +86,7 @@ struct TrailPreviewButtons: View {
 /// The way of a workout shown from its summary, as a tapped trail: its way of travel, name, length and
 /// climbing; a tap opens the summary again.
 struct WayPreviewCard: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
 
   var body: some View {
@@ -111,13 +114,14 @@ struct WayPreviewCard: View {
       .buttonStyle(.plain)
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
-      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+      .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
     }
   }
 }
 
 /// The bottom bar under the way of a workout: hide it, or go along it the same way of travel.
 struct WayPreviewButtons: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
 
   var body: some View {
@@ -129,7 +133,7 @@ struct WayPreviewButtons: View {
       Button(action: app.followShownWay) {
         Image(systemName: preview.followedType.systemImage)
       }
-      .tint(.green)
+      .tint(palette.good)
       .mainAction(app.path.isEmpty)
     }
   }
@@ -139,6 +143,7 @@ struct WayPreviewButtons: View {
 /// asks whether to stop there too), what is left when the phone navigates, and its guidance on the watch, the way of
 /// travel in green.
 struct PhoneRouteButtons: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
   @State private var isAskingStop = false
@@ -172,7 +177,7 @@ struct PhoneRouteButtons: View {
     Button(action: app.followPhoneRoute) {
       Image(systemName: phone.routeState.watchType.systemImage)
     }
-    .tint(.green)
+    .tint(palette.good)
     .accessibilityLabel(L("p2p_start"))
     .mainAction(app.path.isEmpty)
     // The iPhone that sent its route went quiet while it navigates (PhoneLink.isPhoneLost): the watch goes on by itself

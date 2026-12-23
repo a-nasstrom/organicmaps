@@ -13,7 +13,7 @@ extension NavigationStatsScreen {
             Image(systemName: "chevron.forward")
           }
           .font(.system(size: 14, weight: .semibold))
-          .foregroundStyle(.green)
+          .foregroundStyle(palette.good)
           .frame(maxWidth: .infinity, minHeight: AheadRow.titleHeight, alignment: .leading)
           .contentShape(Rectangle())
         }
@@ -83,6 +83,7 @@ extension Navigator {
 /// A place ahead as a tile: its sign in its kind's color, its name or kind, and the way to it: distance, time
 /// and climbing.
 private struct AheadRow: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   let point: WatchAheadPoint
   let way: (meters: Double, seconds: Double, ascent: Double)?
@@ -130,7 +131,7 @@ private struct AheadRow: View {
     }
     .padding(.horizontal, 8)
     .frame(height: Self.height)
-    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+    .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 10))
   }
 }
 

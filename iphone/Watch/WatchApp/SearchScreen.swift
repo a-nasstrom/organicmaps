@@ -74,6 +74,7 @@ struct SearchScreen: View {
 /// What was found, the nearest to the user first (to the map's center without a position); a tap shows the place on
 /// the map with its card.
 struct SearchResultsScreen: View {
+  @Environment(\.palette) private var palette
   let query: String
   let isCategory: Bool
   @EnvironmentObject private var app: AppModel
@@ -136,7 +137,7 @@ struct SearchResultsScreen: View {
         }
         if found.isClosed {
           Text(L("closed"))
-            .foregroundStyle(.red)
+            .foregroundStyle(palette.danger)
             .lineLimit(1)
         }
       }

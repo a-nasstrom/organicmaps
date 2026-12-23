@@ -6,6 +6,7 @@ func L(_ key: String) -> String {
 }
 
 struct RootScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var workout: WorkoutSession
   @EnvironmentObject private var navigator: Navigator
@@ -35,7 +36,7 @@ struct RootScreen: View {
     if hasCrownIndicator {
       screens
     } else {
-      Color.black
+      palette.panel
         .ignoresSafeArea()
         .focusable()
         .digitalCrownRotation($crownWarmUp)
@@ -81,7 +82,7 @@ struct RootScreen: View {
         workout.answerHealth(allow: false)
       }
     })) {
-      AccessNote(image: "heart.fill", color: .red, title: L("watch_health_access_title"),
+      AccessNote(image: "heart.fill", color: palette.heart, title: L("watch_health_access_title"),
                  text: L("watch_health_access_text"), answer: workout.answerHealth)
     }
     // A workout the killed app left: only an answer ends the question, the workout paused until then.
@@ -100,11 +101,11 @@ struct RootScreen: View {
         model.answerLocation(allow: false)
       }
     })) {
-      AccessNote(image: "location.fill", color: .blue, title: L("watch_location_access_title"),
+      AccessNote(image: "location.fill", color: palette.action, title: L("watch_location_access_title"),
                  text: L("watch_location_access_text"), answer: model.answerLocation)
     }
     .sheet(isPresented: $model.isTellingLocationOff) {
-      AccessNote(image: "location.slash.fill", color: .orange, title: L("watch_location_off_title"),
+      AccessNote(image: "location.slash.fill", color: palette.accent, title: L("watch_location_off_title"),
                  text: L("watch_location_off_text")) { _ in model.isTellingLocationOff = false }
     }
     .onChange(of: navigator.phase == .navigating || navigator.activity != nil) { _, isActive in
@@ -117,7 +118,7 @@ struct RootScreen: View {
         model.answerMotion(allow: false)
       }
     })) {
-      AccessNote(image: "figure.walk.motion", color: .green, title: L("watch_motion_access_title"),
+      AccessNote(image: "figure.walk.motion", color: palette.good, title: L("watch_motion_access_title"),
                  text: L("watch_motion_access_text"), answer: model.answerMotion)
     }
     // The rebuilds gave up for now (wearable::RouteRebuild): told once over whatever screen is open, as on Wear OS;
@@ -166,6 +167,7 @@ struct RootScreen: View {
 }
 
 struct MapScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var phone: PhoneLink
@@ -250,7 +252,7 @@ struct MapScreen: View {
     // A shade under the clock and the top buttons, as the watch's own map apps have: the time reads over
     // the light map too.
     .overlay(alignment: .top) {
-      LinearGradient(colors: [.black.opacity(model.isDarkMap ? 0.35 : 0.55), .clear], startPoint: .top,
+      LinearGradient(colors: [palette.panel.opacity(model.isDarkMap ? 0.35 : 0.55), .clear], startPoint: .top,
                      endPoint: .bottom)
         .frame(height: 64)
         .ignoresSafeArea()
@@ -302,26 +304,26 @@ struct MapScreen: View {
         if isTellingRouteNotRestored {
           // Continue of a navigation whose route could not be read back: a recording now, told once.
           StatusPanel(text: L("watch_route_not_restored"), systemImage: "exclamationmark.triangle.fill",
-                      color: .orange)
+                      color: palette.warningSurface)
         } else if navigator.isRerouting {
-          StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: .orange)
+          StatusPanel(text: L("watch_rerouting"), systemImage: nil, color: palette.warningSurface)
         } else if navigator.isPositionLost, navigationDetails != nil {
           // The turn and its distance are the last position's: not told as current.
-          StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: .orange)
+          StatusPanel(text: L("watch_waiting_for_gps"), systemImage: nil, color: palette.warningSurface)
         } else if navigator.isRouteStarted {
-          StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: .green)
+          StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: palette.goodSurface)
         } else if navigator.isStopReached {
-          StatusPanel(text: L("watch_stop_reached"), systemImage: "checkmark.circle.fill", color: .green)
+          StatusPanel(text: L("watch_stop_reached"), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
         } else if navigator.isWrongWay {
-          StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: .orange)
+          StatusPanel(text: L("watch_turn_around"), systemImage: "arrow.uturn.backward", color: palette.warningSurface)
         } else if let details = navigationDetails, let distance = details.distanceToRoute {
           // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of
           // the route ahead to rejoin it as the compass shows the north.
           if let course = navigator.rejoinCourse {
-            StatusPanel(text: L("watch_off_route"), systemImage: "location.north.fill", color: .red,
+            StatusPanel(text: L("watch_off_route"), systemImage: "location.north.fill", color: palette.dangerSurface,
                         imageRotation: course + model.northOnScreen, value: distance.formatted)
           } else {
-            StatusPanel(text: L("watch_off_route"), systemImage: "exclamationmark.triangle.fill", color: .red,
+            StatusPanel(text: L("watch_off_route"), systemImage: "exclamationmark.triangle.fill", color: palette.dangerSurface,
                         value: distance.formatted)
           }
         } else if let lap = navigator.lapNotice {
@@ -329,7 +331,7 @@ struct MapScreen: View {
           LapPanel(lap: lap)
         } else if let warning = navigator.daylightNotice, mayNoticeOverTurn {
           // The finish after the sunset, newly: a few seconds, never over a turn that is close.
-          StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.color)
+          StatusPanel(text: warning.text, systemImage: "sun.horizon.fill", color: warning.isDark ? palette.dangerSurface : palette.warningSurface)
         } else if let point = navigator.nearAhead, mayNoticeOverTurn {
           // A place ahead is near, a few seconds; never over a turn that is close.
           StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
@@ -483,7 +485,7 @@ struct MapScreen: View {
         app.path.append(.navigationStats)
       } label: {
         RemainingView(details: details, heartRate: workout.metrics.heartRate,
-                      heartColor: workout.metrics.heartRate.map(workout.color(ofHeartRate:)) ?? .red,
+                      heartColor: workout.metrics.heartRate.flatMap(workout.color(ofHeartRate:)),
                       isPaused: navigator.isPaused, isAutoPause: navigator.pause == .byItself,
                       isPositionLost: navigator.isPositionLost || navigator.isPauseProvisional)
       }
@@ -506,11 +508,11 @@ struct MapScreen: View {
     Button(action: action) {
       Image(systemName: image)
         .font(.system(size: 17, weight: .semibold))
-        .foregroundStyle(.white)
+        .foregroundStyle(palette.primaryText)
         .frame(width: 32, height: 32)
         // Darker on the light map, outlined brighter on the dark one.
-        .background(.black.opacity(model.isDarkMap ? 0.5 : 0.65), in: Circle())
-        .overlay(Circle().stroke(.white.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
+        .background(palette.panel.opacity(model.isDarkMap ? 0.5 : 0.65), in: Circle())
+        .overlay(Circle().stroke(palette.primaryText.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
     }
     .buttonStyle(.plain)
     // Not the symbol's name, which VoiceOver reads as "Add".
@@ -588,6 +590,7 @@ struct MapScreen: View {
 /// A region without a map on the watch in the middle of the screen, as the phone offers the country seen: its
 /// name and size, and to download it; its progress while it downloads.
 private struct MissingMapCard: View {
+  @Environment(\.palette) private var palette
   let node: WatchCatalogNode
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
@@ -602,10 +605,10 @@ private struct MissingMapCard: View {
         switch downloader.states[node.nodeId] {
         case .downloading(let progress):
           ProgressView(value: progress)
-            .tint(.green)
+            .tint(palette.good)
         case .checking:
           ProgressView(value: 1)
-            .tint(.green)
+            .tint(palette.good)
         default:
           Text((size ?? node.sizeBytes).formatted(.byteCount(style: .file)))
             .font(.caption2)
@@ -625,7 +628,7 @@ private struct MissingMapCard: View {
         } label: {
           Image(systemName: "arrow.down.circle.fill")
             .font(.title2)
-            .foregroundStyle(.green)
+            .foregroundStyle(palette.good)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L("downloader_download_map"))
@@ -637,7 +640,7 @@ private struct MissingMapCard: View {
         Image(systemName: "xmark")
           .font(.footnote.weight(.semibold))
           .frame(width: 28, height: 28)
-          .background(.white.opacity(0.15), in: Circle())
+          .background(palette.primaryText.opacity(0.15), in: Circle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel(L("close"))
@@ -645,11 +648,12 @@ private struct MissingMapCard: View {
     .padding(.leading, 10)
     .padding(.trailing, 4)
     .padding(.vertical, 6)
-    .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
   }
 }
 
 private struct NoMapsHint: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
 
   var body: some View {
@@ -659,9 +663,9 @@ private struct NoMapsHint: View {
       Text(L("downloader_no_downloaded_maps_title"))
         .font(.footnote)
         .multilineTextAlignment(.center)
-        .foregroundStyle(.white)
+        .foregroundStyle(palette.primaryText)
         .padding(10)
-        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+        .background(palette.panel.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
     }
     .buttonStyle(.plain)
     .padding(.horizontal)
@@ -756,7 +760,7 @@ private struct MapLayerView: View {
 /// just off the rim where the watch looks by the compass; navigating while moving the phone's arrow where the user goes,
 /// in place of the dot (plan step 19).
 private struct MyPositionMark: View {
-  private static let color = Color(red: 0x1E / 255.0, green: 0x96 / 255.0, blue: 0xF0 / 255.0)
+  @Environment(\.palette) private var palette
   private static let radius: CGFloat = 6
   private static let rim: CGFloat = 2
 
@@ -766,13 +770,13 @@ private struct MyPositionMark: View {
     ZStack {
       if position.accuracyRadius > Self.radius {
         Circle()
-          .fill(Self.color.opacity(0x26 / 255.0))
+          .fill(palette.position.opacity(0x26 / 255.0))
           .frame(width: 2 * position.accuracyRadius, height: 2 * position.accuracyRadius)
       }
       if position.isWayArrow, let angle = position.angle {
         PositionArrow(size: Self.radius * 1.5)
-          .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-          .background(PositionArrow(size: Self.radius * 1.5).fill(Self.color))
+          .stroke(palette.positionRim, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+          .background(PositionArrow(size: Self.radius * 1.5).fill(palette.position))
           .frame(width: 4 * Self.radius, height: 4 * Self.radius)
           .rotationEffect(.degrees(angle))
       } else {
@@ -784,17 +788,17 @@ private struct MyPositionMark: View {
           // Room for the tip and its edge.
           let reach = base + LookTriangle.height + LookTriangle.edge
           triangle
-            .fill(.white)
-            .background(triangle.stroke(Self.color,
+            .fill(palette.positionRim)
+            .background(triangle.stroke(palette.position,
                                         style: StrokeStyle(lineWidth: 2 * LookTriangle.edge, lineJoin: .round)))
             .frame(width: 2 * reach, height: 2 * reach)
             .rotationEffect(.degrees(angle))
         }
         Circle()
-          .fill(.white)
+          .fill(palette.positionRim)
           .frame(width: 2 * (Self.radius + Self.rim), height: 2 * (Self.radius + Self.rim))
         Circle()
-          .fill(Self.color)
+          .fill(palette.position)
           .frame(width: 2 * Self.radius, height: 2 * Self.radius)
       }
     }
@@ -933,15 +937,16 @@ final class LongPress: ObservableObject {
 
 /// The long tap's progress around the finger, in green.
 private struct LongPressRing: View {
+  @Environment(\.palette) private var palette
   let progress: Double
 
   var body: some View {
     ZStack {
       Circle()
-        .stroke(.black.opacity(0.35), lineWidth: 5)
+        .stroke(palette.panel.opacity(0.35), lineWidth: 5)
       Circle()
         .trim(from: 0, to: progress)
-        .stroke(.green, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+        .stroke(palette.good, style: StrokeStyle(lineWidth: 5, lineCap: .round))
         .rotationEffect(.degrees(-90))
     }
     .frame(width: 58, height: 58)
@@ -985,6 +990,7 @@ struct CompassNeedle: View {
 /// asked). A navigation is called so, as the journal tells. In the same order as on Wear OS: Continue first and
 /// prominent, Delete last and red, away from it.
 private struct RecoveryNote: View {
+  @Environment(\.palette) private var palette
   @ObservedObject var navigator: Navigator
   let onSave: () -> Void
   @State private var isAskingDelete = false
@@ -1015,11 +1021,11 @@ private struct RecoveryNote: View {
         .multilineTextAlignment(.center)
       Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
         .buttonStyle(.borderedProminent)
-        .tint(.green)
+        .tint(palette.good)
       Button(action: onSave) { answer(L("save")) }
       // It cannot be undone: asked once more, as on Wear OS.
       Button(role: .destructive) { isAskingDelete = true } label: { answer(L("delete")) }
-        .foregroundStyle(.red)
+        .foregroundStyle(palette.danger)
     }
   }
 

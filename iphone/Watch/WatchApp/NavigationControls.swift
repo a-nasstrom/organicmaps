@@ -7,6 +7,7 @@ import SwiftUI
 /// Under them, why the workout stands: the user's pause or the automatic one. The voice is in the settings only, as on
 /// Wear OS (the user's choice).
 struct NavigationControls: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @State private var isAskingWayBack = false
@@ -27,16 +28,16 @@ struct NavigationControls: View {
         ForEach(controls.filter { $0 != .pause }, id: \.self) { control in
           switch control {
           case .lap:
-            self.control(L("watch_lap"), "flag.2.crossed.fill", .yellow) {
+            self.control(L("watch_lap"), "flag.2.crossed.fill", palette.pause) {
               navigator.markLap()
             }
           case .stop:
             StopNavigationButton { ask in
-              self.control(L("navigation_stop_button"), "xmark", .red, action: ask)
+              self.control(L("navigation_stop_button"), "xmark", palette.danger, action: ask)
             }
           // As the Compass app's Backtrack.
           case .backToStart:
-            self.control(L("watch_back_to_start"), "arrow.uturn.backward", .green) {
+            self.control(L("watch_back_to_start"), "arrow.uturn.backward", palette.good) {
               isAskingWayBack = true
             }
           default:
@@ -51,7 +52,7 @@ struct NavigationControls: View {
           : pause == .byUser ? "watch_paused" : "watch_auto_pause"
         Label(L(title), systemImage: "pause.fill")
           .font(.footnote.weight(.semibold))
-          .foregroundStyle(.yellow)
+          .foregroundStyle(palette.pause)
           .lineLimit(1)
           .minimumScaleFactor(0.7)
       }
@@ -66,7 +67,7 @@ struct NavigationControls: View {
   /// The pause by hand, or the way on from it; the full width, as large as a gloved finger wants it.
   private func pauseButton(isWaiting: Bool) -> some View {
     let isPaused = navigator.pause == .byUser
-    let color: Color = isPaused ? .green : .yellow
+    let color: Color = isPaused ? palette.good : palette.pause
     let title = L(isPaused ? "continue_button" : "watch_pause")
     return Button {
       navigator.setPausedByUser(!isPaused)
@@ -75,7 +76,7 @@ struct NavigationControls: View {
         .font(.headline)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .foregroundStyle(.black)
+        .foregroundStyle(palette.fillText)
         .frame(maxWidth: .infinity, minHeight: 52)
         .background(color, in: Capsule())
     }
