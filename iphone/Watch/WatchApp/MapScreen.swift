@@ -1043,7 +1043,7 @@ private struct RecoveryNote: View {
       Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
         .font(.footnote)
         .multilineTextAlignment(.center)
-      Button { navigator.continueRecovered() } label: { answer(L("continue_button")) }
+      Button { navigator.continueRecovered() } label: { answer(L("continue_button")).foregroundStyle(palette.fillText) }
         .buttonStyle(.borderedProminent)
         .tint(palette.good)
       Button(action: onSave) { answer(L("save")) }

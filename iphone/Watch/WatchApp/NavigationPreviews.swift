@@ -76,6 +76,7 @@ struct TrailPreviewButtons: View {
         app.follow(trail, type: trail.kind.routeType)
       } label: {
         Image(systemName: trail.kind.routeType == .bicycle ? "bicycle" : "figure.walk")
+          .foregroundStyle(palette.fillText)
       }
       .tint(palette.good)
       .mainAction(app.path.isEmpty)
@@ -132,6 +133,7 @@ struct WayPreviewButtons: View {
     if let preview = app.wayPreview {
       Button(action: app.followShownWay) {
         Image(systemName: preview.followedType.systemImage)
+          .foregroundStyle(palette.fillText)
       }
       .tint(palette.good)
       .mainAction(app.path.isEmpty)
@@ -175,6 +177,7 @@ struct PhoneRouteButtons: View {
     }
     Button(action: app.followPhoneRoute) {
       Image(systemName: phone.routeState.watchType.systemImage)
+        .foregroundStyle(palette.fillText)
     }
     .tint(palette.good)
     .accessibilityLabel(L("p2p_start"))
