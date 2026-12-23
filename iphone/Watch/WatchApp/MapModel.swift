@@ -180,7 +180,7 @@ final class MapModel: NSObject, ObservableObject {
     }
     updateMapHeading(force: true)
     if isOuting {
-      // The position glides to its other place with the turn.
+      // Without a route the position glides to its other place with the turn.
       returning = Returning(from: from, start: ProcessInfo.processInfo.systemUptime,
                             seconds: Constants.returnMinSeconds)
     }
@@ -1244,8 +1244,10 @@ final class MapModel: NSObject, ObservableObject {
 
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return (0, .zero) }
-    // The core's place of the position: low when the map looks ahead, beside the panel.
-    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, looksAhead: looksAhead)
+    // The core's place of the position: beside the panel, low along a route or while the map looks ahead.
+    let isLow = MWMWatchMap.isPositionLow(isNavigating: isNavigating, isRecording: powerState.isActive,
+                                          isFollowing: isFollowing, isMapTurned: isMapTurned)
+    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
   }
@@ -1519,7 +1521,7 @@ final class MapModel: NSObject, ObservableObject {
                      tilt: shownTilt)
   }
 
-  /// The position low and the map leaned back: more of the way ahead.
+  /// The way ahead goes up the screen: the map is leaned back.
   private var looksAhead: Bool {
     MWMWatchMap.looksAhead(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
   }

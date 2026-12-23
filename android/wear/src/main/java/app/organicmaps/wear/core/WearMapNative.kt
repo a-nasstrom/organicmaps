@@ -515,13 +515,22 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
 
-    /** Whether the map shows more of the way ahead, the position low and the map leaned (screen::LooksAhead). */
+    /** Whether the way ahead goes up the screen, so that the map may be leaned (wearable::screen::LooksAhead). */
     @JvmStatic
     external fun nativeLooksAhead(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
 
+    /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
+    @JvmStatic
+    external fun nativeIsPositionLow(
+        isNavigating: Boolean,
+        isRecording: Boolean,
+        isFollowing: Boolean,
+        isMapTurned: Boolean,
+    ): Boolean
+
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
-     * this share of the width at the left edge, low when it looks ahead (wearable::screen::GetFollowedAnchor).
+     * this share of the width at the left edge, or low (wearable::screen::GetFollowedAnchor).
      */
     @JvmStatic
     external fun nativeFollowedAnchor(
@@ -529,7 +538,7 @@ internal object WearMapNative {
         heightPx: Int,
         isRound: Boolean,
         panelWidth: Double,
-        looksAhead: Boolean,
+        isLow: Boolean,
     ): DoubleArray
 
     /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */

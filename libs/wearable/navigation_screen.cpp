@@ -310,12 +310,17 @@ bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned)
   return isOuting && isFollowing && isMapTurned;
 }
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool looksAhead)
+bool IsPositionLow(bool isNavigating, bool isRecording, bool isFollowing, bool isMapTurned)
+{
+  return isNavigating ? isFollowing : LooksAhead(isRecording, isFollowing, isMapTurned);
+}
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow)
 {
   ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
   ASSERT_LESS(panelWidth, 1, ());
   double const across = 0.5 + panelWidth / 2;
-  if (!looksAhead)
+  if (!isLow)
     return {across, 0.5};
   if (!isRound)
     return {across, kAheadHeight};
