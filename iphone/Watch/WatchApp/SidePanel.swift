@@ -33,7 +33,7 @@ struct SidePanel: View {
   /// Under the last row: there it clears the roundest corner (57 points on the Ultra 3).
   private static let cornerGap: CGFloat = 24
 
-  private static let edgeWidth: CGFloat = 1
+  private static let edgeWidth: CGFloat = 1.5
 
   private var scale: CGFloat { width / Self.baseWidth }
   private var screen: CGSize { WKInterfaceDevice.current().screenBounds.size }
@@ -91,7 +91,7 @@ struct SidePanel: View {
       .font(.system(size: 13 * scale, weight: .bold))
       .foregroundStyle(palette.secondaryText)
       .frame(height: 8 * scale)
-      .padding(.bottom, 7 * scale)
+      .padding(.bottom, 10 * scale)
       .padding(.leading, Self.sideGap * screen.width)
       .accessibilityHidden(true)
   }
@@ -102,9 +102,9 @@ struct SidePanel: View {
       .frame(maxHeight: 10 * scale)
   }
 
-  /// The one thin line between the panel and the map; the route's color fills it from the bottom by the way done.
+  /// The one thin line between the panel and the map; the way done fills it from the bottom, brighter, in the route's color.
   private var edge: some View {
-    palette.panelEdge
+    palette.panelEdge.opacity(0.5)
       .overlay(alignment: .bottom) {
         GeometryReader { geometry in
           let height = geometry.size.height * (panel.progress?.doubleValue ?? 0)
