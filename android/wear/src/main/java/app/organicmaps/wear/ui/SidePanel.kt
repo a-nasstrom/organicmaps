@@ -3,7 +3,12 @@ package app.organicmaps.wear.ui
 import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.core.SidePanelNative.Input
 import app.organicmaps.wear.core.SidePanelNative.Panel
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.Metric
+import app.organicmaps.wear.route.NavigationState
+import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.Workout
 import app.organicmaps.wear.route.WorkoutKind
 
 /** What the side panel is told of the outing (wearable::screen::SidePanelInput); null for what is not known. */
@@ -79,6 +84,92 @@ internal data class SidePanelInput(
 
     private fun number(value: Double?) = value ?: Double.NaN
 }
+
+/**
+ * An outing is shown: a workout, a navigation, or the phone's while its route is on the map; the panel is beside the
+ * map. Not while a route is planned or a trail previewed on the way: their bars are along the rim.
+ */
+internal val AppState.showsSidePanel: Boolean
+    get() {
+        val isOuting = navigator.workout.isRunning || isPhoneGuiding
+        return when (navigator.phase) {
+            Navigator.Phase.NAVIGATING -> true
+            Navigator.Phase.IDLE -> isOuting && trails.preview == null && navigator.wantedPoint == null
+            Navigator.Phase.BUILDING -> navigator.workout.isRunning || (navigator.isStartingAtOnce && isPhoneGuiding)
+            Navigator.Phase.PREVIEW -> false
+        }
+    }
+
+/** The guidance whose turn is shown: the watch's, else the phone's. */
+internal val AppState.shownTurn: NavigationState?
+    get() = if (navigator.phase == Navigator.Phase.NAVIGATING) navigator.guide.state else phoneTurn
+
+/** The outing's numbers are of the last position known; a recovered route waits for one too. */
+internal val AppState.waitsForPosition: Boolean
+    get() = with(navigator) {
+        workout.isRunning && (workout.isPositionLost || workout.isPauseProvisional || isWaitingToResume)
+    }
+
+/** The outing now, on a screen of the size in dp. */
+internal fun AppState.sidePanelInput(width: Double, height: Double, isRound: Boolean): SidePanelInput {
+    val workout = navigator.workout
+    val isRunning = workout.isRunning
+    val values = workout.values.takeIf { isRunning }
+    return SidePanelInput(
+        kind = if (isRunning) workout.kind else WorkoutKind.of(phoneRoute.type),
+        width = width,
+        height = height,
+        isRound = isRound,
+        accentMode = accentMode,
+        heartRate = workout.readings.heartRate.takeIf { isRunning },
+        metersDone = values?.meters,
+        ascent = values?.ascent,
+        speed = values?.speed,
+        isPositionLost = waitsForPosition,
+        isPausedByUser = workout.pause == Workout.WorkoutPause.BY_USER,
+        isAutoPaused = workout.pause == Workout.WorkoutPause.BY_ITSELF,
+        isRecording = isRunning,
+        route =
+            when {
+                navigator.phase == Navigator.Phase.NAVIGATING -> ownRoute()
+                isPhoneGuiding -> followedPhoneRoute()
+                else -> null
+            },
+    )
+}
+
+private fun AppState.ownRoute(): SidePanelInput.Route {
+    val now = navigator.guide.state ?: return SidePanelInput.Route()
+    return SidePanelInput.Route(
+        metersToTurn = now.metersToTurn.takeIf { now.onRoute },
+        isTurnDue = now.isTurnPanelDue,
+        isOffRoute = now.isOffRoute,
+        isWrongWay = now.isWrongWay,
+        isOnApproach = now.isOnApproach,
+        metersLeft = now.metersLeft,
+        ascentLeft = navigator.route?.elevation?.ascentLeft(now.routeMetersLeft),
+        arrivalSeconds = navigator.arrivalSeconds,
+        completion = now.completion,
+    )
+}
+
+private fun AppState.followedPhoneRoute(): SidePanelInput.Route {
+    val details = phoneRoute.details ?: return SidePanelInput.Route()
+    return SidePanelInput.Route(
+        metersToTurn = details.metersToTurn,
+        // By the phone's way of travel, as on watchOS: the phone tells no moment its voice spoke.
+        isTurnDue =
+            details.metersToTurn?.let {
+                WearMapNative.nativeIsTurnPanelDue(it, phoneRoute.type == RouteType.BICYCLE, NOT_TOLD)
+            } == true,
+        metersLeft = details.metersLeft,
+        arrivalSeconds = details.remainingTimeSeconds?.toDouble(),
+        completion = details.completion,
+    )
+}
+
+// The phone tells no moment its voice spoke: its turn is close by the distance only.
+private const val NOT_TOLD = -1.0
 
 /**
  * The panel beside the map during an outing, from the top down: what it shows is the core's choice, one for both

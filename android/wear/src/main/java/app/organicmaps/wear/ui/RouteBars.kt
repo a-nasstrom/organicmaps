@@ -99,16 +99,27 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
     )
 }
 
-/** The cross and, with an icon, the green start at the ends of the lens along the rim. */
+/**
+ * The cross and, with an icon, the green start at the ends of the lens along the rim; beside a panel at the left the
+ * cross is at the bottom, clear of it.
+ */
 @Composable
-internal fun BoxScope.RimButtons(screen: Dp, onClose: () -> Unit, startIcon: Int?, onStart: () -> Unit) {
+internal fun BoxScope.RimButtons(
+    screen: Dp,
+    onClose: () -> Unit,
+    startIcon: Int?,
+    onStart: () -> Unit,
+    isBesidePanel: Boolean = false,
+) {
     val radius = screen / 2 - RIM_BUTTON / 2 - RIM_GAP
     val x = radius * BUTTON_SIN
     val y = radius * BUTTON_COS
     RoundButton(
         R.drawable.ic_close,
         R.string.cancel,
-        Modifier.align(Alignment.Center).offset(-x, y),
+        Modifier.align(Alignment.Center).let {
+            if (isBesidePanel) it.offset(-radius * CLOSE_SIN, radius * CLOSE_COS) else it.offset(-x, y)
+        },
         onClose,
     )
     if (startIcon != null) {
@@ -169,5 +180,9 @@ internal val RIM_GAP = 4.dp
 // The buttons' centers 58 degrees from the bottom along the rim, over the lens's ends.
 private const val BUTTON_SIN = 0.848f
 private const val BUTTON_COS = 0.530f
+
+// Beside the panel, 8 degrees left of the bottom.
+private const val CLOSE_SIN = 0.139f
+private const val CLOSE_COS = 0.990f
 
 // The watchOS red of a cancel.

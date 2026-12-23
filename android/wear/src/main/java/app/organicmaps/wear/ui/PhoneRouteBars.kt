@@ -41,12 +41,15 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     val name = stringResource(R.string.watch_route_from_phone)
     val minutes = details?.remainingTimeSeconds?.let { (it / SECONDS_PER_MINUTE).roundToInt() }
     val time = minutes?.let { PlaceTexts.interval(LocalContext.current, it) }
-    BottomLens({ state.model.showAll(route.latLons) }, Modifier.align(Alignment.BottomCenter), below = time) {
-        val meters = details?.metersLeft
-        if (meters != null) {
-            LensDistance(meters, null)
-        } else {
-            Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
+    // Guiding, its numbers are in the panel.
+    if (!state.isPhoneGuiding) {
+        BottomLens({ state.model.showAll(route.latLons) }, Modifier.align(Alignment.BottomCenter), below = time) {
+            val meters = details?.metersLeft
+            if (meters != null) {
+                LensDistance(meters, null)
+            } else {
+                Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
     RimButtons(
@@ -54,6 +57,7 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
         onClose = state::closePhoneRoute,
         startIcon = state.phoneRoute.type.icon,
         onStart = { state.followPhoneRoute(name) },
+        isBesidePanel = state.isPhoneGuiding,
     )
     PhoneLostDialog(state, name)
     ArrivalTap(state.phoneRoute.arrivals)
@@ -178,20 +182,16 @@ internal fun phoneRouteSummary(destination: String?, distance: String): String =
 internal val AppState.showsPhoneRouteBar: Boolean
     get() = isShowingPhoneRoute && navigator.phase == Navigator.Phase.IDLE
 
-/** The phone's guidance while it navigates and its route is shown, the watch's own route aside. */
+/** The phone navigates and its route is shown, the watch's own route aside. */
+internal val AppState.isPhoneGuiding: Boolean
+    get() = isShowingPhoneRoute && navigator.route == null && phoneRoute.isNavigating
+
 internal val AppState.phoneTurn: NavigationState?
-    get() {
-        val details = phoneRoute.details ?: return null
-        val isShown = isShowingPhoneRoute && navigator.route == null && phoneRoute.isNavigating
-        return if (isShown) details.asState() else null
-    }
+    get() = if (isPhoneGuiding) phoneRoute.details?.asState() else null
 
 /** The phone's time left while it navigates and its route is shown, the watch's own aside: its arrival, as on iOS. */
 internal val AppState.phoneArrivalSeconds: Double?
-    get() {
-        val isShown = isShowingPhoneRoute && navigator.route == null && phoneRoute.isNavigating
-        return phoneRoute.details?.remainingTimeSeconds?.takeIf { isShown }?.toDouble()
-    }
+    get() = phoneRoute.details?.remainingTimeSeconds?.takeIf { isPhoneGuiding }?.toDouble()
 
 /** The phone's details as the watch's own navigation state, for the same sign and panel. */
 internal fun WearNavigationDetails.asState(): NavigationState? {
