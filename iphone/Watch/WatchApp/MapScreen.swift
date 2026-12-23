@@ -394,9 +394,16 @@ struct MapScreen: View {
                            asksAboutShort: !app.isRecoverySaved)
     }
     .toolbar {
-      // The menu and the position together at the top; during an outing the panel opens the menu.
+      // The menu and the position together at the top; during an outing the panel opens the menu. Its place is kept then:
+      // without it the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: .topBarLeading) {
-        if !isLuminanceReduced, panel == nil {
+        if panel != nil {
+          // It takes the taps over the panel's top.
+          Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { app.path.append(.menu) }
+            .accessibilityHidden(true)
+        } else if !isLuminanceReduced {
           Button {
             app.path.append(.menu)
           } label: {
