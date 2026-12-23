@@ -615,7 +615,7 @@ internal class MapRenderer(private val density: Float, private val language: Str
             val ks = MapCamera.pxPerUnit(tileSizePx, camera.zoom)
             val kf = MapCamera.pxPerUnit(tileSizePx, frameCamera.zoom)
             canvas.save()
-            canvas.translate(widthPx / 2f, heightPx / 2f + camera.centerOffsetPx)
+            canvas.translate(widthPx / 2f + camera.centerOffsetXPx, heightPx / 2f + camera.centerOffsetYPx)
             canvas.rotate(-camera.heading.toFloat())
             canvas.translate(
                 ((frameCamera.lon - camera.lon) * ks).toFloat(),
@@ -624,7 +624,10 @@ internal class MapRenderer(private val density: Float, private val language: Str
             val scale = (ks / kf).toFloat()
             canvas.scale(scale, scale)
             canvas.rotate(frameCamera.heading.toFloat())
-            canvas.translate(-frameWidth / 2f, -(frameHeight / 2f + frameCamera.centerOffsetPx))
+            canvas.translate(
+                -(frameWidth / 2f + frameCamera.centerOffsetXPx),
+                -(frameHeight / 2f + frameCamera.centerOffsetYPx),
+            )
             canvas.drawRenderNode(frame)
             canvas.restore()
         }
@@ -650,7 +653,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 frameWidth,
                 frameHeight,
                 camera.heading,
-                camera.centerOffsetPx,
+                camera.centerOffsetXPx,
+                camera.centerOffsetYPx,
             )
         userPainter.draw(canvas, bytes)
     }
@@ -666,7 +670,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 frameWidth,
                 frameHeight,
                 camera.heading,
-                camera.centerOffsetPx,
+                camera.centerOffsetXPx,
+                camera.centerOffsetYPx,
             )
         canvas.save()
         canvas.translate(space[0], space[1])
@@ -730,7 +735,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 frameWidth,
                 frameHeight,
                 camera.heading,
-                camera.centerOffsetPx,
+                camera.centerOffsetXPx,
+                camera.centerOffsetYPx,
                 labels.measurer,
             )
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)

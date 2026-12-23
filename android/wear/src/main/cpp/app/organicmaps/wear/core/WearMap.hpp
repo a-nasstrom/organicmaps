@@ -24,8 +24,8 @@ struct View
   uint32_t m_widthPx = 0;
   uint32_t m_heightPx = 0;
   double m_headingDegrees = 0;
-  // Pixels below the middle of the screen where the center is drawn, as while navigating.
-  float m_centerOffsetPx = 0;
+  // Pixels right of and below the middle of the screen where the center is drawn, as while navigating.
+  m2::PointF m_centerOffsetPx{0, 0};
 };
 
 // The watch map of the Wear OS app over wearable::WearableFramework, as MWMWatchMap is on watchOS: the core

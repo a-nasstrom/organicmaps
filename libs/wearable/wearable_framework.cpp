@@ -406,7 +406,7 @@ namespace
 {
 m2::PointF GetAnchor(Viewport const & viewport)
 {
-  return {viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f + viewport.m_centerOffsetPx};
+  return m2::PointF(viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f) + viewport.m_centerOffsetPx;
 }
 
 // North-up pixels relative to the anchor turned to the screen: the heading goes up.
@@ -443,7 +443,7 @@ m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF c
 TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
 {
   TileSpace space{viewport, GetAnchor(viewport), viewport.m_heading};
-  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == 0)
+  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == m2::PointF(0, 0))
     return space;
   // The farthest screen corner from the anchor bounds the square at any heading.
   float const dx = std::max(space.m_anchor.x, viewport.m_widthPx - space.m_anchor.x);
@@ -451,7 +451,7 @@ TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
   auto const side = static_cast<uint32_t>(std::ceil(2 * std::hypot(dx, dy)));
   space.m_viewport.m_widthPx = space.m_viewport.m_heightPx = side;
   space.m_viewport.m_heading = 0;
-  space.m_viewport.m_centerOffsetPx = 0;
+  space.m_viewport.m_centerOffsetPx = {0, 0};
   return space;
 }
 

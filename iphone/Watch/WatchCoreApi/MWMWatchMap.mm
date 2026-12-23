@@ -63,13 +63,13 @@ wearable::screen::Screen MakeScreen(NSArray<NSNumber *> * controls, CGSize sizeP
 }
 
 wearable::Viewport MakeViewport(CLLocationCoordinate2D center, double zoom, double headingDegrees,
-                                CGFloat centerOffsetPx, CGSize sizePx)
+                                CGPoint centerOffsetPx, CGSize sizePx)
 {
   wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
                               wearable::WearableFramework::ClampZoom(zoom), static_cast<uint32_t>(sizePx.width),
                               static_cast<uint32_t>(sizePx.height)};
   viewport.m_heading = headingDegrees * M_PI / 180;
-  viewport.m_centerOffsetPx = static_cast<float>(centerOffsetPx);
+  viewport.m_centerOffsetPx = {static_cast<float>(centerOffsetPx.x), static_cast<float>(centerOffsetPx.y)};
   return viewport;
 }
 
@@ -271,7 +271,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   BOOL _needsFrame;
   BOOL _needsPlacement;
   BOOL _hasMovedLabels;
-  CGFloat _centerOffsetPx;
+  CGPoint _centerOffsetPx;
 }
 
 + (double)minZoom
@@ -579,9 +579,21 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-+ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth navigating:(BOOL)isNavigating
 {
-  return wearable::screen::MayAutoZoom(seconds);
+  auto const anchor =
+      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, isNavigating);
+  return CGPointMake(anchor.x, anchor.y);
+}
+
++ (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps
+{
+  return wearable::screen::GetGuidedZoom(isBicycle, speedMps);
+}
+
++ (double)autoZoomFrom:(double)zoom byBicycle:(BOOL)isBicycle speed:(double)speedMps secondsAfterZoom:(double)seconds
+{
+  return wearable::screen::GetAutoZoom(zoom, isBicycle, speedMps, seconds);
 }
 
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
@@ -605,7 +617,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, sizePx);
 }
 
-- (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx
+- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx
 {
   _headingDegrees = heading;
   _centerOffsetPx = centerOffsetPx;
@@ -625,7 +637,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                     heading:(double)heading
-                             centerOffsetPx:(CGFloat)centerOffsetPx
+                             centerOffsetPx:(CGPoint)centerOffsetPx
                                      sizePx:(CGSize)sizePx
 {
   wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
@@ -638,7 +650,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
                      heading:(double)heading
-              centerOffsetPx:(CGFloat)centerOffsetPx
+              centerOffsetPx:(CGPoint)centerOffsetPx
                       sizePx:(CGSize)sizePx
 {
   wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);

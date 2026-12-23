@@ -310,6 +310,64 @@ UNIT_TEST(NavigationScreen_AutoZoomWaits)
   TEST(MayAutoZoom(kAutoZoomWaitSeconds), ());
 }
 
+UNIT_TEST(NavigationScreen_FollowedAnchor)
+{
+  double constexpr kEps = 1e-9;
+  auto const test = [&](m2::PointD const & anchor, double x, double y)
+  {
+    TEST_ALMOST_EQUAL_ABS(anchor.x, x, kEps, (anchor));
+    TEST_ALMOST_EQUAL_ABS(anchor.y, y, kEps, (anchor));
+  };
+  // The smallest and the largest Wear OS screens and Apple Watches, and the studied round one.
+  m2::PointD const round[] = {{384, 384}, {480, 480}, {466, 466}};
+  m2::PointD const rectangular[] = {{324, 394}, {410, 502}};
+  for (auto const & size : round)
+  {
+    // No panel: the navigation's place as it was, the middle without one.
+    test(GetFollowedAnchor(size, true, 0, true), 0.5, 0.65);
+    test(GetFollowedAnchor(size, true, 0, false), 0.5, 0.5);
+    // The studied screen's: (308, 290) of 466.
+    test(GetFollowedAnchor(size, true, 0.32, true), 0.66, 0.62);
+    test(GetFollowedAnchor(size, true, 0.32, false), 0.66, 0.5);
+    // Lower for a tilted map: as asked without a panel, nearer the center beside it.
+    test(GetFollowedAnchor(size, true, 0, true, 0.75), 0.5, 0.75);
+    test(GetFollowedAnchor(size, true, 0.32, true, 0.75), 0.66, 0.5 + std::sqrt(0.25 * 0.25 - 0.16 * 0.16));
+  }
+  for (auto const & size : rectangular)
+  {
+    test(GetFollowedAnchor(size, false, 0, true), 0.5, 0.65);
+    test(GetFollowedAnchor(size, false, 0, false), 0.5, 0.5);
+    test(GetFollowedAnchor(size, false, 0.32, true), 0.66, 0.65);
+    test(GetFollowedAnchor(size, false, 0.32, false), 0.66, 0.5);
+    test(GetFollowedAnchor(size, false, 0.32, true, 0.75), 0.66, 0.75);
+  }
+  // A panel so wide that no height is left on the circle: the middle, not a broken number.
+  test(GetFollowedAnchor({384, 384}, true, 0.5, true), 0.75, 0.5);
+}
+
+UNIT_TEST(NavigationScreen_GuidedZoom)
+{
+  // Standing, walking, and the speed not known yet.
+  for (double const speed : {-1.0, 0.0, 1.4, 2.5})
+  {
+    TEST_EQUAL(GetGuidedZoom(false /* isBicycle */, speed), 18, (speed));
+    TEST_EQUAL(GetGuidedZoom(true, speed), 17, (speed));
+  }
+  // A level less for each doubling, to 14.
+  TEST_ALMOST_EQUAL_ABS(GetGuidedZoom(false, 5), 17.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetGuidedZoom(true, 5), 16.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetGuidedZoom(true, 10), 15.0, 1e-9, ());
+  TEST_EQUAL(GetGuidedZoom(true, 40), 14, ());
+
+  double constexpr kLongAgo = 3600;
+  TEST_EQUAL(GetAutoZoom(16, false, 1.4, kLongAgo), 18, ());
+  TEST_EQUAL(GetAutoZoom(16, false, -1, kLongAgo), 16, ("the speed not known"));
+  TEST_EQUAL(GetAutoZoom(13, false, 1.4, kAutoZoomWaitSeconds - 1), 13, ("zoomed by the user"));
+  // Within a step nothing is drawn anew; past it, to a whole step.
+  TEST_EQUAL(GetAutoZoom(17, true, 2.9, kLongAgo), 17, ());
+  TEST_EQUAL(GetAutoZoom(17, true, 4, kLongAgo), 16.25, ());
+}
+
 UNIT_TEST(NavigationScreen_ZoomButtonsFrame)
 {
   auto const testClear = [](Screen const & screen, m2::RectD const & frame)
