@@ -8,15 +8,15 @@ class MapCameraTest {
 
     @Test
     fun centerIsAtTheAnchor() {
-        val camera = MapCamera(42.5, 1.52, 15.0, heading = 30.0, centerOffsetPx = 40f)
+        val camera = MapCamera(42.5, 1.52, 15.0, heading = 30.0, centerOffsetXPx = 60f, centerOffsetYPx = 40f)
         val point = camera.toScreen(42.5, 1.52, 384, 384, tileSize)
-        assertEquals(192f, point[0], EPS_PX)
+        assertEquals(252f, point[0], EPS_PX)
         assertEquals(232f, point[1], EPS_PX)
     }
 
     @Test
     fun screenAndMapRoundTrip() {
-        val camera = MapCamera(42.5, 1.52, 15.5, heading = 123.0, centerOffsetPx = 30f)
+        val camera = MapCamera(42.5, 1.52, 15.5, heading = 123.0, centerOffsetXPx = 61f, centerOffsetYPx = 30f)
         for ((x, y) in listOf(0f to 0f, 384f to 0f, 100f to 300f, 384f to 384f)) {
             val point = camera.fromScreen(x, y, 384, 384, tileSize)
             val back = camera.toScreen(point[0], point[1], 384, 384, tileSize)
@@ -47,12 +47,12 @@ class MapCameraTest {
 
     @Test
     fun draggingMovesTheMapWithTheFinger() {
-        val camera = MapCamera(42.5, 1.52, 15.0, heading = 45.0)
+        val camera = MapCamera(42.5, 1.52, 15.0, heading = 45.0, centerOffsetXPx = 61f, centerOffsetYPx = 30f)
         val dragged = camera.dragged(50f, -20f, tileSize)
-        // The point under the screen's center goes where the finger took it.
+        // The point at the center's place goes where the finger took it.
         val point = dragged.toScreen(camera.lat, camera.lon, 384, 384, tileSize)
-        assertEquals(192f + 50f, point[0], EPS_PX)
-        assertEquals(192f - 20f, point[1], EPS_PX)
+        assertEquals(192f + 61f + 50f, point[0], EPS_PX)
+        assertEquals(192f + 30f - 20f, point[1], EPS_PX)
     }
 
     @Test

@@ -157,8 +157,8 @@ NS_SWIFT_SENDABLE
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));
 
-/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the middle
-/// of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
+/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the
+/// middle of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
 + (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
                                 sizePx:(CGSize)sizePx
                             pxPerPoint:(double)pxPerPoint
@@ -185,11 +185,21 @@ NS_SWIFT_SENDABLE
 
 /// The zoom a double tap on the map goes to from this one: two zooms, each tap the other one
 /// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
-+ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
-    NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
++ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
-/// The auto zoom may change the zoom this long after a double tap or a +/- button (wearable::screen::MayAutoZoom).
-+ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds NS_SWIFT_NAME(mayAutoZoom(secondsAfterZoom:));
+/// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
+/// at the left edge, low while navigating (wearable::screen::GetFollowedAnchor).
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
+                       panelWidth:(double)panelWidth
+                       navigating:(BOOL)isNavigating NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isNavigating:));
+
+/// The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom).
++ (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps NS_SWIFT_NAME(guidedZoom(isBicycle:speed:));
+/// The zoom the auto zoom sets with a position; `zoom` itself for none (wearable::screen::GetAutoZoom).
++ (double)autoZoomFrom:(double)zoom
+             byBicycle:(BOOL)isBicycle
+                 speed:(double)speedMps
+      secondsAfterZoom:(double)seconds NS_SWIFT_NAME(autoZoom(from:isBicycle:speed:secondsAfterZoom:));
 
 /// How far to move the map so that the point comes clear of the controls: zero while it is
 /// (wearable::screen::GetMoveClear).
@@ -200,9 +210,9 @@ NS_SWIFT_SENDABLE
             pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(move(of:controls:freeAreaPx:sizePx:pxPerPoint:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
-/// the north (0 is north up), and the pixels below the middle of the screen where the center goes, to
-/// show more of the way ahead while navigating.
-- (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx;
+/// the north (0 is north up), and the pixels right of and below the middle of the screen where the center goes: beside
+/// a panel, and to show more of the way ahead while navigating.
+- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx;
 
 /// The point of the map under a point of a frame of `sizePx` pixels showing the map as -setHeading: tells.
 /// Pure: may be called on any thread.
@@ -210,7 +220,7 @@ NS_SWIFT_SENDABLE
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                     heading:(double)heading
-                             centerOffsetPx:(CGFloat)centerOffsetPx
+                             centerOffsetPx:(CGPoint)centerOffsetPx
                                      sizePx:(CGSize)sizePx
     NS_SWIFT_NAME(coordinate(atPoint:center:zoom:heading:centerOffsetPx:sizePx:));
 /// Where the point of the map is in such a frame: the inverse of coordinateAtPoint. Pure.
@@ -218,7 +228,7 @@ NS_SWIFT_SENDABLE
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
                      heading:(double)heading
-              centerOffsetPx:(CGFloat)centerOffsetPx
+              centerOffsetPx:(CGPoint)centerOffsetPx
                       sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:heading:centerOffsetPx:sizePx:));
 /// The named icon or label of the last frame under a point of it, within the radius in pixels, as a tap
 /// on the phone's map selects what is drawn.

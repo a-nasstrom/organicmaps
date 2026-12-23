@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "indexer/map_style.hpp"
@@ -380,7 +381,7 @@ UNIT_TEST(WearableFramework_HeadingUp)
   m2::PointD const center = mercator::FromLatLon(53.8983673, 27.560646);
   Viewport viewport{center, 16, 416, 496};
   viewport.m_heading = std::numbers::pi / 2;  // going east
-  viewport.m_centerOffsetPx = 100;
+  viewport.m_centerOffsetPx = {0, 100};
 
   // The center is drawn below the middle, east is up and north is to the left.
   m2::PointF const anchor = framework.ToScreen(viewport, center);
@@ -414,13 +415,64 @@ UNIT_TEST(WearableFramework_HeadingUp)
   }
 }
 
+// The position beside a panel and low, on the watches' smallest and largest screens: the map's points and the screen's
+// go one into the other, a tap at the position's place is the position, and the tiles cover the screen, its margin of a
+// frame too, at any heading.
+UNIT_TEST(WearableFramework_FollowedBesideAPanel)
+{
+  WearableFramework framework({});
+  m2::PointD const position = mercator::FromLatLon(46.6215, 14.2990);
+  struct Watch
+  {
+    uint32_t m_width, m_height;
+    bool m_isRound;
+  };
+  for (auto const & [width, height, isRound] :
+       {Watch{384, 384, true}, {480, 480, true}, {324, 394, false}, {410, 502, false}})
+  {
+    for (double const panel : {0.0, 0.32})
+    {
+      m2::PointD const size(width, height);
+      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isNavigating */);
+      // The screen, then a frame composed bigger around it, as both watches draw it.
+      for (uint32_t const margin : {0, 96})
+      {
+        Viewport viewport{position, 17.5, width + 2 * margin, height + 2 * margin};
+        viewport.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
+        float const w = viewport.m_widthPx, h = viewport.m_heightPx;
+        for (int degrees = 0; degrees < 360; degrees += 10)
+        {
+          viewport.m_heading = degrees * std::numbers::pi / 180;
+          m2::PointF const place(margin + anchor.x * size.x, margin + anchor.y * size.y);
+          TEST(framework.ToScreen(viewport, position).EqualDxDy(place, 1e-2f), (width, panel, degrees));
+          TEST_LESS(mercator::DistanceOnEarth(framework.FromScreen(viewport, place), position), 0.01, ());
+          auto const tiles = framework.GetVisibleTiles(viewport);
+          // Along all the edges, the corners included: the rest is within them.
+          for (float share = 0; share <= 1; share += 0.125f)
+          {
+            for (auto const & px : {m2::PointF(share * w, 0), m2::PointF(share * w, h), m2::PointF(0, share * h),
+                                    m2::PointF(w, share * h)})
+            {
+              m2::PointD const p = framework.FromScreen(viewport, px);
+              TEST(framework.ToScreen(viewport, p).EqualDxDy(px, 1e-2f), (width, panel, degrees, px));
+              TEST(std::any_of(tiles.begin(), tiles.end(), [&](VisibleTile const & t)
+              { return cpu_render::GetTileRect(t.m_key).IsPointInside(p); }),
+                   (width, panel, degrees, px));
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 UNIT_TEST(WearableFramework_HeadingUpLabels)
 {
   WearableFramework framework({});
   TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
   Viewport viewport{mercator::FromLatLon(53.8983673, 27.560646), 16, 416, 496};
   viewport.m_heading = 2.5;
-  viewport.m_centerOffsetPx = 80;
+  viewport.m_centerOffsetPx = {60, 80};
   auto const tiles = framework.GetVisibleTiles(viewport);
   for (auto const & tile : tiles)
     framework.RenderTile(tile.m_key);

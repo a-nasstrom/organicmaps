@@ -2,6 +2,8 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/assert.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -291,6 +293,41 @@ m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx)
 bool MayAutoZoom(double secondsSinceZoom)
 {
   return secondsSinceZoom >= kAutoZoomWaitSeconds;
+}
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isNavigating,
+                             double heightFraction)
+{
+  ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
+  ASSERT_LESS(panelWidth, 1, ());
+  double const across = panelWidth / 2;
+  double down = isNavigating ? heightFraction - 0.5 : 0;
+  if (isRound && down > 0)
+  {
+    // In pixels: a round screen may be a little higher than wide.
+    double const side = std::min(sizePx.x, sizePx.y);
+    double const reachPx = std::max(kRoundReach * side, down * sizePx.y);
+    double const acrossPx = across * sizePx.x;
+    down = std::min(down, std::sqrt(std::max(reachPx * reachPx - acrossPx * acrossPx, 0.0)) / sizePx.y);
+  }
+  return {0.5 + across, 0.5 + down};
+}
+
+double GetGuidedZoom(bool isBicycle, double speedMps)
+{
+  double const closest = isBicycle ? kGuidedZoomBicycle : kGuidedZoomWalk;
+  double const doublings = std::log2(std::max(speedMps, kGuidedZoomBaseMps) / kGuidedZoomBaseMps);
+  return std::max(closest - doublings, kGuidedZoomMin);
+}
+
+double GetAutoZoom(double zoom, bool isBicycle, double speedMps, double secondsSinceZoom)
+{
+  if (speedMps < 0 || !MayAutoZoom(secondsSinceZoom))
+    return zoom;
+  double const target = GetGuidedZoom(isBicycle, speedMps);
+  if (std::abs(target - zoom) < kAutoZoomStep)
+    return zoom;
+  return std::round(target / kAutoZoomStep) * kAutoZoomStep;
 }
 
 double GetDoubleTapZoom(double zoom, bool isRouteWhole)

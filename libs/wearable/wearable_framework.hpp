@@ -40,8 +40,9 @@ struct Viewport
   // The direction at the top of the screen, radians clockwise from the north: the map turns with the
   // user while navigating, as on the phone. Labels stay upright.
   double m_heading = 0;
-  // Pixels below the middle of the screen where the center is drawn, to show more of the way ahead.
-  float m_centerOffsetPx = 0;
+  // Pixels right of and below the middle of the screen where the center is drawn: beside a panel, and low to show more
+  // of the way ahead (wearable::screen::GetFollowedAnchor).
+  m2::PointF m_centerOffsetPx{0, 0};
 };
 
 // Where tiles are drawn: a north-up square around the center that covers the screen at any heading,

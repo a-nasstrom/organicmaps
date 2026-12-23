@@ -116,6 +116,34 @@ double constexpr kAutoZoomWaitSeconds = 10;
 
 bool MayAutoZoom(double secondsSinceZoom);
 
+// Where the position is while the map follows it, as fractions of the screen from its left top corner, one place for
+// both watches. Across, the middle of the map that a panel at the left edge, panelWidth of the screen's width, leaves
+// free. Down, the middle; while navigating heightFraction, lower, to show more of the way ahead (a tilted map will ask
+// for more). On a round screen the position keeps no farther from the center than kRoundReach of the screen, or than
+// heightFraction alone puts it when that is more: beside a panel it goes up a little, the rim cutting the map around it
+// (a panel of 0.32: 0.66 across and 0.62 down, as the studied screen has it).
+double constexpr kGuidedHeight = 0.65;
+double constexpr kRoundReach = 0.2;
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isNavigating,
+                             double heightFraction = kGuidedHeight);
+
+// The zoom while an outing goes (a navigation or a recording): close on foot, a level farther by bicycle, up to
+// kGuidedZoomBaseMps; faster, one level less for each doubling of the speed, never below kGuidedZoomMin. The speed is
+// negative while it is not known.
+double constexpr kGuidedZoomWalk = 18;
+double constexpr kGuidedZoomBicycle = 17;
+double constexpr kGuidedZoomMin = 14;
+double constexpr kGuidedZoomBaseMps = 2.5;
+// The auto zoom goes by such steps, not to draw the tiles anew at each change of the speed.
+double constexpr kAutoZoomStep = 0.25;
+
+double GetGuidedZoom(bool isBicycle, double speedMps);
+
+// The zoom the auto zoom sets with a position, from the one shown: that one while the speed is not known, the user
+// zoomed lately (MayAutoZoom) or it is within a step.
+double GetAutoZoom(double zoom, bool isBicycle, double speedMps, double secondsSinceZoom);
+
 // The +/- buttons (a setting, off by default), one over the other, keep this far from the right edge (of the circle, on
 // a round screen) and from every other control.
 double constexpr kZoomButtonsGapPoints = 4;
