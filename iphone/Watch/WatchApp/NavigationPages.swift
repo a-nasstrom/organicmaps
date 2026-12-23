@@ -46,7 +46,7 @@ struct NavigationStatsScreen: View {
                      hasHeartRate: navigator.samples.contains { $0.heartRate != nil },
                      hasControls: !isLuminanceReduced)
       .compactMap { WatchPage(rawValue: $0.intValue) }
-      // TODO: (settings on watchOS): the row at the end.
+      // A row under the cards here (controlsPage), not a screen of its own after all the pages.
       .filter { $0 != .settings }
   }
 
