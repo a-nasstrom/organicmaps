@@ -38,13 +38,6 @@ UNIT_TEST(ScreenLists_Settings)
   TEST_EQUAL(GetSettings(true), wear, ());
 }
 
-UNIT_TEST(ScreenLists_Controls)
-{
-  using enum Control;
-  TEST_EQUAL(GetControls(false, false), (std::vector<Control>{Pause, Stop}), ());
-  TEST_EQUAL(GetControls(true, true), (std::vector<Control>{Pause, Lap, Stop, BackToStart}), ());
-}
-
 UNIT_TEST(ScreenLists_Cards)
 {
   using enum Card;

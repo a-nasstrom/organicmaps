@@ -47,8 +47,6 @@ internal object ScreenLists {
         VERSION,
     }
 
-    enum class Control { PAUSE, LAP, STOP, BACK_TO_START }
-
     /** The controls as small cards (wearable::screen::Card). */
     enum class Card { PAUSE, CONTINUE, MARK, BACK, STOP, LAP }
 
@@ -60,7 +58,7 @@ internal object ScreenLists {
     // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
     init {
         val sizes = WearMapNative.nativeListSizes().toList()
-        val own = listOf(MenuEntry.entries.size, SettingsRow.entries.size, Control.entries.size, Page.entries.size)
+        val own = listOf(MenuEntry.entries.size, SettingsRow.entries.size, Page.entries.size)
         check(sizes == own) { "The lists' enums differ from the core's: $own, not $sizes" }
     }
 
@@ -68,9 +66,6 @@ internal object ScreenLists {
         WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
 
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
-
-    fun controls(countsLaps: Boolean, canGoBackToStart: Boolean): List<Control> =
-        WearMapNative.nativeControls(countsLaps, canGoBackToStart).map { Control.entries[it] }
 
     /**
      * Of a session (SessionNative's), 0 before there is one, by the setting of the way back

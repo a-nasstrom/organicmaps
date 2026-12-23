@@ -36,17 +36,6 @@ std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
   return rows;
 }
 
-std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart)
-{
-  std::vector<Control> controls = {Control::Pause};
-  if (countsLaps)
-    controls.push_back(Control::Lap);
-  controls.push_back(Control::Stop);
-  if (canGoBackToStart)
-    controls.push_back(Control::BackToStart);
-  return controls;
-}
-
 std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)
 {
   bool const isPausedByUser = session && session->IsPausedByUser();
@@ -153,18 +142,6 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::MobileData: return "MobileData";
   case SettingsRow::HealthConnect: return "HealthConnect";
   case SettingsRow::Version: return "Version";
-  }
-  UNREACHABLE();
-}
-
-std::string DebugPrint(Control control)
-{
-  switch (control)
-  {
-  case Control::Pause: return "Pause";
-  case Control::Lap: return "Lap";
-  case Control::Stop: return "Stop";
-  case Control::BackToStart: return "BackToStart";
   }
   UNREACHABLE();
 }

@@ -80,25 +80,11 @@ enum class SettingsRow : uint8_t
 
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect);
 
-// The workout's controls: Pause or Continue first and largest, used at every stop; Stop after Lap, away from the
-// fields; the way back last, as it comes later and nothing moves under the finger then.
-enum class Control : uint8_t
-{
-  // Pause, or Continue after the user's pause. On the approach to a route's start it waits (no workout counts yet):
-  // shown, not usable, so that nothing moves when it can be.
-  Pause,
-  Lap,
-  Stop,
-  BackToStart,
-};
-
-std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart);
-
-// The controls as small cards, two in a row, all reachable at once (docs/WEARABLES_PLAN_H.md, proposal 4); GetControls
-// goes once both apps show them.
+// The controls as small cards, two in a row, all reachable at once (docs/WEARABLES_PLAN_H.md, proposal 4).
 enum class Card : uint8_t
 {
-  // On the approach to a route's start it waits, as Control::Pause.
+  // On the approach to a route's start it waits (no workout counts yet): shown, not usable, so that nothing moves when
+  // it can be.
   Pause,
   // After the user's pause only: the automatic one ends by itself, and can still be made the user's.
   Continue,
@@ -162,7 +148,6 @@ std::string GetLoopPlace(std::vector<std::string> const & stopNames);
 
 std::string DebugPrint(MenuEntry entry);
 std::string DebugPrint(SettingsRow row);
-std::string DebugPrint(Control control);
 std::string DebugPrint(Card card);
 std::string DebugPrint(CardItem const & item);
 std::string DebugPrint(Page page);

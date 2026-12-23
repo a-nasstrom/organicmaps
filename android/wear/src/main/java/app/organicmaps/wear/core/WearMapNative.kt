@@ -370,10 +370,6 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeSettings(): IntArray
 
-    /** The workout's controls in their order (wearable::screen::GetControls), as ScreenLists.Control. */
-    @JvmStatic
-    external fun nativeControls(countsLaps: Boolean, canGoBackToStart: Boolean): IntArray
-
     /** The pages behind the map in their order (wearable::screen::GetPages), as ScreenLists.Page. */
     @JvmStatic
     external fun nativePages(
