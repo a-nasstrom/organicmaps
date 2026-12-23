@@ -507,4 +507,68 @@ UNIT_TEST(WearableFramework_HeadingUpLabels)
     TEST(text.m_angle > -kHalfPi - 1e-4f && text.m_angle <= kHalfPi + 1e-4f, (text.m_text, text.m_angle));
   }
 }
+
+UNIT_TEST(WearableFramework_Outing)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  FakeMeasurer const measurer;
+  Viewport viewport{mercator::FromLatLon(53.8983673, 27.560646), 17, 416, 496};
+  auto const place = [&]() { return framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer); };
+  for (auto const & tile : framework.GetVisibleTiles(viewport))
+    framework.RenderTile(tile.m_key);
+  auto const before = place();
+  TEST(!before.m_symbols.empty() && !before.m_texts.empty() && !before.m_targets.empty(), ());
+  TEST(before.m_capsules.empty() && before.m_badges.empty() && !before.m_wayName, ());
+
+  // The nearest named street to the middle, taken from the map's own labels: the user stands at its label.
+  auto const street =
+      std::find_if(before.m_texts.begin(), before.m_texts.end(), [](auto const & text) { return text.m_angle != 0; });
+  TEST(street != before.m_texts.end(), ());
+  m2::PointD const position = framework.FromScreen(viewport, street->m_center);
+
+  for (double const heading : {0.0, 1.0})
+  {
+    viewport.m_heading = heading;
+    for (auto const & tile : framework.GetVisibleTiles(viewport))
+      framework.RenderTile(tile.m_key);
+    framework.SetOuting({});
+    TEST(framework.SetOuting({true, position, 300}), ());
+    // The same again, or a step aside: nothing to place again.
+    TEST(!framework.SetOuting({true, position, 300}), ());
+
+    // Without tiles rendered again: neither icons nor the text of a town stay, and a tap finds nothing hidden.
+    auto const onOuting = place();
+    TEST(onOuting.m_symbols.empty() && onOuting.m_texts.empty(), (onOuting.m_texts.size()));
+    TEST_EQUAL(onOuting.m_targets.size(), onOuting.m_capsules.size() + onOuting.m_badges.size(), ());
+    TEST(onOuting.m_wayName, ());
+    TEST_EQUAL(onOuting.m_wayName->m_text.m_text, street->m_text, ());
+    // Upright under the user.
+    TEST_EQUAL(onOuting.m_wayName->m_text.m_angle, 0, ());
+    m2::PointF const user = framework.ToScreen(viewport, position);
+    TEST_ALMOST_EQUAL_ABS(onOuting.m_wayName->m_text.m_center.x, user.x, 1e-3f, ());
+    TEST_GREATER(onOuting.m_wayName->m_rect.minY(), user.y, ());
+  }
+
+  // Colors of the view.
+  framework.SetStyle(MapStyleOutdoorsRoadster);
+  TEST_EQUAL(place().m_wayName->m_fillColor, GetLook(View::Roadster).m_capsule, ());
+
+  // Away from any way there is no name, and it is told once that it is gone.
+  TEST(framework.SetOuting({true, mercator::FromLatLon(10, 10), 300}), ());
+  TEST(!place().m_wayName, ());
+  TEST(!framework.SetOuting({true, {}, 300}), ());
+
+  // Ended: everything as before.
+  framework.SetStyle(MapStyleDefaultLight);
+  TEST(framework.SetOuting({}), ());
+  TEST(!framework.SetOuting({}), ());
+  viewport.m_heading = 0;
+  for (auto const & tile : framework.GetVisibleTiles(viewport))
+    framework.RenderTile(tile.m_key);
+  auto const after = place();
+  TEST_EQUAL(after.m_symbols.size(), before.m_symbols.size(), ());
+  TEST_EQUAL(after.m_texts.size(), before.m_texts.size(), ());
+  TEST(!after.m_wayName, ());
+}
 }  // namespace wearable_framework_tests
