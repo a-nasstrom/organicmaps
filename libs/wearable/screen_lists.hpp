@@ -122,8 +122,6 @@ enum class Page : uint8_t
   MoreFields,
   Elevation,
   HeartRate,
-  // The app's settings, the one thing of the rest of the app reached from an outing; its menu waits for the end.
-  Settings,
 };
 
 struct PagesState
@@ -132,7 +130,7 @@ struct PagesState
   bool m_hasMoreFields = false;
   bool m_hasElevation = false;
   bool m_hasHeartRate = false;
-  // Not with the wrist down (Always On): the controls and the settings are not touched then.
+  // Not with the wrist down (Always On): the controls are not touched then.
   bool m_hasControls = true;
 };
 

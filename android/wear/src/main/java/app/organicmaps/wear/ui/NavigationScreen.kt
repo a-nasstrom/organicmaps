@@ -65,7 +65,6 @@ internal fun NavigationScreen(
                 onField,
                 onAhead,
                 onMap,
-                onSettings,
                 onStop = { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() },
                 // One way is gone at once; of more, one question.
                 onBack = { choices -> choices.singleOrNull()?.let(goBack) ?: run { waysBack = choices } },
@@ -73,6 +72,8 @@ internal fun NavigationScreen(
         // The core's order, as watchOS's pages (wearable::screen::GetPages): the cards first, what lies ahead right
         // after the first fields, as wanted at a stop.
         pages(state, fields).forEach { pageRows(it, state, fields, links) }
+        sensorsRow(state)
+        settingsRow(onSettings)
     }
     HandNotice(navigator)
     StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
@@ -105,7 +106,6 @@ private class PageLinks(
     val onField: (Metric) -> Unit,
     val onAhead: () -> Unit,
     val onMap: () -> Unit,
-    val onSettings: () -> Unit,
     val onStop: () -> Unit,
     val onBack: (List<BackChoice>) -> Unit,
 )
@@ -142,11 +142,6 @@ private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: L
         ScreenLists.Page.ELEVATION -> elevationChart(state)
 
         ScreenLists.Page.HEART_RATE -> heartRateChart(state)
-
-        ScreenLists.Page.SETTINGS -> {
-            sensorsRow(state)
-            settingsRow(links.onSettings)
-        }
     }
 }
 
