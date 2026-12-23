@@ -35,14 +35,15 @@ import app.organicmaps.wear.route.Navigator
 /**
  * The navigation or the workout behind the map, as NavigationStatsScreen in the watchOS app, in one list rather than
  * its pages: the cards of its controls, the four main fields, what matters most ahead, the other fields, the heights
- * with the position on them; the app's menu last. Closed when the workout ends.
+ * with the position on them; the settings last, the one thing of the rest of the app here: its menu waits for the
+ * end. Closed when the workout ends.
  */
 @Composable
 internal fun NavigationScreen(
     state: AppState,
     onAhead: () -> Unit,
     onField: (Metric) -> Unit,
-    onMenu: () -> Unit,
+    onSettings: () -> Unit,
     onMap: () -> Unit,
 ) {
     val navigator = state.navigator
@@ -64,6 +65,7 @@ internal fun NavigationScreen(
                 onField,
                 onAhead,
                 onMap,
+                onSettings,
                 onStop = { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() },
                 // One way is gone at once; of more, one question.
                 onBack = { choices -> choices.singleOrNull()?.let(goBack) ?: run { waysBack = choices } },
@@ -71,8 +73,6 @@ internal fun NavigationScreen(
         // The core's order, as watchOS's pages (wearable::screen::GetPages): the cards first, what lies ahead right
         // after the first fields, as wanted at a stop.
         pages(state, fields).forEach { pageRows(it, state, fields, links) }
-        sensorsRow(state)
-        menuRow(onMenu)
     }
     HandNotice(navigator)
     StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
@@ -105,6 +105,7 @@ private class PageLinks(
     val onField: (Metric) -> Unit,
     val onAhead: () -> Unit,
     val onMap: () -> Unit,
+    val onSettings: () -> Unit,
     val onStop: () -> Unit,
     val onBack: (List<BackChoice>) -> Unit,
 )
@@ -141,6 +142,11 @@ private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: L
         ScreenLists.Page.ELEVATION -> elevationChart(state)
 
         ScreenLists.Page.HEART_RATE -> heartRateChart(state)
+
+        ScreenLists.Page.SETTINGS -> {
+            sensorsRow(state)
+            settingsRow(links.onSettings)
+        }
     }
 }
 
@@ -205,15 +211,14 @@ private fun ListRows.sensorsRow(state: AppState) {
     }
 }
 
-// The panel leads here instead of to the menu: it stays within reach.
-private fun ListRows.menuRow(onClick: () -> Unit) {
+private fun ListRows.settingsRow(onClick: () -> Unit) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            icon = { Icon(painterResource(R.drawable.ic_menu), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.menu)) },
+            icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
+            label = { Marquee(stringResource(R.string.settings)) },
         )
     }
 }

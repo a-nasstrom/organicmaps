@@ -882,7 +882,7 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeL
 {
   using namespace wearable::screen;
   std::vector<int> const sizes = {static_cast<int>(MenuEntry::Settings) + 1, static_cast<int>(SettingsRow::Version) + 1,
-                                  static_cast<int>(Page::HeartRate) + 1};
+                                  static_cast<int>(Page::Settings) + 1};
   return ToIntArray(env, sizes);
 }
 

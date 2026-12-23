@@ -43,7 +43,7 @@ static_assert(MWMWatchSettingsRowVersion == static_cast<NSInteger>(wearable::scr
 static_assert(MWMWatchSettingsRowZoomButtons == static_cast<NSInteger>(wearable::screen::SettingsRow::ZoomButtons));
 static_assert(MWMWatchCardLap == static_cast<NSInteger>(wearable::screen::Card::Lap));
 static_assert(MWMWatchPageControls == static_cast<NSInteger>(wearable::screen::Page::Controls));
-static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::Page::HeartRate));
+static_assert(MWMWatchPageSettings == static_cast<NSInteger>(wearable::screen::Page::Settings));
 
 @implementation MWMWatchCardItem
 

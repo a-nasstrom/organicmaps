@@ -364,7 +364,7 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
             state,
             onAhead = { navController.navigate(Screen.AHEAD) },
             onField = { navController.navigate(Screen.field(it.ordinal)) },
-            onMenu = { navController.navigate(Screen.MENU) },
+            onSettings = { navController.navigate(Screen.SETTINGS) },
         ) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }
     composable(Screen.START_WORKOUT) {
