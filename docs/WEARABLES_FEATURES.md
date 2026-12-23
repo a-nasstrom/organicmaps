@@ -108,8 +108,12 @@ map; the progress along the route fills it from the bottom in the route's color.
 Rules: the core's, one for both watches: which numbers, the panel's width, the notice of those that wait.
 - On Wear OS every row ends at the line on the right (the owner's choice of 2026-12-23), 3% of the screen's width from it
   and at least as far from the screen's edge; a sign is on the right of its number, where it stays as the digits change,
-  the speed's unit under it. The large number is never squeezed: one that does not fit
-  is smaller, by how many digits it has; a distance always has the size of three.
+  the speed's unit under it.
+- On the Apple Watch every row stays in the middle (the owner's choice of the same day), at least 5% of the screen's
+  width free on the left, 4% before the line, a sign on the left of its number; the last row is above the corner's curve
+  on every size.
+- The large number is never squeezed: one that does not fit is smaller, by how many digits it has; a distance always has
+  the size of three.
 - On the way to a route's start the distance left is to it: the start's flag beside it.
 - One panel for a walk and a ride, for now (the owner's choice of 2026-12-23). Without a route the lines are the climb and
   the distance done. Along the phone's route, not measured on the watch, the large number is the distance left, the lines
