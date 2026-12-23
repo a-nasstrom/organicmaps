@@ -27,32 +27,36 @@ struct SidePanel: View {
   /// Of the screen's height, down to under the clock: the system puts it over the panel's top once no button is there.
   private static let clockShare: CGFloat = 0.125
 
+  private static let edgeWidth: CGFloat = 1
+
   private var scale: CGFloat { width / Self.baseWidth }
 
   var body: some View {
     Button(action: onOpenMenu) {
-      VStack(spacing: 4 * scale) {
+      VStack(spacing: 0) {
         top
-          .frame(height: 16 * scale)
-        Spacer(minLength: 0)
+          .frame(height: 15 * scale)
+        Spacer(minLength: 2 * scale)
         if let turn = panel.turn {
           turnSign(turn)
+          gap
         }
         Group {
           mainNumber
           if let accent = panel.accentField {
+            gap
             accentLine(accent)
           }
         }
         .opacity(isLowerCovered ? 0 : 1)
         .accessibilityHidden(isLowerCovered)
-        Spacer(minLength: 0)
+        Spacer(minLength: 8 * scale)
       }
       .lineLimit(1)
       .padding(.top, Self.clockShare * WKInterfaceDevice.current().screenBounds.height)
       .frame(maxHeight: .infinity)
-      .frame(width: width - edgeWidth)
-      .padding(.trailing, edgeWidth)
+      .frame(width: width - Self.edgeWidth)
+      .padding(.trailing, Self.edgeWidth)
       .background(palette.panel)
       .overlay(alignment: .trailing) { edge }
       .contentShape(Rectangle())
@@ -75,9 +79,13 @@ struct SidePanel: View {
     }
   }
 
-  private var edgeWidth: CGFloat { 3 * scale }
+  /// Between the groups goes what height is free, up to a limit: with few of them they stay together.
+  private var gap: some View {
+    Spacer(minLength: 4 * scale)
+      .frame(maxHeight: 10 * scale)
+  }
 
-  /// The line at the edge is the progress along the route, from the bottom up.
+  /// The one thin line between the panel and the map; the route's color fills it from the bottom by the way done.
   private var edge: some View {
     palette.panelEdge
       .overlay(alignment: .bottom) {
@@ -88,7 +96,7 @@ struct SidePanel: View {
             .offset(y: geometry.size.height - height)
         }
       }
-      .frame(width: edgeWidth)
+      .frame(width: Self.edgeWidth)
       .accessibilityHidden(true)
   }
 
@@ -126,39 +134,36 @@ struct SidePanel: View {
       .accessibilityLabel(L(key))
   }
 
+  /// Near, or just told, the arrow and its distance are larger and at full strength; the place they take is one, so
+  /// that nothing moves.
   private func turnSign(_ turn: WatchPanelTurn) -> some View {
-    VStack(spacing: 0) {
-      Image(systemName: (details?.turn ?? .none).systemImage)
-        .font(.system(size: 26 * scale, weight: .heavy))
+    VStack(spacing: 2 * scale) {
+      TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
+                size: (turn.isEmphasised ? 33 : 27) * scale)
         .foregroundStyle(palette.turnArrow)
-        .overlay(alignment: .bottomTrailing) {
-          if let exit = details?.roundaboutExit {
-            Text("\(exit)")
-              .font(digits(12, .heavy))
-              .foregroundStyle(palette.primaryText)
-              .offset(x: 7 * scale, y: 3 * scale)
-          }
-        }
-        .frame(height: 29 * scale)
-      PanelValue(distance: turn.meters).line(font: digits(15, .heavy), unitFont: digits(12, .bold), spacing: 2 * scale)
+        .frame(height: 33 * scale)
+      PanelValue(distance: turn.meters)
+        .line(font: digits(turn.isEmphasised ? 15 : 13, .bold), unitFont: digits(turn.isEmphasised ? 13 : 11, .bold),
+              spacing: 2 * scale)
         .foregroundStyle(palette.primaryText)
-        .frame(height: 18 * scale)
+        .frame(height: 14 * scale)
     }
-    .frame(width: width - edgeWidth - 4 * scale)
-    // Near, or just told: it stands out without moving anything.
-    .background(turn.isEmphasised ? palette.turnSurface : .clear, in: RoundedRectangle(cornerRadius: 9 * scale))
+    .opacity(turn.isEmphasised ? 1 : 0.8)
   }
 
   private var mainNumber: some View {
     let field = panel.mainField
     let value = PanelValue(field)
-    return VStack(spacing: 0) {
+    // By what the number is, not by its value, so that it does not change size on the way: a speed has two digits, a
+    // distance three.
+    let isShort = field.metric == .currentSpeed && value.number.count < 3
+    return VStack(spacing: 2 * scale) {
       Text(value.number)
-        .font(digits(27, .heavy))
+        .font(digits(isShort ? 42 : 29, .heavy))
         .foregroundStyle(isToStart(field) ? palette.approach : palette.primaryText)
         .opacity(panel.isMainDimmed ? 0.5 : 1)
         .fixedSize()
-        .frame(height: 28 * scale)
+        .frame(height: (isShort ? 31 : 22) * scale)
       HStack(spacing: 3 * scale) {
         if isToStart(field) {
           Image(systemName: "flag.fill")
@@ -168,8 +173,8 @@ struct SidePanel: View {
           .foregroundStyle(palette.secondaryText)
           .minimumScaleFactor(0.7)
       }
-      .font(.system(size: 11 * scale, weight: .semibold, design: .rounded))
-      .frame(height: 13 * scale)
+      .font(.system(size: 10 * scale, weight: .semibold, design: .rounded))
+      .frame(height: 10 * scale)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(title(of: field)), \(value.number) \(value.unit)")
@@ -178,12 +183,18 @@ struct SidePanel: View {
   private func accentLine(_ field: WatchPanelField) -> some View {
     let value = PanelValue(field)
     let isStart = isToStart(field)
-    return VStack(spacing: 0) {
-      Image(systemName: isStart ? "flag.fill" : field.metric.panelImage)
-        .font(.system(size: 12 * scale, weight: .heavy))
+    return VStack(spacing: 2 * scale) {
+      Group {
+        if field.metric == .remainingDistance, !isStart {
+          TurnGlyph(turn: .destination, size: 13 * scale)
+        } else {
+          Image(systemName: isStart ? "flag.fill" : field.metric.panelImage)
+            .font(.system(size: 12 * scale, weight: .heavy))
+        }
+      }
+      .frame(height: 13 * scale)
+      value.line(font: digits(14, .bold), unitFont: digits(12, .bold), spacing: 2 * scale)
         .frame(height: 14 * scale)
-      value.line(font: digits(15, .bold), unitFont: digits(12, .bold), spacing: 2 * scale)
-        .frame(height: 18 * scale)
     }
     .foregroundStyle(isStart ? palette.approach : palette.accent)
     .accessibilityElement(children: .ignore)
@@ -232,8 +243,8 @@ private struct PanelValue {
     }
     let speed = Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
       .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour).value
-    // Tenths while there is room for them, as the distances.
-    number = speed.formatted(.number.precision(.fractionLength(speed < 9.95 ? 1 : 0)))
+    // Whole: tenths would take the size from the digits.
+    number = speed.formatted(.number.precision(.fractionLength(0)))
   }
 
   init(ascent meters: Double) {
@@ -281,7 +292,6 @@ private extension WatchMetric {
   var panelImage: String {
     switch self {
     case .ascent, .remainingAscent: "arrow.up"
-    case .remainingDistance: "flag.checkered"
     case .arrival: "clock.fill"
     default: "point.topleft.down.to.point.bottomright.curvepath"
     }

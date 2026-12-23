@@ -100,9 +100,9 @@ History: 334a862; one-line panels after step 6; the side panel in stage H.
 
 What the user sees: during an outing (a recording, a route followed, the phone's navigation) a near-black panel on
 the left of the map. From the top: the heart rate, or the sign of a lost position or a pause in its place; the next
-turn, its arrow and distance, on a surface of its own when it is near or just told; one large number with its unit;
-an accent line with its sign. The line at its edge is the progress along the route, from the bottom up. A tap opens
-the menu. One notice at a time is told over the map's part.
+turn, a bare thick arrow over its distance, both larger and brighter when it is near or just told; one number, the
+largest text of the screen, with its unit; an accent line with its sign. One thin bright line parts the panel from the
+map; the progress along the route fills it from the bottom in the route's color. A tap opens the menu. One notice at a time is told over the map's part.
 
 Rules: the core's, one for both watches: which numbers by the kind of outing, what is left out on a small screen, the
 panel's width, the notice of those that wait. The apps never draw a number smaller to fit.
@@ -111,8 +111,9 @@ panel's width, the notice of those that wait. The apps never draw a number small
 
 Core: `side_panel.*` (`GetSidePanel`, `GetNotice`), `GetFollowedAnchor`.
 
-watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `MapScreen.waitingNotices`,
-`MapModel.panelWidth`. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
+watchOS: `SidePanel.swift` (`WatchSidePanel.of` tells the core of the outing), `TurnGlyph.swift` (the arrows and the
+finish's flag, one stroke), `MapScreen.waitingNotices`, `MapModel.panelWidth`. The large number's size goes by its
+metric: two digits for a speed, shown whole, three for a distance. A swipe over the panel or Double Tap opens the metric pages. Under a place's card and the planning of a route
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 

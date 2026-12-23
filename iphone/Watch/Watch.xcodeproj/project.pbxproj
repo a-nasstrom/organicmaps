@@ -55,6 +55,7 @@
 		279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */; };
 		628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F33B137DCE6C892844AEF8 /* Navigator.swift */; };
 		A781BF838D6FFA19A66FF5D8 /* SidePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E6229B20399B55EA6849F24 /* SidePanel.swift */; };
+		C4D1BF838D6FFA19A66FF5D9 /* TurnGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F6229B20399B55EA6849F25 /* TurnGlyph.swift */; };
 		2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */; };
 		BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */; };
 		55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */; };
@@ -622,6 +623,7 @@
 		602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapDownloader.swift; sourceTree = "<group>"; };
 		F1F33B137DCE6C892844AEF8 /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
 		5E6229B20399B55EA6849F24 /* SidePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidePanel.swift; sourceTree = "<group>"; };
+		7F6229B20399B55EA6849F25 /* TurnGlyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnGlyph.swift; sourceTree = "<group>"; };
 		693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPages.swift; sourceTree = "<group>"; };
 		F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTiles.swift; sourceTree = "<group>"; };
 		A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAhead.swift; sourceTree = "<group>"; };
@@ -943,6 +945,7 @@
 				602B96BB7DCA69C0CBE3D37D /* MapDownloader.swift */,
 				F1F33B137DCE6C892844AEF8 /* Navigator.swift */,
 				5E6229B20399B55EA6849F24 /* SidePanel.swift */,
+				7F6229B20399B55EA6849F25 /* TurnGlyph.swift */,
 				693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */,
 				F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */,
 				A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */,
@@ -1749,6 +1752,7 @@
 				279B7AD5F85D68BDDF6A0F48 /* MapDownloader.swift in Sources */,
 				628F0EFD00655D41C788AB02 /* Navigator.swift in Sources */,
 				A781BF838D6FFA19A66FF5D8 /* SidePanel.swift in Sources */,
+				C4D1BF838D6FFA19A66FF5D9 /* TurnGlyph.swift in Sources */,
 				2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */,
 				BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */,
 				55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */,
