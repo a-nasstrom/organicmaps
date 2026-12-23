@@ -1573,12 +1573,18 @@ final class MapModel: NSObject, ObservableObject {
                      tilt: shownTilt)
   }
 
-  /// What the next frame is composed for: the camera now, but what a glide shows until it ends. Zooming out, that is
-  /// its end: farther out, there is nothing around the last frame until the next one comes.
+  /// What the next frame is composed for: the camera now, but what a glide shows next. Zooming out, that is a level
+  /// ahead of it at most: there is nothing around the last frame until the next one comes, and from farther out the
+  /// lines would first be shown many times wider.
   private var frameCamera: MapCamera {
     var camera = camera
     if zoomAnimation != nil, zoomTarget < zoom {
-      camera.zoom = zoomTarget
+      if let last = layer.frame?.camera.zoom, last == zoomTarget || zoom - last > 0.5, last < zoom, last >= zoomTarget {
+        // It is still ahead.
+        camera.zoom = last
+      } else {
+        camera.zoom = max(zoomTarget, zoom - 1)
+      }
       camera.tilt = tilt
     } else if animation != nil {
       // Leaned back it sees farther.
