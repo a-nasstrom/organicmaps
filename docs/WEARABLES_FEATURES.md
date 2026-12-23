@@ -664,6 +664,9 @@ Rules:
   dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
   the zoom changes, and at rest when the frame is turned or scaled (sharp again, the labels upright).
   Moved only, the frame goes by whole pixels and stays sharp.
+- Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
+  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS only: `MWMWatchMap.isFrameWhole`,
+  `MapModel.keepsFrame`, `waitsForFrame`).
 - Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
   least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
 - Jumps over 300 m (a position fixed anew) and a screen not bright: the latest at once, a frame composed for
