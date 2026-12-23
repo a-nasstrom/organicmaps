@@ -153,19 +153,13 @@ struct NavigationStatsScreen: View {
     .tag(Self.controlsPage)
   }
 
-  /// Not measured: asked again while the system can ask, else where the access is changed.
+  /// Not measured: asked again while the system can ask.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring, !workout.isEndedBySystem {
-      if workout.canAskHealth {
-        Button(action: workout.askHealth) {
-          MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
-        }
-        .tint(palette.heart)
-      } else {
-        Text(L("watch_health_hint"))
-          .font(.system(size: 11))
-          .foregroundStyle(.secondary)
+    if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
+      Button(action: workout.askHealth) {
+        MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
       }
+      .tint(palette.heart)
     }
   }
 
