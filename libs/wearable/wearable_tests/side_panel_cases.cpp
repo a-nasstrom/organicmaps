@@ -6,8 +6,6 @@ namespace side_panel_cases
 {
 using namespace parity;
 using namespace wearable::screen;
-using wearable::Metric;
-using wearable::WorkoutKind;
 
 namespace
 {
@@ -36,14 +34,29 @@ Line MakeLine(std::string const & key, std::vector<Value> values)
 Line ToLine(SidePanelInput const & input)
 {
   auto const route = input.m_route.value_or(FollowedRoute());
-  return MakeLine(
-      "panel_in",
-      {E(input.m_kind),           input.m_screen.m_width,    input.m_screen.m_height, B(input.m_screen.m_isRound),
-       input.m_heartRate,         input.m_metersDone,        input.m_ascent,          input.m_averageSpeed,
-       B(input.m_isPositionLost), B(input.m_isPausedByUser), B(input.m_isAutoPaused), B(input.m_route.has_value()),
-       route.m_metersToTurn,      B(route.m_isTurnDue),      B(route.m_isOffRoute),   B(route.m_isWrongWay),
-       B(route.m_isOnApproach),   route.m_metersLeft,        route.m_ascentLeft,      route.m_arrivalSeconds,
-       route.m_completion,        B(input.m_isRecording),    B(route.m_isTurnFinish)});
+  return MakeLine("panel_in", {B(input.m_isRoundScreen),
+                               input.m_heartRate,
+                               input.m_maxHeartRate,
+                               input.m_metersDone,
+                               input.m_ascent,
+                               input.m_averageSpeed,
+                               B(input.m_isPositionLost),
+                               B(input.m_isPauseProvisional),
+                               B(input.m_isWaitingToResume),
+                               B(input.m_isPausedByUser),
+                               B(input.m_isAutoPaused),
+                               B(input.m_isRecording),
+                               B(input.m_route.has_value()),
+                               route.m_metersToTurn,
+                               B(route.m_isTurnFinish),
+                               B(route.m_isTurnDue),
+                               B(route.m_isOffRoute),
+                               B(route.m_isWrongWay),
+                               B(route.m_isOnApproach),
+                               route.m_metersLeft,
+                               route.m_ascentLeft,
+                               route.m_arrivalSeconds,
+                               route.m_completion});
 }
 
 SidePanelInput ToPanelInput(Line const & line)
@@ -52,18 +65,20 @@ SidePanelInput ToPanelInput(Line const & line)
   TEST_EQUAL(v.size(), 23, ());
   auto const flag = [&v](size_t i) { return *v[i] != 0; };
   SidePanelInput input;
-  input.m_kind = static_cast<WorkoutKind>(*v[0]);
-  input.m_screen = {*v[1], *v[2], flag(3)};
-  input.m_heartRate = v[4];
-  input.m_metersDone = v[5];
-  input.m_ascent = v[6];
-  input.m_averageSpeed = v[7];
-  input.m_isPositionLost = flag(8);
+  input.m_isRoundScreen = flag(0);
+  input.m_heartRate = v[1];
+  input.m_maxHeartRate = v[2];
+  input.m_metersDone = v[3];
+  input.m_ascent = v[4];
+  input.m_averageSpeed = v[5];
+  input.m_isPositionLost = flag(6);
+  input.m_isPauseProvisional = flag(7);
+  input.m_isWaitingToResume = flag(8);
   input.m_isPausedByUser = flag(9);
   input.m_isAutoPaused = flag(10);
-  input.m_isRecording = flag(21);
-  if (flag(11))
-    input.m_route = {v[12], flag(22), flag(13), flag(14), flag(15), flag(16), v[17], v[18], v[19], v[20]};
+  input.m_isRecording = flag(11);
+  if (flag(12))
+    input.m_route = {v[13], flag(14), flag(15), flag(16), flag(17), flag(18), v[19], v[20], v[21], v[22]};
   return input;
 }
 
@@ -73,10 +88,29 @@ Line ToLine(SidePanel const & panel)
   auto const & lines = panel.m_lines;
   auto const metric = [&lines](size_t i) { return i < lines.size() ? E(lines[i].m_metric) : Value(); };
   auto const value = [&lines](size_t i) { return i < lines.size() ? lines[i].m_value : Value(); };
-  return MakeLine("panel", {E(panel.m_state), panel.m_heartRate, turn ? Value(turn->m_meters) : Value(),
-                            B(turn && turn->m_isEmphasised), E(panel.m_main.m_metric), panel.m_main.m_value, metric(0),
-                            value(0), B(panel.m_isToStart), panel.m_progress, panel.m_share, B(panel.m_isMainDimmed),
-                            B(turn && turn->m_isDistanceShown), metric(1), value(1)});
+  return MakeLine(
+      "panel", {E(panel.m_state), panel.m_heartRate, panel.m_heartZone ? E(*panel.m_heartZone) : Value(),
+                B(panel.m_isPositionLostTold), turn ? Value(turn->m_meters) : Value(), B(turn && turn->m_isEmphasised),
+                B(turn && turn->m_isDistanceShown), E(panel.m_main.m_metric), panel.m_main.m_value, metric(0), value(0),
+                metric(1), value(1), B(panel.m_isToStart), panel.m_progress, panel.m_share});
+}
+
+Line ToLine(MapState const & state)
+{
+  return MakeLine("map_in", {E(state.m_phase), B(state.m_isStartingAtOnce), B(state.m_isRecording),
+                             B(state.m_isPhoneGuiding), B(state.m_hasCard)});
+}
+
+MapState ToMapState(Line const & line)
+{
+  auto const & v = line.m_values;
+  TEST_EQUAL(v.size(), 5, ());
+  return {static_cast<OutingPhase>(*v[0]), *v[1] != 0, *v[2] != 0, *v[3] != 0, *v[4] != 0};
+}
+
+Line ToLine(PanelShow show)
+{
+  return MakeLine("map", {E(show)});
 }
 
 Line ToLine(NoticeInput const & input)
@@ -109,6 +143,8 @@ Line Answer(Line const & in)
 {
   if (in.m_key == "panel_in")
     return ToLine(GetSidePanel(ToPanelInput(in)));
+  if (in.m_key == "map_in")
+    return ToLine(GetPanelShow(ToMapState(in)));
   TEST_EQUAL(in.m_key, "notice_in", ());
   auto const input = ToNoticeInput(in);
   return ToLine(GetNotice(input.m_waiting, input.m_turn));

@@ -92,7 +92,7 @@ UNIT_TEST(Look_ColorsInTheOrderOfTheFields)
   auto const colors = GetColors(look);
   TEST_EQUAL(colors.front(), look.m_panel, ());
   TEST_EQUAL(colors[1], look.m_panelEdge, ());
-  TEST_EQUAL(colors.back(), look.m_progressLeft, ());
+  TEST_EQUAL(colors.back(), look.m_progressDone, ());
 }
 
 // The colors both apps had as constants before the looks: nothing changes on the screen.
@@ -121,15 +121,24 @@ UNIT_TEST(Look_LightAndDarkAsBefore)
     TEST_EQUAL(look.m_pause, 0xFFFFD60A, ());
     TEST_EQUAL(look.m_heart, 0xFFFF453A, ());
     TEST_EQUAL(look.m_fillText, 0xFF000000, ());
-    TEST_EQUAL(look.m_turnArrow, 0xFFFFFFFF, ());
     TEST_EQUAL(look.m_turnSurface, 0xFF1F733D, ());
     TEST_EQUAL(look.m_noticeText, 0xFFFFFFFF, ());
     TEST_EQUAL(look.m_noticeSurface, 0xFF202124, ());
     TEST_EQUAL(look.m_goodSurface, 0xFF248A3D, ());
     TEST_EQUAL(look.m_warningSurface, 0xFFD97800, ());
     TEST_EQUAL(look.m_dangerSurface, 0xFFD6332B, ());
-    TEST_EQUAL(look.m_progressDone, 0xFF30D158, ());
-    TEST_EQUAL(look.m_progressLeft, 0x40FFFFFF, ());
+  }
+}
+
+// The turn's arrow leads along the route: of its color in every view, on both watches. The part of the panel's line
+// that is done stands out of the rest.
+UNIT_TEST(Look_SidePanel)
+{
+  for (auto const view : kViews)
+  {
+    auto const & look = GetLook(view);
+    TEST_EQUAL(look.m_turnArrow, look.m_route, (view));
+    TEST_GREATER_OR_EQUAL(Contrast(look.m_progressDone, Over(look.m_panelEdge, look.m_panel)), 1.5, (view));
   }
 }
 
@@ -149,7 +158,6 @@ UNIT_TEST(Look_TextIsLegible)
       }
     }
     TEST_GREATER_OR_EQUAL(Contrast(look.m_turnArrow, look.m_panel), kMinContrast, (view));
-    TEST_GREATER_OR_EQUAL(Contrast(look.m_turnArrow, look.m_turnSurface), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_fillText, look.m_good), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_fillText, look.m_pause), kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_capsuleText, look.m_capsule), kMinContrast, (view));

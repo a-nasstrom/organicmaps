@@ -16,16 +16,21 @@ namespace side_panel_cases
 {
 std::string const kFixture = "side_panel";
 
-// The kind, the screen's width, height and roundness, the heart rate, the meters done, the climb,
-// the average speed, the position lost, paused by the user, paused by itself, a route followed and its: meters to the
-// turn, the turn due, off it, against it, on the approach, meters left, climb left, seconds to the arrival, completion;
-// measured on this watch, the turn the finish.
+// The screen round, the heart rate and its maximum, the meters done, the climb, the average speed, the position lost, a
+// pause provisional, a recovered route waiting, paused by the user, paused by itself, measured on this watch, a route
+// followed and its: meters to the turn, the turn the finish, the turn due, off it, against it, on the approach, meters
+// left, climb left, seconds to the arrival, completion.
 parity::Line ToLine(wearable::screen::SidePanelInput const & input);
 wearable::screen::SidePanelInput ToPanelInput(parity::Line const & line);
-// The state, the heart rate, the turn's meters and emphasis, the large number's metric and value, the first line's, to
-// the start, the progress, the share of the width, the large number dimmed, the turn's distance shown, the second
-// line's metric and value.
+// The state, the heart rate and its zone, the lost position told, the turn's meters, emphasis and distance shown, the
+// large number's metric and value, the two lines', to the start, the progress, the share of the width.
 parity::Line ToLine(wearable::screen::SidePanel const & panel);
+
+// "map_in": the phase, the phone's route taken over, measured on this watch, the phone guiding, a card over the map;
+// "map": the panel shown.
+parity::Line ToLine(wearable::screen::MapState const & state);
+wearable::screen::MapState ToMapState(parity::Line const & line);
+parity::Line ToLine(wearable::screen::PanelShow show);
 
 // "notice_in": the turn's meters and emphasis, then the notices that wait; "notice": the one told.
 struct NoticeInput

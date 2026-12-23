@@ -2,6 +2,7 @@
 
 #include "wearable/way_back.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -120,16 +121,23 @@ enum class Page : uint8_t
   Ahead,
   // The other pages of fields.
   MoreFields,
+  // The followed route's heights, or those of the way done.
   Elevation,
   HeartRate,
 };
+
+// A line needs two points: with fewer there is no chart to open.
+size_t constexpr kMinChartSamples = 2;
 
 struct PagesState
 {
   bool m_hasAhead = false;
   bool m_hasMoreFields = false;
-  bool m_hasElevation = false;
-  bool m_hasHeartRate = false;
+  // The route followed has its heights; without them the way's own, as measured, are shown.
+  bool m_hasRouteHeights = false;
+  // Of the workout's samples, those with a height and with a heart rate.
+  size_t m_heights = 0;
+  size_t m_heartRates = 0;
   // Not with the wrist down (Always On): the controls are not touched then.
   bool m_hasControls = true;
 };

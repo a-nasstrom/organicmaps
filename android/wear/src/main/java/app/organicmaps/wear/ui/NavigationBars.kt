@@ -45,19 +45,14 @@ import app.organicmaps.wear.route.Turn
  * that waits ([PanelNotice]).
  */
 @Composable
-internal fun OutingNotice(
-    state: AppState,
-    turn: SidePanel.Turn?,
-    isTellingRouteNotRestored: Boolean,
-    modifier: Modifier,
-) {
+internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotRestored: Boolean, modifier: Modifier) {
     val navigator = state.navigator
     val guide = navigator.guide.takeIf { navigator.phase == Navigator.Phase.NAVIGATING }
     val now = guide?.state
     val passing = guide?.passingStep()
     val lap = navigator.workout.events.lapNotice
-    val waiting = state.waitingNotices(isTellingRouteNotRestored, guide, passing)
-    when (PanelNotice.of(waiting, turn)) {
+    val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
+    when (PanelNotice.of(waiting, panel?.turn)) {
         PanelNotice.NONE -> Unit
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel(modifier)
@@ -88,23 +83,27 @@ internal fun OutingNotice(
 }
 
 // All there is to tell; which of it is shown is the core's choice.
-private fun AppState.waitingNotices(isTellingRouteNotRestored: Boolean, guide: Guide?, passing: GuidanceStep?) =
-    listOfNotNull(
-        PanelNotice.ROUTE_NOT_RESTORED.takeIf { isTellingRouteNotRestored },
-        PanelNotice.REROUTING.takeIf { guide?.isRerouting == true },
-        PanelNotice.POSITION_LOST.takeIf { waitsForPosition },
-        PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
-        PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
-        PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
-        PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
-        when (passing) {
-            is GuidanceStep.RouteStart -> PanelNotice.ROUTE_START
-            is GuidanceStep.StopReached -> PanelNotice.STOP_REACHED
-            is GuidanceStep.Daylight -> PanelNotice.DAYLIGHT
-            is GuidanceStep.Near -> PanelNotice.PLACE_AHEAD
-            else -> null
-        },
-    )
+private fun AppState.waitingNotices(
+    isTellingRouteNotRestored: Boolean,
+    panel: SidePanel?,
+    guide: Guide?,
+    passing: GuidanceStep?,
+) = listOfNotNull(
+    PanelNotice.ROUTE_NOT_RESTORED.takeIf { isTellingRouteNotRestored },
+    PanelNotice.REROUTING.takeIf { guide?.isRerouting == true },
+    PanelNotice.POSITION_LOST.takeIf { panel?.isPositionLostTold == true },
+    PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
+    PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
+    PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
+    PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
+    when (passing) {
+        is GuidanceStep.RouteStart -> PanelNotice.ROUTE_START
+        is GuidanceStep.StopReached -> PanelNotice.STOP_REACHED
+        is GuidanceStep.Daylight -> PanelNotice.DAYLIGHT
+        is GuidanceStep.Near -> PanelNotice.PLACE_AHEAD
+        else -> null
+    },
+)
 
 // A state of the guidance instead of the next turn: off the route with an arrow to the point of the route ahead to
 // rejoin it at, turning as the compass's north does; the wrong way, a new route, a place ahead.

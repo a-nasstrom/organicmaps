@@ -65,12 +65,12 @@ import kotlin.math.sqrt
  * done along the route.
  */
 @Composable
-internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit, onPages: () -> Unit) {
+internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered: Boolean, links: MapLinks) {
     val configuration = LocalConfiguration.current
     val edge = palette.panelEdge
-    val done = palette.route
+    val done = palette.progressDone
     val hasPages = state.navigator.workout.isRunning
-    val main = if (hasPages) rememberMainAction(R.string.details, onPages).modifier else Modifier
+    val main = if (hasPages) rememberMainAction(R.string.details, links.route).modifier else Modifier
     val place =
         PanelPlace(
             configuration.screenWidthDp.toFloat(),
@@ -92,15 +92,14 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, onMenu: () -> Unit
                 .clickable(
                     onClickLabel = stringResource(if (hasPages) R.string.details else R.string.menu),
                     role = Role.Button,
-                    onClick = if (hasPages) onPages else onMenu,
+                    onClick = if (hasPages) links.route else links.menu,
                 ),
         ) {
             val turn = state.shownTurn
             val shownTurn = panel.turn
             TopRow(panel, place, if (shownTurn != null) Slot.TOP else Slot.TOP_WITHOUT_TURN)
             if (turn != null && shownTurn != null) TurnRows(turn, shownTurn, place)
-            // Under a place's card the numbers make way; the turn over it stays seen.
-            if (!state.showsPlaceCard) {
+            if (!areNumbersCovered) {
                 MainRows(state, panel, place)
                 LineRows(state, panel, place)
             }
@@ -196,7 +195,8 @@ private fun BoxScope.TopRow(panel: SidePanel, place: PanelPlace, slot: Slot) = I
             panel.heartRate?.let {
                 val text = it.roundToInt().toString()
                 val size = place.text(HEART_TEXT)
-                NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to palette.heart, room)
+                val color = panel.heartZone?.let(::zoneColor) ?: palette.heart
+                NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to color, room)
             }
 
         SidePanel.State.POSITION_LOST -> Box(Modifier.requiredSize(sign)) { NoPositionSign(sign) }
@@ -206,7 +206,7 @@ private fun BoxScope.TopRow(panel: SidePanel, place: PanelPlace, slot: Slot) = I
     }
 }
 
-// A bare arrow in the route's color; near, or just told, it and its distance are larger.
+// A bare arrow; near, or just told, it and its distance are larger.
 @Composable
 private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, place: PanelPlace) {
     val scale = if (shown.isEmphasised) EMPHASIS else 1f
@@ -217,7 +217,7 @@ private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, plac
                 PanelText(turn.roundaboutExit.toString(), place.text(EXIT_TEXT), palette.primaryText)
             }
             // The icon's own margin is let over the gap.
-            Symbol(turn.turn.icon, palette.route, size, Modifier.absoluteOffset(x = size * TURN_ICON_MARGIN))
+            Symbol(turn.turn.icon, palette.turnArrow, size, Modifier.absoluteOffset(x = size * TURN_ICON_MARGIN))
         }
     }
     if (!shown.isDistanceShown) return
@@ -239,7 +239,7 @@ private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPla
         val isDistance = panel.main.metric == Metric.REMAINING_DISTANCE && number.length <= DISTANCE.length
         val widest = if (isDistance) DISTANCE else number
         val style = rememberFit(widest, place.text(MAIN_TEXT), room, PanelFont.natural)
-        PanelText(number, style, if (panel.isMainDimmed) dimmed else color)
+        PanelText(number, style, if (panel.state != SidePanel.State.CURRENT) dimmed else color)
     }
     if (unit.isNotEmpty()) {
         InSlot(place, Slot.UNIT) { room -> PanelText(unit, place.text(UNIT_TEXT), palette.secondaryText, room) }

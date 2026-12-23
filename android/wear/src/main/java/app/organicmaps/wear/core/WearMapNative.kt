@@ -387,9 +387,9 @@ internal object WearMapNative {
     external fun nativePages(
         hasAhead: Boolean,
         hasMoreFields: Boolean,
-        hasElevation: Boolean,
-        hasHeartRate: Boolean,
-        hasControls: Boolean,
+        hasRouteHeights: Boolean,
+        heights: Int,
+        heartRates: Int,
     ): IntArray
 
     /**

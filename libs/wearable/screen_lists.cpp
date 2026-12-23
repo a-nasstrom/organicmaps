@@ -72,9 +72,9 @@ std::vector<Page> GetPages(PagesState const & state)
     pages.push_back(Page::Ahead);
   if (state.m_hasMoreFields)
     pages.push_back(Page::MoreFields);
-  if (state.m_hasElevation)
+  if (state.m_hasRouteHeights || state.m_heights >= kMinChartSamples)
     pages.push_back(Page::Elevation);
-  if (state.m_hasHeartRate)
+  if (state.m_heartRates >= kMinChartSamples)
     pages.push_back(Page::HeartRate);
   return pages;
 }

@@ -10,22 +10,23 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Turn
 import app.organicmaps.wear.route.Workout
-import app.organicmaps.wear.route.WorkoutKind
 
 /** What the side panel is told of the outing (wearable::screen::SidePanelInput); null for what is not known. */
 internal data class SidePanelInput(
-    val kind: WorkoutKind,
-    /** The screen, dp. */
-    val width: Double,
-    val height: Double,
     val isRound: Boolean,
     val heartRate: Double? = null,
+    /** What the zones count from; null when not known. */
+    val maxHeartRate: Double? = null,
     val metersDone: Double? = null,
     val ascent: Double? = null,
     /** Meters per second, over the moving time. */
     val averageSpeed: Double? = null,
-    /** No position for a while, or a pause that may be the GPS's. */
+    /** No position for a while. */
     val isPositionLost: Boolean = false,
+    /** A pause that may be the GPS's. */
+    val isPauseProvisional: Boolean = false,
+    /** A recovered route waits for the first position. */
+    val isWaitingToResume: Boolean = false,
     val isPausedByUser: Boolean = false,
     val isAutoPaused: Boolean = false,
     /** Measured on this watch: not so along the phone's route alone. */
@@ -51,15 +52,15 @@ internal data class SidePanelInput(
     /** For SidePanelNative.nativePanel. */
     fun write(): DoubleArray {
         val values = DoubleArray(Input.SIZE)
-        values[Input.KIND] = kind.code.toDouble()
-        values[Input.WIDTH] = width
-        values[Input.HEIGHT] = height
         values[Input.IS_ROUND] = number(isRound)
         values[Input.HEART_RATE] = number(heartRate)
+        values[Input.MAX_HEART_RATE] = number(maxHeartRate)
         values[Input.METERS_DONE] = number(metersDone)
         values[Input.ASCENT] = number(ascent)
         values[Input.AVERAGE_SPEED] = number(averageSpeed)
         values[Input.IS_POSITION_LOST] = number(isPositionLost)
+        values[Input.IS_PAUSE_PROVISIONAL] = number(isPauseProvisional)
+        values[Input.IS_WAITING_TO_RESUME] = number(isWaitingToResume)
         values[Input.IS_PAUSED_BY_USER] = number(isPausedByUser)
         values[Input.IS_AUTO_PAUSED] = number(isAutoPaused)
         values[Input.IS_RECORDING] = number(isRecording)
@@ -83,46 +84,44 @@ internal data class SidePanelInput(
     private fun number(value: Double?) = value ?: Double.NaN
 }
 
-/**
- * An outing is shown: a workout, a navigation, or the phone's while its route is on the map; the panel is beside the
- * map. Not while a route is planned or a trail previewed on the way: their bars are along the rim.
- */
-internal val AppState.showsSidePanel: Boolean
-    get() {
-        val isOuting = navigator.workout.isRunning || isPhoneGuiding
-        return when (navigator.phase) {
-            Navigator.Phase.NAVIGATING -> true
-            Navigator.Phase.IDLE -> isOuting && trails.preview == null && navigator.wantedPoint == null
-            Navigator.Phase.BUILDING -> navigator.workout.isRunning || (navigator.isStartingAtOnce && isPhoneGuiding)
-            Navigator.Phase.PREVIEW -> false
+/** The panel beside the map (wearable::screen::PanelShow). */
+internal enum class PanelShow { HIDDEN, WHOLE, NUMBERS_COVERED }
+
+/** Whether the panel is beside the map, and whether what is looked at covers its numbers: the core's choice. */
+internal val AppState.panelShow: PanelShow
+    get() =
+        with(navigator) {
+            val hasCard = showsPlaceCard || wantedPoint != null || trails.preview != null
+            val show =
+                SidePanelNative.nativePanelShow(
+                    phase.ordinal,
+                    isStartingAtOnce,
+                    workout.isRunning,
+                    isPhoneGuiding,
+                    hasCard,
+                )
+            PanelShow.entries[show]
         }
-    }
 
 /** The guidance whose turn is shown: the watch's, else the phone's. */
 internal val AppState.shownTurn: NavigationState?
     get() = if (navigator.phase == Navigator.Phase.NAVIGATING) navigator.guide.state else phoneTurn
 
-/** The outing's numbers are of the last position known; a recovered route waits for one too. */
-internal val AppState.waitsForPosition: Boolean
-    get() = with(navigator) {
-        workout.isRunning && (workout.isPositionLost || workout.isPauseProvisional || isWaitingToResume)
-    }
-
-/** The outing now, on a screen of the size in dp. */
-internal fun AppState.sidePanelInput(width: Double, height: Double, isRound: Boolean): SidePanelInput {
+/** The outing now. */
+internal fun AppState.sidePanelInput(isRound: Boolean): SidePanelInput {
     val workout = navigator.workout
     val isRunning = workout.isRunning
     val values = workout.values.takeIf { isRunning }
     return SidePanelInput(
-        kind = if (isRunning) workout.kind else WorkoutKind.of(phoneRoute.type),
-        width = width,
-        height = height,
         isRound = isRound,
         heartRate = workout.readings.heartRate.takeIf { isRunning },
+        maxHeartRate = settings.maxHeartRate.takeIf { it > 0 }?.toDouble(),
         metersDone = values?.meters,
         ascent = values?.ascent,
         averageSpeed = values?.averageSpeed,
-        isPositionLost = waitsForPosition,
+        isPositionLost = isRunning && workout.isPositionLost,
+        isPauseProvisional = isRunning && workout.isPauseProvisional,
+        isWaitingToResume = isRunning && navigator.isWaitingToResume,
         isPausedByUser = workout.pause == Workout.WorkoutPause.BY_USER,
         isAutoPaused = workout.pause == Workout.WorkoutPause.BY_ITSELF,
         isRecording = isRunning,
@@ -175,14 +174,16 @@ private const val NOT_TOLD = -1.0
  * watches (wearable::screen::SidePanel); the values in meters, m/s, seconds, beats per minute.
  */
 internal data class SidePanel(
-    /** Not of now: its sign in the heart rate's place. */
+    /** Not of now: its sign in the heart rate's place, and the large number dimmed. */
     val state: State,
     val heartRate: Double?,
+    /** 1 to 5, 0 below the first; null with no maximum known. */
+    val heartZone: Int?,
+    /** PanelNotice.POSITION_LOST waits to be told. */
+    val isPositionLostTold: Boolean,
     val turn: Turn?,
     /** The large number: a dash without its value, never another one. */
     val main: Field,
-    /** Paused: the large number stands still. */
-    val isMainDimmed: Boolean,
     /** Under it, from the top down: two at most, their values always known. */
     val lines: List<Field>,
     /** The distance left is to the route's start. */
@@ -215,6 +216,8 @@ internal data class SidePanel(
             return SidePanel(
                 state = State.entries[values[Panel.STATE].toInt()],
                 heartRate = known(Panel.HEART_RATE),
+                heartZone = known(Panel.HEART_ZONE)?.toInt(),
+                isPositionLostTold = values[Panel.IS_POSITION_LOST_TOLD] != 0.0,
                 turn =
                     known(Panel.TURN_METERS)?.let {
                         Turn(
@@ -224,7 +227,6 @@ internal data class SidePanel(
                         )
                     },
                 main = Field(Metric.entries[values[Panel.MAIN_METRIC].toInt()], known(Panel.MAIN_VALUE)),
-                isMainDimmed = values[Panel.IS_MAIN_DIMMED] != 0.0,
                 lines =
                     listOfNotNull(
                         line(Panel.LINE_METRIC, Panel.LINE_VALUE),
