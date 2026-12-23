@@ -826,6 +826,13 @@ final class MapModel: NSObject, ObservableObject {
   private var isPanning = false
   private var focusTask: Task<Void, Never>?
 
+  /// Whether a place's name is seen whole there on the screen, in pixels, or hidden: beside the panel and under the
+  /// clock, the band of the controls over the whole top.
+  func isNameWhole(_ rectPx: CGRect) -> Bool {
+    let clock = controlFrames.filter { $0.minY <= 0 && $0.width * scale >= sizePx.width }.map(\.maxY).max() ?? 0
+    return MWMWatchMap.isNameWhole(rectPx, sizePx: sizePx, panelPx: sizePx.width * panelWidth, clockPx: clock * scale)
+  }
+
   func setControlFrames(_ frames: [CGRect]) {
     let isFirst = !hasControls
     hasControls = true
@@ -920,12 +927,12 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
-  /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks).
-  func setRoute(_ state: WatchRouteState, breaks: [Double], isNew: Bool) {
+  /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks); `name` of a trail or a track.
+  func setRoute(_ state: WatchRouteState, breaks: [Double], name: String, isNew: Bool) {
     let latLons = state.polyline?.coordinates
     let meters = breaks.map { NSNumber(value: $0) }
     let core = core
-    queue.async { core.map?.setRouteLatLons(latLons, breaks: meters) }
+    queue.async { core.map?.setRouteLatLons(latLons, breaks: meters, name: name) }
     let startsNavigation = state.isNavigating && !isNavigating
     shownRoute = state.isNavigating ? nil : state.polyline?.latLons
     isNavigating = state.isNavigating

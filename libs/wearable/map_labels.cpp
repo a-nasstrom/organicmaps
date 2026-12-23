@@ -302,17 +302,24 @@ std::optional<std::string> FollowedWay::Choose(std::vector<Way> const & ways, st
   return holds ? last : nearest->m_name;
 }
 
-bool FollowedWay::Update(DataSource & dataSource, m2::PointD const & position, std::vector<m2::PointD> const & route,
-                         int8_t lang)
+void FollowedWay::Update(DataSource & dataSource, m2::PointD const & position, std::vector<m2::PointD> const & route,
+                         uint64_t routeNumber, int8_t lang)
 {
-  if (m_position && mercator::DistanceOnEarth(*m_position, position) < kStepMeters)
-    return false;
+  if (m_position && m_routeNumber == routeNumber && mercator::DistanceOnEarth(*m_position, position) < kStepMeters)
+    return;
   m_position = position;
+  m_routeNumber = routeNumber;
 
   m2::PointD point = position;
+  m_isOnRoute = false;
   if (!route.empty())
+  {
     if (auto const [onRoute, meters] = GetNearest(route, position); meters <= kOnRouteMeters)
+    {
       point = onRoute;
+      m_isOnRoute = true;
+    }
+  }
 
   auto const & isWay = ftypes::IsWayChecker::Instance();
   auto const & isSidewalk = IsSidewalkChecker::Instance();
@@ -330,16 +337,13 @@ bool FollowedWay::Update(DataSource & dataSource, m2::PointD const & position, s
       ways.push_back({GetWayName(feature, lang), meters});
   }, mercator::RectByCenterXYAndSizeInMeters(point, kWayMeters), scales::GetUpperScale());
 
-  std::string const before = GetName();
   m_name = Choose(ways, m_name);
-  return GetName() != before;
 }
 
-bool FollowedWay::Reset()
+void FollowedWay::Reset()
 {
-  bool const changed = !GetName().empty();
   m_name.reset();
   m_position.reset();
-  return changed;
+  m_isOnRoute = false;
 }
 }  // namespace wearable

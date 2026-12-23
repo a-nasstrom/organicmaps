@@ -450,7 +450,7 @@ final class AppModel: ObservableObject {
         }
         lastPolyline = state.polyline
         self?.map.setRoute(state, breaks: isPhone ? [] : self?.navigator.routeBreaks ?? [],
-                           isNew: isNew && !isRecovered)
+                           name: isPhone ? "" : self?.navigator.routeName ?? "", isNew: isNew && !isRecovered)
       }
       .store(in: &subscriptions)
     phone.start()

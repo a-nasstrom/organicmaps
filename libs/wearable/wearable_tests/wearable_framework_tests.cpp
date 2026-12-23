@@ -576,6 +576,27 @@ UNIT_TEST(WearableFramework_Outing)
   framework.SetStyle(MapStyleOutdoorsRoadster);
   TEST_EQUAL(place().m_wayName->m_fillColor, GetLook(View::Roadster).m_capsule, ());
 
+  // A trail's or a track's name where the way along it has none, and only on it; a way's own name is before it.
+  auto & user = framework.GetUserLayer();
+  auto const nameless = mercator::FromLatLon(10, 10);
+  user.SetRoute({nameless, mercator::FromLatLon(10, 10.01)}, {}, "Alpe-Adria-Trail");
+  TEST(framework.SetOuting({true, nameless, 300}), ());
+  viewport.m_center = nameless;
+  auto const getName = [&]
+  {
+    auto const name = framework.PlaceOverlays(viewport, {}, measurer).m_wayName;
+    return name ? name->m_text.m_text : std::string();
+  };
+  framework.SetOuting({true, nameless, 416, false, {416, 496}});
+  TEST_EQUAL(getName(), "Alpe-Adria-Trail", ());
+  TEST(framework.SetOuting({true, mercator::FromLatLon(10.001, 10), 416, false, {416, 496}}), ());
+  TEST_EQUAL(getName(), "", ());
+  viewport.m_center = position;
+  user.SetRoute({position, position + m2::PointD(1e-3, 0)}, {}, "Alpe-Adria-Trail");
+  TEST(framework.SetOuting({true, position, 416, false, {416, 496}}), ());
+  TEST_EQUAL(getName(), street->m_text, ());
+  user.SetRoute({});
+
   // Away from any way there is no name, and it is told once that it is gone.
   TEST(framework.SetOuting({true, mercator::FromLatLon(10, 10), 300}), ());
   TEST(!place().m_wayName, ());

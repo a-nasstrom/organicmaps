@@ -391,21 +391,30 @@ bool WearableFramework::SetOuting(Outing const & outing)
   bool changed = outing.m_isActive != m_outing.m_isActive ||
                  (outing.m_isActive &&
                   (outing.m_freeWidthPx != m_outing.m_freeWidthPx || outing.m_screenPx != m_outing.m_screenPx));
+  std::string const before = GetWayName();
   m_outing = outing;
+  m_userLayer.SetOuting(outing.m_isActive);
   if (outing.m_isActive)
     changed |= m_placesAhead.Update(m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(), outing.m_position);
   else
     m_placesAhead.Reset();
   if (outing.m_isActive && outing.m_position)
   {
-    changed |= m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(),
-                                    StringUtf8Multilang::GetLangIndex(m_params.m_lang));
+    m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(),
+                         StringUtf8Multilang::GetLangIndex(m_params.m_lang));
   }
   else
   {
-    changed |= m_followedWay.Reset();
+    m_followedWay.Reset();
   }
-  return changed;
+  return changed || GetWayName() != before;
+}
+
+std::string WearableFramework::GetWayName() const
+{
+  if (auto const name = m_followedWay.GetName(); !name.empty() || !m_followedWay.IsOnRoute())
+    return name;
+  return m_userLayer.GetRouteName();
 }
 
 OutingStyle WearableFramework::GetOutingStyle() const
@@ -760,7 +769,7 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
   }
   std::optional<cpu_render::PlacedCapsule> wayName;
   std::vector<m2::RectF> taken;
-  if (auto const name = m_followedWay.GetName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
+  if (auto const name = GetWayName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
   {
     m2::PointF const position = ToScreen(tilted, *m_outing.m_position);
     // Of the screen, not of the bigger frame around it.

@@ -214,6 +214,8 @@ private:
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);
   void ClearOverlays();
   OutingStyle GetOutingStyle() const;
+  // Told under the position: the name of the way followed, or of the route where the way along it has none.
+  std::string GetWayName() const;
 
   Params m_params;
   std::unique_ptr<FrozenDataSource> m_dataSource;

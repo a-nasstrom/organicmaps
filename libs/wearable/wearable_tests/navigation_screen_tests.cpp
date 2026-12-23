@@ -408,6 +408,23 @@ UNIT_TEST(NavigationScreen_FollowedAnchor)
   test(GetFollowedAnchor({384, 384}, true, 0.6, true), 0.8, 0.5);
 }
 
+UNIT_TEST(NavigationScreen_NameIsWholeOrHidden)
+{
+  // An Apple Watch SE beside its panel, the clock over the top; a small round watch.
+  auto const onSe = [](double left, double top)
+  { return IsNameWhole({324, 394}, false, 123, 60, {left, top, left + 100, top + 30}); };
+  TEST(onSe(160, 200), ());
+  TEST(!onSe(160, 30), ("Under the clock"));
+  TEST(!onSe(160, 62), ("Its gap from the clock"));
+  TEST(!onSe(100, 200), ("Cut by the panel"));
+  TEST(!onSe(222, 200), ("Its gap from the edge"));
+  TEST(!onSe(260, 200) && !onSe(160, 380), ("Cut by the edges"));
+  auto const onRound = [](double left, double top)
+  { return IsNameWhole({384, 384}, true, 0, 36, {left, top, left + 100, top + 30}); };
+  TEST(onRound(140, 60) && onRound(270, 180), ());
+  TEST(!onRound(270, 60) && !onRound(20, 330), ("Cut by the rim"));
+}
+
 UNIT_TEST(NavigationScreen_GuidedZoom)
 {
   // Standing, walking, and the speed not known yet.

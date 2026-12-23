@@ -373,13 +373,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _needsPlacement = YES;
 }
 
-- (void)setRouteLatLons:(NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks
+- (void)setRouteLatLons:(NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks name:(NSString *)name
 {
   [self setNeedsPlacement];
   std::vector<wearable::RouteBreak> routeBreaks;
   for (NSUInteger i = 0; i + 1 < breaks.count; i += 2)
     routeBreaks.push_back({breaks[i].doubleValue, breaks[i + 1].doubleValue});
-  _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>(), routeBreaks);
+  _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>(), routeBreaks,
+                                      name.UTF8String);
 }
 
 - (void)setOutingMarksLatLons:(NSData *)latLons
@@ -592,6 +593,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 + (BOOL)looksAheadForOuting:(BOOL)isOuting following:(BOOL)isFollowing turned:(BOOL)isMapTurned
 {
   return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
+}
+
++ (BOOL)isNameWhole:(CGRect)rectPx sizePx:(CGSize)sizePx panelPx:(double)panelPx clockPx:(double)clockPx
+{
+  return wearable::screen::IsNameWhole({sizePx.width, sizePx.height}, false /* isRound */, panelPx, clockPx,
+                                       ToRect(rectPx));
 }
 
 + (BOOL)isPositionLowNavigating:(BOOL)isNavigating

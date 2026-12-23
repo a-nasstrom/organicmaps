@@ -27,3 +27,10 @@ internal sealed interface Course {
 /** Latitude and longitude pairs the other way. */
 internal fun reversed(latLons: FloatArray) =
     FloatArray(latLons.size) { i -> latLons[latLons.size - 2 - i / 2 * 2 + i % 2] }
+
+/** A trail's or a track's name, for the map; not that of a line taken over from the phone or recovered. */
+internal fun Course.routeName(destination: Navigator.Point?): String = when (this) {
+    is Course.OfTrail -> trail.name
+    is Course.OfTrack -> destination?.name.orEmpty().takeIf { hasApproach }.orEmpty()
+    is Course.OfWayBack, Course.Roads -> ""
+}

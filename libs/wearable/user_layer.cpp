@@ -88,6 +88,8 @@ int32_t constexpr kOutingMarkPriority = kRoutePointPriority - 1;
 int32_t constexpr kBookmarkPriority = kOutingMarkPriority - 1;
 // A mark and the place saved with it, about a meter: the apps keep the two in different precision.
 double constexpr kSamePlaceMercator = 1e-5;
+// A route to a saved place ends at the road beside it.
+double constexpr kRoutePlaceMeters = 30;
 
 cpu_render::LineStyle MakeLineStyle(cpu_render::ColorArgb color, float width)
 {
@@ -158,8 +160,10 @@ void UserLayer::SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vect
   m_bookmarks = std::move(bookmarks);
 }
 
-void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks)
+void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks,
+                         std::string const & name)
 {
+  m_routeName = name;
   m_route = std::move(polyline);
   ++m_routeNumber;
   m_routeParts.clear();
@@ -205,6 +209,13 @@ std::optional<m2::PointD> UserLayer::GetSelected() const
 {
   auto const it = std::ranges::find(m_bookmarks, MarkShape::Halo, &UserMark::m_shape);
   return it == m_bookmarks.end() ? std::nullopt : std::optional(it->m_point);
+}
+
+bool UserLayer::IsOnRoutePoint(m2::PointD const & point) const
+{
+  auto const isHere = [&](m2::PointD const & p) { return mercator::DistanceOnEarth(p, point) <= kRoutePlaceMeters; };
+  return (!m_route.empty() && isHere(m_route.back())) || std::ranges::any_of(m_bookmarks, [&](UserMark const & mark)
+  { return mark.m_routePoint && isHere(mark.m_point); });
 }
 
 m2::RectD UserLayer::GetBounds() const
@@ -426,7 +437,8 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
   for (auto const & mark : m_bookmarks)
   {
     if (mark.m_routePoint || mark.m_shape == MarkShape::Halo || isOutingMark(mark) || !addMark(mark) ||
-        mark.m_name.empty() || m_namePlacement == NamePlacement::Hidden)
+        mark.m_name.empty() || m_namePlacement == NamePlacement::Hidden ||
+        (m_isOuting && !IsOnRoutePoint(mark.m_point)))
       continue;
     auto & label = frame.m_labels.emplace_back();
     label.m_position = frame.m_marks.back().m_center;

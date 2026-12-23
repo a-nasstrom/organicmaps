@@ -244,10 +244,11 @@ internal object WearMapNative {
 
     /**
      * The planned route and the approach to its start, latitude and longitude pairs, with the route's breaks
-     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them.
+     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them. A trail's or a track's [name] is told
+     * where the way along it has none.
      */
     @JvmStatic
-    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray)
+    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray, name: String)
 
     /** The marks dropped on the outing in their order, latitude and longitude pairs: badges; empty clears them. */
     @JvmStatic
@@ -518,6 +519,24 @@ internal object WearMapNative {
     /** Whether the way ahead goes up the screen, so that the map may be leaned (wearable::screen::LooksAhead). */
     @JvmStatic
     external fun nativeLooksAhead(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
+
+    /**
+     * Whether a place's name is whole there, in pixels: beside the panel, inside the rim and under the clock; hidden
+     * otherwise (wearable::screen::IsNameWhole).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsNameWhole(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelPx: Float,
+        clockPx: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
 
     /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
     @JvmStatic

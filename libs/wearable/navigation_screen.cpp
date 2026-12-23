@@ -305,6 +305,15 @@ m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, 
   return {std::max(panelPx, middle.x - reach), middle.x + reach};
 }
 
+bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double clockPx, m2::RectD const & capsule)
+{
+  double const gap = kWayNameGap * kWayNameFont * sizePx.y;
+  if (capsule.minY() < clockPx + gap)
+    return false;
+  auto const span = GetFreeSpan(sizePx, isRound, panelPx, capsule.minY() - gap, capsule.maxY() + gap);
+  return capsule.minX() >= span.x + gap && capsule.maxX() <= span.y - gap;
+}
+
 bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned)
 {
   return isOuting && isFollowing && isMapTurned;

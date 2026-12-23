@@ -105,14 +105,20 @@ public:
   // as near for a moment. None when no way is near.
   static std::optional<std::string> Choose(std::vector<Way> const & ways, std::optional<std::string> const & last);
 
-  // Near the route its own way there is followed, not another one beside it. Returns whether the name changed.
-  bool Update(DataSource & dataSource, m2::PointD const & position, std::vector<m2::PointD> const & route, int8_t lang);
-  bool Reset();
+  // Near the route its own way there is followed, not another one beside it; the number is another one for another
+  // route. Cheap to call at each frame: a step is looked at once.
+  void Update(DataSource & dataSource, m2::PointD const & position, std::vector<m2::PointD> const & route,
+              uint64_t routeNumber, int8_t lang);
+  void Reset();
   // Empty when the way has none or there is no way.
   std::string GetName() const { return m_name.value_or(std::string()); }
+  // The user goes along the route.
+  bool IsOnRoute() const { return m_isOnRoute; }
 
 private:
   std::optional<std::string> m_name;
   std::optional<m2::PointD> m_position;
+  uint64_t m_routeNumber = 0;
+  bool m_isOnRoute = false;
 };
 }  // namespace wearable

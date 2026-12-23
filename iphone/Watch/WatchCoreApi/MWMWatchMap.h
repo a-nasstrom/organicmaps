@@ -124,8 +124,8 @@ NS_SWIFT_SENDABLE
 
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 /// `breaks` of a way back (`WatchRouter.wayBackBreaks`: pairs of from and to, meters along it) are drawn as an
-/// approach.
-- (void)setRouteLatLons:(nullable NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks;
+/// approach. `name` of a trail or a track, empty for another route, is told where the way along it has none.
+- (void)setRouteLatLons:(nullable NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks name:(NSString *)name;
 /// The marks dropped on the outing, interleaved as the route; nil clears them.
 - (void)setOutingMarksLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
@@ -212,6 +212,12 @@ NS_SWIFT_SENDABLE
 + (BOOL)looksAheadForOuting:(BOOL)isOuting
                   following:(BOOL)isFollowing
                      turned:(BOOL)isMapTurned NS_SWIFT_NAME(looksAhead(isOuting:isFollowing:isMapTurned:));
+/// Whether a place's name is whole there, in pixels: beside the panel and under the clock; hidden otherwise
+/// (wearable::screen::IsNameWhole).
++ (BOOL)isNameWhole:(CGRect)rectPx
+             sizePx:(CGSize)sizePx
+            panelPx:(double)panelPx
+            clockPx:(double)clockPx NS_SWIFT_NAME(isNameWhole(_:sizePx:panelPx:clockPx:));
 /// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 + (BOOL)isPositionLowNavigating:(BOOL)isNavigating
                       recording:(BOOL)isRecording

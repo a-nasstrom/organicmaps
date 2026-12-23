@@ -108,7 +108,12 @@ public:
   void SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vector<UserMark> && bookmarks);
   // An empty polyline clears the route. Over the breaks of a way back it is drawn as an approach: there it is only the
   // map's proposal.
-  void SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks = {});
+  // Its name if it has one, a trail's or a track's: told along it where the way has none.
+  void SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks = {},
+                std::string const & name = {});
+  std::string const & GetRouteName() const { return m_routeName; }
+  // An outing goes on: a saved place is its mark alone, without its name, but the route's destination and stops.
+  void SetOuting(bool isOuting) { m_isOuting = isOuting; }
   // The marks dropped on the outing under way, in their order: badges over the map's, the later ones first. A mark is
   // saved with the heart too: until the outing ends its badge stands alone, without the heart and its name.
   void SetOutingMarks(std::vector<m2::PointD> && marks) { m_outingMarks = std::move(marks); }
@@ -142,6 +147,8 @@ public:
   UserFrame Project(m2::RectF const & screen, ToScreenFn const & toScreen, double zoom = 17) const;
 
 private:
+  // The destination or a stop of the route.
+  bool IsOnRoutePoint(m2::PointD const & point) const;
   void AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style, m2::RectD const & clipRect,
                ToScreenFn const & toScreen, UserFrame & frame) const;
   // Chevrons along a line of the route, pointing the way, as the navigation apps draw them: at a fixed spacing on
@@ -161,6 +168,8 @@ private:
   std::vector<m2::PointD> m_outingMarks;
   std::vector<m2::PointD> m_route;
   uint64_t m_routeNumber = 0;
+  std::string m_routeName;
+  bool m_isOuting = false;
   // The same line cut at its breaks; what is between two parts is a break.
   std::vector<std::vector<m2::PointD>> m_routeParts;
   std::vector<std::vector<m2::PointD>> m_breaks;

@@ -836,6 +836,15 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLo
   return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
 }
 
+// Whether a place's name is whole there or hidden, in pixels (wearable::screen::IsNameWhole).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsNameWhole(
+    JNIEnv *, jclass, jint widthPx, jint heightPx, jboolean isRound, jfloat panelPx, jfloat clockPx, jfloat left,
+    jfloat top, jfloat right, jfloat bottom)
+{
+  return wearable::screen::IsNameWhole(m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound,
+                                       panelPx, clockPx, {left, top, right, bottom});
+}
+
 // Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsPositionLow(
     JNIEnv *, jclass, jboolean isNavigating, jboolean isRecording, jboolean isFollowing, jboolean isMapTurned)
