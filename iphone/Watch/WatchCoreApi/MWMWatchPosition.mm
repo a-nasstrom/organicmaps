@@ -40,6 +40,7 @@ static_assert(MWMWatchMenuEntrySettings == static_cast<NSInteger>(wearable::scre
 static_assert(MWMWatchSettingsRowVersion == static_cast<NSInteger>(wearable::screen::SettingsRow::Version));
 static_assert(MWMWatchSettingsRowZoomButtons == static_cast<NSInteger>(wearable::screen::SettingsRow::ZoomButtons));
 static_assert(MWMWatchControlBackToStart == static_cast<NSInteger>(wearable::screen::Control::BackToStart));
+static_assert(MWMWatchCardLap == static_cast<NSInteger>(wearable::screen::Card::Lap));
 static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::Page::HeartRate));
 
 @implementation MWMWatchLists
@@ -63,6 +64,18 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
 + (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps canGoBackToStart:(BOOL)canGoBackToStart
 {
   return Numbers(wearable::screen::GetControls(countsLaps, canGoBackToStart));
+}
+
++ (NSArray<NSNumber *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
+                               metersFromStart:(NSNumber *)metersFromStart
+                                    countsLaps:(BOOL)countsLaps
+{
+  wearable::screen::CardsState state;
+  state.m_isPausedByUser = isPausedByUser;
+  if (metersFromStart)
+    state.m_metersFromStart = metersFromStart.doubleValue;
+  state.m_countsLaps = countsLaps;
+  return Numbers(wearable::screen::GetCards(state));
 }
 
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead

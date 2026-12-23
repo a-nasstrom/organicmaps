@@ -31,6 +31,8 @@ enum class Metric : uint8_t
   ClockTime,
   // Time to the sunset where the user is (daylight::GetSecondsToSunset).
   TimeToSunset,
+  // The climb left on the route: of the side panel, no field of the pages yet.
+  RemainingAscent,
   Count
 };
 

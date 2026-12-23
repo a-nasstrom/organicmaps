@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.core.WearMapNative
 
 /**
@@ -47,6 +48,9 @@ internal object ScreenLists {
 
     enum class Control { PAUSE, LAP, STOP, BACK_TO_START }
 
+    /** The controls as small cards (wearable::screen::Card). */
+    enum class Card { PAUSE, CONTINUE, MARK, BACK, STOP, LAP }
+
     enum class Page { FIELDS, AHEAD, CONTROLS, MORE_FIELDS, ELEVATION, HEART_RATE }
 
     // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
@@ -63,6 +67,10 @@ internal object ScreenLists {
 
     fun controls(countsLaps: Boolean, canGoBackToStart: Boolean): List<Control> =
         WearMapNative.nativeControls(countsLaps, canGoBackToStart).map { Control.entries[it] }
+
+    /** [metersFromStart] as the crow flies, null before the first position. */
+    fun cards(isPausedByUser: Boolean, metersFromStart: Double?, countsLaps: Boolean): List<Card> =
+        SidePanelNative.nativeCards(isPausedByUser, metersFromStart ?: Double.NaN, countsLaps).map { Card.entries[it] }
 
     fun pages(
         hasAhead: Boolean,

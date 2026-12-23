@@ -1,12 +1,15 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
+#import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
+#import "MWMWatchSidePanel.h"
 
 #import <objc/runtime.h>
 
@@ -593,5 +596,76 @@ UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
   TEST(workout.wantsTerrain, ());
   SetClock(kMonoStart + 2 + wearable::Barometer::kStaleSeconds, 1'766'000'000'000);
   TEST(!workout.wantsTerrain, ("The barometer stopped"));
+}
+
+// The side panel, the cards and the notices as Swift asks for them, for the inputs of the fixture.
+Line AskSidePanel(Line const & in)
+{
+  using namespace side_panel_cases;
+  auto const number = [](std::optional<double> const & value) -> NSNumber * { return value ? @(*value) : nil; };
+  if (in.m_key == "panel_in")
+  {
+    auto const core = ToPanelInput(in);
+    MWMWatchSidePanelInput * input = [[MWMWatchSidePanelInput alloc] init];
+    input.kind = static_cast<MWMWatchWorkoutKind>(core.m_kind);
+    input.screenSize = CGSizeMake(core.m_screen.m_width, core.m_screen.m_height);
+    input.isRound = core.m_screen.m_isRound;
+    input.accentMode = static_cast<MWMWatchAccentMode>(core.m_accentMode);
+    input.heartRate = number(core.m_heartRate);
+    input.metersDone = number(core.m_metersDone);
+    input.ascent = number(core.m_ascent);
+    input.speed = number(core.m_speed);
+    input.isPositionLost = core.m_isPositionLost;
+    input.isPausedByUser = core.m_isPausedByUser;
+    input.isAutoPaused = core.m_isAutoPaused;
+    if (core.m_route)
+    {
+      MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
+      route.metersToTurn = number(core.m_route->m_metersToTurn);
+      route.isTurnDue = core.m_route->m_isTurnDue;
+      route.isOffRoute = core.m_route->m_isOffRoute;
+      route.isWrongWay = core.m_route->m_isWrongWay;
+      route.isOnApproach = core.m_route->m_isOnApproach;
+      route.metersLeft = number(core.m_route->m_metersLeft);
+      route.ascentLeft = number(core.m_route->m_ascentLeft);
+      route.arrivalSeconds = number(core.m_route->m_arrivalSeconds);
+      route.completion = number(core.m_route->m_completion);
+      input.route = route;
+    }
+    MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:input];
+    MWMWatchPanelTurn * turn = panel.turn;
+    MWMWatchPanelField * accent = panel.accentField;
+    return MakeLine("panel", {static_cast<double>(panel.state), Known(panel.heartRate),
+                              turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
+                              static_cast<double>(panel.mainField.metric), Known(panel.mainField.value),
+                              accent ? std::optional<double>(accent.metric) : std::nullopt, Known(accent.value),
+                              panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share});
+  }
+  if (in.m_key == "cards_in")
+  {
+    auto const state = ToCardsState(in);
+    std::vector<std::optional<double>> cards;
+    for (NSNumber * card in [MWMWatchLists cardsWhenPausedByUser:state.m_isPausedByUser
+                                                 metersFromStart:number(state.m_metersFromStart)
+                                                      countsLaps:state.m_countsLaps])
+      cards.push_back(card.doubleValue);
+    return MakeLine("cards", std::move(cards));
+  }
+  auto const input = ToNoticeInput(in);
+  NSMutableArray<NSNumber *> * waiting = [NSMutableArray array];
+  for (auto const notice : input.m_waiting)
+    [waiting addObject:@(static_cast<NSInteger>(notice))];
+  MWMWatchPanelTurn * turn = input.m_turn ? [[MWMWatchPanelTurn alloc] initWithMeters:input.m_turn->m_meters
+                                                                           emphasised:input.m_turn->m_isEmphasised]
+                                          : nil;
+  return MakeLine("notice", {static_cast<double>([MWMWatchSidePanel noticeOfWaiting:waiting turn:turn])});
+}
+
+// Mutations tried, each failing it (2026-12-23): the turn never due, the climb left from the arrival, the turn of a
+// notice never emphasised, the laps from the pause.
+UNIT_TEST(WatchBridge_SidePanelIsTheCore)
+{
+  if (!RegenerationFolder())
+    side_panel_cases::TestFixture("watchOS", &AskSidePanel);
 }
 }  // namespace watch_bridge_tests

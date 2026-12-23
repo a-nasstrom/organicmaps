@@ -22,6 +22,9 @@ set(SRC
   route_builder_tests.cpp
   route_rebuild_tests.cpp
   screen_lists_tests.cpp
+  side_panel_cases.cpp
+  side_panel_cases.hpp
+  side_panel_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp
@@ -54,7 +57,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
 if (APPLE)
   target_sources(${PROJECT_NAME} PRIVATE
     watch_bridge_tests.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchPosition.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchSidePanel.mm
   )
   target_include_directories(${PROJECT_NAME} PRIVATE ${OMIM_ROOT}/iphone/Watch/WatchCoreApi)
   target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -74,6 +79,7 @@ if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
     ${WEAR_CORE}/WearRouter.cpp
     ${WEAR_CORE}/WearRouterJni.cpp
     ${WEAR_CORE}/WearSessionJni.cpp
+    ${WEAR_CORE}/WearSidePanelJni.cpp
   )
   target_include_directories(${PROJECT_NAME} PRIVATE
     ${OMIM_ROOT}/android/wear/src/main/cpp ${JAVA_INCLUDE_PATH} ${JAVA_INCLUDE_PATH2})

@@ -86,6 +86,7 @@ extension WatchMetric {
     case .arrival: L("watch_arrival")
     case .clockTime: L("watch_time_now")
     case .timeToSunset: L("watch_time_to_sunset")
+    case .remainingAscent: L("elevation_profile_ascent")
     @unknown default: ""
     }
   }
