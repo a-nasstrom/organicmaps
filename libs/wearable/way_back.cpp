@@ -6,6 +6,7 @@
 #include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
+#include "geometry/rect2d.hpp"
 #include "geometry/simplification.hpp"
 
 #include "base/math.hpp"
@@ -31,6 +32,135 @@ bool IsBreak(Point const & from, Point const & to)
 {
   return (to.m_isUncounted || std::abs(from.m_seconds - to.m_seconds) >= kGapSeconds) &&
          ms::DistanceOnEarth(from.m_position, to.m_position) > RouteBuilder::kApproachMeters;
+}
+
+// The way back passes its target within this, once this far away from it before.
+double constexpr kPassMeters = 25;
+double constexpr kAwayMeters = kMinBackMeters;
+// The same path walked there and back: the GPS's errors of both times (a walker's corridor).
+double constexpr kSamePathMeters = 20;
+// For so long at least, in a straight line. The legs of a path's hairpins are as near and walked against each other
+// too: longer than most of them. From the user on it is short, not to lead out again to where they just turned.
+double constexpr kBothWaysMeters = 100;
+double constexpr kBothWaysFromUserMeters = 25;
+
+// The points in meters on a plane, near enough within a walk or a ride.
+std::vector<m2::PointD> ToMeters(std::vector<Point> const & points)
+{
+  double const perMercator =
+      std::cos(math::DegToRad(points.front().m_position.m_lat)) / mercator::MetersToMercator(1.0);
+  auto const origin = mercator::FromLatLon(points.front().m_position);
+  std::vector<m2::PointD> meters;
+  meters.reserve(points.size());
+  for (auto const & point : points)
+    meters.push_back((mercator::FromLatLon(point.m_position) - origin) * perMercator);
+  return meters;
+}
+
+double GetDistance(m2::PointD const & point, m2::PointD const & from, m2::PointD const & to)
+{
+  return point.Length(m2::ParametrizedSegment<m2::PointD>(from, to).ClosestPointTo(point));
+}
+
+// The way back ends at the target's first pass.
+void EndAtTarget(std::vector<Point> & points, ms::LatLon const & target)
+{
+  bool isAway = false;
+  std::optional<size_t> nearest;
+  double nearestMeters = kPassMeters;
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    double const meters = ms::DistanceOnEarth(points[i].m_position, target);
+    isAway = isAway || meters > kAwayMeters;
+    if (!isAway)
+      continue;
+    if (meters <= nearestMeters)
+    {
+      nearest = i;
+      nearestMeters = meters;
+    }
+    else if (nearest)
+    {
+      break;
+    }
+  }
+  if (!nearest || *nearest + 1 == points.size())
+    return;
+  points.resize(*nearest + 1);
+  points.push_back({target, points.back().m_seconds, false /* m_isUncounted */});
+}
+
+// Whether the way back from `from` on is the path the user came by, from the way between `to` - 1 and `to` on: walked
+// there, then back.
+bool IsWalkedBothWays(std::vector<Point> const & points, std::vector<m2::PointD> const & meters, size_t from, size_t to,
+                      double length)
+{
+  // How far along the earlier walk its next point near the later one may be: past a bend cut, a longer step.
+  double constexpr kAheadMeters = 3 * kSamePathMeters;
+  auto const isNear = [&](size_t at, size_t end)
+  {
+    return !IsBreak(points[end - 1], points[end]) &&
+           GetDistance(meters[at], meters[end - 1], meters[end]) <= kSamePathMeters;
+  };
+  if (!isNear(from, to))
+    return false;
+  for (size_t i = from + 1; i + 1 < to; ++i)
+  {
+    if (IsBreak(points[i - 1], points[i]))
+      return false;
+    double ahead = 0;
+    while (!isNear(i, to))
+    {
+      ahead += meters[to].Length(meters[to - 1]);
+      if (ahead > kAheadMeters + meters[i].Length(meters[i - 1]) || --to <= i + 1)
+        return false;
+    }
+    if (meters[i].Length(meters[from]) >= length)
+      return true;
+  }
+  return false;
+}
+
+// What was walked there and back is not walked again: from its end on the way goes on where it began.
+void DropBothWays(std::vector<Point> & points)
+{
+  auto const meters = ToMeters(points);
+  // A day's track has tens of thousands of points: those far away are passed over by blocks.
+  size_t constexpr kBlock = 64;
+  std::vector<m2::RectD> blocks((points.size() + kBlock - 1) / kBlock);
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    blocks[i / kBlock].Add(meters[i]);
+    // With the way from the block before.
+    if (i > 0)
+      blocks[i / kBlock].Add(meters[i - 1]);
+  }
+  for (auto & block : blocks)
+    block.Inflate(kSamePathMeters, kSamePathMeters);
+
+  std::vector<Point> kept;
+  double passed = 0;
+  for (size_t i = 0; i < points.size(); ++i)
+  {
+    if (!kept.empty())
+      passed += ms::DistanceOnEarth(kept.back().m_position, points[i].m_position);
+    kept.push_back(points[i]);
+    double const length = passed <= kSamePathMeters ? kBothWaysFromUserMeters : kBothWaysMeters;
+    for (size_t to = points.size() - 1; to > i + 1; --to)
+    {
+      if (!blocks[to / kBlock].IsPointInside(meters[i]))
+      {
+        to -= to % kBlock;
+        continue;
+      }
+      if (!IsWalkedBothWays(points, meters, i, to, length))
+        continue;
+      points[to].m_isUncounted = false;
+      i = to - 1;
+      break;
+    }
+  }
+  points = std::move(kept);
 }
 
 void AppendSimplified(std::vector<Point> const & points, size_t begin, size_t end, std::vector<ms::LatLon> & line)
@@ -111,6 +241,8 @@ std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice con
   }
   if (end)
     points.push_back(*end);
+  EndAtTarget(points, back.m_target);
+  DropBothWays(points);
 
   double length = 0;
   size_t begin = 0;

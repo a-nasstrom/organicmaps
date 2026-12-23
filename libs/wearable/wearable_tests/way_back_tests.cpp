@@ -267,8 +267,8 @@ UNIT_TEST(WayBack_PlainLine)
   TEST(IsAt(shortest->m_target, At(0, 0)), ());
 }
 
-// Entered at the current end however near the walked track passes on its way: a loop, a there-and-back and a
-// spur are kept as walked.
+// Entered at the current end however near the walked track passes on its way: a loop is kept as walked, a stretch
+// walked there and back is not walked again.
 UNIT_TEST(WayBack_LoopAndThereAndBack)
 {
   Outing loop;
@@ -281,15 +281,81 @@ UNIT_TEST(WayBack_LoopAndThereAndBack)
   Outing spur;
   spur.GoAlong({At(0, 600), At(500, 600), At(0, 600), At(0, 1100)});
   back = Back(spur);
-  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2100.0, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1100.0, 40.0, ());
   TestWalkedToItsEnd(back, spur.GetPlace(), "spur");
 
   // On the way home already.
   Outing thereAndBack;
   thereAndBack.GoAlong({At(0, 900), At(0, 300)});
   back = Back(thereAndBack);
-  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1500.0, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 300.0, 20.0, ());
   TestWalkedToItsEnd(back, thereAndBack.GetPlace(), "there and back");
+}
+
+// On the way home already Back leads on home, not out again to where the user turned: once, after more turns, and
+// from 40 m after the turn.
+UNIT_TEST(WayBack_Again)
+{
+  struct Case
+  {
+    std::vector<double> m_norths;
+    double m_meters;
+  };
+  for (auto const & c : std::vector<Case>{{{900, 300}, 300}, {{900, 300, 700, 200}, 200}, {{900, 860}, 860}})
+  {
+    Outing outing;
+    for (double const north : c.m_norths)
+      outing.Go(At(0, north));
+    auto const back = Back(outing);
+    TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), c.m_meters, 20.0, (c.m_norths));
+    TEST(IsAt(back.m_line.back(), At(0, 0)), (c.m_norths));
+    TestWalkedToItsEnd(back, outing.GetPlace(), "again");
+  }
+
+  // Around by another way, then home along the way out: the round is left out.
+  Outing lollipop;
+  lollipop.GoAlong({At(0, 400), At(600, 400), At(600, 1000), At(0, 1000), At(0, 200)});
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(Back(lollipop).m_line)), 200.0, 20.0, ());
+}
+
+// A round back to the start, then out another way: home by that way, finished at the start's first pass.
+UNIT_TEST(WayBack_PastTheStart)
+{
+  Outing outing;
+  outing.GoAlong({At(0, 1250), At(1250, 1250), At(1250, 0), At(0, 0), At(-2500, 0)});
+  auto const back = Back(outing);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2500.0, 40.0, ());
+  TEST(IsAt(back.m_line.back(), At(0, 0)), ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "past the start");
+}
+
+// Home past the last mark: to it by the shortest part of the track, not out to the turn first.
+UNIT_TEST(WayBack_PastTheMark)
+{
+  Outing outing;
+  outing.Go(At(0, 600)).Mark().GoAlong({At(0, 900), At(0, 200)});
+  auto const back = Back(outing, 1);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 400.0, 20.0, ());
+  TEST(IsAt(back.m_line.back(), At(0, 600), 1), ());
+  TestWalkedToItsEnd(back, outing.GetPlace(), "past the mark");
+}
+
+// The legs of a path's hairpins are near each other and walked against each other, yet each once: none is left out, the
+// line does not go straight down the slope.
+UNIT_TEST(WayBack_Hairpins)
+{
+  Outing outing;
+  std::vector<m2::PointD> way = {At(0, 200)};
+  for (int leg = 0; leg < 6; ++leg)
+  {
+    way.push_back(At(leg % 2 == 0 ? 80 : 0, 200 + 15 * leg));
+    way.push_back(way.back() + (At(0, 15) - At(0, 0)));
+  }
+  way.push_back(way.back() + (At(0, 200) - At(0, 0)));
+  outing.GoAlong(way);
+  auto const back = Back(outing);
+  way.insert(way.begin(), At(0, 0));
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), Length(way), 30.0, ());
 }
 
 // The start 3 km away and the middle of the track near the user: still from the track's end.
@@ -420,13 +486,14 @@ UNIT_TEST(WayBack_Marks)
   TEST(!GetWayBack(outing.Get(), {3, BackMode::Track}), ());
 }
 
-// The track passes the mark's place twice: the way back ends where the mark was dropped, not where it passes first.
+// The track passes the mark's place twice: the way back ends at the first pass on it, at the mark.
 UNIT_TEST(WayBack_MarkPassedTwice)
 {
   Outing outing;
   outing.Go(At(0, 300)).Mark().GoAlong({At(0, 800), At(400, 800), At(400, 300), At(0, 300), At(-400, 300)});
   auto const back = Back(outing, 1);
-  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 2200.0, 40.0, ());
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 400.0, 20.0, ());
+  TEST(IsAt(back.m_line.back(), At(0, 300), 1), ());
   TestWalkedToItsEnd(back, outing.GetPlace(), "passed twice");
 }
 
