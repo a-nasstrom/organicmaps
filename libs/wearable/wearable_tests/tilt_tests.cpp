@@ -65,8 +65,8 @@ UNIT_TEST(Tilt_Matrix)
     {
       Tilt const tilt = MakeTilt(degrees, watch.m_height);
       TEST_EQUAL(tilt.IsFlat(), degrees == 0, ());
-      double const w = watch.m_width, up = -screen::kOutingHeight * watch.m_height,
-                   down = (1 - screen::kOutingHeight) * watch.m_height;
+      double const w = watch.m_width, up = -screen::kAheadHeight * watch.m_height,
+                   down = (1 - screen::kAheadHeight) * watch.m_height;
       for (m2::PointD const & screen :
            {m2::PointD(-w / 2, up), {w / 2, up}, {-w / 2, down}, {w / 2, down}, {0, 0}, {30, -50}})
       {
@@ -100,20 +100,18 @@ UNIT_TEST(Tilt_SeesFartherAhead)
 
 UNIT_TEST(Tilt_WhenAndHowMuch)
 {
-  TEST_EQUAL(GetTiltDegrees(true, true, false, 18), 25, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, true, 17), 30, ());
+  TEST_EQUAL(GetTiltDegrees(true, false, 18), 25, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 17), 30, ());
   // A fast ride zoomed out by the auto zoom, and the overview of the double tap.
-  TEST_EQUAL(GetTiltDegrees(true, true, true, screen::kGuidedZoomMin), 30, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, true, screen::kDoubleTapOverviewZoom), 0, ());
-  // Without an outing, and panned away.
-  TEST_EQUAL(GetTiltDegrees(false, true, false, 18), 0, ());
-  TEST_EQUAL(GetTiltDegrees(true, false, false, 18), 0, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, screen::kGuidedZoomMin), 30, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, screen::kDoubleTapOverviewZoom), 0, ());
+  TEST_EQUAL(GetTiltDegrees(false, false, 18), 0, ());
   // The trials' setting.
-  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 0), 0, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 22), 22, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 60), kTiltMax, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, true, 17, 5), kTiltMin, ());
-  TEST_EQUAL(GetTiltDegrees(false, true, true, 17, 30), 0, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 17, 0), 0, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 17, 22), 22, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 17, 60), kTiltMax, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 17, 5), kTiltMin, ());
+  TEST_EQUAL(GetTiltDegrees(false, true, 17, 30), 0, ());
 
   // In and out within 0.3 s.
   double shown = 0;

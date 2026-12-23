@@ -172,12 +172,18 @@ final class MapModel: NSObject, ObservableObject {
       showMyPosition()
       return
     }
+    let from = camera
     if isNavigating {
       isNorthUpNavigating.toggle()
     } else {
       isHeadingUp.toggle()
     }
     updateMapHeading(force: true)
+    if isOuting {
+      // The position glides to its other place with the turn.
+      returning = Returning(from: from, start: ProcessInfo.processInfo.systemUptime,
+                            seconds: Constants.returnMinSeconds)
+    }
     moveShown()
   }
 
@@ -1215,7 +1221,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// While navigating and following the position, the map turns with the user, as the phone's and
   /// outdoor apps' navigation do, and the position sits low to show more of the way ahead; north up
-  /// otherwise.
+  /// otherwise, unless the user asked for it.
   private var navigationView: (heading: Double, centerOffsetPx: CGPoint) {
     let followed = followedView
     guard let returning, let progress = returnProgress else { return followed }
@@ -1228,8 +1234,8 @@ final class MapModel: NSObject, ObservableObject {
 
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return (0, .zero) }
-    // The core's place of the position: low on an outing, beside the panel.
-    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isOuting: isOuting)
+    // The core's place of the position: low when the map looks ahead, beside the panel.
+    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, looksAhead: looksAhead)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
   }
@@ -1503,11 +1509,15 @@ final class MapModel: NSObject, ObservableObject {
                      tilt: shownTilt)
   }
 
-  /// The angle the map goes to: on an outing while it follows the position (wearable::GetTiltDegrees).
+  /// The position low and the map leaned back: more of the way ahead.
+  private var looksAhead: Bool {
+    MWMWatchMap.looksAhead(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
+  }
+
+  /// The angle the map goes to while it looks ahead (wearable::GetTiltDegrees).
   private var tilt: Double {
     let zoom = zoomAnimation == nil ? zoom : zoomTarget
-    return MWMWatchMap.tilt(isOuting: isOuting, isFollowing: isFollowing, isBicycle: zoomsAsBicycle, zoom: zoom,
-                            setting: tiltSetting)
+    return MWMWatchMap.tilt(looksAhead: looksAhead, isBicycle: zoomsAsBicycle, zoom: zoom, setting: tiltSetting)
   }
 
   /// For trials, in debug builds only: the tilt's degrees, 0 for none, negative for the core's own.

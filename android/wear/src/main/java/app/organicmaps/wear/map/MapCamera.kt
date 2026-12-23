@@ -137,6 +137,9 @@ internal class Returning(val from: MapCamera, private val start: Long, private v
         private const val MAX_S = 1.5
         private const val MS_PER_S = 1000
 
+        /** In place: only what the turned map changes. */
+        fun turning(from: MapCamera) = Returning(from, SystemClock.uptimeMillis(), (MIN_S * MS_PER_S).toLong())
+
         /** To the point of the screen now; null when it is too far to glide there. */
         fun of(from: MapCamera, point: FloatArray, widthPx: Int, heightPx: Int): Returning? {
             val dx = point[0] - widthPx / 2.0 - from.centerOffsetXPx

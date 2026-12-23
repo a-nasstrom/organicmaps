@@ -305,22 +305,27 @@ m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, 
   return {std::max(panelPx, middle.x - reach), middle.x + reach};
 }
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isOuting)
+bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned)
+{
+  return isOuting && isFollowing && isMapTurned;
+}
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool looksAhead)
 {
   ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
   ASSERT_LESS(panelWidth, 1, ());
   double const across = 0.5 + panelWidth / 2;
-  if (!isOuting)
+  if (!looksAhead)
     return {across, 0.5};
   if (!isRound)
-    return {across, kOutingHeight};
+    return {across, kAheadHeight};
   // The lowest height at which the rim still leaves the name its room: GetFreeSpan the other way round.
   double const font = kWayNameFont * sizePx.y;
   double const room = (kWayNameRoom + 2 * kWayNameGap) * font / sizePx.x;
   double const reach = std::max(room / 2, room + panelWidth - 0.5);
   double const bottom = 0.5 + std::sqrt(std::max(0.25 - reach * reach, 0.0));
   double const name = bottom - (kWayNameGap + kWayNameHeight / 2) * kWayNameFont;
-  return {across, std::clamp(name - kWayNameOffset, 0.5, kOutingHeight)};
+  return {across, std::clamp(name - kWayNameOffset, 0.5, kAheadHeight)};
 }
 
 double GetGuidedZoom(bool isBicycle, double speedMps)

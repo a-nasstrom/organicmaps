@@ -28,7 +28,7 @@ struct Tilt
 
   // A ground point beside or behind the camera goes far below the screen.
   m2::PointD Project(m2::PointD const & ground) const;
-  // For points below the horizon, as all of a screen is at kTiltMax with the position at screen::kOutingHeight.
+  // For points below the horizon, as all of a screen is at kTiltMax with the position at screen::kAheadHeight.
   m2::PointD Unproject(m2::PointD const & screen) const;
   // Of the map on the screen at this ground y.
   double GetScale(double groundY) const;
@@ -52,8 +52,8 @@ double constexpr kTiltDegreesPerSecond = 100;
 // The hidden setting: the angles above, none, or this angle.
 double constexpr kTiltAuto = -1;
 
-// The angle the map goes to: only while an outing goes and the map follows the position.
-double GetTiltDegrees(bool isOuting, bool isFollowing, bool isBicycle, double zoom, double setting = kTiltAuto);
+// The angle the map goes to: only while it looks ahead (screen::LooksAhead).
+double GetTiltDegrees(bool looksAhead, bool isBicycle, double zoom, double setting = kTiltAuto);
 
 // The angle shown after the seconds, on its way to the target.
 double StepTilt(double shownDegrees, double targetDegrees, double seconds);
