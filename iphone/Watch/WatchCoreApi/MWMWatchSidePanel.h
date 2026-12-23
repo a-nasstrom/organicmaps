@@ -4,6 +4,22 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// What goes on on the map (wearable::screen::OutingPhase).
+typedef NS_ENUM(NSInteger, MWMWatchOutingPhase) {
+  MWMWatchOutingPhaseIdle,
+  MWMWatchOutingPhaseBuilding,
+  MWMWatchOutingPhasePreview,
+  MWMWatchOutingPhaseNavigating,
+} NS_SWIFT_NAME(WatchOutingPhase);
+
+/// Whether the panel is beside the map (wearable::screen::PanelShow).
+typedef NS_ENUM(NSInteger, MWMWatchPanelShow) {
+  MWMWatchPanelShowHidden,
+  MWMWatchPanelShowWhole,
+  /// What is looked at lies over its lower part: the numbers make way, the top row and the turn stay.
+  MWMWatchPanelShowNumbersCovered,
+} NS_SWIFT_NAME(WatchPanelShow);
+
 /// Whether the panel's numbers are of now (wearable::screen::OutingState).
 typedef NS_ENUM(NSInteger, MWMWatchOutingState) {
   MWMWatchOutingStateCurrent,
@@ -49,17 +65,20 @@ NS_SWIFT_NAME(WatchFollowedRoute)
 /// What the side panel is told of the outing (wearable::screen::SidePanelInput); nil for what is not known.
 NS_SWIFT_NAME(WatchSidePanelInput)
 @interface MWMWatchSidePanelInput : NSObject
-@property(nonatomic) MWMWatchWorkoutKind kind;
-/// In points.
-@property(nonatomic) CGSize screenSize;
 @property(nonatomic) BOOL isRound;
 @property(nonatomic, nullable) NSNumber * heartRate;
+/// What the zones count from.
+@property(nonatomic, nullable) NSNumber * maxHeartRate;
 @property(nonatomic, nullable) NSNumber * metersDone;
 @property(nonatomic, nullable) NSNumber * ascent;
 /// Meters per second, over the moving time.
 @property(nonatomic, nullable) NSNumber * averageSpeed;
-/// No position for a while, or a pause that may be the GPS's.
+/// No position for a while (MWMWatchWorkoutSnapshot.positionLost).
 @property(nonatomic) BOOL isPositionLost;
+/// A pause that may be the GPS's (MWMWatchWorkout.pauseProvisional).
+@property(nonatomic) BOOL isPauseProvisional;
+/// A recovered route waits for the first position.
+@property(nonatomic) BOOL isWaitingToResume;
 @property(nonatomic) BOOL isPausedByUser;
 @property(nonatomic) BOOL isAutoPaused;
 /// Measured on this watch, YES unless told: not so along the phone's route alone.
@@ -97,14 +116,16 @@ NS_SWIFT_NAME(WatchSidePanel)
 - (instancetype)initWithInput:(MWMWatchSidePanelInput *)input NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(_:));
 - (instancetype)init NS_UNAVAILABLE;
 
-/// Not of now: its sign in the heart rate's place.
+/// Not of now: its sign in the heart rate's place, and the large number dimmed.
 @property(nonatomic, readonly) MWMWatchOutingState state;
 @property(nonatomic, readonly, nullable) NSNumber * heartRate;
+/// For its sign's color, 1 to 5, 0 below the first zone; nil with no maximum known.
+@property(nonatomic, readonly, nullable) NSNumber * heartZone;
+/// WatchNotice.positionLost waits to be told; not for a pause that may be the GPS's.
+@property(nonatomic, readonly) BOOL isPositionLostTold;
 @property(nonatomic, readonly, nullable) MWMWatchPanelTurn * turn;
 /// The large number: never another one for want of its value.
 @property(nonatomic, readonly) MWMWatchPanelField * mainField;
-/// Paused: the large number stands still.
-@property(nonatomic, readonly) BOOL isMainDimmed;
 /// Under it, from the top down: two at most, their values always known.
 @property(nonatomic, readonly) NSArray<MWMWatchPanelField *> * lines;
 /// The distance left is to the route's start.
@@ -113,6 +134,15 @@ NS_SWIFT_NAME(WatchSidePanel)
 @property(nonatomic, readonly, nullable) NSNumber * progress;
 /// Of the screen's width.
 @property(nonatomic, readonly) double share;
+
+/// One rule for both watches (wearable::screen::GetPanelShow). `hasCard`: something looked at has its card or its
+/// buttons over the lower part of the map.
++ (MWMWatchPanelShow)showInPhase:(MWMWatchOutingPhase)phase
+                  startingAtOnce:(BOOL)isStartingAtOnce
+                       recording:(BOOL)isRecording
+                    phoneGuiding:(BOOL)isPhoneGuiding
+                         hasCard:(BOOL)hasCard
+    NS_SWIFT_NAME(show(phase:isStartingAtOnce:isRecording:isPhoneGuiding:hasCard:));
 
 /// The speed's number in the units of the settings, without its unit (wearable::screen::GetSpeedText).
 + (NSString *)speedText:(double)metersPerSecond NS_SWIFT_NAME(text(speed:));

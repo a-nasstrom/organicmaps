@@ -76,13 +76,14 @@ internal object ScreenLists {
         .toList()
         .chunked(2) { (card, isEnabled) -> CardItem(Card.entries[card], isEnabled != 0) }
 
+    /** [heights] and [heartRates] are how many samples of the workout have them. */
     fun pages(
         hasAhead: Boolean,
         hasMoreFields: Boolean,
-        hasElevation: Boolean,
-        hasHeartRate: Boolean,
-        hasControls: Boolean = true,
-    ): List<Page> = WearMapNative.nativePages(hasAhead, hasMoreFields, hasElevation, hasHeartRate, hasControls).map {
+        hasRouteHeights: Boolean,
+        heights: Int,
+        heartRates: Int,
+    ): List<Page> = WearMapNative.nativePages(hasAhead, hasMoreFields, hasRouteHeights, heights, heartRates).map {
         Page.entries[it]
     }
 }

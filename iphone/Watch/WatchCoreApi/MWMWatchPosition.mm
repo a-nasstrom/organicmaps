@@ -37,13 +37,59 @@ NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
 }
 }  // namespace
 
-// The Swift enums follow the core's by number.
-static_assert(MWMWatchMenuEntrySettings == static_cast<NSInteger>(wearable::screen::MenuEntry::Settings));
-static_assert(MWMWatchSettingsRowVersion == static_cast<NSInteger>(wearable::screen::SettingsRow::Version));
-static_assert(MWMWatchSettingsRowZoomButtons == static_cast<NSInteger>(wearable::screen::SettingsRow::ZoomButtons));
-static_assert(MWMWatchCardLap == static_cast<NSInteger>(wearable::screen::Card::Lap));
-static_assert(MWMWatchPageControls == static_cast<NSInteger>(wearable::screen::Page::Controls));
-static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::Page::HeartRate));
+// The Swift enums follow the core's by number, each entry: two swapped have the same count and the same last one.
+#define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Stop);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Trails);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Search);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Bookmarks);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, History);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Maps);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Layers);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ShareLocation);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Settings);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Compass);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, AutoZoom);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, ZoomButtons);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, LargeLabels);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, BookmarkNames);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, OutingGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, AutoPause);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Laps);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StopConfirmation);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, TurnTaps);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Voice);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, GpsAccuracy);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MaxHeartRate);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, RoutingOptions);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, BackLeads);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, SystemGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Units);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MobileData);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, HealthConnect);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Version);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Pause);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Continue);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Mark);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Back);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Stop);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Lap);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Controls);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Fields);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Ahead);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, MoreFields);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Elevation);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, HeartRate);
+SAME_NUMBER(MWMWatchView, wearable::View, Light);
+SAME_NUMBER(MWMWatchView, wearable::View, Dark);
+SAME_NUMBER(MWMWatchView, wearable::View, NeonBlue);
+SAME_NUMBER(MWMWatchView, wearable::View, Roadster);
+static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View::Count));
+#undef SAME_NUMBER
 
 @implementation MWMWatchCardItem
 
@@ -91,14 +137,16 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
 
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields
-                              elevation:(BOOL)hasElevation
-                              heartRate:(BOOL)hasHeartRate
+                           routeHeights:(BOOL)hasRouteHeights
+                                heights:(NSUInteger)heights
+                             heartRates:(NSUInteger)heartRates
                                controls:(BOOL)hasControls
 {
   return Numbers(wearable::screen::GetPages({.m_hasAhead = static_cast<bool>(hasAhead),
                                              .m_hasMoreFields = static_cast<bool>(hasMoreFields),
-                                             .m_hasElevation = static_cast<bool>(hasElevation),
-                                             .m_hasHeartRate = static_cast<bool>(hasHeartRate),
+                                             .m_hasRouteHeights = static_cast<bool>(hasRouteHeights),
+                                             .m_heights = heights,
+                                             .m_heartRates = heartRates,
                                              .m_hasControls = static_cast<bool>(hasControls)}));
 }
 
@@ -127,9 +175,8 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
 
 @end
 
-static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View::Count));
 // A color added to the core's look is added here too.
-static_assert(wearable::kLookColorsCount == 31);
+static_assert(wearable::kLookColorsCount == 30);
 
 @implementation MWMWatchLook
 
@@ -169,7 +216,6 @@ static_assert(wearable::kLookColorsCount == 31);
     _position = look.m_position;
     _positionRim = look.m_positionRim;
     _progressDone = look.m_progressDone;
-    _progressLeft = look.m_progressLeft;
   }
   return self;
 }

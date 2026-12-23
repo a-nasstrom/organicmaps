@@ -22,7 +22,8 @@ rebuilds.
 | `WearBridge_FixturesDrivenAsTheCore` | the Wear OS bridge's JNI functions (`WearSessionJni.cpp`, built for the host against the JDK's `jni.h`) driven as `Workout.kt` calls them show the same; `track_walk` also through the router's JNI as `Guide.kt` calls it; the raw values kept in `<name>.wear` |
 | `SessionParityTest.kt` (`android/wear/src/test/.../core`) | `<name>.wear` read with the app's layout constants and `NavigationState.read` is `<name>.expected` |
 | `WatchBridge_FixturesDrivenAsTheCore` | the watchOS bridge (`MWMWatchRouter.mm`, built for the Mac) driven as `Navigator.swift` calls it shows the same; its guidance states' conversion (`MWMWatchNavigationState`) on the guided fixtures |
-| `SidePanel_FixtureIsTheCore`, `*Bridge_SidePanelIsTheCore`, `SidePanelParityTest.kt` | the side panel and the notices: the core, both bridges and Kotlin's layouts give the committed answer to each input of `side_panel.expected` (every row and missing value on each screen size, and the minutes of five outings) |
+| `SidePanel_FixtureIsTheCore`, `*Bridge_SidePanelIsTheCore`, `SidePanelParityTest.kt` | the side panel and the notices: the core, both bridges and Kotlin's layouts give the committed answer to each input of `side_panel.expected` (every row and missing value, every state of the map, and the minutes of five outings) |
+| `EnumNames_FixtureIsTheCore`, `EnumNamesTest.kt` | the enums Kotlin follows by number have the core's entries in the core's order (`enums.expected`); the Objective-C ones are compared entry by entry as they are compiled |
 | `*Bridge_RebuildIsTheCore`, `*Bridge_HandOverAndResumeAreTheCore` | the rebuild, the hand-over line and the recovery's course pass through both bridges unchanged |
 | `*Bridge_CardsFollowTheWayBack` | the cards through both bridges for a session: Back enabled as `GetBackChoices` tells |
 | `RecoveryFlow_*` | the recovery flow both apps run on the core: nothing to adopt; Continue, Save, Delete; a second kill; a kill while saving |
@@ -79,7 +80,7 @@ real-map walk's line is built anew from the map:
 ```bash
 WEARABLE_REGENERATE_FIXTURE=$PWD OMIM_ROUTE_MAP=<path to Austria_Carinthia.mwm> build-claude/wearable_tests --filter='Parity_ExpectationsAreTheLiveRun|ResumeRealMap_GoesOn.*'
 WEARABLE_REGENERATE_FIXTURE=$PWD build-claude/wearable_tests --filter='WearBridge_Fixtures.*'
-WEARABLE_REGENERATE_FIXTURE=$PWD build-claude/wearable_tests --filter=SidePanel_FixtureIsTheCore
+WEARABLE_REGENERATE_FIXTURE=$PWD build-claude/wearable_tests --filter='SidePanel_FixtureIsTheCore|EnumNames.*'
 ```
 
 ## A field log as a fixture

@@ -19,19 +19,12 @@ namespace side_panel_tests
 using namespace wearable;
 using namespace wearable::screen;
 
-ScreenSize constexpr kWatch40{162, 197, false};
-ScreenSize constexpr kWatchUltra{205, 251, false};
-ScreenSize constexpr kWearSmall{192, 192, true};
-ScreenSize constexpr kWearLarge{227, 227, true};
-ScreenSize constexpr kWearXl{240, 240, true};
-
 // Every value known and told apart from the others.
-SidePanelInput Known(WorkoutKind kind, bool hasRoute)
+SidePanelInput Known(bool hasRoute)
 {
   SidePanelInput input;
-  input.m_kind = kind;
-  input.m_screen = kWatch40;
   input.m_heartRate = 131;
+  input.m_maxHeartRate = 180;
   input.m_metersDone = 4200;
   input.m_ascent = 310;
   input.m_averageSpeed = 5.5;
@@ -66,53 +59,48 @@ void TestLines(SidePanel const & panel, Lines const & lines)
 
 UNIT_TEST(SidePanel_Table)
 {
-  // One for a walk and a ride.
-  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
-  {
-    auto panel = GetSidePanel(Known(kind, true));
-    TestMain(panel, Metric::AverageSpeed, 5.5);
-    TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::RemainingDistance, 7800}});
-    TEST_EQUAL(panel.m_heartRate, 131, ());
-    TEST(panel.m_turn, ());
-    TEST_EQUAL(panel.m_turn->m_meters, 120, ());
-    TEST(panel.m_turn->m_isDistanceShown, ());
-    TEST_EQUAL(panel.m_progress, 0.35, ());
+  auto panel = GetSidePanel(Known(true));
+  TestMain(panel, Metric::AverageSpeed, 5.5);
+  TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::RemainingDistance, 7800}});
+  TEST_EQUAL(panel.m_heartRate, 131, ());
+  TEST(panel.m_turn, ());
+  TEST_EQUAL(panel.m_turn->m_meters, 120, ());
+  TEST(panel.m_turn->m_isDistanceShown, ());
+  TEST_EQUAL(panel.m_progress, 0.35, ());
 
-    panel = GetSidePanel(Known(kind, false));
-    TestMain(panel, Metric::AverageSpeed, 5.5);
-    TestLines(panel, {{Metric::Ascent, 310}, {Metric::Distance, 4200}});
-    TEST(!panel.m_turn && !panel.m_progress && !panel.m_isToStart, ());
-  }
+  panel = GetSidePanel(Known(false));
+  TestMain(panel, Metric::AverageSpeed, 5.5);
+  TestLines(panel, {{Metric::Ascent, 310}, {Metric::Distance, 4200}});
+  TEST(!panel.m_turn && !panel.m_progress && !panel.m_isToStart, ());
 }
 
 UNIT_TEST(SidePanel_MissingData)
 {
   // A line whose value is not known is not there; a climb left of 0 is known.
-  auto input = Known(WorkoutKind::Walk, true);
+  auto input = Known(true);
   input.m_route->m_ascentLeft = 0;
   TestLines(GetSidePanel(input), {{Metric::RemainingAscent, 0}, {Metric::RemainingDistance, 7800}});
   input.m_route->m_ascentLeft = {};
   TestLines(GetSidePanel(input), {{Metric::RemainingDistance, 7800}});
   input.m_route->m_metersLeft = {};
   TestLines(GetSidePanel(input), {});
-  input = Known(WorkoutKind::Walk, false);
+  input = Known(false);
   input.m_ascent = {};
   TestLines(GetSidePanel(input), {{Metric::Distance, 4200}});
-  input = Known(WorkoutKind::Walk, false);
+  input = Known(false);
   input.m_metersDone = {};
   TestLines(GetSidePanel(input), {{Metric::Ascent, 310}});
 
   // The large number stays what it is, a dash without its value: the first seconds.
   for (bool const hasRoute : {false, true})
   {
-    input = Known(WorkoutKind::Ride, hasRoute);
+    input = Known(hasRoute);
     input.m_averageSpeed = {};
     TestMain(GetSidePanel(input), Metric::AverageSpeed, {});
   }
 
   // No reading, no heart; nothing at all known yet.
   input = {};
-  input.m_screen = kWatch40;
   input.m_route = FollowedRoute();
   auto const panel = GetSidePanel(input);
   TEST(!panel.m_heartRate && !panel.m_turn && panel.m_lines.empty() && !panel.m_progress, ());
@@ -120,7 +108,7 @@ UNIT_TEST(SidePanel_MissingData)
 
 UNIT_TEST(SidePanel_Turn)
 {
-  auto input = Known(WorkoutKind::Walk, true);
+  auto input = Known(true);
   TEST(!GetSidePanel(input).m_turn->m_isEmphasised, ("shown far from it too"));
   input.m_route->m_isTurnDue = true;
   TEST(GetSidePanel(input).m_turn->m_isEmphasised, ());
@@ -139,7 +127,7 @@ UNIT_TEST(SidePanel_Turn)
 // No "0 m" under the sign: at the turn it is larger, alone.
 UNIT_TEST(SidePanel_TurnIsHere)
 {
-  auto input = Known(WorkoutKind::Walk, true);
+  auto input = Known(true);
   auto const test = [&input](double meters, bool isEmphasised, bool isDistanceShown)
   {
     input.m_route->m_metersToTurn = meters;
@@ -167,7 +155,7 @@ UNIT_TEST(SidePanel_TurnIsHere)
 // The distance to the finish is in the panel once.
 UNIT_TEST(SidePanel_FinishIsTheTurn)
 {
-  auto input = Known(WorkoutKind::Walk, true);
+  auto input = Known(true);
   input.m_route->m_isTurnFinish = true;
   input.m_route->m_metersToTurn = input.m_route->m_metersLeft;
   auto panel = GetSidePanel(input);
@@ -227,7 +215,7 @@ UNIT_TEST(SidePanel_ArrivalText)
 UNIT_TEST(SidePanel_Approach)
 {
   // To the start: the climb left is the route's, not this way's.
-  auto input = Known(WorkoutKind::Walk, true);
+  auto input = Known(true);
   input.m_route->m_isOnApproach = true;
   auto const panel = GetSidePanel(input);
   TEST(panel.m_isToStart, ());
@@ -236,45 +224,96 @@ UNIT_TEST(SidePanel_Approach)
 
 UNIT_TEST(SidePanel_State)
 {
-  // The sign is in the heart rate's place while it holds; the number is dimmed while paused only.
-  auto const test = [](SidePanelInput const & input, OutingState state, bool isDimmed)
+  // The sign is in the heart rate's place while it holds.
+  auto const test = [](SidePanelInput const & input, OutingState state, bool isTold)
   {
     auto const panel = GetSidePanel(input);
     TEST_EQUAL(panel.m_state, state, ());
     TEST_EQUAL(panel.m_heartRate.has_value(), state == OutingState::Current, (state));
-    TEST_EQUAL(panel.m_isMainDimmed, isDimmed, (state));
+    TEST_EQUAL(panel.m_heartZone.has_value(), state == OutingState::Current, (state));
+    TEST_EQUAL(panel.m_isPositionLostTold, isTold, (state));
   };
-  auto input = Known(WorkoutKind::Walk, false);
+  auto input = Known(false);
   test(input, OutingState::Current, false);
   input.m_isAutoPaused = true;
-  test(input, OutingState::AutoPaused, true);
-  input.m_isPausedByUser = true;
-  test(input, OutingState::Paused, true);
-  // A pause the GPS's silence began reads as the silence.
+  test(input, OutingState::AutoPaused, false);
+  // A pause the GPS's silence began reads as the silence, in no words: a short gap is no notice.
+  input.m_isPauseProvisional = true;
+  test(input, OutingState::PositionLost, false);
+  // Standing still, once the position is lost.
   input.m_isPositionLost = true;
   test(input, OutingState::PositionLost, true);
-  input.m_isPausedByUser = input.m_isAutoPaused = false;
-  test(input, OutingState::PositionLost, false);
+  input.m_isAutoPaused = input.m_isPauseProvisional = false;
+  test(input, OutingState::PositionLost, true);
+  input.m_isPositionLost = false;
+  input.m_isPausedByUser = true;
+  test(input, OutingState::Paused, false);
+  // Continue of a recovered navigation: until the first position.
+  input.m_isWaitingToResume = true;
+  test(input, OutingState::PositionLost, true);
+}
+
+UNIT_TEST(SidePanel_HeartZone)
+{
+  auto input = Known(false);
+  auto const test = [&input](double heartRate, std::optional<size_t> zone)
+  {
+    input.m_heartRate = heartRate;
+    auto const panel = GetSidePanel(input);
+    TEST_EQUAL(panel.m_heartRate, heartRate, ());
+    TEST_EQUAL(panel.m_heartZone, zone, (heartRate));
+  };
+  test(89, 0);
+  test(90, 1);
+  test(131, 3);
+  test(180, 5);
+  input.m_maxHeartRate = {};
+  test(131, {});
+}
+
+// The panel stays while something else is looked at on the way, on both watches.
+UNIT_TEST(SidePanel_Show)
+{
+  using enum OutingPhase;
+  using enum PanelShow;
+  auto const test = [](MapState state, PanelShow show)
+  {
+    TEST_EQUAL(GetPanelShow(state), show, (state.m_phase, state.m_isRecording));
+    // A card alone brings no panel, and hides none.
+    state.m_hasCard = true;
+    TEST_EQUAL(GetPanelShow(state), show == Hidden ? Hidden : NumbersCovered, ());
+  };
+  test({.m_phase = Idle}, Hidden);
+  test({.m_phase = Building}, Hidden);
+  test({.m_phase = Preview}, Hidden);
+  test({.m_phase = Navigating}, Whole);
+  test({.m_phase = Idle, .m_isRecording = true}, Whole);
+  test({.m_phase = Building, .m_isRecording = true}, NumbersCovered);
+  test({.m_phase = Preview, .m_isRecording = true}, NumbersCovered);
+  test({.m_phase = Navigating, .m_isRecording = true}, Whole);
+  // The phone's guidance: not while a route of the watch's own is planned, but for the phone's taken over.
+  test({.m_phase = Idle, .m_isPhoneGuiding = true}, Whole);
+  test({.m_phase = Building, .m_isPhoneGuiding = true}, Hidden);
+  test({.m_phase = Building, .m_isStartingAtOnce = true, .m_isPhoneGuiding = true}, NumbersCovered);
+  test({.m_phase = Building, .m_isStartingAtOnce = true}, Hidden);
+  test({.m_phase = Preview, .m_isPhoneGuiding = true}, Hidden);
 }
 
 // Along the phone's route with nothing measured here there is no speed to show.
 UNIT_TEST(SidePanel_PhoneRouteWithoutWorkout)
 {
-  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
-  {
-    auto input = Known(kind, true);
-    input.m_isRecording = false;
-    input.m_heartRate = input.m_metersDone = input.m_ascent = input.m_averageSpeed = {};
-    auto const panel = GetSidePanel(input);
-    TestMain(panel, Metric::RemainingDistance, 7800);
-    TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::Arrival, 9000}});
-    TEST(panel.m_turn->m_isDistanceShown, ());
-  }
+  auto input = Known(true);
+  input.m_isRecording = false;
+  input.m_heartRate = input.m_metersDone = input.m_ascent = input.m_averageSpeed = {};
+  auto const panel = GetSidePanel(input);
+  TestMain(panel, Metric::RemainingDistance, 7800);
+  TestLines(panel, {{Metric::RemainingAscent, 540}, {Metric::Arrival, 9000}});
+  TEST(panel.m_turn->m_isDistanceShown, ());
 }
 
 UNIT_TEST(SidePanel_Progress)
 {
-  auto input = Known(WorkoutKind::Walk, true);
+  auto input = Known(true);
   for (auto const & [completion, progress] : {std::pair{-0.1, 0.0}, {0.0, 0.0}, {1.0, 1.0}, {1.2, 1.0}})
   {
     input.m_route->m_completion = completion;
@@ -287,15 +326,16 @@ UNIT_TEST(SidePanel_Progress)
 // The panel is wide enough for the large number.
 UNIT_TEST(SidePanel_FitsTheSmallestScreens)
 {
-  for (auto const & screen : {kWatch40, kWatchUltra, kWearSmall, kWearLarge, kWearXl})
-    TEST_GREATER_OR_EQUAL(screen.m_width * GetPanelShare(screen.m_isRound), 61, (screen.m_width));
+  // The Apple Watch SE of 40 mm, in points, and the small round Wear OS screen, in dp.
+  TEST_GREATER_OR_EQUAL(162 * GetPanelShare(false), 61, ());
+  TEST_GREATER_OR_EQUAL(192 * GetPanelShare(true), 61, ());
 }
 
 UNIT_TEST(SidePanel_Notice)
 {
   using enum Notice;
-  std::vector<Notice> const order = {RouteNotRestored, Rerouting,   PositionLost, WrongWay, OffRoute,
-                                     RouteStart,       StopReached, Lap,          Daylight, PlaceAhead};
+  std::vector<Notice> const order = {RouteNotRestored, Rerouting, PositionLost, WrongWay, OffRoute,  RouteStart,
+                                     StopReached,      Lap,       Mark,         Daylight, PlaceAhead};
   TEST_EQUAL(GetNotice({}, {}), None, ());
   TEST_EQUAL(GetNotice({None}, {}), None, ());
   // Each before all that come after it, however they are listed.
@@ -323,9 +363,9 @@ UNIT_TEST(SidePanel_Notice)
   TEST_EQUAL(GetNotice({Lap, Daylight}, close), Lap, ());
 }
 
-// The committed answers are the core's; the inputs are every row of the table with each value missing, on each screen,
-// and what recorded outings showed (their snapshots with the guidance's state then). Regenerated as the outings are
-// (README.md).
+// The committed answers are the core's; the inputs are every row of the table with each value missing, every state of
+// the map and what recorded outings showed (their snapshots with the guidance's state then). Regenerated as the outings
+// are (README.md).
 UNIT_TEST(SidePanel_FixtureIsTheCore)
 {
   using namespace side_panel_cases;
@@ -343,71 +383,72 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
     lines.push_back(Answer(in));
   };
 
-  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
+  for (bool const hasRoute : {false, true})
   {
-    for (bool const hasRoute : {false, true})
+    auto const known = Known(hasRoute);
+    add(ToLine(known));
+    auto const with = [&](auto && change)
     {
-      auto const known = Known(kind, hasRoute);
-      for (auto const & screen : {kWatch40, kWatchUltra, kWearSmall, kWearLarge, kWearXl})
-      {
-        auto input = known;
-        input.m_screen = screen;
-        add(ToLine(input));
-      }
-      auto const with = [&](auto && change)
-      {
-        auto input = known;
-        change(input);
-        add(ToLine(input));
-      };
-      with([](auto & i) { i.m_heartRate = {}; });
-      with([](auto & i) { i.m_metersDone = {}; });
-      with([](auto & i) { i.m_ascent = {}; });
-      with([](auto & i) { i.m_averageSpeed = {}; });
-      with([](auto & i) { i.m_isPositionLost = i.m_isAutoPaused = true; });
-      with([](auto & i) { i.m_isPausedByUser = true; });
-      with([](auto & i) { i.m_isAutoPaused = true; });
-      if (!hasRoute)
-        continue;
-      with([](auto & i) { i.m_route->m_metersToTurn = {}; });
-      with([](auto & i) { i.m_route->m_isTurnDue = true; });
-      with([](auto & i) { i.m_route->m_metersToTurn = 4; });
-      with([](auto & i) { i.m_route->m_isTurnFinish = true; });
-      with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOffRoute = true; });
-      with([](auto & i)
-      {
-        i.m_route->m_isTurnFinish = true;
-        i.m_route->m_metersLeft = {};
-      });
-      with([](auto & i)
-      {
-        i.m_route->m_isTurnFinish = true;
-        i.m_isRecording = false;
-      });
-      with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOnApproach = true; });
-      with([](auto & i)
-      {
-        i.m_route->m_isTurnFinish = true;
-        i.m_route->m_arrivalSeconds = {};
-      });
-      with([](auto & i) { i.m_route->m_isTurnDue = i.m_isPositionLost = true; });
-      with([](auto & i) { i.m_route->m_isOffRoute = true; });
-      with([](auto & i) { i.m_route->m_isWrongWay = true; });
-      with([](auto & i) { i.m_route->m_isOnApproach = true; });
-      with([](auto & i) { i.m_route->m_metersLeft = {}; });
-      with([](auto & i) { i.m_route->m_ascentLeft = {}; });
-      with([](auto & i) { i.m_route->m_ascentLeft = i.m_route->m_arrivalSeconds = {}; });
-      with([](auto & i) { i.m_route->m_completion = 1.5; });
-      with([](auto & i) { i.m_route->m_completion = {}; });
-      with([](auto & i) { i.m_isRecording = false; });
-    }
+      auto input = known;
+      change(input);
+      add(ToLine(input));
+    };
+    with([](auto & i) { i.m_isRoundScreen = true; });
+    with([](auto & i) { i.m_heartRate = {}; });
+    with([](auto & i) { i.m_maxHeartRate = {}; });
+    for (double const heartRate : {60, 100, 120, 140, 150, 170})
+      with([heartRate](auto & i) { i.m_heartRate = heartRate; });
+    with([](auto & i) { i.m_metersDone = {}; });
+    with([](auto & i) { i.m_ascent = {}; });
+    with([](auto & i) { i.m_averageSpeed = {}; });
+    with([](auto & i) { i.m_isPositionLost = i.m_isAutoPaused = true; });
+    with([](auto & i) { i.m_isPauseProvisional = i.m_isAutoPaused = true; });
+    with([](auto & i) { i.m_isWaitingToResume = true; });
+    with([](auto & i) { i.m_isPausedByUser = true; });
+    with([](auto & i) { i.m_isAutoPaused = true; });
+    if (!hasRoute)
+      continue;
+    with([](auto & i) { i.m_route->m_metersToTurn = {}; });
+    with([](auto & i) { i.m_route->m_isTurnDue = true; });
+    with([](auto & i) { i.m_route->m_metersToTurn = 4; });
+    with([](auto & i) { i.m_route->m_isTurnFinish = true; });
+    with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOffRoute = true; });
+    with([](auto & i)
+    {
+      i.m_route->m_isTurnFinish = true;
+      i.m_route->m_metersLeft = {};
+    });
+    with([](auto & i)
+    {
+      i.m_route->m_isTurnFinish = true;
+      i.m_isRecording = false;
+    });
+    with([](auto & i) { i.m_route->m_isTurnFinish = i.m_route->m_isOnApproach = true; });
+    with([](auto & i)
+    {
+      i.m_route->m_isTurnFinish = true;
+      i.m_route->m_arrivalSeconds = {};
+    });
+    with([](auto & i) { i.m_route->m_isTurnDue = i.m_isPositionLost = true; });
+    with([](auto & i) { i.m_route->m_isOffRoute = true; });
+    with([](auto & i) { i.m_route->m_isWrongWay = true; });
+    with([](auto & i) { i.m_route->m_isOnApproach = true; });
+    with([](auto & i) { i.m_route->m_metersLeft = {}; });
+    with([](auto & i) { i.m_route->m_ascentLeft = {}; });
+    with([](auto & i) { i.m_route->m_ascentLeft = i.m_route->m_arrivalSeconds = {}; });
+    with([](auto & i) { i.m_route->m_completion = 1.5; });
+    with([](auto & i) { i.m_route->m_completion = {}; });
+    with([](auto & i) { i.m_isRecording = false; });
   }
 
-  // The outings each minute, on the smallest watch of each platform in turn.
+  for (auto const phase : {OutingPhase::Idle, OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})
+    for (int flags = 0; flags < 16; ++flags)
+      add(ToLine(MapState{phase, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0}));
+
+  // The outings each minute, on a round and a rectangular screen in turn.
   for (auto const * name : {"walk_stops", "ride", "route_walk", "road_reroute", "gps_lost"})
   {
     auto const outing = parity::Parse(parity::ReadFile(*folder + name + ".expected"));
-    auto const kind = static_cast<WorkoutKind>(*parity::Select(outing, "header").front().m_values[0]);
     auto const navs = parity::Select(outing, "nav");
     auto const arrivals = parity::Select(outing, "arrival");
     for (auto const & snapshot : parity::Select(outing, "snapshot"))
@@ -419,8 +460,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
         continue;
       auto const state = static_cast<WorkoutSession::State>(*s[1]);
       SidePanelInput input;
-      input.m_kind = kind;
-      input.m_screen = std::fmod(seconds, 120) == 0 ? kWatch40 : kWearSmall;
+      input.m_isRoundScreen = std::fmod(seconds, 120) != 0;
       input.m_metersDone = s[5];
       input.m_averageSpeed = s[7];
       input.m_ascent = s[9];

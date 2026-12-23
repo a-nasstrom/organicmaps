@@ -214,7 +214,7 @@ double PositionQuality::GetLostSeconds() const
 
 bool PositionQuality::IsLost(double seconds) const
 {
-  if (m_isResting || (m_stop.IsPaused() && m_isSlowStop))
+  if (m_isResting || (m_distanceFilterMeters > 0 && m_stop.IsPaused() && m_isSlowStop))
     return false;
   if (seconds < std::max(m_lastFixSeconds.value_or(0), m_armedAt) + GetLostSeconds())
     return false;

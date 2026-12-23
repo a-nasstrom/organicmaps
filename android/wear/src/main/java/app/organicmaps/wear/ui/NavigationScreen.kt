@@ -116,14 +116,11 @@ private fun pages(state: AppState, fields: List<Metric>): List<ScreenLists.Page>
     return ScreenLists.pages(
         hasAhead = hasAhead(state),
         hasMoreFields = fields.size > MAIN_FIELDS,
-        hasElevation = navigator.route?.elevation != null || hasAltitude(state),
-        hasHeartRate = samples.count { it.heartRate != null } > 1,
+        hasRouteHeights = navigator.route?.elevation != null,
+        heights = samples.count { it.altitude != null },
+        heartRates = samples.count { it.heartRate != null },
     )
 }
-
-// The heights done, without a route's.
-private fun hasAltitude(state: AppState) =
-    state.navigator.route == null && state.navigator.workout.samples.count { it.altitude != null } > 1
 
 private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: List<Metric>, links: PageLinks) {
     when (page) {

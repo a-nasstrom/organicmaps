@@ -11,7 +11,7 @@ struct WatchPalette: Equatable {
   private static let palettes = [WatchView.light, .dark, .neonBlue, .roadster].map(WatchPalette.init)
   private static let system: [Role: Color] = [
     \.accent: .orange, \.action: .blue, \.good: .green, \.danger: .red, \.pause: .yellow, \.heart: .red,
-    \.goodSurface: .green, \.warningSurface: .orange, \.dangerSurface: .red, \.progressDone: .green,
+    \.goodSurface: .green, \.warningSurface: .orange, \.dangerSurface: .red,
   ]
 
   private let view: WatchView
