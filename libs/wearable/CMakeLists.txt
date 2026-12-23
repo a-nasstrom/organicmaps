@@ -11,6 +11,8 @@ set(SRC
   elevation_profile.hpp
   guidance.cpp
   guidance.hpp
+  look.cpp
+  look.hpp
   maps_catalog.cpp
   maps_catalog.hpp
   place_info.cpp

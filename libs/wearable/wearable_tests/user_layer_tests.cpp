@@ -49,6 +49,27 @@ UNIT_TEST(UserLayer_Route)
   TEST(layer.IsEmpty(), ());
 }
 
+// The route, its approach and its start in the colors of the look given.
+UNIT_TEST(UserLayer_Look)
+{
+  UserLayer layer(1);
+  layer.SetRoute({{5, 5}, {95, 5}});
+  layer.SetApproach({{5, 95}, {5, 5}});
+  for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
+  {
+    auto const & look = GetLook(view);
+    layer.SetLook(look);
+    auto const frame = layer.Project(kScreen, ToScreen, 16);
+    TEST_GREATER(frame.m_lines.size(), 4, (view));
+    TEST_EQUAL(frame.m_lines[0].m_style.m_color, look.m_routeOutline, (view));
+    TEST_EQUAL(frame.m_lines[1].m_style.m_color, look.m_approach, (view));
+    TEST_EQUAL(frame.m_lines[2].m_style.m_color, look.m_routeOutline, (view));
+    TEST_EQUAL(frame.m_lines[3].m_style.m_color, look.m_route, (view));
+    TEST_EQUAL(frame.m_lines[4].m_style.m_color, look.m_chevron, (view));
+    TEST_EQUAL(frame.m_marks[0].m_outlineColor, look.m_route, (view));
+  }
+}
+
 // Chevrons along the route at street zooms: each spacing from the start, pointing the way, none zoomed out.
 UNIT_TEST(UserLayer_RouteChevrons)
 {

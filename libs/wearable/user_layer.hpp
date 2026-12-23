@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/look.hpp"
+
 #include "cpu_render/display_list.hpp"
 
 #include "geometry/point2d.hpp"
@@ -114,6 +116,8 @@ public:
   m2::RectD GetBounds() const;
   bool IsEmpty() const { return m_route.empty() && m_tracks.empty() && m_bookmarks.empty(); }
 
+  // The colors of the route and of the approach; the light view's until given.
+  void SetLook(Look const & look) { m_look = look; }
   void SetNamePlacement(NamePlacement placement) { m_namePlacement = placement; }
   // The names larger, as the phone's large font setting.
   void SetFontScale(double fontScale) { m_fontScale = fontScale; }
@@ -129,6 +133,7 @@ private:
   void AddRouteChevrons(m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const;
 
   double m_visualScale;
+  Look m_look = GetLook(View::Light);
   NamePlacement m_namePlacement = NamePlacement::Bottom;
   double m_fontScale = 1.0;
   std::vector<UserLine> m_tracks;
