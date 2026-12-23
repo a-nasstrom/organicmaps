@@ -54,6 +54,6 @@ struct MapPalette: ViewModifier {
   @EnvironmentObject private var model: MapModel
 
   func body(content: Content) -> some View {
-    content.environment(\.palette, .of(model.isDarkMap ? .dark : .light))
+    content.environment(\.palette, .of(model.view))
   }
 }

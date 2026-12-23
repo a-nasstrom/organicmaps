@@ -29,6 +29,7 @@ std::string DebugPrint(Metric metric)
   case Metric::Arrival: return "Arrival";
   case Metric::ClockTime: return "ClockTime";
   case Metric::TimeToSunset: return "TimeToSunset";
+  case Metric::RemainingAscent: return "RemainingAscent";
   case Metric::Count: break;
   }
   UNREACHABLE();
@@ -107,6 +108,7 @@ bool IsAvailable(Metric metric, WorkoutKind kind, bool navigating)
   case Metric::RemainingDistance:
   case Metric::RemainingTime:
   case Metric::Arrival: return navigating;
+  case Metric::RemainingAscent:
   case Metric::Count: return false;
   default: return true;
   }

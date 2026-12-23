@@ -241,6 +241,10 @@ struct NavigationStatsScreen: View {
       let seconds = navigator.position.flatMap { WatchDaylight.secondsToSunset(at: $0, now: Navigator.now)?.doubleValue }
       return MetricValue(metric.title, "sun.horizon.fill", palette.accent,
                          seconds.map { Duration.seconds($0).formattedForRoute } ?? "–")
+    // Of the side panel, not offered here.
+    case .remainingAscent:
+      return MetricValue(metric.title, "arrow.up.right", palette.accent,
+                         details?.remainingAscent.map(Measurement.altitude) ?? "–")
     @unknown default:
       return MetricValue("", "questionmark", palette.primaryText, "–")
     }

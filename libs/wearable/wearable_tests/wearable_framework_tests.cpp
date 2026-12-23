@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/navigation_screen.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "indexer/map_style.hpp"
@@ -232,8 +233,28 @@ UNIT_TEST(WearableFramework_Styles)
   TEST(!outdoors.m_geometry.empty(), ());
   TEST(GetColors(outdoors) != GetColors(light), ());
 
+  // Each view has its own map, and its colors go to the route.
+  auto const routeColor = [&]()
+  {
+    framework.GetUserLayer().SetRoute(
+        {framework.FromScreen(viewport, {50, 50}), framework.FromScreen(viewport, {300, 300})});
+    auto const frame = framework.GetUserFrame(viewport);
+    return std::any_of(frame.m_lines.begin(), frame.m_lines.end(), [&](auto const & line)
+    { return line.m_style.m_color == GetLook(GetView(framework.GetStyle())).m_route; });
+  };
+  for (auto const view : {View::NeonBlue, View::Roadster})
+  {
+    framework.SetStyle(GetMapStyle(view, false /* outdoors */));
+    auto const neon = framework.RenderTile(key);
+    TEST(GetColors(neon) != GetColors(dark), (view));
+    TEST_NOT_EQUAL(neon.m_backgroundColor, dark.m_backgroundColor, (view));
+    TEST_GREATER(framework.GetSymbolAtlas().GetSymbolsCount(), 100, (view));
+    TEST(routeColor(), (view));
+  }
+
   framework.SetStyle(MapStyleDefaultLight);
   TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());
+  TEST(routeColor(), ());
 }
 // The sample terrain block of the repository, kept as on the phone in a version folder.
 std::string CopyTerrain(std::string const & terrainDir)
@@ -380,7 +401,7 @@ UNIT_TEST(WearableFramework_HeadingUp)
   m2::PointD const center = mercator::FromLatLon(53.8983673, 27.560646);
   Viewport viewport{center, 16, 416, 496};
   viewport.m_heading = std::numbers::pi / 2;  // going east
-  viewport.m_centerOffsetPx = 100;
+  viewport.m_centerOffsetPx = {0, 100};
 
   // The center is drawn below the middle, east is up and north is to the left.
   m2::PointF const anchor = framework.ToScreen(viewport, center);
@@ -414,13 +435,64 @@ UNIT_TEST(WearableFramework_HeadingUp)
   }
 }
 
+// The position beside a panel and low, on the watches' smallest and largest screens: the map's points and the screen's
+// go one into the other, a tap at the position's place is the position, and the tiles cover the screen, its margin of a
+// frame too, at any heading.
+UNIT_TEST(WearableFramework_FollowedBesideAPanel)
+{
+  WearableFramework framework({});
+  m2::PointD const position = mercator::FromLatLon(46.6215, 14.2990);
+  struct Watch
+  {
+    uint32_t m_width, m_height;
+    bool m_isRound;
+  };
+  for (auto const & [width, height, isRound] :
+       {Watch{384, 384, true}, {480, 480, true}, {324, 394, false}, {410, 502, false}})
+  {
+    for (double const panel : {0.0, 0.32})
+    {
+      m2::PointD const size(width, height);
+      auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, true /* isNavigating */);
+      // The screen, then a frame composed bigger around it, as both watches draw it.
+      for (uint32_t const margin : {0, 96})
+      {
+        Viewport viewport{position, 17.5, width + 2 * margin, height + 2 * margin};
+        viewport.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
+        float const w = viewport.m_widthPx, h = viewport.m_heightPx;
+        for (int degrees = 0; degrees < 360; degrees += 10)
+        {
+          viewport.m_heading = degrees * std::numbers::pi / 180;
+          m2::PointF const place(margin + anchor.x * size.x, margin + anchor.y * size.y);
+          TEST(framework.ToScreen(viewport, position).EqualDxDy(place, 1e-2f), (width, panel, degrees));
+          TEST_LESS(mercator::DistanceOnEarth(framework.FromScreen(viewport, place), position), 0.01, ());
+          auto const tiles = framework.GetVisibleTiles(viewport);
+          // Along all the edges, the corners included: the rest is within them.
+          for (float share = 0; share <= 1; share += 0.125f)
+          {
+            for (auto const & px : {m2::PointF(share * w, 0), m2::PointF(share * w, h), m2::PointF(0, share * h),
+                                    m2::PointF(w, share * h)})
+            {
+              m2::PointD const p = framework.FromScreen(viewport, px);
+              TEST(framework.ToScreen(viewport, p).EqualDxDy(px, 1e-2f), (width, panel, degrees, px));
+              TEST(std::any_of(tiles.begin(), tiles.end(), [&](VisibleTile const & t)
+              { return cpu_render::GetTileRect(t.m_key).IsPointInside(p); }),
+                   (width, panel, degrees, px));
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 UNIT_TEST(WearableFramework_HeadingUpLabels)
 {
   WearableFramework framework({});
   TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
   Viewport viewport{mercator::FromLatLon(53.8983673, 27.560646), 16, 416, 496};
   viewport.m_heading = 2.5;
-  viewport.m_centerOffsetPx = 80;
+  viewport.m_centerOffsetPx = {60, 80};
   auto const tiles = framework.GetVisibleTiles(viewport);
   for (auto const & tile : tiles)
     framework.RenderTile(tile.m_key);
@@ -434,5 +506,73 @@ UNIT_TEST(WearableFramework_HeadingUpLabels)
     // Readable: never upside down.
     TEST(text.m_angle > -kHalfPi - 1e-4f && text.m_angle <= kHalfPi + 1e-4f, (text.m_text, text.m_angle));
   }
+}
+
+UNIT_TEST(WearableFramework_Outing)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  FakeMeasurer const measurer;
+  Viewport viewport{mercator::FromLatLon(53.8983673, 27.560646), 17, 416, 496};
+  auto const place = [&]() { return framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer); };
+  for (auto const & tile : framework.GetVisibleTiles(viewport))
+    framework.RenderTile(tile.m_key);
+  auto const before = place();
+  TEST(!before.m_symbols.empty() && !before.m_texts.empty() && !before.m_targets.empty(), ());
+  TEST(before.m_capsules.empty() && before.m_badges.empty() && !before.m_wayName, ());
+
+  // The nearest named street to the middle, taken from the map's own labels: the user stands at its label.
+  auto const street =
+      std::find_if(before.m_texts.begin(), before.m_texts.end(), [](auto const & text) { return text.m_angle != 0; });
+  TEST(street != before.m_texts.end(), ());
+  m2::PointD const position = framework.FromScreen(viewport, street->m_center);
+
+  for (double const heading : {0.0, 1.0})
+  {
+    viewport.m_heading = heading;
+    for (auto const & tile : framework.GetVisibleTiles(viewport))
+      framework.RenderTile(tile.m_key);
+    framework.SetOuting({});
+    TEST(framework.SetOuting({true, position, 1000}), ());
+    // The same again, or a step aside: nothing to place again.
+    TEST(!framework.SetOuting({true, position, 1000}), ());
+
+    // Without tiles rendered again: neither icons nor the text of a town stay, and a tap finds nothing hidden.
+    auto const onOuting = place();
+    TEST(onOuting.m_symbols.empty() && onOuting.m_texts.empty(), (onOuting.m_texts.size()));
+    TEST_EQUAL(onOuting.m_targets.size(), onOuting.m_capsules.size() + onOuting.m_badges.size(), ());
+    TEST(onOuting.m_wayName, ());
+    TEST_EQUAL(onOuting.m_wayName->m_text.m_text, street->m_text, ());
+    // Upright under the user.
+    TEST_EQUAL(onOuting.m_wayName->m_text.m_angle, 0, ());
+    TEST_EQUAL(onOuting.m_wayName->m_text.m_center.x, 0, ());
+    TEST_GREATER(onOuting.m_wayName->m_rect.minY(), 0, ());
+    // Its place is kept free.
+    m2::RectF rect = onOuting.m_wayName->m_rect;
+    rect.Offset(framework.ToScreen(viewport, position));
+    for (auto const & target : onOuting.m_targets)
+      TEST(!rect.IsIntersect(target.m_rect), (target.m_name));
+  }
+
+  // Colors of the view.
+  framework.SetStyle(MapStyleOutdoorsRoadster);
+  TEST_EQUAL(place().m_wayName->m_fillColor, GetLook(View::Roadster).m_capsule, ());
+
+  // Away from any way there is no name, and it is told once that it is gone.
+  TEST(framework.SetOuting({true, mercator::FromLatLon(10, 10), 300}), ());
+  TEST(!place().m_wayName, ());
+  TEST(!framework.SetOuting({true, {}, 300}), ());
+
+  // Ended: everything as before.
+  framework.SetStyle(MapStyleDefaultLight);
+  TEST(framework.SetOuting({}), ());
+  TEST(!framework.SetOuting({}), ());
+  viewport.m_heading = 0;
+  for (auto const & tile : framework.GetVisibleTiles(viewport))
+    framework.RenderTile(tile.m_key);
+  auto const after = place();
+  TEST_EQUAL(after.m_symbols.size(), before.m_symbols.size(), ());
+  TEST_EQUAL(after.m_texts.size(), before.m_texts.size(), ());
+  TEST(!after.m_wayName, ());
 }
 }  // namespace wearable_framework_tests

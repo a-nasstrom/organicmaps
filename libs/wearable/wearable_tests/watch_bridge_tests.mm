@@ -1,12 +1,16 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
+#import "MWMWatchMapLabels+Core.h"
+#import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
+#import "MWMWatchSidePanel.h"
 
 #import <objc/runtime.h>
 
@@ -671,5 +675,122 @@ UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
   TEST(workout.wantsTerrain, ());
   SetClock(kMonoStart + 2 + wearable::Barometer::kStaleSeconds, 1'766'000'000'000);
   TEST(!workout.wantsTerrain, ("The barometer stopped"));
+}
+
+// The side panel, the cards and the notices as Swift asks for them, for the inputs of the fixture.
+Line AskSidePanel(Line const & in)
+{
+  using namespace side_panel_cases;
+  auto const number = [](std::optional<double> const & value) -> NSNumber * { return value ? @(*value) : nil; };
+  if (in.m_key == "panel_in")
+  {
+    auto const core = ToPanelInput(in);
+    MWMWatchSidePanelInput * input = [[MWMWatchSidePanelInput alloc] init];
+    input.kind = static_cast<MWMWatchWorkoutKind>(core.m_kind);
+    input.screenSize = CGSizeMake(core.m_screen.m_width, core.m_screen.m_height);
+    input.isRound = core.m_screen.m_isRound;
+    input.accentMode = static_cast<MWMWatchAccentMode>(core.m_accentMode);
+    input.heartRate = number(core.m_heartRate);
+    input.metersDone = number(core.m_metersDone);
+    input.ascent = number(core.m_ascent);
+    input.speed = number(core.m_speed);
+    input.isPositionLost = core.m_isPositionLost;
+    input.isPausedByUser = core.m_isPausedByUser;
+    input.isAutoPaused = core.m_isAutoPaused;
+    if (core.m_route)
+    {
+      MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
+      route.metersToTurn = number(core.m_route->m_metersToTurn);
+      route.isTurnDue = core.m_route->m_isTurnDue;
+      route.isOffRoute = core.m_route->m_isOffRoute;
+      route.isWrongWay = core.m_route->m_isWrongWay;
+      route.isOnApproach = core.m_route->m_isOnApproach;
+      route.metersLeft = number(core.m_route->m_metersLeft);
+      route.ascentLeft = number(core.m_route->m_ascentLeft);
+      route.arrivalSeconds = number(core.m_route->m_arrivalSeconds);
+      route.completion = number(core.m_route->m_completion);
+      input.route = route;
+    }
+    MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:input];
+    MWMWatchPanelTurn * turn = panel.turn;
+    MWMWatchPanelField * accent = panel.accentField;
+    return MakeLine("panel", {static_cast<double>(panel.state), Known(panel.heartRate),
+                              turn ? std::optional<double>(turn.meters) : std::nullopt, turn.isEmphasised ? 1.0 : 0.0,
+                              static_cast<double>(panel.mainField.metric), Known(panel.mainField.value),
+                              accent ? std::optional<double>(accent.metric) : std::nullopt, Known(accent.value),
+                              panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share});
+  }
+  if (in.m_key == "cards_in")
+  {
+    auto const state = ToCardsState(in);
+    std::vector<std::optional<double>> cards;
+    for (NSNumber * card in [MWMWatchLists cardsWhenPausedByUser:state.m_isPausedByUser
+                                                 metersFromStart:number(state.m_metersFromStart)
+                                                      countsLaps:state.m_countsLaps])
+      cards.push_back(card.doubleValue);
+    return MakeLine("cards", std::move(cards));
+  }
+  auto const input = ToNoticeInput(in);
+  NSMutableArray<NSNumber *> * waiting = [NSMutableArray array];
+  for (auto const notice : input.m_waiting)
+    [waiting addObject:@(static_cast<NSInteger>(notice))];
+  MWMWatchPanelTurn * turn = input.m_turn ? [[MWMWatchPanelTurn alloc] initWithMeters:input.m_turn->m_meters
+                                                                           emphasised:input.m_turn->m_isEmphasised]
+                                          : nil;
+  return MakeLine("notice", {static_cast<double>([MWMWatchSidePanel noticeOfWaiting:waiting turn:turn])});
+}
+
+// Mutations tried, each failing it (2026-12-23): the turn never due, the climb left from the arrival, the turn of a
+// notice never emphasised, the laps from the pause.
+UNIT_TEST(WatchBridge_SidePanelIsTheCore)
+{
+  if (!RegenerationFolder())
+    side_panel_cases::TestFixture("watchOS", &AskSidePanel);
+}
+
+// The labels go to the app as the core placed them, each image once.
+UNIT_TEST(WatchBridge_MapLabels)
+{
+  using cpu_render::OverlayKind;
+  watch::CoreTextMeasurer const measurer;
+  cpu_render::PlacedText text{"1240", {20, 0xFF102030, 0xFFFFFFFF}, {50, 60}, 0.5f};
+  cpu_render::PlacedCapsule capsule{{"Dobratsch", {24, 0xFF000000, 0}, {200, 100}, 0}, {100, 82, 300, 118}, 0xFFFFFFFF};
+  cpu_render::PlacedOverlays placed;
+  placed.m_texts = {text, text};
+  placed.m_capsules = {capsule};
+  placed.m_badges = {{OverlayKind::Toilets, {30, 40}, 12, 15, 0xFF111111, 0xFF222222}, {OverlayKind::Mark, {1, 2}}};
+
+  cpu_render::SymbolAtlas const atlas;
+  watch::SymbolImages symbols(nullptr, atlas);
+  watch::LabelImages images;
+  auto labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed symbols:symbols images:images];
+  TEST_EQUAL(labels.labels.count, 2, ());
+  TEST(labels.labels[0].image == labels.labels[1].image, ());
+  TEST_EQUAL(labels.labels[0].centerPx.x, 50, ());
+  TEST_EQUAL(labels.labels[0].centerPx.y, 60, ());
+  TEST_EQUAL(labels.labels[0].angle, 0.5, ());
+  // With its halo.
+  TEST_GREATER(labels.labels[0].sizePx.width, measurer.Measure("1240", 20).x + 4, ());
+
+  TEST_EQUAL(labels.capsules.count, 1, ());
+  TEST_EQUAL(labels.capsules[0].centerPx.x, 200, ());
+  TEST_EQUAL(labels.capsules[0].sizePx.width, 202, ());
+  TEST_EQUAL(labels.capsules[0].sizePx.height, 38, ());
+  TEST_EQUAL(labels.badges.count, 2, ());
+  TEST_EQUAL(labels.badges[0].symbol, MWMWatchAheadKindToilets, ());
+  TEST_EQUAL(labels.badges[0].centerPx.y, 40, ());
+  TEST_EQUAL(labels.badges[0].radiusPx, 12, ());
+  TEST_EQUAL(labels.badges[0].symbolSizePx, 15, ());
+  TEST_EQUAL(labels.badges[0].fillArgb, 0xFF111111, ());
+  TEST_EQUAL(labels.badges[0].symbolArgb, 0xFF222222, ());
+  TEST_EQUAL(labels.badges[1].symbol, MWMWatchAheadKindMark, ());
+  TEST(!labels.wayName, ());
+
+  placed.m_wayName = capsule;
+  // The images outlive the cache.
+  images.Clear();
+  TEST_EQUAL(CGImageGetWidth(labels.capsules[0].image), 202, ());
+  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed symbols:symbols images:images];
+  TEST(labels.wayName.image == labels.capsules[0].image, ());
 }
 }  // namespace watch_bridge_tests

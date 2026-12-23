@@ -48,12 +48,28 @@ internal object WearMapNative {
         widthPx: Int,
         heightPx: Int,
         headingDegrees: Double,
-        centerOffsetPx: Float,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
     ): FloatArray
 
     /** True when the style changed: its symbols then differ too. */
     @JvmStatic
-    external fun nativeSetStyle(map: Long, outdoors: Boolean, dark: Boolean): Boolean
+    external fun nativeSetStyle(map: Long, outdoors: Boolean, view: Int): Boolean
+
+    /**
+     * What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position if known
+     * and the screen's width beside the panel. True when the labels must be placed again; the tiles stay.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeSetOuting(
+        map: Long,
+        isActive: Boolean,
+        hasPosition: Boolean,
+        lat: Double,
+        lon: Double,
+        freeWidthPx: Float,
+    ): Boolean
 
     @JvmStatic
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)
@@ -90,7 +106,8 @@ internal object WearMapNative {
         widthPx: Int,
         heightPx: Int,
         headingDegrees: Double,
-        centerOffsetPx: Float,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
         measurer: TextMeasurer,
     ): ByteArray
 
@@ -121,7 +138,8 @@ internal object WearMapNative {
         widthPx: Int,
         heightPx: Int,
         headingDegrees: Double,
-        centerOffsetPx: Float,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
     ): ByteArray
 
     /** The named icon or label of the last frame nearest to its point, see WearMap::PlaceAt. */
@@ -456,9 +474,26 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
 
-    /** The auto zoom may act this long after a double tap or a +/- button (wearable::screen::MayAutoZoom). */
+    /**
+     * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
+     * this share of the width at the left edge, low while navigating (wearable::screen::GetFollowedAnchor).
+     */
     @JvmStatic
-    external fun nativeMayAutoZoom(secondsSinceZoom: Double): Boolean
+    external fun nativeFollowedAnchor(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelWidth: Double,
+        isNavigating: Boolean,
+    ): DoubleArray
+
+    /** The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom). */
+    @JvmStatic
+    external fun nativeGuidedZoom(isBicycle: Boolean, speedMps: Double): Double
+
+    /** The zoom the auto zoom sets with a position; `zoom` itself for none (wearable::screen::GetAutoZoom). */
+    @JvmStatic
+    external fun nativeAutoZoom(zoom: Double, isBicycle: Boolean, speedMps: Double, secondsSinceZoom: Double): Double
 
     /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
     @JvmStatic

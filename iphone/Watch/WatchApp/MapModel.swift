@@ -16,12 +16,12 @@ struct WatchMapCore {
 }
 
 /// How the map is shown: the center, the zoom, the direction at the top in degrees clockwise from the north and the
-/// pixels below the middle where the center is.
+/// pixels right of and below the middle where the center is.
 struct MapCamera {
   var center: CLLocationCoordinate2D
   var zoom: Double
   var heading: Double
-  var centerOffsetPx: CGFloat
+  var centerOffsetPx: CGPoint
 }
 
 /// The last frame of the map and what moves over it at the screen's rate. The frame is composed on the CPU, now
@@ -31,6 +31,8 @@ struct MapCamera {
 final class MapLayer: ObservableObject {
   struct Frame {
     let image: CGImage
+    /// Drawn over the image, each at its place there (MapLabelsView).
+    let labels: WatchMapLabels
     /// How the frame shows the map.
     let camera: MapCamera
     let sizePx: CGSize
@@ -70,7 +72,6 @@ final class MapModel: NSObject, ObservableObject {
   private enum Constants {
     static let defaultZoom = 15.0
     static let myPositionZoom = 16.0
-    static let navigationZoom = 17.0
     static let latitudeKey = "WatchMapLatitude"
     static let longitudeKey = "WatchMapLongitude"
     static let zoomKey = "WatchMapZoom"
@@ -84,10 +85,6 @@ final class MapModel: NSObject, ObservableObject {
     static let zoomButtonsKey = "WatchZoomButtons"
     static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
-    /// Auto zoom: the zoom at walking pace and below, one less per doubling of the speed.
-    static let autoZoomMax = 17.0
-    static let autoZoomMin = 14.0
-    static let autoZoomBaseSpeed = 2.5
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
     /// the share left falls as e^(-t/τ) (our choice: the position within a second, a turn within some 0.4 s). The
     /// directions themselves are smoothed by the core (WatchHeading); this only animates between its values.
@@ -115,11 +112,13 @@ final class MapModel: NSObject, ObservableObject {
     static let tilesBatchSeconds: TimeInterval = 0.1
   }
 
-  /// Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place.
+  /// The view chosen, as the phone's appearance setting; automatic is light or dark by the sun at the user's place.
   enum Appearance: String, CaseIterable {
     case auto
     case light
     case dark
+    case neonBlue
+    case roadster
   }
 
   /// The core map, used only on the render queue.
@@ -315,6 +314,10 @@ final class MapModel: NSObject, ObservableObject {
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
+  /// A navigation or a recording goes on: the map is shown close (wearable::screen::GetGuidedZoom).
+  private var isOuting: Bool { isNavigating || powerState.isActive }
+  /// The outing's zoom is a bicycle's, a level farther than a walk's; so is the phone's route by anything but feet.
+  private var zoomsAsBicycle = false
   /// A recovered workout's last journaled position, shown until the first fix.
   private var resumedAt: CLLocationCoordinate2D?
   /// The compass's look and the course of the way, smoothed by the core as on Wear OS.
@@ -345,10 +348,12 @@ final class MapModel: NSObject, ObservableObject {
   private var workoutMark: WorkoutMark?
   /// The next change of moving or lost without a position.
   private var trackerCheck: Task<Void, Never>?
-  /// The style the core map has: outdoors and dark.
-  private var appliedStyle: (outdoors: Bool, dark: Bool)?
-  /// The map is drawn in its dark style now: the controls over it follow.
-  @Published private(set) var isDarkMap = false
+  /// The style the core map has: outdoors and the view.
+  private var appliedStyle: (outdoors: Bool, view: WatchView)?
+  /// By the appearance setting or the sun: the whole interface follows.
+  @Published private(set) var view = WatchView.light
+  /// The controls over the map are more or less see-through by it.
+  var isDarkMap: Bool { view != .light }
   private var lastAppearanceCheck = Date.distantPast
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
@@ -473,6 +478,7 @@ final class MapModel: NSObject, ObservableObject {
         guard let self else { return }
         self.map = map
         self.applyStyle()
+        self.updateOuting()
         self.hasMaps = hasMaps
         self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions, brokenIds: brokenIds))
         if !self.hasSavedCenter, self.myLocation == nil {
@@ -491,6 +497,7 @@ final class MapModel: NSObject, ObservableObject {
     let sizePx = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     guard sizePx != self.sizePx else { return }
     self.sizePx = sizePx
+    updateOuting()
     updateFreeArea()
     if fitted?.isPending == true {
       fit()
@@ -618,14 +625,15 @@ final class MapModel: NSObject, ObservableObject {
     isFollowing = true
     returning = nil
     guard let target = shownPosition ?? shownCoordinate else { return }
-    let minZoom = isNavigating ? Constants.navigationZoom : Constants.myPositionZoom
+    let minZoom = isOuting ? MWMWatchMap.guidedZoom(isBicycle: zoomsAsBicycle, speed: speed) : Constants.myPositionZoom
     if zoom < minZoom {
       animateZoom(to: minZoom)
     }
     if smoothsMovement, let map, sizePx.width > 0 {
       let point = map.point(at: target, center: from.center, zoom: from.zoom, heading: from.heading,
                             centerOffsetPx: from.centerOffsetPx, sizePx: sizePx)
-      let screens = hypot(point.x - sizePx.width / 2, point.y - sizePx.height / 2 - from.centerOffsetPx) /
+      let screens = hypot(point.x - sizePx.width / 2 - from.centerOffsetPx.x,
+                          point.y - sizePx.height / 2 - from.centerOffsetPx.y) /
         min(sizePx.width, sizePx.height)
       let seconds = max(Constants.returnMinSeconds, screens / Constants.returnScreensPerSecond)
       if seconds <= Constants.returnMaxSeconds {
@@ -646,6 +654,7 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     resumedAt = coordinate
+    updateOuting()
     returning = nil
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -896,6 +905,10 @@ final class MapModel: NSObject, ObservableObject {
     updateMapHeading(force: true)
     moveShown()
     if startsNavigation {
+      // The phone's route tells its way of travel, the watch's own its navigator (setBicycle).
+      if state.routerType != nil {
+        zoomsAsBicycle = state.routeType != .pedestrian
+      }
       isNorthUpNavigating = false
       showMyPosition()
     } else if isNew, !state.isNavigating, let polyline = state.polyline {
@@ -1075,17 +1088,19 @@ final class MapModel: NSObject, ObservableObject {
     guard map != nil else { return }
     // Before the first position, by the sun over the map's last place: no light map in the night until it comes.
     let place = myLocation?.coordinate ?? (hasSavedCenter ? center : nil)
-    let dark = switch appearance {
-    case .light: false
-    case .dark: true
-    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false
+    let newView: WatchView = switch appearance {
+    case .light: .light
+    case .dark: .dark
+    case .neonBlue: .neonBlue
+    case .roadster: .roadster
+    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false ? .dark : .light
     }
     let outdoors = isOutdoors
-    guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }
-    appliedStyle = (outdoors, dark)
-    isDarkMap = dark
+    guard appliedStyle?.outdoors != outdoors || appliedStyle?.view != newView else { return }
+    appliedStyle = (outdoors, newView)
+    view = newView
     let core = core
-    queue.async { core.map?.setStyle(outdoors: outdoors, dark: dark) }
+    queue.async { core.map?.setStyle(outdoors: outdoors, view: newView) }
     requestRender()
   }
 
@@ -1187,21 +1202,33 @@ final class MapModel: NSObject, ObservableObject {
   /// While navigating and following the position, the map turns with the user, as the phone's and
   /// outdoor apps' navigation do, and the position sits low to show more of the way ahead; north up
   /// otherwise.
-  private var navigationView: (heading: Double, centerOffsetPx: CGFloat) {
+  private var navigationView: (heading: Double, centerOffsetPx: CGPoint) {
     let followed = followedView
     guard let returning, let progress = returnProgress else { return followed }
     // Back to the position the map turns and moves its center to where the following shows them.
     let from = returning.from
+    let offset = from.centerOffsetPx, target = followed.centerOffsetPx
     return (Self.turn(from.heading, toward: followed.heading, share: progress).0,
-            from.centerOffsetPx + (followed.centerOffsetPx - from.centerOffsetPx) * progress)
+            CGPoint(x: offset.x + (target.x - offset.x) * progress, y: offset.y + (target.y - offset.y) * progress))
   }
 
-  private var followedView: (heading: Double, centerOffsetPx: CGFloat) {
-    guard isFollowing else { return (0, 0) }
-    // Navigating: below the middle, above the panel of what is left.
-    let offsetShare = isNavigating ? 0.15 : 0
+  private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
+    guard isFollowing else { return (0, .zero) }
+    // The core's place of the position: low while navigating, beside the panel.
+    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isNavigating: isNavigating)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
-    return (shownMapHeading, sizePx.height * offsetShare)
+    return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
+  }
+
+  /// The share of the screen's width a panel at its left edge takes: the followed position is in the middle of the
+  /// rest. None yet.
+  var panelWidth = 0.0 {
+    didSet {
+      if panelWidth != oldValue {
+        updateOuting()
+        cameraDidMove()
+      }
+    }
   }
 
   /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
@@ -1268,6 +1295,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The drawn position, heading, arrow and triangle go to the latest ones: at once, or gliding on a bright screen.
   private func moveShown() {
+    updateOuting()
     let target = shownCoordinate
     let jumps = target.flatMap { target in
       shownPosition.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude)
@@ -1400,6 +1428,7 @@ final class MapModel: NSObject, ObservableObject {
       resumedAt = nil
     }
     if let mark {
+      zoomsAsBicycle = mark.isBicycle
       positionTracker.setBicycle(mark.isBicycle)
     }
     updateTracker()
@@ -1409,6 +1438,7 @@ final class MapModel: NSObject, ObservableObject {
   /// The way of travel of the route followed before its workout begins (the approach to its start).
   func setBicycle(_ isBicycle: Bool) {
     guard workoutMark == nil else { return }
+    zoomsAsBicycle = isBicycle
     positionTracker.setBicycle(isBicycle)
     updateTracker()
   }
@@ -1493,11 +1523,12 @@ final class MapModel: NSObject, ObservableObject {
       // The frame is centered on the screen; its center's point goes where the camera shows it now.
       let point = screenPointPx(of: shown.center, map: map, camera: camera)
       var placement = MapLayer.Placement(
-        offset: CGSize(width: (point.x - sizePx.width / 2) / scale,
-                       height: (point.y - sizePx.height / 2 - shown.centerOffsetPx) / scale),
+        offset: CGSize(width: (point.x - sizePx.width / 2 - shown.centerOffsetPx.x) / scale,
+                       height: (point.y - sizePx.height / 2 - shown.centerOffsetPx.y) / scale),
         rotation: (shown.heading - camera.heading + 540).truncatingRemainder(dividingBy: 360) - 180,
         scale: pow(2, camera.zoom - shown.zoom),
-        anchor: UnitPoint(x: 0.5, y: 0.5 + shown.centerOffsetPx / frame.sizePx.height)
+        anchor: UnitPoint(x: 0.5 + shown.centerOffsetPx.x / frame.sizePx.width,
+                          y: 0.5 + shown.centerOffsetPx.y / frame.sizePx.height)
       )
       if placement.rotation == 0, placement.scale == 1 {
         // Moved by whole pixels the frame stays sharp.
@@ -1577,12 +1608,13 @@ final class MapModel: NSObject, ObservableObject {
       var pendingTiles = 0
       let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: frameSizePx,
                                pendingTiles: &pendingTiles)
+      let labels = map.labels
       let hasMovedLabels = map.hasMovedLabels
       DispatchQueue.main.async {
         guard let self else { return }
-        if let frame {
+        if let frame, let labels {
           // Placed for the camera now: the map moved on while it was composed.
-          self.layer.frame = MapLayer.Frame(image: frame, camera: camera, sizePx: frameSizePx)
+          self.layer.frame = MapLayer.Frame(image: frame, labels: labels, camera: camera, sizePx: frameSizePx)
           self.updateLayer()
         }
         self.isRendering = false
@@ -1595,6 +1627,18 @@ final class MapModel: NSObject, ObservableObject {
           self.placeLabelsLater()
         }
       }
+    }
+  }
+
+  /// The map of an outing tells only what a hiker reads, and the name of the way being followed: a frame is drawn when
+  /// that changes.
+  private func updateOuting() {
+    let core = core, isOuting = isOuting
+    let position = shownCoordinate ?? resumedAt ?? kCLLocationCoordinate2DInvalid
+    let freeWidthPx = sizePx.width * (1 - panelWidth)
+    queue.async { [weak self] in
+      guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx) == true else { return }
+      DispatchQueue.main.async { self?.requestRender() }
     }
   }
 
@@ -1650,13 +1694,11 @@ final class MapModel: NSObject, ObservableObject {
     if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
       isFollowing = true
       let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
-      if isNavigating, autoZoom, speed >= 0, MWMWatchMap.mayAutoZoom(secondsAfterZoom: sinceZoom) {
-        let target = Constants.autoZoomMax - log2(max(speed, Constants.autoZoomBaseSpeed) /
-          Constants.autoZoomBaseSpeed)
-        let clamped = min(max(target, Constants.autoZoomMin), Constants.autoZoomMax)
-        // Steps of a quarter level, not to redraw the tiles at every speed change.
-        if abs(clamped - zoom) >= 0.25 {
-          zoom = (clamped * 4).rounded() / 4
+      if isOuting, autoZoom {
+        let target = MWMWatchMap.autoZoom(from: zoom, isBicycle: zoomsAsBicycle, speed: speed,
+                                          secondsAfterZoom: sinceZoom)
+        if target != zoom {
+          zoom = target
         }
       }
     }
@@ -1703,6 +1745,7 @@ extension MapModel {
     guard powerState.isActive != isActive else { return }
     powerState.isActive = isActive
     updatePower()
+    updateOuting()
   }
 
   private func updatePower() {

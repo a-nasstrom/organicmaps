@@ -30,7 +30,8 @@ UNIT_TEST(TerrainIsolinesStyle)
     GetStyleReader().SetCurrentStyle(kDefaultMapStyle);
     classificator::Load();
   });
-  for (auto const style : {MapStyleDefaultLight, MapStyleDefaultDark, MapStyleOutdoorsLight, MapStyleOutdoorsDark})
+  for (auto const style : {MapStyleDefaultLight, MapStyleDefaultDark, MapStyleOutdoorsLight, MapStyleOutdoorsDark,
+                           MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
   {
     GetStyleReader().SetCurrentStyle(style);
     classificator::Load();

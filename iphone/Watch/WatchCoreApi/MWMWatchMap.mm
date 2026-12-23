@@ -1,4 +1,5 @@
 #import "MWMWatchMap+Core.h"
+#import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPlaceInfo+Core.h"
 
 #import "WatchCanvas.hpp"
@@ -63,13 +64,13 @@ wearable::screen::Screen MakeScreen(NSArray<NSNumber *> * controls, CGSize sizeP
 }
 
 wearable::Viewport MakeViewport(CLLocationCoordinate2D center, double zoom, double headingDegrees,
-                                CGFloat centerOffsetPx, CGSize sizePx)
+                                CGPoint centerOffsetPx, CGSize sizePx)
 {
   wearable::Viewport viewport{mercator::FromLatLon(center.latitude, center.longitude),
                               wearable::WearableFramework::ClampZoom(zoom), static_cast<uint32_t>(sizePx.width),
                               static_cast<uint32_t>(sizePx.height)};
   viewport.m_heading = headingDegrees * M_PI / 180;
-  viewport.m_centerOffsetPx = static_cast<float>(centerOffsetPx);
+  viewport.m_centerOffsetPx = {static_cast<float>(centerOffsetPx.x), static_cast<float>(centerOffsetPx.y)};
   return viewport;
 }
 
@@ -101,19 +102,6 @@ bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
 bool SameView(wearable::Viewport const & a, wearable::Viewport const & b)
 {
   return SameScale(a, b) && a.m_center == b.m_center;
-}
-
-void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
-{
-  for (auto & symbol : placed.m_symbols)
-    symbol.m_rect.Offset(d);
-  for (auto & text : placed.m_texts)
-    text.m_center += d;
-  for (auto & target : placed.m_targets)
-  {
-    target.m_rect.Offset(d);
-    target.m_anchor += d;
-  }
 }
 
 CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
@@ -253,6 +241,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   std::string _language;
   std::unique_ptr<watch::SymbolImages> _symbols;
   watch::CoreTextMeasurer _measurer;
+  watch::LabelImages _labelImages;
 
   // Most recently used first.
   std::list<cpu_render::TileKey> _tileOrder;
@@ -271,7 +260,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   BOOL _needsFrame;
   BOOL _needsPlacement;
   BOOL _hasMovedLabels;
-  CGFloat _centerOffsetPx;
+  CGPoint _centerOffsetPx;
 }
 
 + (double)minZoom
@@ -401,6 +390,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _framework->GetUserLayer().SetApproach(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
 }
 
+- (BOOL)setOuting:(BOOL)isActive position:(CLLocationCoordinate2D)position freeWidthPx:(CGFloat)freeWidthPx
+{
+  wearable::Outing outing{static_cast<bool>(isActive), {}, static_cast<float>(freeWidthPx)};
+  if (CLLocationCoordinate2DIsValid(position))
+    outing.m_position = mercator::FromLatLon(position.latitude, position.longitude);
+  if (!_framework->SetOuting(outing))
+    return NO;
+  [self setNeedsPlacement];
+  return YES;
+}
+
 - (void)setRegions:(NSArray<NSData *> *)rings
 {
   [self setNeedsPlacement];
@@ -511,15 +511,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return @(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
-- (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark
+- (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view
 {
-  MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
-                                  : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
+  MapStyle const style = wearable::GetMapStyle(static_cast<wearable::View>(view), outdoors);
   if (style == _framework->GetStyle())
     return;
   [self setNeedsPlacement];
   _framework->SetStyle(style);
-  // The light and dark symbols differ.
+  // The views' symbols differ.
   CGImageRef const atlas = CreateSymbolsAtlasImage();
   _symbols = std::make_unique<watch::SymbolImages>(atlas, _framework->GetSymbolAtlas());
   CGImageRelease(atlas);
@@ -579,9 +578,21 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-+ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth navigating:(BOOL)isNavigating
 {
-  return wearable::screen::MayAutoZoom(seconds);
+  auto const anchor =
+      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, isNavigating);
+  return CGPointMake(anchor.x, anchor.y);
+}
+
++ (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps
+{
+  return wearable::screen::GetGuidedZoom(isBicycle, speedMps);
+}
+
++ (double)autoZoomFrom:(double)zoom byBicycle:(BOOL)isBicycle speed:(double)speedMps secondsAfterZoom:(double)seconds
+{
+  return wearable::screen::GetAutoZoom(zoom, isBicycle, speedMps, seconds);
 }
 
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
@@ -605,7 +616,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, sizePx);
 }
 
-- (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx
+- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx
 {
   _headingDegrees = heading;
   _centerOffsetPx = centerOffsetPx;
@@ -625,7 +636,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                     heading:(double)heading
-                             centerOffsetPx:(CGFloat)centerOffsetPx
+                             centerOffsetPx:(CGPoint)centerOffsetPx
                                      sizePx:(CGSize)sizePx
 {
   wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
@@ -638,7 +649,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
                      heading:(double)heading
-              centerOffsetPx:(CGFloat)centerOffsetPx
+              centerOffsetPx:(CGPoint)centerOffsetPx
                       sizePx:(CGSize)sizePx
 {
   wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, sizePx);
@@ -749,7 +760,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   wearable::UserFrame const user = _framework->GetUserFrame(viewport);
   watch::DrawUserFrame(context, user);
   [self placeOverlaysFor:viewport tiles:tiles userLabels:user.m_labels];
-  watch::DrawOverlays(context, _placed, *_symbols);
+  _labels = [[MWMWatchMapLabels alloc] initWithPlaced:_placed symbols:*_symbols images:_labelImages];
   _lastViewport = viewport;
 
   CGImageRef const frame = CGBitmapContextCreateImage(context);
@@ -775,7 +786,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     {
       m2::PointF const from = _framework->ToScreen(_placedViewport, _placedViewport.m_center);
       m2::PointF const to = _framework->ToScreen(viewport, _placedViewport.m_center);
-      Shift(_placed, to - from);
+      _placed.Shift(to - from);
       _placedViewport = viewport;
       _hasMovedLabels = YES;
       return;
@@ -836,6 +847,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   // The tiles of the last frame are drawn first again when the app comes back: they are the most recent.
   size_t const visible = _framework->GetVisibleTiles(_lastViewport).size();
   [self evictTilesOver:std::min(visible, _tileOrder.size())];
+  _labelImages.Clear();
   LOG(LINFO, ("Kept", _tileOrder.size(), "tile images"));
 }
 

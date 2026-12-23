@@ -73,6 +73,16 @@ UNIT_TEST(WorkoutMetrics_Choices)
   TEST(std::find(ride.begin(), ride.end(), Metric::Arrival) != ride.end(), ());
 }
 
+// The climb left is of the side panel: not offered on the pages, nor taken from kept text.
+UNIT_TEST(WorkoutMetrics_RemainingAscentIsOfThePanel)
+{
+  for (auto const kind : {WorkoutKind::Walk, WorkoutKind::Ride})
+  {
+    TEST(!IsAvailable(Metric::RemainingAscent, kind, true), ());
+    TEST(!FromString(ToString({{Metric::RemainingAscent}}), kind, true), ());
+  }
+}
+
 UNIT_TEST(WorkoutMetrics_LargeType)
 {
   MetricPages const pages = {{Metric::ElapsedTime, Metric::Distance, Metric::CurrentPace, Metric::HeartRate},

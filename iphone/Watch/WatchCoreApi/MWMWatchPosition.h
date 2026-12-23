@@ -60,6 +60,16 @@ typedef NS_ENUM(NSInteger, MWMWatchControl) {
   MWMWatchControlBackToStart,
 } NS_SWIFT_NAME(WatchControl);
 
+/// The controls as small cards (wearable::screen::Card).
+typedef NS_ENUM(NSInteger, MWMWatchCard) {
+  MWMWatchCardPause,
+  MWMWatchCardContinue,
+  MWMWatchCardMark,
+  MWMWatchCardBack,
+  MWMWatchCardStop,
+  MWMWatchCardLap,
+} NS_SWIFT_NAME(WatchCard);
+
 /// The pages behind the map while a workout runs (wearable::screen::Page).
 typedef NS_ENUM(NSInteger, MWMWatchPage) {
   MWMWatchPageFields,
@@ -84,6 +94,11 @@ NS_SWIFT_NAME(WatchLists)
 + (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps
                              canGoBackToStart:(BOOL)canGoBackToStart
     NS_SWIFT_NAME(controls(countsLaps:canGoBackToStart:));
+/// The meters from the start as the crow flies, nil before the first position.
++ (NSArray<NSNumber *> *)cardsWhenPausedByUser:(BOOL)isPausedByUser
+                               metersFromStart:(nullable NSNumber *)metersFromStart
+                                    countsLaps:(BOOL)countsLaps
+    NS_SWIFT_NAME(cards(isPausedByUser:metersFromStart:countsLaps:));
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields
                               elevation:(BOOL)hasElevation

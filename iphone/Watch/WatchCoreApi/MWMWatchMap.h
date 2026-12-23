@@ -2,7 +2,9 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
+#import "MWMWatchMapLabels.h"
 #import "MWMWatchPlaceInfo.h"
+#import "MWMWatchPosition.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -117,6 +119,12 @@ NS_SWIFT_SENDABLE
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
 - (void)setApproachLatLons:(nullable NSData *)latLons;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
+/// What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position,
+/// kCLLocationCoordinate2DInvalid while not known, and the screen's width beside the panel. YES when a frame must be
+/// drawn for its labels; the tiles stay.
+- (BOOL)setOuting:(BOOL)isActive
+         position:(CLLocationCoordinate2D)position
+      freeWidthPx:(CGFloat)freeWidthPx NS_SWIFT_NAME(setOuting(_:position:freeWidthPx:));
 /// The regions of the maps on the watch, shown zoomed out: rings of interleaved latitude and longitude floats.
 - (void)setRegions:(NSArray<NSData *> *)rings;
 
@@ -135,7 +143,6 @@ NS_SWIFT_SENDABLE
 - (void)deregisterTerrain:(NSArray<NSString *> *)blockIds NS_SWIFT_NAME(deregisterTerrain(_:));
 /// Contour lines and hill shading from the terrain files, as the phone's terrain layer.
 - (void)setTerrainVisible:(BOOL)visible NS_SWIFT_NAME(setTerrain(visible:));
-/// The default or the outdoors style, light or dark, as the phone's map styles.
 /// Draws the tiles again, e.g. for other units of the contour lines.
 - (void)invalidateTiles;
 /// As the phone's map settings.
@@ -146,7 +153,8 @@ NS_SWIFT_SENDABLE
 /// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
 + (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
 
-- (void)setStyleOutdoors:(BOOL)outdoors dark:(BOOL)dark NS_SWIFT_NAME(setStyle(outdoors:dark:));
+/// The map of the view, of the default or the outdoors style, as the phone's map styles.
+- (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view NS_SWIFT_NAME(setStyle(outdoors:view:));
 /// Whether the sun is down there now, for the automatic dark style.
 + (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
 
@@ -157,8 +165,8 @@ NS_SWIFT_SENDABLE
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));
 
-/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the middle
-/// of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
+/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the
+/// middle of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
 + (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
                                 sizePx:(CGSize)sizePx
                             pxPerPoint:(double)pxPerPoint
@@ -185,11 +193,21 @@ NS_SWIFT_SENDABLE
 
 /// The zoom a double tap on the map goes to from this one: two zooms, each tap the other one
 /// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
-+ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
-    NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
++ (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
-/// The auto zoom may change the zoom this long after a double tap or a +/- button (wearable::screen::MayAutoZoom).
-+ (BOOL)mayAutoZoomSecondsAfterZoom:(double)seconds NS_SWIFT_NAME(mayAutoZoom(secondsAfterZoom:));
+/// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
+/// at the left edge, low while navigating (wearable::screen::GetFollowedAnchor).
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
+                       panelWidth:(double)panelWidth
+                       navigating:(BOOL)isNavigating NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isNavigating:));
+
+/// The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom).
++ (double)guidedZoomByBicycle:(BOOL)isBicycle speed:(double)speedMps NS_SWIFT_NAME(guidedZoom(isBicycle:speed:));
+/// The zoom the auto zoom sets with a position; `zoom` itself for none (wearable::screen::GetAutoZoom).
++ (double)autoZoomFrom:(double)zoom
+             byBicycle:(BOOL)isBicycle
+                 speed:(double)speedMps
+      secondsAfterZoom:(double)seconds NS_SWIFT_NAME(autoZoom(from:isBicycle:speed:secondsAfterZoom:));
 
 /// How far to move the map so that the point comes clear of the controls: zero while it is
 /// (wearable::screen::GetMoveClear).
@@ -200,9 +218,9 @@ NS_SWIFT_SENDABLE
             pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(move(of:controls:freeAreaPx:sizePx:pxPerPoint:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
-/// the north (0 is north up), and the pixels below the middle of the screen where the center goes, to
-/// show more of the way ahead while navigating.
-- (void)setHeading:(double)heading centerOffsetPx:(CGFloat)centerOffsetPx;
+/// the north (0 is north up), and the pixels right of and below the middle of the screen where the center goes: beside
+/// a panel, and to show more of the way ahead while navigating.
+- (void)setHeading:(double)heading centerOffsetPx:(CGPoint)centerOffsetPx;
 
 /// The point of the map under a point of a frame of `sizePx` pixels showing the map as -setHeading: tells.
 /// Pure: may be called on any thread.
@@ -210,7 +228,7 @@ NS_SWIFT_SENDABLE
                                      center:(CLLocationCoordinate2D)center
                                        zoom:(double)zoom
                                     heading:(double)heading
-                             centerOffsetPx:(CGFloat)centerOffsetPx
+                             centerOffsetPx:(CGPoint)centerOffsetPx
                                      sizePx:(CGSize)sizePx
     NS_SWIFT_NAME(coordinate(atPoint:center:zoom:heading:centerOffsetPx:sizePx:));
 /// Where the point of the map is in such a frame: the inverse of coordinateAtPoint. Pure.
@@ -218,7 +236,7 @@ NS_SWIFT_SENDABLE
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom
                      heading:(double)heading
-              centerOffsetPx:(CGFloat)centerOffsetPx
+              centerOffsetPx:(CGPoint)centerOffsetPx
                       sizePx:(CGSize)sizePx NS_SWIFT_NAME(point(at:center:zoom:heading:centerOffsetPx:sizePx:));
 /// The named icon or label of the last frame under a point of it, within the radius in pixels, as a tap
 /// on the phone's map selects what is drawn.
@@ -238,6 +256,8 @@ NS_SWIFT_SENDABLE
                                      zoom:(double)zoom
                                    sizePx:(CGSize)sizePx
                              pendingTiles:(NSInteger *)pendingTiles CF_RETURNS_RETAINED;
+/// The labels of the last frame, not in its image.
+@property(nonatomic, readonly, nullable) MWMWatchMapLabels * labels;
 /// The last frame moved the labels of an earlier one with the map instead of placing them: draw a frame
 /// again when the map stops, to place them for it.
 @property(nonatomic, readonly) BOOL hasMovedLabels;

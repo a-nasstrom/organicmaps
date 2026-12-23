@@ -1,14 +1,18 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 #include "app/organicmaps/wear/core/WearRouter.hpp"
+
+#include "platform/local_country_file.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -16,6 +20,7 @@
 
 #include <jni.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -136,6 +141,13 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeco
                                                                                     jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv *, jclass, jlong,
                                                                                          jdouble);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv *, jclass);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv *, jclass,
+                                                                                          jdoubleArray);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jboolean,
+                                                                                       jdouble, jboolean);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
+                                                                                   jboolean);
 }
 
 // The watch's Platform reads the APK through Android: not built for the host. The map's catalog refers to it; the
@@ -177,17 +189,30 @@ public:
       auto const & o = *reinterpret_cast<Object *>(array);
       return static_cast<jsize>(std::max({o.m_doubles.size(), o.m_floats.size(), o.m_bytes.size(), o.m_ints.size()}));
     };
-    m_table.GetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint * values)
-    {
-      auto const & ints = reinterpret_cast<Object *>(array)->m_ints;
-      std::copy(ints.begin() + start, ints.begin() + start + size, values);
-    };
     m_table.SetDoubleArrayRegion = [](JNIEnv *, jdoubleArray array, jsize start, jsize size, jdouble const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_doubles.begin() + start); };
     m_table.SetFloatArrayRegion = [](JNIEnv *, jfloatArray array, jsize start, jsize size, jfloat const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_floats.begin() + start); };
     m_table.SetByteArrayRegion = [](JNIEnv *, jbyteArray array, jsize start, jsize size, jbyte const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_bytes.begin() + start); };
+    m_table.NewIntArray = [](JNIEnv * env, jsize size)
+    {
+      auto * object = Self(env).New(0, 0, 0);
+      object->m_ints.resize(size);
+      return reinterpret_cast<jintArray>(object);
+    };
+    m_table.SetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint const * values)
+    { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_ints.begin() + start); };
+    m_table.GetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint * values)
+    {
+      auto const & ints = reinterpret_cast<Object *>(array)->m_ints;
+      std::copy(ints.begin() + start, ints.begin() + start + size, values);
+    };
+    m_table.GetDoubleArrayRegion = [](JNIEnv *, jdoubleArray array, jsize start, jsize size, jdouble * values)
+    {
+      auto const & doubles = reinterpret_cast<Object *>(array)->m_doubles;
+      std::copy(doubles.begin() + start, doubles.begin() + start + size, values);
+    };
     m_table.GetFloatArrayRegion = [](JNIEnv *, jfloatArray array, jsize start, jsize size, jfloat * values)
     {
       auto const & floats = reinterpret_cast<Object *>(array)->m_floats;
@@ -221,6 +246,14 @@ public:
     return reinterpret_cast<jintArray>(object);
   }
 
+  jdoubleArray Doubles(std::vector<double> const & values)
+  {
+    auto * object = New(values.size(), 0, 0);
+    object->m_doubles = values;
+    return reinterpret_cast<jdoubleArray>(object);
+  }
+
+  static std::vector<jint> const & Ints(jintArray array) { return reinterpret_cast<Object *>(array)->m_ints; }
   static std::vector<double> const & Doubles(jdoubleArray array)
   {
     return reinterpret_cast<Object *>(array)->m_doubles;
@@ -1136,5 +1169,205 @@ UNIT_TEST(WearBridge_WalkersUTurn)
   TEST_GREATER(bytes.size(), sizeof(values), ());
   std::memcpy(values, bytes.data(), sizeof(values));
   TEST(values[2] == 8 || values[2] == 9, (values[2]));
+}
+
+// The side panel, the cards and the notices as SidePanelNative.kt asks for them: the fixture's lines are its arrays.
+Line AskSidePanel(Line const & in)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  double const nan = std::numeric_limits<double>::quiet_NaN();
+  auto const & v = in.m_values;
+  Line line;
+  if (in.m_key == "panel_in")
+  {
+    line.m_key = "panel";
+    std::vector<double> values;
+    for (auto const & value : v)
+      values.push_back(value.value_or(nan));
+    for (double const value : FakeJni::Doubles(
+             Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(env, nullptr, jni.Doubles(values))))
+      line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
+  }
+  else if (in.m_key == "cards_in")
+  {
+    line.m_key = "cards";
+    for (auto const card : FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(
+             env, nullptr, *v[0] != 0, v[1].value_or(nan), *v[2] != 0)))
+      line.m_values.push_back(card);
+  }
+  else
+  {
+    line.m_key = "notice";
+    std::vector<jint> waiting;
+    for (size_t i = 2; i < v.size(); ++i)
+      waiting.push_back(static_cast<jint>(*v[i]));
+    line.m_values.push_back(Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(
+        env, nullptr, jni.Ints(waiting), v[0].value_or(nan), *v[1] != 0));
+  }
+  return line;
+}
+
+// Mutations tried, each failing it (2026-12-23): the climb read from the speed, off the route from against it, the
+// meters from the start dropped.
+UNIT_TEST(WearBridge_SidePanelIsTheCore)
+{
+  if (RegenerationFolder())
+    return;
+  side_panel_cases::TestFixture("Wear OS", &AskSidePanel);
+  // What the Kotlin side checks its own enums and layouts against.
+  FakeJni jni;
+  TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
+             (std::vector<jint>{6, 11, 4, 3, static_cast<jint>(wearable::Metric::Count), 22, 11}), ());
+}
+
+class FakeMeasurer : public cpu_render::TextMeasurer
+{
+public:
+  m2::PointF Measure(std::string const & text, float fontSize) const override
+  {
+    return {fontSize * 0.5f * text.size(), fontSize};
+  }
+};
+
+// The labels of a frame by the layout LabelPainter.kt reads.
+struct Labels
+{
+  struct Label
+  {
+    std::string m_text;
+    m2::PointF m_center;
+    float m_angle = 0;
+  };
+  struct Badge
+  {
+    int32_t m_symbol = 0;
+    m2::PointF m_center;
+  };
+
+  explicit Labels(std::vector<uint8_t> const & bytes)
+  {
+    size_t at = 0;
+    auto const read = [&]<typename T>(T & value)
+    {
+      TEST_LESS_OR_EQUAL(at + sizeof(T), bytes.size(), ());
+      std::memcpy(&value, bytes.data() + at, sizeof(T));
+      at += sizeof(T);
+    };
+    auto const integer = [&]()
+    {
+      int32_t value = 0;
+      read(value);
+      return value;
+    };
+    auto const number = [&]()
+    {
+      float value = 0;
+      read(value);
+      return value;
+    };
+    auto const skip = [&](size_t count) { at += count * sizeof(float); };
+    auto const point = [&]()
+    {
+      float const x = number();
+      return m2::PointF(x, number());
+    };
+    auto const label = [&]()
+    {
+      Label result;
+      auto const size = static_cast<size_t>(integer());
+      TEST_LESS_OR_EQUAL(at + size, bytes.size(), ());
+      result.m_text.assign(reinterpret_cast<char const *>(bytes.data()) + at, size);
+      at += size;
+      skip(3);  // the size and the colors
+      result.m_center = point();
+      result.m_angle = number();
+      return result;
+    };
+    auto const capsule = [&]()
+    {
+      auto result = label();
+      skip(3);  // the width, the height and the fill
+      return result;
+    };
+
+    ++at;  // the moved flag
+    for (int32_t i = integer(); i > 0; --i)
+    {
+      skip(4);
+      float const minX = number(), minY = number(), maxX = number(), maxY = number();
+      m_icons.emplace_back((minX + maxX) / 2, (minY + maxY) / 2);
+    }
+    for (int32_t i = integer(); i > 0; --i)
+      m_texts.push_back(label());
+    for (int32_t i = integer(); i > 0; --i)
+      m_capsules.push_back(capsule());
+    for (int32_t i = integer(); i > 0; --i)
+    {
+      Badge badge;
+      badge.m_symbol = integer();
+      badge.m_center = point();
+      skip(4);  // the radius, the symbol's size and the colors
+      m_badges.push_back(badge);
+    }
+    uint8_t hasWayName = 0;
+    read(hasWayName);
+    if (hasWayName)
+      m_wayName = capsule();
+    TEST_EQUAL(at, bytes.size(), ("Read to the end"));
+  }
+
+  std::vector<m2::PointF> m_icons;
+  std::vector<Label> m_texts;
+  std::vector<Label> m_capsules;
+  std::vector<Badge> m_badges;
+  std::optional<Label> m_wayName;
+};
+
+// What an outing hides is not found by a tap where it was; what it shows is.
+UNIT_TEST(WearBridge_MapLabelsOfAnOuting)
+{
+  if (RegenerationFolder())
+    return;
+  wear::WearMap map(2 /* visualScale */, "en");
+  // Not by WearMap::RegisterMap: that asks the watch's catalog for the regions.
+  auto file = platform::LocalCountryFile::MakeForTesting("minsk-pass");
+  TEST_EQUAL(map.GetDataSource().RegisterMap(file).second, MwmSet::RegResult::Success, ());
+  FakeMeasurer const measurer;
+  wear::View const view{53.8983673, 27.560646, 17, 454, 454};
+  // The square, then x, y, zoom and the rect of each tile.
+  auto const tiles = map.GetVisibleTiles(view);
+  for (size_t i = 5; i + 6 < tiles.size(); i += 7)
+    map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));
+
+  auto const isFound = [&](m2::PointF const & p) { return map.PlaceAt(p.x, p.y, 0, 0)[0] != 0; };
+  Labels const before(map.PlaceOverlays(view, measurer));
+  TEST(!before.m_icons.empty() && !before.m_texts.empty(), ());
+  TEST(before.m_capsules.empty() && before.m_badges.empty() && !before.m_wayName, ());
+  auto const found = std::count_if(before.m_icons.begin(), before.m_icons.end(), isFound);
+  TEST_GREATER(found, 0, ());
+
+  wearable::Outing const outing{true, mercator::FromLatLon(view.m_lat, view.m_lon), 454};
+  TEST(map.SetOuting(outing), ());
+  TEST(!map.SetOuting(outing), ("The same again places nothing"));
+  Labels const during(map.PlaceOverlays(view, measurer));
+  TEST(during.m_icons.empty() && during.m_texts.empty(), (during.m_icons.size(), during.m_texts.size()));
+  for (auto const & icon : before.m_icons)
+  {
+    // Unless a shown one is there now.
+    auto const isNear = [&](auto const & shown) { return shown.m_center.Length(icon) < 100; };
+    if (std::none_of(during.m_capsules.begin(), during.m_capsules.end(), isNear) &&
+        std::none_of(during.m_badges.begin(), during.m_badges.end(), isNear))
+      TEST(!isFound(icon), (icon));
+  }
+  for (auto const & capsule : during.m_capsules)
+    TEST(isFound(capsule.m_center), (capsule.m_text));
+  for (auto const & badge : during.m_badges)
+    TEST(isFound(badge.m_center), (badge.m_symbol));
+
+  TEST(map.SetOuting({}), ());
+  Labels const after(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(after.m_icons.size(), before.m_icons.size(), ());
+  TEST_EQUAL(after.m_texts.size(), before.m_texts.size(), ());
 }
 }  // namespace wear_bridge_tests

@@ -25,6 +25,9 @@ internal enum class Metric(val title: Int, val tone: Tone = Tone.WAY) {
     ARRIVAL(R.string.watch_arrival),
     CLOCK_TIME(R.string.watch_time_now),
     TIME_TO_SUNSET(R.string.watch_time_to_sunset, Tone.HEIGHT),
+
+    // The climb left on the route: of the side panel, not offered here.
+    REMAINING_ASCENT(R.string.elevation_profile_ascent, Tone.HEIGHT),
     ;
 
     enum class Tone { WAY, TIME, DISTANCE, SPEED, HEART, HEIGHT, ENERGY }

@@ -520,6 +520,8 @@ typedef NS_ENUM(NSInteger, MWMWatchMetric) {
   MWMWatchMetricArrival,
   MWMWatchMetricClockTime,
   MWMWatchMetricTimeToSunset,
+  /// The climb left on the route: of the side panel, not offered on the pages.
+  MWMWatchMetricRemainingAscent,
 } NS_SWIFT_NAME(WatchMetric);
 
 /// A lap: its number, length and moving time.

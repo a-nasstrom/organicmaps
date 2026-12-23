@@ -27,6 +27,8 @@ std::string GetStyleRulesFamily(MapStyle mapStyle)
   case MapStyleVehicleLight: return "vehicle";
   case MapStyleOutdoorsLight:
   case MapStyleOutdoorsDark: return "outdoors";
+  case MapStyleOutdoorsNeonBlue:
+  case MapStyleOutdoorsRoadster: return "watch";
   case MapStyleMerged: return "merged";
 
   case MapStyleCount: break;
@@ -56,7 +58,9 @@ std::string GetStyleResourcesSuffix(MapStyle mapStyle)
   {
   case MapStyleDefaultDark:
   case MapStyleVehicleDark:
-  case MapStyleOutdoorsDark: return kSuffixDark;
+  case MapStyleOutdoorsDark:
+  case MapStyleOutdoorsNeonBlue:
+  case MapStyleOutdoorsRoadster: return kSuffixDark;
   case MapStyleDefaultLight:
   case MapStyleVehicleLight:
   case MapStyleOutdoorsLight: return kSuffixLight;
@@ -118,7 +122,9 @@ size_t StyleReader::GetDrawingRulesVariant(MapStyle mapStyle) const
   return 0;
 #else
   // Family files store the light variant at index 0 and dark at index 1 (see merge_variants.py);
-  // the single-variant merged file only has index 0.
+  // the single-variant merged file only has index 0. The watches' file has Neon Blue and Roadster.
+  if (mapStyle == MapStyleOutdoorsNeonBlue)
+    return 0;
   return (mapStyle != MapStyleMerged && MapStyleIsDark(mapStyle)) ? 1 : 0;
 #endif
 }

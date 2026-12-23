@@ -32,6 +32,8 @@
 		D0D0EAD1A1F0C0DE00000001 /* position_heading.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D0D0EAD1A1F0C0DE00000002 /* position_heading.cpp */; };
 		B4C240C4D2ED2C2395F1FA48 /* navigation_screen.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0366F6C51867F999DF85DB5F /* navigation_screen.cpp */; };
 		76C9C236C9D95256FCD7EE81 /* MWMWatchPosition.mm in Sources */ = {isa = PBXBuildFile; fileRef = 6137B8062C427629C18E788B /* MWMWatchPosition.mm */; };
+		17BF291EE2951F45A1F88F25 /* MWMWatchMapLabels.mm in Sources */ = {isa = PBXBuildFile; fileRef = BB95EDB4BA207F8BEE4B0A8E /* MWMWatchMapLabels.mm */; };
+		51DE9A7E1000000000000003 /* MWMWatchSidePanel.mm in Sources */ = {isa = PBXBuildFile; fileRef = 51DE9A7E1000000000000004 /* MWMWatchSidePanel.mm */; };
 		99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */; };
 		3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C864B67ECC16931A6941EB37 /* LoopScreen.swift */; };
 		26894CF087A933A2DFF721C5 /* WatchIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */; };
@@ -57,6 +59,7 @@
 		2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */; };
 		BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */; };
 		55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */; };
+		4EF34E9F8C02424847005534 /* MapLabelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */; };
 		15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C2CB333F82FE11198E3180 /* NavigationControls.swift */; };
 		A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */; };
 		613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */; };
@@ -76,6 +79,7 @@
 		B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */ = {isa = PBXBuildFile; fileRef = D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */; };
 		6F1997B458CB01DD3BAA0D38 /* hillshade.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */; };
 		FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */; };
+		0B8326ED4135DB3964A5AF63 /* outdoor_places.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A80EDE3EAC69EF3A04BBDD0C /* outdoor_places.cpp */; };
 		9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AA9DF9E974505D7913201D41 /* tile_renderer.cpp */; };
 		18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 936AABA565CAEBD72D350246 /* elevation_profile.cpp */; };
 		FC14940F17980BAB7DFAD4BB /* maps_catalog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3F1BC4469EAC1AA534927481 /* maps_catalog.cpp */; };
@@ -84,6 +88,8 @@
 		00E2C7B49C13E1EC606233F7 /* guidance.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 821497727238460247AFA460 /* guidance.cpp */; };
 		6205A71E1EB63D24983AC387 /* look.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A4F07DAD50E47EB38DAE713C /* look.cpp */; };
 		7B1D5C2E9A4F46038E21D7A1 /* way_back.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */; };
+		08528031B694AAFAD3AAE833 /* map_labels.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E737A06FA99993998BFFDDD0 /* map_labels.cpp */; };
+		51DE9A7E1000000000000001 /* side_panel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 51DE9A7E1000000000000002 /* side_panel.cpp */; };
 		9CCD131A05871D323143F024 /* user_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F028D0E7F5A437FA144C2532 /* user_layer.cpp */; };
 		9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EACA221BEFA83688F3B47031 /* wearable_framework.cpp */; };
 		BC6701C66257EF38BE99DCF3 /* relations_draw_info.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 922B72F2A430355D18F3E2FC /* relations_draw_info.cpp */; };
@@ -94,6 +100,7 @@
 		EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2DD5C48424A5674826D3B722 /* types.txt */; };
 		8DD6DEA9E5F75CB23F05705C /* drules_default.bin in Resources */ = {isa = PBXBuildFile; fileRef = AEBF5F5B39314E4725648A85 /* drules_default.bin */; };
 		070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */ = {isa = PBXBuildFile; fileRef = CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */; };
+		070645AA46F7F0A2AC7D923B /* drules_watch.bin in Resources */ = {isa = PBXBuildFile; fileRef = CBB3E01206EC7DA93FC5EAFB /* drules_watch.bin */; };
 		455866E14F841C0BE0D0AE61 /* countries.json in Resources */ = {isa = PBXBuildFile; fileRef = 7283DDBD0059181DF6D12AEA /* countries.json */; };
 		B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */ = {isa = PBXBuildFile; fileRef = 461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */; };
 		50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E70058868EA8F7E55268968 /* twm_grid.json */; };
@@ -588,7 +595,10 @@
 		715FB8A51EE9CE058D717DFD /* navigation_screen.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = navigation_screen.hpp; path = ../../libs/wearable/navigation_screen.hpp; sourceTree = "<group>"; };
 		0366F6C51867F999DF85DB5F /* navigation_screen.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = navigation_screen.cpp; path = ../../libs/wearable/navigation_screen.cpp; sourceTree = "<group>"; };
 		E2E73F0FAC20C294397EDEBE /* MWMWatchPosition.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchPosition.h; sourceTree = "<group>"; };
+		51DE9A7E1000000000000005 /* MWMWatchSidePanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MWMWatchSidePanel.h; sourceTree = "<group>"; };
 		6137B8062C427629C18E788B /* MWMWatchPosition.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchPosition.mm; sourceTree = "<group>"; };
+		BB95EDB4BA207F8BEE4B0A8E /* MWMWatchMapLabels.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchMapLabels.mm; sourceTree = "<group>"; };
+		51DE9A7E1000000000000004 /* MWMWatchSidePanel.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MWMWatchSidePanel.mm; sourceTree = "<group>"; };
 		BF76EBDABB83CDA69BAD781F /* route_generator.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_generator.hpp; path = ../../libs/wearable/route_generator.hpp; sourceTree = "<group>"; };
 		5E3BC3D97DBBB1066C5E7B8A /* route_generator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_generator.cpp; path = ../../libs/wearable/route_generator.cpp; sourceTree = "<group>"; };
 		C864B67ECC16931A6941EB37 /* LoopScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopScreen.swift; sourceTree = "<group>"; };
@@ -618,6 +628,7 @@
 		693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationPages.swift; sourceTree = "<group>"; };
 		F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTiles.swift; sourceTree = "<group>"; };
 		A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAhead.swift; sourceTree = "<group>"; };
+		85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLabelsView.swift; sourceTree = "<group>"; };
 		84C2CB333F82FE11198E3180 /* NavigationControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControls.swift; sourceTree = "<group>"; };
 		81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationNotices.swift; sourceTree = "<group>"; };
 		32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAlwaysOn.swift; sourceTree = "<group>"; };
@@ -646,6 +657,7 @@
 		F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = hillshade.cpp; path = ../../libs/cpu_render/hillshade.cpp; sourceTree = "<group>"; };
 		3720FDE2AC5AD904DE8C3260 /* hillshade.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = hillshade.hpp; path = ../../libs/cpu_render/hillshade.hpp; sourceTree = "<group>"; };
 		B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = overlay_placer.cpp; path = ../../libs/cpu_render/overlay_placer.cpp; sourceTree = "<group>"; };
+		A80EDE3EAC69EF3A04BBDD0C /* outdoor_places.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = outdoor_places.cpp; path = ../../libs/cpu_render/outdoor_places.cpp; sourceTree = "<group>"; };
 		B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = overlay_placer.hpp; path = ../../libs/cpu_render/overlay_placer.hpp; sourceTree = "<group>"; };
 		AA9DF9E974505D7913201D41 /* tile_renderer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = tile_renderer.cpp; path = ../../libs/cpu_render/tile_renderer.cpp; sourceTree = "<group>"; };
 		482130383C1BD43C0223B48B /* tile_renderer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = tile_renderer.hpp; path = ../../libs/cpu_render/tile_renderer.hpp; sourceTree = "<group>"; };
@@ -661,6 +673,8 @@
 		BDE55AE653E957A078D429D8 /* route_follower.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_follower.hpp; path = ../../libs/wearable/route_follower.hpp; sourceTree = "<group>"; };
 		A4F07DAD50E47EB38DAE713C /* look.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = look.cpp; path = ../../libs/wearable/look.cpp; sourceTree = "<group>"; };
 		7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = way_back.cpp; path = ../../libs/wearable/way_back.cpp; sourceTree = "<group>"; };
+		E737A06FA99993998BFFDDD0 /* map_labels.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = map_labels.cpp; path = ../../libs/wearable/map_labels.cpp; sourceTree = "<group>"; };
+		51DE9A7E1000000000000002 /* side_panel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = side_panel.cpp; path = ../../libs/wearable/side_panel.cpp; sourceTree = "<group>"; };
 		F028D0E7F5A437FA144C2532 /* user_layer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = user_layer.cpp; path = ../../libs/wearable/user_layer.cpp; sourceTree = "<group>"; };
 		A383963B99BFFBBEE6E0772B /* user_layer.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = user_layer.hpp; path = ../../libs/wearable/user_layer.hpp; sourceTree = "<group>"; };
 		EACA221BEFA83688F3B47031 /* wearable_framework.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = wearable_framework.cpp; path = ../../libs/wearable/wearable_framework.cpp; sourceTree = "<group>"; };
@@ -676,6 +690,7 @@
 		2DD5C48424A5674826D3B722 /* types.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = types.txt; path = ../../data/types.txt; sourceTree = "<group>"; };
 		AEBF5F5B39314E4725648A85 /* drules_default.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_default.bin; path = ../../data/drules_default.bin; sourceTree = "<group>"; };
 		CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_outdoors.bin; path = ../../data/drules_outdoors.bin; sourceTree = "<group>"; };
+		CBB3E01206EC7DA93FC5EAFB /* drules_watch.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = drules_watch.bin; path = ../../data/drules_watch.bin; sourceTree = "<group>"; };
 		7283DDBD0059181DF6D12AEA /* countries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.json; path = ../../data/countries.json; sourceTree = "<group>"; };
 		461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = packed_polygons.bin; path = ../../data/packed_polygons.bin; sourceTree = "<group>"; };
 		9E70058868EA8F7E55268968 /* twm_grid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = twm_grid.json; path = ../../data/twm_grid.json; sourceTree = "<group>"; };
@@ -936,6 +951,7 @@
 				693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */,
 				F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */,
 				A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */,
+				85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */,
 				84C2CB333F82FE11198E3180 /* NavigationControls.swift */,
 				81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */,
 				32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */,
@@ -978,11 +994,14 @@
 				39A0C1016BC37438F1D2FE09 /* MWMWatchSearch.h */,
 				0AB59282F233D9A5E5A36441 /* MWMWatchPower.h */,
 				E2E73F0FAC20C294397EDEBE /* MWMWatchPosition.h */,
+				51DE9A7E1000000000000005 /* MWMWatchSidePanel.h */,
 				0DCC0192CB72120E70C72E2A /* MWMWatchPlaceInfo+Core.h */,
 				43B5BE7CCD480D93FB6E80D2 /* MWMWatchPlaceInfo.mm */,
 				2F77D749C539CDD777AE5E34 /* MWMWatchSearch.mm */,
 				F105A83D0F1BFD4D84310FB5 /* MWMWatchPower.mm */,
 				6137B8062C427629C18E788B /* MWMWatchPosition.mm */,
+				BB95EDB4BA207F8BEE4B0A8E /* MWMWatchMapLabels.mm */,
+				51DE9A7E1000000000000004 /* MWMWatchSidePanel.mm */,
 				7806F138C2948A0029C2B243 /* WatchCanvas.hpp */,
 				D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */,
 			);
@@ -1004,6 +1023,7 @@
 				F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */,
 				3720FDE2AC5AD904DE8C3260 /* hillshade.hpp */,
 				B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */,
+				A80EDE3EAC69EF3A04BBDD0C /* outdoor_places.cpp */,
 				B6D5D1BA6EDB6271D08DAA67 /* overlay_placer.hpp */,
 				AA9DF9E974505D7913201D41 /* tile_renderer.cpp */,
 				482130383C1BD43C0223B48B /* tile_renderer.hpp */,
@@ -1072,6 +1092,8 @@
 				BDE55AE653E957A078D429D8 /* route_follower.hpp */,
 				A4F07DAD50E47EB38DAE713C /* look.cpp */,
 				7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */,
+				E737A06FA99993998BFFDDD0 /* map_labels.cpp */,
+				51DE9A7E1000000000000002 /* side_panel.cpp */,
 				F028D0E7F5A437FA144C2532 /* user_layer.cpp */,
 				A383963B99BFFBBEE6E0772B /* user_layer.hpp */,
 				EACA221BEFA83688F3B47031 /* wearable_framework.cpp */,
@@ -1094,6 +1116,7 @@
 				2DD5C48424A5674826D3B722 /* types.txt */,
 				AEBF5F5B39314E4725648A85 /* drules_default.bin */,
 				CBB3E01206EC7DA93FC5EAFA /* drules_outdoors.bin */,
+				CBB3E01206EC7DA93FC5EAFB /* drules_watch.bin */,
 				7283DDBD0059181DF6D12AEA /* countries.json */,
 				461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */,
 				EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */,
@@ -1701,6 +1724,7 @@
 				EDF8485DB0ECFB8C5DD68D33 /* types.txt in Resources */,
 				8DD6DEA9E5F75CB23F05705C /* drules_default.bin in Resources */,
 				070645AA46F7F0A2AC7D923A /* drules_outdoors.bin in Resources */,
+				070645AA46F7F0A2AC7D923B /* drules_watch.bin in Resources */,
 				455866E14F841C0BE0D0AE61 /* countries.json in Resources */,
 				B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */,
 				C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */,
@@ -1735,6 +1759,7 @@
 				2E431356CDB72A8DF508BC9F /* NavigationPages.swift in Sources */,
 				BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */,
 				55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */,
+				4EF34E9F8C02424847005534 /* MapLabelsView.swift in Sources */,
 				15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */,
 				A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */,
 				613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */,
@@ -1760,12 +1785,15 @@
 				B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */,
 				6F1997B458CB01DD3BAA0D38 /* hillshade.cpp in Sources */,
 				FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */,
+				0B8326ED4135DB3964A5AF63 /* outdoor_places.cpp in Sources */,
 				9C58D6835BFCA13D52131A02 /* tile_renderer.cpp in Sources */,
 				18A214B6610EF6DC912A6283 /* elevation_profile.cpp in Sources */,
 				F41A5EBE1BB1EFC736B55ED0 /* MWMWatchPlaceInfo.mm in Sources */,
 				790F319F21FA92EE726F288C /* MWMWatchSearch.mm in Sources */,
 				FEAE813CEE30ED758C39897F /* MWMWatchPower.mm in Sources */,
 				76C9C236C9D95256FCD7EE81 /* MWMWatchPosition.mm in Sources */,
+				17BF291EE2951F45A1F88F25 /* MWMWatchMapLabels.mm in Sources */,
+				51DE9A7E1000000000000003 /* MWMWatchSidePanel.mm in Sources */,
 				6159A645C94657FA70912072 /* place_info.cpp in Sources */,
 				99979895B8CB48856A2E8C4C /* route_generator.cpp in Sources */,
 				B5E3ACE2E249774694E25259 /* place_search.cpp in Sources */,
@@ -1800,6 +1828,8 @@
 				00E2C7B49C13E1EC606233F7 /* guidance.cpp in Sources */,
 				6205A71E1EB63D24983AC387 /* look.cpp in Sources */,
 				7B1D5C2E9A4F46038E21D7A1 /* way_back.cpp in Sources */,
+				08528031B694AAFAD3AAE833 /* map_labels.cpp in Sources */,
+				51DE9A7E1000000000000001 /* side_panel.cpp in Sources */,
 				9CCD131A05871D323143F024 /* user_layer.cpp in Sources */,
 				9F0164E5961C647AF1339577 /* wearable_framework.cpp in Sources */,
 				BC6701C66257EF38BE99DCF3 /* relations_draw_info.cpp in Sources */,

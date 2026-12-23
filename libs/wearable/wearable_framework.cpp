@@ -40,10 +40,17 @@ namespace
 std::string_view constexpr kSymbolsDensity = "xhdpi";
 double constexpr kSymbolsDensityScale = 2.0;
 
+// On an outing, before the visual scale: read at a glance, a little over the map's usual labels.
+double constexpr kCapsuleFontSize = 12;
+// Of the free width of the screen: a round one is narrower at the position.
+float constexpr kMaxCapsuleShare = 0.75f;
+// The followed way's name goes below the position's mark, the way's arrow too.
+double constexpr kWayNameOffset = 26;
+
 // The look of the interface and the route over a map of this style.
 Look const & GetStyleLook(MapStyle style)
 {
-  return GetLook(MapStyleIsDark(style) ? View::Dark : View::Light);
+  return GetLook(GetView(style));
 }
 
 int GetTileZoom(double zoom)
@@ -355,6 +362,7 @@ void WearableFramework::SetLargeFont(bool large)
   double const scale = large ? kLargeFontScale : 1.0;
   m_renderer->SetFontScale(scale);
   m_userLayer.SetFontScale(scale);
+  m_fontScale = scale;
   ClearOverlays();
 }
 
@@ -386,6 +394,29 @@ void WearableFramework::SetStyle(MapStyle style)
   ClearOverlays();
 }
 
+bool WearableFramework::SetOuting(Outing const & outing)
+{
+  bool changed =
+      outing.m_isActive != m_outing.m_isActive || (outing.m_isActive && outing.m_freeWidthPx != m_outing.m_freeWidthPx);
+  m_outing = outing;
+  if (outing.m_isActive && outing.m_position)
+  {
+    changed |= m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(),
+                                    StringUtf8Multilang::GetLangIndex(m_params.m_lang));
+  }
+  else
+  {
+    changed |= m_followedWay.Reset();
+  }
+  return changed;
+}
+
+OutingStyle WearableFramework::GetOutingStyle() const
+{
+  return {GetStyleLook(m_params.m_style), static_cast<float>(kCapsuleFontSize * m_params.m_visualScale * m_fontScale),
+          kMaxCapsuleShare * m_outing.m_freeWidthPx};
+}
+
 void WearableFramework::ClearOverlays()
 {
   m_overlays.clear();
@@ -406,7 +437,7 @@ namespace
 {
 m2::PointF GetAnchor(Viewport const & viewport)
 {
-  return {viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f + viewport.m_centerOffsetPx};
+  return m2::PointF(viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f) + viewport.m_centerOffsetPx;
 }
 
 // North-up pixels relative to the anchor turned to the screen: the heading goes up.
@@ -443,7 +474,7 @@ m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF c
 TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
 {
   TileSpace space{viewport, GetAnchor(viewport), viewport.m_heading};
-  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == 0)
+  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == m2::PointF(0, 0))
     return space;
   // The farthest screen corner from the anchor bounds the square at any heading.
   float const dx = std::max(space.m_anchor.x, viewport.m_widthPx - space.m_anchor.x);
@@ -451,7 +482,7 @@ TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
   auto const side = static_cast<uint32_t>(std::ceil(2 * std::hypot(dx, dy)));
   space.m_viewport.m_widthPx = space.m_viewport.m_heightPx = side;
   space.m_viewport.m_heading = 0;
-  space.m_viewport.m_centerOffsetPx = 0;
+  space.m_viewport.m_centerOffsetPx = {0, 0};
   return space;
 }
 
@@ -516,11 +547,21 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
   bool const turned =
       space.m_viewport.m_widthPx != viewport.m_widthPx || space.m_viewport.m_heightPx != viewport.m_heightPx;
   m2::PointD const spaceCenter(space.m_viewport.m_widthPx / 2.0, space.m_viewport.m_heightPx / 2.0);
-  // Holds the turned copies while placing; a list keeps them in place.
-  std::list<std::vector<cpu_render::Overlay>> turnedOverlays;
+  // Holds the changed copies while placing; a list keeps them in place.
+  std::list<std::vector<cpu_render::Overlay>> copies;
+  OutingStyle const outingStyle = GetOutingStyle();
+  auto const dressed =
+      [&](std::vector<cpu_render::Overlay> const & overlays) -> std::vector<cpu_render::Overlay> const *
+  {
+    if (!m_outing.m_isActive)
+      return &overlays;
+    auto & copy = copies.emplace_back(overlays);
+    DressForOuting(copy, outingStyle, measurer);
+    return &copy;
+  };
   std::vector<cpu_render::OverlaySource> sources;
   if (!userLabels.empty())
-    sources.push_back({&userLabels, 1, {0, 0}});
+    sources.push_back({dressed(userLabels), 1, {0, 0}});
   for (auto const & tile : tiles)
   {
     auto const it = m_overlays.find(tile.m_key);
@@ -531,12 +572,14 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
     float const scale = tile.m_screenRect.SizeX() / GetTileSizePx();
     if (!turned)
     {
-      sources.push_back({&it->second, scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
+      sources.push_back({dressed(it->second), scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
       continue;
     }
     // Labels are placed on the screen upright: only their places turn, and the labels along roads
     // with the roads, then made readable again.
-    auto & overlays = turnedOverlays.emplace_back(it->second);
+    auto & overlays = copies.emplace_back(it->second);
+    if (m_outing.m_isActive)
+      DressForOuting(overlays, outingStyle, measurer);
     for (auto & overlay : overlays)
     {
       m2::PointD const tilePx(tile.m_screenRect.minX() + overlay.m_position.x * scale,
@@ -558,7 +601,19 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
     sources.push_back({&overlays, 1, {0, 0}});
   }
   m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
-  return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);
+  std::optional<cpu_render::PlacedCapsule> wayName;
+  std::vector<m2::RectF> taken;
+  if (auto const name = m_followedWay.GetName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
+  {
+    m2::PointF const offset(0, static_cast<float>(kWayNameOffset * m_params.m_visualScale));
+    wayName = MakeWayCapsule(name, offset, outingStyle, measurer);
+    m2::RectF rect = wayName->m_rect;
+    rect.Offset(ToScreen(viewport, *m_outing.m_position));
+    taken.push_back(rect);
+  }
+  auto placed = cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen, taken);
+  placed.m_wayName = std::move(wayName);
+  return placed;
 }
 
 UserFrame WearableFramework::GetUserFrame(Viewport const & viewport) const

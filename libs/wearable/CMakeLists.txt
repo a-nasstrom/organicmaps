@@ -13,6 +13,8 @@ set(SRC
   guidance.hpp
   look.cpp
   look.hpp
+  map_labels.cpp
+  map_labels.hpp
   maps_catalog.cpp
   maps_catalog.hpp
   place_info.cpp
@@ -45,6 +47,8 @@ set(SRC
   route_rebuild.hpp
   screen_lists.cpp
   screen_lists.hpp
+  side_panel.cpp
+  side_panel.hpp
   route_follower.cpp
   route_follower.hpp
   route_generator.cpp
