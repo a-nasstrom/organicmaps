@@ -54,7 +54,22 @@ internal object WearMapNative {
 
     /** True when the style changed: its symbols then differ too. */
     @JvmStatic
-    external fun nativeSetStyle(map: Long, outdoors: Boolean, dark: Boolean): Boolean
+    external fun nativeSetStyle(map: Long, outdoors: Boolean, view: Int): Boolean
+
+    /**
+     * What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position if known
+     * and the screen's width beside the panel. True when the labels must be placed again; the tiles stay.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeSetOuting(
+        map: Long,
+        isActive: Boolean,
+        hasPosition: Boolean,
+        lat: Double,
+        lon: Double,
+        freeWidthPx: Float,
+    ): Boolean
 
     @JvmStatic
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)

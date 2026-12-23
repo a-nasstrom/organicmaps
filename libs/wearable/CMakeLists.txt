@@ -13,6 +13,8 @@ set(SRC
   guidance.hpp
   look.cpp
   look.hpp
+  map_labels.cpp
+  map_labels.hpp
   maps_catalog.cpp
   maps_catalog.hpp
   place_info.cpp

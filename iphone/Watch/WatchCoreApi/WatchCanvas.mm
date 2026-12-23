@@ -3,9 +3,10 @@
 #import <CoreText/CoreText.h>
 #import <Foundation/Foundation.h>
 
-#include <map>
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <string>
-#include <tuple>
 #include <variant>
 
 namespace watch
@@ -129,56 +130,27 @@ CTLineRef CreateLine(std::string const & text, cpu_render::TextStyle const & sty
   return CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributed);
 }
 
-// The labels of a frame are mostly those of the last one: their lines are laid out once, as libosmscout
-// and Ezu cache their text layouts. Used from the render queue only.
-CTLineRef GetLine(std::string const & text, cpu_render::TextStyle const & style, bool halo)
+// The width, the ascent and the descent.
+std::array<double, 3> GetBounds(CTLineRef line)
 {
-  using Key = std::tuple<std::string, float, cpu_render::ColorArgb, bool>;
-  static std::map<Key, CTLineRef> lines;
-  size_t constexpr kMaxLines = 1024;
-  Key key{text, style.m_fontSize, halo ? style.m_haloColor : style.m_color, halo};
-  if (auto const it = lines.find(key); it != lines.end())
-    return it->second;
-  if (lines.size() >= kMaxLines)
-  {
-    for (auto const & [k, line] : lines)
-      CFRelease(line);
-    lines.clear();
-  }
-  return lines.emplace(std::move(key), CreateLine(text, style, halo)).first->second;
-}
-
-void DrawText(CGContextRef context, cpu_render::PlacedText const & text)
-{
-  CTLineRef const line = GetLine(text.m_text, text.m_style, false /* halo */);
   CGFloat ascent = 0, descent = 0;
   double const width = CTLineGetTypographicBounds(line, &ascent, &descent, nullptr);
+  return {width, ascent, descent};
+}
 
-  CGContextSaveGState(context);
-  CGContextTranslateCTM(context, text.m_center.x, text.m_center.y);
-  CGContextRotateCTM(context, text.m_angle);
-  // The context is flipped, glyphs are not.
-  CGContextSetTextMatrix(context, CGAffineTransformMakeScale(1, -1));
-  CGPoint const origin = CGPointMake(-width / 2, (ascent - descent) / 2);
-  if (text.m_style.m_haloColor >> 24)
-  {
-    CTLineRef const halo = GetLine(text.m_text, text.m_style, true /* halo */);
-    CGContextSetLineJoin(context, kCGLineJoinRound);
-    CGContextSetTextPosition(context, origin.x, origin.y);
-    CTLineDraw(halo, context);
-  }
+void DrawLineOfText(CGContextRef context, CTLineRef line, CGPoint const & origin)
+{
   CGContextSetTextPosition(context, origin.x, origin.y);
   CTLineDraw(line, context);
-  CGContextRestoreGState(context);
 }
 }  // namespace
 
-CGContextRef CreateFlippedContext(size_t widthPx, size_t heightPx)
+CGContextRef CreateFlippedContext(size_t widthPx, size_t heightPx, bool isOpaque)
 {
   static CGColorSpaceRef const space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CGContextRef const context =
-      CGBitmapContextCreate(nullptr, widthPx, heightPx, 8, 0, space,
-                            kCGImageAlphaNoneSkipFirst | static_cast<uint32_t>(kCGBitmapByteOrder32Little));
+  uint32_t const alpha = isOpaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst;
+  CGContextRef const context = CGBitmapContextCreate(nullptr, widthPx, heightPx, 8, 0, space,
+                                                     alpha | static_cast<uint32_t>(kCGBitmapByteOrder32Little));
   CGContextTranslateCTM(context, 0, heightPx);
   CGContextScaleCTM(context, 1, -1);
   return context;
@@ -240,8 +212,7 @@ m2::PointF CoreTextMeasurer::Measure(std::string const & text, float fontSize) c
   cpu_render::TextStyle style;
   style.m_fontSize = fontSize;
   CTLineRef const line = CreateLine(text, style, false /* halo */);
-  CGFloat ascent = 0, descent = 0;
-  double const width = CTLineGetTypographicBounds(line, &ascent, &descent, nullptr);
+  auto const [width, ascent, descent] = GetBounds(line);
   CFRelease(line);
   m2::PointF const size(static_cast<float>(width), static_cast<float>(ascent + descent));
   m_cache.emplace(key, size);
@@ -274,24 +245,69 @@ CGImageRef SymbolImages::Get(std::string const & name)
   return image;
 }
 
-void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overlays, SymbolImages & symbols)
+CGImageRef LabelImages::GetText(cpu_render::PlacedText const & text)
 {
-  CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
-  for (auto const & symbol : overlays.m_symbols)
+  return Get(text, {} /* capsuleSize */, 0 /* fill */);
+}
+
+CGImageRef LabelImages::GetCapsule(cpu_render::PlacedCapsule const & capsule)
+{
+  m2::PointF const size(static_cast<float>(capsule.m_rect.SizeX()), static_cast<float>(capsule.m_rect.SizeY()));
+  return Get(capsule.m_text, size, capsule.m_fillColor);
+}
+
+void LabelImages::Clear()
+{
+  for (auto const & [key, image] : m_images)
+    CGImageRelease(image);
+  m_images.clear();
+}
+
+CGImageRef LabelImages::Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize,
+                            cpu_render::ColorArgb fill)
+{
+  // About 2 MB; those of the frame on the screen are held by it.
+  size_t constexpr kMaxImages = 256;
+  auto const & style = text.m_style;
+  Key key{text.m_text, style.m_fontSize, style.m_color, style.m_haloColor, fill};
+  if (auto const it = m_images.find(key); it != m_images.end())
+    return it->second;
+  if (m_images.size() >= kMaxImages)
+    Clear();
+
+  CTLineRef const line = CreateLine(text.m_text, style, false /* halo */);
+  auto const [width, ascent, descent] = GetBounds(line);
+  // The halo goes out of the glyphs by half of its stroke; a pixel for smooth edges.
+  double const margin = 2 * (style.m_fontSize * kHaloStrokePercent / 200 + 1);
+  auto const widthPx = static_cast<size_t>(std::ceil(std::max(width + margin, capsuleSize.x + 2.0)));
+  auto const heightPx = static_cast<size_t>(std::ceil(std::max(ascent + descent + margin, capsuleSize.y + 2.0)));
+  CGContextRef const context = CreateFlippedContext(widthPx, heightPx, false /* isOpaque */);
+  if (fill >> 24)
   {
-    CGImageRef const image = symbols.Get(symbol.m_name);
-    if (!image)
-      continue;
-    auto const & r = symbol.m_rect;
-    // Images are drawn bottom up: flip them back.
-    CGContextSaveGState(context);
-    CGContextTranslateCTM(context, r.minX(), r.maxY());
-    CGContextScaleCTM(context, 1, -1);
-    CGContextDrawImage(context, CGRectMake(0, 0, r.SizeX(), r.SizeY()), image);
-    CGContextRestoreGState(context);
+    CGRect const rect =
+        CGRectMake((widthPx - capsuleSize.x) / 2.0, (heightPx - capsuleSize.y) / 2.0, capsuleSize.x, capsuleSize.y);
+    CGPathRef const path = CGPathCreateWithRoundedRect(rect, capsuleSize.y / 2, capsuleSize.y / 2, nullptr);
+    SetFillColor(context, fill);
+    CGContextAddPath(context, path);
+    CGContextFillPath(context);
+    CGPathRelease(path);
   }
-  for (auto const & text : overlays.m_texts)
-    DrawText(context, text);
+  // The context is flipped, glyphs are not.
+  CGContextSetTextMatrix(context, CGAffineTransformMakeScale(1, -1));
+  CGPoint const origin = CGPointMake((widthPx - width) / 2, (heightPx + ascent - descent) / 2);
+  if (style.m_haloColor >> 24)
+  {
+    CTLineRef const halo = CreateLine(text.m_text, style, true /* halo */);
+    CGContextSetLineJoin(context, kCGLineJoinRound);
+    DrawLineOfText(context, halo, origin);
+    CFRelease(halo);
+  }
+  DrawLineOfText(context, line, origin);
+  CFRelease(line);
+  CGImageRef const image = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  m_images.emplace(std::move(key), image);
+  return image;
 }
 
 // A heart of about `r` from its center to the sides and the tip, as the heart of the save button: two lobes

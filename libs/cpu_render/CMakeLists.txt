@@ -4,6 +4,8 @@ set(SRC
   display_list.hpp
   hillshade.cpp
   hillshade.hpp
+  outdoor_places.cpp
+  outdoor_places.hpp
   overlay_placer.cpp
   overlay_placer.hpp
   tile_renderer.cpp

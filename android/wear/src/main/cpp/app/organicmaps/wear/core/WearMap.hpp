@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/look.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -59,7 +60,10 @@ public:
 
   // As MWMWatchMap's settings: each changes what tiles show, so the app renders its tiles again. Returns whether the
   // style changed: its symbols then differ too (the light and the dark ones).
-  bool SetStyle(bool outdoors, bool dark);
+  bool SetStyle(bool outdoors, wearable::View view);
+  // The look of an outing and the user on it (wearable::Outing). Returns whether the labels must be placed again: the
+  // tiles stay.
+  bool SetOuting(wearable::Outing const & outing);
   void SetTrails(bool hiking, bool cycling);
   void SetTerrainVisible(bool visible);
   size_t RegisterTerrain(std::string const & dir);

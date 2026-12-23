@@ -5,6 +5,7 @@
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -49,6 +50,27 @@ struct PlacedText
   float m_angle = 0;    // radians, clockwise on screen
 };
 
+struct PlacedCapsule
+{
+  PlacedText m_text;
+  m2::RectF m_rect;  // screen pixels, its ends are half circles
+  ColorArgb m_fillColor = 0;
+};
+
+struct PlacedBadge
+{
+  OverlayKind m_kind = OverlayKind::Other;
+  m2::PointF m_center;  // screen pixels
+  float m_radius = 0;
+  float m_symbolSize = 0;  // pixels, of the symbol's square
+  ColorArgb m_fillColor = 0;
+  ColorArgb m_symbolColor = 0;
+};
+
+// A capsule of the text around the point.
+PlacedCapsule MakeCapsule(TextMeasurer const & measurer, std::string const & text, TextStyle const & style,
+                          ColorArgb fillColor, m2::PointF const & center);
+
 // A placed icon or point label, as a tap may select it: what is drawn of it and its point.
 struct PlacedTarget
 {
@@ -62,8 +84,16 @@ struct PlacedOverlays
 {
   std::vector<PlacedSymbol> m_symbols;
   std::vector<PlacedText> m_texts;
+  std::vector<PlacedCapsule> m_capsules;
+  std::vector<PlacedBadge> m_badges;
+  // On an outing, the name of the way being followed; none when it has no name. Its place is from the user's position:
+  // it is drawn with the position's mark, which moves between the frames.
+  std::optional<PlacedCapsule> m_wayName;
   // Of point overlays only, not the labels along lines.
   std::vector<PlacedTarget> m_targets;
+
+  // Moves all but the way's name with the map.
+  void Shift(m2::PointF const & d);
 };
 
 // Overlays of one tile and the transform of its pixels to the screen: screen = tile * m_scale + m_offset.
@@ -75,13 +105,15 @@ struct OverlaySource
 };
 
 // Places icons and labels of all visible tiles in screen space, most important first, dropping the ones
-// that overlap already placed ones. Icons are drawn at m_symbolScale of their atlas size.
+// that overlap already placed ones or a taken rect (but the route's points). Icons are drawn at m_symbolScale of their
+// atlas size.
 class OverlayPlacer
 {
 public:
   OverlayPlacer(TextMeasurer const & measurer, SymbolAtlas const & atlas, float symbolScale);
 
-  PlacedOverlays Place(std::vector<OverlaySource> const & sources, m2::RectF const & screenRect) const;
+  PlacedOverlays Place(std::vector<OverlaySource> const & sources, m2::RectF const & screenRect,
+                       std::vector<m2::RectF> const & taken = {}) const;
 
 private:
   TextMeasurer const & m_measurer;

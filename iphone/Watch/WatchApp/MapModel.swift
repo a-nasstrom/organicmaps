@@ -31,6 +31,8 @@ struct MapCamera {
 final class MapLayer: ObservableObject {
   struct Frame {
     let image: CGImage
+    /// Drawn over the image, each at its place there (MapLabelsView).
+    let labels: WatchMapLabels
     /// How the frame shows the map.
     let camera: MapCamera
     let sizePx: CGSize
@@ -110,11 +112,13 @@ final class MapModel: NSObject, ObservableObject {
     static let tilesBatchSeconds: TimeInterval = 0.1
   }
 
-  /// Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place.
+  /// The view chosen, as the phone's appearance setting; automatic is light or dark by the sun at the user's place.
   enum Appearance: String, CaseIterable {
     case auto
     case light
     case dark
+    case neonBlue
+    case roadster
   }
 
   /// The core map, used only on the render queue.
@@ -344,10 +348,12 @@ final class MapModel: NSObject, ObservableObject {
   private var workoutMark: WorkoutMark?
   /// The next change of moving or lost without a position.
   private var trackerCheck: Task<Void, Never>?
-  /// The style the core map has: outdoors and dark.
-  private var appliedStyle: (outdoors: Bool, dark: Bool)?
-  /// The map is drawn in its dark style now: the controls over it follow.
-  @Published private(set) var isDarkMap = false
+  /// The style the core map has: outdoors and the view.
+  private var appliedStyle: (outdoors: Bool, view: WatchView)?
+  /// By the appearance setting or the sun: the whole interface follows.
+  @Published private(set) var view = WatchView.light
+  /// The controls over the map are more or less see-through by it.
+  var isDarkMap: Bool { view != .light }
   private var lastAppearanceCheck = Date.distantPast
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
@@ -472,6 +478,7 @@ final class MapModel: NSObject, ObservableObject {
         guard let self else { return }
         self.map = map
         self.applyStyle()
+        self.updateOuting()
         self.hasMaps = hasMaps
         self.onMapsChanged?(WatchMapCore(map: map, countryIds: countryIds, versions: versions, brokenIds: brokenIds))
         if !self.hasSavedCenter, self.myLocation == nil {
@@ -490,6 +497,7 @@ final class MapModel: NSObject, ObservableObject {
     let sizePx = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
     guard sizePx != self.sizePx else { return }
     self.sizePx = sizePx
+    updateOuting()
     updateFreeArea()
     if fitted?.isPending == true {
       fit()
@@ -646,6 +654,7 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     resumedAt = coordinate
+    updateOuting()
     returning = nil
     center = coordinate
     zoom = max(zoom, Constants.myPositionZoom)
@@ -1079,17 +1088,19 @@ final class MapModel: NSObject, ObservableObject {
     guard map != nil else { return }
     // Before the first position, by the sun over the map's last place: no light map in the night until it comes.
     let place = myLocation?.coordinate ?? (hasSavedCenter ? center : nil)
-    let dark = switch appearance {
-    case .light: false
-    case .dark: true
-    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false
+    let newView: WatchView = switch appearance {
+    case .light: .light
+    case .dark: .dark
+    case .neonBlue: .neonBlue
+    case .roadster: .roadster
+    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false ? .dark : .light
     }
     let outdoors = isOutdoors
-    guard appliedStyle?.outdoors != outdoors || appliedStyle?.dark != dark else { return }
-    appliedStyle = (outdoors, dark)
-    isDarkMap = dark
+    guard appliedStyle?.outdoors != outdoors || appliedStyle?.view != newView else { return }
+    appliedStyle = (outdoors, newView)
+    view = newView
     let core = core
-    queue.async { core.map?.setStyle(outdoors: outdoors, dark: dark) }
+    queue.async { core.map?.setStyle(outdoors: outdoors, view: newView) }
     requestRender()
   }
 
@@ -1214,6 +1225,7 @@ final class MapModel: NSObject, ObservableObject {
   var panelWidth = 0.0 {
     didSet {
       if panelWidth != oldValue {
+        updateOuting()
         cameraDidMove()
       }
     }
@@ -1283,6 +1295,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The drawn position, heading, arrow and triangle go to the latest ones: at once, or gliding on a bright screen.
   private func moveShown() {
+    updateOuting()
     let target = shownCoordinate
     let jumps = target.flatMap { target in
       shownPosition.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude)
@@ -1595,12 +1608,13 @@ final class MapModel: NSObject, ObservableObject {
       var pendingTiles = 0
       let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: frameSizePx,
                                pendingTiles: &pendingTiles)
+      let labels = map.labels
       let hasMovedLabels = map.hasMovedLabels
       DispatchQueue.main.async {
         guard let self else { return }
-        if let frame {
+        if let frame, let labels {
           // Placed for the camera now: the map moved on while it was composed.
-          self.layer.frame = MapLayer.Frame(image: frame, camera: camera, sizePx: frameSizePx)
+          self.layer.frame = MapLayer.Frame(image: frame, labels: labels, camera: camera, sizePx: frameSizePx)
           self.updateLayer()
         }
         self.isRendering = false
@@ -1613,6 +1627,18 @@ final class MapModel: NSObject, ObservableObject {
           self.placeLabelsLater()
         }
       }
+    }
+  }
+
+  /// The map of an outing tells only what a hiker reads, and the name of the way being followed: a frame is drawn when
+  /// that changes.
+  private func updateOuting() {
+    let core = core, isOuting = isOuting
+    let position = shownCoordinate ?? resumedAt ?? kCLLocationCoordinate2DInvalid
+    let freeWidthPx = sizePx.width * (1 - panelWidth)
+    queue.async { [weak self] in
+      guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx) == true else { return }
+      DispatchQueue.main.async { self?.requestRender() }
     }
   }
 
@@ -1719,6 +1745,7 @@ extension MapModel {
     guard powerState.isActive != isActive else { return }
     powerState.isActive = isActive
     updatePower()
+    updateOuting()
   }
 
   private func updatePower() {
