@@ -194,6 +194,25 @@ UNIT_TEST(UserLayer_OutingMarks)
   TEST(layer.Project(kScreen, ToScreen).m_labels.empty(), ());
 }
 
+// A mark's own saved place is not drawn under its badge, nor named, until the outing ends; the others are.
+UNIT_TEST(UserLayer_OutingMarkHidesItsHeart)
+{
+  UserLayer layer(1);
+  auto const heart = [](m2::PointD const & point) { return UserMark{point, 0, "Place", false, MarkShape::Heart}; };
+  UserMark const dot{{10, 10}, 0, "Phone's"};
+  layer.SetTracksAndBookmarks({}, {heart({10 + 5e-6, 10 - 5e-6}), heart({12, 10}), dot});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen).m_marks.size(), 3, ());
+
+  layer.SetOutingMarks({{10, 10}});
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_marks.size(), 2, ());
+  // Their names and the badge.
+  TEST_EQUAL(frame.m_labels.size(), 3, ());
+
+  layer.SetOutingMarks({});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen).m_marks.size(), 3, ());
+}
+
 UNIT_TEST(UserLayer_ClipsLines)
 {
   UserLayer layer(1);

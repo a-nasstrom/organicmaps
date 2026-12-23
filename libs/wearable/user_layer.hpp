@@ -107,7 +107,8 @@ public:
   // An empty polyline clears the route. Over the breaks of a way back it is drawn as an approach: there it is only the
   // map's proposal.
   void SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks = {});
-  // The marks dropped on the outing under way, in their order: badges over the map's, the later ones first.
+  // The marks dropped on the outing under way, in their order: badges over the map's, the later ones first. A mark is
+  // saved with the heart too: until the outing ends its badge stands alone, without the heart and its name.
   void SetOutingMarks(std::vector<m2::PointD> && marks) { m_outingMarks = std::move(marks); }
   // The approach to the route's start (Guidance), drawn apart from the route: dashed in its own color, not
   // to be taken for the route. An empty polyline clears it.

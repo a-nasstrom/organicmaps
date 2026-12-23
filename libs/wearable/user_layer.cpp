@@ -86,6 +86,8 @@ int32_t constexpr kRouteFinishPriority = std::numeric_limits<int32_t>::max();
 int32_t constexpr kRoutePointPriority = kRouteFinishPriority - 1;
 int32_t constexpr kOutingMarkPriority = kRoutePointPriority - 1;
 int32_t constexpr kBookmarkPriority = kOutingMarkPriority - 1;
+// A mark and the place saved with it, about a meter: the apps keep the two in different precision.
+double constexpr kSamePlaceMercator = 1e-5;
 
 cpu_render::LineStyle MakeLineStyle(cpu_render::ColorArgb color, float width)
 {
@@ -408,10 +410,16 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     if (!mark.m_routePoint && mark.m_shape == MarkShape::Halo)
       addMark(mark);
 
+  auto const isOutingMark = [this](UserMark const & mark)
+  {
+    return mark.m_shape == MarkShape::Heart && std::ranges::any_of(m_outingMarks, [&mark](m2::PointD const & point)
+    { return point.EqualDxDy(mark.m_point, kSamePlaceMercator); });
+  };
+
   for (auto const & mark : m_bookmarks)
   {
-    if (mark.m_routePoint || mark.m_shape == MarkShape::Halo || !addMark(mark) || mark.m_name.empty() ||
-        m_namePlacement == NamePlacement::Hidden)
+    if (mark.m_routePoint || mark.m_shape == MarkShape::Halo || isOutingMark(mark) || !addMark(mark) ||
+        mark.m_name.empty() || m_namePlacement == NamePlacement::Hidden)
       continue;
     auto & label = frame.m_labels.emplace_back();
     label.m_position = frame.m_marks.back().m_center;

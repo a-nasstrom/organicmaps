@@ -453,7 +453,7 @@ A mark is a place on the outing, "I was here": one press drops it where the user
 Rules: the core's, one for both watches.
 - Within 15 m of the last mark it is the same mark: told again, not dropped nor saved again.
 - On the approach to a route's start, where nothing is counted yet, only Stop works. The Action button saves the place alone there.
-- Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it.
+- Until the outing ends a mark is its badge alone on the map, the saved place's heart is not drawn under it (`UserLayer`).
 - The notice waits after a lap's, before what is told in passing.
 
 Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
