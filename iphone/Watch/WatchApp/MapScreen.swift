@@ -176,6 +176,9 @@ struct MapScreen: View {
   @EnvironmentObject private var workout: WorkoutSession
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  /// The user's language's. The map and the panel are never mirrored: the core places the position beside a panel at
+  /// the left. What is told over the map keeps this direction.
+  @Environment(\.layoutDirection) private var layoutDirection
   @State private var lastDrag: CGSize = .zero
   /// The route of a recovered navigation could not be restored: told for a while.
   @State private var isTellingRouteNotRestored = false
@@ -195,6 +198,11 @@ struct MapScreen: View {
   private var sidePanel: WatchSidePanel? {
     WatchSidePanel.of(navigator: navigator, heartRate: workout.metrics.heartRate, phone: phone,
                       details: navigationDetails, isPhone: showsPhoneRoute)
+  }
+
+  /// The system mirrors the bars, not the map under them: the menu, over the panel, stays at the left.
+  private var isRightToLeft: Bool {
+    layoutDirection == .rightToLeft
   }
 
   /// The panel's part of the screen, in points.
@@ -333,9 +341,11 @@ struct MapScreen: View {
         if notice != .none {
           // One at a time, over the map's part.
           noticePanel(notice)
+            .environment(\.layoutDirection, layoutDirection)
             .padding(.leading, panelWidth)
         } else if panel?.turn == nil {
           RoutePointHint()
+            .environment(\.layoutDirection, layoutDirection)
         }
       }
       .overMap()
@@ -344,6 +354,7 @@ struct MapScreen: View {
       .padding(.horizontal, 4)
       .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
+    .environment(\.layoutDirection, .leftToRight)
     .overlay {
       if navigator.phase == .building {
         PlanningPanel()
@@ -395,7 +406,7 @@ struct MapScreen: View {
     .toolbar {
       // The menu and the position together at the top; with the panel no menu button, but its place is kept: without it
       // the system moves the clock from the middle to over the panel.
-      ToolbarItem(placement: .topBarLeading) {
+      ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
           // It takes the taps over the panel's top.
           Color.clear
@@ -410,7 +421,7 @@ struct MapScreen: View {
           }
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: isRightToLeft ? .topBarLeading : .topBarTrailing) {
         if !isLuminanceReduced {
           locationButton
         }
@@ -478,7 +489,14 @@ struct MapScreen: View {
     case .way:
       WayPreviewButtons()
     case .phoneRoute:
-      PhoneRouteButtons(isBesidePanel: sidePanel != nil)
+      let isBesidePanel = sidePanel != nil
+      if isBesidePanel, !isRightToLeft {
+        Spacer()
+      }
+      PhoneRouteButtons(isBesidePanel: isBesidePanel)
+      if isBesidePanel, isRightToLeft {
+        Spacer()
+      }
     }
   }
 

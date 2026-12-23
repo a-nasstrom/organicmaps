@@ -145,14 +145,11 @@ struct PhoneRouteButtons: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var phone: PhoneLink
-  /// The side panel tells the phone's navigation: the buttons are in the map's part.
+  /// The side panel tells the phone's navigation: the buttons are together in the map's part.
   let isBesidePanel: Bool
   @State private var isAskingStop = false
 
   var body: some View {
-    if isBesidePanel {
-      Spacer()
-    }
     Button(role: .cancel) {
       if canStopOnPhone {
         isAskingStop = true
