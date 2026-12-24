@@ -45,6 +45,8 @@ set(SRC
   route_builder.hpp
   route_rebuild.cpp
   route_rebuild.hpp
+  scale_ring.cpp
+  scale_ring.hpp
   screen_lists.cpp
   screen_lists.hpp
   side_panel.cpp

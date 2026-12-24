@@ -6,6 +6,7 @@
 
 #include "wearable/navigation_screen.hpp"
 #include "wearable/place_search.hpp"
+#include "wearable/scale_ring.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "ge0/url_generator.hpp"
@@ -983,6 +984,57 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   mercator::ClampPoint(moved);
   ms::LatLon const latLon = mercator::ToLatLon(moved);
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+}
+
+- (double)metersPerPxAtLatitude:(double)latitude zoom:(double)zoom
+{
+  return wearable::GetMetersPerPixel(latitude, zoom, _framework->GetTileSizePx());
+}
+
+@end
+
+@implementation MWMWatchScaleRing
+
+- (instancetype)initWithMetersPerPx:(double)metersPerPx
+                      smallerSidePx:(double)smallerSidePx
+                        shownMeters:(double)shownMeters
+{
+  self = [super init];
+  if (self)
+  {
+    auto const ring =
+        wearable::GetScaleRing(metersPerPx, smallerSidePx, measurement_utils::GetMeasurementUnits(), shownMeters);
+    _meters = ring.m_meters;
+    _text = @(ring.m_text.c_str());
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchScaleRingFader
+{
+  wearable::ScaleRingFader _fader;
+}
+
+- (void)aim
+{
+  _fader.Aim();
+}
+
+- (void)step:(double)seconds
+{
+  _fader.Step(seconds);
+}
+
+- (BOOL)isSettled
+{
+  return _fader.IsSettled();
+}
+
+- (double)opacity
+{
+  return _fader.Get();
 }
 
 @end

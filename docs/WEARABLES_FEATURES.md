@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -1469,6 +1469,42 @@ Wear OS: `MapModel.kt`, `MapRenderer.kt`, `FrameShape.kt`, `LabelPainter.kt`.
 Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLayer_BookmarksOnAnOuting`),
 `navigation_screen_tests.cpp` (`NavigationScreen_NameIsWholeOrHidden`), `wearable_framework_tests.cpp`
 (`WearableFramework_Outing`, `_SelectedPlaceStays`, `_LeaveFollowing`, `_TilesOnWholePixels`), `MapCameraTest.kt`.
+
+## Ring of scale
+
+What the user sees: while the zoom is changed by hand (the crown or the bezel, a +/- button, a double tap), a thin ring
+around the position, or around the screen's middle once the map is moved, with its radius written on it: "200 m",
+"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. The core and the bridges are done, the drawing on
+both watches is not yet.
+
+Rules:
+- The radius is the largest of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of the screen's smaller side, so
+  the written number is always round (WristTopo's "0.3 mi" is hard to lay along the map). Meters, from 1000 m
+  kilometers; feet up to 2000 ft, then 0.5, 1, 2, 5… miles; at most 2000 km or 2000 mi, more than any screen shows.
+  At the nearest zoom from some 60° of latitude on 5 m and less too: 10 m does not fit there.
+- While the zoom moves the ring grows or shrinks with the map. The one shown stays until it is wider than 80 % or
+  narrower than 28 % of the side, so that it does not flicker where two radii meet: the next one is up to 2.5 times
+  larger (2.6 from feet to miles) and comes at 74 % at most (our choice).
+- One of other units, or of a zoom far from this one, does not stay.
+- The scale is the flat map's at the latitude of the ring's center; the poles' is that of the map's edge.
+- Whole at once with a change, for 1.5 s after the last one, then it fades in 0.4 s (our choice, to be checked on real
+  watches). A change while it fades shows it whole again.
+- The text is the core's own, as `platform::Distance` writes "1.0 km"; the unit's word and the space before it are
+  the same as in the other distances.
+
+Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given the shown ring's meters), `ScaleRingFader`
+(`Aim` with each change by hand, `Step`, `IsSettled`, `Get`; an infinite step: gone at once).
+
+watchOS: the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `WatchScaleRing`, `WatchScaleRingFader`
+(`MWMWatchMap.h`).
+
+Wear OS: the bridge: `WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeRingFader*`.
+
+Tests: `scale_ring_tests.cpp`: the scale against the map's own projection, both series, the border
+(`ScaleRing_Border`), the shown ring staying while zoomed on (`ScaleRing_StaysWhileItFits`), other units, a ring that
+fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the fader's times.
+
+Regression checks: with the drawing.
 
 ## Bookmark lists
 

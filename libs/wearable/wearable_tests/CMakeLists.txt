@@ -23,6 +23,7 @@ set(SRC
   route_ahead_tests.cpp
   route_builder_tests.cpp
   route_rebuild_tests.cpp
+  scale_ring_tests.cpp
   screen_lists_tests.cpp
   side_panel_cases.cpp
   side_panel_cases.hpp
