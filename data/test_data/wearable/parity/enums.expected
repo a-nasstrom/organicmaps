@@ -8,5 +8,7 @@ OutingState Current PositionLost Paused AutoPaused
 Page Controls Fields Ahead MoreFields Elevation HeartRate
 PanelForm Usual Minimal
 PanelShow Hidden Whole NumbersCovered
+PickMarkLook Ring Pin Brackets Crosshair
+PickedKind Point Place Junction
 SettingsRow OutingScreenGroup Panel Compass ZoomButtons Appearance MapGroup AutoZoom LargeLabels BookmarkNames OutingGroup AutoPause Laps StopConfirmation TurnTaps Voice GpsAccuracy MaxHeartRate RoutingOptions BackLeads SystemGroup Units MobileData HealthConnect Version
 View Light Dark NeonBlue Roadster

@@ -1440,6 +1440,100 @@ struct Labels
   std::optional<Label> m_wayName;
 };
 
+// The numbers of WearMap's answer, as PickedPoint.read and PickMarkPart.read take them.
+class Bytes
+{
+public:
+  explicit Bytes(std::vector<uint8_t> const & bytes) : m_bytes(bytes) {}
+
+  template <typename T>
+  T Get()
+  {
+    T value{};
+    TEST_LESS_OR_EQUAL(m_at + sizeof(T), m_bytes.size(), ());
+    std::memcpy(&value, m_bytes.data() + m_at, sizeof(T));
+    m_at += sizeof(T);
+    return value;
+  }
+
+  std::string GetString()
+  {
+    std::string value(static_cast<size_t>(Get<int32_t>()), ' ');
+    for (char & c : value)
+      c = Get<char>();
+    return value;
+  }
+
+  bool IsAtEnd() const { return m_at == m_bytes.size(); }
+
+private:
+  std::vector<uint8_t> m_bytes;
+  size_t m_at = 0;
+};
+
+UNIT_TEST(WearBridge_PickIsTheCore)
+{
+  if (RegenerationFolder())
+    return;
+  wear::WearMap map(2 /* visualScale */, "en");
+  auto file = platform::LocalCountryFile::MakeForTesting("minsk-pass");
+  TEST_EQUAL(map.GetDataSource().RegisterMap(file).second, MwmSet::RegResult::Success, ());
+  wear::View const view{53.8983673, 27.560646, 17, 454, 454};
+  auto const tiles = map.GetVisibleTiles(view);
+  for (size_t i = 5; i + 6 < tiles.size(); i += 7)
+    map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));
+  map.PlaceOverlays(view, FakeMeasurer());
+
+  ms::LatLon const user(view.m_lat - 0.001, view.m_lon);
+  std::vector<size_t> kinds(3);
+  for (int i = -8; i <= 8; ++i)
+  {
+    for (int j = -8; j <= 8; ++j)
+    {
+      ms::LatLon const mark(view.m_lat + i * 1e-4, view.m_lon + j * 1e-4);
+      map.ResetPick();
+      Bytes bytes(map.Pick(mark.m_lat, mark.m_lon, view.m_zoom, user));
+      auto const kind = bytes.Get<uint8_t>();
+      TEST_LESS(kind, kinds.size(), ());
+      ++kinds[kind];
+      auto const name = bytes.GetString();
+      wearable::PickedPoint picked;
+      auto const lat = bytes.Get<double>();
+      picked.m_point = mercator::FromLatLon(lat, bytes.Get<double>());
+      TEST_EQUAL(bytes.GetString(), wearable::GetPickDetail(picked, mercator::FromLatLon(user)), ());
+      bool const isObject = bytes.Get<uint8_t>() != 0;
+      TEST(bytes.IsAtEnd(), ());
+      TEST_EQUAL(isObject, !map.GetPickedInfo("en").empty(), ());
+      if (kind == static_cast<uint8_t>(wearable::PickedPoint::Kind::Point))
+        TEST(name.empty() && !isObject, ());
+      // Slid there, the mark stays on it.
+      ms::LatLon const target = mercator::ToLatLon(picked.m_point);
+      TEST_EQUAL(Bytes(map.Pick(target.m_lat, target.m_lon, view.m_zoom, {})).Get<uint8_t>(), kind, (name));
+    }
+  }
+  TEST(std::ranges::all_of(kinds, [](size_t count) { return count > 0; }), (kinds));
+}
+
+UNIT_TEST(WearBridge_PickMarkIsTheCore)
+{
+  auto const parts = wearable::GetPickMark(wearable::PickMarkLook::Pin, wearable::View::Roadster, 0.5, true);
+  Bytes bytes(wear::WearMap::GetPickMark(wearable::PickMarkLook::Pin, wearable::View::Roadster, 0.5, true));
+  TEST_EQUAL(bytes.Get<int32_t>(), static_cast<int32_t>(parts.size()), ());
+  for (auto const & part : parts)
+  {
+    TEST_EQUAL(bytes.Get<uint32_t>(), part.m_color, ());
+    TEST_EQUAL(bytes.Get<float>(), static_cast<float>(part.m_width), ());
+    TEST_EQUAL(bytes.Get<uint8_t>() != 0, part.m_isClosed, ());
+    TEST_EQUAL(bytes.Get<int32_t>(), static_cast<int32_t>(part.m_line.size()), ());
+    for (auto const & p : part.m_line)
+    {
+      TEST_EQUAL(bytes.Get<float>(), static_cast<float>(p.x), ());
+      TEST_EQUAL(bytes.Get<float>(), static_cast<float>(p.y), ());
+    }
+  }
+  TEST(bytes.IsAtEnd(), ());
+}
+
 // What an outing hides is not found by a tap where it was; what it shows is.
 UNIT_TEST(WearBridge_MapLabelsOfAnOuting)
 {

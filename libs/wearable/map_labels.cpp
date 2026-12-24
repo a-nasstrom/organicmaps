@@ -73,6 +73,12 @@ class IsSidewalkChecker : public ftypes::BaseCheckerEx
 public:
   DECLARE_CHECKER_INSTANCE(IsSidewalkChecker);
 };
+}  // namespace
+
+bool IsNamedWay(feature::TypesHolder const & types)
+{
+  return ftypes::IsWayChecker::Instance()(types) && !IsSidewalkChecker::Instance()(types);
+}
 
 std::string GetWayName(FeatureType & way, int8_t lang)
 {
@@ -83,7 +89,6 @@ std::string GetWayName(FeatureType & way, int8_t lang)
   auto const numbers = ftypes::GetRoadShieldsNames(way);
   return numbers.empty() ? std::string() : numbers.front();
 }
-}  // namespace
 
 std::optional<OverlayForm> GetLabelForm(OverlayKind kind, bool isOuting)
 {
@@ -323,15 +328,12 @@ void FollowedWay::Update(DataSource & dataSource, m2::PointD const & position, s
     }
   }
 
-  auto const & isWay = ftypes::IsWayChecker::Instance();
-  auto const & isSidewalk = IsSidewalkChecker::Instance();
   std::vector<Way> ways;
   dataSource.ForEachInRect([&](FeatureType & feature)
   {
     if (feature.GetGeomType() != feature::GeomType::Line)
       return;
-    feature::TypesHolder const types(feature);
-    if (!isWay(types) || isSidewalk(types))
+    if (!IsNamedWay(feature::TypesHolder(feature)))
       return;
     std::vector<m2::PointD> line;
     feature.ForEachPoint([&](m2::PointD const & p) { line.push_back(p); }, FeatureType::BEST_GEOMETRY);
