@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -123,23 +124,30 @@ internal fun SearchResultsScreen(state: AppState, query: String, isCategory: Boo
 
 private fun ListRows.foundRow(state: AppState, found: FoundPlace, closed: String, onShow: (FoundPlace) -> Unit) {
     row { modifier, transformation ->
-        // The kind and the address, as the phone's second line; how far; closed in red, unknown hours tell nothing.
+        // The kind and the address, as the phone's second line.
         val details =
             listOfNotNull(
                 found.type.takeIf { found.name.isNotEmpty() && it.isNotEmpty() },
                 found.address.takeIf { it.isNotEmpty() },
-                state.model.distanceTo(found.lat, found.lon)?.let(PlaceTexts::distance),
             ).joinToString(SEPARATOR)
+        // Read at once, not at the end of a running line: how far; closed in red, unknown hours tell nothing.
+        val distance = state.model.distanceTo(found.lat, found.lon)?.let(PlaceTexts::distance).orEmpty()
+        val status = detailsText(distance, closed.takeIf { found.isClosed }, palette.danger)
         FilledTonalButton(
             onClick = { onShow(found) },
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(found.name.ifEmpty { found.type }) },
             secondaryLabel =
-                if (details.isEmpty() && !found.isClosed) {
+                if (details.isEmpty() && status.isEmpty()) {
                     null
                 } else {
-                    { Marquee(detailsText(details, closed.takeIf { found.isClosed }, palette.danger)) }
+                    {
+                        Column {
+                            if (details.isNotEmpty()) Marquee(details)
+                            if (status.isNotEmpty()) Text(status, maxLines = 1)
+                        }
+                    }
                 },
         )
     }
