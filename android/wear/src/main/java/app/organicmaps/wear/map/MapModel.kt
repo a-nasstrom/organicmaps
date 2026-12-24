@@ -1,6 +1,7 @@
 package app.organicmaps.wear.map
 
 import android.content.Context
+import android.graphics.RectF
 import android.location.Location
 import android.os.PowerManager
 import android.os.SystemClock
@@ -575,6 +576,14 @@ internal class MapModel(
             publish()
         }
 
+    /** The minimal panel's mark over the map, in pixels: no names under it. */
+    var panelMark: RectF? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            publish()
+        }
+
     private fun smoothsMovement(): Boolean = power.isVisible
 
     // The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
@@ -833,6 +842,7 @@ internal class MapModel(
                 zoomedByHandAt = ringZoomedAt,
                 followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
                 controls = fit.allControls,
+                panelMark = panelMark,
             ),
         )
         onCameraMoved?.invoke()

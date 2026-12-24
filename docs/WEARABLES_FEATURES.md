@@ -175,9 +175,9 @@ Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `en
 
 ## The minimal panel
 
-What the user will see: with the panel's setting on "Minimal", a small mark at the left over the map in the panel's place,
-with one number, or the next turn as it comes near, and a rim that fills along the route. The core and the bridges are
-ready; neither app draws it yet, nor shows its setting.
+What the user sees: with the panel's setting (Settings, Outing screen) on "Minimal", a small round mark at the left over the
+map in the panel's place, with one number, or the next turn as it comes near, and a rim that fills along the route. A tap
+on it opens the cards, as on the panel. The usual panel is the default.
 
 Rules: the core's, one for both watches.
 - Either the usual panel or the minimal one: the guidance is never hidden altogether.
@@ -192,16 +192,28 @@ Rules: the core's, one for both watches.
 - While a route is built again the old one's turn is not shown.
 - The rim is the part of the route done; without a route there is none.
 - The map has the panel's width back (`GetPanelShare` is 0): the followed position is in the middle of the screen, low
-  while the map is turned along the way, and the names and the ring of scale have the whole screen. The mark itself is
-  to be passed among the controls the names keep clear of.
+  while the map is turned along the way, and the names and the ring of scale have the whole screen. The names of places
+  and the ring's text keep clear of the mark; the name of the way followed is beside it, but under it when the position
+  is low.
 - The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
 - The section of the outing's screen is the first in the settings, one list for both: the panel, the compass, the zoom
   buttons, the appearance. The last three were in the map's section before.
+
+Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), at the middle of the height, where the
+circle is the widest. While a card lies over the map or a planned route is shown it is raised beside the clock; the
+planning in the middle and the notices are beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
+`MapModel.panelMark` keeps the names off it (`MapScene.capsulesWidthPx` for those in capsules), `MapSettings.panelForm`
+keeps the setting. The dimmed screen is the same with both forms.
+
+watchOS: the core and the bridges only; the mark is not drawn yet, nor is its setting shown.
 
 Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPanelShare`), `GetSettings`
 (`screen_lists.*`). Bridges: `WatchMinimalPanel`; `MinimalPanel` (`SidePanel.kt`).
 
 Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
+
+Regression checks of the minimal panel, light and dark: free and on a route; a turn near and here; against the route, off
+it, built again; no GPS; a pause; a long press on the map (the card under the raised mark); a route planned on the way.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap on the map (nothing) and a long

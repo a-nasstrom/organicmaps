@@ -558,6 +558,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
                         SettingChoice.APPEARANCE -> Screen.APPEARANCE
                         SettingChoice.UNITS -> Screen.UNITS
                         SettingChoice.BACK_LEADS -> Screen.BACK_LEADS
+                        SettingChoice.PANEL -> Screen.PANEL
                     },
                 )
             },
@@ -568,6 +569,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
     composable(Screen.BACK_LEADS) { BackLeadsScreen(state) { navController.popBackStack() } }
+    composable(Screen.PANEL) { PanelFormScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
 
@@ -641,6 +643,7 @@ private object Screen {
     const val NAMES = "names"
     const val UNITS = "units"
     const val BACK_LEADS = "backLeads"
+    const val PANEL = "panel"
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"

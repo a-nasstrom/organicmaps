@@ -4,6 +4,7 @@ import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
 import app.organicmaps.wear.route.BackSetting
+import app.organicmaps.wear.ui.PanelForm
 
 /** Where the bookmarks' names go, as the phone's setting (wearable::UserLayer::NamePlacement order). */
 internal enum class NamePlacement { BOTTOM, RIGHT, HIDDEN }
@@ -54,6 +55,8 @@ internal data class MapSettings(
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
     val namePlacement: NamePlacement = NamePlacement.BOTTOM,
+    /** The panel over the map during an outing. */
+    val panelForm: PanelForm = PanelForm.USUAL,
     /** For trials, in debug builds only: the map's tilt on an outing, by the core (kTiltAuto), or 0 for none. */
     val tiltDegrees: Int = TILT_AUTO,
 ) {
@@ -101,6 +104,9 @@ internal data class MapSettings(
                 namePlacement =
                     NamePlacement.entries.firstOrNull { it.name == prefs.getString(KEY_NAME_PLACEMENT, null) }
                         ?: defaults.namePlacement,
+                panelForm =
+                    PanelForm.entries.firstOrNull { it.name == prefs.getString(KEY_PANEL_FORM, null) }
+                        ?: defaults.panelForm,
                 tiltDegrees = prefs.getInt(KEY_TILT, defaults.tiltDegrees),
             )
         }
@@ -130,6 +136,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_LAPS, settings.laps)
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
+                .putString(KEY_PANEL_FORM, settings.panelForm.name)
                 .putInt(KEY_TILT, settings.tiltDegrees)
                 .apply()
         }
@@ -159,6 +166,7 @@ internal data class MapSettings(
         private const val KEY_LAPS = "laps"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val KEY_NAME_PLACEMENT = "namePlacement"
+        private const val KEY_PANEL_FORM = "panelForm"
         private const val KEY_TILT = "tiltDegrees"
         private const val METERS_PER_KM = 1000.0
         private const val METERS_PER_MILE = 1609.344
