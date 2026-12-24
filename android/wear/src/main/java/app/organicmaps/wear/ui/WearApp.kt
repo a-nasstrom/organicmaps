@@ -201,7 +201,13 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
             state.model.myPosition() != null
         }
     }
-    val links = MenuLinks({ screen -> { navController.navigate(screen) } }, toMap = {}, updateMaps = null, askStop = {})
+    val links =
+        MenuLinks(
+            go = { screen -> { navController.navigate(screen) } },
+            toMap = { navController.popBackStack(Screen.MAP, inclusive = false) },
+            updateMaps = null,
+            askStop = {},
+        )
     return ScreenLists.outingMenu(hasPosition).mapNotNull { menuItem(it, state, links, myPosition, iAmHere) }
 }
 
@@ -240,8 +246,11 @@ private fun menuItem(
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
 
-        // Not drawn here yet.
-        ScreenLists.MenuEntry.PICK_POINT -> null
+        ScreenLists.MenuEntry.PICK_POINT ->
+            MenuItem(R.drawable.ic_pick_point, R.string.watch_pick_point) {
+                state.startPicking()
+                links.toMap()
+            }
 
         ScreenLists.MenuEntry.BOOKMARKS ->
             MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))

@@ -74,7 +74,9 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
     val edge = palette.panelEdge
     val done = palette.progressDone
     val hasPages = state.navigator.workout.isRunning
-    val main = if (hasPages) rememberMainAction(R.string.details, links.route).modifier else Modifier
+    // Choosing a point, the plate has it.
+    val hasMain = hasPages && !state.model.picking.isActive
+    val main = if (hasMain) rememberMainAction(R.string.details, links.route).modifier else Modifier
     val place =
         PanelPlace(
             configuration.screenWidthDp.toFloat(),

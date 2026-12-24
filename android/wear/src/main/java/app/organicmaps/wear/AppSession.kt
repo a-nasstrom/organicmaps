@@ -83,6 +83,7 @@ internal class AppSession private constructor(private val app: Context, platform
             )
         model.onPlanChanged = workout::planChanged
         model.onMotion = workout::motion
+        model.onPicked = taps::picked
         workout.onMark = model::setWorkoutMark
         workout.onMarks = renderer::setOutingMarks
         navigator =

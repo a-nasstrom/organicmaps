@@ -23,6 +23,12 @@ internal interface MapTouches {
 
     /** A double tap toggles two zooms. */
     fun onDoubleTap(x: Float, y: Float)
+
+    /** What a long tap selected goes on being chosen as the finger moves. */
+    val isLongTapped: Boolean
+
+    /** The finger moved the map from it. */
+    fun onDragFromLongTapped()
 }
 
 /**
@@ -40,6 +46,7 @@ internal class MapSurfaceView(
 ) : SurfaceView(context),
     SurfaceHolder.Callback {
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val slopAfterPress = SLOP_AFTER_PRESS_DP * context.resources.displayMetrics.density
     private var pressX = 0f
     private var pressY = 0f
     private var isPressing = false
@@ -67,6 +74,13 @@ internal class MapSurfaceView(
                 override fun onDown(e: MotionEvent): Boolean = true
 
                 override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                    if (touches.isLongTapped) {
+                        // Not by the tremble of the finger still down after the long tap.
+                        if (hasFired && hypot(e2.x - pressX, e2.y - pressY) <= slopAfterPress) return true
+                        touches.onDragFromLongTapped()
+                    }
+                    // Nor does it take the map from what it selected.
+                    if (hasFired && !model.picking.isActive) return true
                     model.drag(e2.x + distanceX, e2.y + distanceY, e2.x, e2.y)
                     return true
                 }
@@ -103,6 +117,8 @@ internal class MapSurfaceView(
                 pressX = event.x
                 pressY = event.y
                 hasFired = false
+                // The mark chooses while it is there.
+                if (model.picking.isActive) return
                 isPressing = true
                 postDelayed(showRing, RING_DELAY_MS)
                 postDelayed(fire, LONG_PRESS_MS)
@@ -143,5 +159,8 @@ internal class MapSurfaceView(
         // MapScreen.swift, LongPress: a second; the ring shows after 0.15 s, so that a tap does not flash it.
         const val LONG_PRESS_MS = 1000L
         const val RING_DELAY_MS = 150L
+
+        // As on watchOS.
+        const val SLOP_AFTER_PRESS_DP = 24f
     }
 }

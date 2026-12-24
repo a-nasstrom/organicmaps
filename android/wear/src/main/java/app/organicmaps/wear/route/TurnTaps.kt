@@ -51,6 +51,11 @@ internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) 
         else -> Unit
     }
 
+    /** The map came under the mark that chooses a point: as light as a button's. */
+    fun picked() {
+        vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+    }
+
     /** A lap done, the start again. */
     fun told() = vibrate(GOOD)
 

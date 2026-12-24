@@ -1,5 +1,6 @@
 package app.organicmaps.wear.map
 
+import app.organicmaps.wear.core.WearMapNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -22,6 +23,9 @@ internal data class PickedPoint(
         JUNCTION,
     }
 
+    /** The map slides to it. */
+    val hasTarget: Boolean get() = kind != Kind.POINT
+
     companion object {
         fun read(bytes: ByteArray): PickedPoint {
             val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -36,6 +40,28 @@ internal data class PickedPoint(
         }
     }
 }
+
+/**
+ * What the mark over this point of the map is drawn to by the last frame, at the camera's `zoom`; null before one. The
+ * answer comes on the main thread.
+ */
+internal fun MapRenderer.pickPoint(
+    lat: Double,
+    lon: Double,
+    zoom: Double,
+    position: Pair<Double, Double>?,
+    onResult: (PickedPoint?) -> Unit,
+) = ask(onResult) { map ->
+    val (positionLat, positionLon) = position ?: (Double.NaN to Double.NaN)
+    if (hasFrame) {
+        PickedPoint.read(WearMapNative.nativePick(map, lat, lon, zoom, positionLat, positionLon))
+    } else {
+        null
+    }
+}
+
+/** Another choice begins. */
+internal fun MapRenderer.resetPick() = ask(onResult = {}, WearMapNative::nativeResetPick)
 
 /** A part of the mark, drawn over the ones before it, as on watchOS (wearable::PickMarkPart). */
 internal class PickMarkPart(
