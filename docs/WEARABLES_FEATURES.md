@@ -1424,8 +1424,8 @@ History: d89e94a, 90ab2c8, fd5f02b.
 
 ## The map of an outing
 
-What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
-shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
+What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules,
+shows water, shelters, toilets and the user's marks as round badges, and keeps mountain passes and saddles; streets, house numbers and the rest are not named.
 Under the position is the name of the way being followed. The map leans back all the while.
 
 Rules:
@@ -1434,6 +1434,8 @@ Rules:
 - A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
   the way's name, and off the position's mark, which is lost on a white capsule. It is looked at where the name is now,
   as the map moves.
+- A pass or a saddle stays as the map draws it, its icon and its name (the owner's rule, 2026-12-24), without its
+  height: a capsule with both is too wide for a small round screen. It is not among the places ahead on the route.
 - A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
 - Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
   the phone's route and a recovered line have none.
@@ -1458,7 +1460,7 @@ Rules:
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
 `screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
-`tilt.*`.
+`tilt.*`; `libs/cpu_render/outdoor_places.*` (`IsPass`).
 
 watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.
 

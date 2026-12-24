@@ -85,4 +85,11 @@ std::optional<OutdoorPlace> GetOutdoorPlace(feature::TypesHolder const & types)
   static Types const instance;
   return instance.Get(types);
 }
+
+bool IsPass(feature::TypesHolder const & types)
+{
+  static uint32_t const pass = classif().GetTypeByPath({"mountain_pass"});
+  static uint32_t const saddle = classif().GetTypeByPath({"natural", "saddle"});
+  return types.Has(pass) || types.Has(saddle);
+}
 }  // namespace cpu_render

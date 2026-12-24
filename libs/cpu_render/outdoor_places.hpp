@@ -27,4 +27,7 @@ std::string DebugPrint(OutdoorPlace place);
 // By the map's types; none for anything else, as a shelter at a bus stop or a platform: it is the stop's, not one on
 // the way.
 std::optional<OutdoorPlace> GetOutdoorPlace(feature::TypesHolder const & types);
+
+// A mountain pass or a saddle: the map names it on the way, the places ahead do not list it.
+bool IsPass(feature::TypesHolder const & types);
 }  // namespace cpu_render
