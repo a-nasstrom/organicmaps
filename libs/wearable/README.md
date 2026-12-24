@@ -11,6 +11,8 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
 - `wearable_framework.*`: `WearableFramework`, with the phone's map settings and the place under a tap.
 - `tilt.*`: the map leaned back on an outing: the angles, the matrix both watches draw the flat frame through, and
   the position's place.
+- `scale_ring.*`: the ring of scale while the user zooms: the meters in a pixel, its round radius with its text, and
+  how it fades.
 - `user_layer.*`: the route, tracks and bookmarks projected to a frame.
 - `route_builder.*`: routes on the watch with `routing::IndexRouter`, along tracks and trails with
   `routing::TrackRouter`, trails of the map data.
