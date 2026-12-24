@@ -1008,7 +1008,7 @@ UNIT_TEST(PositionHeading_StandingNoise)
   {
     for (double const filter : {0, 5})
     {
-      for (auto const & [noise, maxTurned] : {std::pair{3.0, 1}, {4.0, 2}, {5.0, 3}, {6.0, 5}})
+      for (auto const & [noise, maxTurned] : {std::pair{3.0, 0}, {4.0, 2}, {5.0, 3}, {6.0, 5}})
       {
         int turned = 0;
         for (int seed = 0; seed < kStops; ++seed)
@@ -1073,6 +1073,42 @@ UNIT_TEST(PositionHeading_TurnBackOnTheWatch)
         (c.m_isBicycle ? "Bicycle" : "On foot", "noise", c.m_noise, "turned back after", mean, "s, at most", longest));
     TEST_LESS_OR_EQUAL(mean, c.m_maxMean, (c.m_isBicycle, c.m_noise));
     TEST_LESS_OR_EQUAL(longest, c.m_max, (c.m_isBicycle, c.m_noise));
+  }
+}
+
+// After a stop the session tells the moving some 23 s late on foot; the way is known from the positions before, and
+// stays known as the session tells it. Standing does not set off.
+UNIT_TEST(PositionHeading_SetOffBeforeTheSession)
+{
+  for (double const noise : {0, 1})
+  {
+    for (double const way : {0, 90, 180})
+    {
+      for (int seed = 0; seed < 24; ++seed)
+      {
+        WatchWalk walk(false /* isBicycle */, 5, noise, seed);
+        for (int i = 0; i < 60 + seed % 12; ++i)
+          walk.Second(0, 1.4);
+        for (int i = 0; i < 60; ++i)
+          walk.Second(0, 0);
+        for (int i = 0; i < 120; ++i)
+          TEST_LESS(walk.Second(0, 0), 0, (noise, seed, i));
+        int known = 0;
+        for (int i = 1; i <= 60; ++i)
+        {
+          double const course = walk.Second(way, 1.4);
+          if (known == 0 && course >= 0)
+          {
+            known = i;
+            TEST(!walk.m_tracker.IsMoving(walk.m_seconds), ("Before the session", noise, way, seed));
+          }
+          if (known > 0)
+            TEST(course >= 0 && std::abs(Difference(course, way)) < 45, (noise, way, seed, i, course));
+        }
+        // Back the way it came the first meters pass by the last position again.
+        TEST(known > 0 && known <= (noise > 0 ? 18 : way == 180 ? 15 : 12), (noise, way, seed, known));
+      }
+    }
   }
 }
 }  // namespace position_heading_tests

@@ -613,6 +613,13 @@ Rules:
   noise of 3 m was taken for a turn, as the stop itself is told some 27 s late on such noise. So a step against the
   course (more than a quarter turn off it) also waits until it is five times the positions' own noise. Standing a minute on noise
   that wanders by 3 m the arrow and the map do not turn; by 4 to 6 m at up to 3 stops of 100 on foot (it was 16 to 51).
+- Set off after a stop without the GPS's course: the session tells the moving 15 to 30 m late (the automatic pause's
+  own rule, unchanged), but the way is told before it, by the same fit: at least 4 positions, 0.7 m/s, 10 m already,
+  eight times nearer to the positions than standing. On foot the arrow and the map go along the way some 11 s after the
+  user set off, 12 at most without noise (15 back the way they came), instead of 27; by bicycle 3 to 4 s instead of 7.
+  The way is kept until the session tells the moving. With a position each 10 m (the saving GPS) it stays 20 s. Standing
+  3 minutes on noise of 3 to 4 m it is taken for a way at up to 1 stop of 100, of 6 m at 6 to 17, most of them where the
+  automatic pause itself ends by such noise.
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
   fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status

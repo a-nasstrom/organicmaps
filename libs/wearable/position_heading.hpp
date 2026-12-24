@@ -100,10 +100,11 @@ MapTurn GetMapTurn(bool isOuting, bool isHeadingUp);
 // The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
 // gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the
 // map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from
-// kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, never. Where
-// nothing says, from kCourseTrustedSpeed until below kCourseUntrustedSpeed. Untrusted, the last course is held for
-// kHeldCourseSeconds, then it is gone (no direction for the arrow; the map turns as before a course); without any
-// position, for kCourseLifetimeSeconds (review 8 P1-3).
+// kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, only a way set
+// off on for sure, which the session tells some 20 s later (FindNewWay). Where nothing says, from kCourseTrustedSpeed
+// until below kCourseUntrustedSpeed. Untrusted, the last course is held for kHeldCourseSeconds, then it is gone (no
+// direction for the arrow; the map turns as before a course); without any position, for kCourseLifetimeSeconds (review
+// 8 P1-3).
 class PositionHeading
 {
 public:
@@ -143,11 +144,11 @@ public:
   bool IsSettled() const { return m_look.IsSettled() && m_course.IsSettled(); }
 
 private:
-  // The course of the positions since then; isNewWay by FindNewWay.
+  // The course of the positions since then; isNewWay by FindNewWay, also while the session does not say moving yet.
   void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay = false);
   bool IsCourseGone(double seconds) const;
   struct Anchor;
-  // Where the user turned back: the last positions are of an even way
+  // Where the user turned back, or set off from a stop the session still tells: the last positions are of an even way
   // from there, by much more than of having stood since some time, as noise makes them. None while going on or
   // standing.
   std::optional<Anchor> FindNewWay();
@@ -160,6 +161,8 @@ private:
   std::optional<double> m_lastCompass;
   bool m_isCourseTrusted = false;
   std::optional<bool> m_isMoving;
+  // The last trusted course is of a way set off on before the session told the moving.
+  bool m_isSetOff = false;
   bool m_isOuting = false;
   // Since when no trusted course came while slower or standing.
   std::optional<double> m_untrustedSince;
@@ -168,8 +171,8 @@ private:
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
   // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
-  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more: there the way
-  // itself is told from standing (FindNewWay).
+  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more, and setting off
+  // the session tells the moving 15 to 30 m late: there the way itself is told from standing (FindNewWay).
   struct Anchor
   {
     double m_lat = 0;

@@ -33,15 +33,21 @@ double constexpr kSameWayDegrees = 45;
 // PositionHeading_StandingNoise, PositionHeading_TurnBackByPositions).
 double constexpr kMotionSeconds = 30;
 size_t constexpr kMinTurnFixes = 5;
+size_t constexpr kMinSetOffFixes = 4;
 // So many times nearer to the positions than standing is, each position's own error taken as so many meters at least.
 double constexpr kTurnBackEvidence = 5;
 double constexpr kTurnBackMinError = 0.5;
+double constexpr kSetOffEvidence = 8;
+double constexpr kSetOffMinError = 1;
 double constexpr kBendStepSeconds = 0.5;
 // Turned back: farther than this off the way before (hairpins too), as fast as it within these shares, so far already.
 double constexpr kTurnedBackDegrees = 135;
 double constexpr kMinTurnSpeedShare = 0.6;
 double constexpr kMaxTurnSpeedShare = 1.6;
 double constexpr kTurnedBackMeters = 8;
+// Set off from a stop: as fast and as far already.
+double constexpr kSetOffSpeed = 0.7;
+double constexpr kSetOffMeters = 10;
 // A step of the positions against the course is beyond so many times their own noise.
 double constexpr kStepBackNoises = 5;
 // The GPS's own smoothing of its course: that late it tells a turn (our choice).
@@ -182,6 +188,12 @@ WayFit FitWay(std::vector<LocalPoint> const & points, double bendSeconds, bool i
   return {{solved[0].m_east, solved[0].m_north, bendSeconds}, solved[1], solved[2], std::max(squares, 0.0)};
 }
 
+bool IsSetOff(WayFit const & motion)
+{
+  double const speed = motion.m_after.GetSpeed();
+  return speed >= kSetOffSpeed && -motion.m_bend.m_seconds * speed >= kSetOffMeters;
+}
+
 bool IsTurnBack(WayFit const & motion, double course, double courseSpeed)
 {
   auto const isAsFast = [&](double speed)
@@ -194,10 +206,12 @@ bool IsTurnBack(WayFit const & motion, double course, double courseSpeed)
 }
 
 // Whether the positions are clearly nearer to the new way than to the other.
-bool IsEvident(WayFit const & motion, WayFit const & other, size_t count)
+bool IsEvident(WayFit const & motion, WayFit const & other, size_t count, bool isSetOff)
 {
-  double const error = count * kTurnBackMinError * kTurnBackMinError;
-  return other.m_squares + error >= kTurnBackEvidence * (motion.m_squares + error);
+  double const times = isSetOff ? kSetOffEvidence : kTurnBackEvidence;
+  double const minError = isSetOff ? kSetOffMinError : kTurnBackMinError;
+  double const error = count * minError * minError;
+  return other.m_squares + error >= times * (motion.m_squares + error);
 }
 }  // namespace
 
@@ -388,6 +402,9 @@ void PositionHeading::SetMoving(std::optional<bool> isMoving, double seconds)
   m_seconds = std::max(m_seconds, seconds);
   if (isMoving == false && !m_untrustedSince)
     m_untrustedSince = seconds;
+  // The session tells the way set off on now too.
+  if (isMoving == true && m_isSetOff && !IsCourseGone(m_seconds))
+    m_untrustedSince.reset();
 }
 
 void PositionHeading::SetOuting(bool isOuting)
@@ -396,6 +413,7 @@ void PositionHeading::SetOuting(bool isOuting)
   {
     m_course.Reset();
     m_isCourseTrusted = false;
+    m_isSetOff = false;
     m_untrustedSince.reset();
     // Nor by a step begun before it.
     m_anchor.reset();
@@ -444,8 +462,9 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
     m_lastStep = {way, from->m_seconds, seconds};
     m_derivedSpeed = ms::DistanceOnEarth(from->m_lat, from->m_lon, lat, lon) / (seconds - from->m_seconds);
     m_derivedSeconds = seconds;
-    // The way before it is no more the one to turn from.
-    std::erase_if(m_lastFixes, [&](auto const & fix) { return fix.m_seconds < from->m_seconds; });
+    // Turned back, the way before it is no more the one to turn from.
+    if (m_isMoving == true)
+      std::erase_if(m_lastFixes, [&](auto const & fix) { return fix.m_seconds < from->m_seconds; });
     OnCourse(way, speed >= 0 ? speed : m_derivedSpeed, from->m_seconds, seconds, true /* isNewWay */);
     return;
   }
@@ -479,23 +498,28 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
 std::optional<PositionHeading::Anchor> PositionHeading::FindNewWay()
 {
   m_noiseMeters = 0;
+  bool const isSetOff = m_isMoving == false;
   // Only a way known is turned back from, and moving for sure.
-  if (m_isMoving != true || !GetCourse())
+  if (!isSetOff && (m_isMoving != true || !GetCourse()))
     return {};
 
   Anchor const & here = m_lastFixes.back();
   double const metersPerDegree = Radians(ms::kEarthRadiusMeters);
   double const metersPerLon = metersPerDegree * std::cos(Radians(here.m_lat));
   std::vector<LocalPoint> points;
-  for (auto const & fix : m_lastFixes)
+  for (size_t i = 0; i < m_lastFixes.size(); ++i)
   {
+    // Setting off, the way before the stop is no part of it.
+    if (isSetOff && i + 1 < m_lastFixes.size() && here.m_seconds - m_lastFixes[i + 1].m_seconds > kMotionSeconds)
+      continue;
+    auto const & fix = m_lastFixes[i];
     points.push_back({(fix.m_lon - here.m_lon) * metersPerLon, (fix.m_lat - here.m_lat) * metersPerDegree,
                       fix.m_seconds - here.m_seconds});
   }
-  if (points.size() < 3)
+  if (points.size() < (isSetOff ? kMinSetOffFixes : 3))
     return {};
 
-  // The best of each kind over the bends: a new way against standing since some time.
+  // The best of each kind over the bends: a new way against standing all the time, or since some time.
   std::optional<WayFit> standing;
   std::optional<WayFit> any;
   std::optional<WayFit> newWay;
@@ -506,15 +530,16 @@ std::optional<PositionHeading::Anchor> PositionHeading::FindNewWay()
   };
   for (double bend = std::max(points.front().m_seconds, -kCourseLifetimeSeconds); bend <= 0; bend += kBendStepSeconds)
   {
-    better(standing, FitWay(points, bend, true /* isGoingBefore */, false /* isGoingAfter */));
-    auto const motion = FitWay(points, bend, true /* isGoingBefore */, true /* isGoingAfter */);
+    if (!isSetOff || !standing)
+      better(standing, FitWay(points, bend, !isSetOff, false /* isGoingAfter */));
+    auto const motion = FitWay(points, bend, !isSetOff, true /* isGoingAfter */);
     better(any, motion);
-    if (IsTurnBack(motion, m_lastCourse, m_lastCourseSpeed))
+    if (isSetOff ? IsSetOff(motion) : IsTurnBack(motion, m_lastCourse, m_lastCourseSpeed))
       better(newWay, motion);
   }
-  if (points.size() >= kMinTurnFixes)
+  if (!isSetOff && points.size() >= kMinTurnFixes)
     m_noiseMeters = std::sqrt(std::min(standing->m_squares, any->m_squares) / (2 * points.size() - 4));
-  if (!newWay || !IsEvident(*newWay, *standing, points.size()))
+  if (!newWay || !IsEvident(*newWay, *standing, points.size(), isSetOff))
     return {};
   return Anchor{here.m_lat + newWay->m_bend.m_north / metersPerDegree,
                 here.m_lon + newWay->m_bend.m_east / metersPerLon, here.m_seconds + newWay->m_bend.m_seconds,
@@ -524,7 +549,7 @@ std::optional<PositionHeading::Anchor> PositionHeading::FindNewWay()
 void PositionHeading::OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay)
 {
   if (m_isMoving)
-    m_isCourseTrusted = *m_isMoving && speed >= kCourseUntrustedSpeed;
+    m_isCourseTrusted = (*m_isMoving || isNewWay) && speed >= kCourseUntrustedSpeed;
   else if (speed >= kCourseTrustedSpeed)
     m_isCourseTrusted = true;
   else if (speed >= 0 && speed < kCourseUntrustedSpeed)
@@ -541,10 +566,12 @@ void PositionHeading::OnCourse(double course, double speed, double fromSeconds, 
     m_course.Reset();
   m_untrustedSince.reset();
   m_trustedSeconds = seconds;
+  m_isSetOff = isNewWay && m_isMoving == false;
+  bool const isTurn = isNewWay && !IsAlong(course, m_lastCourse);
   m_lastCourse = course;
   m_lastCourseSpeed = speed;
   m_courseFromSeconds = fromSeconds;
-  if (isNewWay)
+  if (isTurn)
     m_course.TurnTo(course, seconds);
   else
     m_course.Add(course, seconds);
@@ -552,7 +579,9 @@ void PositionHeading::OnCourse(double course, double speed, double fromSeconds, 
 
 bool PositionHeading::IsCourseGone(double seconds) const
 {
-  if (m_untrustedSince && seconds - *m_untrustedSince > kHeldCourseSeconds)
+  // Set off, the session still tells the stop, and a position now and then does not tell the way.
+  double const heldSeconds = m_isSetOff ? kDerivedLifetimeSeconds : kHeldCourseSeconds;
+  if (m_untrustedSince && seconds - *m_untrustedSince > heldSeconds)
     return true;
   return m_course.Get() && seconds - m_trustedSeconds > kCourseLifetimeSeconds;
 }
