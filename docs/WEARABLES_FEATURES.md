@@ -1473,17 +1473,16 @@ Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLa
 ## Ring of scale
 
 What the user sees: while the zoom is changed by hand (the crown or the bezel, a +/- button, a double tap), a thin ring
-around the position, or around the screen's middle once the map is moved, with its radius written on it: "200 m",
-"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. Done on watchOS;
-on Wear OS the bridges are, the drawing is not yet.
+around the position, or around the middle of the seen map once it is moved, with its radius written on it: "200 m",
+"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. Done on both watches.
 
 Rules:
-- The radius is the largest of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of the screen's smaller side, so
+- The radius is the largest of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of the room around its center, so
   the written number is always round (WristTopo's "0.3 mi" is hard to lay along the map). Meters, from 1000 m
   kilometers; feet up to 2000 ft, then 0.5, 1, 2, 5… miles; at most 2000 km or 2000 mi, more than any screen shows.
   At the nearest zoom from some 60° of latitude on 5 m and less too: 10 m does not fit there.
 - While the zoom moves the ring grows or shrinks with the map. The one shown stays until it is wider than 80 % or
-  narrower than 28 % of the side, so that it does not flicker where two radii meet: the next one is up to 2.5 times
+  narrower than 28 % of the room, so that it does not flicker where two radii meet: the next one is up to 2.5 times
   larger (2.6 from feet to miles) and comes at 74 % at most (our choice).
 - One of other units, or of a zoom far from this one, does not stay.
 - The scale is the flat map's at the latitude of the ring's center; the poles' is that of the map's edge.
@@ -1492,36 +1491,48 @@ Rules:
 - The text is the core's own, as `platform::Distance` writes "1.0 km"; the unit's word and the space before it are
   the same as in the other distances.
 - It lies on the ground: a closed line of 48 points through the map's own projection, so it is an ellipse on the leaned
-  map. The smaller side is that of the map's part beside the panel.
-- The text is on the line right of and below the center. When it is not whole there (4 points from the sides or the rim,
-  14 from the top and the bottom) or not clear of what lies over the map (the panel, the buttons, the bars, the name of
-  the way under the position) by 4 points, it goes to the nearest point of the line where it is. With no such point it
-  lies over a control, and with none on the screen right below. A small ring's text goes out of the ring, off the
-  position's mark.
-- Only by hand: the auto zoom and a route shown whole do not show it. Gone at once when the screen is dimmed, the map is
-  hidden or a place's card opens; not shown under that card.
+  map.
+- The room is what is seen of the map around the ring's center: twice the way to the nearest edge, the screen's, the rim
+  of a round one or the panel's, so that the ring is whole around a low position too. Once the map is moved the center is
+  the middle of the map beside the panel. At least 30 % of the smaller side, for a position gliding back from the edge.
+  One rule for both watches; watchOS has the bridge and still takes the smaller side of the map beside the panel and the
+  screen's middle.
+- The text is on the line right of and below the center. When it is not whole there (4 points from the sides
+  or the rim, 14 from the top and the bottom) or not clear of what lies over the map (the panel, the buttons, the bars,
+  the clock on Wear OS, the name of the way under the position, the position itself on a moved map) by 4 points, it goes to the nearest point of the line where it is. With no
+  such point it lies over a control, and with none on the screen right below. A small ring's text goes out of the ring,
+  off the position's mark.
+- Only by hand: the auto zoom, the way back to the position and a route shown whole do not show it; a double tap back to
+  a shown route does. Gone at once when the screen is dimmed, the map is hidden or a place's card opens; not shown under
+  that card, and it does not come back after them.
 - Over the map and its labels, under the name of the way and the position's mark.
+- Drawn on demand: no frames while it holds, those of the fade, then none (Wear OS).
 
 Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given the shown ring's meters),
-`GetScaleRingLine`, `GetScaleRingTextPlace`, `ScaleRingFader` (`Aim` with each change by hand, `Step`, `IsSettled`,
+`GetScaleRingRoom`, `GetScaleRingLine`, `GetScaleRingTextPlace`, `ScaleRingFader` (`Aim` with each change by hand, `Step`, `IsSettled`,
 `Get`; an infinite step: gone at once).
 
 watchOS: `ScaleRingView.swift` (`ScaleRing` the state, `ScaleRingView` in `MapLabelsView`), `MapModel.userZooms`,
 `updateScaleRing`; the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `scaleRing(meters:around:…)`,
-`WatchScaleRing`, `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
+`WatchScaleRing`, `WatchScaleRingRoom` (not used yet), `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
 waits too.
 
-Wear OS: the bridge: `WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeScaleRingLine`,
+Wear OS: `ScaleRingPainter` draws it in `MapRenderer.drawScene`, between the labels and the position.
+`MapModel.zoomedByHand` starts it, `MapScene.zoomedByHandAt` carries it to the render thread. The bridge:
+`WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeScaleRingRoom`, `nativeScaleRingLine`,
 `nativeScaleRingTextPlace`, `nativeRingFader*`.
 
 Tests: `scale_ring_tests.cpp`: the scale against the map's own projection, both series, the border
 (`ScaleRing_Border`), the shown ring staying while zoomed on (`ScaleRing_StaysWhileItFits`), other units, a ring that
-fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the line on the ground and on the turned screen (`ScaleRing_Line*`), the
-text's place (`ScaleRing_Text*`), the fader's times.
+fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the line on the ground and on the turned screen
+(`ScaleRing_Line*`), the text's place (`ScaleRing_Text*`), the room on a round and a square screen, beside the
+panel, around a low position (`ScaleRing_Room*`), the fader's times.
 
 Regression checks: turn the crown while a track is recorded, north up and with the map turned (the position low), with
-the map moved, without an outing, in both units, on the light and the dark map: the ring is around the position (the
-screen's middle once moved), its text whole and off the way's name; open a place's card and turn: no ring.
+the map moved, without an outing, in both units, on the light and the dark map: the ring is whole around the position
+(the middle of the seen map once moved), its text whole, off the way's name and the +/- buttons. Zoom, then dim the screen or open a place's
+card: no ring, and none after; turn under the card: no ring. Wear OS, standing with the compass off: `dumpsys
+SurfaceFlinger --latency` of the map's surface tells no new frames after the fade.
 
 ## Bookmark lists
 

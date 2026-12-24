@@ -402,4 +402,20 @@ NS_SWIFT_NAME(WatchScaleRingShape)
     NS_SWIFT_NAME(scaleRing(meters:around:textSizePx:controls:pxPerPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
 @end
 
+/// Where the ring of scale is on the screen and the room around it, as on Wear OS (wearable::GetScaleRingRoom).
+NS_SWIFT_NAME(WatchScaleRingRoom)
+NS_SWIFT_SENDABLE
+@interface MWMWatchScaleRingRoom : NSObject
+/// The ring's center, pixels.
+@property(nonatomic, readonly) CGPoint centerPx;
+/// `smallerSidePx` of WatchScaleRing.
+@property(nonatomic, readonly) double sidePx;
+/// Around the position the map follows, at its place on the screen.
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx;
+/// Around the middle of what is seen of the moved map; `panelWidth` is the share of the width a panel at the left
+/// takes.
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 NS_ASSUME_NONNULL_END

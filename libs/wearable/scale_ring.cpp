@@ -26,6 +26,10 @@ double constexpr kMaxShare = 0.8;
 // comes well under kMaxShare, where it would give way back.
 double constexpr kMinShare = 0.28;
 
+// Of the screen's smaller side, the least room around the center: a position that glides back to its place may be at
+// the very edge, or off the screen.
+double constexpr kMinRoomShare = 0.3;
+
 size_t constexpr kLinePoints = 48;
 // Right of and below the center, away from an arrow that looks up.
 double constexpr kTextDegrees = 135;
@@ -185,6 +189,18 @@ m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::Point
   if (auto const place = find([&](m2::RectD const & box) { return IsTextWhole(box, screen); }))
     return *place;
   return getPlace(line.front());
+}
+
+ScaleRingRoom GetScaleRingRoom(m2::PointD const & sizePx, bool isRound, double panelWidth,
+                               std::optional<m2::PointD> const & followed)
+{
+  // In the middle as the position is when it is not low.
+  auto const middle = screen::GetFollowedAnchor(sizePx, isRound, panelWidth, false /* isLow */);
+  m2::PointD const center = followed.value_or(m2::PointD(middle.x * sizePx.x, middle.y * sizePx.y));
+  double const toEdge = isRound ? sizePx.x / 2 - center.Length(sizePx / 2)
+                                : std::min({sizePx.x - center.x, center.y, sizePx.y - center.y});
+  double const toPanel = center.x - panelWidth * sizePx.x;
+  return {center, std::max(2 * std::min(toEdge, toPanel), kMinRoomShare * std::min(sizePx.x, sizePx.y))};
 }
 
 void ScaleRingFader::Aim()

@@ -120,6 +120,10 @@ internal class MapModel(
     // When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
     private var zoomedAt = 0L
 
+    // The same for the ring of scale, 0 for none: once hidden it does not come back by itself.
+    private var ringZoomedAt = 0L
+    private var isPlaceOpen = false
+
     private var myLocation: Location? = null
 
     /** A position or a saved camera placed the map: before, its default spot is not worth keeping (F11). */
@@ -296,7 +300,7 @@ internal class MapModel(
         fit.dropAll()
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
-        zoomedAt = lastZoomChange
+        zoomedByHand()
         publish()
         // When the crown stops, the frame is composed for the zoom it ended at.
         handler.removeCallbacks(settle)
@@ -312,8 +316,14 @@ internal class MapModel(
     /** Smoothly to the zoom, around the middle; what was shown stays as it is now. */
     fun zoomTo(target: Double) {
         fit.dropAll()
+        zoomedByHand()
+        animateZoom(target, isByHand = true)
+    }
+
+    /** The user zoomed, by whatever means: the auto zoom waits, the ring of scale is shown. */
+    fun zoomedByHand() {
         zoomedAt = SystemClock.uptimeMillis()
-        animateZoom(target)
+        ringZoomedAt = zoomedAt
     }
 
     /** The position button: back to the position, then the map with the user and back north up. */
@@ -483,7 +493,11 @@ internal class MapModel(
     val zoomButtons: FloatArray get() = fit.zoomButtons
 
     /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
-    fun setFocus(point: Pair<Double, Double>?) = fit.setFocus(point)
+    fun setFocus(point: Pair<Double, Double>?) {
+        isPlaceOpen = point != null
+        fit.setFocus(point)
+        publish()
+    }
 
     /** The map moves to the point, as MapModel.slide on watchOS: the selected place in the middle. */
     fun slideTo(lat: Double, lon: Double) {
@@ -669,8 +683,8 @@ internal class MapModel(
         return true
     }
 
-    private fun animateZoom(target: Double) {
-        zoomAnimation = ZoomAnimation(zoom, target, SystemClock.uptimeMillis())
+    private fun animateZoom(target: Double, isByHand: Boolean = false) {
+        zoomAnimation = ZoomAnimation(zoom, target, SystemClock.uptimeMillis(), isByHand)
         startAnimating()
     }
 
@@ -680,6 +694,7 @@ internal class MapModel(
         val (reached, isThere) = animation.at(now)
         zoom = reached
         lastZoomChange = now
+        if (animation.isByHand) zoomedByHand()
         if (!isThere) return false
         zoomAnimation = null
         return true
@@ -806,6 +821,8 @@ internal class MapModel(
         val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
+        val isMapSeen = plan.drawsMap && power.isVisible && power.isMapShown
+        if (!isMapSeen || isPlaceOpen) ringZoomedAt = 0
         renderer.setScene(
             scene.copy(
                 isOuting = outing.isOuting,
@@ -813,6 +830,9 @@ internal class MapModel(
                 isRoundScreen = isRoundScreen,
                 zoomTarget = zoomTarget,
                 isDragging = isDragging,
+                zoomedByHandAt = ringZoomedAt,
+                followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
+                controls = fit.allControls,
             ),
         )
         onCameraMoved?.invoke()

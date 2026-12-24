@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -329,6 +330,73 @@ UNIT_TEST(ScaleRing_TextWithoutPlace)
   // Points at the center itself, as beyond the map's edge.
   auto const place = GetScaleRingTextPlace(MakeLine(center, 0), center, text, covered);
   TEST(screen::IsNameClearOf(center, 24, GetBox(place, text)), (place));
+}
+
+UNIT_TEST(ScaleRing_RoomOfTheWholeScreen)
+{
+  for (bool const isRound : {false, true})
+  {
+    auto const room = GetScaleRingRoom({384, 384}, isRound, 0, {});
+    TEST_EQUAL(room.m_center, m2::PointD(192, 192), (isRound));
+    TEST_ALMOST_EQUAL_ABS(room.m_sidePx, 384.0, 1e-9, (isRound));
+  }
+  TEST_ALMOST_EQUAL_ABS(GetScaleRingRoom({324, 394}, false, 0, {}).m_sidePx, 324.0, 1e-9, ());
+}
+
+// The panel takes 120 pixels: around the position in the middle of the rest, and the same once the map is moved.
+UNIT_TEST(ScaleRing_RoomBesideThePanel)
+{
+  double constexpr kPanel = 120.0 / 384;
+  for (bool const isRound : {false, true})
+  {
+    for (std::optional<m2::PointD> const & followed : {std::optional(m2::PointD(252, 192)), {}})
+    {
+      auto const room = GetScaleRingRoom({384, 384}, isRound, kPanel, followed);
+      TEST(room.m_center.EqualDxDy({252, 192}, 1e-6), (isRound, room.m_center));
+      TEST_ALMOST_EQUAL_ABS(room.m_sidePx, 264.0, 1e-6, (isRound));
+    }
+  }
+}
+
+// 60 to the right of and 80 below the middle: 100 from it, so 92 to the rim.
+UNIT_TEST(ScaleRing_RoomOfALowPosition)
+{
+  double constexpr kPanel = 120.0 / 384;
+  m2::PointD const low(252, 272);
+  TEST_ALMOST_EQUAL_ABS(GetScaleRingRoom({384, 384}, true, kPanel, low).m_sidePx, 184.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(GetScaleRingRoom({384, 384}, false, kPanel, low).m_sidePx, 224.0, 1e-6, ());
+}
+
+// Wherever the map follows the position, the largest ring is whole beside the panel, and there is always one to show.
+UNIT_TEST(ScaleRing_RoomHoldsTheRing)
+{
+  for (bool const isRound : {false, true})
+  {
+    for (double const height : {324.0, 394.0})
+    {
+      m2::PointD const size(324, isRound ? 324 : height);
+      for (double const panel : {0.0, 0.31, 0.38})
+      {
+        for (bool const isLow : {false, true})
+        {
+          auto const anchor = screen::GetFollowedAnchor(size, isRound, panel, isLow);
+          m2::PointD const position(anchor.x * size.x, anchor.y * size.y);
+          auto const room = GetScaleRingRoom(size, isRound, panel, position);
+          TEST_EQUAL(room.m_center, position, ());
+          TEST_GREATER(position.x - room.m_sidePx / 2, panel * size.x - 1e-6, (isRound, panel, isLow));
+          for (auto const & point : MakeLine(position, room.m_sidePx / 2 - 1e-6))
+          {
+            TEST(m2::RectD({0, 0}, size).IsPointInside(point), (isRound, panel, isLow, point));
+            if (isRound)
+              TEST_LESS(point.Length(size / 2), size.x / 2, (panel, isLow, point));
+          }
+        }
+      }
+    }
+  }
+  // Gliding back from off the screen or under the panel.
+  for (m2::PointD const & away : {m2::PointD(-500, 100), m2::PointD(20, 160), m2::PointD(162, 900)})
+    TEST_ALMOST_EQUAL_ABS(GetScaleRingRoom({324, 324}, true, 0.31, away).m_sidePx, 0.3 * 324, 1e-6, (away));
 }
 
 UNIT_TEST(ScaleRing_Fader)

@@ -1096,3 +1096,30 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 }
 
 @end
+
+@implementation MWMWatchScaleRingRoom
+
+- (instancetype)initWithRoom:(wearable::ScaleRingRoom const &)room
+{
+  self = [super init];
+  if (self)
+  {
+    _centerPx = CGPointMake(room.m_center.x, room.m_center.y);
+    _sidePx = room.m_sidePx;
+  }
+  return self;
+}
+
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx
+{
+  return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
+                                                       panelWidth, m2::PointD(followedPx.x, followedPx.y))];
+}
+
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth
+{
+  return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
+                                                       panelWidth, {})];
+}
+
+@end
