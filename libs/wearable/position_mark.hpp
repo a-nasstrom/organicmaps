@@ -76,9 +76,9 @@ class PositionMarker
 {
 public:
   // An outing: a route followed (the approach and the way back too) or a recording, moving, standing or paused. The
-  // way's course (GetWayCourse) and the compass's heading, each negative when not known. The course is dropped soon
-  // after a stop: the outing's last one is kept, and only its own (PositionHeading::SetOuting). Before its first one
-  // the arrow points where the watch looks.
+  // way's course (PositionHeading::GetWayCourse) and the compass's heading, each negative when not known. The course is
+  // dropped soon after a stop: the outing's last one is kept, and only its own (PositionHeading::SetOuting). Before its
+  // first one the arrow points where the watch looks.
   void Aim(bool isOuting, double wayCourse, double heading);
   // One step of the glide; infinite seconds: at once.
   void Step(double seconds);
@@ -96,8 +96,4 @@ private:
   // From the dot, 0, to the arrow, 1.
   double m_growth = 0;
 };
-
-// Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
-// when going across or against it (within a quarter turn). Negative without a course.
-double GetWayCourse(double course, double routeCourse);
 }  // namespace wearable

@@ -583,6 +583,9 @@ Rules:
     [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
     outing's last one, and no other's: a new outing begins without the course held from before it
     (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass.
+  - Along the route is within a quarter turn of it as it goes now, or as it went up to 20 s ago (our choice): the course
+    lags the route's turns by some 20 to 30 m when the GPS gives none, and two turns close by would swing the arrow
+    and the map there, back and there again.
   - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
     just off it, the arrow's tip where the watch looks: the compass only, never the course.
   - No direction known, on an outing too: the dot alone.
@@ -595,8 +598,8 @@ Rules:
 - The position lost, the mark is dimmed; so is a recovered workout's last journaled position before the first fix.
 
 Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes and its
-glide), `GetWayCourse` (along the route); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
-(the look, the trusted course, the speed), `TurnMap` (where the map turns, by 5°); the heading is passed to the
+glide); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
+(the look, the trusted course, `GetWayCourse` along the route, the speed), `TurnMap` (where the map turns, by 5°); the heading is passed to the
 renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
@@ -608,7 +611,7 @@ watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `us
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
 `isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `PositionMarker.kt`, `PositionHeading.kt`
 (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
-`WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeWayCourse`, `nativeHeading*`, `nativeTurnMap`,
+`WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeTurnMap`,
 `PositionButton.kt` (the
 needle, the location arrow with the compass off), `PositionPainter.kt` (the dot and the arrow).
 The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
@@ -618,9 +621,9 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 
 Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
 `PositionMark_ANewOutingInheritsNoDirection`,
-`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, `PositionMark_WayCourse`, the tracker's moving and lost); `position_heading_tests.cpp` (the
+`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
-sparse courses, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
+sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
 regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
@@ -664,6 +667,9 @@ Rules:
   dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
   the zoom changes, and at rest when the frame is turned or scaled (sharp again, the labels upright).
   Moved only, the frame goes by whole pixels and stays sharp.
+- Wear OS: a picture without the map (the black one of the dimmed screen) drops the frame's recording, as the system
+  drops any `RenderNode`'s that is not drawn: the next picture with the map composes it at once
+  (`MapRenderer.isComposeDue`, `RenderNode.hasDisplayList`).
 - Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
   what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS only: `MWMWatchMap.isFrameWhole`,
   `MapModel.keepsFrame`, `waitsForFrame`).

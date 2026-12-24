@@ -599,8 +599,12 @@ internal class MapRenderer(
         }
     }
 
-    private fun isComposeDue(current: MapScene): Boolean = needsCompose ||
-        shape?.isEnough(current.camera, widthPx, heightPx, tileSizePx) != true
+    private fun isComposeDue(current: MapScene): Boolean {
+        // A picture without the map, as the black one of a dimmed screen, drops the frame's recording: there is no last
+        // frame then, and the next one does not wait.
+        if (!frame.hasDisplayList()) shape = null
+        return needsCompose || shape?.isEnough(current.camera, widthPx, heightPx, tileSizePx) != true
+    }
 
     // The tiles of the screen and its margin, recorded once for the camera, and the labels placed for it.
     private fun compose(camera: MapCamera) {

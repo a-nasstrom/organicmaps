@@ -26,6 +26,9 @@ double constexpr kMinDerivedMeters = 10;
 double constexpr kDerivedLifetimeSeconds = 20;
 // Two steps of the last positions the same way within this are a way walked; a jump and its way back are not.
 double constexpr kSameWayDegrees = 45;
+// The course has caught up with a turn of the route by then: two steps of the last positions at a walk, and the one
+// the turn is in.
+double constexpr kCourseLagSeconds = 20;
 
 // Not NaN nor infinite, told by the bits: -ffast-math lets std::isnan fold to false (review 8).
 bool IsFinite(double value)
@@ -255,6 +258,7 @@ void PositionHeading::SetOuting(bool isOuting)
     // Nor by a step begun before it.
     m_anchor.reset();
     m_lastStep.reset();
+    m_routeCourses.clear();
   }
   m_isOuting = isOuting;
 }
@@ -339,6 +343,24 @@ std::optional<double> PositionHeading::GetCourse() const
   if (IsCourseGone(m_seconds))
     return {};
   return m_course.Get();
+}
+
+double PositionHeading::GetWayCourse(double routeCourse)
+{
+  double const course = GetCourse().value_or(-1);
+  if (course < 0 || routeCourse < 0)
+    return course;
+  std::erase_if(m_routeCourses, [&](auto const & c) { return m_seconds - c.m_seconds > kCourseLagSeconds; });
+  auto const isAlong = [course](double way) { return std::abs(std::remainder(course - way, 360.0)) < 90; };
+  if (!isAlong(routeCourse) &&
+      std::none_of(m_routeCourses.begin(), m_routeCourses.end(), [&](auto const & c) { return isAlong(c.m_course); }))
+  {
+    return course;
+  }
+  if (m_routeCourses.empty() || m_routeCourses.back().m_course != routeCourse)
+    m_routeCourses.push_back({routeCourse, m_seconds});
+  m_routeCourses.back().m_seconds = m_seconds;
+  return routeCourse;
 }
 
 void PositionHeading::Advance(double seconds)

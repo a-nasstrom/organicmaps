@@ -199,9 +199,6 @@ NS_SWIFT_NAME(WatchPosition)
 /// When isMoving or isLost change next without a position; nil when nothing changes.
 @property(nonatomic, readonly, nullable) NSDate * nextChange;
 
-/// Where the user goes: along the route while on it, else the course.
-+ (double)wayCourse:(double)course routeCourse:(double)routeCourse NS_SWIFT_NAME(wayCourse(_:routeCourse:));
-
 /// The next turn in full, not only its small sign (wearable::screen::IsTurnPanelDue): shortly before it, or for a few
 /// seconds after the voice told it. `secondsSinceTold` negative when it was not told.
 + (BOOL)isTurnPanelDue:(double)metersToTurn
@@ -269,8 +266,9 @@ NS_SWIFT_NAME(WatchHeading)
 - (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
 /// Where the watch looks, for the position's mark and the needle.
 @property(nonatomic, readonly) double look;
-/// The last trusted course, held while slower.
-@property(nonatomic, readonly) double course;
+/// Where the user goes: along the route while on it, else the last trusted course, held while slower. `routeCourse`
+/// negative off the route.
+- (double)wayCourseOnRoute:(double)routeCourse NS_SWIFT_NAME(wayCourse(routeCourse:));
 /// The GPS's speed, else the speed of the last positions while fresh; negative when not known.
 @property(nonatomic, readonly) double speed;
 /// Nothing glides until the next reading: no more steps are worth drawing.

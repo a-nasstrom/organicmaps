@@ -136,12 +136,4 @@ PositionMark PositionMarker::Get(View view) const
   mark.m_arrowOffset = (kDotRadius + 2 * edge + kTipGap + kTipSize * kArrowFoot) * (1 - share);
   return mark;
 }
-
-double GetWayCourse(double course, double routeCourse)
-{
-  if (course < 0 || routeCourse < 0)
-    return course;
-  double const difference = std::abs(std::remainder(course - routeCourse, 360.0));
-  return difference < 90 ? routeCourse : course;
-}
 }  // namespace wearable
