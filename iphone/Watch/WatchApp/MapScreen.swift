@@ -223,8 +223,10 @@ struct MapScreen: View {
       .gesture(
         DragGesture(minimumDistance: 2)
           .onChanged { value in
-            model.drag(by: CGSize(width: value.translation.width - lastDrag.width,
-                                  height: value.translation.height - lastDrag.height))
+            // The finger's moves from where the drag began.
+            let start = value.startLocation
+            model.drag(from: CGPoint(x: start.x + lastDrag.width, y: start.y + lastDrag.height),
+                       to: CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height))
             lastDrag = value.translation
           }
           .onEnded { _ in

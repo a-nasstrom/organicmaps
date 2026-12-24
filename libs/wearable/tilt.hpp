@@ -43,17 +43,22 @@ double constexpr kTiltDistance = 1;
 // What the hidden setting for trials takes.
 double constexpr kTiltMin = 20;
 double constexpr kTiltMax = 35;
-// Farther out the map is looked at from above: the overview of a double tap (screen::kDoubleTapOverviewZoom), not the
-// auto zoom of a fast ride (screen::kGuidedZoomMin).
-double constexpr kTiltMinZoom = 14;
+// The nearer, the more the map leans: all of the angle from the first zoom on, where a walk and a ride go, then evenly
+// less with each level farther out, down to none at the second one (the owner's rule of 2026-12-24, the zooms our
+// choice). On foot: 25 degrees at 16, 19 at 15, 12.5 at 14 (a fast ride's screen::kGuidedZoomMin, by bicycle 15), 6 at
+// 13 (the double tap's overview). Farther out 5 km and more are on the screen,
+// a map to look at from above.
+double constexpr kTiltFullZoom = 16;
+double constexpr kTiltFlatZoom = 12;
 // Entering and leaving the tilt.
 double constexpr kTiltDegreesPerSecond = 100;
 
 // The hidden setting: the angles above, none, or this angle.
 double constexpr kTiltAuto = -1;
 
-// The angle the map goes to: only while it looks ahead (screen::LooksAhead).
-double GetTiltDegrees(bool looksAhead, bool isBicycle, double zoom, double setting = kTiltAuto);
+// The angle the map goes to: on an outing (a navigation or a recording) always, however it is turned and also moved
+// away from the position; without one the map is flat.
+double GetTiltDegrees(bool isOuting, bool isBicycle, double zoom, double setting = kTiltAuto);
 
 // The angle shown after the seconds, on its way to the target.
 double StepTilt(double shownDegrees, double targetDegrees, double seconds);

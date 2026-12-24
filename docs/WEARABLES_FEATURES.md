@@ -674,10 +674,8 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749; the glide to north up after step 7.
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
 each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
 position every 20 m, and at the map's turns); the position button brings the map back to the position
-gliding, also its turn and the position's place low on the screen on an outing: along a route
-always, the compass button only turns the map around it; on a recording without a route while the map is turned (north
-up, where the way may go down the screen, it stays in the middle; the core's `IsPositionLow`). North up the map is flat
-(`LooksAhead`). With the wrist down no
+gliding, also its turn and the position's place low on the screen on an outing
+always (the core's `IsPositionLow`), the compass button only turns the map around it. With the wrist down no
 map is drawn (see [Always On](#always-on)); the camera follows the latest position at once, so the map is
 there when the wrist comes up.
 
@@ -1409,7 +1407,7 @@ History: d89e94a, 90ab2c8, fd5f02b.
 
 What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
 shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
-Under the position is the name of the way being followed. The map leans back while it is turned along the way.
+Under the position is the name of the way being followed. The map leans back all the while.
 
 Rules:
 - On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next badges ahead are
@@ -1420,12 +1418,21 @@ Rules:
 - A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
 - Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
   the phone's route and a recovered line have none.
-- The position is low and the map leans back only once a direction is known.
-- Moved by the user, the map is north up and flat again; what is in the screen's middle stays there. When the outing or
-  its panel ends, the position glides to its other place.
+- The map leans back during the whole outing: turned along the way or north up, standing without a direction yet, moved
+  away from the position too (the owner's rule, 2026-12-24). The nearer, the more: 25° on foot and 30° by bicycle from
+  zoom 16 on, where walks and rides go, then evenly less with each level out (19°/22.5° at 15, 12.5°/15° at 14, 6°/7.5° at
+  13, the double tap's overview), none from 12 out, where 5 km and more are on the screen (our choice). The tilt goes on
+  with the zoom, by no jump. Without an outing the map is flat.
+- It costs at most 12 tiles a frame at the whole zoom levels of a walk and a ride and 17 between them, as before; the flat
+  map turned takes up to 16 and 25.
+- While followed the position is low all the outing, north up on a recording too: leaned back, the map shows more of what
+  is up the screen, and nothing moves as the first direction comes.
+- Moved by the user, the map is north up; what is in the screen's middle stays there, and what is under the finger stays
+  under it. When the outing or its panel ends, the position glides to its other place.
+- An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
-`screen::GetFollowedAnchor`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
+`screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
 `tilt.*`.
 
 watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.

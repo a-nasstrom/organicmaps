@@ -45,11 +45,11 @@ public:
 };
 
 Viewport MakeScreen(Watch const & watch, m2::PointD const & position, double zoom, double headingDegrees,
-                    double tiltDegrees, double panel = 0)
+                    double tiltDegrees, double panel = 0, bool isLow = true)
 {
   Viewport screen{position, zoom, watch.m_width, watch.m_height};
   m2::PointD const size(watch.m_width, watch.m_height);
-  auto const anchor = screen::GetFollowedAnchor(size, watch.m_isRound, panel, true /* isLow */);
+  auto const anchor = screen::GetFollowedAnchor(size, watch.m_isRound, panel, isLow);
   screen.m_centerOffsetPx = m2::PointF((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
   screen.m_heading = headingDegrees * std::numbers::pi / 180;
   screen.m_tilt = MakeTilt(tiltDegrees, watch.m_height);
@@ -105,17 +105,30 @@ UNIT_TEST(Tilt_SeesFartherAhead)
 
 UNIT_TEST(Tilt_WhenAndHowMuch)
 {
-  TEST_EQUAL(GetTiltDegrees(true, false, 18), 25, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, 17), 30, ());
-  // A fast ride zoomed out by the auto zoom, and the overview of the double tap.
-  TEST_EQUAL(GetTiltDegrees(true, true, screen::kGuidedZoomMin), 30, ());
-  TEST_EQUAL(GetTiltDegrees(true, true, screen::kDoubleTapOverviewZoom), 0, ());
-  TEST_EQUAL(GetTiltDegrees(false, false, 18), 0, ());
+  // On an outing at the zooms of a walk and a ride and nearer, all of it; without one, none at any.
+  for (double const zoom : {16.0, 16.5, 17.0, 18.0, 19.0})
+  {
+    TEST_EQUAL(GetTiltDegrees(true, false, zoom), 25, (zoom));
+    TEST_EQUAL(GetTiltDegrees(true, true, zoom), 30, (zoom));
+  }
+  for (double zoom = 2; zoom <= 19; zoom += 0.5)
+    TEST_EQUAL(GetTiltDegrees(false, true, zoom), 0, (zoom));
+  // Less with each step out, never by a jump, down to the flat map.
+  TEST_ALMOST_EQUAL_ABS(GetTiltDegrees(true, true, screen::kGuidedZoomMin), 15.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetTiltDegrees(true, false, screen::kDoubleTapOverviewZoom), 6.25, 1e-9, ());
+  for (double zoom = 16; zoom > 12; zoom -= 0.1)
+  {
+    double const less = GetTiltDegrees(true, true, zoom) - GetTiltDegrees(true, true, zoom - 0.1);
+    TEST(less > 0 && less < 1, (zoom, less));
+  }
+  TEST_EQUAL(GetTiltDegrees(true, true, 12), 0, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 5), 0, ());
   // The trials' setting.
   TEST_EQUAL(GetTiltDegrees(true, true, 17, 0), 0, ());
   TEST_EQUAL(GetTiltDegrees(true, true, 17, 22), 22, ());
   TEST_EQUAL(GetTiltDegrees(true, true, 17, 60), kTiltMax, ());
   TEST_EQUAL(GetTiltDegrees(true, true, 17, 5), kTiltMin, ());
+  TEST_EQUAL(GetTiltDegrees(true, true, 14, 22), 11, ());
   TEST_EQUAL(GetTiltDegrees(false, true, 17, 30), 0, ());
 
   // In and out within 0.3 s.
@@ -196,6 +209,40 @@ UNIT_TEST(Tilt_Frame)
   TEST_LESS_OR_EQUAL(mostOnOuting, kHotCache, ());
   LOG(LINFO, ("Tiles at most: tilted", most, "at the zooms of a walk and a ride", mostOnOuting, "flat", mostFlat, "of",
               kCache, "or", kHotCache));
+}
+
+// Zoomed out and moved away from the position, its place then the screen's middle: the tiles of an outing's map, at the
+// tilt of each zoom, against those of the flat one.
+UNIT_TEST(Tilt_TilesAtEveryZoom)
+{
+  // No more than those of the flat map there, or than at the zooms of a walk and a ride.
+  size_t constexpr kHotCache = 12;
+  WearableFramework framework({});
+  for (double zoom = 18; zoom >= 11; zoom -= 0.25)
+  {
+    size_t low = 0, moved = 0, flat = 0;
+    for (auto const & watch : kWatches)
+    {
+      for (int i = 0; i < 16; ++i)
+      {
+        double const tile = 360 / std::exp2(zoom);
+        m2::PointD const position =
+            mercator::FromLatLon(46.6215, 14.2990) + m2::PointD(i % 4, i / 4) * (tile / 4) + m2::PointD(1e-5, 2e-5);
+        double const degrees = GetTiltDegrees(true /* isOuting */, true /* isBicycle */, zoom);
+        auto const count = [&](Viewport const & screen)
+        { return framework.GetVisibleTiles(WearableFramework::GetFrame(screen, watch.m_margin)).size(); };
+        for (int heading = 0; heading < 360; heading += 15)
+        {
+          low = std::max(low, count(MakeScreen(watch, position, zoom, heading, degrees, watch.m_panel)));
+          flat = std::max(flat, count(MakeScreen(watch, position, zoom, heading, 0, watch.m_panel)));
+        }
+        // Moved, the map is north up.
+        moved = std::max(moved, count(MakeScreen(watch, position, zoom, 0, degrees, 0, false /* isLow */)));
+      }
+    }
+    LOG(LINFO, ("Tiles at most at", zoom, "following", low, "moved away", moved, "flat", flat));
+    TEST_LESS_OR_EQUAL(std::max(low, moved), std::max(flat, kHotCache), (zoom, low, moved));
+  }
 }
 
 // The picture is a rectangle, its tiles fill only the ground seen: a corner of the screen outside of it has none.

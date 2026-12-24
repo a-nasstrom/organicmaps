@@ -54,7 +54,12 @@ internal class MapTilt(val degrees: Double, private val matrix: DoubleArray, pri
     }
 }
 
-/** The map's tilt on its way to the core's angle (wearable::GetTiltDegrees, StepTilt). */
+/** What the map's tilt depends on but the zoom (wearable::GetTiltDegrees): on an outing always, else none. */
+internal data class TiltRule(val isOuting: Boolean, val isBicycle: Boolean, val setting: Double) {
+    fun degrees(zoom: Double): Double = WearMapNative.nativeTiltDegrees(isOuting, isBicycle, zoom, setting)
+}
+
+/** The map's tilt on its way to the core's angle (StepTilt). */
 internal class TiltGlide {
     /** Shown now. */
     var degrees = 0.0
@@ -64,8 +69,8 @@ internal class TiltGlide {
     private var tilt = MapTilt.FLAT
 
     /** Goes to the core's angle, or is there at once; whether it has a way to go. */
-    fun aim(looksAhead: Boolean, isBicycle: Boolean, zoom: Double, settings: MapSettings, isSmooth: Boolean): Boolean {
-        target = WearMapNative.nativeTiltDegrees(looksAhead, isBicycle, zoom, settings.tiltDegrees.toDouble())
+    fun aim(rule: TiltRule, zoom: Double, isSmooth: Boolean): Boolean {
+        target = rule.degrees(zoom)
         if (!isSmooth) degrees = target
         return degrees != target
     }

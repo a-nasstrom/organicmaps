@@ -822,10 +822,10 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
 
 // The camera that shows the area (south, west, north, east) whole, the marks (latitude and longitude pairs) clear of
 // the controls (wearable::screen::FitOnScreen): latitude, longitude, zoom. The screen's fifth number is the tiles'
-// size.
+// size. The rest tells the map's tilt (wearable::GetTiltDegrees).
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFitOnScreen(
     JNIEnv * env, jclass, jdoubleArray bounds, jdoubleArray marks, jfloatArray controls, jfloatArray freeArea,
-    jfloatArray screen)
+    jfloatArray screen, jboolean isOuting, jboolean isBicycle, jdouble tiltSetting)
 {
   double area[4];
   env->GetDoubleArrayRegion(bounds, 0, 4, area);
@@ -836,9 +836,10 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
     points.emplace_back(values[i], values[i + 1]);
   float tileSizePx;
   env->GetFloatArrayRegion(screen, 4, 1, &tileSizePx);
-  auto const camera =
-      wearable::screen::FitOnScreen({area[0], area[1]}, {area[2], area[3]}, points, MakeScreen(env, controls, screen),
-                                    ToRect(env, freeArea), tileSizePx, wearable::WearableFramework::kMinZoom);
+  auto const camera = wearable::screen::FitOnScreen({area[0], area[1]}, {area[2], area[3]}, points,
+                                                    MakeScreen(env, controls, screen), ToRect(env, freeArea),
+                                                    tileSizePx, wearable::WearableFramework::kMinZoom, [&](double zoom)
+  { return wearable::GetTiltDegrees(isOuting, isBicycle, zoom, tiltSetting); });
   double const result[] = {camera.m_center.m_lat, camera.m_center.m_lon, camera.m_zoom};
   jdoubleArray array = env->NewDoubleArray(3);
   env->SetDoubleArrayRegion(array, 0, 3, result);
@@ -869,15 +870,6 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFo
   return wearable::screen::FollowsControls(sinceFit, sinceShown);
 }
 
-// Whether the way ahead goes up the screen (wearable::screen::LooksAhead).
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeLooksAhead(JNIEnv *, jclass,
-                                                                                         jboolean isOuting,
-                                                                                         jboolean isFollowing,
-                                                                                         jboolean isMapTurned)
-{
-  return wearable::screen::LooksAhead(isOuting, isFollowing, isMapTurned);
-}
-
 // Whether a place's name is whole there or hidden, in pixels (wearable::screen::IsNameWhole).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsNameWhole(
     JNIEnv *, jclass, jint widthPx, jint heightPx, jboolean isRound, jfloat panelPx, jfloat clockPx, jfloat left,
@@ -897,10 +889,11 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
 }
 
 // Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsPositionLow(
-    JNIEnv *, jclass, jboolean isNavigating, jboolean isRecording, jboolean isFollowing, jboolean isMapTurned)
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsPositionLow(JNIEnv *, jclass,
+                                                                                            jboolean isOuting,
+                                                                                            jboolean isFollowing)
 {
-  return wearable::screen::IsPositionLow(isNavigating, isRecording, isFollowing, isMapTurned);
+  return wearable::screen::IsPositionLow(isOuting, isFollowing);
 }
 
 // The position's place while the map follows it, as fractions of the screen (wearable::screen::GetFollowedAnchor).
@@ -914,11 +907,11 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
 
 // The angle the map is leaned back to, degrees (wearable::GetTiltDegrees).
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTiltDegrees(JNIEnv *, jclass,
-                                                                                         jboolean looksAhead,
+                                                                                         jboolean isOuting,
                                                                                          jboolean isBicycle,
                                                                                          jdouble zoom, jdouble setting)
 {
-  return wearable::GetTiltDegrees(looksAhead, isBicycle, zoom, setting);
+  return wearable::GetTiltDegrees(isOuting, isBicycle, zoom, setting);
 }
 
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeStepTilt(JNIEnv *, jclass, jdouble shown,

@@ -18,6 +18,8 @@ internal class MapFit(private val host: Host) {
         /** A slide or a drag goes on: the focus does not move under it. */
         val isMoving: Boolean
 
+        val tiltRule: TiltRule
+
         fun camera(): MapCamera
 
         fun place(lat: Double, lon: Double, zoom: Double)
@@ -113,7 +115,18 @@ internal class MapFit(private val host: Host) {
             fittedAt = SystemClock.uptimeMillis()
             fitShownAt = fittedAt
         }
-        val camera = WearMapNative.nativeFitOnScreen(area, fittedEnds, allControls, freeArea, screen(tileSize))
+        val tilt = host.tiltRule
+        val camera =
+            WearMapNative.nativeFitOnScreen(
+                area,
+                fittedEnds,
+                allControls,
+                freeArea,
+                screen(tileSize),
+                tilt.isOuting,
+                tilt.isBicycle,
+                tilt.setting,
+            )
         host.place(camera[0], camera[1], camera[2].coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
     }
 
@@ -204,10 +217,10 @@ internal class MapFit(private val host: Host) {
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
         val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
         if (move[0] == 0f && move[1] == 0f) return
-        // Where it is to be on the flat map the slide leaves, whatever the map was turned and leaned to.
+        // Where it is to be on the map the slide leaves, north up, whatever the map was turned to.
         val slid =
-            MapCamera(focusLat, focusLon, camera.zoom)
-                .dragged(point[0] + move[0] - width / 2f, point[1] + move[1] - height / 2f, tileSize)
+            camera.leftNorthUp()
+                .showing(focusLat to focusLon, point[0] + move[0], point[1] + move[1], width, height, tileSize)
         host.slideTo(slid.lat, slid.lon)
     }
 

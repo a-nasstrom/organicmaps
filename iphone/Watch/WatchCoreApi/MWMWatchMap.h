@@ -188,7 +188,7 @@ NS_SWIFT_SENDABLE
 
 /// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`: the marks (a route's
 /// start and finish, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
-/// within `freeAreaPx` (wearable::screen::FitOnScreen).
+/// within `freeAreaPx` (wearable::screen::FitOnScreen), on the map leaned back as +tiltOnOuting: tells.
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
                          marks:(NSArray<NSNumber *> *)marks
@@ -196,7 +196,10 @@ NS_SWIFT_SENDABLE
                     freeAreaPx:(CGRect)freeAreaPx
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint
-    NS_SWIFT_NAME(fit(southWest:northEast:marks:controls:freeAreaPx:sizePx:pxPerPoint:));
+                      onOuting:(BOOL)isOuting
+                       bicycle:(BOOL)isBicycle
+                   tiltSetting:(double)tiltSetting
+    NS_SWIFT_NAME(fit(southWest:northEast:marks:controls:freeAreaPx:sizePx:pxPerPoint:isOuting:isBicycle:tiltSetting:));
 
 /// A change of the controls this long after the last fit, and after a view was shown for the user, moves the map to fit
 /// it again (wearable::screen::FollowsControls); later it never does.
@@ -208,10 +211,6 @@ NS_SWIFT_SENDABLE
 /// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
 
-/// Whether the way ahead goes up the screen, so that the map may be leaned back (wearable::screen::LooksAhead).
-+ (BOOL)looksAheadForOuting:(BOOL)isOuting
-                  following:(BOOL)isFollowing
-                     turned:(BOOL)isMapTurned NS_SWIFT_NAME(looksAhead(isOuting:isFollowing:isMapTurned:));
 /// Whether a place's name is whole there, in pixels: beside the panel and under the clock; hidden otherwise
 /// (wearable::screen::IsNameWhole).
 + (BOOL)isNameWhole:(CGRect)rectPx
@@ -223,11 +222,8 @@ NS_SWIFT_SENDABLE
     clearOfPosition:(CGPoint)pointPx
            radiusPx:(double)radiusPx NS_SWIFT_NAME(isName(_:clearOf:radiusPx:));
 /// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
-+ (BOOL)isPositionLowNavigating:(BOOL)isNavigating
-                      recording:(BOOL)isRecording
-                      following:(BOOL)isFollowing
-                         turned:(BOOL)isMapTurned
-    NS_SWIFT_NAME(isPositionLow(isNavigating:isRecording:isFollowing:isMapTurned:));
++ (BOOL)isPositionLowOnOuting:(BOOL)isOuting
+                    following:(BOOL)isFollowing NS_SWIFT_NAME(isPositionLow(isOuting:isFollowing:));
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
 /// at the left edge, or low (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
@@ -236,10 +232,10 @@ NS_SWIFT_SENDABLE
 
 /// The angle the map is leaned back to, degrees; `setting` is that of the trials, negative for the core's own
 /// (wearable::GetTiltDegrees).
-+ (double)tiltLookingAhead:(BOOL)looksAhead
-                   bicycle:(BOOL)isBicycle
-                      zoom:(double)zoom
-                   setting:(double)setting NS_SWIFT_NAME(tilt(looksAhead:isBicycle:zoom:setting:));
++ (double)tiltOnOuting:(BOOL)isOuting
+               bicycle:(BOOL)isBicycle
+                  zoom:(double)zoom
+               setting:(double)setting NS_SWIFT_NAME(tilt(isOuting:isBicycle:zoom:setting:));
 /// The angle shown after the seconds, on its way to the target (wearable::StepTilt).
 + (double)stepTiltFrom:(double)shown
                     to:(double)target

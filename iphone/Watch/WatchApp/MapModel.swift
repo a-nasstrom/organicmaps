@@ -525,7 +525,19 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
-  func drag(by translation: CGSize) {
+  /// The finger moved from a point of the screen to another, in points: what was under it stays under it, however the
+  /// map is leaned.
+  func drag(from: CGPoint, to: CGPoint) {
+    guard let map, sizePx.width > 0 else { return }
+    stopFollowing()
+    let under = coordinate(atPointPx: CGPoint(x: from.x * scale, y: from.y * scale), map: map, camera: camera)
+    if let pan = pan(of: under, to: CGPoint(x: to.x * scale, y: to.y * scale)) {
+      drag(by: pan)
+    }
+  }
+
+  /// Moves the map by the points of its flat ground.
+  private func drag(by translation: CGSize) {
     guard let map else { return }
     isDragging = true
     stopFollowing()
@@ -539,7 +551,7 @@ final class MapModel: NSObject, ObservableObject {
     cameraDidMove()
   }
 
-  /// The user takes the map: it is north up, flat and centered again, what is in the screen's middle staying there.
+  /// The user takes the map: it is north up and centered again, what is in the screen's middle staying there.
   private func stopFollowing() {
     guard isFollowing else { return }
     if let map, sizePx.width > 0 {
@@ -698,8 +710,8 @@ final class MapModel: NSObject, ObservableObject {
     saveState()
   }
 
-  /// Moves the map by the points smoothly, as a drag would: the last frame follows and new ones come at the
-  /// drag's rate. `progress` gets the eased share moved, for what moves with the map.
+  /// Moves the map by the points of its flat ground smoothly, as a drag would: the last frame follows and new ones come
+  /// at the drag's rate. `progress` gets the eased share moved, for what moves with the map.
   func animatePan(by translation: CGSize, duration: Double = 0.35, progress: @escaping (Double) -> Void) async {
     isPanning = true
     defer { isPanning = false }
@@ -761,14 +773,16 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// The pan, in points, that brings the point of the map to the one of the screen, in pixels: on the flat map, as
-  /// drag(by:) moves it.
+  /// The pan, in points, that brings the point of the map to the one of the screen, in pixels, on the map leaned as it
+  /// is: over its flat ground, as drag(by:) moves it.
   private func pan(of coordinate: CLLocationCoordinate2D, to pointPx: CGPoint) -> CGSize? {
     guard let map else { return nil }
     var flat = camera
     flat.tilt = 0
     let from = screenPointPx(of: coordinate, map: map, camera: flat)
-    return CGSize(width: (pointPx.x - from.x) / scale, height: (pointPx.y - from.y) / scale)
+    let under = self.coordinate(atPointPx: pointPx, map: map, camera: camera)
+    let to = screenPointPx(of: under, map: map, camera: flat)
+    return CGSize(width: (to.x - from.x) / scale, height: (to.y - from.y) / scale)
   }
 
   /// The middle of the map's view, in points.
@@ -812,7 +826,8 @@ final class MapModel: NSObject, ObservableObject {
     }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
                          marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx,
-                         freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
+                         freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale, isOuting: isOuting,
+                         isBicycle: zoomsAsBicycle, tiltSetting: tiltSetting)
     isFitting = true
     center = camera.center
     zoom = camera.zoom
@@ -1290,9 +1305,8 @@ final class MapModel: NSObject, ObservableObject {
 
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return (0, .zero) }
-    // The core's place of the position: beside the panel, low along a route or while the map looks ahead.
-    let isLow = MWMWatchMap.isPositionLow(isNavigating: isNavigating, isRecording: powerState.isActive,
-                                          isFollowing: isFollowing, isMapTurned: isMapTurned)
+    // The core's place of the position: beside the panel, low on an outing.
+    let isLow = MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing)
     let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
@@ -1508,10 +1522,6 @@ final class MapModel: NSObject, ObservableObject {
     }
     let isTurned = WatchHeading.isMapTurned(turn, wasTurned: isMapTurned, wayCourse: bearing, look: heading ?? -1)
     if isTurned != isMapTurned {
-      if isOuting {
-        // The position goes low with the turn, or back.
-        glideInPlace()
-      }
       isMapTurned = isTurned
     }
   }
@@ -1616,15 +1626,10 @@ final class MapModel: NSObject, ObservableObject {
     return camera
   }
 
-  /// The way ahead goes up the screen: the map is leaned back.
-  private var looksAhead: Bool {
-    MWMWatchMap.looksAhead(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
-  }
-
-  /// The angle the map goes to while it looks ahead (wearable::GetTiltDegrees).
+  /// The angle the map goes to: on an outing always, by the zoom (wearable::GetTiltDegrees).
   private var tilt: Double {
     let zoom = zoomAnimation == nil ? zoom : zoomTarget
-    return MWMWatchMap.tilt(looksAhead: looksAhead, isBicycle: zoomsAsBicycle, zoom: zoom, setting: tiltSetting)
+    return MWMWatchMap.tilt(isOuting: isOuting, isBicycle: zoomsAsBicycle, zoom: zoom, setting: tiltSetting)
   }
 
   /// For trials, in debug builds only: the tilt's degrees, 0 for none, negative for the core's own.

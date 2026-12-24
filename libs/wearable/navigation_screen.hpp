@@ -4,6 +4,7 @@
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
+#include <functional>
 #include <vector>
 
 namespace wearable::screen
@@ -89,8 +90,11 @@ struct Camera
 // - With marks (a route's start and finish): as large as the screen allows, smaller only as far as the marks need to
 //   stand clear of the controls, and never smaller than the area within the free area.
 // - Without marks (bookmarks, a track, a trail): all of it within the free area, clear of the controls.
+// - On an outing the map is leaned back around the screen's middle, `getTilt` tells its angle at a zoom
+//   (GetTiltDegrees): what is near comes larger, so the area is as much smaller as it needs to stay whole.
 Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
-                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom);
+                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom,
+                   std::function<double(double zoom)> const & getTilt = {});
 
 // How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
 // is, else into the free area's middle.
@@ -138,14 +142,10 @@ bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double
 // white capsule and cuts the name.
 bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule);
 
-// The way ahead goes up the screen, so the map may be leaned back (GetTiltDegrees): on an outing (a navigation or a
-// recording) while it follows the position turned to where the user goes. North up the map is flat.
-bool LooksAhead(bool isOuting, bool isFollowing, bool isMapTurned);
-
-// The followed position is low on the screen (GetFollowedAnchor): along a route always, the compass only turns the map
-// around it; on a recording without a route while the map LooksAhead. North up without a route the way ahead may go
-// down the screen: the position stays in the middle, seen as far to every side.
-bool IsPositionLow(bool isNavigating, bool isRecording, bool isFollowing, bool isMapTurned);
+// The followed position is low on the screen (GetFollowedAnchor) on an outing, a navigation or a recording: the map is
+// leaned back all the while (GetTiltDegrees) and shows more of what is up the screen; the compass only turns the map
+// around the position, also north up, and nothing moves as the first direction comes.
+bool IsPositionLow(bool isOuting, bool isFollowing);
 
 // Where the position is while the map follows it, as fractions of the screen from its left top corner, one place for
 // both watches. Across, the middle of the map that a panel at the left edge, panelWidth of the screen's width, leaves
