@@ -212,6 +212,8 @@
     <string name="core_my_places">ສະຖານທີ່ຂອງຂ້ອຍ</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">WiFi</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">ຈຸດໃນແຜນທີ່</string>
     <!-- abbreviation for meters -->
     <string name="m">ມ</string>
     <!-- abbreviation for kilometers -->
