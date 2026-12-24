@@ -12,13 +12,13 @@ import androidx.core.app.ServiceCompat
 import app.organicmaps.wear.AppSession
 
 /**
- * Keeps the app's positions and sensors coming while it navigates or a workout runs with the wrist down or behind the
- * watch face; the navigation itself is the [AppSession]'s. It ends with it, and with the process: a route is not
- * followed by a new one.
+ * Keeps the app's positions and sensors coming while it navigates, a workout runs or is counted down to, with the wrist
+ * down or behind the watch face; the navigation itself is the [AppSession]'s. It ends with it, and with the process: a
+ * route is not followed by a new one.
  */
 class NavigationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val session = AppSession.current?.takeIf { it.navigator.isActive }
+        val session = AppSession.current?.takeIf { it.navigator.isActive || it.navigator.countdown.isRunning }
         val notification = session?.task?.notification() ?: NavigationTask.emptyNotification(this)
         val measures = session != null && session.sensors.hasAccess && session.navigator.workout.type.isMeasured
         ServiceCompat.startForeground(

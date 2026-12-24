@@ -100,6 +100,7 @@ private fun Screens(state: AppState) {
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
         RecoveryDialog(state)
+        if (state.ambient == null) StartCountdownScreen(state.navigator.countdown)
         if (state.ambient == null) RebuildFailureDialog(state.navigator)
         PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
