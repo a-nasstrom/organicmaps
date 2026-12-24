@@ -12,6 +12,9 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
   @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
+#if DEBUG
+  @AppStorage(PointPick.lookKey) private var pickMark = WatchPickMarkLook.ring.rawValue
+#endif
 
   var body: some View {
     List {
@@ -27,6 +30,9 @@ struct SettingsScreen: View {
         ForEach([-1.0, 0, 20, 25, 30, 35], id: \.self) { degrees in
           Text(verbatim: degrees < 0 ? "Auto" : "\(Int(degrees))°")
         }
+      }
+      Picker("Pick mark (debug)", selection: $pickMark) {
+        ForEach(Array(["Ring", "Pin", "Brackets", "Crosshair"].enumerated()), id: \.offset) { Text(verbatim: $1) }
       }
 #endif
     }

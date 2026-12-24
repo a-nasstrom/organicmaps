@@ -170,6 +170,10 @@ struct NavigationStatsScreen: View {
 
   @ViewBuilder private func menuRow(_ entry: WatchMenuEntry) -> some View {
     switch entry {
+    case .pickPoint:
+      Button(action: app.startPicking) {
+        row("watch_pick_point", "mappin.and.ellipse")
+      }
     case .layers:
       NavigationLink(value: Screen.layers) {
         row("layers_title", "square.3.layers.3d")

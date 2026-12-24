@@ -76,6 +76,10 @@ struct MenuScreen: View {
       NavigationLink(value: Screen.search) {
         MarqueeLabel(L("search"), systemImage: "magnifyingglass")
       }
+    case .pickPoint:
+      Button(action: app.startPicking) {
+        MarqueeLabel(L("watch_pick_point"), systemImage: "mappin.and.ellipse")
+      }
     case .bookmarks:
       NavigationLink(value: Screen.bookmarks) {
         MarqueeLabel(L("bookmarks_and_tracks"), systemImage: "bookmark")

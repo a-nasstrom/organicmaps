@@ -14,6 +14,7 @@ internal object ScreenLists {
         RECORD,
         TRAILS,
         SEARCH,
+        PICK_POINT,
         BOOKMARKS,
         HISTORY,
         MAPS,
