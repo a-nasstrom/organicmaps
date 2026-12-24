@@ -48,6 +48,8 @@ internal data class MapScene(
     /** Where the zoom goes: the camera's own when it stays. */
     val zoomTarget: Double = camera.zoom,
     val isDragging: Boolean = false,
+    /** The uptime of the last zoom by hand, which the ring of scale follows; 0 where none is shown. */
+    val zoomedByHandAt: Long = 0,
 )
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
@@ -126,6 +128,7 @@ internal class MapRenderer(
     private val positionPainter = PositionPainter(density)
     private val userPainter = UserPainter()
     private val pinPainter = PinPainter(pin, density)
+    private val scaleRing = ScaleRingPainter(density, handler, ::requestDisplay)
     private val main = Handler(Looper.getMainLooper())
 
     // Main thread: tells the latest search's results from an earlier one's.
@@ -493,6 +496,7 @@ internal class MapRenderer(
     private fun applyStyle(old: Look, new: Look, force: Boolean): Boolean {
         if (!force && old.outdoors == new.outdoors && old.view == new.view) return false
         positionPainter.setColors(Palette.of(new.view))
+        scaleRing.setColors(Palette.of(new.view))
         // The views' symbols differ.
         if (WearMapNative.nativeSetStyle(map, new.outdoors, new.view.ordinal) || force) {
             val png = WearMapNative.nativeSymbolsPng(map)
@@ -543,6 +547,7 @@ internal class MapRenderer(
         val target = surface ?: return
         if (map == 0L || widthPx == 0 || heightPx == 0) return
         val current = scene
+        scaleRing.update(current.zoomedByHandAt)
         if (current.drawsMap) updateFrame(current)
         val canvas =
             try {
@@ -666,17 +671,6 @@ internal class MapRenderer(
         rect.bottom,
     )
 
-    private fun isClearOf(position: FloatArray?, rect: RectF): Boolean = position == null ||
-        WearMapNative.nativeIsNameClearOf(
-            position[0],
-            position[1],
-            PositionPainter.REACH_DP * density,
-            rect.left,
-            rect.top,
-            rect.right,
-            rect.bottom,
-        )
-
     // The last frame where the camera shows its center now, then the position over it.
     private fun drawScene(canvas: Canvas, current: MapScene) {
         val camera = current.camera
@@ -690,8 +684,12 @@ internal class MapRenderer(
             canvas.restore()
             userPainter.drawMarks(canvas, frameToScreen)
             labels.draw(canvas, frameToScreen, shape.turn(camera), symbols) {
-                isNameWhole(current, it) && isClearOf(position, it)
+                isNameWhole(current, it) && positionPainter.isClearOf(position, it)
             }
+        }
+        scaleRing.draw(canvas, current, MapSize(widthPx, heightPx, tileSizePx), look.largeFont) { text ->
+            isNameWhole(current, text) && positionPainter.isClearOf(position, text) &&
+                labels.isClearOfWayName(position, text)
         }
         current.position?.let { mark ->
             val point = position ?: return@let

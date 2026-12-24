@@ -1474,8 +1474,8 @@ Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLa
 
 What the user sees: while the zoom is changed by hand (the crown or the bezel, a +/- button, a double tap), a thin ring
 around the position, or around the screen's middle once the map is moved, with its radius written on it: "200 m",
-"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. The core and the bridges are done, the drawing on
-both watches is not yet.
+"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. The core and the drawing on Wear OS are done, the
+drawing on watchOS is not in this branch yet.
 
 Rules:
 - The radius is the largest of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of the screen's smaller side, so
@@ -1491,6 +1491,16 @@ Rules:
   watches). A change while it fades shows it whole again.
 - The text is the core's own, as `platform::Distance` writes "1.0 km"; the unit's word and the space before it are
   the same as in the other distances.
+- The ring lies on the map: on a tilted one it is an ellipse, as the ground under it. Its center is the followed
+  position, else the screen's middle.
+- It fits what is seen of the map around its center: up to the round screen's edge and the panel's, not the whole
+  side, so that it is whole around a position low on the screen too (Wear OS, our choice).
+- The text goes below and to the right on the ring; where the screen's edge, the position or the way's name is in its
+  way, to the next place along the ring at the right, then beside the ring, then to the rest of the ring. It stays at
+  its place while it fits there (Wear OS, our choice). The +/- buttons are over it.
+- No ring on a dimmed screen, with the map hidden or under an open place's card, and it does not come back after them.
+  The auto zoom and the way back to the position show none; a double tap back to a shown route does.
+- Drawn on demand: no frames while it holds, those of the fade, then none.
 
 Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given the shown ring's meters), `ScaleRingFader`
 (`Aim` with each change by hand, `Step`, `IsSettled`, `Get`; an infinite step: gone at once).
@@ -1498,13 +1508,19 @@ Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given t
 watchOS: the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `WatchScaleRing`, `WatchScaleRingFader`
 (`MWMWatchMap.h`).
 
-Wear OS: the bridge: `WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeRingFader*`.
+Wear OS: `ScaleRingPainter` draws it in `MapRenderer.drawScene`, between the labels and the position: 48 points of the
+ground through `MapTilt.project`. `MapModel.zoomedByHand` starts it, `MapScene.zoomedByHandAt` carries it to the render
+thread. The bridge: `WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeRingFader*`.
 
 Tests: `scale_ring_tests.cpp`: the scale against the map's own projection, both series, the border
 (`ScaleRing_Border`), the shown ring staying while zoomed on (`ScaleRing_StaysWhileItFits`), other units, a ring that
-fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the fader's times.
+fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the fader's times. Wear OS: `ScaleRingTest`: the
+room around the center on a round and a square screen, beside the panel.
 
-Regression checks: with the drawing.
+Regression checks: turn the crown on a recording, with the map north up and turned, and on a moved map: the ring is
+whole and its text readable beside the arrow and the way's name. Zoom, then dim the screen or open a place: no ring, and
+none after. Standing with the compass off, `dumpsys SurfaceFlinger --latency` of the map's surface tells no new frames
+after the fade.
 
 ## Bookmark lists
 
