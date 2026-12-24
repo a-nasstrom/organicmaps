@@ -117,7 +117,7 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
     )
 }
 
-private val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
+internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
 
 @Composable
 internal fun Marquee(text: AnnotatedString) {

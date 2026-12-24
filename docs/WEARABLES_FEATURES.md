@@ -131,8 +131,9 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
-  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. Not in a break of
-  a way back; on the approach only once it is sure; against the route the notice alone tells it.
+  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
+  approach the distance is to it, or to the route itself within the corridor where the user joins it. Not in a break of a
+  way back; against the route the notice alone tells it.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;
@@ -149,6 +150,8 @@ its two buttons, in the map's part.
 - During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
   drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
 - Over the cards the same notice is told in one line above them, the cards stay in reach.
+- Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
+  not enough; the waiting mark's has no sign there, on Wear OS over the cards neither.
 - In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the
   texts and the notices keep the language's direction.
 - Back's card has a neutral sign, only Stop has the color of danger; on the light fills (Go, Continue) the signs are
