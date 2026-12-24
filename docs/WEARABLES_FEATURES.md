@@ -135,12 +135,11 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the cards. A route being planned without a recording has no panel.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
-- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
-  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
-  approach the distance is to it, or to the route itself within the corridor where the user joins it. Nearer than 10 m the
-  user is on the route: no sign, off it for sure too, as going back along a route by the roads, which is matched forward
-  only. Not in a break of a way back; against the route the notice alone
-  tells it.
+- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it
+  (not in a wander of the GPS), some 10 s before that is sure and told; from then on the distance is the notice's, to
+  the point to rejoin. On the approach the distance is to it, or to the route itself within the corridor where the user
+  joins it. Nearer than 10 m the user is on the route: no sign, off it for sure too, as going back along a route by the
+  roads, which is matched forward only. Not in a break of a way back; against the route the notice alone tells it.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;
@@ -377,10 +376,17 @@ Rules:
 - A recovered navigation is the same kind of course it was (C1): by the roads, built anew from the user through
   its stops left, as a reroute, and rebuilt off it as before the kill; a trail or a track along its line from the
   journaled progress. The followed route keeps which it was (`FollowedRoute`, older files: the line).
-- The new route leaves in no particular direction: the phone gives one by car only
-  (`m_useDirectionForRouteBuilding`), and the watches have no car.
+- Any route starts on the way under the user, the nearest one within 10 m (the GPS's usual error). From a position 8 m
+  beside a path, to a road 20-40 m away, the router led over the ground to the road for a slightly shorter route in
+  41 of 324 starts on foot and 90 of 296 by bicycle (Carinthia, five areas), and from a road to a path in 22 of 240 and
+  9 of 214; now from the way itself. Standing exactly on it, at the start or the finish, there was no such jump.
+- After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
+  longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
+  3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a
+  way back.
 
-Core: `RouteBuilder::Build(type, checkpoints, route)`, `RouteRebuild`, `Guidance`'s quiet start.
+Core: `RouteBuilder::Build(type, checkpoints, route, timeout, course)`, `Guidance::GetOffRouteCourse`, `RouteRebuild`,
+`Guidance`'s quiet start.
 
 watchOS: `Navigator.update` asks `WatchRouteRebuild` and builds on its word, `rebuild(to:from:)`; `MWMWatchRouter`
 feeds `routing::PositionAccumulator`.
@@ -389,7 +395,8 @@ Wear OS: the same, `Guide.update` with `RouterNative.nativeRebuild*`.
 
 Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the route), the noisy walks
 (the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
-the give-up), `FollowedRouteTest.keepsTheCourse`.
+the give-up), `FollowedRouteTest.keepsTheCourse`; on the real map `RouteBuilder_StartsOnTheWayUnderTheUserRealMap`,
+`RouteBuilder_GoesOnAlongTheWayTakenRealMap`.
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
 
@@ -409,10 +416,18 @@ Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off
   saving GPS gives a position every 20 m), while moving 10 m or being clearly away (twice the matching
   distance), as the phone counts only positions that moved (`m_moveAwayCounter`): drift while standing is
   not leaving.
+- A wander of the GPS is not leaving (a forest, a canyon): the receiver measures the speed and the course apart from the
+  position, and when by these, since the last position within 10 m of the line, the user has made less than 0.6 of the
+  way off the route, it is not told. For 75 s at most, as their own error adds up; without a speed and a course, and 80
+  m away on foot or 120 m by bicycle, as before. Nor is the distance to the route shown then, but the next turn as
+  before (`State::m_isWander`). Simulated, 15-40 m for 20-60 s, standing and moving, a filter of 5 and 10 m: of 720
+  outings told in 154 (after 14-56 s, most with a rebuild each 10-20 s) and shown in 340; now in 3 and 4, none of them
+  standing. Leaving for good 40 m aside is told at the same second as before (on foot 26-39 s straight aside, 5 m/s by
+  bicycle 15-18 s).
 - Positions less accurate than 50 m count neither way (OsmAnd's 50 m for routing, Ferrostar's accuracy
   limit).
-- Back on the route within 0.75 of the matching distance for 2 positions in a row (our choice: no flicker at
-  the edge; OsmAnd tells "back on route" within 0.3 of its alert distance).
+- Back on the route at the first position within 0.75 of the matching distance (our choice: no flicker at the edge;
+  OsmAnd tells "back on route" within 0.3 of its alert distance): in the simulated wanders before the GPS is quite back.
 - The alert again after 60 s, then pauses 2.5 times longer (OsmAnd's voice); after a return shorter than a
   minute the pauses go on, they start anew only after a minute on the route. "Back on the route" only after
   an alert of being off it.
@@ -449,7 +464,8 @@ Wear OS: the same state; the arrow turned by the compass.
 Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute` (two alerts, one return,
 the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
 2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
-`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`; the
+`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`,
+`GuidanceSimulation_GpsWanderIsNotLeaving`, `_LeavingIsToldAsSoon`, `_WanderIsNotForGood`, `_OffRouteCourse`; the
 noisy walks and the real map walk: no alert, the banner never on. What is left: `GuidanceSimulation_LeftOnTheRoute`
 (the route's own), `_LeftBesideTheRoute` (100 m beside: 100 m plus the rest), `_LeftAtTheUsersFlatPace`,
 `_LeftBackOnTheRoute` (the arrival never more than 15 s earlier from a position to the next), `_LeftFarAway`

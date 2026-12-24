@@ -27,11 +27,13 @@
 #include "geometry/parametrized_segment.hpp"
 
 #include "base/logging.hpp"
+#include "base/math.hpp"
 #include "base/timer.hpp"
 
 #include "defines.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <optional>
@@ -42,6 +44,45 @@ using namespace routing;
 
 namespace
 {
+// A start this near a way is on it, the GPS's error aside: the route starts there. From beside it the router takes a
+// road 20-40 m away as readily, for a slightly shorter route, and leads the user off the path across the ground (our
+// choice: the usual error, less than half the way to a path's neighbour).
+double constexpr kOnWayMeters = 10;
+
+// The user went off the route on another way: on along it, when back is shorter by no more than this share of the time
+// and this many seconds, some 250 m on foot (our choice).
+double constexpr kAheadLongerShare = 0.1;
+double constexpr kAheadLongerSeconds = 180;
+// Where the route goes at its start: by this much of it; back when this far from the course. And it turns back later
+// when it passes its start this near again.
+double constexpr kStartMeters = 20;
+double constexpr kBackDegrees = 120;
+double constexpr kPassedStartMeters = 5;
+
+// Whether the route goes this course at first and does not come back past its start.
+bool GoesAhead(Route const & route, double course)
+{
+  auto const & points = route.GetPoly().GetPoints();
+  auto const & start = points.front();
+  bool isAway = false;
+  for (size_t i = 1; i < points.size(); ++i)
+  {
+    m2::PointD const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(start);
+    if (isAway && mercator::DistanceOnEarth(start, closest) <= kPassedStartMeters)
+      return false;
+    double const meters = mercator::DistanceOnEarth(start, points[i]);
+    if (isAway || meters < kStartMeters)
+      continue;
+    isAway = true;
+    // Where the route is kStartMeters away, near enough.
+    auto const at = points[i - 1] + (points[i] - points[i - 1]) * (kStartMeters / meters);
+    double const bearing = math::RadToDeg(std::atan2(at.x - start.x, at.y - start.y));
+    if (std::abs(std::remainder(bearing - course, 360)) > kBackDegrees)
+      return false;
+  }
+  return true;
+}
+
 // Out of time is not found, not cancelled by the user: the app tells it.
 RouterResultCode CheckTimeout(RouterResultCode code, RouterDelegate const & delegate)
 {
@@ -261,12 +302,12 @@ std::vector<kml::TrackGeometry> RouteBuilder::BuildTrail(FeatureID const & relat
 }
 
 RouterResultCode RouteBuilder::BuildApproach(VehicleType type, m2::PointD const & user, m2::PointD const & start,
-                                             std::shared_ptr<Route> & approach)
+                                             std::shared_ptr<Route> & approach, std::optional<double> const & course)
 {
   approach.reset();
   if (mercator::DistanceOnEarth(user, start) <= kApproachMeters)
     return RouterResultCode::NoError;
-  return Build(type, user, start, approach);
+  return Build(type, {user, start}, approach, kBuildTimeoutSeconds, course);
 }
 
 RouterResultCode RouteBuilder::BuildTrackWithApproach(VehicleType type, m2::PointD const & user,
@@ -540,8 +581,44 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
   return Build(type, {start, finish}, route);
 }
 
+std::shared_ptr<Route> RouteBuilder::Calculate(std::vector<m2::PointD> const & checkpoints,
+                                               m2::PointD const & direction, RouterResultCode & code)
+{
+  RoutesResult result("watch", 0 /* routesId */);
+  code = CheckTimeout(
+      m_router->CalculateRoute(Checkpoints(std::vector<m2::PointD>(checkpoints)), direction,
+                               false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result),
+      m_delegate);
+  if (code != RouterResultCode::NoError || !result.IsValid())
+    return {};
+  auto route = std::make_shared<Route>(result.GetActive());
+  route->SetRoutingSettings(GetRoutingSettings(m_routerType));
+  return route;
+}
+
+std::shared_ptr<Route> RouteBuilder::CalculateAhead(std::vector<m2::PointD> const & checkpoints, double course,
+                                                    Route const & route)
+{
+  EdgeProj onWay;
+  if (GoesAhead(route, course) || !m_router->FindClosestProjectionToRoad(
+                                      checkpoints.front(), m2::PointD::Zero() /* direction */, kOnWayMeters, onWay))
+    return {};
+  double const radians = math::DegToRad(course);
+  m2::PointD direction = onWay.m_edge.GetDirection();
+  if (m2::DotProduct(direction, m2::PointD(std::sin(radians), std::cos(radians))) < 0)
+    direction = -direction;
+  RouterResultCode code;
+  auto ahead = Calculate(checkpoints, direction, code);
+  double const seconds = route.GetTotalTimeSec();
+  if (!ahead || !GoesAhead(*ahead, course) ||
+      ahead->GetTotalTimeSec() > seconds + std::min(kAheadLongerShare * seconds, kAheadLongerSeconds))
+    return {};
+  return ahead;
+}
+
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
-                                     std::shared_ptr<Route> & route, uint32_t timeoutSeconds)
+                                     std::shared_ptr<Route> & route, uint32_t timeoutSeconds,
+                                     std::optional<double> const & course)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
@@ -558,13 +635,14 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();
   m_delegate.SetTimeout(timeoutSeconds);
-  RoutesResult result("watch", 0 /* routesId */);
   std::vector<m2::PointD> const points = checkpoints;
-  RouterResultCode const code = CheckTimeout(
-      m_router->CalculateRoute(Checkpoints(std::move(checkpoints)), m2::PointD::Zero() /* direction */,
-                               false /* adjustToPrevRoute */, false /* needAlternatives */, m_delegate, result),
-      m_delegate);
-  if (code != RouterResultCode::NoError || !result.IsValid())
+  EdgeProj onWay;
+  if (m_router->FindClosestProjectionToRoad(points.front(), m2::PointD::Zero() /* direction */, kOnWayMeters, onWay) &&
+      mercator::DistanceOnEarth(points.front(), onWay.m_point) <= kOnWayMeters)
+    checkpoints.front() = onWay.m_point;
+  RouterResultCode code;
+  route = Calculate(checkpoints, m2::PointD::Zero() /* direction */, code);
+  if (!route)
   {
     LOG(LINFO, ("No route", code));
     // As the phone's AsyncRouter: maps missing along the way tell more than the router's failure (its points
@@ -573,8 +651,9 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
       return RouterResultCode::NeedMoreMaps;
     return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
   }
-  route = std::make_shared<Route>(result.GetActive());
-  route->SetRoutingSettings(GetRoutingSettings(type));
+  if (course)
+    if (auto ahead = CalculateAhead(checkpoints, *course, *route))
+      route = std::move(ahead);
   return code;
 }
 }  // namespace wearable

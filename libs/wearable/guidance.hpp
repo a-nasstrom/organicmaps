@@ -118,6 +118,8 @@ public:
   routing::Route const & GetRoute() const { return m_route.GetRoute(); }
   // Of the route, or of the approach while on it.
   uint32_t GetOffRouteCount() const;
+  // Of the same, for the way built anew from there (RouteBuilder::Build).
+  std::optional<double> GetOffRouteCourse() const;
 
   // The user's pace on the route's grades: the route's time to its end is the user's, learned on the way.
   void SetPace(PersonalPace && pace) { m_pace = std::move(pace); }

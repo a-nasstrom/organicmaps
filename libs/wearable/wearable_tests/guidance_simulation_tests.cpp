@@ -7,6 +7,7 @@
 #include "wearable/position_heading.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
+#include "wearable/route_rebuild.hpp"
 #include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
@@ -23,6 +24,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -107,7 +109,7 @@ std::shared_ptr<Route> MakeTrack(std::vector<m2::PointD> const & points)
 }
 
 // A route by the roads through these points, a turn at each: matched forward only, unlike a track.
-std::shared_ptr<Route> MakeRoadRoute(std::vector<m2::PointD> const & points)
+std::shared_ptr<Route> MakeRoadRoute(std::vector<m2::PointD> const & points, VehicleType type = VehicleType::Pedestrian)
 {
   std::vector<m2::PointD> geometry = {points.front()};
   geometry.insert(geometry.end(), points.begin(), points.end());
@@ -127,7 +129,7 @@ std::shared_ptr<Route> MakeRoadRoute(std::vector<m2::PointD> const & points)
   auto route = std::make_shared<Route>();
   route->SetGeometry(geometry.begin(), geometry.end());
   route->SetRouteSegments(std::move(segments));
-  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
+  route->SetRoutingSettings(GetRoutingSettings(type));
   return route;
 }
 
@@ -2534,5 +2536,195 @@ UNIT_TEST(GuidanceSimulation_StepsBackBeforeTheFarEnd)
     TEST_NOT_EQUAL(state.m_notice, RouteFollower::Notice::TurnAround, ());
   }
   TEST_LESS(std::abs(total - state.m_leftMeters - total * 0.7), 10, ());
+}
+// A user along the route's first stretch (north) whose GPS wanders to the east and comes back, or who leaves it for
+// good: a position each second, as the receiver has it, given on by the distance filter as the watches give it. The
+// speed and the course are the user's own: the receiver takes them from the Doppler shift, not from the positions.
+struct Outing
+{
+  VehicleType m_type = VehicleType::Pedestrian;
+  double m_speedMps = 1.4;
+  double m_filterMeters = 5;
+  double m_accuracyMeters = 10;
+  // The wander: how far, how long, with its way there and back.
+  double m_wanderMeters = 0;
+  double m_wanderSeconds = 0;
+  // Leaving for good, by this angle from the route, this far from it, then along it.
+  double m_leaveDegrees = 0;
+  double m_leaveMeters = 0;
+  uint32_t m_seed = 1;
+  bool m_hasVelocity = true;
+};
+
+struct OutingResult
+{
+  // Seconds from the start of the wander, or of leaving; from the wander's end to being back.
+  std::optional<double> m_offSeconds;
+  std::optional<double> m_backSeconds;
+  int m_notices = 0;
+  int m_builds = 0;
+  // Positions with "off the route" shown, the first of them.
+  int m_shown = 0;
+  std::optional<double> m_shownSeconds;
+};
+
+OutingResult GoOut(Outing const & outing)
+{
+  double constexpr kEventTime = 60;
+  double constexpr kRampSeconds = 6;
+  double const start = 1'800'000'000;
+  auto const route = MakeRoadRoute({kWalkStart, Offset(0, 5000)}, outing.m_type);
+  Guidance guidance(route, outing.m_type);
+  RouteRebuild rebuild;
+  std::mt19937 random(outing.m_seed);
+  std::normal_distribution<double> noise(0, 1);
+  OutingResult result;
+  double east = 0, north = 100, driftEast = 0, driftNorth = 0;
+  std::optional<m2::PointD> last;
+  bool isOff = false;
+  for (int t = 0; t < 300; ++t)
+  {
+    double const since = t - kEventTime;
+    double course = 0;
+    if (since >= 0 && east < outing.m_leaveMeters)
+      course = outing.m_leaveDegrees;
+    east += outing.m_speedMps * std::sin(course * M_PI / 180);
+    north += outing.m_speedMps * std::cos(course * M_PI / 180);
+    // The usual error of some 2 m, slowly drifting.
+    driftEast = 0.9 * driftEast + 0.9 * noise(random);
+    driftNorth = 0.9 * driftNorth + 0.9 * noise(random);
+    double const left = outing.m_wanderSeconds - since;
+    double const share = std::clamp(std::min(since, left) / kRampSeconds, 0.0, 1.0);
+    auto const position = Offset(east + driftEast + share * outing.m_wanderMeters, north + driftNorth);
+    if (last && mercator::DistanceOnEarth(*last, position) < outing.m_filterMeters)
+      continue;
+    last = position;
+    auto fix = FixAt(position, start + t);
+    fix.m_horizontalAccuracy = outing.m_accuracyMeters;
+    double const speed = std::max(outing.m_speedMps + 0.1 * noise(random), 0.0);
+    double const bearing = std::fmod(360 + course + 8 * noise(random), 360);
+    if (outing.m_hasVelocity)
+    {
+      fix.m_speed = speed;
+      if (outing.m_speedMps > 0)
+        fix.m_bearing = bearing;
+    }
+    auto const state = guidance.Update(fix);
+    result.m_notices += state.m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+    if (state.m_metersToRouteShown)
+    {
+      ++result.m_shown;
+      if (!result.m_shownSeconds)
+        result.m_shownSeconds = since;
+    }
+    if (state.m_offRoute && !result.m_offSeconds)
+      result.m_offSeconds = since;
+    if (isOff && !state.m_offRoute)
+      result.m_backSeconds = since - outing.m_wanderSeconds;
+    isOff = state.m_offRoute;
+    auto const latLon = ms::LatLon(fix.m_latitude, fix.m_longitude);
+    if (rebuild.OnPosition(t, latLon, state.m_rebuilds) == RouteRebuild::Action::Build)
+    {
+      ++result.m_builds;
+      rebuild.OnBuilt(t, true);
+    }
+  }
+  return result;
+}
+
+// In a forest or between buildings the GPS wanders 15-40 m away for 20-60 s and comes back: not off the route, no new
+// route. Without the receiver's speed and course it was told in 14-27 s, a new route built each 10 s.
+UNIT_TEST(GuidanceSimulation_GpsWanderIsNotLeaving)
+{
+  size_t walks = 0, told = 0, shown = 0;
+  for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
+    for (double const speed : {0.0, type == VehicleType::Bicycle ? 5.0 : 1.4})
+      for (double const filter : {5.0, 10.0})
+        for (double const accuracy : {5.0, 25.0})
+          for (double const meters : {15.0, 25.0, 40.0})
+            for (double const seconds : {20.0, 40.0, 60.0})
+              for (uint32_t seed = 1; seed <= 5; ++seed)
+              {
+                Outing outing;
+                outing.m_type = type;
+                outing.m_speedMps = speed;
+                outing.m_filterMeters = filter;
+                outing.m_accuracyMeters = accuracy;
+                outing.m_wanderMeters = meters;
+                outing.m_wanderSeconds = seconds;
+                outing.m_seed = seed;
+                auto const result = GoOut(outing);
+                ++walks;
+                shown += result.m_shown > 0 ? 1 : 0;
+                if (speed == 0)
+                  TEST_EQUAL(result.m_shown, 0, (type, filter, accuracy, meters, seconds, seed));
+                if (!result.m_offSeconds)
+                {
+                  TEST_EQUAL(result.m_builds, 0, ());
+                  continue;
+                }
+                ++told;
+                // Never standing; back at once when the positions are.
+                TEST_GREATER(speed, 0, (type, filter, accuracy, meters, seconds, seed));
+                TEST(result.m_backSeconds, ());
+                TEST_LESS(*result.m_backSeconds, 3.0, (type, filter, accuracy, meters, seconds, seed));
+              }
+  LOG(LINFO, ("Told off the route", told, "shown", shown, "of", walks));
+  TEST_LESS_OR_EQUAL(told, walks / 100, ());
+  TEST_LESS_OR_EQUAL(shown, walks / 100, ());
+}
+
+// Leaving it 40 m aside for good is told as soon as by the positions alone.
+UNIT_TEST(GuidanceSimulation_LeavingIsToldAsSoon)
+{
+  for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
+    for (double const speed : {0.6, 1.4, 5.0})
+      for (double const degrees : {30.0, 45.0, 90.0, 150.0})
+        for (double const filter : {5.0, 10.0})
+          for (uint32_t seed = 1; seed <= 5; ++seed)
+          {
+            Outing outing;
+            outing.m_type = type;
+            outing.m_speedMps = speed;
+            outing.m_filterMeters = filter;
+            outing.m_leaveDegrees = degrees;
+            outing.m_leaveMeters = 40;
+            outing.m_seed = seed;
+            auto const result = GoOut(outing);
+            outing.m_hasVelocity = false;
+            auto const byPositions = GoOut(outing);
+            TEST(result.m_offSeconds && byPositions.m_offSeconds, (type, speed, degrees, filter, seed));
+            TEST_LESS_OR_EQUAL(*result.m_offSeconds, *byPositions.m_offSeconds, (type, speed, degrees, filter, seed));
+            TEST(result.m_shownSeconds == byPositions.m_shownSeconds, (type, speed, degrees, filter, seed));
+          }
+}
+
+// A receiver that tells the speed wrongly, or a wander that does not end, holds the alert for 75 s, not for good.
+UNIT_TEST(GuidanceSimulation_WanderIsNotForGood)
+{
+  Outing outing;
+  outing.m_speedMps = 1.4;
+  outing.m_wanderMeters = 40;
+  outing.m_wanderSeconds = 200;
+  auto const result = GoOut(outing);
+  TEST(result.m_offSeconds, ());
+  TEST_GREATER(*result.m_offSeconds, 60, ());
+  TEST_LESS(*result.m_offSeconds, 90, ());
+}
+
+// The course off the route, for the way built anew: none on it.
+UNIT_TEST(GuidanceSimulation_OffRouteCourse)
+{
+  Guidance guidance(MakeRoadRoute({kWalkStart, Offset(0, 1000)}), VehicleType::Pedestrian);
+  RouteFollower::State state;
+  for (int i = 0; i < 20; ++i)
+    state = guidance.Update(FixAt(Offset(0, 7 * i), 5 * i));
+  TEST(!guidance.GetOffRouteCourse(), ());
+  // East, by the positions alone.
+  for (int i = 20; i < 40; ++i)
+    state = guidance.Update(FixAt(Offset(7 * (i - 19), 133), 5 * i));
+  TEST(state.m_offRoute, ());
+  TEST(guidance.GetOffRouteCourse(), ());
+  TEST_ALMOST_EQUAL_ABS(*guidance.GetOffRouteCourse(), 90.0, 2.0, ());
 }
 }  // namespace guidance_simulation_tests

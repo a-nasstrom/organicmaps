@@ -46,6 +46,9 @@ std::vector<location::GpsInfo> Simulate(std::vector<m2::PointD> const & line, do
   double along = 0;
   double next = 0;
   double time = 1'800'000'000;
+  // The way itself, with its detours and without the error, and the detour there: the course and the speed are of it.
+  m2::PointD lastWay = line.front();
+  double lastDetour = 0;
   for (size_t i = 1; i < line.size(); ++i)
   {
     double const meters = mercator::DistanceOnEarth(line[i - 1], line[i]);
@@ -54,11 +57,19 @@ std::vector<location::GpsInfo> Simulate(std::vector<m2::PointD> const & line, do
     {
       double const share = meters > 0 ? (next - along) / meters : 0;
       m2::PointD point = line[i - 1] + direction * share;
-      double offset = simulation.m_noiseMeters * std::sin(next / period * 2 * M_PI + phase);
+      double const error = simulation.m_noiseMeters * std::sin(next / period * 2 * M_PI + phase);
+      double detourMeters = 0;
       for (auto const & detour : detours)
         if (next >= detour.m_fromMeters && next <= detour.m_fromMeters + detour.m_lengthMeters)
-          offset += detour.m_offsetMeters;
-      point = ToTheRight(point, direction, offset);
+          detourMeters += detour.m_offsetMeters;
+      m2::PointD const way = ToTheRight(point, direction, detourMeters);
+      bool const isAside = detourMeters != lastDetour;
+      double const course = isAside ? Bearing(lastWay, way) : Bearing(line[i - 1], line[i]);
+      double const speed =
+          isAside ? mercator::DistanceOnEarth(lastWay, way) / simulation.m_stepMeters * speedMps : speedMps;
+      lastWay = way;
+      lastDetour = detourMeters;
+      point = ToTheRight(point, direction, error + detourMeters);
       if (simulation.m_dropoutShare > 0 && uniform(random) < simulation.m_dropoutShare)
         continue;
 
@@ -69,8 +80,8 @@ std::vector<location::GpsInfo> Simulate(std::vector<m2::PointD> const & line, do
       fix.m_latitude = latLon.m_lat;
       fix.m_longitude = latLon.m_lon;
       fix.m_horizontalAccuracy = simulation.m_accuracyMeters;
-      fix.m_bearing = Bearing(line[i - 1], line[i]);
-      fix.m_speed = speedMps;
+      fix.m_bearing = course;
+      fix.m_speed = speed;
       fixes.push_back(fix);
     }
     along += meters;

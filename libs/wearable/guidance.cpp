@@ -270,6 +270,11 @@ uint32_t Guidance::GetOffRouteCount() const
   return m_approach ? m_approach->GetOffRouteCount() : m_route.GetOffRouteCount();
 }
 
+std::optional<double> Guidance::GetOffRouteCourse() const
+{
+  return m_approach ? m_approach->GetOffRouteCourse() : m_route.GetOffRouteCourse();
+}
+
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
@@ -284,7 +289,8 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
   state.m_isOffRouteShown = state.m_offRoute && !m_isOffInBreak;
   if (state.m_isOffRouteShown)
     state.m_metersToRouteShown = state.m_rejoinDistanceMeters;
-  else if (!state.m_metersToRouteShown && !state.m_onRoute && !state.m_isInBreak && !m_isOffInBreak)
+  else if (!state.m_metersToRouteShown && !state.m_onRoute && !state.m_isWander && !state.m_isInBreak &&
+           !m_isOffInBreak)
     state.m_metersToRouteShown = state.m_distanceToRouteMeters;
   // "0 m" to the route the user stands on told nothing.
   if (state.m_metersToRouteShown && *state.m_metersToRouteShown < kOnTheRouteItselfMeters)
