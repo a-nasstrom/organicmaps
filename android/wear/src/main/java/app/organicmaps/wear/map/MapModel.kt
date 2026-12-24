@@ -537,10 +537,10 @@ internal class MapModel(
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: beside the panel, low on an outing.
+    // The core's place of the position: beside the panel, on an outing low while the map is turned.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing)
+        val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing, isMapTurned)
         val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
@@ -689,6 +689,8 @@ internal class MapModel(
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
         val isTurned = WearMapNative.nativeIsMapTurned(turn, isMapTurned, bearing(), heading ?: -1.0)
         if (isTurned != isMapTurned) {
+            // The position goes low with the turn, or back to the middle.
+            if (outing.isOuting) glideInPlace()
             isMapTurned = isTurned
             onButtonChanged?.invoke()
         }

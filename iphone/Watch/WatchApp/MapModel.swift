@@ -1335,8 +1335,8 @@ final class MapModel: NSObject, ObservableObject {
 
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return (0, .zero) }
-    // The core's place of the position: beside the panel, low on an outing.
-    let isLow = MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing)
+    // The core's place of the position: beside the panel, on an outing low while the map is turned.
+    let isLow = MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
     let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
@@ -1552,6 +1552,10 @@ final class MapModel: NSObject, ObservableObject {
     }
     let isTurned = WatchHeading.isMapTurned(turn, wasTurned: isMapTurned, wayCourse: bearing, look: heading ?? -1)
     if isTurned != isMapTurned {
+      if isOuting {
+        // The position goes low with the turn, or back to the middle.
+        glideInPlace()
+      }
       isMapTurned = isTurned
     }
   }

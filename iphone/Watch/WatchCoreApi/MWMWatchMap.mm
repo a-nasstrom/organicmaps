@@ -605,9 +605,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::IsNameClearOf({pointPx.x, pointPx.y}, radiusPx, ToRect(rectPx));
 }
 
-+ (BOOL)isPositionLowOnOuting:(BOOL)isOuting following:(BOOL)isFollowing
++ (BOOL)isPositionLowOnOuting:(BOOL)isOuting following:(BOOL)isFollowing turned:(BOOL)isMapTurned
 {
-  return wearable::screen::IsPositionLow(isOuting, isFollowing);
+  return wearable::screen::IsPositionLow(isOuting, isFollowing, isMapTurned);
 }
 
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth low:(BOOL)isLow

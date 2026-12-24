@@ -587,7 +587,7 @@ internal object WearMapNative {
 
     /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
     @JvmStatic
-    external fun nativeIsPositionLow(isOuting: Boolean, isFollowing: Boolean): Boolean
+    external fun nativeIsPositionLow(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
 
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
