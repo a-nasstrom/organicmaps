@@ -975,15 +975,20 @@ private struct RecoveryNote: View {
   let onSave: () -> Void
   @State private var isAskingDelete = false
 
+  /// Into the gap under the clock: the next button shows that there is more below.
+  private static let raise: CGFloat = 12
+
   var body: some View {
-    // Within the safe area and clipped to it: the text never scrolls under the clock (watchos-2 N4), with no bar and
-    // so no close button, which would leave the question unanswered.
-    GeometryReader { geometry in
-      ScrollView {
-        content
-      }
-      .frame(width: geometry.size.width, height: geometry.size.height)
-      .clipped()
+    // Cut under the clock, where the text never scrolls (watchos-2 N4), but not above the bottom edge: Continue is
+    // whole on the smallest watch. No bar and so no close button, which would leave the question unanswered.
+    ScrollView {
+      content
+        .padding(.top, -Self.raise)
+    }
+    .mask {
+      Rectangle()
+        .padding(.top, -Self.raise)
+        .ignoresSafeArea(edges: .bottom)
     }
     .toolbar(.hidden, for: .navigationBar)
     .confirmationDialog(L("watch_delete_interrupted_question"), isPresented: $isAskingDelete,
