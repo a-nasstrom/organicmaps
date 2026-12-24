@@ -50510,6 +50510,13 @@ en = Minimal
 ru = Минимальная
 uk = Мінімальна
 
+[watch_start_countdown]
+comment = Watch apps settings: a switch of the section watch_outing_screen: 3, 2, 1 over the whole screen before a walk or a ride begins. Short.
+tags = android-wear,apple-watch
+en = Countdown before the start
+ru = Отсчёт перед стартом
+uk = Відлік перед стартом
+
 [watch_system]
 comment = Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short.
 tags = android-wear,apple-watch

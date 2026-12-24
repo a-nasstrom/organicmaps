@@ -12,6 +12,7 @@ struct RootScreen: View {
   @EnvironmentObject private var workout: WorkoutSession
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var model: MapModel
+  @ObservedObject var countdown: StartCountdown
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   /// The first frame only sets up the crown. On watchOS 27.3 the first view that takes the crown makes the system's
@@ -85,6 +86,13 @@ struct RootScreen: View {
     })) {
       AccessNote(image: "heart.fill", color: palette.heart, title: L("watch_health_access_title"),
                  text: L("watch_health_access_text"), answer: workout.answerHealth)
+    }
+    .fullScreenCover(isPresented: Binding(get: { countdown.shown != nil }, set: {
+      if !$0 {
+        countdown.cancel()
+      }
+    })) {
+      StartCountdownScreen(countdown: countdown)
     }
     // A workout the killed app left: only an answer ends the question, the workout paused until then.
     .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {

@@ -47,11 +47,29 @@ std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> rows = {
-      OutingScreenGroup, Panel,       Compass,       ZoomButtons, Appearance,   MapGroup,
-      AutoZoom,          LargeLabels, BookmarkNames, OutingGroup, AutoPause,    Laps,
-      StopConfirmation,  TurnTaps,    Voice,         GpsAccuracy, MaxHeartRate, RoutingOptions,
-      BackLeads,         SystemGroup, Units,         MobileData};
+  std::vector<SettingsRow> rows = {OutingScreenGroup,
+                                   Panel,
+                                   Compass,
+                                   ZoomButtons,
+                                   Appearance,
+                                   StartCountdown,
+                                   MapGroup,
+                                   AutoZoom,
+                                   LargeLabels,
+                                   BookmarkNames,
+                                   OutingGroup,
+                                   AutoPause,
+                                   Laps,
+                                   StopConfirmation,
+                                   TurnTaps,
+                                   Voice,
+                                   GpsAccuracy,
+                                   MaxHeartRate,
+                                   RoutingOptions,
+                                   BackLeads,
+                                   SystemGroup,
+                                   Units,
+                                   MobileData};
   if (hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
@@ -164,6 +182,7 @@ std::string DebugPrint(SettingsRow row)
   {
   case SettingsRow::MapGroup: return "MapGroup";
   case SettingsRow::Appearance: return "Appearance";
+  case SettingsRow::StartCountdown: return "StartCountdown";
   case SettingsRow::Compass: return "Compass";
   case SettingsRow::AutoZoom: return "AutoZoom";
   case SettingsRow::ZoomButtons: return "ZoomButtons";

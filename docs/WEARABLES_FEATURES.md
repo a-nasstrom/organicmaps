@@ -24,7 +24,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Cards](#cards), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
+[Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
@@ -196,7 +196,8 @@ Rules: the core's, one for both watches.
   is low.
 - The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
 - The section of the outing's screen is the first in the settings, one list for both: the panel, the compass, the zoom
-  buttons, the appearance. The last three were in the map's section before.
+  buttons, the appearance, the [countdown](#countdown-before-the-start). The compass, the zoom buttons and the
+  appearance were in the map's section before.
 
 Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), at the middle of the height, where the
 circle is the widest. While a card lies over the map or a planned route is shown it is raised beside the clock; the
@@ -899,6 +900,49 @@ References: research notes "Always On в навигаторах" (local); [WEARA
 
 History: after the smooth movement; replaces the dimmed map without labels of the power plan.
 
+## Countdown before the start
+
+What the user sees: Go on a planned route, or a walk or a ride in "Record Track", first shows 3, 2, 1 over the whole
+screen, a large number in a ring that shortens, with a light tap on the wrist for each; at zero a stronger one, and the
+outing begins. A tap on the screen starts it at once; Back, the cross or a swipe to the right leaves without starting,
+the planned route as it was. "Countdown before the start" in the settings (Outing screen), on by default.
+
+Rules: the core's, one for both watches.
+- Three numbers of one second each, as the watches' own workout apps (our choice): the time to lower the arm.
+- Only before an outing the user starts. Not before what goes on or starts by itself: a route taken during an outing, the
+  way back, resuming after a pause, a recovered workout, a route handed over by the phone, a start that waited for GPS.
+- The outing begins at zero: nothing is recorded, and a planned route is not left, before it.
+- The time is of a clock that counts in the watch's sleep. A late timer misses a number rather than makes the countdown
+  longer; an early one does not tap a number again.
+- With the wrist down it goes on: the taps come, the outing begins. The dimmed screen of Wear OS shows no numbers.
+- From its beginning the positions are asked for precisely, and the heart rate is looked for, to have both by zero.
+  Without a position by then the start waits for one as without the countdown ("Waiting for GPS…").
+- The access to the location is asked for before it; Health's as the workout begins.
+- The watch's extra buttons and the Action button, pressed during it, start at once.
+
+Core: `start_countdown.*` (`IsNeeded`, `GetStep`: the number, the ring's share, the tap, the time to the next step),
+`SettingsRow::StartCountdown` (`screen_lists.*`). Bridges: `WatchCountdownStep`; `SessionNative.nativeIsCountdownNeeded`,
+`nativeCountdownStep` (`SessionNative.Countdown`).
+
+Wear OS: `StartCountdown.kt` (the timer, a wake lock while it runs), started by `Navigator.start` and `startWorkout`;
+`AppSession.countdownChanged` turns on the positions, `NavigationService` and the sensors
+(`WorkoutSensors.warmUp`: Health Services' `prepareExerciseAsync`, not while an exercise goes on);
+`StartCountdownScreen.kt`; `TurnTaps.countdown` (40 and 400 ms), whatever the setting of the turns' taps;
+`MapSettings.startCountdown`.
+
+watchOS: `StartCountdown.swift` (the timer and the screen), over any screen by `RootScreen`; started by `Navigator.start`
+and `AppModel.startRecording`, the Action button's too. `WorkoutSession.prepare` prepares the workout session, which
+warms the sensors up and keeps the app running with the wrist down; the start goes on with it. Taps `click` and `start`.
+Kept as "WatchStartCountdown".
+
+Tests: `start_countdown_tests.cpp`, `screen_lists_tests.cpp`.
+
+Regression checks: a recording and a planned route: 3, 2, 1, then the panel, with the heart rate there; a tap at 3 starts;
+Back or a swipe: the map or the plan again, no workout; the wrist lowered at 3: the outing runs when it is raised; the
+setting off: at once; a killed workout's Continue: no countdown.
+
+History: stage J.
+
 ## Ready to go
 
 What the user sees:
@@ -970,13 +1014,15 @@ What the user sees:
   | The route's overview | start |
   | A trail, a way walked, the phone's route | start along it |
   | Navigating, recording | open the outing's cards |
+  | 3, 2, 1 before the start | start at once |
   | Lists, the metrics, the summary | the system's: scroll |
 
 - The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, "Record Track"): a
   press starts a recording of the kind last chosen in the menu's "Record Track" (a walk before any), the map at the
   position; an Action button set to Walking or Cycling before keeps that kind (the system keeps an intent the user
   configured);
-  during any workout of the app (a navigation or a recording) a press drops a mark, as the [Mark card](#cards).
+  during any workout of the app (a navigation or a recording) a press drops a mark, as the [Mark card](#cards). A press
+  during the [countdown](#countdown-before-the-start) starts at once.
 
 Rules:
 - One main action at a time (Apple: one per scene): the map's buttons take it only with no screen over the

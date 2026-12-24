@@ -11,7 +11,7 @@ struct OrganicMapsWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootScreen()
+      RootScreen(countdown: app.navigator.countdown)
         // Toggles' titles in one running line, as every label of the app.
         .toggleStyle(MarqueeToggleStyle())
         .modifier(MapPalette())
@@ -258,13 +258,20 @@ final class AppModel: ObservableObject {
   func startRecording(kind: WatchWorkoutKind) {
     guard map.canLocate(retry: { [weak self] in self?.startRecording(kind: kind) }) else { return }
     path.removeAll()
-    navigator.startWorkout(kind: kind)
-    map.showMyPosition()
+    navigator.countdown.run(kind: kind, isOutingRunning: navigator.activity != nil) { [navigator, map] in
+      navigator.startWorkout(kind: kind)
+      map.showMyPosition()
+    }
   }
 
   /// A mark where the user is, a waypoint of the way (the Mark card, the Action button during a workout): the outing's,
   /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
+    // The Action button's second press before the start: at once.
+    if navigator.countdown.shown != nil {
+      navigator.countdown.skip()
+      return
+    }
     // None yet, at the start or after a relaunch: the outing's mark waits for the first one.
     let place = map.myLocation?.coordinate ?? kCLLocationCoordinate2DInvalid
     let name = Date.now.formatted(date: .abbreviated, time: .shortened)
@@ -389,8 +396,18 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] snap in self?.map.setRouteSnap(snap) }
       .store(in: &subscriptions)
+    // From the countdown on: the precise positions and the heart rate are there by the start.
+    navigator.countdown.onChanged = { [navigator, map] kind in
+      map.isPositionAwaited = kind != nil || navigator.isWaitingForPosition
+      if let kind {
+        navigator.workout.prepare(for: kind)
+      } else {
+        navigator.workout.endPrepared()
+      }
+    }
     navigator.$activity
-      .map { $0 != nil }
+      .combineLatest(navigator.countdown.$shown)
+      .map { $0 != nil || $1 != nil }
       .removeDuplicates()
       .sink { [weak self] isActive in self?.map.setActive(isActive) }
       .store(in: &subscriptions)

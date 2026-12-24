@@ -63,6 +63,8 @@ enum class SettingsRow : uint8_t
   // The +/- buttons, off by default: the double tap and the crown or the bezel zoom.
   ZoomButtons,
   Appearance,
+  // 3, 2, 1 before an outing (start_countdown.hpp), on by default.
+  StartCountdown,
   MapGroup,
   AutoZoom,
   LargeLabels,
