@@ -387,6 +387,9 @@ internal class Guide(
     }
 
     private fun tellNearAhead() {
+        // These have their seconds first: a place by the route's start took them from "Route start". After them it is
+        // still near.
+        if (passing == Passing.ROUTE_START || passing == Passing.STOP_REACHED) return
         nearPoint = ahead.cameNear(passedMeters ?: return) ?: return
         taps.attention()
         show(Passing.AHEAD, AHEAD_MS)
