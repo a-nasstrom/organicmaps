@@ -155,7 +155,8 @@ its two buttons, in the map's part.
 
 - During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
   drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
-- Over the cards the same notice is told in one line above them, the cards stay in reach.
+- Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
+  again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
   not enough; the waiting mark's has no sign there, on Wear OS over the cards neither.
 - In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the
