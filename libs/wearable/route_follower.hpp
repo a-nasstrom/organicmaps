@@ -158,6 +158,10 @@ private:
   void UpdateGoingBack(double alongMeters, double accuracyMeters);
   // The route's direction there.
   double GetBearingAt(routing::FollowedPolyline::Iter const & iter) const;
+  // Where the user is by the receiver's own speed and course since the last position at the route's line.
+  void UpdateReckoned(location::GpsInfo const & info, m2::PointD const & position);
+  // The user's own speed and course keep them at the route, this far from it by the positions: these wander.
+  bool IsWander(double now, double distanceToRouteMeters) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -179,6 +183,17 @@ private:
     uint32_t m_positions = 0;
   };
   std::optional<OffRouteRun> m_offRouteRun;
+  // From the last position at the route's line, moved on by the speeds and the courses since; none without them.
+  struct Reckoned
+  {
+    m2::PointD m_point;
+    // Seconds moving since then: standing adds no error.
+    double m_movingSeconds = 0;
+    // At the last position, meters a second to the east and to the north.
+    double m_time = 0;
+    m2::PointD m_velocity;
+  };
+  std::optional<Reckoned> m_reckoned;
   bool m_offRouteConfirmed = false;
   // Whether the alert of this time off the route was given; positions in a row back on the route; since when
   // the user is back on it (the alerts go on by their pauses after short returns).

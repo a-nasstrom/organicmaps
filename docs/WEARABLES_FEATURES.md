@@ -409,10 +409,16 @@ Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off
   saving GPS gives a position every 20 m), while moving 10 m or being clearly away (twice the matching
   distance), as the phone counts only positions that moved (`m_moveAwayCounter`): drift while standing is
   not leaving.
+- A wander of the GPS is not leaving (a forest, a canyon): the receiver measures the speed and the course apart from
+  the position, and when by these, since the last position within 10 m of the line, the user has made less than 0.6 of
+  the way off the route, it is not told. For 75 s at most, as their own error adds up; without a speed and a course, and
+  80 m away on foot or 120 m by bicycle, as before. Simulated, 15-40 m for 20-60 s, a filter of 5 and 10 m: told in 133
+  of 360 outings moving (after 14-52 s, 317 rebuilds) and 13 of 360 standing; now in 3 and none. Leaving for good
+  40 m aside is told at the same second as before (on foot 26-39 s straight aside, 5 m/s by bicycle 15-18 s).
 - Positions less accurate than 50 m count neither way (OsmAnd's 50 m for routing, Ferrostar's accuracy
   limit).
-- Back on the route within 0.75 of the matching distance for 2 positions in a row (our choice: no flicker at
-  the edge; OsmAnd tells "back on route" within 0.3 of its alert distance).
+- Back on the route at the first position within 0.75 of the matching distance (our choice: no flicker at the edge;
+  OsmAnd tells "back on route" within 0.3 of its alert distance): in the simulated wanders before the GPS is quite back.
 - The alert again after 60 s, then pauses 2.5 times longer (OsmAnd's voice); after a return shorter than a
   minute the pauses go on, they start anew only after a minute on the route. "Back on the route" only after
   an alert of being off it.
@@ -449,7 +455,8 @@ Wear OS: the same state; the arrow turned by the compass.
 Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute` (two alerts, one return,
 the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
 2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
-`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`; the
+`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`,
+`GuidanceSimulation_GpsWanderIsNotLeaving`, `_LeavingIsToldAsSoon`, `_WanderIsNotForGood`; the
 noisy walks and the real map walk: no alert, the banner never on. What is left: `GuidanceSimulation_LeftOnTheRoute`
 (the route's own), `_LeftBesideTheRoute` (100 m beside: 100 m plus the rest), `_LeftAtTheUsersFlatPace`,
 `_LeftBackOnTheRoute` (the arrival never more than 15 s earlier from a position to the next), `_LeftFarAway`

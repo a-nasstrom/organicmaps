@@ -79,6 +79,14 @@ double constexpr kOffRouteMovedMeters = 10;
 // choice: 80 m on foot, 120 m by bicycle).
 double constexpr kFarOffThresholdFactor = 4;
 double constexpr kFarOffAccuracyFactor = 3;
+// The positions wander in a forest or between buildings, the receiver's speed and course, measured apart from them,
+// do not: when less than this share of the way off the route is the user's own by these, the user has not left it. Told
+// by them for this long since the last position this near the line: longer, their own error adds up (our choices).
+double constexpr kReckonedShare = 0.6;
+double constexpr kReckonedSeconds = 75;
+double constexpr kReckonedFromMeters = 10;
+// Slower than this the user stands, and there is no course.
+double constexpr kStandingSpeedMps = 0.3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
 // routing and Ferrostar's accuracy limit.
 double constexpr kMaxOffRouteAccuracyMeters = 50;
@@ -459,6 +467,38 @@ void RouteFollower::EnterAt(routing::FollowedPolyline::Iter const & iter, locati
   m_route->EnterAt(iter, info);
 }
 
+void RouteFollower::UpdateReckoned(location::GpsInfo const & info, m2::PointD const & position)
+{
+  bool const isStanding = info.HasSpeed() && info.m_speed < kStandingSpeedMps;
+  if (!isStanding && !(info.HasSpeed() && info.HasBearing()))
+  {
+    m_reckoned.reset();
+    return;
+  }
+  double const now = info.m_timestamp;
+  double const course = info.m_bearing * M_PI / 180;
+  m2::PointD const velocity =
+      isStanding ? m2::PointD::Zero() : m2::PointD(std::sin(course), std::cos(course)) * info.m_speed;
+  if (GetDistanceToRoute(position) <= kReckonedFromMeters)
+    m_reckoned = Reckoned{position, 0, now, velocity};
+  if (!m_reckoned)
+    return;
+  double const unit = mercator::MetersToMercator(1) / std::cos(info.m_latitude * M_PI / 180);
+  double const seconds = now - m_reckoned->m_time;
+  m_reckoned->m_point += (m_reckoned->m_velocity + velocity) * (seconds / 2 * unit);
+  if (!isStanding)
+    m_reckoned->m_movingSeconds += seconds;
+  m_reckoned->m_time = now;
+  m_reckoned->m_velocity = velocity;
+}
+
+bool RouteFollower::IsWander(double now, double distanceToRouteMeters) const
+{
+  return m_reckoned && m_reckoned->m_movingSeconds <= kReckonedSeconds &&
+         now - m_offRouteRun->m_startTime <= kReckonedSeconds &&
+         GetDistanceToRoute(m_reckoned->m_point) < kReckonedShare * distanceToRouteMeters;
+}
+
 void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state)
 {
   double const now = info.m_timestamp;
@@ -496,7 +536,7 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
       m_backOnRoutePositions = 0;
       bool const isFarOff = state.m_distanceToRouteMeters >= kFarOffThresholdFactor * m_matchingThresholdMeters &&
                             state.m_distanceToRouteMeters >= kFarOffAccuracyFactor * info.m_horizontalAccuracy;
-      if (!m_offRouteConfirmed && ((lasted && moved) || isFarOff))
+      if (!m_offRouteConfirmed && ((lasted && moved && !IsWander(now, state.m_distanceToRouteMeters)) || isFarOff))
       {
         m_offRouteConfirmed = true;
         if (!m_backOnRouteTime || now - *m_backOnRouteTime >= kOffRouteRepeatSeconds)
@@ -535,6 +575,8 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
 
 RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 {
+  m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
+  UpdateReckoned(info, position);
   // As RoutingSession: an uncertain fix must not move along a track, whose matching relies on order.
   if (m_route->IsTrack() && info.m_horizontalAccuracy > m_matchingThresholdMeters)
   {
@@ -544,7 +586,6 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   }
 
   State state;
-  m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
   state.m_onRoute = m_route->MoveIterator(info);
   // As RoutingSession::PassCheckpoints: the position is matched within the part up to the next stop; the
   // stop is reached also when the user comes to it from another side.
