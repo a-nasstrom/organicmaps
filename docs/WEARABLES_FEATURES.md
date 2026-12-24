@@ -133,7 +133,8 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
   10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
   approach the distance is to it, or to the route itself within the corridor where the user joins it. Nearer than 10 m the
-  user is on the route: no sign, unless off it for sure. Not in a break of a way back; against the route the notice alone
+  user is on the route: no sign, off it for sure too, as going back along a route by the roads, which is matched forward
+  only. Not in a break of a way back; against the route the notice alone
   tells it.
 - The followed position is in the middle of the map's part.
 

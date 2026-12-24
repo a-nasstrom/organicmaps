@@ -1130,16 +1130,36 @@ UNIT_TEST(GuidanceSimulation_MetersToRouteShown)
   for (auto const & fix : BesideAndBack(*route))
   {
     auto const state = guidance.Update(fix);
-    TEST_EQUAL(state.m_metersToRouteShown.has_value(), !state.m_onRoute || state.m_offRoute, (fix.m_timestamp));
+    double const meters = state.m_offRoute ? state.m_rejoinDistanceMeters : state.m_distanceToRouteMeters;
+    TEST_EQUAL(state.m_metersToRouteShown.has_value(), (!state.m_onRoute || state.m_offRoute) && meters >= 10,
+               (fix.m_timestamp));
     if (!state.m_metersToRouteShown)
       continue;
     ++(state.m_offRoute ? sure : notSure);
-    TEST_EQUAL(*state.m_metersToRouteShown,
-               state.m_offRoute ? state.m_rejoinDistanceMeters : state.m_distanceToRouteMeters, (fix.m_timestamp));
-    TEST_GREATER(*state.m_metersToRouteShown, 0, (fix.m_timestamp));
+    TEST_EQUAL(*state.m_metersToRouteShown, meters, (fix.m_timestamp));
   }
   TEST_GREATER(notSure, 0, ());
   TEST_GREATER(sure, 0, ());
+}
+
+// Back along a route by the roads the matching, which goes forward only, soon takes the user for off it: on the line
+// itself that is no "0 m" to the route (the last recheck on Wear OS), nor going forward again there.
+UNIT_TEST(GuidanceSimulation_NoMetersToRouteOnTheLine)
+{
+  std::vector<m2::PointD> line;
+  for (int i = 0; i <= 20; ++i)
+    line.push_back(Offset(0, 20 * i));
+  Guidance guidance(MakeRoadRoute(line), VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.6;
+  size_t off = 0;
+  for (auto const & fix : Simulate({Offset(0, 0), Offset(0, 200), Offset(0, 60), Offset(0, 300)}, 1.6, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    off += state.m_isOffRouteShown ? 1 : 0;
+    TEST(!state.m_metersToRouteShown, (fix.m_timestamp));
+  }
+  TEST_GREATER(off, 0, ());
 }
 
 // To the route past the approach, then along it the other way, which does not join it: how far the way is that is near
