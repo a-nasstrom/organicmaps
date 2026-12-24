@@ -1979,10 +1979,15 @@ final class MapModel: NSObject, ObservableObject {
       isFollowing = true
       let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
       if isOuting, autoZoom {
-        let target = MWMWatchMap.autoZoom(from: zoom, isBicycle: zoomsAsBicycle, speed: speed,
+        let from = zoomAnimation == nil ? zoom : zoomTarget
+        let target = MWMWatchMap.autoZoom(from: from, isBicycle: zoomsAsBicycle, speed: speed,
                                           secondsAfterZoom: sinceZoom)
-        if target != zoom {
-          zoom = target
+        if target != from {
+          if smoothsMovement {
+            animateZoom(to: target)
+          } else {
+            zoom = target
+          }
         }
       }
     }

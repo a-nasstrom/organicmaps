@@ -745,7 +745,9 @@ internal class MapModel(
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
             if (outing.isOuting && settings.autoZoom) {
-                zoom = WearMapNative.nativeAutoZoom(zoom, isBicycle, speed, (now - zoomedAt) / MS_PER_S)
+                val from = zoomTarget
+                val target = WearMapNative.nativeAutoZoom(from, isBicycle, speed, (now - zoomedAt) / MS_PER_S)
+                if (target != from) if (smoothsMovement()) animateZoom(target) else zoom = target
             }
         }
         moveShown()

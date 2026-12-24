@@ -1455,7 +1455,8 @@ Rules:
   the finger stays under it. An area shown (a route, a track) and a place shown from a list are north up. When the
   outing or its panel ends, the position glides to its other place.
 - Whatever the user zooms by (the crown, a +/- button, a double tap), the auto zoom leaves that zoom for 10 s, then goes on
-  with the next position (`screen::GetAutoZoom`).
+  with the next position (`screen::GetAutoZoom`). It goes there by the buttons' glide of 0.3 s (`animateZoom`), at once
+  only off a bright screen.
 - A place selected slides over its card in one move, on the leaned and turned map too, the map's center coming from the
   followed position's place to the screen's middle by the same move: a card that comes while the map slides turns
   the slide, no second one follows it (`MapModel.keepFocusClear`, `MapFit` on Wear OS).
