@@ -27,7 +27,7 @@ internal class Guide(
     val voice: VoiceGuide,
 ) {
     /** What is told for a few seconds over the next turn. */
-    enum class Passing { ROUTE_START, STOP_REACHED, DAYLIGHT, AHEAD }
+    enum class Passing { ROUTE_START, STOP_REACHED, MARK_REACHED, DAYLIGHT, AHEAD }
 
     /** The guidance at the last position; null until the first one. */
     var state by mutableStateOf<NavigationState?>(null)
@@ -103,10 +103,11 @@ internal class Guide(
         }
     }
 
-    /** What is told for a few seconds, whatever else goes on. */
+    /** What is told for a few seconds, whatever else goes on; a mark reached, after the guidance is over. */
     fun passingStep(): GuidanceStep? = when (passing) {
         Passing.ROUTE_START -> GuidanceStep.RouteStart
         Passing.STOP_REACHED -> GuidanceStep.StopReached
+        Passing.MARK_REACHED -> GuidanceStep.MarkReached
         Passing.DAYLIGHT -> navigator.daylight?.let { GuidanceStep.Daylight(it) }
         Passing.AHEAD -> nearPoint?.let { GuidanceStep.Near(it) }
         null -> null
@@ -232,7 +233,7 @@ internal class Guide(
         if (newState.isFinished) {
             taps.arrival()
             val text = router.arrivedText
-            navigator.didArrive()
+            if (!navigator.didArrive()) show(Passing.MARK_REACHED, PASSING_MS)
             // After the navigation is over, which silences what was being said on the way.
             voice.say(text)
             return

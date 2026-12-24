@@ -149,6 +149,13 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean
 
+    /**
+     * Not a recording, nor one since the arrival at a mark (wearable::WorkoutSession::IsNavigation): a recovered one's
+     * question, and whether its route is missed.
+     */
+    @JvmStatic
+    external fun nativeIsNavigation(session: Long): Boolean
+
     /** Some way counted: a workout without one begins anew once the start's access questions are answered. */
     @JvmStatic
     external fun nativeHasCountedWay(session: Long): Boolean
@@ -194,6 +201,14 @@ internal object SessionNative {
     /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
     @JvmStatic
     external fun nativeProgress(session: Long, mono: Double, meters: Double)
+
+    /**
+     * The guidance reached its route's end: whether the outing ends there; back at a mark it goes on, without the
+     * route (wearable::WorkoutSession::OnArrival). [backMark]: the mark's number on a way back, 0 the start, negative
+     * for any other route.
+     */
+    @JvmStatic
+    external fun nativeEndsAtArrival(session: Long, mono: Double, backMark: Int): Boolean
 
     /** The progress journaled last; NaN for none. */
     @JvmStatic

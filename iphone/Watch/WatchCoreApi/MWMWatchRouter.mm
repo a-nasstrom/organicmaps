@@ -1758,6 +1758,11 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
   return _session->GetHeader().m_isFree;
 }
 
+- (BOOL)isNavigation
+{
+  return _session->IsNavigation();
+}
+
 - (double)lapMeters
 {
   return _session->GetHeader().m_lapUnitMeters;
@@ -1839,6 +1844,11 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
 - (nullable NSNumber *)passedMeters
 {
   return ToNumber(_session->GetPassedMeters());
+}
+
+- (BOOL)endsAtArrivalWithBackMark:(nullable NSNumber *)backMark
+{
+  return _session->OnArrival(MonoNow(), backMark ? std::optional<int>(backMark.intValue) : std::nullopt);
 }
 
 + (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons

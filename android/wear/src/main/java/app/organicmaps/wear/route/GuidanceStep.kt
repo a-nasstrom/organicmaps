@@ -18,6 +18,9 @@ internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
 
     data object StopReached : GuidanceStep(R.drawable.ic_check, Tone.GOOD)
 
+    /** The way back ended at its mark; the outing goes on. */
+    data object MarkReached : GuidanceStep(R.drawable.ic_check, Tone.GOOD)
+
     data object WrongWay : GuidanceStep(R.drawable.ic_turn_u_left, Tone.NOTICE)
 
     /** The way back to the route ahead: how far, and which way from the north, negative when not known. */
@@ -37,6 +40,8 @@ internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
         RouteStart -> context.getString(R.string.watch_route_start)
 
         StopReached -> context.getString(R.string.watch_stop_reached)
+
+        MarkReached -> context.getString(R.string.trip_finished)
 
         WrongWay -> context.getString(R.string.watch_turn_around)
 
