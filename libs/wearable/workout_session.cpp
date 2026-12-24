@@ -272,16 +272,19 @@ workout_events::Lap WorkoutSession::MarkLap(double mono)
   return m_handLaps.back();
 }
 
-std::optional<WorkoutSession::Marked> WorkoutSession::DropMark(double mono, ms::LatLon const & position)
+std::optional<WorkoutSession::Marked> WorkoutSession::DropMark(double mono, std::optional<ms::LatLon> const & position)
 {
   if (m_state == State::Ended)
     return {};
   uint32_t const timeMs = ToTimeMs(mono);
-  bool const isLost = m_wasLost || m_quality.IsLost(timeMs / 1000.0);
+  bool const isLost = !position || m_wasLost || m_quality.IsLost(timeMs / 1000.0);
   bool const isSame = m_waitingMark || (!isLost && !m_marks.empty() &&
-                                        ms::DistanceOnEarth(m_marks.back().m_position, position) <= kSameMarkMeters);
+                                        ms::DistanceOnEarth(m_marks.back().m_position, *position) <= kSameMarkMeters);
   if (!isSame)
-    Input(timeMs, activity_journal::Mark{position.m_lat, position.m_lon, static_cast<int>(m_marks.size()) + 1});
+  {
+    auto const shown = position.value_or(ms::LatLon(0, 0));
+    Input(timeMs, activity_journal::Mark{shown.m_lat, shown.m_lon, static_cast<int>(m_marks.size()) + 1, !position});
+  }
   Marked const marked{m_waitingMark ? *m_waitingMark : m_marks.back(), !isSame, m_waitingMark.has_value()};
   m_markToTell = marked.m_mark.m_number;
   // Told already: for its time from this press.
@@ -430,7 +433,7 @@ void WorkoutSession::Apply(Record const & record)
     else if constexpr (std::is_same_v<T, activity_journal::Mark>)
     {
       Mark const mark{data.m_number, ms::LatLon(data.m_lat, data.m_lon), seconds};
-      if (m_wasLost)
+      if (m_wasLost || data.m_isWaiting)
         m_waitingMark = mark;
       else
         m_marks.push_back(mark);
@@ -650,8 +653,9 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
   }
   case UserAction::End:
     // No position came any more: at the last one known.
-    if (m_waitingMark)
-      PlaceWaitingMark(m_waitingMark->m_position);
+    if (m_waitingMark && m_lastFixLatLon)
+      PlaceWaitingMark(*m_lastFixLatLon);
+    m_waitingMark.reset();
     // Ended while paused, it ends where the pause began: a recovered workout saved the next morning is not a day long
     // in Health (review 2: Save of a recovered workout ended it at the relaunch), nor is any other trailing pause part
     // of it.

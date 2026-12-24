@@ -54,8 +54,8 @@ struct WayBack
 {
   ms::LatLon m_target;
   // Along the track: from its last point back to the target's first pass. Loops are kept as walked, what was walked
-  // there and back is left out. Empty by the shortest way, or when no way was recorded from there: the router builds it
-  // to the target.
+  // there and back is left out, as is where the GPS jumped to and came back from. Empty by the shortest way, or when no
+  // way was recorded from there: the router builds it to the target.
   std::vector<ms::LatLon> m_line;
   // The indices of the points of the line the way to is not known: a gap of the GPS, a vehicle, a pause by hand while
   // moving. RouteBuilder::BuildWayBack finds a way there.

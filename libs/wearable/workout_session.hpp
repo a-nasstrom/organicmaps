@@ -237,19 +237,20 @@ public:
   // mark again (pressed twice): nothing is journaled, m_isNew is false. None once ended.
   // While the position is lost the one shown is of a place left behind: the mark waits and is placed at the next
   // position (at the last one known when the outing ends first), until then it is not among GetMarks and any press is
-  // that mark again.
+  // that mark again. So does one without a position: none shown yet, at the start or after a relaunch. It is dropped
+  // when the outing ends without any.
   struct Marked
   {
     Mark m_mark;
     bool m_isNew = false;
     bool m_isWaiting = false;
   };
-  std::optional<Marked> DropMark(double mono, ms::LatLon const & position);
+  std::optional<Marked> DropMark(double mono, std::optional<ms::LatLon> const & position);
   // Our choice: two positions of a watch standing at one place lie 5-10 m apart under trees, rarely 15.
   static double constexpr kSameMarkMeters = 15;
   // In their order, a recovery's too.
   std::vector<Mark> const & GetMarks() const { return m_marks; }
-  // Dropped while the position is lost, not placed yet.
+  // Dropped while the position is lost or not known, not placed yet.
   bool IsMarkWaiting() const { return m_waitingMark.has_value(); }
   std::optional<Mark> const & GetWaitingMark() const { return m_waitingMark; }
   // The number of the mark the user is still to be told of, the answer to the press: the last one pressed for, new or

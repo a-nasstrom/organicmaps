@@ -653,7 +653,14 @@ UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
   TEST(![workout onNotice:MWMWatchNoticeMark] && !workout.markToTell, ());
   TEST_EQUAL([workout backChoicesFor:MWMWatchBackSettingAsk].count, 0, ("No position yet"));
   TEST(![workout wayBackFor:[[MWMWatchBackChoice alloc] initWithMark:0 mode:MWMWatchBackModeTrack]], ());
+  // None known: it waits, and is no mark once ended without any.
+  mark = [workout dropMarkAt:kCLLocationCoordinate2DInvalid isNew:&isNew];
+  TEST(isNew && mark.isWaiting, ());
+  TEST_EQUAL(mark.number, 2, ());
+  TEST_EQUAL(workout.waitingMark.intValue, 2, ());
+  TEST_EQUAL(workout.marks.count, 1, ());
   [workout end];
+  TEST_EQUAL(workout.marks.count, 1, ());
   TEST(![workout dropMarkAt:CLLocationCoordinate2DMake(46.63, 14.30) isNew:&isNew], ());
   TEST(!isNew, ());
 

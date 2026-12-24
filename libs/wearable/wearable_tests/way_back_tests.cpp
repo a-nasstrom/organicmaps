@@ -137,6 +137,12 @@ public:
     m_session->OnMotion(kMono + m_seconds, false /* isStill */);
     return *this;
   }
+  // The GPS tells this much east and north of the place from the next position on.
+  Outing & Shift(double east, double north)
+  {
+    m_shift = At(east, north) - At(0, 0);
+    return *this;
+  }
   Outing & Mark()
   {
     TEST(m_session->DropMark(kMono + m_seconds, mercator::ToLatLon(m_place)), ());
@@ -151,7 +157,8 @@ private:
   {
     double const perMeter = mercator::MetersToMercator(1) / std::cos(46.62 * M_PI / 180);
     auto const latLon = mercator::ToLatLon(
-        m_place + m2::PointD(2 * std::sin(m_seconds * 0.1) * perMeter, 2 * std::cos(m_seconds * 0.07) * perMeter));
+        m_place + m_shift +
+        m2::PointD(2 * std::sin(m_seconds * 0.1) * perMeter, 2 * std::cos(m_seconds * 0.07) * perMeter));
     activity_journal::Fix fix;
     fix.m_lat = latLon.m_lat;
     fix.m_lon = latLon.m_lon;
@@ -164,6 +171,7 @@ private:
 
   std::unique_ptr<WorkoutSession> m_session;
   m2::PointD m_place;
+  m2::PointD m_shift = {0, 0};
   double m_seconds = 0;
 };
 
@@ -327,6 +335,95 @@ UNIT_TEST(WayBack_Again)
   Outing lollipop;
   lollipop.GoAlong({At(0, 400), At(600, 400), At(600, 1000), At(0, 1000), At(0, 200)});
   TEST_ALMOST_EQUAL_ABS(Length(ToPoints(Back(lollipop).m_line)), 200.0, 20.0, ());
+}
+
+// The GPS jumped and came back, on the way out or home, near the press or not: home by the same 1.1 km, never out again
+// to the turn at 1.7 km nor to where it jumped.
+UNIT_TEST(WayBack_Jumps)
+{
+  for (bool const isOnTheWayOut : {false, true})
+  {
+    for (auto const & [east, north] :
+         std::vector<std::pair<double, double>>{{60, 0}, {300, 600}, {1500, 0}, {0, 180}, {0, -180}})
+    {
+      for (double const jumped : {7, 40, 120})
+      {
+        // From the end of the jump to the press.
+        for (double const after : {5, 20, 60})
+        {
+          m2::PointD const lower = At(0, 1100 + after), upper = At(0, 1100 + after + jumped);
+          Outing outing;
+          if (isOnTheWayOut)
+            outing.Go(lower).Shift(east, north).Go(upper).Shift(0, 0).Go(At(0, 1700));
+          else
+            outing.Go(At(0, 1700)).Go(upper).Shift(east, north).Go(lower).Shift(0, 0);
+          outing.Go(At(0, 1100));
+          auto const back = Back(outing);
+          TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1100.0, 20.0,
+                                (isOnTheWayOut, east, north, jumped, after));
+          TEST(back.m_breaks.empty(), (isOnTheWayOut, east, north, jumped, after));
+        }
+      }
+    }
+  }
+
+  // Not back: 20 m walked since, from the place shown.
+  for (double const north : {180, -180})
+  {
+    Outing outing;
+    outing.GoAlong({At(0, 1700), At(0, 1120)}).Shift(0, north).Go(At(0, 1100));
+    TEST_ALMOST_EQUAL_ABS(Length(ToPoints(Back(outing).m_line)), 1100.0 + north, 50.0, (north));
+  }
+}
+
+// A gap of the GPS over 60 m where the way out is known is no way out again either; where it is not known, the way back
+// has a break.
+UNIT_TEST(WayBack_GapsThereAndBack)
+{
+  Outing home;
+  home.GoAlong({At(0, 1700), At(0, 1300)}).Lose(At(0, 1120), 130).Go(At(0, 1100));
+  auto back = Back(home);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1100.0, 20.0, ());
+  TEST(back.m_breaks.empty(), ());
+
+  Outing out;
+  out.Go(At(0, 900)).Lose(At(0, 1300), 290).GoAlong({At(0, 1700), At(0, 1100)});
+  back = Back(out);
+  TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), 1100.0, 20.0, ());
+  TEST_EQUAL(back.m_breaks, (std::vector<size_t>{1}), ());
+  TestWalkedToItsEnd(back, out.GetPlace(), "gap on the way out");
+}
+
+// Walked once, a round is kept whole, also with a jump or a gap on it and where it crosses itself.
+UNIT_TEST(WayBack_LoopsAreKept)
+{
+  std::vector<m2::PointD> const loop = {At(0, 400), At(600, 400), At(600, 1000), At(0, 1000), At(0, 420)};
+  // Crosses itself at 400 m east, 400 m north.
+  std::vector<m2::PointD> const eight = {At(0, 400), At(800, 400), At(800, 800), At(400, 800),
+                                         At(400, 0), At(800, 0),   At(800, 300)};
+  for (auto const & way : {loop, eight})
+  {
+    double const meters = mercator::DistanceOnEarth(At(0, 0), way.front()) + Length(way);
+    for (int const what : {0, 1, 2, 3})
+    {
+      Outing outing;
+      outing.GoAlong({way.begin(), way.begin() + 3});
+      m2::PointD const from = outing.GetPlace(), to = way[3];
+      auto const between = [&](double share) { return from + (to - from) * share; };
+      outing.Go(between(0.3));
+      if (what == 1)
+        outing.Shift(60, 0).Go(between(0.5)).Shift(0, 0);
+      else if (what == 2)
+        outing.Shift(0, 180).Go(between(0.5)).Shift(0, 0);
+      else if (what == 3)
+        outing.Lose(between(0.6), 150);
+      outing.GoAlong({way.begin() + 3, way.end()});
+      auto const back = Back(outing);
+      TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), meters, 50.0, (what, way.size()));
+      TEST_EQUAL(back.m_breaks.size(), what == 0 ? 0 : 1, (what, way.size()));
+      TestWalkedToItsEnd(back, outing.GetPlace(), "loop " + std::to_string(what));
+    }
+  }
 }
 
 // A round back to the start, then out another way: home by that way, finished at the start's first pass.

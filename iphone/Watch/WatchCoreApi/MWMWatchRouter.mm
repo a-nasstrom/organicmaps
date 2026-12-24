@@ -1896,7 +1896,10 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
 
 - (MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate isNew:(BOOL *)isNew
 {
-  auto const marked = _session->DropMark(MonoNow(), ms::LatLon(coordinate.latitude, coordinate.longitude));
+  std::optional<ms::LatLon> position;
+  if (CLLocationCoordinate2DIsValid(coordinate))
+    position = ms::LatLon(coordinate.latitude, coordinate.longitude);
+  auto const marked = _session->DropMark(MonoNow(), position);
   if (isNew)
     *isNew = marked && marked->m_isNew;
   return marked ? [[MWMWatchMark alloc] initWithMark:marked->m_mark session:*_session isWaiting:marked->m_isWaiting]

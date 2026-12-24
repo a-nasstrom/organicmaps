@@ -2375,6 +2375,92 @@ UNIT_TEST(WorkoutSession_MarkInAGap)
   TEST_LESS(ms::DistanceOnEarth(session.GetMarks()[0].m_position, *session.GetLastPosition()), 1, ());
 }
 
+// Pressed before the first position, at the start or after a relaunch, which does not know yet that the position is
+// lost: the mark waits for it, over another kill too, and is where it comes, not where the user was before.
+UNIT_TEST(WorkoutSession_MarkBeforeAPosition)
+{
+  auto const path = TempPath("mark_before_a_position");
+  auto const inputs = Walk();
+  for (bool const isRelaunched : {false, true})
+  {
+    Run run;
+    double mono = kMonoStart;
+    int64_t wall = kWallStart;
+    auto session = std::make_unique<WorkoutSession>(WalkConfig(), path, mono, wall);
+    auto const kill = [&]
+    {
+      session.reset();
+      session = WorkoutSession::Recover(path, mono = 100, wall += 600'000);
+      TEST(session, ());
+    };
+    int number = 1;
+    if (isRelaunched)
+    {
+      Feed(*session, inputs, 0, 300, mono, wall, run);
+      TEST_EQUAL(session->DropMark(mono + 300, session->GetLastPosition())->m_mark.m_number, number++, ());
+      kill();
+    }
+    size_t const before = session->GetMarks().size();
+    auto const waiting = session->DropMark(mono + 1, {});
+    TEST(waiting && waiting->m_isNew && waiting->m_isWaiting, (isRelaunched));
+    TEST_EQUAL(waiting->m_mark.m_number, number, ());
+    TEST_EQUAL(session->GetMarkToTell(), number, ());
+    TEST_EQUAL(session->GetMarks().size(), before, ());
+    // Pressed again it is that mark: both would be at one place.
+    auto const again = session->DropMark(mono + 5, {});
+    TEST(again && !again->m_isNew && again->m_isWaiting, ());
+    TEST_EQUAL(again->m_mark, waiting->m_mark, ());
+
+    kill();
+    TEST(session->IsMarkWaiting(), ());
+    TEST_EQUAL(session->GetWaitingMark()->m_number, number, ());
+    TEST_EQUAL(session->GetMarks().size(), before, ());
+    TEST(!session->DropMark(mono + 1, {})->m_isNew, ());
+
+    session->OnFix(mono + 2, At(820, 0));
+    TEST(!session->IsMarkWaiting(), ());
+    TEST_EQUAL(session->GetMarks().size(), before + 1, ());
+    TEST_LESS(ms::DistanceOnEarth(session->GetMarks().back().m_position, LatLonAt(820, 0)), 1, ());
+
+    // The next one that waits comes after it.
+    kill();
+    TEST_EQUAL(session->DropMark(mono + 1, {})->m_mark.m_number, number + 1, ());
+    session->OnFix(mono + 2, At(1000, 0));
+    auto const marks = session->GetMarks();
+    TEST_EQUAL(marks.size(), before + 2, ());
+    for (size_t i = 0; i < marks.size(); ++i)
+      TEST_EQUAL(marks[i].m_number, i + 1, ());
+    TEST_LESS(ms::DistanceOnEarth(marks.back().m_position, LatLonAt(1000, 0)), 1, ());
+    TEST_LESS(marks[before].m_seconds, marks[before + 1].m_seconds, ());
+    session.reset();
+    TEST(WorkoutSession::Replay(*Read(path))->GetMarks() == marks, ());
+    std::filesystem::remove(path);
+  }
+
+  // Ended without any position: no mark.
+  {
+    WorkoutSession session(WalkConfig(), path, kMonoStart, kWallStart);
+    TEST(session.DropMark(kMonoStart + 5, {})->m_isWaiting, ());
+    session.End(kMonoStart + 60, kWallStart + 60'000);
+    TEST(session.GetMarks().empty() && !session.IsMarkWaiting(), ());
+  }
+  TEST(WorkoutSession::Replay(*Read(path))->GetMarks().empty(), ());
+  std::filesystem::remove(path);
+
+  // Ended after a relaunch without a new one: at the last one known, not at none.
+  Run run;
+  auto session = std::make_unique<WorkoutSession>(WalkConfig(), path, kMonoStart, kWallStart);
+  Feed(*session, inputs, 0, 300, kMonoStart, kWallStart, run);
+  session.reset();
+  session = WorkoutSession::Recover(path, 100, kWallStart + 600'000);
+  session->DropMark(101, {});
+  session->End(110, kWallStart + 610'000);
+  TEST_EQUAL(session->GetMarks().size(), 1, ());
+  TEST_EQUAL(session->GetMarks()[0].m_position, *session->GetLastPosition(), ());
+  session.reset();
+  std::filesystem::remove(path);
+}
+
 // The answer to the press is told for its time in a row, however long what matters more puts it off.
 UNIT_TEST(WorkoutSession_MarkIsTold)
 {

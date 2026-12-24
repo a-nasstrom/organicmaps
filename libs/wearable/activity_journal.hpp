@@ -143,6 +143,9 @@ struct Mark
   double m_lat = 0;
   double m_lon = 0;
   int m_number = 0;
+  // Dropped with no position known: it is where the next one is, the coordinates say nothing. Written only when so, a
+  // byte older readers skip.
+  bool m_isWaiting = false;
   bool operator==(Mark const &) const = default;
 };
 

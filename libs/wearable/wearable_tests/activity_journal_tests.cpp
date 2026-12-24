@@ -306,6 +306,11 @@ UNIT_TEST(ActivityJournal_Mark)
   TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
   TEST_EQUAL(written[0], (Record{1000, Mark{46.6212346, 14.3012346, 3}}), ());
   TEST_EQUAL(Read(path)->m_records, written, ());
+  // One without a position: a byte more.
+  auto const waiting = WriteJournal(path, {{1000, Mark{0, 0, 3, true}}});
+  TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 11, ());
+  TEST_EQUAL(waiting[0], (Record{1000, Mark{0, 0, 3, true}}), ());
+  TEST_EQUAL(Read(path)->m_records, waiting, ());
   auto const writer = Writer::Create(path, MakeHeader());
   TEST(writer->IsFlushDue(written[0]), ());
   TEST(!writer->IsFlushDue({1000, HeartRate{100}}), ());

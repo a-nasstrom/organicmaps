@@ -854,7 +854,8 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
 /// A mark at the position shown, also while paused (wearable::WorkoutSession::DropMark): a new one, or the last one
-/// when it is at the same spot, `isNew` tells; nil once the workout ended. One that waits is not among `marks` yet.
+/// when it is at the same spot, `isNew` tells; nil once the workout ended. Invalid coordinates when no position is
+/// known yet: the mark waits for it. One that waits is not among `marks` yet.
 - (nullable MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate
                                 isNew:(nullable BOOL *)isNew NS_SWIFT_NAME(dropMark(at:isNew:));
 /// The outing's marks in their order, a recovered outing's too.

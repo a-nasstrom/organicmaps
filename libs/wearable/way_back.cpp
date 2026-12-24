@@ -34,6 +34,47 @@ bool IsBreak(Point const & from, Point const & to)
          ms::DistanceOnEarth(from.m_position, to.m_position) > RouteBuilder::kApproachMeters;
 }
 
+// Where the GPS jumped to and came back from (WorkoutRouteFilter confirms a jump by its next positions) the user never
+// was: left out, as if no position came meanwhile. Back when the way across it could be walked, and it is short, or
+// nearer than the jumps went.
+void DropJumps(std::vector<Point> & points, routing::VehicleType vehicle)
+{
+  // Between the positions around a jump at most, a walker's with the battery saving's filter of 20 m; longer, a ride
+  // may be as fast.
+  double constexpr kJumpSeconds = 30;
+  double constexpr kAwaySeconds = 120;
+  double const waySpeed = GetGapSpeedBounds(vehicle).m_max;
+  auto const getJump = [&](size_t i)
+  {
+    double const seconds = std::abs(points[i - 1].m_seconds - points[i].m_seconds);
+    double const meters = ms::DistanceOnEarth(points[i - 1].m_position, points[i].m_position);
+    return seconds < kJumpSeconds && meters > waySpeed * seconds ? meters : 0;
+  };
+  std::vector<size_t> jumps;
+  for (size_t i = 1; i < points.size(); ++i)
+    if (getJump(i) > 0)
+      jumps.push_back(i);
+  if (jumps.size() < 2)
+    return;
+
+  std::vector<Point> kept;
+  size_t begin = 0;
+  for (size_t j = 0; j + 1 < jumps.size(); ++j)
+  {
+    size_t const away = jumps[j], back = jumps[j + 1];
+    double const seconds = std::abs(points[away - 1].m_seconds - points[back].m_seconds);
+    double const meters = ms::DistanceOnEarth(points[away - 1].m_position, points[back].m_position);
+    if (meters > waySpeed * seconds || (seconds > kAwaySeconds && meters > std::min(getJump(away), getJump(back))))
+      continue;
+    kept.insert(kept.end(), points.begin() + begin, points.begin() + away);
+    points[back].m_isUncounted = false;
+    begin = back;
+    ++j;
+  }
+  kept.insert(kept.end(), points.begin() + begin, points.end());
+  points = std::move(kept);
+}
+
 // The way back passes its target within this, once this far away from it before.
 double constexpr kPassMeters = 25;
 double constexpr kAwayMeters = kMinBackMeters;
@@ -91,27 +132,24 @@ void EndAtTarget(std::vector<Point> & points, ms::LatLon const & target)
 }
 
 // Whether the way back from `from` on is the path the user came by, from the way between `to` - 1 and `to` on: walked
-// there, then back.
-bool IsWalkedBothWays(std::vector<Point> const & points, std::vector<m2::PointD> const & meters, size_t from, size_t to,
-                      double length)
+// there, then back. Across a break of either walk too, straight: only the ends of a gap of the GPS or of a jump have to
+// be on the other walk, as far apart along it.
+bool IsWalkedBothWays(std::vector<m2::PointD> const & meters, size_t from, size_t to, double length)
 {
   // How far along the earlier walk its next point near the later one may be: past a bend cut, a longer step.
   double constexpr kAheadMeters = 3 * kSamePathMeters;
   auto const isNear = [&](size_t at, size_t end)
-  {
-    return !IsBreak(points[end - 1], points[end]) &&
-           GetDistance(meters[at], meters[end - 1], meters[end]) <= kSamePathMeters;
-  };
+  { return GetDistance(meters[at], meters[end - 1], meters[end]) <= kSamePathMeters; };
   if (!isNear(from, to))
     return false;
   for (size_t i = from + 1; i + 1 < to; ++i)
   {
-    if (IsBreak(points[i - 1], points[i]))
-      return false;
     double ahead = 0;
     while (!isNear(i, to))
     {
-      ahead += meters[to].Length(meters[to - 1]);
+      // Of the first one only the rest of it.
+      double const step = meters[to].Length(meters[to - 1]);
+      ahead += ahead > 0 ? step : std::min(step, meters[i - 1].Length(meters[to - 1]));
       if (ahead > kAheadMeters + meters[i].Length(meters[i - 1]) || --to <= i + 1)
         return false;
     }
@@ -153,7 +191,7 @@ void DropBothWays(std::vector<Point> & points)
         to -= to % kBlock;
         continue;
       }
-      if (!IsWalkedBothWays(points, meters, i, to, length))
+      if (!IsWalkedBothWays(meters, i, to, length))
         continue;
       points[to].m_isUncounted = false;
       i = to - 1;
@@ -241,6 +279,7 @@ std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice con
   }
   if (end)
     points.push_back(*end);
+  DropJumps(points, session.GetHeader().m_vehicle);
   EndAtTarget(points, back.m_target);
   DropBothWays(points);
 

@@ -265,14 +265,15 @@ final class AppModel: ObservableObject {
   /// A mark where the user is, a waypoint of the way (the Mark card, the Action button during a workout): the outing's,
   /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
-    guard let location = map.myLocation else { return }
+    // None yet, at the start or after a relaunch: the outing's mark waits for the first one.
+    let place = map.myLocation?.coordinate ?? kCLLocationCoordinate2DInvalid
     let name = Date.now.formatted(date: .abbreviated, time: .shortened)
     let save = { [library] (coordinate: CLLocationCoordinate2D) in
       library.save(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
     // On the approach to a route's start: a place only.
-    if navigator.dropMark(at: location.coordinate, onPlaced: save) == nil {
-      save(location.coordinate)
+    if navigator.dropMark(at: place, onPlaced: save) == nil, CLLocationCoordinate2DIsValid(place) {
+      save(place)
       WKInterfaceDevice.current().play(.click)
     }
   }
