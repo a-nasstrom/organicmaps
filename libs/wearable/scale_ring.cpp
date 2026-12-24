@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 
 namespace wearable
 {
@@ -24,6 +25,14 @@ double constexpr kMaxShare = 0.8;
 // Below it the shown ring gives way to a larger one. That is up to 2.5 times larger (2.6 from feet to miles), so it
 // comes well under kMaxShare, where it would give way back.
 double constexpr kMinShare = 0.28;
+
+size_t constexpr kLinePoints = 48;
+// Right of and below the center, away from an arrow that looks up.
+double constexpr kTextDegrees = 135;
+// The text keeps this far off the controls and the screen's sides, off its top and bottom as a mark does, for the
+// rounded corners, and off the position's mark around the center.
+double constexpr kTextGapPoints = 4;
+double constexpr kMarkReachPoints = 12;
 
 double constexpr kHoldSeconds = 1.5;
 double constexpr kFadeSeconds = 0.4;
@@ -73,6 +82,24 @@ std::string GetText(Radius const & radius)
   return measurement_utils::ToStringPrecision(radius.m_value, radius.m_value < 1 ? 1 : 0) +
          platform::kNarrowNonBreakingSpace + Distance(radius.m_value, radius.m_units).GetUnitsString();
 }
+
+bool IsTextWhole(m2::RectD const & text, screen::Screen const & screen)
+{
+  double const corner = screen::kMarkMarginPoints * screen.m_pxPerPoint;
+  if (text.minY() < screen.m_rect.minY() + corner || text.maxY() > screen.m_rect.maxY() - corner)
+    return false;
+  m2::PointD const size(screen.m_rect.SizeX(), screen.m_rect.SizeY());
+  auto const span = screen::GetFreeSpan(size, screen.m_isRound, 0 /* panelPx */, text.minY(), text.maxY());
+  double const gap = kTextGapPoints * screen.m_pxPerPoint;
+  return text.minX() >= span.x + gap && text.maxX() <= span.y - gap;
+}
+
+bool IsTextClear(m2::RectD const & text, screen::Screen const & screen)
+{
+  double const gap = kTextGapPoints * screen.m_pxPerPoint;
+  return std::ranges::none_of(screen.m_controls, [&](m2::RectD const & control)
+  { return !control.IsEmptyInterior() && control.IsIntersect(m2::Inflate(text, gap, gap)); });
+}
 }  // namespace
 
 double GetMetersPerPixel(double lat, double zoom, double tileSizePx)
@@ -103,6 +130,61 @@ ScaleRing GetScaleRing(double metersPerPx, double smallerSidePx, measurement_uti
     radius = next;
   }
   return {radius.GetMeters(), GetText(radius)};
+}
+
+std::vector<ms::LatLon> GetScaleRingLine(ms::LatLon const & center, double meters, double mapHeading)
+{
+  // The points this far along the great circles from the center.
+  double const angle = meters / ms::kEarthRadiusMeters;
+  double const lat = math::DegToRad(center.m_lat);
+  std::vector<ms::LatLon> line;
+  line.reserve(kLinePoints);
+  for (size_t i = 0; i < kLinePoints; ++i)
+  {
+    double const azimuth = math::DegToRad(mapHeading + kTextDegrees + i * 360.0 / kLinePoints);
+    double const sinLat = std::sin(lat) * std::cos(angle) + std::cos(lat) * std::sin(angle) * std::cos(azimuth);
+    double const lon =
+        std::atan2(std::sin(azimuth) * std::sin(angle) * std::cos(lat), std::cos(angle) - std::sin(lat) * sinLat);
+    line.emplace_back(math::RadToDeg(std::asin(sinLat)), center.m_lon + math::RadToDeg(lon));
+  }
+  return line;
+}
+
+m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::PointD const & center,
+                                 m2::PointD const & textSize, screen::Screen const & screen)
+{
+  ASSERT(!line.empty(), ());
+  auto const getBox = [&](m2::PointD const & middle)
+  { return m2::RectD(middle - textSize / 2, middle + textSize / 2); };
+  auto const getPlace = [&](m2::PointD const & point)
+  {
+    m2::PointD place = point;
+    // At the map's edge by a pole the points beyond it are at the center.
+    m2::PointD const out = point.EqualDxDy(center, 1e-3) ? m2::PointD(1, 1) : point - center;
+    m2::PointD const step = out.Normalize() * screen.m_pxPerPoint;
+    while (!screen::IsNameClearOf(center, kMarkReachPoints * screen.m_pxPerPoint, getBox(place)))
+      place += step;
+    return place;
+  };
+  // Of the points as near the first one, the lower one.
+  auto const find = [&](auto const & fits) -> std::optional<m2::PointD>
+  {
+    for (size_t i = 0; i < line.size(); ++i)
+    {
+      size_t const step = (i + 1) / 2;
+      auto const place = getPlace(line[i % 2 == 1 ? step : (line.size() - step) % line.size()]);
+      if (fits(getBox(place)))
+        return place;
+    }
+    return {};
+  };
+  if (auto const place =
+          find([&](m2::RectD const & box) { return IsTextWhole(box, screen) && IsTextClear(box, screen); }))
+    return *place;
+  // Over a control rather than not on the screen.
+  if (auto const place = find([&](m2::RectD const & box) { return IsTextWhole(box, screen); }))
+    return *place;
+  return getPlace(line.front());
 }
 
 void ScaleRingFader::Aim()

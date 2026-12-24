@@ -1038,3 +1038,61 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 }
 
 @end
+
+@implementation MWMWatchScaleRingShape
+
+- (instancetype)initWithLine:(CGPathRef)line textCenter:(CGPoint)textCenter
+{
+  self = [super init];
+  if (self)
+  {
+    _line = CGPathRetain(line);
+    _textCenter = textCenter;
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  CGPathRelease(_line);
+}
+
+@end
+
+@implementation MWMWatchMap (ScaleRing)
+
+- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
+                                       around:(CLLocationCoordinate2D)ringCenter
+                                   textSizePx:(CGSize)textSizePx
+                                     controls:(NSArray<NSNumber *> *)controls
+                                   pxPerPoint:(double)pxPerPoint
+                                       center:(CLLocationCoordinate2D)center
+                                         zoom:(double)zoom
+                                      heading:(double)heading
+                               centerOffsetPx:(CGPoint)centerOffsetPx
+                                         tilt:(double)tiltDegrees
+                                       sizePx:(CGSize)sizePx
+{
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx);
+  auto const toScreen = [&](ms::LatLon const & latLon)
+  { return m2::PointD(self.framework.ToScreen(viewport, mercator::FromLatLon(latLon))); };
+  ms::LatLon const around(ringCenter.latitude, ringCenter.longitude);
+  std::vector<m2::PointD> points;
+  std::vector<CGPoint> line;
+  for (auto const & latLon : wearable::GetScaleRingLine(around, meters, heading))
+  {
+    points.push_back(toScreen(latLon));
+    line.push_back(CGPointMake(points.back().x, points.back().y));
+  }
+  auto const text =
+      wearable::GetScaleRingTextPlace(points, toScreen(around), m2::PointD(textSizePx.width, textSizePx.height),
+                                      MakeScreen(controls, sizePx, pxPerPoint));
+  CGMutablePathRef const path = CGPathCreateMutable();
+  CGPathAddLines(path, nullptr, line.data(), line.size());
+  CGPathCloseSubpath(path);
+  auto * shape = [[MWMWatchScaleRingShape alloc] initWithLine:path textCenter:CGPointMake(text.x, text.y)];
+  CGPathRelease(path);
+  return shape;
+}
+
+@end

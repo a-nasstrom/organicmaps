@@ -21,6 +21,8 @@ struct MapLabelsView: View {
         }
       }
       .overlay {
+        // Over the map's labels, under the name of the way: the line does not cut it.
+        ScaleRingView(ring: model.scaleRing)
         if let position = layer.position, let wayName = layer.frame?.labels.wayName {
           Image(decorative: wayName.image, scale: model.scale)
             .position(x: position.point.x + wayName.centerPx.x / model.scale,
