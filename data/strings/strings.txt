@@ -43917,7 +43917,7 @@ zh-Hant = 郵遞區號
 
 [core_placepage_unknown_place]
 comment = Place Page title for long tap
-tags = android-sdk,apple-maps,qt
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = Map Point
 af = Kaartpunt
 ar = نقطة الخريطة
@@ -50481,6 +50481,20 @@ uk = У дорозі
 vi = Chuyến đi
 zh-Hans = 外出
 zh-Hant = 外出
+
+[watch_pick_point]
+comment = Watch apps: a menu row; choosing a point of the map under a mark that stands in the middle of the screen while the map moves under it. Short.
+tags = android-wear,apple-watch
+en = Pick a point
+ru = Выбрать точку
+uk = Вибрати точку
+
+[watch_junction]
+comment = Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short.
+tags = android-wear,apple-watch
+en = Junction
+ru = Развилка
+uk = Розвилка
 
 [watch_outing_screen]
 comment = Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing.
