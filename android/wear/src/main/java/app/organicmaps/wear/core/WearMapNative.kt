@@ -681,4 +681,27 @@ internal object WearMapNative {
     /** From 0, no ring, to 1. */
     @JvmStatic
     external fun nativeRingFaderGet(fader: Long): Double
+
+    /**
+     * The closed line of the ring of scale on the ground, for the map's own projection: latitudes and longitudes in
+     * turn (wearable::GetScaleRingLine). `mapHeading` is the direction at the top of the screen.
+     */
+    @JvmStatic
+    external fun nativeScaleRingLine(lat: Double, lon: Double, meters: Double, mapHeading: Double): DoubleArray
+
+    /**
+     * The middle of the ring's text of this size, for its line and its center on the screen, x and y in pixels
+     * (wearable::GetScaleRingTextPlace); the controls and the screen as in [nativeFreeArea].
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeScaleRingTextPlace(
+        line: FloatArray,
+        centerX: Float,
+        centerY: Float,
+        textWidth: Float,
+        textHeight: Float,
+        controls: FloatArray,
+        screen: FloatArray,
+    ): FloatArray
 }

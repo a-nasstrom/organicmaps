@@ -63,6 +63,7 @@
 		BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */; };
 		55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */; };
 		4EF34E9F8C02424847005534 /* MapLabelsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */; };
+		5CA1E8196000000000000011 /* ScaleRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CA1E8196000000000000012 /* ScaleRingView.swift */; };
 		15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C2CB333F82FE11198E3180 /* NavigationControls.swift */; };
 		A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */; };
 		613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */; };
@@ -637,6 +638,7 @@
 		F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTiles.swift; sourceTree = "<group>"; };
 		A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAhead.swift; sourceTree = "<group>"; };
 		85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLabelsView.swift; sourceTree = "<group>"; };
+		5CA1E8196000000000000012 /* ScaleRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleRingView.swift; sourceTree = "<group>"; };
 		84C2CB333F82FE11198E3180 /* NavigationControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControls.swift; sourceTree = "<group>"; };
 		81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationNotices.swift; sourceTree = "<group>"; };
 		32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAlwaysOn.swift; sourceTree = "<group>"; };
@@ -962,6 +964,7 @@
 				F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */,
 				A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */,
 				85035E3C2224E2E57AA42EE9 /* MapLabelsView.swift */,
+				5CA1E8196000000000000012 /* ScaleRingView.swift */,
 				84C2CB333F82FE11198E3180 /* NavigationControls.swift */,
 				81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */,
 				32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */,
@@ -1776,6 +1779,7 @@
 				BF92DDE9B2FB82E4339220B0 /* NavigationTiles.swift in Sources */,
 				55D9263D52D4FBFBFED438AD /* NavigationAhead.swift in Sources */,
 				4EF34E9F8C02424847005534 /* MapLabelsView.swift in Sources */,
+				5CA1E8196000000000000011 /* ScaleRingView.swift in Sources */,
 				15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */,
 				A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */,
 				613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */,

@@ -5,7 +5,10 @@
 
 #include "platform/locale.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
+
+#include "base/math.hpp"
 
 #include <cmath>
 #include <limits>
@@ -186,6 +189,146 @@ UNIT_TEST(ScaleRing_FitsEverywhere)
   }
   TEST_EQUAL(GetScaleRing(GetMetersPerPixel(0, 2, 512), kSide, Units::Metric).m_text, Text("2000", "km"), ());
   TEST_EQUAL(GetScaleRing(GetMetersPerPixel(0, 19, 512), kSide, Units::Metric).m_text, Text("10", "m"), ());
+}
+
+// The points of a ring on the screen, from right below its center on clockwise, as GetScaleRingLine's on the flat map.
+std::vector<m2::PointD> MakeLine(m2::PointD const & center, double radius)
+{
+  std::vector<m2::PointD> line;
+  for (int i = 0; i < 48; ++i)
+  {
+    double const angle = math::DegToRad(45 + i * 7.5);
+    line.emplace_back(center.x + radius * std::cos(angle), center.y + radius * std::sin(angle));
+  }
+  return line;
+}
+
+m2::RectD GetBox(m2::PointD const & middle, m2::PointD const & size)
+{
+  return m2::RectD(middle - size / 2, middle + size / 2);
+}
+
+UNIT_TEST(ScaleRing_Line)
+{
+  for (ms::LatLon const center : {ms::LatLon(0, 0), ms::LatLon(46.62, 14.3), ms::LatLon(-80, 179.9)})
+  {
+    for (double const meters : {10.0, 500.0, 200'000.0})
+    {
+      auto const line = GetScaleRingLine(center, meters, 0);
+      TEST_EQUAL(line.size(), 48, ());
+      for (auto const & point : line)
+      {
+        TEST_ALMOST_EQUAL_ABS(ms::DistanceOnEarth(center, point) / meters, 1.0, 1e-3, (center, meters, point));
+        // Not on the other side of the map.
+        TEST_LESS(std::abs(point.m_lon - center.m_lon), 90, (center, meters, point));
+      }
+    }
+  }
+}
+
+// The first point is right of and below the center however the map is turned, and the line is as wide as told.
+UNIT_TEST(ScaleRing_LineOnTheScreen)
+{
+  WearableFramework const framework({});
+  ms::LatLon const center(46.62, 14.3);
+  double constexpr kMeters = 200;
+  for (double const heading : {0.0, 90.0, 200.0})
+  {
+    Viewport viewport{mercator::FromLatLon(center), 16, 324, 394};
+    viewport.m_heading = math::DegToRad(heading);
+    double const radius = kMeters / GetMetersPerPixel(center.m_lat, 16, framework.GetTileSizePx());
+    std::vector<m2::PointD> points;
+    for (auto const & point : GetScaleRingLine(center, kMeters, heading))
+      points.emplace_back(framework.ToScreen(viewport, mercator::FromLatLon(point)));
+    auto const expected = MakeLine({162, 197}, radius);
+    for (size_t i = 0; i < points.size(); ++i)
+      TEST_LESS(points[i].Length(expected[i]), 0.5, (heading, i, points[i], expected[i]));
+  }
+}
+
+UNIT_TEST(ScaleRing_TextRightBelow)
+{
+  screen::Screen const watch{m2::RectD(0, 0, 324, 394), false, {}, 2};
+  m2::PointD const center(162, 197), text(70, 30);
+  auto const line = MakeLine(center, 80);
+  TEST_EQUAL(GetScaleRingTextPlace(line, center, text, watch), line.front(), ());
+}
+
+// A small ring: the text goes out of it, the same way, off the position's mark.
+UNIT_TEST(ScaleRing_TextLeavesTheMarkAlone)
+{
+  screen::Screen const watch{m2::RectD(0, 0, 324, 394), false, {}, 2};
+  m2::PointD const center(162, 197), text(70, 30);
+  auto const line = MakeLine(center, 28);
+  auto const place = GetScaleRingTextPlace(line, center, text, watch);
+  TEST(screen::IsNameClearOf(center, 24, GetBox(place, text)), (place));
+  TEST_ALMOST_EQUAL_ABS(place.x - center.x, place.y - center.y, 1e-6, ());
+  TEST_LESS(place.Length(line.front()), 30, (place));
+}
+
+// Wherever the ring is, its text is whole on the screen and clear of what lies over the map, on the line.
+UNIT_TEST(ScaleRing_TextOnTheSeenPart)
+{
+  m2::PointD const text(76, 30);
+  // The panel at the left with the clock's band; the position in the middle of the rest, and low.
+  std::vector<m2::RectD> const controls = {{0, 0, 124, 394}, {0, 0, 324, 70}};
+  for (bool const isRound : {false, true})
+  {
+    double const height = isRound ? 324 : 394;
+    screen::Screen const watch{m2::RectD(0, 0, 324, height), isRound, controls, 2};
+    for (double const y : {0.5, 0.7})
+    {
+      for (double const radius : {40.0, 60.0, 80.0})
+      {
+        m2::PointD const center(224, y * height);
+        auto const place = GetScaleRingTextPlace(MakeLine(center, radius), center, text, watch);
+        auto const box = GetBox(place, text);
+        TEST_GREATER(place.Length(center), radius - 1e-6, (isRound, y, box));
+        TEST_GREATER(box.minX(), 124, (isRound, y, radius, box));
+        TEST_GREATER(box.minY(), 70, (isRound, y, radius, box));
+        TEST_LESS(box.maxX(), 324, (isRound, y, radius, box));
+        TEST_LESS(box.maxY(), height, (isRound, y, radius, box));
+        if (isRound)
+          for (auto const & corner : {box.LeftTop(), box.RightTop(), box.LeftBottom(), box.RightBottom()})
+            TEST_LESS(corner.Length({162, 162}), 162, (y, radius, box));
+      }
+    }
+  }
+}
+
+// As on the smallest watch while a track is recorded: right below while there is room, above the name of the way.
+UNIT_TEST(ScaleRing_TextBesideThePanel)
+{
+  screen::Screen watch{m2::RectD(0, 0, 324, 394), false, {{0, 0, 124, 394}, {0, 0, 324, 56}, {0, 366, 324, 394}}, 2};
+  m2::PointD const center(224, 296), text(76, 31);
+  for (double const radius : {40.0, 45.0, 50.0})
+  {
+    auto const place = GetScaleRingTextPlace(MakeLine(center, radius), center, text, watch);
+    TEST_GREATER(place.x, center.x, (radius));
+    TEST_GREATER(place.y, center.y, (radius));
+  }
+  m2::RectD const name(134, 328, 314, 358);
+  watch.m_controls.push_back(name);
+  for (double const radius : {40.0, 50.0, 80.0})
+  {
+    auto const place = GetScaleRingTextPlace(MakeLine(center, radius), center, text, watch);
+    TEST_GREATER(place.x, center.x, (radius));
+    TEST_LESS(GetBox(place, text).maxY(), name.minY(), (radius));
+  }
+}
+
+// No place at all: over a control rather than not on the screen, and right below where the ring is not on it.
+UNIT_TEST(ScaleRing_TextWithoutPlace)
+{
+  m2::PointD const center(162, 197), text(70, 30);
+  screen::Screen const covered{m2::RectD(0, 0, 324, 394), false, {{0, 0, 324, 394}}, 2};
+  auto const line = MakeLine(center, 80);
+  TEST_EQUAL(GetScaleRingTextPlace(line, center, text, covered), line.front(), ());
+  auto const wide = MakeLine(center, 1000);
+  TEST_EQUAL(GetScaleRingTextPlace(wide, center, text, covered), wide.front(), ());
+  // Points at the center itself, as beyond the map's edge.
+  auto const place = GetScaleRingTextPlace(MakeLine(center, 0), center, text, covered);
+  TEST(screen::IsNameClearOf(center, 24, GetBox(place, text)), (place));
 }
 
 UNIT_TEST(ScaleRing_Fader)
