@@ -1119,6 +1119,22 @@ std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const
   return *deadline + m_monoOffset;
 }
 
+std::vector<WorkoutSession::TrackPoint> WorkoutSession::GetPendingTrack() const
+{
+  auto const jump = m_route.GetPendingJump();
+  if (!jump)
+    return {};
+  auto const toPoint = [this](WorkoutRouteFilter::Fix const & fix, bool startsStretch)
+  {
+    auto const latLon = mercator::ToLatLon(fix.m_point);
+    return TrackPoint{latLon.m_lat, latLon.m_lon, m_altitude, fix.m_time, startsStretch};
+  };
+  std::vector<TrackPoint> track = {toPoint(jump->first, true)};
+  if (jump->second.m_time > jump->first.m_time)
+    track.push_back(toPoint(jump->second, false));
+  return track;
+}
+
 WorkoutSession::Summary WorkoutSession::GetSummary() const
 {
   double const end = m_endSeconds.value_or(m_lastTimeMs / 1000.0);
