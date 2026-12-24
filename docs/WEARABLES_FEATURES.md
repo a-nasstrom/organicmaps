@@ -377,10 +377,17 @@ Rules:
 - A recovered navigation is the same kind of course it was (C1): by the roads, built anew from the user through
   its stops left, as a reroute, and rebuilt off it as before the kill; a trail or a track along its line from the
   journaled progress. The followed route keeps which it was (`FollowedRoute`, older files: the line).
-- The new route leaves in no particular direction: the phone gives one by car only
-  (`m_useDirectionForRouteBuilding`), and the watches have no car.
+- Any route starts on the way under the user, the nearest one within 10 m (the GPS's usual error). From a position 8 m
+  beside a path, to a road 20-40 m away, the router led over the ground to the road for a slightly shorter route in
+  41 of 324 starts on foot and 90 of 296 by bicycle (Carinthia, five areas), and from a road to a path in 22 of 240 and
+  9 of 214; now from the way itself. Standing exactly on it, at the start or the finish, there was no such jump.
+- After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
+  longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
+  3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a
+  way back.
 
-Core: `RouteBuilder::Build(type, checkpoints, route)`, `RouteRebuild`, `Guidance`'s quiet start.
+Core: `RouteBuilder::Build(type, checkpoints, route, timeout, course)`, `Guidance::GetOffRouteCourse`, `RouteRebuild`,
+`Guidance`'s quiet start.
 
 watchOS: `Navigator.update` asks `WatchRouteRebuild` and builds on its word, `rebuild(to:from:)`; `MWMWatchRouter`
 feeds `routing::PositionAccumulator`.
@@ -389,7 +396,8 @@ Wear OS: the same, `Guide.update` with `RouterNative.nativeRebuild*`.
 
 Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the route), the noisy walks
 (the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
-the give-up), `FollowedRouteTest.keepsTheCourse`.
+the give-up), `FollowedRouteTest.keepsTheCourse`; on the real map `RouteBuilder_StartsOnTheWayUnderTheUserRealMap`,
+`RouteBuilder_GoesOnAlongTheWayTakenRealMap`.
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
 
@@ -456,7 +464,7 @@ Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute
 the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
 2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
 `GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`,
-`GuidanceSimulation_GpsWanderIsNotLeaving`, `_LeavingIsToldAsSoon`, `_WanderIsNotForGood`; the
+`GuidanceSimulation_GpsWanderIsNotLeaving`, `_LeavingIsToldAsSoon`, `_WanderIsNotForGood`, `_OffRouteCourse`; the
 noisy walks and the real map walk: no alert, the banner never on. What is left: `GuidanceSimulation_LeftOnTheRoute`
 (the route's own), `_LeftBesideTheRoute` (100 m beside: 100 m plus the rest), `_LeftAtTheUsersFlatPace`,
 `_LeftBackOnTheRoute` (the arrival never more than 15 s earlier from a position to the next), `_LeftFarAway`

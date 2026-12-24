@@ -175,8 +175,11 @@ routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::Poin
                                             std::optional<m2::PointD> const & user)
 {
   std::shared_ptr<routing::Route> route;
-  auto const code = type == RouteType::Ruler ? m_builder.BuildRuler(std::move(checkpoints), route)
-                                             : m_builder.Build(ToVehicle(type), std::move(checkpoints), route);
+  auto const code = type == RouteType::Ruler
+                      ? m_builder.BuildRuler(std::move(checkpoints), route)
+                      : m_builder.Build(ToVehicle(type), std::move(checkpoints), route,
+                                        wearable::RouteBuilder::kBuildTimeoutSeconds,
+                                        m_guidance ? m_guidance->GetOffRouteCourse() : std::nullopt);
   if (!route)
     return code;
   KeepRoute(std::move(route), type);
@@ -425,7 +428,8 @@ routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
     return routing::RouterResultCode::InternalError;
   std::shared_ptr<routing::Route> approach;
   auto const code =
-      m_builder.BuildApproach(ToVehicle(m_type), user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+      m_builder.BuildApproach(ToVehicle(m_type), user, m_guidance->GetRoute().GetPoly().GetPoints().front(), approach,
+                              m_guidance->GetOffRouteCourse());
   std::lock_guard lock(m_guidanceMutex);
   m_guidance->OnApproachBuilt(code, std::move(approach));
   return code;

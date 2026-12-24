@@ -270,6 +270,11 @@ uint32_t Guidance::GetOffRouteCount() const
   return m_approach ? m_approach->GetOffRouteCount() : m_route.GetOffRouteCount();
 }
 
+std::optional<double> Guidance::GetOffRouteCourse() const
+{
+  return m_approach ? m_approach->GetOffRouteCourse() : m_route.GetOffRouteCourse();
+}
+
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);

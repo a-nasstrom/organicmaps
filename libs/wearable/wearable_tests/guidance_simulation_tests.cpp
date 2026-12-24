@@ -2697,4 +2697,20 @@ UNIT_TEST(GuidanceSimulation_WanderIsNotForGood)
   TEST_GREATER(*result.m_offSeconds, 60, ());
   TEST_LESS(*result.m_offSeconds, 90, ());
 }
+
+// The course off the route, for the way built anew: none on it.
+UNIT_TEST(GuidanceSimulation_OffRouteCourse)
+{
+  Guidance guidance(MakeRoadRoute({kWalkStart, Offset(0, 1000)}), VehicleType::Pedestrian);
+  RouteFollower::State state;
+  for (int i = 0; i < 20; ++i)
+    state = guidance.Update(FixAt(Offset(0, 7 * i), 5 * i));
+  TEST(!guidance.GetOffRouteCourse(), ());
+  // East, by the positions alone.
+  for (int i = 20; i < 40; ++i)
+    state = guidance.Update(FixAt(Offset(7 * (i - 19), 133), 5 * i));
+  TEST(state.m_offRoute, ());
+  TEST(guidance.GetOffRouteCourse(), ());
+  TEST_ALMOST_EQUAL_ABS(*guidance.GetOffRouteCourse(), 90.0, 2.0, ());
+}
 }  // namespace guidance_simulation_tests

@@ -592,9 +592,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     checkpoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
   checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
   std::shared_ptr<routing::Route> route;
-  MWMWatchRouteResult const result =
-      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
-                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route));
+  MWMWatchRouteResult const result = ToResult(
+      type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
+                                     : _builder->Build(ToVehicle(type), std::move(checkpoints), route,
+                                                       wearable::RouteBuilder::kBuildTimeoutSeconds,
+                                                       _guidance ? _guidance->GetOffRouteCourse() : std::nullopt));
   [self keepRoute:std::move(route) type:type];
   return result;
 }
@@ -817,7 +819,8 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     return MWMWatchRouteResultError;
   std::shared_ptr<routing::Route> approach;
   auto const code = _builder->BuildApproach(ToVehicle(_type), mercator::FromLatLon(user.latitude, user.longitude),
-                                            _guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+                                            _guidance->GetRoute().GetPoly().GetPoints().front(), approach,
+                                            _guidance->GetOffRouteCourse());
   _guidance->OnApproachBuilt(code, std::move(approach));
   return ToResult(code);
 }

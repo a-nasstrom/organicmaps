@@ -10,13 +10,18 @@
 #include "platform/platform.hpp"
 
 #include "base/file_name_utils.hpp"
+#include "base/math.hpp"
 
+#include "geometry/angles.hpp"
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
+#include <memory>
+#include <string>
 
 namespace route_builder_tests
 {
@@ -342,5 +347,110 @@ UNIT_TEST(RouteBuilder_MissingMapsAlong)
   for (int i = 0; i <= 1000; ++i)
     dense.push_back(mercator::FromLatLon(46.62 + i * 1e-5, 14.30));
   TEST(builder.FindMissingMapsAlong(dense).empty(), ());
+}
+namespace
+{
+double GetMetersTo(routing::Route const & route, ms::LatLon const & place)
+{
+  m2::PointD const point = mercator::FromLatLon(place);
+  auto const & points = route.GetPoly().GetPoints();
+  double nearest = std::numeric_limits<double>::max();
+  for (size_t i = 1; i < points.size(); ++i)
+  {
+    auto const closest = m2::ParametrizedSegment<m2::PointD>(points[i - 1], points[i]).ClosestPointTo(point);
+    nearest = std::min(nearest, mercator::DistanceOnEarth(point, closest));
+  }
+  return nearest;
+}
+
+struct Start
+{
+  routing::VehicleType m_type;
+  // On the way, and where the GPS puts the user: 8 m from it, to the other way 20-40 m aside.
+  ms::LatLon m_onWay;
+  ms::LatLon m_gps;
+  ms::LatLon m_finish;
+};
+}  // namespace
+
+// On a path with a road beside it, or on a road by a path, the route goes from the one the user is on, not over the
+// ground to the other, slightly shorter.
+UNIT_TEST(RouteBuilder_StartsOnTheWayUnderTheUserRealMap)
+{
+  using enum routing::VehicleType;
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  for (auto const & [type, onWay, gps, finish] : {
+           // A track 37 m from a road, a path 27 m from one.
+           Start{Pedestrian, {46.520645, 14.2009155}, {46.5206257, 14.2010161}, {46.488, 14.238}},
+           Start{Pedestrian, {46.6482857, 14.3018497}, {46.6483568, 14.301864}, {46.644, 14.285}},
+           // A path 27 m from a road, a track 28 m from one.
+           Start{Bicycle, {46.4903575, 14.2453798}, {46.4904264, 14.2454096}, {46.488, 14.238}},
+           Start{Bicycle, {46.5278138, 14.251848}, {46.5278811, 14.2518113}, {46.512, 14.26}},
+           // On a service road at a path's beginning, on a road by a track.
+           Start{Pedestrian, {46.5256805, 14.2114177}, {46.5257219, 14.2113324}, {46.488, 14.238}},
+           Start{Pedestrian, {46.5104886, 14.2915031}, {46.5104993, 14.2913998}, {46.488, 14.238}},
+       })
+  {
+    for (auto const & from : {onWay, gps})
+    {
+      std::shared_ptr<routing::Route> route;
+      TEST_EQUAL(builder.Build(type, mercator::FromLatLon(from), mercator::FromLatLon(finish), route),
+                 routing::RouterResultCode::NoError, (onWay));
+      TEST_LESS(GetMetersTo(*route, onWay), 5.0, (type, from));
+    }
+  }
+}
+
+// Gone 45 m along another way at a fork: the new route goes on along it when that is not much longer, back otherwise.
+UNIT_TEST(RouteBuilder_GoesOnAlongTheWayTakenRealMap)
+{
+  using enum routing::VehicleType;
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  m2::PointD const finish = mercator::FromLatLon(46.62, 14.263);
+  struct Fork
+  {
+    routing::VehicleType m_type;
+    ms::LatLon m_fork;
+    ms::LatLon m_user;
+    bool m_isAhead;
+  };
+  for (auto const & [type, fork, user, isAhead] : {
+           Fork{Pedestrian, {46.6305615, 14.2969963}, {46.6306387, 14.2964184}, true},
+           Fork{Pedestrian, {46.6202276, 14.2813912}, {46.6206316, 14.281411}, true},
+           Fork{Bicycle, {46.6373428, 14.2953923}, {46.6370242, 14.2957546}, false},
+           Fork{Bicycle, {46.6294176, 14.2957115}, {46.629403, 14.2962998}, true},
+           Fork{Pedestrian, {46.6398419, 14.2924445}, {46.6398213, 14.2918596}, false},
+       })
+  {
+    m2::PointD const from = mercator::FromLatLon(user);
+    double const course = math::RadToDeg(ang::Azimuth(mercator::FromLatLon(fork), from));
+    std::shared_ptr<routing::Route> back, route;
+    TEST_EQUAL(builder.Build(type, {from, finish}, back), routing::RouterResultCode::NoError, ());
+    TEST_EQUAL(builder.Build(type, {from, finish}, route, RouteBuilder::kBuildTimeoutSeconds, course),
+               routing::RouterResultCode::NoError, ());
+    // Back: over the fork.
+    TEST_LESS(GetMetersTo(*back, fork), 5.0, (fork));
+    TEST_EQUAL(route->GetTotalDistanceMeters() > back->GetTotalDistanceMeters() + 1, isAhead, (fork));
+    if (isAhead)
+      TEST_LESS(route->GetTotalTimeSec(), 1.1 * back->GetTotalTimeSec(), (fork));
+  }
 }
 }  // namespace route_builder_tests

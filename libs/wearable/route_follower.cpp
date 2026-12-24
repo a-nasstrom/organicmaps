@@ -243,6 +243,11 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
   }
 }
 
+std::optional<double> RouteFollower::GetOffRouteCourse() const
+{
+  return m_offRouteConfirmed && m_lastCourse >= 0 ? std::optional(m_lastCourse) : std::nullopt;
+}
+
 double RouteFollower::GetLeadMeters(double speedMps) const
 {
   auto const & lead = m_type == routing::VehicleType::Pedestrian ? kTurnLeadPedestrian : kTurnLeadBicycle;
@@ -689,6 +694,8 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   // Going against the route, as on a way back taken by mistake: on it or still near it, as the matching
   // follows the route forward only and soon loses a user going back.
   double const course = GetCourse(info, position);
+  if (course >= 0)
+    m_lastCourse = course;
   if (segment && *segment + 1 < points.size())
   {
     if (course >= 0)

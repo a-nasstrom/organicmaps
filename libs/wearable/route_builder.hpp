@@ -69,9 +69,12 @@ public:
                                   std::shared_ptr<routing::Route> & route);
   // Through the stops in their order, as the phone's route with intermediate points: the start, the stops,
   // the finish. NeedMoreMaps when it fails and maps along it are not on the watch (FindMissingMaps).
+  // With the user's course (Guidance::GetOffRouteCourse), on along the way they took off the last route when that is
+  // not much longer than back.
   routing::RouterResultCode Build(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
                                   std::shared_ptr<routing::Route> & route,
-                                  uint32_t timeoutSeconds = kBuildTimeoutSeconds);
+                                  uint32_t timeoutSeconds = kBuildTimeoutSeconds,
+                                  std::optional<double> const & course = {});
   // Straight lines through the points, as the phone's ruler: their length, without roads or maps.
   routing::RouterResultCode BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first; also those under a tap, as the phone selects
@@ -89,7 +92,8 @@ public:
   // kApproachMeters, by the map's roads and paths for the way of travel, guided before the
   // route and not counted in it. Null nearer (the route starts at the user) or when no way is found.
   routing::RouterResultCode BuildApproach(routing::VehicleType type, m2::PointD const & user, m2::PointD const & start,
-                                          std::shared_ptr<routing::Route> & approach);
+                                          std::shared_ptr<routing::Route> & approach,
+                                          std::optional<double> const & course = {});
   // Farther than this from the start, the way to it is an approach by the map's roads and paths, as OsmAnd rejoins a
   // track by a route beyond 60 m: a straight line crosses rails, rivers and buildings. Nearer, the route starts at the
   // user.
@@ -164,6 +168,12 @@ public:
 private:
   void LoadCountries();
 
+  // By m_router, null when not found; `direction`: the first way only this way along it, when given.
+  std::shared_ptr<routing::Route> Calculate(std::vector<m2::PointD> const & checkpoints, m2::PointD const & direction,
+                                            routing::RouterResultCode & code);
+  // On along the way under the user when `route` goes back along it and that is not much longer; null otherwise.
+  std::shared_ptr<routing::Route> CalculateAhead(std::vector<m2::PointD> const & checkpoints, double course,
+                                                 routing::Route const & route);
   std::unique_ptr<routing::IndexRouter> MakeRouter(routing::VehicleType type);
   bool HasMap(std::string const & countryId) const;
 

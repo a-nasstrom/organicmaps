@@ -132,6 +132,8 @@ public:
   routing::Route const & GetRoute() const { return *m_route; }
   // Consecutive positions that did not match the route.
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
+  // The direction the user goes off the route for sure, degrees clockwise from the north; none on it or not known.
+  std::optional<double> GetOffRouteCourse() const;
 
 private:
   Notice GetNotice(routing::turns::TurnItem const & turn, double distanceMeters, double speedMps);
@@ -212,6 +214,8 @@ private:
   std::optional<m2::PointD> m_wrongWayStart;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
+  // The last one known; negative before.
+  double m_lastCourse = -1;
   // The next turn when the line doubles back there, and how near it the user has come.
   std::optional<std::pair<uint32_t, double>> m_turnBack;
   // Meters along the route of the last position not going against it, and from the one before to it.
