@@ -10,6 +10,7 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
   @AppStorage(Navigator.lapsKey) private var laps = false
   @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
+  @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
@@ -60,6 +61,11 @@ struct SettingsScreen: View {
 
   @ViewBuilder private func row(_ row: WatchSettingsRow) -> some View {
     switch row {
+    case .panel:
+      Picker(marquee: L("watch_panel"), selection: $panelForm) {
+        Text(L("watch_panel_usual")).tag(WatchPanelForm.usual)
+        Text(L("watch_panel_minimal")).tag(WatchPanelForm.minimal)
+      }
     case .appearance:
       Picker(marquee: L("pref_appearance_title"), selection: $model.appearance) {
         ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
@@ -139,8 +145,6 @@ struct SettingsScreen: View {
           .foregroundStyle(.secondary)
           .listRowBackground(Color.clear)
       }
-    // The minimal panel is not drawn yet.
-    case .panel: EmptyView()
     // The group headers are the sections; Health Connect is Wear OS's.
     case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
     @unknown default: EmptyView()

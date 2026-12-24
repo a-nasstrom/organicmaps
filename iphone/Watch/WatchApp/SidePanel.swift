@@ -22,7 +22,6 @@ struct SidePanel: View {
   /// The sizes are of the narrowest panel (side_panel.hpp), all larger alike with the screen: the core leaves out what
   /// has no room, so the large number is never drawn smaller to fit.
   private static let baseWidth: CGFloat = 61.5
-  private static let swipe: CGFloat = 20
   /// Above the first row, of the screen's height: it clears the roundest corner. The clock is in the middle of the map's
   /// side of the screen (MapScreen keeps it there), not over the panel.
   private static let topShare: CGFloat = 0.07
@@ -77,14 +76,7 @@ struct SidePanel: View {
       .overlay(alignment: .trailing) { edge }
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
-    .mainAction(isMain && hasCards)
-    // Before the button's tap: a swipe is not one.
-    .highPriorityGesture(DragGesture(minimumDistance: Self.swipe / 2).onEnded { value in
-      if hasCards, hypot(value.translation.width, value.translation.height) > Self.swipe {
-        onOpen()
-      }
-    })
+    .opensCards(hasCards: hasCards, isMain: isMain, onOpen: onOpen)
   }
 
   /// In the room under the last row, off the round corner.
@@ -273,8 +265,23 @@ struct SidePanel: View {
   }
 }
 
+extension View {
+  /// The panel's button, in both its forms: a swipe over it and Double Tap open the outing's cards as a tap does.
+  func opensCards(hasCards: Bool, isMain: Bool, onOpen: @escaping () -> Void) -> some View {
+    let swipe: CGFloat = 20
+    return buttonStyle(.plain)
+      .mainAction(isMain && hasCards)
+      // Before the button's tap: a swipe is not one.
+      .highPriorityGesture(DragGesture(minimumDistance: swipe / 2).onEnded { value in
+        if hasCards, hypot(value.translation.width, value.translation.height) > swipe {
+          onOpen()
+        }
+      })
+  }
+}
+
 /// A number of the panel and its unit, apart: they are drawn in two sizes.
-private struct PanelValue {
+struct PanelValue {
   let number: String
   var unit = ""
 
@@ -368,6 +375,11 @@ extension AppModel {
 
   /// Of the outing now: a recording or a route followed, on the watch or by the iPhone; nil without one.
   var sidePanel: WatchSidePanel? {
+    sidePanelInput.map(WatchSidePanel.init)
+  }
+
+  /// What both forms of the panel are made of.
+  var sidePanelInput: WatchSidePanelInput? {
     guard panelShow(hasCard: false) != .hidden else { return nil }
     let details = navigationDetails
     let followsPhone = showsPhoneRoute && details != nil
@@ -386,7 +398,7 @@ extension AppModel {
     input.isWaitingToResume = navigator.isWaitingToResume
     input.isPausedByUser = navigator.pause == .byUser
     input.isAutoPaused = navigator.pause == .byItself
-    guard isNavigating || followsPhone else { return WatchSidePanel(input) }
+    guard isNavigating || followsPhone else { return input }
     let route = WatchFollowedRoute()
     if let turnMeters = details?.distanceToTurn?.meters {
       route.metersToTurn = NSNumber(value: turnMeters)
@@ -406,6 +418,6 @@ extension AppModel {
     route.arrivalSeconds = navigator.shownArrivalSeconds(phone: details).map(NSNumber.init)
     route.completion = details?.completion.map(NSNumber.init)
     input.route = route
-    return WatchSidePanel(input)
+    return input
   }
 }
