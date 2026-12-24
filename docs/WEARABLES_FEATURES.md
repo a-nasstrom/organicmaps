@@ -271,8 +271,11 @@ Rules:
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
 - By bike: within the route's matching threshold (30 m), as the phone.
-- The arrow points along the route when the moving course is within 90° of it; going against or across
-  it, along the course; standing, by the compass.
+- The arrow points along the route when the moving course is within 90° of it; going across it, along the course;
+  standing, by the compass.
+- Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
+  two of them in a row (our choice): the way done tells it before the course does, which without the GPS's needs 30 m,
+  and before "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
 
 Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing`.
@@ -282,7 +285,8 @@ watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapM
 
 Wear OS: the same state; the offset kept between results.
 
-Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_PathBesideTheRoute` (a path 15 m
+Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
+`GuidanceSimulation_PathBesideTheRoute` (a path 15 m
 beside the route is never snapped), every simulated walk checks a shift of at most 10 m on foot.
 
 Regression checks: walk along a route: the arrow on the line; walk 15 m beside it: the arrow off it.
@@ -594,9 +598,9 @@ Rules:
     [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
     outing's last one, and no other's: a new outing begins without the course held from before it
     (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass.
-  - Along the route is within a quarter turn of it as it goes now, or as it went up to 20 s ago (our choice): the course
-    lags the route's turns by some 20 to 30 m when the GPS gives none, and two turns close by would swing the arrow
-    and the map there, back and there again.
+  - Along the route is within a quarter turn of it as it goes now, or as it went where the course's own positions are
+    from: the course lags the route's turns by some 20 to 30 m when the GPS gives none, 3 s with the GPS's (our
+    choice), and two turns close by would swing the arrow and the map there, back and there again.
   - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
     just off it, the arrow's tip where the watch looks: the compass only, never the course.
   - No direction known, on an outing too: the dot alone.

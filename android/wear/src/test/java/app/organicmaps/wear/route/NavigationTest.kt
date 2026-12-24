@@ -73,12 +73,12 @@ class NavigationTest {
         assertNull(NavigationState.read(state(flags = ON_ROUTE))!!.metersToRoute)
     }
 
-    /** Against the route the user is on its line, but is not turned along it. */
+    /** Against the route the user is on its line, turned as the core tells: back along it. */
     @Test
-    fun wrongWayHasNoCourse() {
+    fun wrongWayHasTheCoresCourse() {
         val state = NavigationState.read(state(flags = ON_ROUTE or WRONG_WAY or SNAPPED))!!
         assertTrue(state.isWrongWay)
-        assertEquals(-1.0, state.snap!!.course, 0.0)
+        assertEquals(NavigationState.read(state(flags = ON_ROUTE or SNAPPED))!!.snap, state.snap)
     }
 
     @Test

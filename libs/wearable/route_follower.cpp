@@ -51,6 +51,11 @@ double constexpr kTurnLeadBicycle[] = {40, 250};
 double constexpr kWrongWayDegrees = 135;
 uint32_t constexpr kWrongWayPositions = 3;
 double constexpr kWrongWayMeters = 20;
+// The user turned back along the route, for the arrow and the map only: this far back or the fix's error when larger,
+// in at least two positions, so that a few steps back or one position do not turn them (our choice). The way done tells
+// it before the course: that one needs three steps of the last positions when the GPS gives none.
+double constexpr kGoingBackMeters = 8;
+uint32_t constexpr kGoingBackPositions = 2;
 // Off the route for sure: positions not matching it for this long, at least this many (a position every 20 m
 // with the saving GPS), as COROS's alert (20 m for 10 s); while moving this far or clearly away (twice the
 // matching distance), as the phone counts only positions that moved, so that drift while standing is not
@@ -355,6 +360,33 @@ m2::PointD RouteFollower::GetRejoinPoint(m2::PointD const & point, double & rout
   return best;
 }
 
+void RouteFollower::UpdateGoingBack(double accuracyMeters)
+{
+  double const along = m_route->GetCurrentDistanceFromBeginMeters();
+  double const returned =
+      m_farthestMeters ? (m_isGoingBack ? along - *m_farthestMeters : *m_farthestMeters - along) : 0;
+  if (returned <= 0)
+  {
+    m_farthestMeters = along;
+    m_returnPositions = 0;
+  }
+  else if (++m_returnPositions >= kGoingBackPositions && returned >= std::max(kGoingBackMeters, accuracyMeters))
+  {
+    m_isGoingBack = !m_isGoingBack;
+    m_farthestMeters = along;
+    m_returnPositions = 0;
+  }
+}
+
+void RouteFollower::MoveTo(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info)
+{
+  m_wrongWayCount = 0;
+  m_wrongWayStart.reset();
+  m_isGoingBack = false;
+  m_farthestMeters.reset();
+  m_route->EnterAt(iter, info);
+}
+
 void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state)
 {
   double const now = info.m_timestamp;
@@ -484,11 +516,8 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   {
     if (PassedTurnBack(position, turn.m_index, info.m_horizontalAccuracy) && state.m_onRoute)
     {
-      m_wrongWayCount = 0;
-      m_wrongWayStart.reset();
       // As far past the turn as the user is from it.
-      m_route->EnterAt(GetPointFrom(points, turn.m_index, mercator::DistanceOnEarth(position, points[turn.m_index])),
-                       info);
+      MoveTo(GetPointFrom(points, turn.m_index, mercator::DistanceOnEarth(position, points[turn.m_index])), info);
       return Update(info);
     }
     SetTurnBack(state.m_turn, state.m_pedestrianTurn);
@@ -529,6 +558,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   state.m_shownPoint = position;
   if (state.m_onRoute)
   {
+    UpdateGoingBack(info.m_horizontalAccuracy);
     auto const iter = m_route->GetCurrentIter();
     bool const onFoot = m_type == routing::VehicleType::Pedestrian;
     double const snapMeters =
@@ -538,7 +568,8 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     {
       state.m_snapped = true;
       state.m_shownPoint = iter.m_pt;
-      state.m_routeBearing = Bearing(points[iter.m_ind], points[iter.m_ind + 1]);
+      state.m_routeBearing = m_isGoingBack ? Bearing(points[iter.m_ind + 1], points[iter.m_ind])
+                                           : Bearing(points[iter.m_ind], points[iter.m_ind + 1]);
     }
   }
   // Going against the route, as on a way back taken by mistake: on it or still near it, as the matching
@@ -556,9 +587,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
       {
         if (auto const wayBack = GetWayBack(position, course, info.m_horizontalAccuracy))
         {
-          m_wrongWayCount = 0;
-          m_wrongWayStart.reset();
-          m_route->EnterAt(*wayBack, info);
+          MoveTo(*wayBack, info);
           return Update(info);
         }
       }

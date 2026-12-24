@@ -107,12 +107,11 @@ internal data class NavigationState(
             val flags = buffer.int
 
             fun flag(bit: Int) = flags and (1 shl bit) != 0
-            val isWrongWay = flag(WRONG_WAY)
             return NavigationState(
                 onRoute = flag(ON_ROUTE),
                 isFinished = flag(FINISHED),
                 isStopReached = flag(STOP_REACHED),
-                isWrongWay = isWrongWay,
+                isWrongWay = flag(WRONG_WAY),
                 isOffRoute = flag(OFF_ROUTE),
                 isOnApproach = flag(ON_APPROACH),
                 notice = Notice.entries[buffer.int],
@@ -124,11 +123,7 @@ internal data class NavigationState(
                 secondsLeft = buffer.double,
                 routeMetersLeft = buffer.double,
                 completion = buffer.double,
-                // The user going against the route is not turned along it.
-                snap =
-                    Snap(buffer.double, buffer.double, buffer.double)
-                        .let { if (isWrongWay) it.copy(course = -1.0) else it }
-                        .takeIf { flag(SNAPPED) },
+                snap = Snap(buffer.double, buffer.double, buffer.double).takeIf { flag(SNAPPED) },
                 rejoinMeters = buffer.double,
                 rejoinCourse = buffer.double,
                 metersToRoute = buffer.double.takeUnless { it.isNaN() },
