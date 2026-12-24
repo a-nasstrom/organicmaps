@@ -244,7 +244,8 @@ internal object SessionNative {
     /**
      * A mark at the position shown (wearable::WorkoutSession::DropMark), also while paused: its [MARK_SIZE] values,
      * then 1 when it is new, 0 when the last one is at the same spot, then 1 when it waits: dropped while the position
-     * is lost it is placed at the next one, and only then among [nativeMarks]; empty once the workout ended.
+     * is lost, or with no position known yet, NaN, it is placed at the next one, and only then among [nativeMarks];
+     * empty once the workout ended.
      */
     @JvmStatic
     external fun nativeDropMark(session: Long, mono: Double, lat: Double, lon: Double): DoubleArray

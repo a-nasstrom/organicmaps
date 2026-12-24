@@ -209,10 +209,12 @@ internal class AppSession private constructor(private val app: Context, platform
      * places named by its time. The same spot again is the same mark.
      */
     private fun markPlace() {
-        val (lat, lon) = model.myPosition() ?: return
+        // None yet, at the start or after a relaunch: the outing's mark waits for the first one.
+        val (lat, lon) = model.myPosition() ?: (Double.NaN to Double.NaN)
         val name = DateUtils.formatDateTime(app, System.currentTimeMillis(), MARK_NAME)
         // On the approach to a route's start: a place only.
-        if (navigator.workout.dropMark(lat, lon) { atLat, atLon -> state.library.save(name, atLat, atLon) } == null) {
+        val isNew = navigator.workout.dropMark(lat, lon) { atLat, atLon -> state.library.save(name, atLat, atLon) }
+        if (isNew == null && !lat.isNaN()) {
             state.library.save(name, lat, lon)
             taps.told()
         }

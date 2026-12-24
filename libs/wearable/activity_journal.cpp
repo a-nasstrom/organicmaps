@@ -58,6 +58,7 @@ size_t constexpr kProgressSize = 4;
 size_t constexpr kShownSize = 8;
 size_t constexpr kTerrainSize = 10;
 size_t constexpr kMarkSize = 10;
+size_t constexpr kMarkWithWaitingSize = 11;
 
 uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
@@ -266,6 +267,8 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
       e.Put(ToDegrees(data.m_lat));
       e.Put(ToDegrees(data.m_lon));
       e.Put(ToUnsigned<uint16_t>(data.m_number, 1, kUnknownU16));
+      if (data.m_isWaiting)
+        e.Put(uint8_t{1});
     }
     else
     {
@@ -405,6 +408,8 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     mark.m_lat = d.Get<int32_t>() / 1e7;
     mark.m_lon = d.Get<int32_t>() / 1e7;
     mark.m_number = d.Get<uint16_t>();
+    if (size >= kMarkWithWaitingSize)
+      mark.m_isWaiting = d.Get<uint8_t>() != 0;
     record.m_data = mark;
     return record;
   }
@@ -669,7 +674,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, Terrain>)
       out << "Terrain " << data.m_lat << " " << data.m_lon << " " << data.m_meters;
     else if constexpr (std::is_same_v<T, Mark>)
-      out << "Mark " << data.m_number << " " << data.m_lat << " " << data.m_lon;
+      out << "Mark " << data.m_number << " " << data.m_lat << " " << data.m_lon << (data.m_isWaiting ? " waiting" : "");
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

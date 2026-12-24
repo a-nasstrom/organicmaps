@@ -319,15 +319,18 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   return session_jni::ToJava(env, {static_cast<double>(lap.m_number), lap.m_meters, lap.m_seconds});
 }
 
-// The mark at the position (wearable::WorkoutSession::DropMark): its MARK_SIZE values, then 1 when new, 0 for the last
-// one at the same spot, then 1 when it waits for a position; empty once the workout ended.
+// The mark at the position, NaN when none is known (wearable::WorkoutSession::DropMark): its MARK_SIZE values, then 1
+// when new, 0 for the last one at the same spot, then 1 when it waits for a position; empty once the workout ended.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(JNIEnv * env, jclass,
                                                                                            jlong handle, jdouble mono,
                                                                                            jdouble lat, jdouble lon)
 {
   auto & session = session_jni::Get(handle);
   std::vector<double> values;
-  if (auto const marked = session.DropMark(mono, ms::LatLon(lat, lon)))
+  std::optional<ms::LatLon> position;
+  if (!std::isnan(lat) && !std::isnan(lon))
+    position = ms::LatLon(lat, lon);
+  if (auto const marked = session.DropMark(mono, position))
   {
     session_jni::AddMark(values, session, marked->m_mark);
     values.insert(values.end(), {marked->m_isNew ? 1.0 : 0.0, marked->m_isWaiting ? 1.0 : 0.0});

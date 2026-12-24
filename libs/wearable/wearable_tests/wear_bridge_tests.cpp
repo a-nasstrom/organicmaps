@@ -1124,8 +1124,19 @@ UNIT_TEST(WearBridge_WayBackIsFollowed)
   TEST_EQUAL(toTell(), (std::vector<double>{0, 0}), ());
   // Lost for five minutes, then 400 m to the east.
   mono += 300;
+  // With no position to give, the mark waits for the next one.
+  double constexpr kNone = std::numeric_limits<double>::quiet_NaN();
+  auto const waiting = FakeJni::Doubles(
+      Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(env, nullptr, target.Handle(), mono, kNone, kNone));
+  TEST_EQUAL(waiting.size(), 6, ());
+  TEST(waiting[0] == 2 && waiting[4] == 1 && waiting[5] == 1, (waiting));
+  TEST_EQUAL(toTell(), (std::vector<double>{2, 2}), ());
   for (double n = 420; n <= 840; n += 1.4, ++mono)
     fix(400, n);
+  auto const marks =
+      FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeMarks(env, nullptr, target.Handle()));
+  TEST_EQUAL(marks.size(), 8, ());
+  TEST_ALMOST_EQUAL_ABS(marks[6], at(400, 420).m_lon, 1e-6, ());
 
   auto const back = ReadWayBack(
       FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeWayBack(env, nullptr, target.Handle(), 0, 0)));

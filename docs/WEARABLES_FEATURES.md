@@ -484,7 +484,8 @@ Rules: the core's, one for both watches.
   important is told, it waits, and has its 4 s in a row once there is room, with the wrist up and no other screen over
   it; of two marks the last one is told.
 - Dropped while the position is lost a mark waits for the next one: the lost position's notice says so instead of its own
-  words, "Mark 3 waits for GPS", as long as it waits.
+  words, "Mark 3 waits for GPS", as long as it waits. So does a mark dropped before the first position, after a relaunch
+  too. Pressed again meanwhile, it is the same mark. No position in the whole outing: it is dropped with the end.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
   end. Only the settings are there, one row.
 
