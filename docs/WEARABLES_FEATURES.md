@@ -577,7 +577,8 @@ What the user sees: the position button is a compass needle (red north, white so
 showing where the north is by the watch's compass, whichever way the map is turned.
 - Map moved: a tap brings it back to the position.
 - On the position, not navigating: a tap turns the map with the user (heading up), another back north up. Moving the
-  map ends it. Without an outing it turns along the compass; on a recording along the way, however the watch is held,
+  map ends it: the map stays turned as it was, the next tap brings it back to the position, north up. Without an
+  outing it turns along the compass; on a recording along the way, however the watch is held,
   as navigating (the owner's rule, 2026-12-24; along the compass until then).
 - Navigating: the map turns by the way (the course; standing, the last course is held 8 s, so the wrist's turns do
   not turn the map at each stop; then, and before the first course, the compass; with neither it is north up, the
@@ -1449,11 +1450,14 @@ Rules:
   seen. North up it is in the middle of what the panel leaves, seen as far to every side, in a navigation and in a
   recording alike (the owner's rule, 2026-12-24); so also before the first direction. The compass button's tap glides
   between the two.
-- Moved by the user, the map is north up; what is in the screen's middle stays there, and what is under the finger stays
-  under it. When the outing or its panel ends, the position glides to its other place.
+- Moved by the user, or a place selected on it, the map stays turned as it was, as the phone's (north up until
+  2026-12-24: it turned in one frame, the arrow with it); what is in the screen's middle stays there, and what is under
+  the finger stays under it. An area shown (a route, a track) and a place shown from a list are north up. When the
+  outing or its panel ends, the position glides to its other place.
 - Whatever the user zooms by (the crown, a +/- button, a double tap), the auto zoom leaves that zoom for 10 s, then goes on
   with the next position (`screen::GetAutoZoom`).
-- A place selected slides over its card in one move, on the leaned map too: a card that comes while the map slides turns
+- A place selected slides over its card in one move, on the leaned and turned map too, the map's center coming from the
+  followed position's place to the screen's middle by the same move: a card that comes while the map slides turns
   the slide, no second one follows it (`MapModel.keepFocusClear`, `MapFit` on Wear OS).
 - An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
@@ -1461,7 +1465,8 @@ Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`
 `screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
 `tilt.*`.
 
-watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.
+watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `leftView`, `glideInPlace`, `frameCamera`),
+`MapLabelsView.swift`.
 
 Wear OS: `MapModel.kt`, `MapRenderer.kt`, `FrameShape.kt`, `LabelPainter.kt`.
 

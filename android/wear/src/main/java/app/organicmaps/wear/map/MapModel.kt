@@ -47,6 +47,7 @@ internal class MapModel(
             if (!value) {
                 isHeadingUp = false
                 returning = null
+                leftView = FollowedView.NORTH_UP
             }
             onButtonChanged?.invoke()
         }
@@ -96,7 +97,7 @@ internal class MapModel(
 
                 override fun cameraToBe(): MapCamera {
                     val (lat, lon) = slide?.to ?: return camera()
-                    return camera().copy(lat = lat, lon = lon)
+                    return camera().centered().copy(lat = lat, lon = lon)
                 }
 
                 override fun place(lat: Double, lon: Double, zoom: Double) {
@@ -253,17 +254,30 @@ internal class MapModel(
         slide = null
         fit.dropAll()
         stopFollowing()
+        centerInMiddle()
         val under = coordinateAt(fromX, fromY) ?: return
         val moved = camera().showing(under, toX, toY, widthPx, heightPx, tileSize)
         centerOn(moved.lat to moved.lon)
         publish()
     }
 
-    // The user takes the map: it is north up and centered again, what is in the middle staying there.
+    // How the map the user took from the position is shown: turned as it was then, as the phone's, until it follows
+    // again or an area is shown; north up otherwise.
+    private var leftView = FollowedView.NORTH_UP
+
+    // The user takes the map: nothing on the screen changes by that itself.
     private fun stopFollowing() {
         if (!isFollowing) return
-        coordinateAt(widthPx / 2f, heightPx / 2f)?.let(::centerOn)
+        val view = navigationView()
         isFollowing = false
+        leftView = view
+    }
+
+    // The map's center is in the screen's middle again, what is there staying there.
+    private fun centerInMiddle() {
+        if (leftView.isCentered) return
+        coordinateAt(widthPx / 2f, heightPx / 2f)?.let(::centerOn)
+        leftView = leftView.centered(1.0)
     }
 
     private fun centerOn(point: Pair<Double, Double>) {
@@ -489,7 +503,7 @@ internal class MapModel(
     fun slideTo(lat: Double, lon: Double) {
         fit.dropFit()
         stopFollowing()
-        slide = Slide(this.lat to this.lon, lat to lon, SystemClock.uptimeMillis())
+        slide = Slide(this.lat to this.lon, leftView, lat to lon, SystemClock.uptimeMillis())
         startAnimating()
     }
 
@@ -498,7 +512,7 @@ internal class MapModel(
         val tileSize = renderer.tileSizePx
         if (tileSize == 0 || heightPx == 0) return slideTo(lat, lon)
         val y = heightPx * (1f / 2 - share)
-        val there = camera().leftNorthUp().showing(lat to lon, widthPx / 2f, y, widthPx, heightPx, tileSize)
+        val there = camera().centered().showing(lat to lon, widthPx / 2f, y, widthPx, heightPx, tileSize)
         slideTo(there.lat, there.lon)
     }
 
@@ -543,7 +557,8 @@ internal class MapModel(
 
     // The core's place of the position: beside the panel, on an outing low while the map is turned.
     private fun followedView(): FollowedView {
-        if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
+        if (!isFollowing) return leftView
+        if (widthPx == 0) return FollowedView.NORTH_UP
         val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing, isMapTurned)
         val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
@@ -662,9 +677,10 @@ internal class MapModel(
     // Ease out over the pan's time; true once the map is there.
     private fun stepSlide(now: Long): Boolean {
         val current = slide ?: return true
-        val (center, isThere) = current.at(now)
-        centerOn(center)
-        if (!isThere) return false
+        val share = current.share(now)
+        centerOn(current.center(share))
+        leftView = current.view.centered(share)
+        if (share < 1) return false
         slide = null
         return true
     }

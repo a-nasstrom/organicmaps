@@ -83,8 +83,8 @@ internal data class MapCamera(
         return copy(lat = point.first, lon = point.second).dragged(dx.toFloat(), dy.toFloat(), tileSizePx)
     }
 
-    /** Not following the position any more: north up, the center in the screen's middle, leaned as it was. */
-    fun leftNorthUp(): MapCamera = copy(heading = 0.0, centerOffsetXPx = 0f, centerOffsetYPx = 0f)
+    /** Not following the position any more: the center in the screen's middle, turned and leaned as it was. */
+    fun centered(): MapCamera = copy(centerOffsetXPx = 0f, centerOffsetYPx = 0f)
 
     fun zoomedBy(delta: Double): MapCamera = copy(zoom = (zoom + delta).coerceIn(MIN_ZOOM, MAX_ZOOM))
 
@@ -121,7 +121,18 @@ internal class FollowedView(val heading: Double, private val offsetX: Float, pri
         from.centerOffsetYPx + (offsetY - from.centerOffsetYPx) * share.toFloat(),
     )
 
+    val isCentered: Boolean get() = offsetX == 0f && offsetY == 0f
+
+    /** This share of the way of the center to the screen's middle done, turned as it is. */
+    fun centered(share: Double): FollowedView {
+        val left = (1 - share).toFloat()
+        return FollowedView(heading, offsetX * left, offsetY * left)
+    }
+
     companion object {
+        /** Following nothing, as the map starts and shows an area. */
+        val NORTH_UP = FollowedView(0.0, 0f, 0f)
+
         /** The position's place as fractions of the screen, the core's (WearMapNative.nativeFollowedAnchor). */
         fun at(heading: Double, anchor: DoubleArray, widthPx: Int, heightPx: Int) = FollowedView(
             heading,
@@ -194,14 +205,21 @@ internal class ZoomAnimation(private val from: Double, val to: Double, private v
     }
 }
 
-/** The map panned to a point, its latitude and longitude, begun at the uptime. */
-internal class Slide(private val from: Pair<Double, Double>, val to: Pair<Double, Double>, private val start: Long) {
-    /** The center now and whether it is there. */
-    fun at(now: Long): Pair<Pair<Double, Double>, Boolean> {
-        val share = easedShare(start, now, MILLIS)
-        val lat = from.first + (to.first - from.first) * share
-        return (lat to from.second + (to.second - from.second) * share) to (share >= 1)
-    }
+/**
+ * The map panned to a point, its latitude and longitude, begun at the uptime; shown as [view] then, its center comes to
+ * the screen's middle meanwhile.
+ */
+internal class Slide(
+    private val from: Pair<Double, Double>,
+    val view: FollowedView,
+    val to: Pair<Double, Double>,
+    private val start: Long,
+) {
+    /** The share of the way done, 1 once it is there. */
+    fun share(now: Long): Double = easedShare(start, now, MILLIS)
+
+    fun center(share: Double): Pair<Double, Double> =
+        from.first + (to.first - from.first) * share to from.second + (to.second - from.second) * share
 
     private companion object {
         const val MILLIS = 350.0

@@ -500,12 +500,16 @@ UNIT_TEST(WearableFramework_LeaveFollowing)
       following.m_tilt = MakeTilt(tilt, watch.m_height);
       m2::PointD const place = framework.FromScreen(following, finger);
 
-      Viewport const left{framework.FromScreen(following, middle), 17, watch.m_width, watch.m_height};
+      // Turned as it was.
+      Viewport left{framework.FromScreen(following, middle), 17, watch.m_width, watch.m_height};
+      left.m_heading = following.m_heading;
       TEST(framework.ToScreen(following, left.m_center).EqualDxDy(middle, 0.5f), (tilt, heading));
       // As MWMWatchMap.centerByDragging.
       m2::PointF const pan = middle - framework.ToScreen(left, place);
       Viewport slid = left;
-      slid.m_center = framework.FromScreen({left.m_center, 17, 0, 0}, m2::PointF(0, 0) - pan);
+      Viewport corner{left.m_center, 17, 0, 0};
+      corner.m_heading = left.m_heading;
+      slid.m_center = framework.FromScreen(corner, m2::PointF(0, 0) - pan);
       TEST(framework.ToScreen(slid, place).EqualDxDy(middle, 0.5f), (tilt, heading));
     }
   }
