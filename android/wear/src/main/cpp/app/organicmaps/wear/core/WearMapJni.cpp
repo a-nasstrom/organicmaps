@@ -6,6 +6,7 @@
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
+#include "wearable/scale_ring.hpp"
 #include "wearable/screen_lists.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -1005,5 +1006,54 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeL
     looks.insert(looks.end(), colors.begin(), colors.end());
   }
   return ToIntArray(env, looks);
+}
+
+// The ring of scale while the user zooms (wearable/scale_ring.hpp).
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMetersPerPx(JNIEnv *, jclass, jdouble lat,
+                                                                                         jdouble zoom, jint tileSizePx)
+{
+  return wearable::GetMetersPerPixel(lat, zoom, tileSizePx);
+}
+
+// `radius` holds one number: the meters of the ring shown now, 0 for none, then of the one to show.
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRing(JNIEnv * env, jclass,
+                                                                                       jdouble metersPerPx,
+                                                                                       jdouble smallerSidePx,
+                                                                                       jdoubleArray radius)
+{
+  double meters = 0;
+  env->GetDoubleArrayRegion(radius, 0, 1, &meters);
+  auto const ring =
+      wearable::GetScaleRing(metersPerPx, smallerSidePx, measurement_utils::GetMeasurementUnits(), meters);
+  env->SetDoubleArrayRegion(radius, 0, 1, &ring.m_meters);
+  return env->NewStringUTF(ring.m_text.c_str());
+}
+
+// How much of the ring is seen (wearable::ScaleRingFader); never freed.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRingFaderCreate(JNIEnv *, jclass)
+{
+  return reinterpret_cast<jlong>(new wearable::ScaleRingFader());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRingFaderAim(JNIEnv *, jclass, jlong fader)
+{
+  reinterpret_cast<wearable::ScaleRingFader *>(fader)->Aim();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRingFaderStep(JNIEnv *, jclass, jlong fader,
+                                                                                        jdouble seconds)
+{
+  reinterpret_cast<wearable::ScaleRingFader *>(fader)->Step(seconds);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRingFaderIsSettled(JNIEnv *, jclass,
+                                                                                                 jlong fader)
+{
+  return reinterpret_cast<wearable::ScaleRingFader *>(fader)->IsSettled();
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRingFaderGet(JNIEnv *, jclass, jlong fader)
+{
+  return reinterpret_cast<wearable::ScaleRingFader *>(fader)->Get();
 }
 }  // extern "C"

@@ -341,6 +341,38 @@ NS_SWIFT_SENDABLE
                                    heading:(double)heading
                                    deltaPx:(CGPoint)deltaPx;
 
+/// Meters on the ground in a pixel of the flat map at the latitude (wearable::GetMetersPerPixel). Pure.
+- (double)metersPerPxAtLatitude:(double)latitude zoom:(double)zoom NS_SWIFT_NAME(metersPerPx(latitude:zoom:));
+
+@end
+
+/// The ring of scale while the user zooms, in the units set (wearable::GetScaleRing).
+NS_SWIFT_NAME(WatchScaleRing)
+NS_SWIFT_SENDABLE
+@interface MWMWatchScaleRing : NSObject
+/// The radius on the ground.
+@property(nonatomic, readonly) double meters;
+/// As written on the ring: "200 m", "1 km", "500 ft", "0.5 mi".
+@property(nonatomic, readonly) NSString * text;
+/// For a screen of this smaller side; `shownMeters` of the ring shown now, 0 for none: it stays while it fits.
+- (instancetype)initWithMetersPerPx:(double)metersPerPx
+                      smallerSidePx:(double)smallerSidePx
+                        shownMeters:(double)shownMeters NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// How much of the ring of scale is seen, as on Wear OS (wearable::ScaleRingFader): whole for 1.5 s after the last
+/// zoom by hand, then it fades in 0.4 s.
+NS_SWIFT_NAME(WatchScaleRingFader)
+@interface MWMWatchScaleRingFader : NSObject
+/// The zoom is changed by hand, now.
+- (void)aim;
+/// The seconds since the last step or aim; infinite: gone at once.
+- (void)step:(double)seconds NS_SWIFT_NAME(step(seconds:));
+/// The ring is gone: no more steps are needed.
+@property(nonatomic, readonly) BOOL isSettled;
+/// From 0, no ring, to 1.
+@property(nonatomic, readonly) double opacity;
 @end
 
 NS_ASSUME_NONNULL_END
