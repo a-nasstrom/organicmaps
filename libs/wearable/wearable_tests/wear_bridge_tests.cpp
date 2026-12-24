@@ -1516,14 +1516,13 @@ UNIT_TEST(WearBridge_PickIsTheCore)
 
 UNIT_TEST(WearBridge_PickMarkIsTheCore)
 {
-  auto const parts = wearable::GetPickMark(wearable::PickMarkLook::Pin, wearable::View::Roadster, 0.5, true);
-  Bytes bytes(wear::WearMap::GetPickMark(wearable::PickMarkLook::Pin, wearable::View::Roadster, 0.5, true));
+  auto const parts = wearable::GetPickMark(wearable::View::Roadster, true);
+  Bytes bytes(wear::WearMap::GetPickMark(wearable::View::Roadster, true));
   TEST_EQUAL(bytes.Get<int32_t>(), static_cast<int32_t>(parts.size()), ());
   for (auto const & part : parts)
   {
     TEST_EQUAL(bytes.Get<uint32_t>(), part.m_color, ());
     TEST_EQUAL(bytes.Get<float>(), static_cast<float>(part.m_width), ());
-    TEST_EQUAL(bytes.Get<uint8_t>() != 0, part.m_isClosed, ());
     TEST_EQUAL(bytes.Get<int32_t>(), static_cast<int32_t>(part.m_line.size()), ());
     for (auto const & p : part.m_line)
     {

@@ -494,16 +494,15 @@ std::vector<uint8_t> WearMap::Pick(double lat, double lon, double zoom, std::opt
   return w.Take();
 }
 
-std::vector<uint8_t> WearMap::GetPickMark(wearable::PickMarkLook look, wearable::View view, double lift, bool hasTarget)
+std::vector<uint8_t> WearMap::GetPickMark(wearable::View view, bool hasTarget)
 {
-  auto const parts = wearable::GetPickMark(look, view, lift, hasTarget);
+  auto const parts = wearable::GetPickMark(view, hasTarget);
   Writer w;
   w.I32(static_cast<int32_t>(parts.size()));
   for (auto const & part : parts)
   {
     w.I32(static_cast<int32_t>(part.m_color));
     w.F32(static_cast<float>(part.m_width));
-    w.U8(part.m_isClosed ? 1 : 0);
     w.I32(static_cast<int32_t>(part.m_line.size()));
     for (auto const & p : part.m_line)
     {

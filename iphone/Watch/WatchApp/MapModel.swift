@@ -565,7 +565,6 @@ final class MapModel: NSObject, ObservableObject {
     guard let map, sizePx.width > 0 else { return }
     stopSlide()
     isDragging = true
-    liftPickMark()
     fitted = nil
     focus = nil
     stopFollowing()
@@ -631,7 +630,6 @@ final class MapModel: NSObject, ObservableObject {
     stopFollowing()
     let camera = camera
     pick.picked = nil
-    pick.isMoving = false
     isPicking = true
     let core = core
     queue.async { core.map?.resetPick() }
@@ -748,8 +746,6 @@ final class MapModel: NSObject, ObservableObject {
       if let picked = pick.picked, picked.kind != .point, !isUnderMark(picked.coordinate) {
         WKInterfaceDevice.current().play(.click)
         startSlide(to: picked.coordinate)
-      } else if pick.isMoving {
-        pick.isMoving = false
       }
     }
   }
@@ -775,13 +771,6 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     pick.picked = picked
-  }
-
-  /// The map moves under the mark: the finger or the crown has it.
-  private func liftPickMark() {
-    if isPicking, !pick.isMoving {
-      pick.isMoving = true
-    }
   }
 
   private var returnToPosition: Task<Void, Never>?
@@ -861,7 +850,6 @@ final class MapModel: NSObject, ObservableObject {
 
   private func userZooms() {
     zoomedAt = ProcessInfo.processInfo.systemUptime
-    liftPickMark()
     scaleRing.aim()
     if scaleRing.drawing == nil {
       // At the last zoom too, where nothing else moves.
@@ -1082,7 +1070,6 @@ final class MapModel: NSObject, ObservableObject {
   /// Brings what is under a point of the screen, in points, under the mark.
   func pick(atScreenPoint point: CGPoint) {
     guard isPicking, let map, sizePx.width > 0 else { return }
-    liftPickMark()
     startSlide(to: coordinate(atPointPx: CGPoint(x: point.x * scale, y: point.y * scale), map: map, camera: camera))
   }
 

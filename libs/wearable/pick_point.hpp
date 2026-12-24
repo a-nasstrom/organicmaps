@@ -79,35 +79,17 @@ std::optional<PickJunction> FindJunction(DataSource & dataSource, m2::PointD con
 // The second line of the plate: how far the point is from the user, or its coordinates while the position is not known.
 std::string GetPickDetail(PickedPoint const & picked, std::optional<m2::PointD> const & position);
 
-// How the mark looks: all of them are here until the owner chooses one, a setting of the debug builds.
-enum class PickMarkLook : uint8_t
-{
-  // A thin ring with a dot.
-  Ring,
-  // A pin raised over its point while the map moves.
-  Pin,
-  // The corners of a square with a dot.
-  Brackets,
-  Crosshair,
-  Count
-};
-
-std::string DebugPrint(PickMarkLook look);
-
-// Both watches draw the parts one over another as they are, so that the mark is the same.
+// The mark, a thin ring with a dot on the point. Both watches draw its parts one over another as they are, so that it
+// is the same.
 struct PickMarkPart
 {
-  // From the point the mark tells, y down, in points of the screen.
+  // Closed, from the point the mark tells, y down, in points of the screen.
   std::vector<m2::PointD> m_line;
-  bool m_isClosed = false;
-  // 0 for a filled shape; the ends and the joins are round.
+  // 0 for a filled shape.
   double m_width = 0;
   Look::Color m_color = 0;
 };
 
-// The pin goes up as the map begins to move and down as it stops for this long.
-double constexpr kPickLiftSeconds = 0.18;
-
-// `lift` from 0, the map stands, to 1, it moves; `hasTarget`: the mark is on something (PickedPoint::HasTarget).
-std::vector<PickMarkPart> GetPickMark(PickMarkLook look, View view, double lift, bool hasTarget);
+// `hasTarget`: the mark is on something (PickedPoint::HasTarget).
+std::vector<PickMarkPart> GetPickMark(View view, bool hasTarget);
 }  // namespace wearable

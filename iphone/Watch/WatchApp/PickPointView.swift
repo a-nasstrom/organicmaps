@@ -4,58 +4,33 @@ import SwiftUI
 /// Observed apart from the map: what is under the mark changes as it moves.
 @MainActor
 final class PointPick: ObservableObject {
-  /// The mark's look, chosen in the debug builds' settings until the owner's choice.
-  static let lookKey = "WatchPickMark"
-
   /// Under the mark; nil until the map answers first.
   @Published var picked: WatchPicked?
-  /// The map moves under the mark, by the finger, the crown or a slide.
-  @Published var isMoving = false
 }
 
-/// The mark, the point it tells at the middle of its frame.
+/// The mark, the point it tells at the middle of its frame: the core's parts one over another, as Wear OS draws them.
 struct PickMarkView: View {
+  private static let side: CGFloat = 40
+
   @EnvironmentObject private var model: MapModel
   @ObservedObject var pick: PointPick
-  @AppStorage(PointPick.lookKey) private var look = WatchPickMarkLook.ring.rawValue
 
   var body: some View {
-    PickMark(look: WatchPickMarkLook(rawValue: look) ?? .ring, view: model.view, lift: pick.isMoving ? 1 : 0,
-             hasTarget: pick.picked.map { $0.kind != .point } ?? false)
-      .animation(.easeOut(duration: WatchPickMarkPart.liftSeconds), value: pick.isMoving)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
-  }
-}
-
-/// The core's parts one over another, as Wear OS draws them.
-private struct PickMark: View, Animatable {
-  /// Room for the raised pin.
-  private static let side: CGFloat = 96
-
-  let look: WatchPickMarkLook
-  let view: WatchView
-  var lift: Double
-  let hasTarget: Bool
-
-  var animatableData: Double {
-    get { lift }
-    set { lift = newValue }
-  }
-
-  var body: some View {
+    let hasTarget = pick.picked.map { $0.kind != .point } ?? false
     Canvas { context, size in
       context.translateBy(x: size.width / 2, y: size.height / 2)
-      for part in WatchPickMarkPart.parts(of: look, view: view, lift: lift, hasTarget: hasTarget) {
+      for part in WatchPickMarkPart.parts(in: model.view, hasTarget: hasTarget) {
         let path = Path(part.path), color = GraphicsContext.Shading.color(Color(argb: part.argb))
         if part.width > 0 {
-          context.stroke(path, with: color, style: StrokeStyle(lineWidth: part.width, lineCap: .round, lineJoin: .round))
+          context.stroke(path, with: color, lineWidth: part.width)
         } else {
           context.fill(path, with: color)
         }
       }
     }
     .frame(width: Self.side, height: Self.side)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 

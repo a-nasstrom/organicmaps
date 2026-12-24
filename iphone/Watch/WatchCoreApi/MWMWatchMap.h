@@ -455,30 +455,18 @@ NS_SWIFT_SENDABLE
 @property(class, nonatomic, readonly) NSTimeInterval pickStepSeconds;
 @end
 
-/// How the mark looks (wearable::PickMarkLook).
-typedef NS_ENUM(NSInteger, MWMWatchPickMarkLook) {
-  MWMWatchPickMarkLookRing,
-  MWMWatchPickMarkLookPin,
-  MWMWatchPickMarkLookBrackets,
-  MWMWatchPickMarkLookCrosshair,
-} NS_SWIFT_NAME(WatchPickMarkLook);
-
-/// A part of the mark, drawn over the ones before it, as on Wear OS (wearable::PickMarkPart).
+/// A part of the mark, a ring with a dot, drawn over the ones before it, as on Wear OS (wearable::PickMarkPart).
 NS_SWIFT_NAME(WatchPickMarkPart)
 NS_SWIFT_SENDABLE
 @interface MWMWatchPickMarkPart : NSObject
-/// From the point the mark tells, in points of the screen.
+/// Closed, from the point the mark tells, in points of the screen.
 @property(nonatomic, readonly) CGPathRef path;
-/// 0 for a filled shape; the ends and the joins are round.
+/// 0 for a filled shape.
 @property(nonatomic, readonly) CGFloat width;
 @property(nonatomic, readonly) uint32_t argb;
-/// `lift` from 0, the map stands, to 1, it moves; `hasTarget`: the mark is on something.
-+ (NSArray<MWMWatchPickMarkPart *> *)partsOfLook:(MWMWatchPickMarkLook)look
-                                            view:(MWMWatchView)view
-                                            lift:(double)lift
-                                       hasTarget:(BOOL)hasTarget NS_SWIFT_NAME(parts(of:view:lift:hasTarget:));
-/// The lift goes from one to the other in this time.
-@property(class, nonatomic, readonly) NSTimeInterval liftSeconds;
+/// `hasTarget`: the mark is on something.
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view
+                                       hasTarget:(BOOL)hasTarget NS_SWIFT_NAME(parts(in:hasTarget:));
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

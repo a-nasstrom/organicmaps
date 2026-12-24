@@ -1641,19 +1641,19 @@ Rules:
 - The map does not come back to the position by itself while a point is picked, navigating either; the panel, its turn and
   the notices stay. The mode ends with a dimmed screen, another screen, a route being built and the arrival. Opened from
   the followed position it goes back there; navigating the map comes back in any case.
-- The mark has four looks until the owner chooses one, in the debug builds' settings ("Pick mark (debug)"): a ring with a
-  dot, a pin that rises over its point while the map moves, the corners of a square, a crosshair. All of `Look`'s
-  colors with an edge of the map's opposite; the accent color on a target.
+- The mark is a thin ring with a dot, the owner's choice of four looks (a pin that rises while the map moves, the corners
+  of a square and a crosshair were the others). Of `Look`'s colors with an edge of the map's opposite, so it is seen on
+  any map; the accent color on a target.
 
 Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetPickDetail`, `GetPickMark` (the mark as
-lines and shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
+shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
 `screen::MenuEntry::PickPoint`.
 
 watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,
 `MapModel.startPicking`, `pickMoved`, `cancelPicking`; the bridge `MWMWatchMap.pick(at:zoom:position:)`, `resetPick`,
 `WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
 
-Wear OS, the bridge only: `WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickSeconds`, read by
+Wear OS, the bridge only: `WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`, read by
 `PickedPoint` and `PickMarkPart` (`map/PickPoint.kt`); the menu's row is left out in `WearApp.menuItem`.
 
 Tests: `pick_point_tests.cpp` (`PickPoint_*`), `wear_bridge_tests.cpp` (`WearBridge_Pick*`: each target stays once the

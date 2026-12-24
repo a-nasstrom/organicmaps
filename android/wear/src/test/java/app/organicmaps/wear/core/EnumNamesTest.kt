@@ -1,6 +1,5 @@
 package app.organicmaps.wear.core
 
-import app.organicmaps.wear.map.PickMarkLook
 import app.organicmaps.wear.map.PickedPoint
 import app.organicmaps.wear.map.View
 import app.organicmaps.wear.route.Metric
@@ -34,7 +33,6 @@ class EnumNamesTest {
                 "Page" to ScreenLists.Page.entries,
                 "PanelForm" to PanelForm.entries,
                 "PanelShow" to PanelShow.entries,
-                "PickMarkLook" to PickMarkLook.entries,
                 "PickedKind" to PickedPoint.Kind.entries,
                 "SettingsRow" to ScreenLists.SettingsRow.entries,
                 "View" to View.entries,

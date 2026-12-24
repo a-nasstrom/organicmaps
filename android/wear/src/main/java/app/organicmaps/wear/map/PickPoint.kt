@@ -37,21 +37,12 @@ internal data class PickedPoint(
     }
 }
 
-/** How the mark looks (wearable::PickMarkLook). */
-internal enum class PickMarkLook {
-    RING,
-    PIN,
-    BRACKETS,
-    CROSSHAIR,
-}
-
 /** A part of the mark, drawn over the ones before it, as on watchOS (wearable::PickMarkPart). */
 internal class PickMarkPart(
     val color: Int,
-    /** In dp, 0 for a filled shape; the ends and the joins are round. */
+    /** In dp, 0 for a filled shape. */
     val width: Float,
-    val isClosed: Boolean,
-    /** From the point the mark tells, x and y in turn, in dp. */
+    /** Closed, from the point the mark tells, x and y in turn, in dp. */
     val points: FloatArray,
 ) {
     companion object {
@@ -61,7 +52,6 @@ internal class PickMarkPart(
                 PickMarkPart(
                     color = buffer.int,
                     width = buffer.float,
-                    isClosed = buffer.get().toInt() != 0,
                     points = FloatArray(2 * buffer.int) { buffer.float },
                 )
             }

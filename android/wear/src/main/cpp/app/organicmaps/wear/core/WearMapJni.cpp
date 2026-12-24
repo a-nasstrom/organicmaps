@@ -352,19 +352,17 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeResetP
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickMark(JNIEnv * env, jclass,
-                                                                                         jint look, jint view,
-                                                                                         jdouble lift,
-                                                                                         jboolean hasTarget)
+                                                                                         jint view, jboolean hasTarget)
 {
-  std::vector<uint8_t> const bytes = wear::WearMap::GetPickMark(
-      static_cast<wearable::PickMarkLook>(look), static_cast<wearable::View>(view), lift, static_cast<bool>(hasTarget));
+  std::vector<uint8_t> const bytes =
+      wear::WearMap::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget));
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
-// wearable::kPickStepSeconds and wearable::kPickLiftSeconds.
-JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickSeconds(JNIEnv * env, jclass)
+// wearable::kPickStepSeconds.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickStepSeconds(JNIEnv *, jclass)
 {
-  return ToDoubles(env, {wearable::kPickStepSeconds, wearable::kPickLiftSeconds});
+  return wearable::kPickStepSeconds;
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickedInfo(JNIEnv * env, jclass,

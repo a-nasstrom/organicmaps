@@ -107,10 +107,9 @@ public:
   std::vector<uint8_t> Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position);
   // Another choice begins: what was told last is forgotten.
   void ResetPick() { m_pick = {}; }
-  // The mark's parts, one over another (wearable::GetPickMark): their count, then of each the color, the width, whether
-  // it is closed, the points' count and the points.
-  static std::vector<uint8_t> GetPickMark(wearable::PickMarkLook look, wearable::View view, double lift,
-                                          bool hasTarget);
+  // The mark's parts, one over another (wearable::GetPickMark): their count, then of each the color, the width, the
+  // points' count and the points.
+  static std::vector<uint8_t> GetPickMark(wearable::View view, bool hasTarget);
   // What the phone's place page tells about the picked object, see WritePlaceInfo; empty when none.
   std::vector<uint8_t> GetPickedInfo(std::string const & language);
   // A found place's object, for GetPickedInfo.

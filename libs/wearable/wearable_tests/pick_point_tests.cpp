@@ -90,40 +90,32 @@ UNIT_TEST(PickPoint_Detail)
   WearableFramework::SetImperialUnits(units == measurement_utils::Units::Imperial);
 }
 
-UNIT_TEST(PickPoint_Marks)
+UNIT_TEST(PickPoint_Mark)
 {
   for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
   {
-    for (int i = 0; i < static_cast<int>(PickMarkLook::Count); ++i)
+    auto const still = GetPickMark(view, false /* hasTarget */);
+    auto const caught = GetPickMark(view, true /* hasTarget */);
+    TEST_EQUAL(still.size(), 4, ());
+    TEST_EQUAL(caught.size(), 4, ());
+    for (size_t i = 0; i < still.size(); ++i)
     {
-      auto const look = static_cast<PickMarkLook>(i);
-      auto const still = GetPickMark(look, view, 0 /* lift */, false /* hasTarget */);
-      auto const caught = GetPickMark(look, view, 0 /* lift */, true /* hasTarget */);
-      TEST_EQUAL(still.size(), caught.size(), (look));
-      auto const accent = GetLook(view).m_accent;
-      auto const hasAccent = [&](auto const & parts)
-      { return std::ranges::any_of(parts, [&](auto const & part) { return part.m_color == accent; }); };
-      TEST(!hasAccent(still) && hasAccent(caught), (view, look));
-      for (auto const & part : still)
+      // Each line and dot lies over its edge; only it tells a target.
+      bool const isEdge = i % 2 == 0;
+      TEST_EQUAL(still[i].m_color == caught[i].m_color, isEdge, (view, i));
+      TEST_EQUAL(caught[i].m_color == GetLook(view).m_accent, !isEdge, (view, i));
+      TEST_EQUAL(still[i].m_width > 0, i < 2, (view, i));
+      // The point is in the middle, clear of the plate and the buttons.
+      m2::PointD sum;
+      for (auto const & p : still[i].m_line)
       {
-        TEST_GREATER_OR_EQUAL(part.m_line.size(), 2, (look));
-        // A dark and a light one lie together: seen on any map.
-        for (auto const & p : part.m_line)
-          TEST(std::abs(p.x) <= 16 && p.y <= 16 && p.y >= -32, (look, p));
+        TEST_LESS(p.Length() + still[i].m_width / 2, 16, (view, i));
+        sum += p;
       }
+      TEST_LESS(sum.Length(), 1e-9, (view, i));
     }
+    TEST_NOT_EQUAL(still[0].m_color, still[1].m_color, (view));
   }
-  // The pin's tip is on the point once the map stands, over it while it moves.
-  auto const lowest = [](std::vector<PickMarkPart> const & parts)
-  {
-    // The pin itself is the part before its hole.
-    double y = -100;
-    for (auto const & p : parts[parts.size() - 2].m_line)
-      y = std::max(y, p.y);
-    return y;
-  };
-  TEST_ALMOST_EQUAL_ABS(lowest(GetPickMark(PickMarkLook::Pin, View::Light, 0, false)), 0.0, 1e-9, ());
-  TEST_LESS(lowest(GetPickMark(PickMarkLook::Pin, View::Light, 1, false)), -5, ());
 }
 
 class FakeMeasurer : public cpu_render::TextMeasurer

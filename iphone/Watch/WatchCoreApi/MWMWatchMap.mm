@@ -1142,10 +1142,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Point);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Place);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
-SAME_NUMBER(MWMWatchPickMarkLook, wearable::PickMarkLook, Ring);
-SAME_NUMBER(MWMWatchPickMarkLook, wearable::PickMarkLook, Pin);
-SAME_NUMBER(MWMWatchPickMarkLook, wearable::PickMarkLook, Brackets);
-SAME_NUMBER(MWMWatchPickMarkLook, wearable::PickMarkLook, Crosshair);
 #undef SAME_NUMBER
 
 @implementation MWMWatchPicked
@@ -1205,8 +1201,7 @@ SAME_NUMBER(MWMWatchPickMarkLook, wearable::PickMarkLook, Crosshair);
       else
         CGPathAddLineToPoint(path, nullptr, p.x, p.y);
     }
-    if (part.m_isClosed)
-      CGPathCloseSubpath(path);
+    CGPathCloseSubpath(path);
     _path = path;
     _width = part.m_width;
     _argb = part.m_color;
@@ -1219,21 +1214,12 @@ SAME_NUMBER(MWMWatchPickMarkLook, wearable::PickMarkLook, Crosshair);
   CGPathRelease(_path);
 }
 
-+ (NSArray<MWMWatchPickMarkPart *> *)partsOfLook:(MWMWatchPickMarkLook)look
-                                            view:(MWMWatchView)view
-                                            lift:(double)lift
-                                       hasTarget:(BOOL)hasTarget
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view hasTarget:(BOOL)hasTarget
 {
   auto * parts = [NSMutableArray<MWMWatchPickMarkPart *> array];
-  for (auto const & part : wearable::GetPickMark(static_cast<wearable::PickMarkLook>(look),
-                                                 static_cast<wearable::View>(view), lift, static_cast<bool>(hasTarget)))
+  for (auto const & part : wearable::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget)))
     [parts addObject:[[MWMWatchPickMarkPart alloc] initWithPart:part]];
   return parts;
-}
-
-+ (NSTimeInterval)liftSeconds
-{
-  return wearable::kPickLiftSeconds;
 }
 
 @end

@@ -209,15 +209,15 @@ internal object WearMapNative {
     external fun nativeResetPick(map: Long)
 
     /**
-     * The mark's parts (wearable::GetPickMark), for [app.organicmaps.wear.map.PickMarkPart]. `lift` from 0, the map
-     * stands, to 1, it moves; `hasTarget`: the mark is on something.
+     * The mark's parts (wearable::GetPickMark), for [app.organicmaps.wear.map.PickMarkPart]; `hasTarget`: the mark is
+     * on something.
      */
     @JvmStatic
-    external fun nativePickMark(look: Int, view: Int, lift: Double, hasTarget: Boolean): ByteArray
+    external fun nativePickMark(view: Int, hasTarget: Boolean): ByteArray
 
-    /** While the map moves [nativePick] is asked this often at most, and the time the mark's lift takes; seconds. */
+    /** While the map moves [nativePick] is asked this often at most, in seconds. */
     @JvmStatic
-    external fun nativePickSeconds(): DoubleArray
+    external fun nativePickStepSeconds(): Double
 
     /** What the phone's place page tells about the object the last nativePlaceAt or [nativePick] found; or empty. */
     @JvmStatic

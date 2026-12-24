@@ -33,7 +33,7 @@ UNIT_TEST(EnumNames_FixtureIsTheCore)
                             Names("Notice", Notice::PlaceAhead) + Names("OutingPhase", OutingPhase::Navigating) +
                             Names("OutingState", OutingState::AutoPaused) + Names("Page", Page::HeartRate) +
                             Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::NumbersCovered) +
-                            Names("PickMarkLook", PickMarkLook::Crosshair) +
+
                             Names("PickedKind", PickedPoint::Kind::Junction) +
                             Names("SettingsRow", SettingsRow::Version) + Names("View", View::Roadster);
   // Its last entry is the count's neighbour: one added is not left out here.
