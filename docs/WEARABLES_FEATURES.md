@@ -666,7 +666,7 @@ watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `us
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `PositionMarker.kt`, `PositionHeading.kt`
+`updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `MapTurning.kt` (`isHeadingUp`), `PositionMarker.kt`, `PositionHeading.kt`
 (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
 `WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeMapTurn`, `nativeTurnMap`,
 `PositionButton.kt` (the

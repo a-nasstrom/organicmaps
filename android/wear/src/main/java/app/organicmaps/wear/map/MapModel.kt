@@ -45,23 +45,17 @@ internal class MapModel(
         private set(value) {
             field = value
             if (!value) {
-                isHeadingUp = false
+                turning.endHeadingUp()
                 returning = null
                 leftView = FollowedView.NORTH_UP
             }
             onButtonChanged?.invoke()
         }
 
-    /**
-     * Outside navigation the map turns with the user, by the button's second tap: along the compass, on a recording
-     * along the way.
-     */
-    var isHeadingUp = false
-        private set
+    private val turning = MapTurning()
 
     /** The map turns along the compass or the way while following the position: the position button shows north. */
-    var isMapTurned = false
-        private set
+    val isMapTurned: Boolean get() = turning.isTurned
 
     /** The compass turns the mark at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
@@ -76,9 +70,6 @@ internal class MapModel(
     private var outing = MapOuting()
     private var isBicycle = false
     private val isRoundScreen = context.resources.configuration.isScreenRound
-
-    // Navigating with the map north up, as asked by the position button; until the next navigation.
-    private var isNorthUpNavigating = false
 
     // Where the guidance moved the last position onto the route, as offsets, and the route's course there.
     private var routeSnap: NavigationState.Snap? = null
@@ -138,7 +129,6 @@ internal class MapModel(
     // Where the watch looks, degrees clockwise from the north; null without a compass.
     private val heading: Double? get() = positionHeading.look
 
-    private var mapHeading = 0.0
     private val tilt = TiltGlide()
     private val tiltRule get() = TiltRule(outing.isOuting, isBicycle, settings.tiltDegrees.toDouble())
     private var shownLat: Double? = null
@@ -212,12 +202,10 @@ internal class MapModel(
         settings = newSettings
         if (usesCompass != newSettings.compass) {
             usesCompass = newSettings.compass
-            isHeadingUp = isHeadingUp && outing.mayTurnMap(usesCompass)
+            turning.dropWithoutDirection(outing, usesCompass)
             updatePower()
             if (!usesCompass) {
-                // Where the compass turned the map it does not stay: along the way, or north up until the first course.
-                mapHeading = 0.0
-                isMapTurned = false
+                turning.forgetCompass()
                 updateMapHeading(force = true)
                 moveShown()
             }
@@ -339,7 +327,7 @@ internal class MapModel(
     /** The position button: back to the position, then the map with the user and back north up. */
     fun tapPositionButton() {
         if (!isFollowing || !outing.mayTurnMap(usesCompass)) return showMyPosition()
-        if (outing.isGuided) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
+        turning.toggle(outing)
         updateMapHeading(force = true)
         moveShown()
         onButtonChanged?.invoke()
@@ -372,8 +360,7 @@ internal class MapModel(
         glideInPlace()
         outing = new
         positionHeading.setOuting(new.isOuting)
-        // No more asked to turn where nothing turns the map: the compass off, without an outing.
-        isHeadingUp = isHeadingUp && new.mayTurnMap(usesCompass)
+        turning.dropWithoutDirection(new, usesCompass)
         aimMark()
         power = power.copy(isActive = new.isActive)
         updatePower()
@@ -383,7 +370,7 @@ internal class MapModel(
             publish()
             return
         }
-        isNorthUpNavigating = false
+        turning.startNavigating()
         handler.removeCallbacks(returnToPosition)
         updateMapHeading(force = true)
         if (new.isGuided) showMyPosition() else moveShown()
@@ -602,7 +589,7 @@ internal class MapModel(
                 shownLat = it.first
                 shownLon = it.second
             }
-            shownMapHeading = mapHeading
+            shownMapHeading = turning.heading
             if (isFollowing && target != null) {
                 lat = target.first
                 lon = target.second
@@ -676,7 +663,7 @@ internal class MapModel(
             shownLat = target.first
             shownLon = target.second
         }
-        val (headingNow, headingDone) = turn(shownMapHeading, mapHeading, turnShare)
+        val (headingNow, headingDone) = turn(shownMapHeading, turning.heading, turnShare)
         shownMapHeading = headingNow
         aimMark()
         return positionMarker.step(seconds) && done && headingDone && positionHeading.isSettled
@@ -711,18 +698,12 @@ internal class MapModel(
 
     private fun updateMapHeading(force: Boolean = false) {
         positionHeading.update()
-        // North up or with the user, a navigation unless asked otherwise, else as asked: on an outing the way the user
-        // goes, held while standing, without one along the compass (wearable::GetMapTurn, wearable::TurnMap).
-        val turnsWithUser = if (outing.isGuided) !isNorthUpNavigating else isHeadingUp
-        val turn = WearMapNative.nativeMapTurn(outing.isOuting, turnsWithUser)
-        mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
-        val isTurned = WearMapNative.nativeIsMapTurned(turn, isMapTurned, bearing(), heading ?: -1.0)
-        if (isTurned != isMapTurned) {
+        val wasTurned = isMapTurned
+        turning.update(outing, bearing(), heading ?: -1.0, force) {
             // The position goes low with the turn, or back to the middle.
             if (outing.isOuting) glideInPlace()
-            isMapTurned = isTurned
-            onButtonChanged?.invoke()
         }
+        if (isMapTurned != wasTurned) onButtonChanged?.invoke()
     }
 
     // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
