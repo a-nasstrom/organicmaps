@@ -81,8 +81,6 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
             configuration.screenHeightDp.toFloat(),
             panel.share.toFloat(),
             configuration.isScreenRound,
-            // Over what covers the numbers too.
-            hasTurn = panel.turn != null || panel.metersToRoute != null || areNumbersCovered,
         )
     // The sizes are shares of the screen: neither scaled as a small screen's lists are (WearApp), nor by the system's
     // font size.
@@ -118,48 +116,31 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
 /**
  * Where the rows are, from the top down in shares of the screen's height: in the order and the proportions of the
  * reference (docs/wearables_research/screens/popka_side.png), but nearer to the middle, where the circle leaves them
- * room between their gaps ([PanelPlace]), and all at the right. For a text its capitals, not its line. Without a turn
- * (`free`) the large number is in the middle of the screen, where the panel is widest, the rest close around it.
+ * room between their gaps ([PanelPlace]), and all at the right. For a text its capitals, not its line. A row with
+ * nothing to show stays empty: no other moves into its place.
  */
-internal enum class Slot(private val withTurn: Span, private val free: Span) {
+internal enum class Slot(val top: Float, val bottom: Float) {
     // The heart rate, or in its place why the numbers are not of now.
-    STATE(Span(0.169f, 0.201f), Span(0.353f, 0.400f)),
-    ARROW(Span(0.238f, 0.350f)),
-    TURN_DISTANCE(Span(0.381f, 0.424f)),
-    MAIN(Span(0.468f, 0.580f), Span(0.444f, 0.556f)),
-    UNIT(Span(0.600f, 0.629f), Span(0.576f, 0.605f)),
-    LINE(Span(0.678f, 0.717f), Span(0.643f, 0.682f)),
+    STATE(0.169f, 0.201f),
 
-    // Two lines in the place of one.
-    FIRST_OF_TWO(Span(0.667f, 0.701f), Span(0.640f, 0.678f)),
-    SECOND_OF_TWO(Span(0.728f, 0.762f), Span(0.706f, 0.744f)),
-    HANDLE(Span(0.800f, 0.830f)),
-    ;
-
-    constructor(span: Span) : this(span, span)
-
-    fun span(hasTurn: Boolean): Span = if (hasTurn) withTurn else free
-
-    class Span(val top: Float, val bottom: Float)
+    // The turn's arrow or the warning off the route, and how far that is.
+    SIGN(0.238f, 0.350f),
+    SIGN_DISTANCE(0.381f, 0.424f),
+    MAIN(0.468f, 0.580f),
+    UNIT(0.600f, 0.629f),
+    CLIMB(0.667f, 0.701f),
+    DISTANCE(0.728f, 0.762f),
+    HANDLE(0.800f, 0.830f),
 }
 
 /** The panel on a screen of the size in dp: the width the circle leaves a row at its height. */
-internal class PanelPlace(
-    val width: Float,
-    val height: Float,
-    val share: Float,
-    val isRound: Boolean,
-    val hasTurn: Boolean,
-) {
+internal class PanelPlace(val width: Float, val height: Float, val share: Float, val isRound: Boolean) {
     /** Of the line at the panel's edge. */
     val line: Float get() = width * LINE_SHARE
-
-    fun span(slot: Slot): Slot.Span = slot.span(hasTurn)
 
     fun left(slot: Slot): Float {
         val gap = width * RIM_GAP
         if (!isRound) return gap
-        val slot = span(slot)
         val far = maxOf(abs(slot.top - HALF), abs(slot.bottom - HALF)) * height
         val radius = width * HALF
         return gap + radius - sqrt((radius * radius - far * far).coerceAtLeast(0f))
@@ -202,12 +183,11 @@ private fun BoxScope.InSlot(
 ) {
     val left = place.left(slot)
     val room = (place.right - left).dp
-    val span = place.span(slot)
-    val height = (place.height * (span.bottom - span.top)).dp
+    val height = (place.height * (slot.bottom - slot.top)).dp
     Box(
         Modifier
             .align(Alignment.TopStart)
-            .absoluteOffset(left.dp, (place.height * span.top).dp)
+            .absoluteOffset(left.dp, (place.height * slot.top).dp)
             .size(room, height)
             .then(modifier),
         contentAlignment = Alignment.CenterEnd,
@@ -220,16 +200,16 @@ private fun BoxScope.Handle(place: PanelPlace) = InSlot(place, Slot.HANDLE) {
     Symbol(R.drawable.ic_expand_less, palette.secondaryText, (place.height * HANDLE_ICON).dp)
 }
 
-// The heart rate, or in its place, as heavy, why the numbers are not of now; with neither nothing keeps the place.
+// The heart rate, or in its place, as heavy, why the numbers are not of now.
 @Composable
 private fun BoxScope.StateRow(panel: SidePanel, place: PanelPlace) = InSlot(place, Slot.STATE) { room ->
-    val sign = (place.height * if (place.hasTurn) STATE_SIGN else FREE_STATE_SIGN).dp
+    val sign = (place.height * STATE_SIGN).dp
     when (panel.state) {
         SidePanel.State.CURRENT ->
             panel.heartRate?.let {
                 val text = it.roundToInt().toString()
                 val title = stringResource(Metric.HEART_RATE.title)
-                val size = place.text(if (place.hasTurn) HEART_TEXT else FREE_HEART_TEXT)
+                val size = place.text(HEART_TEXT)
                 val color = panel.heartZone?.let(::zoneColor) ?: palette.heart
                 Box(Modifier.told("$title, $text"), contentAlignment = Alignment.CenterEnd) {
                     NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to color, room)
@@ -257,7 +237,7 @@ private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, plac
     val scale = if (shown.isEmphasised) EMPHASIS else 1f
     val context = LocalContext.current
     val direction = remember(turn.turn, turn.roundaboutExit) { lazy { turnText(context, turn) } }
-    InSlot(place, Slot.ARROW, Modifier.clearAndSetSemantics { contentDescription = direction.value }) {
+    InSlot(place, Slot.SIGN, Modifier.clearAndSetSemantics { contentDescription = direction.value }) {
         val size = (place.height * TURN_ICON * scale).dp
         Row(verticalAlignment = Alignment.Bottom) {
             if (turn.roundaboutExit > 0) {
@@ -268,7 +248,7 @@ private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, plac
         }
     }
     if (!shown.isDistanceShown) return
-    InSlot(place, Slot.TURN_DISTANCE) { room ->
+    InSlot(place, Slot.SIGN_DISTANCE) { room ->
         PanelText(PlaceTexts.distance(shown.meters), place.text(TURN_TEXT * scale), palette.primaryText, room)
     }
 }
@@ -277,11 +257,11 @@ private fun BoxScope.TurnRows(turn: NavigationState, shown: SidePanel.Turn, plac
 @Composable
 private fun BoxScope.OffRouteRows(meters: Double, place: PanelPlace) {
     val text = stringResource(R.string.watch_off_route)
-    InSlot(place, Slot.ARROW, Modifier.clearAndSetSemantics { contentDescription = text }) {
+    InSlot(place, Slot.SIGN, Modifier.clearAndSetSemantics { contentDescription = text }) {
         val size = (place.height * TURN_ICON).dp
         Symbol(R.drawable.ic_error, palette.danger, size, Modifier.absoluteOffset(x = size * TURN_ICON_MARGIN))
     }
-    InSlot(place, Slot.TURN_DISTANCE) { room ->
+    InSlot(place, Slot.SIGN_DISTANCE) { room ->
         PanelText(PlaceTexts.distance(meters), place.text(TURN_TEXT), palette.primaryText, room)
     }
 }
@@ -311,12 +291,11 @@ private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPla
     }
 }
 
-// What is under the large number, warm: one line, or two smaller ones.
+// What is under the large number, warm: the climb, and under it the distance or the arrival.
 @Composable
 private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPlace) {
-    val isSingle = panel.lines.size == 1
-    val slots = if (isSingle) listOf(Slot.LINE) else listOf(Slot.FIRST_OF_TWO, Slot.SECOND_OF_TWO)
-    panel.lines.zip(slots).forEach { (field, slot) ->
+    panel.lines.forEach { field ->
+        val isClimb = field.metric == Metric.ASCENT || field.metric == Metric.REMAINING_ASCENT
         val isLeftToStart = panel.isToStart && field.metric == Metric.REMAINING_DISTANCE
         val icon =
             when {
@@ -327,9 +306,9 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
                 else -> R.drawable.ic_climb
             }
         val color = if (isLeftToStart) palette.approach else palette.accent
+        val slot = if (isClimb) Slot.CLIMB else Slot.DISTANCE
         InSlot(place, slot, Modifier.told(fieldDescription(state, panel, field))) { room ->
-            val size = place.text(if (isSingle || !place.hasTurn) LINE_TEXT else TWO_LINES_TEXT)
-            NumberWithSign(fieldText(state, field), size, color, icon to color, room)
+            NumberWithSign(fieldText(state, field), place.text(LINE_TEXT), color, icon to color, room)
         }
     }
 }
@@ -474,9 +453,7 @@ private const val NARROW_SPACE = '\u202F'
 
 // Of the screen's height, measured as the slots are: the texts by their font's size, the icons with their margins.
 private const val HEART_TEXT = 0.045f
-private const val FREE_HEART_TEXT = 0.066f
 private const val STATE_SIGN = 0.060f
-private const val FREE_STATE_SIGN = 0.075f
 private const val HANDLE_ICON = 0.1f
 private const val TURN_ICON = 0.142f
 private const val TURN_ICON_MARGIN = 0.12f
@@ -484,8 +461,7 @@ private const val TURN_TEXT = 0.054f
 private const val EXIT_TEXT = 0.045f
 private const val MAIN_TEXT = 0.158f
 private const val UNIT_TEXT = 0.041f
-private const val LINE_TEXT = 0.055f
-private const val TWO_LINES_TEXT = 0.048f
+private const val LINE_TEXT = 0.048f
 private const val EMPHASIS = 1.15f
 private const val DISTANCE = "000"
 

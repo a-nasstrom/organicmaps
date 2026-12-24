@@ -111,9 +111,10 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   and at least as far from the screen's edge; a sign is on the right of its number, where it stays as the digits change,
   the speed's unit under it.
 - On Wear OS the heart rate and the signs of a pause, an automatic one and a lost position have one place and one weight:
-  another state changes the sign and the number's brightness, nothing moves. With neither a heart rate nor a sign the
-  place is left out. Without a turn the large number is in the middle of the screen, where the round panel is widest, the
-  state right over it and the lines right under it, both larger than beside a turn.
+  another state changes the sign and the number's brightness.
+- On Wear OS the panel is a grid of seven rows, each always at its own height (the owner's choice of 2026-12-24), on a
+  route and free: the state, the sign (a turn, off the route), the distance to it, the large number, its unit, the
+  climb, the distance or the arrival. A row with nothing to show stays empty, no other moves into its place.
 - On the Apple Watch every row stays in the middle (the owner's choice of the same day), at least 5% of the screen's
   width free on the left, 4% before the line, a sign on the left of its number; the last row is above the corner's curve
   on every size.
@@ -125,7 +126,7 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the climb left and the arrival.
 - The distance to the finish is there once: with the finish as the next turn it is under the flag and the arrival is in
   the line. Where the large number is that distance, the flag is alone.
-- Two lines on every screen; where only one is known, it is larger under its sign.
+- Two lines on every screen; where only one is known, on the Apple Watch it is larger under its sign.
 - The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
 - The large number is dimmed while it is not of now: the position lost, a pause.
 - A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
