@@ -5,7 +5,9 @@
 #import "WatchCanvas.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/pick_point.hpp"
 #include "wearable/place_search.hpp"
+#include "wearable/scale_ring.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "ge0/url_generator.hpp"
@@ -251,6 +253,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   cpu_render::PlacedOverlays _placed;
   wearable::Frame _placedFrame;
   double _placedTime;
+  // What the mark of -pickAt: was drawn to last.
+  wearable::PickedPoint _picked;
   // Something drawn changed since the last frame; something that changes the labels did.
   BOOL _needsFrame;
   BOOL _needsPlacement;
@@ -747,6 +751,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                    featureId:nearest->m_featureId];
 }
 
+- (wearable::PickedPoint const &)pickUnder:(m2::PointD const &)mark zoom:(double)zoom
+{
+  _picked = _framework->Pick(_placedFrame, _placed, mark, zoom, _picked);
+  return _picked;
+}
+
+- (void)resetPick
+{
+  _picked = {};
+}
+
 - (nullable MWMWatchPlaceInfo *)infoOfPlace:(MWMWatchPlace *)place
 {
   auto const info = wearable::GetPlaceInfo(_framework->GetDataSource(), place->_featureId, _language);
@@ -983,6 +998,228 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   mercator::ClampPoint(moved);
   ms::LatLon const latLon = mercator::ToLatLon(moved);
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+}
+
+- (double)metersPerPxAtLatitude:(double)latitude zoom:(double)zoom
+{
+  return wearable::GetMetersPerPixel(latitude, zoom, _framework->GetTileSizePx());
+}
+
+@end
+
+@implementation MWMWatchScaleRing
+
+- (instancetype)initWithMetersPerPx:(double)metersPerPx
+                      smallerSidePx:(double)smallerSidePx
+                        shownMeters:(double)shownMeters
+{
+  self = [super init];
+  if (self)
+  {
+    auto const ring =
+        wearable::GetScaleRing(metersPerPx, smallerSidePx, measurement_utils::GetMeasurementUnits(), shownMeters);
+    _meters = ring.m_meters;
+    _text = @(ring.m_text.c_str());
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchScaleRingFader
+{
+  wearable::ScaleRingFader _fader;
+}
+
+- (void)aim
+{
+  _fader.Aim();
+}
+
+- (void)step:(double)seconds
+{
+  _fader.Step(seconds);
+}
+
+- (BOOL)isSettled
+{
+  return _fader.IsSettled();
+}
+
+- (double)opacity
+{
+  return _fader.Get();
+}
+
+@end
+
+@implementation MWMWatchScaleRingShape
+
+- (instancetype)initWithLine:(CGPathRef)line textCenter:(CGPoint)textCenter
+{
+  self = [super init];
+  if (self)
+  {
+    _line = CGPathRetain(line);
+    _textCenter = textCenter;
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  CGPathRelease(_line);
+}
+
+@end
+
+@implementation MWMWatchMap (ScaleRing)
+
+- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
+                                       around:(CLLocationCoordinate2D)ringCenter
+                                   textSizePx:(CGSize)textSizePx
+                                     controls:(NSArray<NSNumber *> *)controls
+                                   pxPerPoint:(double)pxPerPoint
+                                       center:(CLLocationCoordinate2D)center
+                                         zoom:(double)zoom
+                                      heading:(double)heading
+                               centerOffsetPx:(CGPoint)centerOffsetPx
+                                         tilt:(double)tiltDegrees
+                                       sizePx:(CGSize)sizePx
+{
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx);
+  auto const toScreen = [&](ms::LatLon const & latLon)
+  { return m2::PointD(self.framework.ToScreen(viewport, mercator::FromLatLon(latLon))); };
+  ms::LatLon const around(ringCenter.latitude, ringCenter.longitude);
+  std::vector<m2::PointD> points;
+  std::vector<CGPoint> line;
+  for (auto const & latLon : wearable::GetScaleRingLine(around, meters, heading))
+  {
+    points.push_back(toScreen(latLon));
+    line.push_back(CGPointMake(points.back().x, points.back().y));
+  }
+  auto const text =
+      wearable::GetScaleRingTextPlace(points, toScreen(around), m2::PointD(textSizePx.width, textSizePx.height),
+                                      MakeScreen(controls, sizePx, pxPerPoint));
+  CGMutablePathRef const path = CGPathCreateMutable();
+  CGPathAddLines(path, nullptr, line.data(), line.size());
+  CGPathCloseSubpath(path);
+  auto * shape = [[MWMWatchScaleRingShape alloc] initWithLine:path textCenter:CGPointMake(text.x, text.y)];
+  CGPathRelease(path);
+  return shape;
+}
+
+@end
+
+@implementation MWMWatchScaleRingRoom
+
+- (instancetype)initWithRoom:(wearable::ScaleRingRoom const &)room
+{
+  self = [super init];
+  if (self)
+  {
+    _centerPx = CGPointMake(room.m_center.x, room.m_center.y);
+    _sidePx = room.m_sidePx;
+  }
+  return self;
+}
+
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx
+{
+  return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
+                                                       panelWidth, m2::PointD(followedPx.x, followedPx.y))];
+}
+
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth
+{
+  return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
+                                                       panelWidth, {})];
+}
+
+@end
+
+#define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Point);
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Place);
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
+#undef SAME_NUMBER
+
+@implementation MWMWatchPicked
+
+- (instancetype)initWithPicked:(wearable::PickedPoint const &)picked detail:(std::string const &)detail
+{
+  self = [super init];
+  if (self)
+  {
+    _kind = static_cast<MWMWatchPickedKind>(picked.m_kind);
+    ms::LatLon const latLon = mercator::ToLatLon(picked.m_point);
+    _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+    _name = @(picked.m_name.c_str());
+    _detail = @(detail.c_str());
+    if (picked.m_kind == wearable::PickedPoint::Kind::Place)
+      _place = [[MWMWatchPlace alloc] initWithName:picked.m_name
+                                          mercator:picked.m_point
+                                        distancePx:0
+                                         featureId:picked.m_featureId];
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchMap (PickPoint)
+
+- (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark zoom:(double)zoom position:(CLLocationCoordinate2D)position
+{
+  auto const & picked = [self pickUnder:mercator::FromLatLon(mark.latitude, mark.longitude) zoom:zoom];
+  std::optional<m2::PointD> user;
+  if (CLLocationCoordinate2DIsValid(position))
+    user = mercator::FromLatLon(position.latitude, position.longitude);
+  return [[MWMWatchPicked alloc] initWithPicked:picked detail:wearable::GetPickDetail(picked, user)];
+}
+
++ (NSTimeInterval)pickStepSeconds
+{
+  return wearable::kPickStepSeconds;
+}
+
+@end
+
+@implementation MWMWatchPickMarkPart
+
+- (instancetype)initWithPart:(wearable::PickMarkPart const &)part
+{
+  self = [super init];
+  if (self)
+  {
+    CGMutablePathRef const path = CGPathCreateMutable();
+    for (size_t i = 0; i < part.m_line.size(); ++i)
+    {
+      auto const & p = part.m_line[i];
+      if (i == 0)
+        CGPathMoveToPoint(path, nullptr, p.x, p.y);
+      else
+        CGPathAddLineToPoint(path, nullptr, p.x, p.y);
+    }
+    CGPathCloseSubpath(path);
+    _path = path;
+    _width = part.m_width;
+    _argb = part.m_color;
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  CGPathRelease(_path);
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view hasTarget:(BOOL)hasTarget
+{
+  auto * parts = [NSMutableArray<MWMWatchPickMarkPart *> array];
+  for (auto const & part : wearable::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget)))
+    [parts addObject:[[MWMWatchPickMarkPart alloc] initWithPart:part]];
+  return parts;
 }
 
 @end

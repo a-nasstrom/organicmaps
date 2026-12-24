@@ -44,6 +44,7 @@ SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Trails);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Search);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PickPoint);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Bookmarks);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, History);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Maps);
@@ -52,6 +53,7 @@ SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ShareLocation);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Settings);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StartCountdown);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Compass);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, AutoZoom);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, ZoomButtons);
@@ -67,6 +69,8 @@ SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, GpsAccuracy);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MaxHeartRate);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, RoutingOptions);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, BackLeads);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, OutingScreenGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Panel);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, SystemGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Units);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MobileData);
@@ -117,6 +121,11 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                                             .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
                                             .m_isRecording = static_cast<bool>(isRecording),
                                             .m_hasPosition = static_cast<bool>(hasPosition)}));
+}
+
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
+{
+  return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition)));
 }
 
 + (NSArray<NSNumber *> *)settings
@@ -345,6 +354,11 @@ static_assert(wearable::kLookColorsCount == 30);
   _heading.SetCompassFilter(degrees);
 }
 
+- (void)setDistanceFilter:(double)meters
+{
+  _heading.SetDistanceFilter(meters);
+}
+
 - (void)addCompass:(double)degrees
 {
   _heading.OnCompass(degrees, Now());
@@ -392,6 +406,11 @@ static_assert(wearable::kLookColorsCount == 30);
 {
   _heading.Advance(Now());
   return _heading.IsSettled();
+}
+
++ (BOOL)mayTurnMapOnOuting:(BOOL)isOuting usesCompass:(BOOL)usesCompass
+{
+  return wearable::MayTurnMap(isOuting, usesCompass);
 }
 
 + (double)turnMapOnOuting:(BOOL)isOuting

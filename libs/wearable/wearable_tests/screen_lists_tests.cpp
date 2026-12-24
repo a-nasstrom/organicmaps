@@ -15,23 +15,52 @@ UNIT_TEST(ScreenLists_Menu)
 {
   using enum MenuEntry;
   // Nothing goes on: the two ways to start an outing first, what is set up once last.
-  TEST_EQUAL(
-      GetMenu({.m_hasPosition = true}),
-      (std::vector<MenuEntry>{Record, Trails, Search, Bookmarks, History, Maps, Layers, ShareLocation, Settings}), ());
+  TEST_EQUAL(GetMenu({.m_hasPosition = true}),
+             (std::vector<MenuEntry>{Record, Trails, Search, PickPoint, Bookmarks, History, Maps, Layers, ShareLocation,
+                                     Settings}),
+             ());
   // A recording runs: Stop on top, no second recording; no position, nothing to share.
   TEST_EQUAL(GetMenu({.m_isActive = true, .m_hasPhoneRoute = true, .m_isRecording = true}),
-             (std::vector<MenuEntry>{Stop, Trails, Search, Bookmarks, History, Maps, Layers, Settings}), ());
+             (std::vector<MenuEntry>{Stop, Trails, Search, PickPoint, Bookmarks, History, Maps, Layers, Settings}), ());
   // The phone navigates and nothing goes on here: its route on top.
   TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
+}
+
+UNIT_TEST(ScreenLists_OutingMenu)
+{
+  using enum MenuEntry;
+  TEST_EQUAL(GetOutingMenu(true /* hasPosition */),
+             (std::vector<MenuEntry>{PickPoint, Layers, ShareLocation, Settings}), ());
+  TEST_EQUAL(GetOutingMenu(false /* hasPosition */), (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
 }
 
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> const watch = {
-      MapGroup,     Appearance,     Compass,   AutoZoom,         ZoomButtons, LargeLabels, BookmarkNames,
-      OutingGroup,  AutoPause,      Laps,      StopConfirmation, TurnTaps,    Voice,       GpsAccuracy,
-      MaxHeartRate, RoutingOptions, BackLeads, SystemGroup,      Units,       MobileData,  Version};
+  std::vector<SettingsRow> const watch = {OutingScreenGroup,
+                                          Panel,
+                                          Compass,
+                                          ZoomButtons,
+                                          Appearance,
+                                          StartCountdown,
+                                          MapGroup,
+                                          AutoZoom,
+                                          LargeLabels,
+                                          BookmarkNames,
+                                          OutingGroup,
+                                          AutoPause,
+                                          Laps,
+                                          StopConfirmation,
+                                          TurnTaps,
+                                          Voice,
+                                          GpsAccuracy,
+                                          MaxHeartRate,
+                                          RoutingOptions,
+                                          BackLeads,
+                                          SystemGroup,
+                                          Units,
+                                          MobileData,
+                                          Version};
   TEST_EQUAL(GetSettings(false), watch, ());
   auto wear = watch;
   wear.insert(wear.end() - 1, HealthConnect);

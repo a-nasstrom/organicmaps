@@ -27,9 +27,18 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
     entries.push_back(MenuEntry::PhoneRoute);
   if (!state.m_isRecording)
     entries.push_back(MenuEntry::Record);
-  entries.insert(entries.end(), {MenuEntry::Trails, MenuEntry::Search, MenuEntry::Bookmarks, MenuEntry::History,
-                                 MenuEntry::Maps, MenuEntry::Layers});
+  entries.insert(entries.end(), {MenuEntry::Trails, MenuEntry::Search, MenuEntry::PickPoint, MenuEntry::Bookmarks,
+                                 MenuEntry::History, MenuEntry::Maps, MenuEntry::Layers});
   if (state.m_hasPosition)
+    entries.push_back(MenuEntry::ShareLocation);
+  entries.push_back(MenuEntry::Settings);
+  return entries;
+}
+
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
+{
+  std::vector<MenuEntry> entries = {MenuEntry::PickPoint, MenuEntry::Layers};
+  if (hasPosition)
     entries.push_back(MenuEntry::ShareLocation);
   entries.push_back(MenuEntry::Settings);
   return entries;
@@ -38,10 +47,29 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> rows = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
-                                   LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
-                                   StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
-                                   RoutingOptions,   BackLeads,     SystemGroup, Units,       MobileData};
+  std::vector<SettingsRow> rows = {OutingScreenGroup,
+                                   Panel,
+                                   Compass,
+                                   ZoomButtons,
+                                   Appearance,
+                                   StartCountdown,
+                                   MapGroup,
+                                   AutoZoom,
+                                   LargeLabels,
+                                   BookmarkNames,
+                                   OutingGroup,
+                                   AutoPause,
+                                   Laps,
+                                   StopConfirmation,
+                                   TurnTaps,
+                                   Voice,
+                                   GpsAccuracy,
+                                   MaxHeartRate,
+                                   RoutingOptions,
+                                   BackLeads,
+                                   SystemGroup,
+                                   Units,
+                                   MobileData};
   if (hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
@@ -138,6 +166,7 @@ std::string DebugPrint(MenuEntry entry)
   case MenuEntry::Record: return "Record";
   case MenuEntry::Trails: return "Trails";
   case MenuEntry::Search: return "Search";
+  case MenuEntry::PickPoint: return "PickPoint";
   case MenuEntry::Bookmarks: return "Bookmarks";
   case MenuEntry::History: return "History";
   case MenuEntry::Maps: return "Maps";
@@ -154,6 +183,7 @@ std::string DebugPrint(SettingsRow row)
   {
   case SettingsRow::MapGroup: return "MapGroup";
   case SettingsRow::Appearance: return "Appearance";
+  case SettingsRow::StartCountdown: return "StartCountdown";
   case SettingsRow::Compass: return "Compass";
   case SettingsRow::AutoZoom: return "AutoZoom";
   case SettingsRow::ZoomButtons: return "ZoomButtons";
@@ -169,6 +199,8 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::MaxHeartRate: return "MaxHeartRate";
   case SettingsRow::RoutingOptions: return "RoutingOptions";
   case SettingsRow::BackLeads: return "BackLeads";
+  case SettingsRow::OutingScreenGroup: return "OutingScreenGroup";
+  case SettingsRow::Panel: return "Panel";
   case SettingsRow::SystemGroup: return "SystemGroup";
   case SettingsRow::Units: return "Units";
   case SettingsRow::MobileData: return "MobileData";

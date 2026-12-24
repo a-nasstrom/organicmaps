@@ -29,10 +29,28 @@ std::vector<SidePanel::Field> GetKnown(std::initializer_list<SidePanel::Field> f
                [](auto const & field) { return field.m_value.has_value(); });
   return known;
 }
+
+MinimalState GetMinimalState(SidePanelInput const & input, OutingState state, bool isRerouting)
+{
+  if (isRerouting)
+    return MinimalState::Rerouting;
+  if (state == OutingState::PositionLost)
+    return MinimalState::PositionLost;
+  if (auto const & route = input.m_route)
+  {
+    if (route->m_isWrongWay)
+      return MinimalState::WrongWay;
+    if (route->m_isOffRoute || route->m_metersToRoute)
+      return MinimalState::OffRoute;
+  }
+  return state == OutingState::Current ? MinimalState::Usual : MinimalState::Paused;
+}
 }  // namespace
 
-double GetPanelShare(bool isRound)
+double GetPanelShare(bool isRound, PanelForm form)
 {
+  if (form == PanelForm::Minimal)
+    return 0;
   return isRound ? kPanelShareRound : kPanelShareRectangular;
 }
 
@@ -102,6 +120,38 @@ SidePanel GetSidePanel(SidePanelInput const & input)
   return panel;
 }
 
+MinimalPanel GetMinimalPanel(SidePanelInput const & input, bool isRerouting)
+{
+  auto const usual = GetSidePanel(input);
+  MinimalPanel panel;
+  panel.m_state = GetMinimalState(input, usual.m_state, isRerouting);
+  panel.m_main = usual.m_main;
+  // Not the old route's turn while a new one is built.
+  if (usual.m_turn && usual.m_turn->m_isEmphasised && !isRerouting)
+  {
+    panel.m_turn = usual.m_turn;
+    // The finish's too: the number that tells the same distance is not beside it here.
+    panel.m_turn->m_isDistanceShown = usual.m_turn->m_meters >= kTurnHereMeters;
+  }
+  panel.m_progress = usual.m_progress;
+  panel.m_share = GetPanelShare(input.m_isRoundScreen, PanelForm::Minimal);
+  return panel;
+}
+
+std::optional<Look::Color> GetMinimalColor(Look const & look, MinimalState state)
+{
+  switch (state)
+  {
+  case MinimalState::Usual: return {};
+  case MinimalState::Rerouting:
+  case MinimalState::PositionLost: return look.m_accent;
+  case MinimalState::WrongWay:
+  case MinimalState::OffRoute: return look.m_danger;
+  case MinimalState::Paused: return look.m_pause;
+  }
+  UNREACHABLE();
+}
+
 std::string GetSpeedText(double metersPerSecond, measurement_utils::Units units)
 {
   // Where the decimal would round up to 10.0.
@@ -169,6 +219,30 @@ std::string DebugPrint(OutingState state)
   case OutingState::PositionLost: return "PositionLost";
   case OutingState::Paused: return "Paused";
   case OutingState::AutoPaused: return "AutoPaused";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(PanelForm form)
+{
+  switch (form)
+  {
+  case PanelForm::Usual: return "Usual";
+  case PanelForm::Minimal: return "Minimal";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(MinimalState state)
+{
+  switch (state)
+  {
+  case MinimalState::Usual: return "Usual";
+  case MinimalState::Rerouting: return "Rerouting";
+  case MinimalState::PositionLost: return "PositionLost";
+  case MinimalState::WrongWay: return "WrongWay";
+  case MinimalState::OffRoute: return "OffRoute";
+  case MinimalState::Paused: return "Paused";
   }
   UNREACHABLE();
 }

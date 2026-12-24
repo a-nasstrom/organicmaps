@@ -17,6 +17,8 @@ set(SRC
   map_labels.hpp
   maps_catalog.cpp
   maps_catalog.hpp
+  pick_point.cpp
+  pick_point.hpp
   place_info.cpp
   place_info.hpp
   place_search.cpp
@@ -45,6 +47,8 @@ set(SRC
   route_builder.hpp
   route_rebuild.cpp
   route_rebuild.hpp
+  scale_ring.cpp
+  scale_ring.hpp
   screen_lists.cpp
   screen_lists.hpp
   side_panel.cpp
@@ -53,6 +57,8 @@ set(SRC
   route_follower.hpp
   route_generator.cpp
   route_generator.hpp
+  start_countdown.cpp
+  start_countdown.hpp
   tilt.cpp
   tilt.hpp
   user_layer.cpp

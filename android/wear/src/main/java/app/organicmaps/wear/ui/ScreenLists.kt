@@ -14,6 +14,7 @@ internal object ScreenLists {
         RECORD,
         TRAILS,
         SEARCH,
+        PICK_POINT,
         BOOKMARKS,
         HISTORY,
         MAPS,
@@ -23,11 +24,14 @@ internal object ScreenLists {
     }
 
     enum class SettingsRow {
-        MAP_GROUP,
-        APPEARANCE,
+        OUTING_SCREEN_GROUP,
+        PANEL,
         COMPASS,
-        AUTO_ZOOM,
         ZOOM_BUTTONS,
+        APPEARANCE,
+        START_COUNTDOWN,
+        MAP_GROUP,
+        AUTO_ZOOM,
         LARGE_LABELS,
         BOOKMARK_NAMES,
         OUTING_GROUP,
@@ -64,6 +68,10 @@ internal object ScreenLists {
 
     fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
         WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
+
+    /** What of the menu is wanted during an outing, rows after its cards. */
+    fun outingMenu(hasPosition: Boolean): List<MenuEntry> =
+        WearMapNative.nativeOutingMenu(hasPosition).map { MenuEntry.entries[it] }
 
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
 

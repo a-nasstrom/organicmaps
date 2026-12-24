@@ -262,6 +262,8 @@
     <string name="core_my_places">माझी ठिकाणे</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">वायफाय इंटरनेट</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">नकाशा बिंदू</string>
     <!-- abbreviation for meters -->
     <string name="m">m</string>
     <!-- abbreviation for kilometers -->

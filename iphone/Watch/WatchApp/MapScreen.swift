@@ -12,6 +12,7 @@ struct RootScreen: View {
   @EnvironmentObject private var workout: WorkoutSession
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var model: MapModel
+  @ObservedObject var countdown: StartCountdown
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   /// The first frame only sets up the crown. On watchOS 27.3 the first view that takes the crown makes the system's
@@ -86,6 +87,13 @@ struct RootScreen: View {
       AccessNote(image: "heart.fill", color: palette.heart, title: L("watch_health_access_title"),
                  text: L("watch_health_access_text"), answer: workout.answerHealth)
     }
+    .fullScreenCover(isPresented: Binding(get: { countdown.shown != nil }, set: {
+      if !$0 {
+        countdown.cancel()
+      }
+    })) {
+      StartCountdownScreen(countdown: countdown)
+    }
     // A workout the killed app left: only an answer ends the question, the workout paused until then.
     .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
       RecoveryNote(navigator: navigator) {
@@ -108,6 +116,12 @@ struct RootScreen: View {
     .sheet(isPresented: $model.isTellingLocationOff) {
       AccessNote(image: "location.slash.fill", color: palette.accent, title: L("watch_location_off_title"),
                  text: L("watch_location_off_text")) { _ in model.isTellingLocationOff = false }
+    }
+    // Left for another screen or a route: no point is chosen any more.
+    .onChange(of: !app.path.isEmpty || navigator.phase == .building || navigator.arrival != nil) { _, isLeft in
+      if isLeft {
+        model.cancelPicking()
+      }
     }
     .onChange(of: navigator.phase == .navigating || navigator.activity != nil) { _, isActive in
       if isActive {
@@ -180,6 +194,7 @@ struct MapScreen: View {
   /// The user's language's. The map and the panel are never mirrored: the core places the position beside a panel at
   /// the left. What is told over the map keeps this direction.
   @Environment(\.layoutDirection) private var layoutDirection
+  @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
   @State private var lastDrag: CGSize = .zero
   /// The route of a recovered navigation could not be restored: told for a while.
   @State private var isTellingRouteNotRestored = false
@@ -187,9 +202,15 @@ struct MapScreen: View {
   /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
   @FocusState private var hasCrown: Bool
 
+  /// Double Tap is the panel's: nothing over the map has an action of its own.
+  private var isPanelMain: Bool {
+    app.path.isEmpty && !isPanelLowerCovered && !model.isPicking
+  }
+
   /// A card over the bottom of the map: the place, a trail, a way or a map to download.
   private var showsBottomCard: Bool {
-    (app.selection != nil && navigator.phase != .building)
+    guard !model.isPicking else { return false }
+    return (app.selection != nil && navigator.phase != .building)
       || (app.trailPreview != nil && navigator.phase == .idle)
       || (app.wayPreview != nil && navigator.phase == .idle && navigator.activity == nil)
       || (app.missingMap != nil && app.selection == nil)
@@ -200,14 +221,15 @@ struct MapScreen: View {
     layoutDirection == .rightToLeft
   }
 
-  /// The panel's part of the screen, in points.
-  private static func width(of panel: WatchSidePanel?) -> CGFloat {
-    (WKInterfaceDevice.current().screenBounds.width * (panel?.share ?? 0)).rounded()
-  }
-
   var body: some View {
     let panel = app.sidePanel
-    let panelWidth = Self.width(of: panel)
+    let minimalPanel = panelForm == .minimal ? app.minimalPanel : nil
+    // The panel's part of the screen, in points: none of the small form's.
+    let panelShare = minimalPanel?.share ?? panel?.share ?? 0
+    let panelWidth = (WKInterfaceDevice.current().screenBounds.width * panelShare).rounded()
+    let minimalFrame = minimalPanel.map { _ in
+      MinimalPanelView.frame(isRaised: showsBottomCard || navigator.phase == .building || navigator.phase == .preview)
+    }
     let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
     GeometryReader { geometry in
       ZStack {
@@ -223,8 +245,15 @@ struct MapScreen: View {
       .gesture(
         DragGesture(minimumDistance: 2)
           .onChanged { value in
+            if app.selection?.isLongTapped == true {
+              // The finger goes on to a point beside: not by its tremble, less so while it is still down after the tap.
+              let slop = press.hasFired ? 2 * LongPress.slop : LongPress.slop
+              guard hypot(value.translation.width, value.translation.height) > slop else { return }
+              app.startPicking()
+              lastDrag = value.translation
+            }
             // The finger still down after a long tap does not take the map from what it selected.
-            guard !press.hasFired else { return }
+            guard !press.hasFired || model.isPicking else { return }
             // The finger's moves from where the drag began.
             let start = value.startLocation
             model.drag(from: CGPoint(x: start.x + lastDrag.width, y: start.y + lastDrag.height),
@@ -244,12 +273,18 @@ struct MapScreen: View {
           .exclusively(before: SpatialTapGesture().onEnded { value in
             // The release after a long tap is not a tap.
             guard !press.hasFired else { return }
+            guard !model.isPicking else {
+              model.pick(atScreenPoint: value.location)
+              return
+            }
             Task { await app.dropPin(atScreenPoint: value.location) }
           })
       )
       .simultaneousGesture(
         DragGesture(minimumDistance: 0)
           .onChanged { value in
+            // The mark chooses while it is there.
+            guard !model.isPicking else { return }
             press.track(value) { location in Task { await app.select(atScreenPoint: location) } }
           }
           .onEnded { _ in press.end() }
@@ -258,6 +293,12 @@ struct MapScreen: View {
         if let location = press.ringLocation {
           LongPressRing(progress: press.progress)
             .position(location)
+        }
+      }
+      .overlay {
+        if model.isPicking, !isLuminanceReduced {
+          PickMarkView(pick: model.pick)
+            .position(model.pickMark)
         }
       }
       .focusable()
@@ -321,18 +362,35 @@ struct MapScreen: View {
         }
       }
     }
+    .overlay(alignment: .topLeading) {
+      if let minimalPanel, let minimalFrame, !isLuminanceReduced {
+        MinimalPanelView(panel: minimalPanel, details: app.navigationDetails, isDarkMap: model.isDarkMap,
+                         hasCards: navigator.activity != nil, isMain: isPanelMain,
+                         onOpen: openFromPanel)
+          .overMap()
+          .padding(.leading, minimalFrame.minX)
+          .padding(.top, minimalFrame.minY)
+          .ignoresSafeArea()
+      }
+    }
     .overlay(alignment: .leading) {
-      if let panel, !isLuminanceReduced {
+      if let panel, minimalPanel == nil, !isLuminanceReduced {
         SidePanel(panel: panel, details: app.navigationDetails, width: panelWidth, isLowerCovered: isPanelLowerCovered,
-                  hasCards: navigator.activity != nil, isMain: app.path.isEmpty && !isPanelLowerCovered,
+                  hasCards: navigator.activity != nil, isMain: isPanelMain,
                   onOpen: openFromPanel)
           .overMap()
           .ignoresSafeArea()
       }
     }
+    .onChange(of: app.selection != nil, initial: true) { _, isCardOpen in
+      model.scaleRing.isCovered = isCardOpen
+    }
     // The position is in the middle of the map's part.
-    .onChange(of: panel?.share ?? 0, initial: true) { _, share in
+    .onChange(of: panelShare, initial: true) { _, share in
       model.panelWidth = share
+    }
+    .onChange(of: minimalFrame, initial: true) { _, frame in
+      model.minimalPanelFrame = frame
     }
     .overlay(alignment: .top) {
       Group {
@@ -363,7 +421,13 @@ struct MapScreen: View {
     }
     .overlay(alignment: .bottom) {
       Group {
-        if app.selection != nil, navigator.phase != .building {
+        if model.isPicking {
+          if !isLuminanceReduced {
+            PickPlate(pick: model.pick, isBesidePanel: panelWidth > 0)
+              .environment(\.layoutDirection, layoutDirection)
+              .padding(isRightToLeft ? .trailing : .leading, panelWidth)
+          }
+        } else if app.selection != nil, navigator.phase != .building {
           PlaceCard(isBesidePanel: isPlaceBesidePanel)
             .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
         } else if app.trailPreview != nil, navigator.phase == .idle {
@@ -408,10 +472,15 @@ struct MapScreen: View {
       // the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
-          // It takes the taps over the panel's top.
+          // It takes the taps over the panel's top, not over the map.
           Color.clear
             .contentShape(Rectangle())
             .onTapGesture(perform: openFromPanel)
+            .allowsHitTesting(panelForm == .usual)
+            .accessibilityHidden(true)
+        } else if model.isPicking {
+          // The menu's place is kept, for the clock.
+          Color.clear
             .accessibilityHidden(true)
         } else if !isLuminanceReduced {
           Button {
@@ -423,7 +492,14 @@ struct MapScreen: View {
       }
       ToolbarItem(placement: isRightToLeft ? .topBarLeading : .topBarTrailing) {
         if !isLuminanceReduced {
-          locationButton
+          if model.isPicking {
+            Button(action: model.cancelPicking) {
+              Image(systemName: "xmark")
+            }
+            .accessibilityLabel(L("close"))
+          } else {
+            locationButton
+          }
         }
       }
       // Only with something in it: an empty bar still takes the taps over its area, on the Ultra a large part of
@@ -461,7 +537,7 @@ struct MapScreen: View {
 
   private var bottomBarContent: BottomBar? {
     switch navigator.phase {
-    case _ where isPlaceBesidePanel: nil
+    case _ where model.isPicking || isPlaceBesidePanel: nil
     case _ where app.selection != nil && navigator.phase != .building: .place
     case .building: .building
     case .preview: .preview
@@ -490,7 +566,7 @@ struct MapScreen: View {
     case .way:
       WayPreviewButtons()
     case .phoneRoute:
-      let isBesidePanel = app.sidePanel != nil
+      let isBesidePanel = app.sidePanel != nil && panelForm == .usual
       if isBesidePanel, !isRightToLeft {
         Spacer()
       }

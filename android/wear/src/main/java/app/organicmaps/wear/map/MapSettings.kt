@@ -4,6 +4,7 @@ import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
 import app.organicmaps.wear.route.BackSetting
+import app.organicmaps.wear.ui.PanelForm
 
 /** Where the bookmarks' names go, as the phone's setting (wearable::UserLayer::NamePlacement order). */
 internal enum class NamePlacement { BOTTOM, RIGHT, HIDDEN }
@@ -50,10 +51,14 @@ internal data class MapSettings(
     val maxHeartRate: Int = 0,
     /** A workout's time stands while the user does. */
     val autoPause: Boolean = true,
+    /** 3, 2, 1 before an outing. */
+    val startCountdown: Boolean = true,
     val laps: Boolean = false,
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
     val namePlacement: NamePlacement = NamePlacement.BOTTOM,
+    /** The panel over the map during an outing. */
+    val panelForm: PanelForm = PanelForm.USUAL,
     /** For trials, in debug builds only: the map's tilt on an outing, by the core (kTiltAuto), or 0 for none. */
     val tiltDegrees: Int = TILT_AUTO,
 ) {
@@ -96,11 +101,15 @@ internal data class MapSettings(
                     GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
                 maxHeartRate = prefs.getInt(KEY_MAX_HEART_RATE, defaults.maxHeartRate),
                 autoPause = prefs.getBoolean(KEY_AUTO_PAUSE, defaults.autoPause),
+                startCountdown = prefs.getBoolean(KEY_START_COUNTDOWN, defaults.startCountdown),
                 laps = prefs.getBoolean(KEY_LAPS, defaults.laps),
                 healthConnect = prefs.getBoolean(KEY_HEALTH_CONNECT, defaults.healthConnect),
                 namePlacement =
                     NamePlacement.entries.firstOrNull { it.name == prefs.getString(KEY_NAME_PLACEMENT, null) }
                         ?: defaults.namePlacement,
+                panelForm =
+                    PanelForm.entries.firstOrNull { it.name == prefs.getString(KEY_PANEL_FORM, null) }
+                        ?: defaults.panelForm,
                 tiltDegrees = prefs.getInt(KEY_TILT, defaults.tiltDegrees),
             )
         }
@@ -127,9 +136,11 @@ internal data class MapSettings(
                 .putString(KEY_GPS_MODE, settings.gpsMode.name)
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
                 .putBoolean(KEY_AUTO_PAUSE, settings.autoPause)
+                .putBoolean(KEY_START_COUNTDOWN, settings.startCountdown)
                 .putBoolean(KEY_LAPS, settings.laps)
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
+                .putString(KEY_PANEL_FORM, settings.panelForm.name)
                 .putInt(KEY_TILT, settings.tiltDegrees)
                 .apply()
         }
@@ -156,9 +167,11 @@ internal data class MapSettings(
         private const val KEY_GPS_MODE = "gpsMode"
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"
         private const val KEY_AUTO_PAUSE = "autoPause"
+        private const val KEY_START_COUNTDOWN = "startCountdown"
         private const val KEY_LAPS = "laps"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val KEY_NAME_PLACEMENT = "namePlacement"
+        private const val KEY_PANEL_FORM = "panelForm"
         private const val KEY_TILT = "tiltDegrees"
         private const val METERS_PER_KM = 1000.0
         private const val METERS_PER_MILE = 1609.344

@@ -1355,7 +1355,7 @@ Lines Drive(Target & target, activity_journal::Contents const & journal, std::st
         }
         else if constexpr (std::is_same_v<T, activity_journal::Progress>)
         {
-          target.Progress(mono, data.m_passedMeters);
+          target.Progress(mono, data.m_passedMeters.value_or(0));
         }
         else if constexpr (std::is_same_v<T, UserAction>)
         {

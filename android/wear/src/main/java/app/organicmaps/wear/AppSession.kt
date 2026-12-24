@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateUtils
+import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
@@ -16,6 +17,7 @@ import app.organicmaps.wear.route.AheadKind
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.route.Workout
@@ -149,6 +151,8 @@ internal class AppSession private constructor(private val app: Context, platform
         task = NavigationTask(app, navigator)
         navigator.onActiveChanged = { isActive ->
             model.setTracking(isActive)
+            // Also when another one began meanwhile: a route from the phone.
+            navigator.countdown.cancel()
             checkSensors()
             if (isActive) {
                 task.start()
@@ -157,6 +161,10 @@ internal class AppSession private constructor(private val app: Context, platform
                 task.stop()
             }
         }
+        navigator.countdown.isNeeded = { isOutingRunning ->
+            SessionNative.nativeIsCountdownNeeded(state.settings.startCountdown, isByUser = true, isOutingRunning)
+        }
+        navigator.countdown.onChanged = ::countdownChanged
         navigator.guide.onProgress = task::update
         model.applySettings(settings)
         val paths =
@@ -177,6 +185,15 @@ internal class AppSession private constructor(private val app: Context, platform
         navigator.checkRecovery()
     }
 
+    // The precise positions and the heart rate are there by the start, with the wrist down too.
+    private fun countdownChanged(type: RouteType?) {
+        model.awaitPosition(type != null || navigator.isWaitingForPosition)
+        if (type != null) sensors.warmUp(type) else sensors.coolDown()
+        if (navigator.isActive) return
+        model.setTracking(type != null)
+        if (type != null) task.start() else task.stop()
+    }
+
     /** Also as the app comes to the front: the access may be given in the settings. */
     fun checkSensors() {
         state.lacksSensors = navigator.workout.type.isMeasured && sensors.missingAccess.isNotEmpty()
@@ -194,9 +211,16 @@ internal class AppSession private constructor(private val app: Context, platform
     /** The last of the start's access questions is answered: the workout begins now if it went nowhere yet. */
     fun accessAnswered() = navigator.workout.accessAnswered()
 
-    /** A recording of the kind last chosen in the menu; during any workout the place is marked. */
+    /** The screen's main action; a countdown is over any screen, whichever came to it last. */
+    fun mainAction() {
+        if (navigator.countdown.isRunning) navigator.countdown.skip() else state.mainActions.perform()
+    }
+
+    /** A recording of the kind last chosen in the menu, its countdown cut short; in a workout the place is marked. */
     fun recordOrMark() {
-        if (navigator.workout.isRunning) {
+        if (navigator.countdown.isRunning) {
+            navigator.countdown.skip()
+        } else if (navigator.workout.isRunning) {
             markPlace()
         } else {
             state.clearSelection()

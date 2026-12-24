@@ -197,7 +197,15 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
         color = buffer.int,
     )
 
-    private companion object {
+    /** Where [drawWayName] draws the name by the position, in screen pixels; null without one. */
+    fun wayNameFrame(position: FloatArray?): RectF? {
+        val name = wayName ?: return null
+        if (position == null) return null
+        setCentered(position[0] + name.label.center.x, position[1] + name.label.center.y, name.width, name.height)
+        return RectF(dst)
+    }
+
+    companion object {
         // The halo's stroke as a share of the font size, centered on the glyph outline (WatchCanvas.mm).
         const val HALO_STROKE = 0.24f
     }

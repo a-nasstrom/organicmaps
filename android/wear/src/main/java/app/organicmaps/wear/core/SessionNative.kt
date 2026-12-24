@@ -63,6 +63,20 @@ internal object SessionNative {
         const val PAUSE_COUNT = 9
     }
 
+    /** The layout of [nativeCountdownStep] (wearable::start_countdown::Step). */
+    object Countdown {
+        /** To show, 0: the outing begins. */
+        const val NUMBER = 0
+
+        /** wearable::start_countdown::Tap: [TAP_LIGHT], [TAP_STRONG] or none. */
+        const val TAP = 1
+        const val NEXT_SECONDS = 2
+        const val RING_SHARE = 3
+
+        const val TAP_LIGHT = 1
+        const val TAP_STRONG = 2
+    }
+
     const val EVENT_SIZE = 6
     const val SAMPLE_SIZE = 5
     const val TRACK_SIZE = 5
@@ -103,6 +117,17 @@ internal object SessionNative {
      */
     @JvmStatic
     external fun nativeStartKind(lastChosen: Int): Int
+
+    /** Whether a start waits for 3, 2, 1 (wearable::start_countdown::IsNeeded). */
+    @JvmStatic
+    external fun nativeIsCountdownNeeded(isOn: Boolean, isByUser: Boolean, isOutingRunning: Boolean): Boolean
+
+    /**
+     * The countdown these seconds after its beginning, infinity for a start at once ([Countdown] for the layout);
+     * [shown] is the number shown before, 0 for none.
+     */
+    @JvmStatic
+    external fun nativeCountdownStep(seconds: Double, shown: Int): DoubleArray
 
     /** The kind is wearable::WorkoutKind's number, the type the RouteType's; autoPause the user's setting. */
     @Suppress("LongParameterList")
@@ -149,6 +174,13 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean
 
+    /**
+     * Not a recording, nor one since the arrival at a mark (wearable::WorkoutSession::IsNavigation): a recovered one's
+     * question, and whether its route is missed.
+     */
+    @JvmStatic
+    external fun nativeIsNavigation(session: Long): Boolean
+
     /** Some way counted: a workout without one begins anew once the start's access questions are answered. */
     @JvmStatic
     external fun nativeHasCountedWay(session: Long): Boolean
@@ -194,6 +226,14 @@ internal object SessionNative {
     /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
     @JvmStatic
     external fun nativeProgress(session: Long, mono: Double, meters: Double)
+
+    /**
+     * The guidance reached its route's end: whether the outing ends there; back at a mark it goes on, without the
+     * route (wearable::WorkoutSession::OnArrival). [backMark]: the mark's number on a way back, 0 the start, negative
+     * for any other route.
+     */
+    @JvmStatic
+    external fun nativeEndsAtArrival(session: Long, mono: Double, backMark: Int): Boolean
 
     /** The progress journaled last; NaN for none. */
     @JvmStatic

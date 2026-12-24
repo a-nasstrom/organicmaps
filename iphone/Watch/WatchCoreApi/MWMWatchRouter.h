@@ -757,6 +757,32 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// How a number of the countdown is felt (wearable::start_countdown::Tap).
+typedef NS_ENUM(NSInteger, MWMWatchCountdownTap) {
+  MWMWatchCountdownTapNone,
+  MWMWatchCountdownTapLight,
+  MWMWatchCountdownTapStrong,
+} NS_SWIFT_NAME(WatchCountdownTap);
+
+/// 3, 2, 1 before an outing (wearable::start_countdown::Step).
+NS_SWIFT_NAME(WatchCountdownStep)
+@interface MWMWatchCountdownStep : NSObject
+/// Only before an outing the user starts, with the setting on.
++ (BOOL)isNeededWhenOn:(BOOL)isOn
+                byUser:(BOOL)isByUser
+         outingRunning:(BOOL)isOutingRunning NS_SWIFT_NAME(isNeeded(isOn:isByUser:isOutingRunning:));
+/// `seconds` after the beginning, infinity for a start at once; `shown` is the number shown before, 0 for none.
+- (instancetype)initWithSeconds:(double)seconds shown:(NSInteger)shown NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+/// To show, 0: the outing begins.
+@property(nonatomic, readonly) NSInteger number;
+/// Of the ring around the number, from 1 at the first one.
+@property(nonatomic, readonly) double ringShare;
+@property(nonatomic, readonly) MWMWatchCountdownTap tap;
+/// Until the next step.
+@property(nonatomic, readonly) double nextSeconds;
+@end
+
 /// A workout's state from its inputs (wearable::WorkoutSession): the moving time with auto-pauses, the way,
 /// the laps, back at the start, the samples and the live values. Every input is journaled to a file first: a
 /// file left by a killed app is the workout to recover, replayed to the state it had. Its times are those of
@@ -794,9 +820,11 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) MWMWatchWorkoutKind kind;
 /// Recovered from the journal of a navigation still on the approach to its route's start: led on to it.
 @property(nonatomic, readonly) BOOL waitsForRoute;
-/// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
-/// the recovery question's wording).
+/// Started without a route, as journaled at its start.
 @property(nonatomic, readonly) BOOL isFree;
+/// Not a recording, nor one since the arrival at a mark (wearable::WorkoutSession::IsNavigation): the recovery
+/// question's wording (C0-3), and whether a route is missed.
+@property(nonatomic, readonly) BOOL isNavigation;
 /// Some way counted: a workout without one begins anew once the start's access questions are answered
 /// (wearable::WorkoutSession::HasCountedWay).
 @property(nonatomic, readonly) BOOL hasCountedWay;
@@ -824,6 +852,10 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.
 @property(nonatomic, readonly, nullable) NSNumber * passedMeters;
+/// The guidance reached its route's end: whether the outing ends there; back at a mark it goes on, without the route
+/// (wearable::WorkoutSession::OnArrival). `backMark`: the mark's number on a way back, 0 the start, nil for any other
+/// route.
+- (BOOL)endsAtArrivalWithBackMark:(nullable NSNumber *)backMark NS_SWIFT_NAME(endsAtArrival(backMark:));
 /// How a recovered navigation goes on, the core's one decision for both watches (wearable::GetResumeCourse): by the
 /// roads built again from the user, as a reroute; a trail or a track from where the user is on it, searched only
 /// forward from the progress, with no approach; killed on the approach (`waitsForRoute`), through the route's start or

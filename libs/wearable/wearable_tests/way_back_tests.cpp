@@ -85,9 +85,11 @@ double DistanceTo(std::vector<m2::PointD> const & line, m2::PointD const & point
 class Outing
 {
 public:
-  explicit Outing(m2::PointD const & start = At(0, 0)) : m_place(start)
+  explicit Outing(m2::PointD const & start = At(0, 0), VehicleType vehicle = VehicleType::Pedestrian) : m_place(start)
   {
     WorkoutSession::Config config;
+    config.m_kind = workout_session::GetKind(vehicle);
+    config.m_vehicle = vehicle;
     config.m_autoPause = true;
     config.m_isFree = true;
     config.m_distanceFilterMeters = 5;
@@ -158,6 +160,8 @@ public:
     return *this;
   }
 
+  bool Arrive(std::optional<int> backMark) { return m_session->OnArrival(kMono + m_seconds, backMark); }
+
   WorkoutSession const & Get() const { return *m_session; }
   m2::PointD const & GetPlace() const { return m_place; }
 
@@ -191,13 +195,12 @@ struct Built
 };
 
 // Without a map: the breaks are straight.
-Built Build(WayBack const & back, m2::PointD const & user)
+Built Build(WayBack const & back, m2::PointD const & user, VehicleType vehicle = VehicleType::Pedestrian)
 {
   WearableFramework framework({});
   RouteBuilder builder(framework.GetDataSource());
   Built built;
-  TEST_EQUAL(builder.BuildWayBack(VehicleType::Pedestrian, user, ToPoints(back.m_line), back.m_breaks, built.m_route,
-                                  built.m_breaks),
+  TEST_EQUAL(builder.BuildWayBack(vehicle, user, ToPoints(back.m_line), back.m_breaks, built.m_route, built.m_breaks),
              RouterResultCode::NoError, ());
   return built;
 }
@@ -216,14 +219,15 @@ struct Told
   double m_finishedAtShare = 0;
 };
 
-Told Walk(Built const & built, std::vector<m2::PointD> const & way, double noise = 5)
+Told Walk(Built const & built, std::vector<m2::PointD> const & way, double noise = 5,
+          VehicleType vehicle = VehicleType::Pedestrian)
 {
-  Guidance guidance(built.m_route, VehicleType::Pedestrian);
+  Guidance guidance(built.m_route, vehicle);
   guidance.SetBreaks(built.m_breaks);
   wearable_tests::GpsSimulation simulation;
   simulation.m_stepMeters = 5;
   simulation.m_noiseMeters = noise;
-  auto const fixes = wearable_tests::Simulate(way, 1.4, simulation);
+  auto const fixes = wearable_tests::Simulate(way, vehicle == VehicleType::Bicycle ? 5 : 1.4, simulation);
   Told told;
   for (size_t i = 0; i < fixes.size() && !told.m_finished; ++i)
   {
@@ -730,6 +734,82 @@ UNIT_TEST(WayBack_ProgressAfterAKill)
   TEST_EQUAL(session->GetDoneBeforeMeters(), 0, ());
   session.reset();
   std::filesystem::remove(path);
+}
+
+// Back at a mark the outing goes on, without the route: its way counts on, and from there Back leads to the start,
+// where it ends.
+UNIT_TEST(WayBack_ArrivedAtAMark)
+{
+  for (auto const vehicle : {VehicleType::Pedestrian, VehicleType::Bicycle})
+  {
+    double const speed = vehicle == VehicleType::Bicycle ? 5 : 1.4;
+    Outing outing(At(0, 0), vehicle);
+    outing.Go(At(0, 600), speed).Mark().Go(At(0, 1200), speed);
+    auto const arrive = [&](int mark)
+    {
+      auto const built = Build(Back(outing, mark), outing.GetPlace(), vehicle);
+      auto const way = built.m_route->GetPoly().GetPoints();
+      TEST(Walk(built, way, 5, vehicle).m_finished, (vehicle, mark));
+      for (auto const & point : way)
+        outing.Go(point, speed);
+      return outing.Arrive(mark);
+    };
+
+    TEST(!arrive(1), (vehicle));
+    TEST_EQUAL(outing.Get().GetState(), WorkoutSession::State::Running, (vehicle));
+    double const meters = outing.Get().GetSummary().m_meters;
+    outing.Go(At(300, 600), speed);
+    TEST_ALMOST_EQUAL_ABS(outing.Get().GetSummary().m_meters, meters + 300, 20.0, (vehicle));
+    outing.Go(At(0, 600), speed);
+    TEST_EQUAL(GetBackChoices(outing.Get(), BackSetting::Track), (std::vector<BackChoice>{{0, BackMode::Track}}), ());
+    TEST(arrive(0), (vehicle));
+
+    // A place, a trail or a track, not a way back.
+    TEST(outing.Arrive({}), (vehicle));
+  }
+}
+
+// Killed after a way back to a mark ended: the outing is no navigation without its route, but a recording; until the
+// next route.
+UNIT_TEST(WayBack_KilledAfterAMark)
+{
+  auto const path = GetPlatform().TmpPathForFile("way_back_arrived.journal");
+  auto session = std::make_unique<WorkoutSession>(WorkoutSession::Config{}, path, kMono, kWall);
+  double mono = kMono;
+  auto const kill = [&]
+  {
+    session.reset();
+    session = WorkoutSession::Recover(path, mono += 60, kWall + 60'000);
+    TEST(session, ());
+  };
+  session->OnProgress(++mono, 0);
+  session->OnProgress(++mono, 400);
+  kill();
+  TEST(session->IsNavigation(), ());
+  TEST_ALMOST_EQUAL_ABS(session->GetPassedMeters().value_or(0), 400.0, 0.1, ());
+
+  TEST(!session->OnArrival(++mono, 1), ());
+  TEST(!session->IsNavigation(), ());
+  kill();
+  TEST(!session->IsNavigation(), ());
+  TEST(!session->GetPassedMeters(), ());
+
+  // Another route from there begins anew.
+  session->OnProgress(++mono, 0);
+  TEST(session->IsNavigation(), ());
+  TEST_EQUAL(session->GetDoneBeforeMeters(), 0, ());
+  kill();
+  TEST(session->IsNavigation(), ());
+  TEST(session->OnArrival(++mono, 0), ());
+  TEST(session->IsNavigation(), ());
+  session.reset();
+  std::filesystem::remove(path);
+
+  WorkoutSession::Config config;
+  config.m_isFree = true;
+  WorkoutSession recording(config, "", kMono, kWall);
+  recording.OnProgress(kMono + 1, 0);
+  TEST(!recording.IsNavigation(), ());
 }
 
 // A pause at one place and a gap of a few meters break nothing: the line goes on straight.

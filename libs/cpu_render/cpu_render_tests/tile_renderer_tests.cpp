@@ -161,6 +161,25 @@ UNIT_TEST(OutdoorPlaces_ByTypes)
   TEST(!get({{"amenity", "shelter"}, {"highway", "bus_stop"}}), ());
 }
 
+UNIT_TEST(OutdoorPlaces_Passes)
+{
+  classificator::Load();
+  auto const get = [](std::vector<base::StringIL> const & paths)
+  {
+    feature::TypesHolder types;
+    for (auto const & path : paths)
+      types.Add(classif().GetTypeByPath(path));
+    return types;
+  };
+  TEST(IsPass(get({{"mountain_pass"}})), ());
+  TEST(IsPass(get({{"natural", "saddle"}})), ());
+  TEST(IsPass(get({{"tourism", "viewpoint"}, {"natural", "saddle"}})), ());
+  TEST(!IsPass(get({{"natural", "peak"}})), ());
+  // Not among the places ahead on a route.
+  TEST(!GetOutdoorPlace(get({{"mountain_pass"}})), ());
+  TEST(!GetOutdoorPlace(get({{"natural", "saddle"}})), ());
+}
+
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_EmptyTile)
 {
   TileRenderer const renderer(m_dataSource, {});

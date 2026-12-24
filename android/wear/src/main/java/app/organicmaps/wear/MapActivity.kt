@@ -116,7 +116,7 @@ class MapActivity : ComponentActivity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val isPress = event.isTracking && !event.isCanceled
         when (keyCode) {
-            KeyEvent.KEYCODE_STEM_1 -> if (isPress) session.state.mainActions.perform()
+            KeyEvent.KEYCODE_STEM_1 -> if (isPress) session.mainAction()
             KeyEvent.KEYCODE_STEM_2 -> if (isPress) session.recordOrMark()
             else -> return super.onKeyUp(keyCode, event)
         }

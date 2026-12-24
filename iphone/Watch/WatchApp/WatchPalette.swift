@@ -36,6 +36,15 @@ struct WatchPalette: Equatable {
     }
     return Color(argb: look[keyPath: role])
   }
+
+  /// Of the minimal panel, the core's choice; nil in the usual state, when its parts have their own colors.
+  func minimalPanel(_ state: WatchMinimalState) -> Color? {
+    let argb = WatchMinimalPanel.color(state, in: view)
+    guard argb != 0 else { return nil }
+    // One of the view's colors: the system's own where the view has them.
+    let role = [\WatchLook.accent, \.danger, \.pause].first { look[keyPath: $0] == argb }
+    return role.map { self[dynamicMember: $0] } ?? Color(argb: argb)
+  }
 }
 
 private struct PaletteKey: EnvironmentKey {

@@ -29,6 +29,7 @@ typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
   MWMWatchMenuEntryRecord,
   MWMWatchMenuEntryTrails,
   MWMWatchMenuEntrySearch,
+  MWMWatchMenuEntryPickPoint,
   MWMWatchMenuEntryBookmarks,
   MWMWatchMenuEntryHistory,
   MWMWatchMenuEntryMaps,
@@ -39,11 +40,14 @@ typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
 
 /// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
 typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
-  MWMWatchSettingsRowMapGroup,
-  MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowOutingScreenGroup,
+  MWMWatchSettingsRowPanel,
   MWMWatchSettingsRowCompass,
-  MWMWatchSettingsRowAutoZoom,
   MWMWatchSettingsRowZoomButtons,
+  MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowStartCountdown,
+  MWMWatchSettingsRowMapGroup,
+  MWMWatchSettingsRowAutoZoom,
   MWMWatchSettingsRowLargeLabels,
   MWMWatchSettingsRowBookmarkNames,
   MWMWatchSettingsRowOutingGroup,
@@ -102,6 +106,8 @@ NS_SWIFT_NAME(WatchLists)
                             isRecording:(BOOL)isRecording
                             hasPosition:(BOOL)hasPosition
     NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:));
+/// The entries wanted during an outing, rows after its cards.
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition NS_SWIFT_NAME(outingMenu(hasPosition:));
 + (NSArray<NSNumber *> *)settings;
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
@@ -246,12 +252,14 @@ NS_SWIFT_NAME(WatchHeading)
 
 /// The power plan's heading filter: smaller changes of the compass are not taken.
 - (void)setCompassFilter:(double)degrees;
+/// The power plan's distance filter: with one a user standing gets no positions; 0 while the GPS rests.
+- (void)setDistanceFilter:(double)meters;
 /// A valid reading of the compass, now.
 - (void)addCompass:(double)degrees NS_SWIFT_NAME(addCompass(_:));
 /// The compass stopped: its old look goes.
 - (void)stopCompass;
 /// Whether the user moves, by the running workout's session or the map's tracker (its same stop): moving, the course
-/// is trusted from 0.5 m/s; standing, it is held for 8 s, then gone.
+/// is trusted from 0.5 m/s; standing, it is held for 8 s from the stop itself, told by the positions, then gone.
 - (void)setMoving:(BOOL)isMoving;
 /// An outing goes on: it begins without the course held from before it.
 - (void)setOuting:(BOOL)isOuting;
@@ -266,6 +274,9 @@ NS_SWIFT_NAME(WatchHeading)
 /// Nothing glides until the next reading: no more steps are worth drawing.
 @property(nonatomic, readonly) BOOL isSettled;
 
+/// Whether the position button turns the map: with the Compass setting off only on an outing (wearable::MayTurnMap).
++ (BOOL)mayTurnMapOnOuting:(BOOL)isOuting
+               usesCompass:(BOOL)usesCompass NS_SWIFT_NAME(mayTurnMap(isOuting:usesCompass:));
 /// The map's heading after a change: turned only by 5° or more unless forced (wearable::TurnMap). Asked to turn with
 /// the user, on an outing along the way, without one along the compass (wearable::GetMapTurn).
 + (double)turnMapOnOuting:(BOOL)isOuting

@@ -65,7 +65,7 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val navigator = state.navigator
     val guide = navigator.guide.takeIf { navigator.phase == Navigator.Phase.NAVIGATING }
     val now = guide?.state
-    val passing = guide?.passingStep()
+    val passing = navigator.guide.passingStep()
     val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
     val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })
     val events = navigator.workout.events
@@ -123,7 +123,7 @@ private fun AppState.waitingNotices(
     PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
     when (passing) {
         is GuidanceStep.RouteStart -> PanelNotice.ROUTE_START
-        is GuidanceStep.StopReached -> PanelNotice.STOP_REACHED
+        is GuidanceStep.StopReached, is GuidanceStep.MarkReached -> PanelNotice.STOP_REACHED
         is GuidanceStep.Daylight -> PanelNotice.DAYLIGHT
         is GuidanceStep.Near -> PanelNotice.PLACE_AHEAD
         else -> null

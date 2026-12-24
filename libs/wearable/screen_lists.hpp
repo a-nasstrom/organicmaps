@@ -26,6 +26,8 @@ enum class MenuEntry : uint8_t
   // The trails nearby and the round trips.
   Trails,
   Search,
+  // A point of the map under the mark in its middle (pick_point.hpp).
+  PickPoint,
   Bookmarks,
   // The outings done.
   History,
@@ -49,15 +51,24 @@ struct MenuState
 
 std::vector<MenuEntry> GetMenu(MenuState const & state);
 
-// The settings in three groups, each group's header a row of its own.
+// The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition);
+
+// The settings in four groups, each group's header a row of its own.
 enum class SettingsRow : uint8_t
 {
-  MapGroup,
-  Appearance,
+  // What the map's screen shows during an outing.
+  OutingScreenGroup,
+  // The usual panel or the minimal one (PanelForm).
+  Panel,
   Compass,
-  AutoZoom,
   // The +/- buttons, off by default: the double tap and the crown or the bezel zoom.
   ZoomButtons,
+  Appearance,
+  // 3, 2, 1 before an outing (start_countdown.hpp), on by default.
+  StartCountdown,
+  MapGroup,
+  AutoZoom,
   LargeLabels,
   BookmarkNames,
   OutingGroup,

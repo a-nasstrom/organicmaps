@@ -112,25 +112,26 @@ internal class MenuItem(
 internal fun MenuScreen(items: List<MenuItem>) {
     // As the watchOS menu: the app's name, not translated.
     ListScreen(stringResource(R.string.app_name)) {
-        items.forEach { item ->
-            row { modifier, transformation ->
-                FilledTonalButton(
-                    onClick = item.onClick,
-                    modifier = modifier,
-                    transformation = transformation,
-                    icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                    // At a larger text size the long titles first smaller, then running (S15).
-                    label = { RowLabel(stringResource(item.title)) },
-                    secondaryLabel = item.subtitle?.let { { Marquee(it) } },
-                    colors =
-                        if (item.isStop) {
-                            dangerButtonColors()
-                        } else {
-                            ButtonDefaults.filledTonalButtonColors()
-                        },
-                )
-            }
-        }
+        items.forEach { menuRow(it) }
+    }
+}
+
+internal fun ListRows.menuRow(item: MenuItem) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = item.onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(item.icon), contentDescription = null) },
+            label = { RowLabel(stringResource(item.title)) },
+            secondaryLabel = item.subtitle?.let { { Marquee(it) } },
+            colors =
+                if (item.isStop) {
+                    dangerButtonColors()
+                } else {
+                    ButtonDefaults.filledTonalButtonColors()
+                },
+        )
     }
 }
 
@@ -168,14 +169,23 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 }
 
 /** The settings chosen on a screen of their own. */
-internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS, BACK_LEADS }
+internal enum class SettingChoice {
+    PANEL,
+    APPEARANCE,
+    NAMES,
+    GPS_MODE,
+    MAX_HEART_RATE,
+    ROUTE_OPTIONS,
+    BACK_LEADS,
+    UNITS,
+}
 
 /** Where the settings lead. */
 internal class SettingsLinks(private val open: (SettingChoice) -> Unit) {
     fun to(choice: SettingChoice): () -> Unit = { open(choice) }
 }
 
-/** The settings that apply to the map and the navigation now, in the core's three groups as on watchOS. */
+/** The settings that apply to the map and the navigation now, in the core's four groups as on watchOS. */
 @Composable
 internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
     val texts = SettingsTexts.of(state)
@@ -190,12 +200,14 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
 /** What the settings' rows show, read where strings can be. */
 @Suppress("LongParameterList")
 private class SettingsTexts(
+    val panel: String,
     val appearance: String,
     val units: String,
     val namePlacement: String,
     val gpsMode: String,
     val maxHeartRate: String,
     val backSetting: String,
+    val outingScreenTitle: String,
     val mapTitle: String,
     val outingTitle: String,
     val systemTitle: String,
@@ -206,12 +218,14 @@ private class SettingsTexts(
         fun of(state: AppState): SettingsTexts {
             val settings = state.settings
             return SettingsTexts(
+                panel = stringResource(settings.panelForm.title),
                 appearance = settings.appearance.title(),
                 units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres),
                 namePlacement = stringResource(settings.namePlacement.title),
                 gpsMode = stringResource(settings.gpsMode.title),
                 maxHeartRate = heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto),
                 backSetting = stringResource(settings.backSetting.title),
+                outingScreenTitle = stringResource(R.string.watch_outing_screen),
                 mapTitle = stringResource(R.string.map),
                 outingTitle = stringResource(R.string.watch_outing),
                 systemTitle = stringResource(R.string.watch_system),
@@ -230,10 +244,20 @@ private fun ListRows.settingsRow(
 ) {
     val settings = state.settings
     when (row) {
+        ScreenLists.SettingsRow.OUTING_SCREEN_GROUP -> section(texts.outingScreenTitle)
+
+        ScreenLists.SettingsRow.PANEL ->
+            choice(R.string.watch_panel, links.to(SettingChoice.PANEL)) { texts.panel }
+
         ScreenLists.SettingsRow.MAP_GROUP -> section(texts.mapTitle)
 
         ScreenLists.SettingsRow.APPEARANCE ->
             choice(R.string.pref_appearance_title, links.to(SettingChoice.APPEARANCE)) { texts.appearance }
+
+        ScreenLists.SettingsRow.START_COUNTDOWN ->
+            toggle(R.string.watch_start_countdown, settings.startCountdown) {
+                state.change(settings.copy(startCountdown = it))
+            }
 
         ScreenLists.SettingsRow.COMPASS ->
             toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
@@ -384,6 +408,26 @@ internal fun BackLeadsScreen(state: AppState, onDone: () -> Unit) {
         onDone()
     }
 }
+
+/** How much of the panel there is over the map during an outing. */
+@Composable
+internal fun PanelFormScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_panel),
+        options = PanelForm.entries.map { stringResource(it.title) to it },
+        selected = state.settings.panelForm,
+    ) { form ->
+        state.change(state.settings.copy(panelForm = form))
+        onDone()
+    }
+}
+
+private val PanelForm.title: Int
+    get() =
+        when (this) {
+            PanelForm.USUAL -> R.string.watch_panel_usual
+            PanelForm.MINIMAL -> R.string.watch_panel_minimal
+        }
 
 /** What the heart rate's zones count from: the watch does not tell the user's age. */
 @Composable

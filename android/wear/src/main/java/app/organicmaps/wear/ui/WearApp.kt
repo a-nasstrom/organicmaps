@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +100,7 @@ private fun Screens(state: AppState) {
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
         RecoveryDialog(state)
+        if (state.ambient == null) StartCountdownScreen(state.navigator.countdown)
         if (state.ambient == null) RebuildFailureDialog(state.navigator)
         PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
@@ -169,7 +171,6 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
     var isAskingStop by remember { mutableStateOf(false) }
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val navigator = state.navigator
-    val position = state.model.myPosition()
     // The core's entries in its order, the same as on watchOS (wearable::screen::GetMenu): the two ways to start an
     // outing first, what is set up once last.
     val entries =
@@ -177,9 +178,9 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
             isActive = navigator.phase != Navigator.Phase.IDLE || navigator.workout.isRunning,
             hasPhoneRoute = state.phoneRoute.route != null,
             isRecording = navigator.workout.isRunning,
-            hasPosition = position != null,
+            hasPosition = state.model.myPosition() != null,
         )
-    val links = MenuLinks(go, toMap, updateMaps, position) { isAskingStop = true }
+    val links = MenuLinks(go, toMap, updateMaps) { isAskingStop = true }
     MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
     StopDialog(isAskingStop, state.navigator.isRecordingOnly, { isAskingStop = false }) {
         isAskingStop = false
@@ -188,12 +189,27 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
     }
 }
 
+/** The menu's rows wanted during an outing, after its cards. */
+@Composable
+private fun outingMenu(state: AppState, navController: NavHostController): List<MenuItem> {
+    val myPosition = stringResource(R.string.core_my_position)
+    val iAmHere = stringResource(R.string.share_my_position)
+    // The position is no state of Compose's: looked at again as the outing's values come.
+    val hasPosition by remember {
+        derivedStateOf {
+            state.navigator.workout.values
+            state.model.myPosition() != null
+        }
+    }
+    val links = MenuLinks({ screen -> { navController.navigate(screen) } }, toMap = {}, updateMaps = null, askStop = {})
+    return ScreenLists.outingMenu(hasPosition).mapNotNull { menuItem(it, state, links, myPosition, iAmHere) }
+}
+
 /** Where the menu's rows lead. */
 private class MenuLinks(
     val go: (String) -> () -> Unit,
     val toMap: () -> Unit,
     val updateMaps: String?,
-    val position: Pair<Double, Double>?,
     val askStop: () -> Unit,
 )
 
@@ -224,6 +240,9 @@ private fun menuItem(
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
 
+        // Not drawn here yet.
+        ScreenLists.MenuEntry.PICK_POINT -> null
+
         ScreenLists.MenuEntry.BOOKMARKS ->
             MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))
 
@@ -245,8 +264,9 @@ private fun menuItem(
 
         // As the phone's, through its share sheet.
         ScreenLists.MenuEntry.SHARE_LOCATION ->
-            links.position?.let { (lat, lon) ->
-                MenuItem(R.drawable.ic_share, R.string.share_my_location) { state.share(lat, lon, myPosition, iAmHere) }
+            MenuItem(R.drawable.ic_share, R.string.share_my_location) {
+                // Where the user is by now, not as the list was opened.
+                state.model.myPosition()?.let { (lat, lon) -> state.share(lat, lon, myPosition, iAmHere) }
             }
 
         ScreenLists.MenuEntry.SETTINGS -> MenuItem(
@@ -369,7 +389,7 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
             state,
             onAhead = { navController.navigate(Screen.AHEAD) },
             onField = { navController.navigate(Screen.field(it.ordinal)) },
-            onSettings = { navController.navigate(Screen.SETTINGS) },
+            menu = outingMenu(state, navController),
         ) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }
     composable(Screen.START_WORKOUT) {
@@ -542,6 +562,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
                         SettingChoice.APPEARANCE -> Screen.APPEARANCE
                         SettingChoice.UNITS -> Screen.UNITS
                         SettingChoice.BACK_LEADS -> Screen.BACK_LEADS
+                        SettingChoice.PANEL -> Screen.PANEL
                     },
                 )
             },
@@ -552,6 +573,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
     composable(Screen.BACK_LEADS) { BackLeadsScreen(state) { navController.popBackStack() } }
+    composable(Screen.PANEL) { PanelFormScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
 
@@ -625,6 +647,7 @@ private object Screen {
     const val NAMES = "names"
     const val UNITS = "units"
     const val BACK_LEADS = "backLeads"
+    const val PANEL = "panel"
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"

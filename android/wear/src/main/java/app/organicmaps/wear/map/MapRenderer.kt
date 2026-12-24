@@ -48,7 +48,25 @@ internal data class MapScene(
     /** Where the zoom goes: the camera's own when it stays. */
     val zoomTarget: Double = camera.zoom,
     val isDragging: Boolean = false,
-)
+    /** The uptime of the last zoom by hand, which the ring of scale follows; 0 where none is shown. */
+    val zoomedByHandAt: Long = 0,
+    /** Where the map keeps the position it follows, x and y in pixels; null once it is moved. */
+    val followedPx: FloatArray? = null,
+    /** What lies over the map: fours of left, top, right, bottom in pixels. */
+    val controls: FloatArray = FloatArray(0),
+    /** The minimal panel's of them, which the names keep off. */
+    val panelMark: RectF? = null,
+) {
+    /**
+     * What the names in capsules keep to of the width (wearable::Outing): the way's is beside the mark too, but for a
+     * position lower than it.
+     */
+    fun capsulesWidthPx(widthPx: Int): Float {
+        val mark = panelMark ?: return freeWidthPx
+        val isUnder = followedPx != null && followedPx[1] > mark.bottom
+        return if (isUnder) freeWidthPx else widthPx - mark.right
+    }
+}
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
 internal data class MapMark(
@@ -126,6 +144,7 @@ internal class MapRenderer(
     private val positionPainter = PositionPainter(density)
     private val userPainter = UserPainter()
     private val pinPainter = PinPainter(pin, density)
+    private val scaleRing = ScaleRingPainter(density, handler, ::requestDisplay)
     private val main = Handler(Looper.getMainLooper())
 
     // Main thread: tells the latest search's results from an earlier one's.
@@ -493,6 +512,7 @@ internal class MapRenderer(
     private fun applyStyle(old: Look, new: Look, force: Boolean): Boolean {
         if (!force && old.outdoors == new.outdoors && old.view == new.view) return false
         positionPainter.setColors(Palette.of(new.view))
+        scaleRing.setColors(Palette.of(new.view))
         // The views' symbols differ.
         if (WearMapNative.nativeSetStyle(map, new.outdoors, new.view.ordinal) || force) {
             val png = WearMapNative.nativeSymbolsPng(map)
@@ -543,6 +563,7 @@ internal class MapRenderer(
         val target = surface ?: return
         if (map == 0L || widthPx == 0 || heightPx == 0) return
         val current = scene
+        scaleRing.update(current.zoomedByHandAt)
         if (current.drawsMap) updateFrame(current)
         val canvas =
             try {
@@ -583,7 +604,7 @@ internal class MapRenderer(
             position != null,
             position?.lat ?: 0.0,
             position?.lon ?: 0.0,
-            current.freeWidthPx,
+            current.capsulesWidthPx(widthPx),
             current.isRoundScreen,
             widthPx,
             heightPx,
@@ -666,17 +687,6 @@ internal class MapRenderer(
         rect.bottom,
     )
 
-    private fun isClearOf(position: FloatArray?, rect: RectF): Boolean = position == null ||
-        WearMapNative.nativeIsNameClearOf(
-            position[0],
-            position[1],
-            PositionPainter.REACH_DP * density,
-            rect.left,
-            rect.top,
-            rect.right,
-            rect.bottom,
-        )
-
     // The last frame where the camera shows its center now, then the position over it.
     private fun drawScene(canvas: Canvas, current: MapScene) {
         val camera = current.camera
@@ -690,9 +700,12 @@ internal class MapRenderer(
             canvas.restore()
             userPainter.drawMarks(canvas, frameToScreen)
             labels.draw(canvas, frameToScreen, shape.turn(camera), symbols) {
-                isNameWhole(current, it) && isClearOf(position, it)
+                val isUnderMark = current.panelMark?.let { mark -> RectF.intersects(mark, it) } == true
+                !isUnderMark && isNameWhole(current, it) && positionPainter.isClearOf(position, it)
             }
         }
+        val size = MapSize(widthPx, heightPx, tileSizePx, look.largeFont)
+        scaleRing.draw(canvas, current, size, position, labels.wayNameFrame(position))
         current.position?.let { mark ->
             val point = position ?: return@let
             val metersPerPx =
@@ -820,8 +833,6 @@ internal class MapRenderer(
         const val FRAME_MARGIN_DP = 48f
         const val DRAG_FRAME_INTERVAL_S = 1.0 / 15
 
-        // The app's time at the top of the screen (AppScaffold): no name of a place goes under it.
-        const val CLOCK_HEIGHT_DP = 20f
         const val LABELS_DELAY_MS = 200L
         const val MS_PER_S = 1000.0
         const val DEFAULT_BACKGROUND = 0xFFEEEEEE.toInt()
@@ -838,3 +849,6 @@ internal class MapRenderer(
         const val TILE_FIELDS = 7
     }
 }
+
+/** The app's time at the top of the screen (AppScaffold): no name of a place goes under it, nor the ring's text. */
+internal const val CLOCK_HEIGHT_DP = 20f

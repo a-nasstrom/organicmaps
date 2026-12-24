@@ -341,6 +341,133 @@ NS_SWIFT_SENDABLE
                                    heading:(double)heading
                                    deltaPx:(CGPoint)deltaPx;
 
+/// Meters on the ground in a pixel of the flat map at the latitude (wearable::GetMetersPerPixel). Pure.
+- (double)metersPerPxAtLatitude:(double)latitude zoom:(double)zoom NS_SWIFT_NAME(metersPerPx(latitude:zoom:));
+
+@end
+
+/// The ring of scale while the user zooms, in the units set (wearable::GetScaleRing).
+NS_SWIFT_NAME(WatchScaleRing)
+NS_SWIFT_SENDABLE
+@interface MWMWatchScaleRing : NSObject
+/// The radius on the ground.
+@property(nonatomic, readonly) double meters;
+/// As written on the ring: "200 m", "1 km", "500 ft", "0.5 mi".
+@property(nonatomic, readonly) NSString * text;
+/// For a screen of this smaller side; `shownMeters` of the ring shown now, 0 for none: it stays while it fits.
+- (instancetype)initWithMetersPerPx:(double)metersPerPx
+                      smallerSidePx:(double)smallerSidePx
+                        shownMeters:(double)shownMeters NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// How much of the ring of scale is seen, as on Wear OS (wearable::ScaleRingFader): whole for 1.5 s after the last
+/// zoom by hand, then it fades in 0.4 s.
+NS_SWIFT_NAME(WatchScaleRingFader)
+@interface MWMWatchScaleRingFader : NSObject
+/// The zoom is changed by hand, now.
+- (void)aim;
+/// The seconds since the last step or aim; infinite: gone at once.
+- (void)step:(double)seconds NS_SWIFT_NAME(step(seconds:));
+/// The ring is gone: no more steps are needed.
+@property(nonatomic, readonly) BOOL isSettled;
+/// From 0, no ring, to 1.
+@property(nonatomic, readonly) double opacity;
+@end
+
+/// The ring of scale on the screen, in pixels.
+NS_SWIFT_NAME(WatchScaleRingShape)
+@interface MWMWatchScaleRingShape : NSObject
+/// Closed.
+@property(nonatomic, readonly) CGPathRef line;
+/// The middle of its text (wearable::GetScaleRingTextPlace).
+@property(nonatomic, readonly) CGPoint textCenter;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@interface MWMWatchMap (ScaleRing)
+/// The ring of this radius lying on the ground around the point, on a screen showing the map as -pointAtCoordinate:
+/// tells; its text, of this size, clear of the controls (as +freeAreaWithControls:). Pure.
+- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
+                                       around:(CLLocationCoordinate2D)ringCenter
+                                   textSizePx:(CGSize)textSizePx
+                                     controls:(NSArray<NSNumber *> *)controls
+                                   pxPerPoint:(double)pxPerPoint
+                                       center:(CLLocationCoordinate2D)center
+                                         zoom:(double)zoom
+                                      heading:(double)heading
+                               centerOffsetPx:(CGPoint)centerOffsetPx
+                                         tilt:(double)tiltDegrees
+                                       sizePx:(CGSize)sizePx
+    NS_SWIFT_NAME(scaleRing(meters:around:textSizePx:controls:pxPerPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+@end
+
+/// Where the ring of scale is on the screen and the room around it, as on Wear OS (wearable::GetScaleRingRoom).
+NS_SWIFT_NAME(WatchScaleRingRoom)
+NS_SWIFT_SENDABLE
+@interface MWMWatchScaleRingRoom : NSObject
+/// The ring's center, pixels.
+@property(nonatomic, readonly) CGPoint centerPx;
+/// `smallerSidePx` of WatchScaleRing.
+@property(nonatomic, readonly) double sidePx;
+/// Around the position the map follows, at its place on the screen.
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx;
+/// Around the middle of what is seen of the moved map; `panelWidth` is the share of the width a panel at the left
+/// takes.
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// What the mark in the middle of the map is drawn to (wearable::PickedPoint::Kind).
+typedef NS_ENUM(NSInteger, MWMWatchPickedKind) {
+  /// Nothing near: the point itself.
+  MWMWatchPickedKindPoint,
+  MWMWatchPickedKindPlace,
+  MWMWatchPickedKindJunction,
+} NS_SWIFT_NAME(WatchPickedKind);
+
+/// What is under the mark while a point of the map is chosen.
+NS_SWIFT_NAME(WatchPicked)
+NS_SWIFT_SENDABLE
+@interface MWMWatchPicked : NSObject
+@property(nonatomic, readonly) MWMWatchPickedKind kind;
+/// Of what is under the mark, not the mark's: the map slides there once it stops.
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+/// May be empty: a junction of nameless ways, a point.
+@property(nonatomic, readonly) NSString * name;
+/// The distance from the user, or the coordinates while the position is not known.
+@property(nonatomic, readonly) NSString * detail;
+/// For the place's card.
+@property(nonatomic, readonly, nullable) MWMWatchPlace * place;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@interface MWMWatchMap (PickPoint)
+/// What is under the mark over this point of the map at this zoom, by the last frame
+/// (wearable::WearableFramework::Pick). `position` is the user's, invalid while not known. Once the mark is on what was
+/// told last, that stays.
+- (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark
+                      zoom:(double)zoom
+                  position:(CLLocationCoordinate2D)position NS_SWIFT_NAME(pick(at:zoom:position:));
+/// Another choice begins: what was told last is forgotten.
+- (void)resetPick;
+/// While the map moves -pickAt: is asked this often at most.
+@property(class, nonatomic, readonly) NSTimeInterval pickStepSeconds;
+@end
+
+/// A part of the mark, a ring with a dot, drawn over the ones before it, as on Wear OS (wearable::PickMarkPart).
+NS_SWIFT_NAME(WatchPickMarkPart)
+NS_SWIFT_SENDABLE
+@interface MWMWatchPickMarkPart : NSObject
+/// Closed, from the point the mark tells, in points of the screen.
+@property(nonatomic, readonly) CGPathRef path;
+/// 0 for a filled shape.
+@property(nonatomic, readonly) CGFloat width;
+@property(nonatomic, readonly) uint32_t argb;
+/// `hasTarget`: the mark is on something.
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view
+                                       hasTarget:(BOOL)hasTarget NS_SWIFT_NAME(parts(in:hasTarget:));
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 NS_ASSUME_NONNULL_END

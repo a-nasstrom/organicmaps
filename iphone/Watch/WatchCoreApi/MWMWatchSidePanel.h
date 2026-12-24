@@ -1,3 +1,4 @@
+#import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
 
 #import <Foundation/Foundation.h>
@@ -172,6 +173,48 @@ NS_SWIFT_NAME(WatchSidePanel)
 /// What the screen tells now, each time it changes and after a press: the seconds after which to say it again, when
 /// the mark it tells is told; nil when it tells none.
 - (nullable NSNumber *)onNotice:(MWMWatchNotice)notice NS_SWIFT_NAME(onNotice(_:));
+@end
+
+/// How much of the panel there is, the user's setting (wearable::screen::PanelForm).
+typedef NS_ENUM(NSInteger, MWMWatchPanelForm) {
+  MWMWatchPanelFormUsual,
+  MWMWatchPanelFormMinimal,
+} NS_SWIFT_NAME(WatchPanelForm);
+
+/// What the minimal panel's color tells (wearable::screen::MinimalState).
+typedef NS_ENUM(NSInteger, MWMWatchMinimalState) {
+  MWMWatchMinimalStateUsual,
+  MWMWatchMinimalStateRerouting,
+  MWMWatchMinimalStatePositionLost,
+  /// Against the route: the sign to turn around takes the number's place.
+  MWMWatchMinimalStateWrongWay,
+  MWMWatchMinimalStateOffRoute,
+  MWMWatchMinimalStatePaused,
+} NS_SWIFT_NAME(WatchMinimalState);
+
+/// The small mark over the map in the panel's place (wearable::screen::MinimalPanel): one number, or the turn as it
+/// comes near. The notices stay the usual panel's: ask them with the turn of MWMWatchSidePanel.
+NS_SWIFT_NAME(WatchMinimalPanel)
+@interface MWMWatchMinimalPanel : NSObject
+
+/// `isRerouting`: MWMWatchNoticeRerouting waits to be told.
+- (instancetype)initWithInput:(MWMWatchSidePanelInput *)input
+                    rerouting:(BOOL)isRerouting NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init(_:isRerouting:));
+- (instancetype)init NS_UNAVAILABLE;
+
+@property(nonatomic, readonly) MWMWatchMinimalState state;
+@property(nonatomic, readonly) MWMWatchPanelField * mainField;
+/// In the number's place while it is there.
+@property(nonatomic, readonly, nullable) MWMWatchPanelTurn * turn;
+/// Along the route, from 0 to 1, for the rim; nil without a route.
+@property(nonatomic, readonly, nullable) NSNumber * progress;
+/// Of the screen's width, taken from the map: none.
+@property(nonatomic, readonly) double share;
+
+/// Of the number, the sign and the rim, 0xAARRGGBB; 0 in the usual state, when each has its own
+/// (wearable::screen::GetMinimalColor).
++ (uint32_t)colorOfState:(MWMWatchMinimalState)state inView:(MWMWatchView)view NS_SWIFT_NAME(color(_:in:));
+
 @end
 
 NS_ASSUME_NONNULL_END

@@ -379,7 +379,7 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
   {
     if (!fits(kProgressSize))
       return {};
-    record.m_data = Progress{FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32).value_or(0)};
+    record.m_data = Progress{FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32)};
     return record;
   }
   case Type::Shown:
@@ -588,6 +588,9 @@ Record Writer::Append(Record const & record)
 
 bool Writer::IsFlushDue(Record const & record) const
 {
+  // The platform deletes the route's file right after: a kill then would tell a route not restored.
+  if (auto const * progress = std::get_if<Progress>(&record.m_data); progress && !progress->m_passedMeters)
+    return true;
   if (std::holds_alternative<UserAction>(record.m_data) || std::holds_alternative<Mark>(record.m_data) ||
       std::holds_alternative<Anchor>(record.m_data))
     return true;
@@ -668,7 +671,7 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, Motion>)
       out << (!data.m_isStill ? "Motion unknown" : (*data.m_isStill ? "Motion still" : "Motion moving"));
     else if constexpr (std::is_same_v<T, Progress>)
-      out << "Progress " << data.m_passedMeters;
+      out << "Progress " << (data.m_passedMeters ? std::to_string(*data.m_passedMeters) : "none");
     else if constexpr (std::is_same_v<T, Shown>)
       out << "Shown " << data.m_movingSeconds;
     else if constexpr (std::is_same_v<T, Terrain>)

@@ -157,6 +157,8 @@
     <string name="core_my_position">La mio posición</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Los mios llugares</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">Puntu nel mapa</string>
     <!-- abbreviation for meters -->
     <string name="m">m</string>
     <!-- abbreviation for kilometers -->

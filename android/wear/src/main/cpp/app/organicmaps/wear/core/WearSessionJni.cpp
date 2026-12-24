@@ -1,5 +1,6 @@
 #include "wearable/personal_pace.hpp"
 #include "wearable/side_panel.hpp"
+#include "wearable/start_countdown.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
@@ -9,6 +10,7 @@
 #include <jni.h>
 
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
@@ -119,6 +121,26 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeStartK
   return static_cast<jint>(wearable::workout_session::GetStartKind(lastChosen));
 }
 
+// Whether a start waits for 3, 2, 1 (wearable::start_countdown::IsNeeded).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsCountdownNeeded(
+    JNIEnv *, jclass, jboolean isOn, jboolean isByUser, jboolean isOutingRunning)
+{
+  return wearable::start_countdown::IsNeeded(isOn, isByUser, isOutingRunning);
+}
+
+// See SessionNative.Countdown for the layout.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCountdownStep(JNIEnv * env, jclass,
+                                                                                                jdouble seconds,
+                                                                                                jint shown)
+{
+  auto const step = wearable::start_countdown::GetStep(seconds, shown);
+  jdouble const values[] = {static_cast<jdouble>(step.m_number), static_cast<jdouble>(step.m_tap), step.m_nextSeconds,
+                            step.m_ringShare};
+  jdoubleArray result = env->NewDoubleArray(std::size(values));
+  env->SetDoubleArrayRegion(result, 0, std::size(values), values);
+  return result;
+}
+
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(
     JNIEnv * env, jclass, jint kind, jint routeType, jboolean autoPause, jboolean isFree, jdouble lapMeters,
@@ -172,6 +194,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWa
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsFree(JNIEnv *, jclass, jlong handle)
 {
   return session_jni::Get(handle).GetHeader().m_isFree;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsNavigation(JNIEnv *, jclass,
+                                                                                           jlong handle)
+{
+  return session_jni::Get(handle).IsNavigation();
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHasCountedWay(JNIEnv *, jclass,
@@ -245,6 +273,14 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgre
                                                                                    jdouble mono, jdouble meters)
 {
   session_jni::Get(handle).OnProgress(mono, meters);
+}
+
+// The mark's number on a way back, 0 the start; negative for any other route.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEndsAtArrival(JNIEnv *, jclass,
+                                                                                            jlong handle, jdouble mono,
+                                                                                            jint backMark)
+{
+  return session_jni::Get(handle).OnArrival(mono, backMark >= 0 ? std::optional<int>(backMark) : std::nullopt);
 }
 
 // Meters along the followed line journaled last; NaN for none.

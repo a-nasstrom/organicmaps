@@ -15,6 +15,12 @@
 #include <vector>
 
 class DataSource;
+class FeatureType;
+
+namespace feature
+{
+class TypesHolder;
+}  // namespace feature
 
 namespace wearable
 {
@@ -90,6 +96,11 @@ private:
 
 // Whether PlacesAhead chooses among these: the map's places, not the user's marks or the route's points.
 bool IsPlaceBadge(cpu_render::OverlayKind kind);
+
+// A road or a path of its own, not a sidewalk or a crossing: those are of their street.
+bool IsNamedWay(feature::TypesHolder const & types);
+// Or its number; empty when it has none.
+std::string GetWayName(FeatureType & way, int8_t lang);
 
 // The name of the way the user goes along.
 class FollowedWay

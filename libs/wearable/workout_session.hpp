@@ -217,6 +217,12 @@ public:
   // new line, and the way done on it goes on from this (Guidance::SetDoneMeters). After more kills their sum; 0 once
   // another line is followed.
   double GetDoneBeforeMeters() const { return m_doneBeforeMeters; }
+  // The guidance reached the end of its route: whether the outing ends there, as at any finish and back at the start.
+  // Back at a mark it goes on, without the route. `backMark`: BackChoice::m_mark of a way back, none for another route.
+  bool OnArrival(double mono, std::optional<int> backMark);
+  // Not a recording: begun with a route, and not going on without one since a mark (OnArrival). For the recovery's
+  // question, and to tell a route that could not be read back.
+  bool IsNavigation() const { return !m_header.m_isFree && !m_isRouteOver; }
   // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
   void SetPaused(double mono, bool paused);
   // ManuallyPaused by the user's SetPaused, not by a relaunch's gap (the recovery's question).
@@ -358,6 +364,7 @@ private:
   bool m_isGpsResting = false;
   std::optional<bool> m_isStill;
   std::optional<double> m_passedMeters;
+  bool m_isRouteOver = false;
   double m_doneBeforeMeters = 0;
   // Relaunched, and no progress since: the next new line is the rest of the last one.
   bool m_isLineCut = false;

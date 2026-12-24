@@ -351,6 +351,136 @@ UNIT_TEST(SidePanel_FitsTheSmallestScreens)
   TEST_GREATER_OR_EQUAL(192 * GetPanelShare(true), 61, ());
 }
 
+UNIT_TEST(MinimalPanel_NumberOrTurn)
+{
+  auto input = Known(false);
+  auto const get = [&input] { return GetMinimalPanel(input, false /* isRerouting */); };
+  auto const testNumber = [&get](Metric metric, std::optional<double> value)
+  {
+    auto const panel = get();
+    TEST_EQUAL(panel.m_state, MinimalState::Usual, ());
+    TEST_EQUAL(panel.m_main.m_metric, metric, ());
+    TEST_EQUAL(panel.m_main.m_value, value, ());
+    TEST(!panel.m_turn, ());
+  };
+  // Without a route no rim.
+  testNumber(Metric::AverageSpeed, 5.5);
+  TEST(!get().m_progress, ());
+  input.m_averageSpeed = {};
+  testNumber(Metric::AverageSpeed, {});
+
+  input = Known(true);
+  testNumber(Metric::AverageSpeed, 5.5);
+  TEST_EQUAL(get().m_progress, 0.35, ());
+
+  // At the usual panel's distance: farther by bicycle, and as the voice tells it.
+  auto & route = *input.m_route;
+  auto const isTurn = [&](double meters, bool isBicycle, double secondsSinceTold = -1)
+  {
+    route.m_metersToTurn = meters;
+    route.m_isTurnDue = IsTurnPanelDue(meters, isBicycle, secondsSinceTold);
+    auto const turn = get().m_turn;
+    TEST_EQUAL(turn.has_value(), GetSidePanel(input).m_turn->m_isEmphasised, (meters));
+    return turn && turn->m_meters == meters && turn->m_isDistanceShown == (meters >= kTurnHereMeters);
+  };
+  TEST(!isTurn(100, false) && isTurn(100, true), ());
+  TEST(!isTurn(400, true) && isTurn(400, true, 2), ());
+  TEST(isTurn(50, false) && isTurn(4, false), ());
+
+  // The finish with its distance also along the phone's route, whose number tells the same.
+  input.m_isRecording = false;
+  TEST(!isTurn(300, false), ());
+  testNumber(Metric::RemainingDistance, 7800);
+  route.m_isTurnFinish = true;
+  route.m_metersLeft = 50;
+  TEST(isTurn(50, false) && isTurn(4, false), ());
+}
+
+UNIT_TEST(MinimalPanel_State)
+{
+  using enum MinimalState;
+  auto input = Known(true);
+  auto & route = *input.m_route;
+  route.m_isTurnDue = true;
+  auto const test = [&input](MinimalState state, bool hasTurn, bool isRerouting = false)
+  {
+    auto const panel = GetMinimalPanel(input, isRerouting);
+    TEST_EQUAL(panel.m_state, state, ());
+    TEST_EQUAL(panel.m_turn.has_value(), hasTurn, (state));
+    // The number stays, whatever goes wrong.
+    TEST_EQUAL(panel.m_main.m_value, 5.5, (state));
+    TEST_EQUAL(panel.m_progress, 0.35, (state));
+  };
+  test(Usual, true);
+  // A turn comes on foot too, while the pause has not ended by itself.
+  input.m_isAutoPaused = true;
+  test(Paused, true);
+  input.m_isAutoPaused = false;
+  input.m_isPausedByUser = true;
+  test(Paused, true);
+
+  // Each over all before it. From the first position off the route, and once it is sure without the distance to it.
+  route.m_metersToRoute = 35;
+  test(OffRoute, false);
+  route.m_metersToRoute = {};
+  route.m_isOffRoute = true;
+  test(OffRoute, false);
+  route.m_isOffRoute = false;
+  route.m_isWrongWay = true;
+  test(WrongWay, false);
+  input.m_isPositionLost = true;
+  test(PositionLost, false);
+  test(Rerouting, false, true);
+
+  input = Known(true);
+  input.m_route->m_isTurnDue = true;
+  // Not the old route's turn.
+  test(Rerouting, false, true);
+  input.m_isPauseProvisional = input.m_isAutoPaused = true;
+  test(PositionLost, false);
+  input.m_isPauseProvisional = input.m_isAutoPaused = false;
+  input.m_isWaitingToResume = true;
+  test(PositionLost, false);
+
+  input = Known(false);
+  input.m_isPausedByUser = true;
+  TEST_EQUAL(GetMinimalPanel(input, false).m_state, Paused, ());
+  input.m_isPositionLost = true;
+  TEST_EQUAL(GetMinimalPanel(input, false).m_state, PositionLost, ());
+}
+
+UNIT_TEST(MinimalPanel_Color)
+{
+  using enum MinimalState;
+  for (int i = 0; i < static_cast<int>(View::Count); ++i)
+  {
+    auto const view = static_cast<View>(i);
+    auto const & look = GetLook(view);
+    TEST(!GetMinimalColor(look, Usual), (view));
+    TEST_EQUAL(GetMinimalColor(look, Rerouting), look.m_accent, (view));
+    TEST_EQUAL(GetMinimalColor(look, PositionLost), look.m_accent, (view));
+    TEST_EQUAL(GetMinimalColor(look, WrongWay), look.m_danger, (view));
+    TEST_EQUAL(GetMinimalColor(look, OffRoute), look.m_danger, (view));
+    TEST_EQUAL(GetMinimalColor(look, Paused), look.m_pause, (view));
+  }
+}
+
+// The map has its width back: the position is in the middle of the screen, or low in its middle.
+UNIT_TEST(MinimalPanel_Anchor)
+{
+  m2::PointD const size(384, 384);
+  for (bool const isRound : {false, true})
+  {
+    auto input = Known(true);
+    input.m_isRoundScreen = isRound;
+    double const share = GetMinimalPanel(input, false).m_share;
+    TEST_EQUAL(share, GetPanelShare(isRound, PanelForm::Minimal), ());
+    TEST_EQUAL(GetFollowedAnchor(size, isRound, share, false /* isLow */), m2::PointD(0.5, 0.5), ());
+    TEST_EQUAL(GetFollowedAnchor(size, isRound, share, true /* isLow */), m2::PointD(0.5, kAheadHeight), ());
+    TEST_EQUAL(GetPanelShare(isRound, PanelForm::Usual), GetSidePanel(input).m_share, ());
+  }
+}
+
 UNIT_TEST(SidePanel_Notice)
 {
   using enum Notice;
@@ -409,16 +539,22 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
     lines.push_back(in);
     lines.push_back(Answer(in));
   };
+  auto const addPanel = [&add](SidePanelInput const & input)
+  {
+    add(ToLine(input));
+    add(ToLine(MinimalInput{input}));
+  };
 
   for (bool const hasRoute : {false, true})
   {
     auto const known = Known(hasRoute);
-    add(ToLine(known));
+    addPanel(known);
+    add(ToLine(MinimalInput{known, true}));
     auto const with = [&](auto && change)
     {
       auto input = known;
       change(input);
-      add(ToLine(input));
+      addPanel(input);
     };
     with([](auto & i) { i.m_isRoundScreen = true; });
     with([](auto & i) { i.m_heartRate = {}; });
@@ -533,7 +669,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
         if (input.m_route->m_isWrongWay)
           waiting.push_back(Notice::WrongWay);
       }
-      add(ToLine(input));
+      addPanel(input);
       waiting.insert(waiting.end(), {Notice::PlaceAhead, Notice::Lap});
       add(ToLine(NoticeInput{GetSidePanel(input).m_turn, waiting}));
     }

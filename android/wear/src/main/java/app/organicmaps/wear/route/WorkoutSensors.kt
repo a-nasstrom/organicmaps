@@ -25,6 +25,7 @@ import androidx.health.services.client.data.ExerciseState
 import androidx.health.services.client.data.ExerciseTrackedStatus
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
+import androidx.health.services.client.data.WarmUpConfig
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
@@ -73,6 +74,10 @@ internal class WorkoutSensors(private val context: Context) {
     private var session = 0
     private var isRunning = false
 
+    // A start is counted down to ([warmUp]), and the exercise of Health Services is prepared for it.
+    private var isWarming = false
+    private var isWarm = false
+
     // Whether the workout stands: an adopted exercise is resumed to it.
     private var isPausedWanted = false
 
@@ -114,6 +119,9 @@ internal class WorkoutSensors(private val context: Context) {
     @SuppressLint("RestrictedApi")
     fun start(type: RouteType, endsOther: Boolean, adopts: Boolean = false) {
         stop()
+        val wasWarm = isWarm
+        isWarming = false
+        isWarm = false
         isPausedWanted = false
         isPauseMissed = false
         readings = Readings()
@@ -139,12 +147,38 @@ internal class WorkoutSensors(private val context: Context) {
                 return@then
             }
             // One of ours left by a process that is gone: the new one would go on with its steps and calories.
-            if (isOurs) {
+            if (isOurs && !wasWarm) {
                 client.endExerciseAsync().whenDone { if (number == session) prepare(exercise, number) }
             } else {
                 prepare(exercise, number)
             }
         }
+    }
+
+    /** The heart rate takes seconds to be felt: looked for from before the start, unless another exercise goes on. */
+    @SuppressLint("RestrictedApi")
+    fun warmUp(type: RouteType) {
+        val exercise = type.exercise ?: return
+        if (isRunning || !isAllowed(HEART_RATE)) return
+        isWarming = true
+        val number = ++session
+        client.getCurrentExerciseInfoAsync().then { info ->
+            if (number != session || info.exerciseTrackedStatus != ExerciseTrackedStatus.NO_EXERCISE_IN_PROGRESS) {
+                return@then
+            }
+            isWarm = true
+            client.prepareExerciseAsync(WarmUpConfig(exercise, setOf(DataType.HEART_RATE_BPM))).whenDone()
+        }
+    }
+
+    /** No exercise began after all. */
+    fun coolDown() {
+        if (!isWarming) return
+        isWarming = false
+        ++session
+        if (!isWarm) return
+        isWarm = false
+        client.endExerciseAsync().whenDone()
     }
 
     private fun prepare(exercise: ExerciseType, number: Int) = client.getCapabilitiesAsync().then { capabilities ->

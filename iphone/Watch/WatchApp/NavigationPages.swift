@@ -145,16 +145,14 @@ struct NavigationStatsScreen: View {
           VStack(spacing: 6) {
             OutingCards(height: geometry.size.height)
             healthAccess
-            // The pages of the metrics go on under the crown too; the menu's only entry wanted in an outing is the last.
+            // The pages of the metrics go on under the crown too; last what of the menu is wanted in an outing.
             Group {
               Button {
                 withAnimation { page = 0 }
               } label: {
                 row("details", "chart.bar.xaxis")
               }
-              NavigationLink(value: Screen.settings) {
-                row("settings", "gearshape")
-              }
+              ForEach(menuEntries, id: \.self) { menuRow($0) }
             }
             .buttonStyle(.plain)
           }
@@ -162,6 +160,37 @@ struct NavigationStatsScreen: View {
       }
     }
     .tag(Self.controlsPage)
+  }
+
+  /// The core's choice and order, the same as on Wear OS (wearable::screen::GetOutingMenu).
+  private var menuEntries: [WatchMenuEntry] {
+    WatchLists.outingMenu(hasPosition: app.myLocationShareURL != nil)
+      .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
+  }
+
+  @ViewBuilder private func menuRow(_ entry: WatchMenuEntry) -> some View {
+    switch entry {
+    case .pickPoint:
+      Button(action: app.startPicking) {
+        row("watch_pick_point", "mappin.and.ellipse")
+      }
+    case .layers:
+      NavigationLink(value: Screen.layers) {
+        row("layers_title", "square.3.layers.3d")
+      }
+    case .shareLocation:
+      if let url = app.myLocationShareURL {
+        ShareLink(item: url, subject: Text(L("share_my_position")), message: Text(L("share_my_position"))) {
+          row("share_my_location", "location")
+        }
+      }
+    case .settings:
+      NavigationLink(value: Screen.settings) {
+        row("settings", "gearshape")
+      }
+    default:
+      EmptyView()
+    }
   }
 
   /// A row under the cards, of their surface.

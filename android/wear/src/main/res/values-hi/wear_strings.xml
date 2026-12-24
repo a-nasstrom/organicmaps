@@ -262,6 +262,8 @@
     <string name="core_my_places">मेरे स्थान</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">वाईफ़ाई</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">मानचित्र बिंदु</string>
     <!-- abbreviation for meters -->
     <string name="m">मी</string>
     <!-- abbreviation for kilometers -->
