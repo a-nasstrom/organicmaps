@@ -271,6 +271,9 @@ Rules:
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
 - By bike: within the route's matching threshold (30 m), as the phone.
+- The route's direction is that of its 20 m around the user, 10 m before and after (our choice): a step of the line to the
+  side, some meters long, or the short piece to the road where a rebuilt route begins turns neither the arrow nor the
+  map across the way and back. Until the first 8 m along a route tell which way the user goes, the course alone.
 - The arrow points along the route when the moving course is within 90° of it; going across it, along the course;
   standing, by the compass.
 - Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
@@ -286,6 +289,7 @@ watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapM
 Wear OS: the same state; the offset kept between results.
 
 Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
+`GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseForwardAgain`,
 `GuidanceSimulation_PathBesideTheRoute` (a path 15 m
 beside the route is never snapped), every simulated walk checks a shift of at most 10 m on foot.
 

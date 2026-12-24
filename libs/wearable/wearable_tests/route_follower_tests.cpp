@@ -298,9 +298,18 @@ UNIT_TEST(RouteFollower_SnapsWithinTheGpsError)
     auto const route = MakeRoute();
     route->SetRoutingSettings(GetRoutingSettings(type));
     RouteFollower follower(route, type);
-    auto info = Gps(East(onLine, meters));
-    info.m_horizontalAccuracy = accuracy;
-    return follower.Update(info);
+    // Along it before: which way is told by the way done.
+    double const perMeter = kStep / 2 / mercator::DistanceOnEarth(kStart, onLine);
+    RouteFollower::State state;
+    for (double const before : {24, 12, 0})
+    {
+      auto info = Gps(East(onLine - m2::PointD(0, before * perMeter), meters));
+      info.m_horizontalAccuracy = accuracy;
+      state = follower.Update(info);
+      if (before == 24)
+        TEST_LESS(state.m_routeBearing, 0, ());
+    }
+    return state;
   };
   // On foot within the GPS's error, at most 10 m: shown on the route, along it.
   auto state = at(4, 5, VehicleType::Pedestrian);
