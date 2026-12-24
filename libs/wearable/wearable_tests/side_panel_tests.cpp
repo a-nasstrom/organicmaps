@@ -427,7 +427,7 @@ UNIT_TEST(MinimalPanel_State)
   test(OffRoute, false);
   route.m_isOffRoute = false;
   route.m_isWrongWay = true;
-  test(OffRoute, false);
+  test(WrongWay, false);
   input.m_isPositionLost = true;
   test(PositionLost, false);
   test(Rerouting, false, true);
@@ -459,6 +459,7 @@ UNIT_TEST(MinimalPanel_Color)
     TEST(!GetMinimalColor(look, Usual), (view));
     TEST_EQUAL(GetMinimalColor(look, Rerouting), look.m_accent, (view));
     TEST_EQUAL(GetMinimalColor(look, PositionLost), look.m_accent, (view));
+    TEST_EQUAL(GetMinimalColor(look, WrongWay), look.m_danger, (view));
     TEST_EQUAL(GetMinimalColor(look, OffRoute), look.m_danger, (view));
     TEST_EQUAL(GetMinimalColor(look, Paused), look.m_pause, (view));
   }

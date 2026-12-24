@@ -1319,7 +1319,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 5, 7}), ());
+             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 6, 7}), ());
   auto const color = [&jni](wearable::View view, wearable::screen::MinimalState state)
   {
     return static_cast<uint32_t>(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(
