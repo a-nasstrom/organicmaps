@@ -54,7 +54,19 @@ internal data class MapScene(
     val followedPx: FloatArray? = null,
     /** What lies over the map: fours of left, top, right, bottom in pixels. */
     val controls: FloatArray = FloatArray(0),
-)
+    /** The minimal panel's of them, which the names keep off. */
+    val panelMark: RectF? = null,
+) {
+    /**
+     * What the names in capsules keep to of the width (wearable::Outing): the way's is beside the mark too, but for a
+     * position lower than it.
+     */
+    fun capsulesWidthPx(widthPx: Int): Float {
+        val mark = panelMark ?: return freeWidthPx
+        val isUnder = followedPx != null && followedPx[1] > mark.bottom
+        return if (isUnder) freeWidthPx else widthPx - mark.right
+    }
+}
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
 internal data class MapMark(
@@ -592,7 +604,7 @@ internal class MapRenderer(
             position != null,
             position?.lat ?: 0.0,
             position?.lon ?: 0.0,
-            current.freeWidthPx,
+            current.capsulesWidthPx(widthPx),
             current.isRoundScreen,
             widthPx,
             heightPx,
@@ -688,7 +700,8 @@ internal class MapRenderer(
             canvas.restore()
             userPainter.drawMarks(canvas, frameToScreen)
             labels.draw(canvas, frameToScreen, shape.turn(camera), symbols) {
-                isNameWhole(current, it) && positionPainter.isClearOf(position, it)
+                val isUnderMark = current.panelMark?.let { mark -> RectF.intersects(mark, it) } == true
+                !isUnderMark && isNameWhole(current, it) && positionPainter.isClearOf(position, it)
             }
         }
         val size = MapSize(widthPx, heightPx, tileSizePx, look.largeFont)

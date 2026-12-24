@@ -107,15 +107,14 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         val isRound = LocalConfiguration.current.isScreenRound
         val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
         // The panel's part of the width also with the wrist down: the map is not moved by it.
-        val show = state.panelShow
-        val panel = if (show == PanelShow.HIDDEN) null else SidePanel.of(state.sidePanelInput(isRound))
+        val panel = state.outingPanel(isRound)
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls, LocalNoticeSeen provides isOnTop) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
-                panel?.let { SidePanelView(state, it, show == PanelShow.NUMBERS_COVERED, links) }
+                panel?.let { OutingPanelView(state, it, links) }
                 state.longPressAt?.let { LongPressRing(it) }
-                MapCards(state, panel, maxWidth, maxHeight, links)
+                MapCards(state, panel?.beside, maxWidth, maxHeight, links)
             }
         }
     }

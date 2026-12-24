@@ -316,7 +316,7 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
 }
 
 // For a screen reader the row is one text, in place of its bare number and sign.
-private fun Modifier.told(text: String) = clearAndSetSemantics { contentDescription = text }
+internal fun Modifier.told(text: String) = clearAndSetSemantics { contentDescription = text }
 
 @Composable
 private fun fieldDescription(state: AppState, panel: SidePanel, field: SidePanel.Field): String =
@@ -327,7 +327,7 @@ internal fun SidePanel.title(field: SidePanel.Field): Int =
     if (isToStart && field.metric == Metric.REMAINING_DISTANCE) R.string.watch_to_start else field.metric.title
 
 // The turn as the voice says it.
-private fun turnText(context: Context, turn: NavigationState): String =
+internal fun turnText(context: Context, turn: NavigationState): String =
     SidePanelNative.nativeTurnText(VoiceGuide.wordsLocale(context), turn.turn.ordinal, turn.roundaboutExit)
 
 // Its size is a share of the text's.
@@ -345,7 +345,7 @@ private fun NumberWithSign(text: String, size: TextUnit, color: Color, sign: Row
 
 // The icons leave a margin around what they show: over the slot's height.
 @Composable
-private fun Symbol(icon: Int, color: Color, size: Dp, modifier: Modifier = Modifier) =
+internal fun Symbol(icon: Int, color: Color, size: Dp, modifier: Modifier = Modifier) =
     Icon(painterResource(icon), contentDescription = null, tint = color, modifier = modifier.requiredSize(size))
 
 @Composable
@@ -376,7 +376,7 @@ private fun rememberFit(
 }
 
 @Composable
-private fun PanelText(text: String, size: TextUnit, color: Color, room: Dp = Dp.Infinity) =
+internal fun PanelText(text: String, size: TextUnit, color: Color, room: Dp = Dp.Infinity) =
     PanelText(text, rememberFit(text, size, room), color)
 
 /** A line of the panel, heavy and round, as high as its capitals. */
@@ -423,7 +423,7 @@ private object PanelFont {
 
 /** The metric with its unit, from the value the core gave; a dash when it is not known. */
 @Composable
-private fun fieldText(state: AppState, field: SidePanel.Field): String {
+internal fun fieldText(state: AppState, field: SidePanel.Field): String {
     val value = field.value ?: return WorkoutTexts.NOTHING
     val context = LocalContext.current
     return when (field.metric) {
@@ -452,7 +452,7 @@ internal fun splitUnit(text: String): Pair<String, String> {
     return if (space < 0) text to "" else text.substring(0, space) to text.substring(space + 1)
 }
 
-private const val DPI_PER_DP = 160f
+internal const val DPI_PER_DP = 160f
 private const val MS_PER_S = 1000.0
 private const val NARROW_SPACE = '\u202F'
 

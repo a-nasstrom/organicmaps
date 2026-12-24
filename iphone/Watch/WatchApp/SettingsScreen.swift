@@ -145,6 +145,8 @@ struct SettingsScreen: View {
           .foregroundStyle(.secondary)
           .listRowBackground(Color.clear)
       }
+    // The minimal panel is not drawn yet.
+    case .panel: EmptyView()
     // The group headers are the sections; Health Connect is Wear OS's.
     case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
     @unknown default: EmptyView()

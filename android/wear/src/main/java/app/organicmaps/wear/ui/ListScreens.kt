@@ -169,14 +169,23 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 }
 
 /** The settings chosen on a screen of their own. */
-internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS, BACK_LEADS }
+internal enum class SettingChoice {
+    PANEL,
+    APPEARANCE,
+    NAMES,
+    GPS_MODE,
+    MAX_HEART_RATE,
+    ROUTE_OPTIONS,
+    BACK_LEADS,
+    UNITS,
+}
 
 /** Where the settings lead. */
 internal class SettingsLinks(private val open: (SettingChoice) -> Unit) {
     fun to(choice: SettingChoice): () -> Unit = { open(choice) }
 }
 
-/** The settings that apply to the map and the navigation now, in the core's three groups as on watchOS. */
+/** The settings that apply to the map and the navigation now, in the core's four groups as on watchOS. */
 @Composable
 internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
     val texts = SettingsTexts.of(state)
@@ -191,6 +200,7 @@ internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
 /** What the settings' rows show, read where strings can be. */
 @Suppress("LongParameterList")
 private class SettingsTexts(
+    val panel: String,
     val appearance: String,
     val units: String,
     val namePlacement: String,
@@ -208,6 +218,7 @@ private class SettingsTexts(
         fun of(state: AppState): SettingsTexts {
             val settings = state.settings
             return SettingsTexts(
+                panel = stringResource(settings.panelForm.title),
                 appearance = settings.appearance.title(),
                 units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres),
                 namePlacement = stringResource(settings.namePlacement.title),
@@ -235,8 +246,8 @@ private fun ListRows.settingsRow(
     when (row) {
         ScreenLists.SettingsRow.OUTING_SCREEN_GROUP -> section(texts.outingScreenTitle)
 
-        // The minimal panel is not drawn yet.
-        ScreenLists.SettingsRow.PANEL -> Unit
+        ScreenLists.SettingsRow.PANEL ->
+            choice(R.string.watch_panel, links.to(SettingChoice.PANEL)) { texts.panel }
 
         ScreenLists.SettingsRow.MAP_GROUP -> section(texts.mapTitle)
 
@@ -400,6 +411,26 @@ internal fun BackLeadsScreen(state: AppState, onDone: () -> Unit) {
         onDone()
     }
 }
+
+/** How much of the panel there is over the map during an outing. */
+@Composable
+internal fun PanelFormScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_panel),
+        options = PanelForm.entries.map { stringResource(it.title) to it },
+        selected = state.settings.panelForm,
+    ) { form ->
+        state.change(state.settings.copy(panelForm = form))
+        onDone()
+    }
+}
+
+private val PanelForm.title: Int
+    get() =
+        when (this) {
+            PanelForm.USUAL -> R.string.watch_panel_usual
+            PanelForm.MINIMAL -> R.string.watch_panel_minimal
+        }
 
 /** What the heart rate's zones count from: the watch does not tell the user's age. */
 @Composable
