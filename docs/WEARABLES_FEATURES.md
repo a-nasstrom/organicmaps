@@ -1525,8 +1525,7 @@ Rules:
 - The room is what is seen of the map around the ring's center: twice the way to the nearest edge, the screen's, the rim
   of a round one or the panel's, so that the ring is whole around a low position too. Once the map is moved the center is
   the middle of the map beside the panel. At least 30 % of the smaller side, for a position gliding back from the edge.
-  One rule for both watches; watchOS has the bridge and still takes the smaller side of the map beside the panel and the
-  screen's middle.
+  One rule for both watches.
 - The text is on the line right of and below the center. When it is not whole there (4 points from the sides
   or the rim, 14 from the top and the bottom) or not clear of what lies over the map (the panel, the buttons, the bars,
   the clock on Wear OS, the name of the way under the position, the position itself on a moved map) by 4 points, it goes to the nearest point of the line where it is. With no
@@ -1544,7 +1543,7 @@ Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given t
 
 watchOS: `ScaleRingView.swift` (`ScaleRing` the state, `ScaleRingView` in `MapLabelsView`), `MapModel.userZooms`,
 `updateScaleRing`; the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `scaleRing(meters:around:…)`,
-`WatchScaleRing`, `WatchScaleRingRoom` (not used yet), `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
+`WatchScaleRing`, `WatchScaleRingRoom`, `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
 waits too.
 
 Wear OS: `ScaleRingPainter` draws it in `MapRenderer.drawScene`, between the labels and the position.

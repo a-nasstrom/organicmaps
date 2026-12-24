@@ -635,11 +635,24 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// Around the followed position, once the map is moved around the middle of the screen, which a zoom keeps.
+  /// Around the followed position, once the map is moved around the middle of what is seen of it.
   private func updateScaleRing(_ camera: MapCamera, map: MWMWatchMap) {
     guard scaleRing.isShown else { return }
-    let position = isFollowing ? shownPosition ?? shownCoordinate : nil
     var controls = controlsPx
+    let center: CLLocationCoordinate2D, room: WatchScaleRingRoom
+    if isFollowing, let position = shownPosition ?? shownCoordinate {
+      center = position
+      room = WatchScaleRingRoom(sizePx: sizePx, panelWidth: panelWidth,
+                                followedPx: screenPointPx(of: position, map: map, camera: camera))
+    } else {
+      room = WatchScaleRingRoom(sizePx: sizePx, panelWidth: panelWidth)
+      center = coordinate(atPointPx: room.centerPx, map: map, camera: camera)
+      if let mark = layer.position?.point {
+        // Its text keeps off the position too, which is not in the ring's middle here.
+        let reach = Constants.positionReach
+        controls += pixels(of: [CGRect(x: mark.x - reach, y: mark.y - reach, width: 2 * reach, height: 2 * reach)])
+      }
+    }
     if let mark = layer.position?.point, let name = layer.frame?.labels.wayName {
       // The way's name stays under the position: the ring's text keeps off it as off a control.
       let center = CGPoint(x: mark.x * scale + name.centerPx.x, y: mark.y * scale + name.centerPx.y)
@@ -647,8 +660,8 @@ final class MapModel: NSObject, ObservableObject {
       controls += [center.x - size.width / 2, center.y - size.height / 2,
                    center.x + size.width / 2, center.y + size.height / 2].map { NSNumber(value: $0) }
     }
-    scaleRing.update(around: position ?? camera.center, map: map, camera: camera, sizePx: sizePx,
-                     sidePx: min(sizePx.width * (1 - panelWidth), sizePx.height), controls: controls, scale: scale)
+    scaleRing.update(around: center, map: map, camera: camera, sizePx: sizePx, sidePx: room.sidePx,
+                     controls: controls, scale: scale)
   }
 
   private var zoomAnimation: Task<Void, Never>?

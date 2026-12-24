@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The ring of scale (wearable::ScaleRing, as on Wear OS): around the followed position, or around the middle of the
-/// screen, for a while after each zoom by hand. Observed apart from the map's layer: it fades without redrawing it.
+/// seen map, for a while after each zoom by hand. Observed apart from the map's layer: it fades without redrawing it.
 @MainActor
 final class ScaleRing: ObservableObject {
   struct Drawing: Equatable {
@@ -77,7 +77,7 @@ final class ScaleRing: ObservableObject {
     meters = 0
   }
 
-  /// The ring for the camera; `sidePx` is the smaller side of the map's part, `controls` lie over the map.
+  /// The ring for the camera; `sidePx` is its room (WatchScaleRingRoom), `controls` lie over the map.
   func update(around center: CLLocationCoordinate2D, map: MWMWatchMap, camera: MapCamera, sizePx: CGSize,
               sidePx: CGFloat, controls: [NSNumber], scale: CGFloat) {
     let ring = WatchScaleRing(metersPerPx: map.metersPerPx(latitude: center.latitude, zoom: camera.zoom),
