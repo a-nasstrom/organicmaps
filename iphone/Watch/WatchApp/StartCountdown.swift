@@ -74,20 +74,23 @@ final class StartCountdown: ObservableObject {
 struct StartCountdownScreen: View {
   @Environment(\.palette) private var palette
   @ObservedObject var countdown: StartCountdown
+  /// Stays while the screen goes away.
+  @State private var last: WatchCountdownStep?
 
   private static let numberShare = 0.5
+  /// Clear of the cross and the clock in the corners.
+  private static let ringShare = 0.78
   private static let rimShare = 0.035
   private static let swipePoints: CGFloat = 50
 
   var body: some View {
     let width = WKInterfaceDevice.current().screenBounds.width
-    let rim = width * Self.rimShare
     Button(action: countdown.skip) {
       ZStack {
         palette.panel
-        if let step = countdown.shown {
-          ring(rim, share: step.ringShare)
-            .padding(rim)
+        if let step = countdown.shown ?? last {
+          ring(width * Self.rimShare, share: step.ringShare)
+            .frame(width: width * Self.ringShare)
           Text(verbatim: "\(step.number)")
             .font(.system(size: width * Self.numberShare, weight: .heavy, design: .rounded).monospacedDigit())
             .foregroundStyle(palette.primaryText)
@@ -98,6 +101,9 @@ struct StartCountdownScreen: View {
     .buttonStyle(.plain)
     .mainAction()
     .ignoresSafeArea()
+    .onChange(of: countdown.shown, initial: true) { _, step in
+      last = step ?? last
+    }
     .simultaneousGesture(DragGesture().onEnded { drag in
       if drag.translation.width > Self.swipePoints, drag.translation.width > abs(drag.translation.height) {
         countdown.cancel()
