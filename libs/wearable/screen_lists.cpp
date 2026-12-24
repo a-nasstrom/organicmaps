@@ -47,20 +47,15 @@ std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> rows = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
-                                   LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
-                                   StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
-                                   RoutingOptions,   BackLeads,     SystemGroup, Units,       MobileData};
+  std::vector<SettingsRow> rows = {
+      OutingScreenGroup, Panel,       Compass,       ZoomButtons, Appearance,   MapGroup,
+      AutoZoom,          LargeLabels, BookmarkNames, OutingGroup, AutoPause,    Laps,
+      StopConfirmation,  TurnTaps,    Voice,         GpsAccuracy, MaxHeartRate, RoutingOptions,
+      BackLeads,         SystemGroup, Units,         MobileData};
   if (hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
   return rows;
-}
-
-std::vector<SettingsRow> GetOutingScreenSettings()
-{
-  using enum SettingsRow;
-  return {OutingScreenGroup, Panel, Compass, ZoomButtons, Appearance};
 }
 
 std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)

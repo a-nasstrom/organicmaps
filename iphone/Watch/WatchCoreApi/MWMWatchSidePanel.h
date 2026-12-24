@@ -186,7 +186,8 @@ typedef NS_ENUM(NSInteger, MWMWatchMinimalState) {
   MWMWatchMinimalStateUsual,
   MWMWatchMinimalStateRerouting,
   MWMWatchMinimalStatePositionLost,
-  /// Or against it.
+  /// Against the route: the sign to turn around takes the number's place.
+  MWMWatchMinimalStateWrongWay,
   MWMWatchMinimalStateOffRoute,
   MWMWatchMinimalStatePaused,
 } NS_SWIFT_NAME(WatchMinimalState);

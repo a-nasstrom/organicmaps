@@ -10,11 +10,12 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
   @AppStorage(Navigator.lapsKey) private var laps = false
   @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
+  @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
     List {
-      // The core's three groups, the same as on Wear OS (wearable::screen::GetSettings).
+      // The core's groups, the same as on Wear OS (wearable::screen::GetSettings).
       ForEach(Self.groups, id: \.header) { group in
         Section(title(of: group.header)) {
           ForEach(group.rows, id: \.self) { row($0) }
@@ -42,7 +43,7 @@ struct SettingsScreen: View {
     var groups: [Group] = []
     for row in WatchLists.settings().compactMap({ WatchSettingsRow(rawValue: $0.intValue) }) {
       switch row {
-      case .mapGroup, .outingGroup, .systemGroup: groups.append(Group(header: row))
+      case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup: groups.append(Group(header: row))
       default: groups[groups.count - 1].rows.append(row)
       }
     }
@@ -51,6 +52,7 @@ struct SettingsScreen: View {
 
   private func title(of header: WatchSettingsRow) -> String {
     switch header {
+    case .outingScreenGroup: L("watch_outing_screen")
     case .outingGroup: L("watch_outing")
     case .systemGroup: L("watch_system")
     default: L("map")
@@ -59,6 +61,11 @@ struct SettingsScreen: View {
 
   @ViewBuilder private func row(_ row: WatchSettingsRow) -> some View {
     switch row {
+    case .panel:
+      Picker(marquee: L("watch_panel"), selection: $panelForm) {
+        Text(L("watch_panel_usual")).tag(WatchPanelForm.usual)
+        Text(L("watch_panel_minimal")).tag(WatchPanelForm.minimal)
+      }
     case .appearance:
       Picker(marquee: L("pref_appearance_title"), selection: $model.appearance) {
         ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
@@ -139,7 +146,7 @@ struct SettingsScreen: View {
           .listRowBackground(Color.clear)
       }
     // The group headers are the sections; Health Connect is Wear OS's.
-    case .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
+    case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
     @unknown default: EmptyView()
     }
   }

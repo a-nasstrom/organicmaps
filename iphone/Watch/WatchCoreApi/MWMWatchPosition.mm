@@ -131,11 +131,6 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
   return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));
 }
 
-+ (NSArray<NSNumber *> *)outingScreenSettings
-{
-  return Numbers(wearable::screen::GetOutingScreenSettings());
-}
-
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(MWMWatchWorkout *)workout
                                     backSetting:(MWMWatchBackSetting)backSetting
                                      countsLaps:(BOOL)countsLaps

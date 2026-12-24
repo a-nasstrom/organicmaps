@@ -175,9 +175,10 @@ Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `en
 
 ## The minimal panel
 
-What the user will see: with the panel's setting on "Minimal", a small mark at the left over the map in the panel's place,
-with one number, or the next turn as it comes near, and a rim that fills along the route. The core and the bridges are
-ready; neither app draws it yet, nor lists its setting.
+What the user sees: with the panel's setting (Settings, Outing screen) on "Minimal", a small round mark at the left over the
+map in the panel's place, with one number, or the next turn as it comes near, and a rim that fills along the route. A tap
+on it opens the cards, as on the panel. The usual panel is the default. Apple Watch draws it; Wear OS has the core and the
+bridges only, and does not list the panel's setting yet.
 
 Rules: the core's, one for both watches.
 - Either the usual panel or the minimal one: the guidance is never hidden altogether.
@@ -186,20 +187,26 @@ Rules: the core's, one for both watches.
 - The turn takes the number's place while the usual panel emphasises it: from 60 m on foot, 150 m by bicycle, or just told
   by the voice. Nearer than 10 m its sign is alone. The finish has its distance here along the phone's route too.
 - The color tells the state, the first that holds, as the notices are ordered: a route built again and a lost position
-  (`Look::m_accent`), off the route or against it (`m_danger`), a pause (`m_pause`). The number, the sign and the rim take
+  (`Look::m_accent`), against the route or off it (`m_danger`), a pause (`m_pause`). The number, the sign and the rim take
   it; in the usual state each has its own.
+- Against the route the sign to turn around takes the number's place.
 - While a route is built again the old one's turn is not shown.
 - The rim is the part of the route done; without a route there is none.
 - The map has the panel's width back (`GetPanelShare` is 0): the followed position is in the middle of the screen, low
-  while the map is turned along the way, and the names and the ring of scale have the whole screen. The mark itself is
-  to be passed among the controls the names keep clear of.
+  while the map is turned along the way, and the names and the ring of scale have the whole screen. The names of places
+  and the ring's text keep clear of the mark; the name of the way followed is beside it, but under it when the position
+  is low.
+- The mark is a little under the middle of the screen: no notice reaches it. While a card lies over the map or a route
+  is planned, it is beside the clock.
 - The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
-- The section of the outing's screen in the settings, one list for both: the panel, the compass, the zoom buttons, the
-  appearance. The last three are the settings there are, in one more place.
+- The section of the outing's screen is the first in the settings, one list for both: the panel, the compass, the zoom
+  buttons, the appearance. The last three were in the map's section before.
 
-Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPanelShare`), `GetOutingScreenSettings`
-(`screen_lists.*`). Bridges: `WatchMinimalPanel`, `WatchLists.outingScreenSettings()`; `MinimalPanel` (`SidePanel.kt`),
-`ScreenLists.outingScreenSettings`.
+Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPanelShare`), `GetSettings`
+(`screen_lists.*`). Bridges: `WatchMinimalPanel`; `MinimalPanel` (`SidePanel.kt`).
+
+watchOS: `MinimalPanelView.swift`, `MapScreen`, `MapModel` (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as
+"WatchPanelForm". The dimmed screen is the same with both forms.
 
 Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
 
@@ -1561,8 +1568,7 @@ Rules:
 - The room is what is seen of the map around the ring's center: twice the way to the nearest edge, the screen's, the rim
   of a round one or the panel's, so that the ring is whole around a low position too. Once the map is moved the center is
   the middle of the map beside the panel. At least 30 % of the smaller side, for a position gliding back from the edge.
-  One rule for both watches; watchOS has the bridge and still takes the smaller side of the map beside the panel and the
-  screen's middle.
+  One rule for both watches.
 - The text is on the line right of and below the center. When it is not whole there (4 points from the sides
   or the rim, 14 from the top and the bottom) or not clear of what lies over the map (the panel, the buttons, the bars,
   the clock on Wear OS, the name of the way under the position, the position itself on a moved map) by 4 points, it goes to the nearest point of the line where it is. With no
@@ -1580,7 +1586,7 @@ Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given t
 
 watchOS: `ScaleRingView.swift` (`ScaleRing` the state, `ScaleRingView` in `MapLabelsView`), `MapModel.userZooms`,
 `updateScaleRing`; the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `scaleRing(meters:around:…)`,
-`WatchScaleRing`, `WatchScaleRingRoom` (not used yet), `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
+`WatchScaleRing`, `WatchScaleRingRoom`, `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
 waits too.
 
 Wear OS: `ScaleRingPainter` draws it in `MapRenderer.drawScene`, between the labels and the position.

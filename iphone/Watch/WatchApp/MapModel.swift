@@ -659,11 +659,24 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// Around the followed position, once the map is moved around the middle of the screen, which a zoom keeps.
+  /// Around the followed position, once the map is moved around the middle of what is seen of it.
   private func updateScaleRing(_ camera: MapCamera, map: MWMWatchMap) {
     guard scaleRing.isShown else { return }
-    let position = isFollowing ? shownPosition ?? shownCoordinate : nil
     var controls = controlsPx
+    let center: CLLocationCoordinate2D, room: WatchScaleRingRoom
+    if isFollowing, let position = shownPosition ?? shownCoordinate {
+      center = position
+      room = WatchScaleRingRoom(sizePx: sizePx, panelWidth: panelWidth,
+                                followedPx: screenPointPx(of: position, map: map, camera: camera))
+    } else {
+      room = WatchScaleRingRoom(sizePx: sizePx, panelWidth: panelWidth)
+      center = coordinate(atPointPx: room.centerPx, map: map, camera: camera)
+      if let mark = layer.position?.point {
+        // Its text keeps off the position too, which is not in the ring's middle here.
+        let reach = Constants.positionReach
+        controls += pixels(of: [CGRect(x: mark.x - reach, y: mark.y - reach, width: 2 * reach, height: 2 * reach)])
+      }
+    }
     if let mark = layer.position?.point, let name = layer.frame?.labels.wayName {
       // The way's name stays under the position: the ring's text keeps off it as off a control.
       let center = CGPoint(x: mark.x * scale + name.centerPx.x, y: mark.y * scale + name.centerPx.y)
@@ -671,8 +684,8 @@ final class MapModel: NSObject, ObservableObject {
       controls += [center.x - size.width / 2, center.y - size.height / 2,
                    center.x + size.width / 2, center.y + size.height / 2].map { NSNumber(value: $0) }
     }
-    scaleRing.update(around: position ?? camera.center, map: map, camera: camera, sizePx: sizePx,
-                     sidePx: min(sizePx.width * (1 - panelWidth), sizePx.height), controls: controls, scale: scale)
+    scaleRing.update(around: center, map: map, camera: camera, sizePx: sizePx, sidePx: room.sidePx,
+                     controls: controls, scale: scale)
   }
 
   private var zoomAnimation: Task<Void, Never>?
@@ -951,11 +964,16 @@ final class MapModel: NSObject, ObservableObject {
   private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
 
   /// Whether a place's name is seen whole there on the screen, in pixels, or hidden: beside the panel and under the
-  /// clock, the band of the controls over the whole top; not under the position's mark.
+  /// clock, the band of the controls over the whole top; not under the position's mark or the minimal panel.
   func isNameWhole(_ rectPx: CGRect) -> Bool {
     if let point = layer.position?.point,
        !MWMWatchMap.isName(rectPx, clearOf: CGPoint(x: point.x * scale, y: point.y * scale),
                            radiusPx: Constants.positionReach * scale) {
+      return false
+    }
+    if let frame = minimalPanelFrame,
+       !MWMWatchMap.isName(rectPx, clearOf: CGPoint(x: frame.midX * scale, y: frame.midY * scale),
+                           radiusPx: frame.width / 2 * scale) {
       return false
     }
     let clock = controlFrames.filter { $0.minY <= 0 && $0.width * scale >= sizePx.width }.map(\.maxY).max() ?? 0
@@ -1388,10 +1406,14 @@ final class MapModel: NSObject, ObservableObject {
             CGPoint(x: offset.x + (target.x - offset.x) * progress, y: offset.y + (target.y - offset.y) * progress))
   }
 
+  private var isPositionLow: Bool {
+    MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
+  }
+
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return leftView }
     // The core's place of the position: beside the panel, on an outing low while the map is turned.
-    let isLow = MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
+    let isLow = isPositionLow
     let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
@@ -1407,6 +1429,16 @@ final class MapModel: NSObject, ObservableObject {
     }
     didSet {
       if panelWidth != oldValue {
+        updateOuting()
+        cameraDidMove()
+      }
+    }
+  }
+
+  /// The minimal panel over the map, in points; nil without it.
+  var minimalPanelFrame: CGRect? {
+    didSet {
+      if minimalPanelFrame != oldValue {
         updateOuting()
         cameraDidMove()
       }
@@ -1615,6 +1647,7 @@ final class MapModel: NSObject, ObservableObject {
         glideInPlace()
       }
       isMapTurned = isTurned
+      updateOuting()
     }
   }
 
@@ -1955,7 +1988,9 @@ final class MapModel: NSObject, ObservableObject {
   private func updateOuting() {
     let core = core, isOuting = isOuting
     let position = shownCoordinate ?? resumedAt ?? kCLLocationCoordinate2DInvalid
-    let sizePx = sizePx, freeWidthPx = sizePx.width * (1 - panelWidth)
+    // The way's name is beside the minimal panel too, but for a low position: there it is under the panel.
+    let takenPx = isPositionLow ? 0 : (minimalPanelFrame?.maxX ?? 0) * scale
+    let sizePx = sizePx, freeWidthPx = sizePx.width - max(sizePx.width * panelWidth, takenPx)
     queue.async { [weak self] in
       guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx,
                                 screenPx: sizePx) == true else { return }

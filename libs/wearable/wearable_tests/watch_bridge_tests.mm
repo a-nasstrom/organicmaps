@@ -805,17 +805,12 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
                wearable::screen::GetArrivalText(1'798'000'000, offset, is24Hours), ());
 }
 
-UNIT_TEST(WatchBridge_MinimalPanelColorAndSettings)
+UNIT_TEST(WatchBridge_MinimalPanelColor)
 {
   auto const & look = wearable::GetLook(wearable::View::NeonBlue);
   TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateOffRoute inView:MWMWatchViewNeonBlue],
              look.m_danger, ());
   TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateUsual inView:MWMWatchViewNeonBlue], 0, ());
-
-  std::vector<wearable::screen::SettingsRow> rows;
-  for (NSNumber * row in [MWMWatchLists outingScreenSettings])
-    rows.push_back(static_cast<wearable::screen::SettingsRow>(row.intValue));
-  TEST_EQUAL(rows, wearable::screen::GetOutingScreenSettings(), ());
 }
 
 UNIT_TEST(WatchBridge_OutingMenuIsTheCore)

@@ -23,11 +23,13 @@ internal object ScreenLists {
     }
 
     enum class SettingsRow {
-        MAP_GROUP,
-        APPEARANCE,
+        OUTING_SCREEN_GROUP,
+        PANEL,
         COMPASS,
-        AUTO_ZOOM,
         ZOOM_BUTTONS,
+        APPEARANCE,
+        MAP_GROUP,
+        AUTO_ZOOM,
         LARGE_LABELS,
         BOOKMARK_NAMES,
         OUTING_GROUP,
@@ -40,8 +42,6 @@ internal object ScreenLists {
         MAX_HEART_RATE,
         ROUTING_OPTIONS,
         BACK_LEADS,
-        OUTING_SCREEN_GROUP,
-        PANEL,
         SYSTEM_GROUP,
         UNITS,
         MOBILE_DATA,
@@ -72,10 +72,6 @@ internal object ScreenLists {
         WearMapNative.nativeOutingMenu(hasPosition).map { MenuEntry.entries[it] }
 
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
-
-    /** The section of the outing's screen, its header first. */
-    fun outingScreenSettings(): List<SettingsRow> =
-        WearMapNative.nativeOutingScreenSettings().map { SettingsRow.entries[it] }
 
     /**
      * Of a session (SessionNative's), 0 before there is one, by the setting of the way back

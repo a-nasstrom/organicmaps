@@ -180,6 +180,7 @@ struct MapScreen: View {
   /// The user's language's. The map and the panel are never mirrored: the core places the position beside a panel at
   /// the left. What is told over the map keeps this direction.
   @Environment(\.layoutDirection) private var layoutDirection
+  @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
   @State private var lastDrag: CGSize = .zero
   /// The route of a recovered navigation could not be restored: told for a while.
   @State private var isTellingRouteNotRestored = false
@@ -200,14 +201,15 @@ struct MapScreen: View {
     layoutDirection == .rightToLeft
   }
 
-  /// The panel's part of the screen, in points.
-  private static func width(of panel: WatchSidePanel?) -> CGFloat {
-    (WKInterfaceDevice.current().screenBounds.width * (panel?.share ?? 0)).rounded()
-  }
-
   var body: some View {
     let panel = app.sidePanel
-    let panelWidth = Self.width(of: panel)
+    let minimalPanel = panelForm == .minimal ? app.minimalPanel : nil
+    // The panel's part of the screen, in points: none of the small form's.
+    let panelShare = minimalPanel?.share ?? panel?.share ?? 0
+    let panelWidth = (WKInterfaceDevice.current().screenBounds.width * panelShare).rounded()
+    let minimalFrame = minimalPanel.map { _ in
+      MinimalPanelView.frame(isRaised: showsBottomCard || navigator.phase == .building || navigator.phase == .preview)
+    }
     let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
     GeometryReader { geometry in
       ZStack {
@@ -321,8 +323,19 @@ struct MapScreen: View {
         }
       }
     }
+    .overlay(alignment: .topLeading) {
+      if let minimalPanel, let minimalFrame, !isLuminanceReduced {
+        MinimalPanelView(panel: minimalPanel, details: app.navigationDetails, isDarkMap: model.isDarkMap,
+                         hasCards: navigator.activity != nil, isMain: app.path.isEmpty && !isPanelLowerCovered,
+                         onOpen: openFromPanel)
+          .overMap()
+          .padding(.leading, minimalFrame.minX)
+          .padding(.top, minimalFrame.minY)
+          .ignoresSafeArea()
+      }
+    }
     .overlay(alignment: .leading) {
-      if let panel, !isLuminanceReduced {
+      if let panel, minimalPanel == nil, !isLuminanceReduced {
         SidePanel(panel: panel, details: app.navigationDetails, width: panelWidth, isLowerCovered: isPanelLowerCovered,
                   hasCards: navigator.activity != nil, isMain: app.path.isEmpty && !isPanelLowerCovered,
                   onOpen: openFromPanel)
@@ -334,8 +347,11 @@ struct MapScreen: View {
       model.scaleRing.isCovered = isCardOpen
     }
     // The position is in the middle of the map's part.
-    .onChange(of: panel?.share ?? 0, initial: true) { _, share in
+    .onChange(of: panelShare, initial: true) { _, share in
       model.panelWidth = share
+    }
+    .onChange(of: minimalFrame, initial: true) { _, frame in
+      model.minimalPanelFrame = frame
     }
     .overlay(alignment: .top) {
       Group {
@@ -411,10 +427,11 @@ struct MapScreen: View {
       // the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
-          // It takes the taps over the panel's top.
+          // It takes the taps over the panel's top, not over the map.
           Color.clear
             .contentShape(Rectangle())
             .onTapGesture(perform: openFromPanel)
+            .allowsHitTesting(panelForm == .usual)
             .accessibilityHidden(true)
         } else if !isLuminanceReduced {
           Button {
@@ -493,7 +510,7 @@ struct MapScreen: View {
     case .way:
       WayPreviewButtons()
     case .phoneRoute:
-      let isBesidePanel = app.sidePanel != nil
+      let isBesidePanel = app.sidePanel != nil && panelForm == .usual
       if isBesidePanel, !isRightToLeft {
         Spacer()
       }

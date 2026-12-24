@@ -190,7 +190,8 @@ enum class MinimalState : uint8_t
   Usual,
   Rerouting,
   PositionLost,
-  // Or against it.
+  // Against the route: the sign to turn around takes the number's place.
+  WrongWay,
   OffRoute,
   // By the user or by itself.
   Paused,

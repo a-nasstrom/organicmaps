@@ -39,11 +39,13 @@ typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
 
 /// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
 typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
-  MWMWatchSettingsRowMapGroup,
-  MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowOutingScreenGroup,
+  MWMWatchSettingsRowPanel,
   MWMWatchSettingsRowCompass,
-  MWMWatchSettingsRowAutoZoom,
   MWMWatchSettingsRowZoomButtons,
+  MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowMapGroup,
+  MWMWatchSettingsRowAutoZoom,
   MWMWatchSettingsRowLargeLabels,
   MWMWatchSettingsRowBookmarkNames,
   MWMWatchSettingsRowOutingGroup,
@@ -56,8 +58,6 @@ typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowMaxHeartRate,
   MWMWatchSettingsRowRoutingOptions,
   MWMWatchSettingsRowBackLeads,
-  MWMWatchSettingsRowOutingScreenGroup,
-  MWMWatchSettingsRowPanel,
   MWMWatchSettingsRowSystemGroup,
   MWMWatchSettingsRowUnits,
   MWMWatchSettingsRowMobileData,
@@ -107,8 +107,6 @@ NS_SWIFT_NAME(WatchLists)
 /// The entries wanted during an outing, rows after its cards.
 + (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition NS_SWIFT_NAME(outingMenu(hasPosition:));
 + (NSArray<NSNumber *> *)settings;
-/// The section of the outing's screen, its header first (wearable::screen::GetOutingScreenSettings).
-+ (NSArray<NSNumber *> *)outingScreenSettings;
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
                                     backSetting:(MWMWatchBackSetting)backSetting
