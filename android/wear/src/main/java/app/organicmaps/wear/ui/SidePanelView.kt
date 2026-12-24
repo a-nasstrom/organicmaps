@@ -126,11 +126,11 @@ internal enum class Slot(val top: Float, val bottom: Float) {
     // The turn's arrow or the warning off the route, and how far that is.
     SIGN(0.238f, 0.350f),
     SIGN_DISTANCE(0.381f, 0.424f),
-    MAIN(0.468f, 0.580f),
-    UNIT(0.600f, 0.629f),
-    CLIMB(0.667f, 0.701f),
-    DISTANCE(0.728f, 0.762f),
-    HANDLE(0.800f, 0.830f),
+    MAIN(0.456f, 0.559f),
+    UNIT(0.577f, 0.606f),
+    CLIMB(0.628f, 0.666f),
+    DISTANCE(0.687f, 0.725f),
+    HANDLE(0.780f, 0.810f),
 }
 
 /** The panel on a screen of the size in dp: the width the circle leaves a row at its height. */
@@ -211,8 +211,9 @@ private fun BoxScope.StateRow(panel: SidePanel, place: PanelPlace) = InSlot(plac
                 val title = stringResource(Metric.HEART_RATE.title)
                 val size = place.text(HEART_TEXT)
                 val color = panel.heartZone?.let(::zoneColor) ?: palette.heart
+                val heart = RowSign(R.drawable.ic_heart_filled, color, HEART_SHARE)
                 Box(Modifier.told("$title, $text"), contentAlignment = Alignment.CenterEnd) {
-                    NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to color, room)
+                    NumberWithSign(text, size, palette.primaryText, heart, room)
                 }
             }
 
@@ -308,7 +309,8 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
         val color = if (isLeftToStart) palette.approach else palette.accent
         val slot = if (isClimb) Slot.CLIMB else Slot.DISTANCE
         InSlot(place, slot, Modifier.told(fieldDescription(state, panel, field))) { room ->
-            NumberWithSign(fieldText(state, field), place.text(LINE_TEXT), color, icon to color, room)
+            val sign = RowSign(icon, color, LINE_SIGN_SHARE)
+            NumberWithSign(fieldText(state, field), place.text(LINE_TEXT), color, sign, room)
         }
     }
 }
@@ -328,13 +330,16 @@ internal fun SidePanel.title(field: SidePanel.Field): Int =
 private fun turnText(context: Context, turn: NavigationState): String =
     SidePanelNative.nativeTurnText(VoiceGuide.wordsLocale(context), turn.turn.ordinal, turn.roundaboutExit)
 
+// Its size is a share of the text's.
+private class RowSign(val icon: Int, val color: Color, val share: Float)
+
 // The sign on the right, where it stays as the digits change.
 @Composable
-private fun NumberWithSign(text: String, size: TextUnit, color: Color, sign: Pair<Int, Color>, room: Dp) {
-    val signSize = with(LocalDensity.current) { size.toDp() } * SIGN_SHARE
+private fun NumberWithSign(text: String, size: TextUnit, color: Color, sign: RowSign, room: Dp) {
+    val signSize = with(LocalDensity.current) { size.toDp() } * sign.share
     Row(horizontalArrangement = Arrangement.spacedBy(SIGN_GAP), verticalAlignment = Alignment.CenterVertically) {
         PanelText(text, size, color, room - signSize - SIGN_GAP)
-        Symbol(sign.first, sign.second, signSize)
+        Symbol(sign.icon, sign.color, signSize)
     }
 }
 
@@ -459,9 +464,9 @@ private const val TURN_ICON = 0.142f
 private const val TURN_ICON_MARGIN = 0.12f
 private const val TURN_TEXT = 0.054f
 private const val EXIT_TEXT = 0.045f
-private const val MAIN_TEXT = 0.158f
+private const val MAIN_TEXT = 0.145f
 private const val UNIT_TEXT = 0.041f
-private const val LINE_TEXT = 0.048f
+private const val LINE_TEXT = 0.054f
 private const val EMPHASIS = 1.15f
 private const val DISTANCE = "000"
 
@@ -469,7 +474,8 @@ private const val DISTANCE = "000"
 private const val ROUND_SIGN = 1.15f
 
 // The sign beside a number, of the size of its text.
-private const val SIGN_SHARE = 0.92f
+private const val HEART_SHARE = 0.92f
+private const val LINE_SIGN_SHARE = 0.78f
 private val SIGN_GAP = 2.dp
 
 // Of the font's size: its capitals and digits, and the outline that makes them heavier and rounder.
