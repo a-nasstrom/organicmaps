@@ -146,7 +146,7 @@ final class Navigator: ObservableObject {
   struct RouteSnap: Equatable {
     var latitudeOffset: Double
     var longitudeOffset: Double
-    /// The route's direction there, degrees clockwise from the north; negative going the wrong way.
+    /// The way the user goes along the route there, degrees clockwise from the north: the route's, or back.
     var course: Double
   }
 
@@ -2045,7 +2045,7 @@ final class Navigator: ObservableObject {
     routeSnap = state.snapped
       ? RouteSnap(latitudeOffset: state.shownCoordinate.latitude - location.coordinate.latitude,
                   longitudeOffset: state.shownCoordinate.longitude - location.coordinate.longitude,
-                  course: state.wrongWay ? -1 : state.routeCourse)
+                  course: state.routeCourse)
       : nil
     let turn = WatchTurn(rawValue: state.turn) ?? .none
     // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.

@@ -152,7 +152,8 @@ NS_SWIFT_SENDABLE
 /// Where to show the user: on the route's line when the GPS's error explains the difference.
 @property(nonatomic, readonly) CLLocationCoordinate2D shownCoordinate;
 @property(nonatomic, readonly) BOOL snapped;
-/// The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
+/// The way the user goes along the route there, degrees clockwise from the north, when snapped: the route's, or back
+/// (wearable::RouteFollower::State::m_routeBearing). Negative otherwise.
 @property(nonatomic, readonly) double routeCourse;
 /// Off the route for sure, not a position or two of drift, as the screens show it: not in a break of a way back
 /// (wearable::RouteFollower::State::m_isOffRouteShown). A new route is asked for by `rebuilds`.

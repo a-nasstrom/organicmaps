@@ -14,12 +14,12 @@
 
 namespace wearable
 {
-// Guidance along a route with the approach to its start (RouteBuilder::BuildApproach): the approach first,
-// as a route of its own, then the route from its start. The approach is not part of the route: the route's
-// length, time, heights and progress are its own. It ends at the route's start (within 25 m of it), with
-// Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
-// route along it (two positions in a row within its matching corridor, going along it): the route then goes on
-// from there (C0-1). On the approach a position within the route's corridor is never off the way (run G2), and
+// Guidance along a route with the approach to its start (RouteBuilder::BuildApproach): the approach first, as a route
+// of its own, then the route from its start. The approach is not part of the route: the route's length, time, heights
+// and progress are its own. It ends at the route's start (within 25 m of it), with Notice::RouteStart; a user who
+// reaches the start another way ends it as well, and so does one who joins the route along it (two positions in a row
+// within its matching corridor, going along it): the route then goes on from there (C0-1). On the approach a position
+// within the route's corridor is never off the way (run G2), nor going the wrong way where the route may be joined, and
 // nothing is told of being off the approach or back on it: the approach is rebuilt quietly. Joined only where the route
 // first passes the user going that way, searching forward from its progress, and never on a way back to its start (the
 // second half of a part of the route that ends there, as a loop's return, or of a route that ends within 300 m of it
@@ -158,15 +158,24 @@ private:
   std::optional<RouteFollower> m_approach;
   // On the approach, the last positions within the route's corridor, the latest last.
   std::deque<m2::PointD> m_nearPositions;
+  // Going against the approach where the route may be joined: told only if it lasts away from there.
+  bool m_isTurnAroundHeld = false;
   // Where the route comes back to its start after leaving it, meters along it.
   std::vector<double> m_startReturns;
   // The route ends within kRoundMeters of its start and is kRoundLengthFactor times longer than that.
   bool m_isRound = false;
 
-  // Where this position, with the last one, joins the route itself while on the approach; `metersToRoute`: how far
-  // the route is, for a position within its corridor.
+  // How near the route is to a position on the approach.
+  struct NearRoute
+  {
+    // For a position within the route's corridor.
+    std::optional<double> m_meters;
+    // Of a part of the route that may be joined, not a way back to its start.
+    bool m_isJoinable = false;
+  };
+  // Where this position, with the last ones, joins the route itself while on the approach.
   std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info, m2::PointD const & position,
-                                                            std::optional<double> & metersToRoute);
+                                                            NearRoute & near);
   // Whether a point this far along the route is on a way back to its start: the second half of a part that ends back
   // there, or of a route that ends within kRoundMeters of it.
   bool IsWayBackToStart(double alongMeters) const;

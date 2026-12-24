@@ -235,6 +235,27 @@ UNIT_TEST(PositionHeading_CourseTurns)
   TEST_LESS(outlier.MaxOff(0, 0), 25.0, ());
 }
 
+// Two courses the other way, a little to its sides: a turn, though to different sides.
+UNIT_TEST(PositionHeading_HalfTurnToEitherSide)
+{
+  HeadingMean course(HeadingMean::Course());
+  for (double t = 0; t < 10; t += 1)
+    course.Add(90, t);
+  course.Add(275, 10);
+  course.Add(265, 11);
+  course.Advance(12);
+  TEST_LESS(std::abs(Difference(*course.Get(), 270)), 15, (*course.Get()));
+
+  // Wild ones to both sides are none.
+  HeadingMean noisy(HeadingMean::Course());
+  for (double t = 0; t < 10; t += 1)
+    noisy.Add(90, t);
+  noisy.Add(150, 10);
+  noisy.Add(30, 11);
+  noisy.Advance(12);
+  TEST_LESS(std::abs(Difference(*noisy.Get(), 90)), 30, (*noisy.Get()));
+}
+
 UNIT_TEST(PositionHeading_SparseCourses)
 {
   // Saving the power, a position every 20 m: at 1.4 m/s one each 14 s.

@@ -117,7 +117,8 @@ public:
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;
     bool m_snapped = false;
-    // The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
+    // The direction the user goes along the route there, degrees clockwise from the north, when snapped: the route's,
+    // the opposite one once the positions go back along it, sooner than m_wrongWay is sure. Negative otherwise.
     double m_routeBearing = -1;
   };
 
@@ -150,6 +151,10 @@ private:
   // Going against a track by this course where it turned back on itself just ahead: the point of its way back here.
   std::optional<routing::FollowedPolyline::Iter> GetWayBack(m2::PointD const & position, double course,
                                                             double accuracyMeters) const;
+  // Whether the user goes back along the route, by the last position on it.
+  void UpdateGoingBack(double accuracyMeters);
+  // As EnterAt, at the user's own position on another part of the route: where the user goes along it starts anew.
+  void MoveTo(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info);
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -194,6 +199,12 @@ private:
   // Meters along the route of the last position not going against it, and from the one before to it.
   double m_forwardMeters = 0;
   double m_forwardStepMeters = 0;
+
+  // Going back along the route or on; the farthest the user came that way, meters along the route, and the positions
+  // in a row short of it since.
+  bool m_isGoingBack = false;
+  std::optional<double> m_farthestMeters;
+  uint32_t m_returnPositions = 0;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();
