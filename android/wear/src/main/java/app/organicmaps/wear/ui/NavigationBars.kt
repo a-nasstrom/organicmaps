@@ -196,12 +196,14 @@ private fun panelColor(step: GuidanceStep): Color = when (step.tone) {
 // A spinner without an icon; in the text's color without its own; turned by degrees.
 private class Sign(val icon: Int?, val color: Color? = null, val rotation: Float = 0f)
 
-// A state of the navigation instead of the next turn. A tap on it is of the notice, not of the map under it, where it
-// dropped a pin.
+// A state of the navigation instead of the next turn; without a sign where its words need the room. A tap on it is of
+// the notice, not of the map under it, where it dropped a pin.
 @Composable
-private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier, value: String? = null) {
+private fun StatusPanel(text: String, sign: Sign?, color: Color, modifier: Modifier, value: String? = null) {
     PanelRow(color, modifier.keepTouches()) {
-        if (sign.icon == null) {
+        if (sign == null) {
+            // The words say its meaning.
+        } else if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
         } else {
             Icon(
@@ -216,22 +218,25 @@ private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifi
     }
 }
 
-// In two lines where one is short, as beside the panel, read at once; running only when two are not enough.
+// In two lines where one is short, as beside the panel, read at once: whole words, in a smaller size where they need
+// it; running only when that is not enough.
 @Composable
 private fun NoticeText(text: String, modifier: Modifier) {
     val style = MaterialTheme.typography.labelMedium
-    if (LocalNoticeOneLine.current) {
-        Marquee(text, modifier, style = style)
-        return
-    }
+    val maxLines = if (LocalNoticeOneLine.current) 1 else 2
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val width = Constraints(maxWidth = constraints.maxWidth)
-        val fits =
-            remember(text, style, width) {
-                !measurer.measure(text, style, maxLines = 2, constraints = width).hasVisualOverflow
+        val fitting =
+            remember(text, style, width, maxLines) {
+                FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }.firstOrNull {
+                    val measured = measurer.measure(text, it, maxLines = maxLines, constraints = width)
+                    // A word wider than the line is broken, which is no overflow.
+                    val widestWord = measured.multiParagraph.intrinsics.minIntrinsicWidth
+                    !measured.hasVisualOverflow && widestWord <= width.maxWidth
+                }
             }
-        if (fits) Text(text, style = style, maxLines = 2) else Marquee(text, style = style)
+        if (fitting != null) Text(text, style = fitting, maxLines = maxLines) else Marquee(text, style = style)
     }
 }
 
@@ -272,7 +277,7 @@ private fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
 @Composable
 private fun PositionLostPanel(waitingMark: Int?, modifier: Modifier) = StatusPanel(
     waitingMark?.let { waitingMarkText(it) } ?: stringResource(R.string.watch_waiting_for_gps),
-    Sign(icon = null),
+    Sign(icon = null).takeIf { waitingMark == null },
     palette.warningSurface,
     modifier,
 )
@@ -281,7 +286,7 @@ private fun PositionLostPanel(waitingMark: Int?, modifier: Modifier) = StatusPan
 @Composable
 private fun MarkPanel(number: Int, isWaiting: Boolean, modifier: Modifier) = StatusPanel(
     if (isWaiting) waitingMarkText(number) else markName(number),
-    Sign(R.drawable.ic_mark, palette.accent),
+    Sign(R.drawable.ic_mark, palette.accent).takeIf { !isWaiting },
     palette.noticeSurface,
     modifier,
 )
