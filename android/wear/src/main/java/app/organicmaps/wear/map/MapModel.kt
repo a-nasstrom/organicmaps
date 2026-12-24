@@ -87,11 +87,14 @@ internal class MapModel(
                 override val tileSizePx get() = renderer.tileSizePx
                 override val widthPx get() = this@MapModel.widthPx
                 override val heightPx get() = this@MapModel.heightPx
-                override val isMoving get() = slide != null || isDragging
-
                 override val tiltRule get() = this@MapModel.tiltRule
 
                 override fun camera() = this@MapModel.camera()
+
+                override fun cameraToBe(): MapCamera {
+                    val (lat, lon) = slide?.to ?: return camera()
+                    return camera().copy(lat = lat, lon = lon)
+                }
 
                 override fun place(lat: Double, lon: Double, zoom: Double) {
                     this@MapModel.lat = lat
@@ -659,7 +662,6 @@ internal class MapModel(
         centerOn(center)
         if (!isThere) return false
         slide = null
-        fit.slideEnded()
         return true
     }
 

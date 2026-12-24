@@ -717,7 +717,7 @@ final class AppModel: ObservableObject {
       trailPreview = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
-      await map.slide(to: point.stop.coordinate)
+      map.slide(to: point.stop.coordinate)
       return
     }
     // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
@@ -735,7 +735,7 @@ final class AppModel: ObservableObject {
     if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place)
-      await map.slide(to: place.coordinate)
+      map.slide(to: place.coordinate)
       return
     }
     selection = nil
@@ -744,13 +744,13 @@ final class AppModel: ObservableObject {
       if isOnOuting {
         pin = tap.coordinate
         selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
-        await map.slide(to: tap.coordinate)
+        map.slide(to: tap.coordinate)
       }
     } else {
       trails = found
       trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
       // Where the finger was on the trail.
-      await map.slide(to: tap.coordinate)
+      map.slide(to: tap.coordinate)
     }
   }
 

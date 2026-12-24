@@ -1431,6 +1431,8 @@ Rules:
   under it. When the outing or its panel ends, the position glides to its other place.
 - Whatever the user zooms by (the crown, a +/- button, a double tap), the auto zoom leaves that zoom for 10 s, then goes on
   with the next position (`screen::GetAutoZoom`).
+- A place selected slides over its card in one move, on the leaned map too: a card that comes while the map slides turns
+  the slide, no second one follows it (`MapModel.keepFocusClear`, `MapFit` on Wear OS).
 - An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
