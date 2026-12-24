@@ -543,15 +543,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
                 Icon(painterResource(icon), contentDescription = null, tint = palette.danger)
             }
         }
-        row { modifier, _ ->
-            Text(
-                text,
-                modifier = modifier,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        plain { PlainText(text) }
         row { modifier, transformation ->
             Button(
                 onClick = { onAnswer(true) },
