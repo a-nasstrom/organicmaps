@@ -83,12 +83,12 @@ internal class Workout(
         val isEnded: Boolean,
         /** Killed on the approach to its route's start: Continue leads on to it. */
         val waitsForRoute: Boolean = false,
-    ) {
         /**
-         * A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS.
+         * A navigation, not a recording (nor one since a mark reached), as the journal tells: for the question's
+         * wording (C0-3), as on watchOS.
          */
-        val isNavigation: Boolean get() = !isFree
-    }
+        val isNavigation: Boolean = !isFree,
+    )
 
     val way = WayDone()
     val events = WorkoutEvents({ session }, taps::told)
@@ -289,6 +289,16 @@ internal class Workout(
         SessionNative.nativeProgress(handle, now(), meters)
     }
 
+    /**
+     * The guidance reached its route's end: whether the workout ends there, the core's rule. Back at a mark
+     * ([backMark], [BackChoice.mark]) it goes on, called [outingName] unless empty.
+     */
+    fun endsAtArrival(backMark: Int?, outingName: String): Boolean {
+        if (outingSession == 0L || SessionNative.nativeEndsAtArrival(session, now(), backMark ?: -1)) return true
+        if (outingName.isNotEmpty()) name = outingName
+        return false
+    }
+
     /** The progress journaled last along the followed line; null for none. */
     val passedMeters: Double?
         get() = session.takeIf { it != 0L }?.let { SessionNative.nativePassedMeters(it) }?.takeIf { !it.isNaN() }
@@ -461,6 +471,7 @@ internal class Workout(
             isFree,
             name,
             isEnded = snapshot[SessionNative.Snapshot.STATE].toInt() == SessionNative.ENDED,
+            isNavigation = SessionNative.nativeIsNavigation(handle),
         )
     }
 

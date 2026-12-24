@@ -701,11 +701,13 @@ private:
       case OutdoorPlace::Shelter:
       case OutdoorPlace::Hut: return OverlayKind::Shelter;
       case OutdoorPlace::Peak: return OverlayKind::Peak;
-      case OutdoorPlace::Viewpoint: return OverlayKind::Other;
+      case OutdoorPlace::Viewpoint: break;
       }
     }
     // A square is a part of a town's streets.
-    return m_isPlace(types) && !m_isSquare(types) ? OverlayKind::Place : OverlayKind::Other;
+    if (m_isPlace(types) && !m_isSquare(types))
+      return OverlayKind::Place;
+    return IsPass(types) ? OverlayKind::Pass : OverlayKind::Other;
   }
 
   void AddPointOverlay(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,

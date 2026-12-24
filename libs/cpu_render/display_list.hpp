@@ -84,6 +84,8 @@ enum class OverlayKind : uint8_t
   ContourHeight,
   Place,
   Peak,
+  // A mountain pass or a saddle.
+  Pass,
   Water,
   Shelter,
   Toilets,

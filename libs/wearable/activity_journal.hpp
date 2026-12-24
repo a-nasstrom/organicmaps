@@ -108,11 +108,11 @@ struct Motion
 };
 
 // How far along the followed route's line the user has come, in meters from its start: a recovered navigation goes on
-// from there, never back nor to a loop's finish near its start. Zero when a new line is followed. Older readers skip
-// this record type.
+// from there, never back nor to a loop's finish near its start. Zero when a new line is followed, none when the outing
+// goes on without one (WorkoutSession::OnArrival). Older readers skip this record type.
 struct Progress
 {
-  double m_passedMeters = 0;
+  std::optional<double> m_passedMeters;
   bool operator==(Progress const &) const = default;
 };
 

@@ -182,7 +182,8 @@ History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
 ## Arrival, stops and loops
 
 What the user sees: arriving at a stop, a tap and "Stop reached" for 4 s instead of the next turn, the
-stop's letter gone from the map; arriving at the destination, a tap and the workout's summary.
+stop's letter gone from the map; arriving at the destination, a tap and the workout's summary; back at a mark, a tap
+and "You have arrived!", the outing goes on ([Back to start](#back-to-start)).
 
 Rules:
 - A stop or the destination is reached when the position matched on the route passes it (as
@@ -193,10 +194,12 @@ Rules:
 - A loop (start and end within 50 m of each other) counts as finished by the straight line only after
   half of it, not at its start.
 - Haptic `.success` for both.
+- The outing ends at any route's finish but a mark's, by the core's rule (`WorkoutSession::OnArrival`).
 
-Core: `RouteFollower::Update`: `State::m_stopReached`, `State::m_finished`, `State::m_completion`.
+Core: `RouteFollower::Update`: `State::m_stopReached`, `State::m_finished`, `State::m_completion`;
+`WorkoutSession::OnArrival`.
 
-watchOS: `Navigator.didUpdate` (drops the first stop, the banner with `isStopReached`, the summary on
+watchOS: `Navigator.didUpdate` (drops the first stop, the banner with `reached`, the summary on
 finish), `MapScreen` (`StatusPanel` "watch_stop_reached").
 
 Wear OS: the same state; the banner and the summary in the app.
@@ -499,8 +502,9 @@ History: after step 2 of the plan.
 
 What the user sees: the outing's controls as small cards, two by two, one move from the map: Pause (Continue while
 paused by hand) · Mark · Back · Stop; Lap under them only with laps on. A card that does nothing now is pale and keeps
-its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last the
-Settings: the rest of the menu is for after the outing (the owner's choice of 2026-12-23).
+its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last
+Map Styles and Layers, Share My Location (once there is a position) and the Settings: the rest of the menu is for after
+the outing (the owner's choice of 2026-12-23 and 2026-12-24).
 
 A mark is a place on the outing, "I was here": one press drops it where the user is, also while paused, with a tap, "Mark
 3" for 4 s and a badge on the map at once. It is also saved to My Places, named by its time.
@@ -516,9 +520,9 @@ Rules: the core's, one for both watches.
   words, "Mark 3 waits for GPS", as long as it waits. So does a mark dropped before the first position, after a relaunch
   too. Pressed again meanwhile, it is the same mark. No position in the whole outing: it is dropped with the end.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
-  end. Only the settings are there, one row.
+  end. Only the layers, sharing the position and the settings are there, a row each.
 
-Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
+Core: `screen_lists.*` (`GetCards`, `GetOutingMenu`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
 `GetMarkToTell`, `OnMarkTold`, `GetWaitingMark`, `Notice::Mark`, `UserLayer::SetOutingMarks`.
 
 watchOS: `Cards.swift` (`OutingCards`), first of `NavigationStatsScreen`'s pages; `StopNavigationButton`;
@@ -531,15 +535,17 @@ Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workou
 
 Tests: `screen_lists_tests.cpp`, `user_layer_tests.cpp`, `side_panel_tests.cpp`.
 
-Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
+Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Layers, Share My Location, Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
 one badge on the map.
 
 ## Back to start
 
 What the user sees: the Back card, more than 50 m from the outing's start or its last mark. One press leads back at once;
-when both are away, one question: to the last mark or to the start. The outing goes on and ends there. The setting "Back
+when both are away, one question: to the last mark or to the start. The outing goes on. The setting "Back
 leads" (Settings, Outing): the way I came (the default), the shortest route, or ask each time, then the question's rows
 tell both.
+At the start the outing ends, as at any finish. At a mark it goes on (the owner's decision, 2026-12-24): the usual tap,
+voice and "You have arrived!" for 4 s, the route gone from the map, the recording as before; Back then leads to the start.
 
 Rules: the core's, one for both watches.
 - Along the track: from its last point to the target's first pass (within 25 m, once 50 m away), with its small bends left
@@ -551,23 +557,27 @@ Rules: the core's, one for both watches.
   straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
   break is built, the rest stays.
 - After a kill the breaks come back with the route; killed inside one, the way begins at its end, from the user.
+- Which of the two it leads to is kept with the route over a kill. Killed after the arrival at a mark, the outing comes
+  back as a recording, with no route missed (`WorkoutSession::IsNavigation`, journaled by the arrival).
 - The history names the outing as without Back: the route followed before, the workout's own name, or where it began.
 - The progress line goes on after a kill from what was done before it, on any route followed.
 
-Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
-`Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
+Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `WorkoutSession::OnArrival`, `IsNavigation`,
+`RouteBuilder::BuildWayBack`, `RebuildWayBack`, `Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
 
-watchOS: `Navigator.backChoices`, `goBack`, `rebuildWayBack`, `routeBreaks`, `FollowedRoute.breaks`; `WaysBack`
+watchOS: `Navigator.backChoices`, `goBack`, `rebuildWayBack`, `routeBreaks`, `FollowedRoute.breaks`, `backMark`; `WaysBack`
 (`Cards.swift`); `SettingsScreen` (`.backLeads`); strings `watch_back_to_mark`, `watch_back_to_the_start`,
 `watch_back_leads`, `watch_back_ask`, `watch_back_same_way`, `watch_back_by_route`.
 
 Wear OS: `Navigator.goBack`, `Workout.backChoices`, `wayBack`, `WayBack.kt`; `Guide.rebuild` (another way over a break);
-`FollowedRoute.resumeWayBack` (its breaks are in the file); `BackDialog` (`Cards.kt`), `BackLeadsScreen`.
+`Workout.endsAtArrival`; `FollowedRoute.resumeWayBack` (its breaks and `backMark` are in the file);
+`BackDialog` (`Cards.kt`), `BackLeadsScreen`.
 
 Tests: `way_back_tests.cpp`, `user_layer_tests.cpp`, `TrailTest.kt`, `FollowedRouteTest.kt`.
 
 Regression checks: record a walk, a mark, a pause by hand over 100 m of it, walk on; Back: the question; to the start:
-the breaks are dashed; walk off inside one: a new way; kill the app: Continue leads on, the breaks still dashed.
+the breaks are dashed; walk off inside one: a new way; kill the app: Continue leads on, the breaks still dashed. Back to
+the mark: "You have arrived!", no summary, the time and the distance go on; then Back to the start: the summary there.
 
 History: eeaf11f; by the core, with marks, in stage H.
 
@@ -1414,8 +1424,8 @@ History: d89e94a, 90ab2c8, fd5f02b.
 
 ## The map of an outing
 
-What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
-shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
+What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules,
+shows water, shelters, toilets and the user's marks as round badges, and keeps mountain passes and saddles; streets, house numbers and the rest are not named.
 Under the position is the name of the way being followed. The map leans back all the while.
 
 Rules:
@@ -1424,6 +1434,8 @@ Rules:
 - A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
   the way's name, and off the position's mark, which is lost on a white capsule. It is looked at where the name is now,
   as the map moves.
+- A pass or a saddle stays as the map draws it, its icon and its name (the owner's rule, 2026-12-24), without its
+  height: a capsule with both is too wide for a small round screen. It is not among the places ahead on the route.
 - A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
 - Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
   the phone's route and a recovered line have none.
@@ -1448,7 +1460,7 @@ Rules:
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
 `screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
-`tilt.*`.
+`tilt.*`; `libs/cpu_render/outdoor_places.*` (`IsPass`).
 
 watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.
 

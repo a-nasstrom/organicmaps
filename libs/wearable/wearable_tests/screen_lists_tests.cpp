@@ -25,6 +25,13 @@ UNIT_TEST(ScreenLists_Menu)
   TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
 }
 
+UNIT_TEST(ScreenLists_OutingMenu)
+{
+  using enum MenuEntry;
+  TEST_EQUAL(GetOutingMenu(true /* hasPosition */), (std::vector<MenuEntry>{Layers, ShareLocation, Settings}), ());
+  TEST_EQUAL(GetOutingMenu(false /* hasPosition */), (std::vector<MenuEntry>{Layers, Settings}), ());
+}
+
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;

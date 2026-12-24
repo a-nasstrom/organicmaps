@@ -39,7 +39,7 @@ struct AlwaysOnScreen: View {
   private var interval: TimeInterval {
     guard navigator.phase == .navigating else { return 60 }
     let isNear = details?.distanceToTurn.map { WatchPosition.isTurnNear($0.meters) } ?? false
-    let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.isStopReached
+    let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.reached != nil
       || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
   }
@@ -52,8 +52,8 @@ struct AlwaysOnScreen: View {
       state(L("watch_waiting_for_gps"), "location.slash.fill", palette.accent)
     } else if navigator.isRouteStarted {
       state(L("watch_route_start"), "flag.fill", palette.good)
-    } else if navigator.isStopReached {
-      state(L("watch_stop_reached"), "checkmark.circle.fill", palette.good)
+    } else if let reached = navigator.reached {
+      state(L(reached.rawValue), "checkmark.circle.fill", palette.good)
     } else if navigator.isWrongWay {
       state(L("watch_turn_around"), "arrow.uturn.backward", palette.accent)
     } else if let details, let distance = details.distanceToRoute {

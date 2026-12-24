@@ -35,6 +35,15 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   return entries;
 }
 
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
+{
+  std::vector<MenuEntry> entries = {MenuEntry::Layers};
+  if (hasPosition)
+    entries.push_back(MenuEntry::ShareLocation);
+  entries.push_back(MenuEntry::Settings);
+  return entries;
+}
+
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;

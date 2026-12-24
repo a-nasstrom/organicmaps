@@ -98,6 +98,8 @@ std::optional<OverlayForm> GetLabelForm(OverlayKind kind, bool isOuting)
   case OverlayKind::Shelter:
   case OverlayKind::Toilets:
   case OverlayKind::Mark: return OverlayForm::Badge;
+  // As the map shows it: with its height a capsule is too wide to be whole on a small round screen.
+  case OverlayKind::Pass:
   case OverlayKind::ContourHeight:
   case OverlayKind::RoutePoint: return OverlayForm::Plain;
   // The followed way's name is told under the position (MakeWayCapsule), not along the way.

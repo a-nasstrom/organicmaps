@@ -407,6 +407,10 @@ internal object WearMapNative {
         hasPosition: Boolean,
     ): IntArray
 
+    /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
+    @JvmStatic
+    external fun nativeOutingMenu(hasPosition: Boolean): IntArray
+
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic
     external fun nativeSettings(): IntArray

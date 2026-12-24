@@ -27,14 +27,19 @@ internal class FollowedRoute(
     /**
      * How its line is entered: [isNearest], at its nearest point, the first of the line, rather than at the start of
      * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one;
-     * [breaks], of a way back ([RouteData.breaks]), and [outingName], also of one ([Navigator.Point.outingName]).
+     * [breaks], of a way back ([RouteData.breaks]), and [outingName] and [backMark], also of one
+     * ([Navigator.Point]).
      */
     class Entry(
         val isNearest: Boolean = false,
         val approach: FloatArray = FloatArray(0),
         val breaks: DoubleArray = DoubleArray(0),
         val outingName: String? = null,
-    )
+        val backMark: Int? = null,
+    ) {
+        constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?) :
+            this(isNearest, data.approach.line, data.breaks, finish?.outingName, finish?.backMark)
+    }
 
     val finish: Navigator.Point
         get() =
@@ -43,6 +48,7 @@ internal class FollowedRoute(
                 latLons[latLons.size - 2].toDouble(),
                 latLons.last().toDouble(),
                 outingName = entry.outingName,
+                backMark = entry.backMark,
             )
 
     /** How a recovered navigation goes on (wearable::ResumeCourse): by the roads, through [start] first, or [line]. */
@@ -107,6 +113,7 @@ internal class FollowedRoute(
                 entry.breaks.forEach(out::writeDouble)
                 out.writeBoolean(entry.outingName != null)
                 entry.outingName?.let(out::writeUTF)
+                out.writeInt(entry.backMark ?: NO_MARK)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -115,7 +122,8 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 7
+        private const val VERSION = 8
+        private const val NO_MARK = -1
 
         // SessionNative.nativeResumeCourse's layout.
         private const val BY_ROADS = 0
@@ -150,7 +158,9 @@ internal class FollowedRoute(
                     val approach = FloatArray(if (version >= 5) input.readInt() else 0) { input.readFloat() }
                     val breaks = DoubleArray(if (version >= 6) input.readInt() else 0) { input.readDouble() }
                     val outingName = if (version >= 7 && input.readBoolean()) input.readUTF() else null
-                    FollowedRoute(type, name, latLons, stops, isRoads, Entry(isNearest, approach, breaks, outingName))
+                    val backMark = if (version >= 8) input.readInt().takeIf { it != NO_MARK } else null
+                    val entry = Entry(isNearest, approach, breaks, outingName, backMark)
+                    FollowedRoute(type, name, latLons, stops, isRoads, entry)
                         .takeIf { latLons.size >= 4 }
                 }
             } catch (ignored: IOException) {

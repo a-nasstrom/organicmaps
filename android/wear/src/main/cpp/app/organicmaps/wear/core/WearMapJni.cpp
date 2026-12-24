@@ -597,6 +597,12 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeM
                                                     .m_hasPosition = static_cast<bool>(hasPosition)}));
 }
 
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingMenu(JNIEnv * env, jclass,
+                                                                                          jboolean hasPosition)
+{
+  return ToIntArray(env, wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition)));
+}
+
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSettings(JNIEnv * env, jclass)
 {
   return ToIntArray(env, wearable::screen::GetSettings(true /* hasHealthConnect */));

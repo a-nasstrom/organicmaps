@@ -37,15 +37,15 @@ import app.organicmaps.wear.route.Navigator
 /**
  * The navigation or the workout behind the map, as NavigationStatsScreen in the watchOS app, in one list rather than
  * its pages: the cards of its controls, the four main fields, what matters most ahead, the other fields, the heights
- * with the position on them; the settings last, the one thing of the rest of the app here: its menu waits for the
- * end. Closed when the workout ends.
+ * with the position on them; last what of the app's menu is wanted on the way (ScreenLists.outingMenu), the rest waits
+ * for the end. Closed when the workout ends.
  */
 @Composable
 internal fun NavigationScreen(
     state: AppState,
     onAhead: () -> Unit,
     onField: (Metric) -> Unit,
-    onSettings: () -> Unit,
+    menu: List<MenuItem>,
     onMap: () -> Unit,
 ) {
     val navigator = state.navigator
@@ -77,7 +77,7 @@ internal fun NavigationScreen(
         // after the first fields, as wanted at a stop.
         pages(state, fields).forEach { pageRows(it, state, fields, links) }
         sensorsRow(state)
-        settingsRow(onSettings)
+        menu.forEach { menuRow(it) }
     }
     CardsNotice(state)
     StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
@@ -201,18 +201,6 @@ private fun ListRows.sensorsRow(state: AppState) {
             icon = { Icon(painterResource(R.drawable.ic_heart_filled), contentDescription = null) },
             label = { Marquee(stringResource(R.string.watch_health_access_title)) },
             colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.heart),
-        )
-    }
-}
-
-private fun ListRows.settingsRow(onClick: () -> Unit) {
-    row { modifier, transformation ->
-        FilledTonalButton(
-            onClick = onClick,
-            modifier = modifier,
-            transformation = transformation,
-            icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.settings)) },
         )
     }
 }
