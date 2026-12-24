@@ -99,8 +99,8 @@ public:
     // break of a way back, where another way than the one proposed is no mistake.
     bool m_isOffRouteShown = false;
     // For the panel (Guidance): how far the route is from the first position off it, where the next turn is no more the
-    // one to take; the way back to it once that is sure. None on it, in a break, and on the approach until it is sure:
-    // another way to the start is no mistake.
+    // one to take; the way back to it once that is sure. On the approach how far that is, or the route itself where it
+    // is near. None on it and in a break.
     std::optional<double> m_metersToRouteShown;
     // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
     // RouteRebuild starts no later try without it, watchos F14).

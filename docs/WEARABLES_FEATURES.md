@@ -131,8 +131,9 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
-  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. Not in a break of
-  a way back; on the approach only once it is sure; against the route the notice alone tells it.
+  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
+  approach the distance is to it, or to the route itself within the corridor where the user joins it. Not in a break of a
+  way back; against the route the notice alone tells it.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;

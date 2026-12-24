@@ -163,10 +163,10 @@ private:
   // The route ends within kRoundMeters of its start and is kRoundLengthFactor times longer than that.
   bool m_isRound = false;
 
-  // Where this position, with the last one, joins the route itself while on the approach; `isNear`: the position is
-  // within the route's corridor.
+  // Where this position, with the last one, joins the route itself while on the approach; `metersToRoute`: how far
+  // the route is, for a position within its corridor.
   std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info, m2::PointD const & position,
-                                                            bool & isNearRoute);
+                                                            std::optional<double> & metersToRoute);
   // Whether a point this far along the route is on a way back to its start: the second half of a part that ends back
   // there, or of a route that ends within kRoundMeters of it.
   bool IsWayBackToStart(double alongMeters) const;

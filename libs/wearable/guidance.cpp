@@ -281,7 +281,7 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
   state.m_isOffRouteShown = state.m_offRoute && !m_isOffInBreak;
   if (state.m_isOffRouteShown)
     state.m_metersToRouteShown = state.m_rejoinDistanceMeters;
-  else if (!state.m_onRoute && !state.m_isInBreak && !state.m_onApproach && !m_isOffInBreak)
+  else if (!state.m_metersToRouteShown && !state.m_onRoute && !state.m_isInBreak && !m_isOffInBreak)
     state.m_metersToRouteShown = state.m_distanceToRouteMeters;
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || state.m_isInBreak || !GetRoute().IsTrack());
   m_toFinishSeconds = 0.0;
@@ -343,8 +343,8 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
     auto state = m_approach->Update(info);
     m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
     auto const & start = GetRoute().GetPoly().GetPoints().front();
-    bool isNearRoute = false;
-    auto const join = JoinsRoute(info, position, isNearRoute);
+    std::optional<double> metersToRoute;
+    auto const join = JoinsRoute(info, position, metersToRoute);
     if (!state.m_finished && !join && mercator::DistanceOnEarth(position, start) > kStartReachedMeters)
     {
       // The approach is not the route's way: not learned from.
@@ -352,8 +352,12 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
         m_pace->Interrupt();
       state.m_onApproach = true;
       // On the route itself the user is about to join it, not off the way (run G2).
-      if (isNearRoute)
+      if (metersToRoute)
+      {
         state.m_offRoute = false;
+        if (!state.m_onRoute)
+          state.m_metersToRouteShown = metersToRoute;
+      }
       // Off the approach or back on it is not told: it is rebuilt quietly, the route not entered yet.
       if (state.m_notice == RouteFollower::Notice::OffRoute || state.m_notice == RouteFollower::Notice::BackOnRoute)
         state.m_notice = RouteFollower::Notice::None;
@@ -390,9 +394,10 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
 }
 
 std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::GpsInfo const & info,
-                                                                    m2::PointD const & position, bool & isNearRoute)
+                                                                    m2::PointD const & position,
+                                                                    std::optional<double> & metersToRoute)
 {
-  isNearRoute = false;
+  metersToRoute.reset();
   double const threshold = routing::GetRoutingSettings(m_type).m_matchingThresholdM;
   // A fix too uncertain to tell the route from the way beside it says nothing, and keeps the last.
   if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > threshold)
@@ -407,7 +412,7 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
   { return Project(route, position, segment, segment + 1).m_distanceMeters <= corridor; };
   // Each passage of the route by the user, in the route's order (segments in a row within the corridor): the first
   // one the user goes along joins, measured from the first of the last positions in a row within its corridor.
-  bool nearRoute = false;
+  std::optional<double> nearest;
   for (size_t i = from; i < to;)
   {
     if (!isNear(i))
@@ -418,8 +423,8 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
     size_t const first = i;
     while (i < to && isNear(i))
       ++i;
-    nearRoute = true;
     auto const here = Project(route, position, first, i);
+    nearest = std::min(nearest.value_or(here.m_distanceMeters), here.m_distanceMeters);
     if (IsWayBackToStart(here.m_alongMeters))
       continue;
     auto runStart = m_nearPositions.rend();
@@ -436,8 +441,8 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
     if (along >= std::max(kJoinAlongMeters, info.m_horizontalAccuracy) && along >= kJoinAlongShare * moved)
       return here.m_iter;
   }
-  isNearRoute = nearRoute;
-  if (!nearRoute)
+  metersToRoute = nearest;
+  if (!nearest)
   {
     m_nearPositions.clear();
     return {};

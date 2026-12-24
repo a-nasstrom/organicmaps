@@ -1114,6 +1114,49 @@ UNIT_TEST(GuidanceSimulation_MetersToRouteShown)
   TEST_GREATER(sure, 0, ());
 }
 
+// To the route past the approach, then along it the other way, which does not join it: how far the way is that is near
+// at every position, with nothing else to show.
+UNIT_TEST(GuidanceSimulation_MetersToRouteShownOnTheApproach)
+{
+  auto const route = MakeTrack({Offset(0, 0), Offset(0, 1000)});
+  auto const approach = MakeTrack({Offset(-300, 500), Offset(-300, 0), Offset(0, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 2;
+  std::vector<m2::PointD> const way = {Offset(-300, 500), Offset(-300, 400), Offset(-5, 400), Offset(-5, 100)};
+  size_t onApproach = 0, notSure = 0, sure = 0, nearRoute = 0;
+  for (auto const & fix : Simulate(way, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    TEST(state.m_onApproach, (fix.m_timestamp));
+    bool const isOnApproach = state.m_onRoute && !state.m_offRoute;
+    TEST_EQUAL(state.m_metersToRouteShown.has_value(), !isOnApproach, (fix.m_timestamp));
+    if (isOnApproach)
+    {
+      ++onApproach;
+    }
+    else if (state.m_offRoute)
+    {
+      ++sure;
+      TEST_EQUAL(*state.m_metersToRouteShown, state.m_rejoinDistanceMeters, ());
+    }
+    else if (*state.m_metersToRouteShown == state.m_distanceToRouteMeters)
+    {
+      ++notSure;
+    }
+    else
+    {
+      ++nearRoute;
+      TEST_LESS(*state.m_metersToRouteShown, 21, (fix.m_timestamp));
+    }
+  }
+  TEST_GREATER(onApproach, 0, ());
+  TEST_GREATER(notSure, 0, ());
+  TEST_GREATER(sure, 0, ());
+  // More than the 23 s seen empty.
+  TEST_GREATER(nearRoute, 100, ());
+}
+
 UNIT_TEST(GuidanceSimulation_LeftAtTheUsersFlatPace)
 {
   // With a pace learned, the way back is at the user's pace on flat ground: here twice the router's time.
