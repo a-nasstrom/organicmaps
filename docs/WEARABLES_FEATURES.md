@@ -278,9 +278,12 @@ Rules:
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
 - By bike: within the route's matching threshold (30 m), as the phone.
-- The route's direction is that of its 20 m around the user, 10 m before and after (our choice): a step of the line to the
-  side, some meters long, or the short piece to the road where a rebuilt route begins turns neither the arrow nor the
-  map across the way and back. Until the first 8 m along a route tell which way the user goes, the course alone.
+- The route's direction is that of the straightest 15 m of it with the user on them, the most centered of about as
+  straight ones (our choice): the arrow and the map turn once, at a corner itself, and go round a bend with it. A piece
+  shorter than 10 m (a step of the line to the side, the piece to the road where a rebuilt route begins) turns neither
+  across the way and back. Until the first 8 m along a route tell which way the user goes, the course alone.
+- Straight on where the route turns: once 8 m (or the fix's error) from where it turned have gone more than 60° off its
+  new way, the course again (our choice), told by the positions: without the GPS's course the last one lags by 30 m.
 - The arrow points along the route when the moving course is within 90° of it; going across it, along the course;
   standing, by the compass.
 - Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
@@ -288,7 +291,8 @@ Rules:
   and before "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
 
-Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing`.
+Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing` (`GetBearingAt`);
+`PositionHeading::GetWayCourse`.
 
 watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapModel.setRouteSnap`,
 `shownCoordinate`, `bearing`.
@@ -296,7 +300,9 @@ watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapM
 Wear OS: the same state; the offset kept between results.
 
 Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
-`GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseForwardAgain`,
+`GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseAtCorners`,
+`GuidanceSimulation_WayCourseRoundABend`, `GuidanceSimulation_WayCoursePastATurn`,
+`GuidanceSimulation_WayCourseForwardAgain`,
 `GuidanceSimulation_PathBesideTheRoute` (a path 15 m
 beside the route is never snapped), every simulated walk checks a shift of at most 10 m on foot.
 

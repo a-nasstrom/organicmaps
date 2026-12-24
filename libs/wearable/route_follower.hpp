@@ -118,8 +118,8 @@ public:
     m2::PointD m_shownPoint;
     bool m_snapped = false;
     // The direction the user goes along the route there, degrees clockwise from the north, when snapped: the route's
-    // over some meters, not a short piece's across it; the opposite one once the positions go back along it, sooner
-    // than m_wrongWay is sure. Negative otherwise, and until the first meters tell which way that is.
+    // at a corner the new one at once, not a short piece's across it; the opposite one once the positions go back along
+    // it, sooner than m_wrongWay is sure. Negative otherwise, and until the first meters tell which way that is.
     double m_routeBearing = -1;
   };
 

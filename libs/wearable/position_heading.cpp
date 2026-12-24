@@ -31,6 +31,12 @@ double constexpr kSameWayDegrees = 45;
 double constexpr kGpsCourseLagSeconds = 3;
 // Within a quarter turn of a way is along it.
 double constexpr kAlongDegrees = 90;
+// Gone this far (or the fix's accuracy when larger) since the route turned, the user has turned with it or not: went
+// straight on past the turn when farther than this from the route's new way (our choices).
+double constexpr kTurnTakenMeters = 8;
+double constexpr kTurnTakenDegrees = 60;
+// The route's directions nearer than this are of one way.
+double constexpr kOneWayDegrees = 5;
 
 // Not NaN nor infinite, told by the bits: -ffast-math lets std::isnan fold to false (review 8).
 bool IsFinite(double value)
@@ -62,9 +68,14 @@ double SignedAngle(Vector const & from, Vector const & to)
                             to.m_north * from.m_north + to.m_east * from.m_east));
 }
 
+double DegreesApart(double a, double b)
+{
+  return std::abs(std::remainder(a - b, 360.0));
+}
+
 bool IsAlong(double course, double way)
 {
-  return std::abs(std::remainder(course - way, 360.0)) < kAlongDegrees;
+  return DegreesApart(course, way) < kAlongDegrees;
 }
 
 // The initial great-circle bearing.
@@ -283,6 +294,7 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
   m_fixSpeed = speed;
   m_fixSeconds = seconds;
   Anchor const here{lat, lon, seconds, accuracy};
+  m_lastFix = here;
   if (course >= 0 && speed >= 0)
   {
     m_anchor = here;
@@ -374,15 +386,31 @@ double PositionHeading::GetWayCourse(double routeCourse)
                                     [&](auto const & c) { return IsAlong(course, c.m_course); });
   if (routeCourse < 0)
   {
-    // Off the route right after its turn: the way it went last is newer than the course.
-    return wasAlong && m_routeCourses.size() > 1 ? m_routeCourses.back().m_course : course;
+    if (!wasAlong || IsTurnPassed())
+      return course;
+    // Off the route right after its turn: the way it went last is newer than the course, or than its mean, still
+    // turning.
+    double const latest = m_routeCourses.back().m_course;
+    bool const isNewer =
+        m_routeCourses.size() > 1 || DegreesApart(latest, m_lastCourse) < DegreesApart(course, m_lastCourse);
+    return isNewer ? latest : course;
   }
   if (!wasAlong && !IsAlong(course, routeCourse))
     return course;
-  if (m_routeCourses.empty() || m_routeCourses.back().m_course != routeCourse)
-    m_routeCourses.push_back({routeCourse, m_seconds});
+  if (m_routeCourses.empty() || DegreesApart(m_routeCourses.back().m_fromCourse, routeCourse) > kOneWayDegrees)
+    m_routeCourses.push_back({routeCourse, routeCourse, m_seconds, m_lastFix});
+  m_routeCourses.back().m_course = routeCourse;
   m_routeCourses.back().m_seconds = m_seconds;
-  return routeCourse;
+  return IsTurnPassed() ? course : routeCourse;
+}
+
+bool PositionHeading::IsTurnPassed() const
+{
+  auto const & way = m_routeCourses.back();
+  double const meters = ms::DistanceOnEarth(way.m_from.m_lat, way.m_from.m_lon, m_lastFix.m_lat, m_lastFix.m_lon);
+  return meters >= std::max({kTurnTakenMeters, way.m_from.m_accuracy, m_lastFix.m_accuracy}) &&
+         DegreesApart(Bearing(way.m_from.m_lat, way.m_from.m_lon, m_lastFix.m_lat, m_lastFix.m_lon), way.m_fromCourse) >
+             kTurnTakenDegrees;
 }
 
 void PositionHeading::Advance(double seconds)
