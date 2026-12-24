@@ -8,6 +8,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace wearable
 {
@@ -26,9 +27,10 @@ double constexpr kMinDerivedMeters = 10;
 double constexpr kDerivedLifetimeSeconds = 20;
 // Two steps of the last positions the same way within this are a way walked; a jump and its way back are not.
 double constexpr kSameWayDegrees = 45;
-// The course has caught up with a turn of the route by then: two steps of the last positions at a walk, and the one
-// the turn is in.
-double constexpr kCourseLagSeconds = 20;
+// The GPS's own smoothing of its course: that late it tells a turn (our choice).
+double constexpr kGpsCourseLagSeconds = 3;
+// Within a quarter turn of a way is along it.
+double constexpr kAlongDegrees = 90;
 
 // Not NaN nor infinite, told by the bits: -ffast-math lets std::isnan fold to false (review 8).
 bool IsFinite(double value)
@@ -58,6 +60,11 @@ double SignedAngle(Vector const & from, Vector const & to)
 {
   return Degrees(std::atan2(to.m_east * from.m_north - to.m_north * from.m_east,
                             to.m_north * from.m_north + to.m_east * from.m_east));
+}
+
+bool IsAlong(double course, double way)
+{
+  return std::abs(std::remainder(course - way, 360.0)) < kAlongDegrees;
 }
 
 // The initial great-circle bearing.
@@ -132,7 +139,9 @@ void HeadingMean::Add(double degrees, double seconds)
   int const side = off > 0 ? 1 : -1;
   if (std::abs(off) >= m_params.m_sampleTurnDegrees)
   {
-    m_offSamples = m_offSamples > 0 && side == m_offSide ? m_offSamples + 1 : 1;
+    // Around a half turn the side is chance: there the two are near each other.
+    bool const isSameTurn = side == m_offSide || std::abs(SignedAngle(m_sample, sample)) < kSameWayDegrees;
+    m_offSamples = m_offSamples > 0 && isSameTurn ? m_offSamples + 1 : 1;
     m_offSide = side;
     if (m_offSamples >= kTurnSamples)
       m_turning = true;
@@ -279,7 +288,7 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
     m_anchor = here;
     m_lastStep.reset();
     m_derivedSpeed = -1;
-    OnCourse(course, speed, seconds);
+    OnCourse(course, speed, seconds - kGpsCourseLagSeconds, seconds);
     return;
   }
   if (!m_anchor)
@@ -296,19 +305,22 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
     return;
   }
   double const derived = Bearing(m_anchor->m_lat, m_anchor->m_lon, lat, lon);
-  bool const isSameWay = m_lastStep && m_lastStep->m_seconds == m_anchor->m_seconds &&
-                         std::abs(std::remainder(derived - m_lastStep->m_course, 360.0)) <= kSameWayDegrees;
-  m_lastStep = Step{derived, seconds};
+  auto const lastStep = std::exchange(m_lastStep, Step{derived, m_anchor->m_seconds, seconds});
+  bool const isSameWay = lastStep && lastStep->m_seconds == m_anchor->m_seconds &&
+                         std::abs(std::remainder(derived - lastStep->m_course, 360.0)) <= kSameWayDegrees;
   m_anchor = here;
   if (!isSameWay)
     return;
   // Slow ones too: whether the course is trusted is told by its speed, the GPS's own when it has one.
   m_derivedSpeed = meters / elapsed;
   m_derivedSeconds = seconds;
-  OnCourse(derived, speed >= 0 ? speed : m_derivedSpeed, seconds);
+  // Both steps: two courses in a row the same way are a turn already, not a third one 10 m later.
+  double const trustedSpeed = speed >= 0 ? speed : m_derivedSpeed;
+  OnCourse(lastStep->m_course, trustedSpeed, lastStep->m_fromSeconds, seconds);
+  OnCourse(derived, trustedSpeed, lastStep->m_fromSeconds, seconds);
 }
 
-void PositionHeading::OnCourse(double course, double speed, double seconds)
+void PositionHeading::OnCourse(double course, double speed, double fromSeconds, double seconds)
 {
   if (m_isMoving)
     m_isCourseTrusted = *m_isMoving && speed >= kCourseUntrustedSpeed;
@@ -328,6 +340,8 @@ void PositionHeading::OnCourse(double course, double speed, double seconds)
     m_course.Reset();
   m_untrustedSince.reset();
   m_trustedSeconds = seconds;
+  m_lastCourse = course;
+  m_courseFromSeconds = fromSeconds;
   m_course.Add(course, seconds);
 }
 
@@ -348,15 +362,23 @@ std::optional<double> PositionHeading::GetCourse() const
 double PositionHeading::GetWayCourse(double routeCourse)
 {
   double const course = GetCourse().value_or(-1);
-  if (course < 0 || routeCourse < 0)
-    return course;
-  std::erase_if(m_routeCourses, [&](auto const & c) { return m_seconds - c.m_seconds > kCourseLagSeconds; });
-  auto const isAlong = [course](double way) { return std::abs(std::remainder(course - way, 360.0)) < 90; };
-  if (!isAlong(routeCourse) &&
-      std::none_of(m_routeCourses.begin(), m_routeCourses.end(), [&](auto const & c) { return isAlong(c.m_course); }))
+  if (course < 0)
   {
+    m_routeCourses.clear();
     return course;
   }
+  // Still turning to a new course, the mean is of the old one.
+  if (IsAlong(course, m_lastCourse))
+    std::erase_if(m_routeCourses, [&](auto const & c) { return c.m_seconds < m_courseFromSeconds; });
+  bool const wasAlong = std::any_of(m_routeCourses.begin(), m_routeCourses.end(),
+                                    [&](auto const & c) { return IsAlong(course, c.m_course); });
+  if (routeCourse < 0)
+  {
+    // Off the route right after its turn: the way it went last is newer than the course.
+    return wasAlong && m_routeCourses.size() > 1 ? m_routeCourses.back().m_course : course;
+  }
+  if (!wasAlong && !IsAlong(course, routeCourse))
+    return course;
   if (m_routeCourses.empty() || m_routeCourses.back().m_course != routeCourse)
     m_routeCourses.push_back({routeCourse, m_seconds});
   m_routeCourses.back().m_seconds = m_seconds;

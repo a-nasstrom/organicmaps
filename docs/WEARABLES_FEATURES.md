@@ -136,8 +136,9 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
   10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
-  approach the distance is to it, or to the route itself within the corridor where the user joins it. Not in a break of a
-  way back; against the route the notice alone tells it.
+  approach the distance is to it, or to the route itself within the corridor where the user joins it. Nearer than 10 m the
+  user is on the route: no sign, unless off it for sure. Not in a break of a way back; against the route the notice alone
+  tells it.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;
@@ -245,6 +246,8 @@ Rules:
 - Also off the route within 50 m of it, by its nearest segment: the matching follows the route forward
   only and soon loses a user going back.
 - Told once (`Notice::TurnAround`, haptic `.retry`) until the user goes the right way again.
+- Not on the approach within the corridor of a part of the route that may be joined there: the approach often comes back
+  along the trail, and going along the trail itself is no mistake. It is held until the user is away from it.
 
 Core: `RouteFollower::Update`: `State::m_wrongWay`, `Notice::TurnAround`; `GetCourse`.
 
@@ -253,7 +256,8 @@ watchOS: `Navigator.isWrongWay`, `MapScreen` (`StatusPanel` "watch_turn_around")
 Wear OS: the same state.
 
 Tests: `RouteFollower_WrongWay` (by the GPS course and by positions), `RouteFollower_StepsBackAreNotWrongWay`,
-`GuidanceSimulation_WalkingBack`;
+`GuidanceSimulation_WalkingBack`, `GuidanceSimulation_AlongTheTrailAgainstTheApproach`,
+`GuidanceSimulation_TurnAroundHeldAtTheTrail`;
 the noisy walks check no false "turn around".
 
 Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions.
@@ -271,8 +275,11 @@ Rules:
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
 - By bike: within the route's matching threshold (30 m), as the phone.
-- The arrow points along the route when the moving course is within 90° of it; going against or across
-  it, along the course; standing, by the compass.
+- The arrow points along the route when the moving course is within 90° of it; going across it, along the course;
+  standing, by the compass.
+- Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
+  two of them in a row (our choice): the way done tells it before the course does, which without the GPS's needs 30 m,
+  and before "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
 
 Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing`.
@@ -282,7 +289,8 @@ watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapM
 
 Wear OS: the same state; the offset kept between results.
 
-Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_PathBesideTheRoute` (a path 15 m
+Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
+`GuidanceSimulation_PathBesideTheRoute` (a path 15 m
 beside the route is never snapped), every simulated walk checks a shift of at most 10 m on foot.
 
 Regression checks: walk along a route: the arrow on the line; walk 15 m beside it: the arrow off it.
@@ -435,7 +443,8 @@ Rules (the user's decisions, December 2026):
 - The approach ends within 25 m of the route's start, also reached another way than the approach's.
 - It also ends on the route itself, wherever the user joins it (C0-1): positions within the route's matching corridor
   (20 m on foot, 30 m by bicycle, wider by a worse fix) going at least 10 m along it, and farther than the fix's
-  error, for at least 70 % of the way between them; the route goes on from there. Crossing the route, a jump or
+  error, for at least 70 % of the way between them; the route goes on from there. Gone against the route there before, from
+  where the user turned back to go along it. Crossing the route, a jump or
   standing beside it does not end it, so an approach to a far start still leads there (`Guidance::JoinsRoute`).
 - A recovered navigation's line goes on from its journaled progress (`GetResumeLine`: from the user's point on the
   line, the next turn still a turn), entered from the user with no approach to a start behind.
@@ -593,9 +602,9 @@ Rules:
     [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
     outing's last one, and no other's: a new outing begins without the course held from before it
     (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass.
-  - Along the route is within a quarter turn of it as it goes now, or as it went up to 20 s ago (our choice): the course
-    lags the route's turns by some 20 to 30 m when the GPS gives none, and two turns close by would swing the arrow
-    and the map there, back and there again.
+  - Along the route is within a quarter turn of it as it goes now, or as it went where the course's own positions are
+    from: the course lags the route's turns by some 20 to 30 m when the GPS gives none, 3 s with the GPS's (our
+    choice), and two turns close by would swing the arrow and the map there, back and there again.
   - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
     just off it, the arrow's tip where the watch looks: the compass only, never the course.
   - No direction known, on an outing too: the dot alone.

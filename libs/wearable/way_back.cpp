@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <utility>
 
 namespace wearable
 {
@@ -32,47 +33,6 @@ bool IsBreak(Point const & from, Point const & to)
 {
   return (to.m_isUncounted || std::abs(from.m_seconds - to.m_seconds) >= kGapSeconds) &&
          ms::DistanceOnEarth(from.m_position, to.m_position) > RouteBuilder::kApproachMeters;
-}
-
-// Where the GPS jumped to and came back from (WorkoutRouteFilter confirms a jump by its next positions) the user never
-// was: left out, as if no position came meanwhile. Back when the way across it could be walked, and it is short, or
-// nearer than the jumps went.
-void DropJumps(std::vector<Point> & points, routing::VehicleType vehicle)
-{
-  // Between the positions around a jump at most, a walker's with the battery saving's filter of 20 m; longer, a ride
-  // may be as fast.
-  double constexpr kJumpSeconds = 30;
-  double constexpr kAwaySeconds = 120;
-  double const waySpeed = GetGapSpeedBounds(vehicle).m_max;
-  auto const getJump = [&](size_t i)
-  {
-    double const seconds = std::abs(points[i - 1].m_seconds - points[i].m_seconds);
-    double const meters = ms::DistanceOnEarth(points[i - 1].m_position, points[i].m_position);
-    return seconds < kJumpSeconds && meters > waySpeed * seconds ? meters : 0;
-  };
-  std::vector<size_t> jumps;
-  for (size_t i = 1; i < points.size(); ++i)
-    if (getJump(i) > 0)
-      jumps.push_back(i);
-  if (jumps.size() < 2)
-    return;
-
-  std::vector<Point> kept;
-  size_t begin = 0;
-  for (size_t j = 0; j + 1 < jumps.size(); ++j)
-  {
-    size_t const away = jumps[j], back = jumps[j + 1];
-    double const seconds = std::abs(points[away - 1].m_seconds - points[back].m_seconds);
-    double const meters = ms::DistanceOnEarth(points[away - 1].m_position, points[back].m_position);
-    if (meters > waySpeed * seconds || (seconds > kAwaySeconds && meters > std::min(getJump(away), getJump(back))))
-      continue;
-    kept.insert(kept.end(), points.begin() + begin, points.begin() + away);
-    points[back].m_isUncounted = false;
-    begin = back;
-    ++j;
-  }
-  kept.insert(kept.end(), points.begin() + begin, points.end());
-  points = std::move(kept);
 }
 
 // The way back passes its target within this, once this far away from it before.
@@ -101,6 +61,97 @@ std::vector<m2::PointD> ToMeters(std::vector<Point> const & points)
 double GetDistance(m2::PointD const & point, m2::PointD const & from, m2::PointD const & to)
 {
   return point.Length(m2::ParametrizedSegment<m2::PointD>(from, to).ClosestPointTo(point));
+}
+
+// Where the GPS jumped to and came back from (WorkoutRouteFilter confirms a jump by its next positions) the user never
+// was: left out, as if no position came meanwhile. Back when the two jumps undo each other, the way across could be
+// walked, and it is short, or nearer than they went. One of the two may look like a way: an auto-pause ends with it.
+// The first `pending` points come after a jump not confirmed yet: they stay only when it is the one back.
+void DropJumps(std::vector<Point> & points, size_t pending, routing::VehicleType vehicle)
+{
+  // Between the positions around a jump at most, a walker's with the battery saving's filter of 20 m; longer, a ride
+  // may be as fast.
+  double constexpr kJumpSeconds = 30;
+  double constexpr kAwaySeconds = 120;
+  // What the user walked meanwhile is left of the two, less than this share of the longer.
+  double constexpr kMaxRestShare = 0.5;
+  struct Step
+  {
+    size_t m_to;
+    m2::PointD m_way;
+    bool m_isJump;
+  };
+  double const waySpeed = GetGapSpeedBounds(vehicle).m_max;
+  auto const meters = ToMeters(points);
+  auto const getSeconds = [&points](size_t from, size_t to)
+  { return std::abs(points[from].m_seconds - points[to].m_seconds); };
+  std::vector<Step> steps;
+  for (size_t i = 1; i < points.size(); ++i)
+  {
+    auto const way = meters[i] - meters[i - 1];
+    double const length = way.Length();
+    double const seconds = getSeconds(i - 1, i);
+    // After a stand, its positions not in the track, a jump is no fast step: the filter knew it, and did not count it.
+    bool const isJump =
+        points[i].m_isUncounted ? seconds < kAwaySeconds : seconds < kJumpSeconds && length > waySpeed * seconds;
+    if (length > kSamePathMeters)
+      steps.push_back({i, way, isJump});
+  }
+  auto const isThereAndBack = [&](Step const & away, Step const & back)
+  {
+    double const first = away.m_way.Length(), second = back.m_way.Length();
+    double const seconds = getSeconds(away.m_to - 1, back.m_to);
+    double const across = meters[away.m_to - 1].Length(meters[back.m_to]);
+    return (away.m_isJump || back.m_isJump) &&
+           (away.m_way + back.m_way).Length() < kMaxRestShare * std::max(first, second) &&
+           across <= waySpeed * seconds &&
+           (seconds <= kAwaySeconds || (away.m_isJump && back.m_isJump && across <= std::min(first, second)));
+  };
+
+  // After several jumps, what lies between a return and the next jump looks like one there and back too: the pairs that
+  // leave the fewest jumps alone, then the shortest. From each step on, the jumps left alone and the seconds dropped.
+  std::vector<std::pair<size_t, double>> costs(steps.size() + 1);
+  std::vector<size_t> backs(steps.size());
+  for (size_t i = steps.size(); i-- > 0;)
+  {
+    costs[i] = {costs[i + 1].first + (steps[i].m_isJump ? 1 : 0), costs[i + 1].second};
+    for (size_t j = i + 1; j < steps.size(); ++j)
+    {
+      double const seconds = getSeconds(steps[i].m_to - 1, steps[j].m_to);
+      if (seconds > kAwaySeconds && !steps[i].m_isJump)
+        break;
+      if (isThereAndBack(steps[i], steps[j]))
+      {
+        std::pair const cost(costs[j + 1].first, costs[j + 1].second + seconds);
+        if (cost < costs[i])
+        {
+          costs[i] = cost;
+          backs[i] = j;
+        }
+      }
+      // Long away: to the next jump only.
+      if (seconds > kAwaySeconds && steps[j].m_isJump)
+        break;
+    }
+  }
+
+  std::vector<Point> kept;
+  size_t begin = 0;
+  for (size_t i = 0; i < steps.size(); ++i)
+  {
+    if (backs[i] == 0)
+      continue;
+    size_t const away = steps[i].m_to;
+    kept.insert(kept.end(), points.begin() + begin, points.begin() + away);
+    if (away == pending)
+      pending = 0;
+    i = backs[i];
+    begin = steps[i].m_to;
+    points[begin].m_isUncounted = false;
+  }
+  kept.insert(kept.end(), points.begin() + begin, points.end());
+  kept.erase(kept.begin(), kept.begin() + pending);
+  points = std::move(kept);
 }
 
 // The way back ends at the target's first pass.
@@ -271,15 +322,18 @@ std::optional<WayBack> GetWayBack(WorkoutSession const & session, BackChoice con
     return back;
 
   std::vector<Point> points;
-  points.reserve(track.size() - first + 1);
+  points.reserve(track.size() - first + 3);
+  auto const pending = session.GetPendingTrack();
+  for (size_t i = pending.size(); i-- > 0;)
+    points.push_back({{pending[i].m_lat, pending[i].m_lon}, pending[i].m_seconds});
   for (size_t i = track.size(); i-- > first;)
   {
-    bool const isUncounted = i + 1 < track.size() && track[i + 1].m_startsStretch;
+    bool const isUncounted = i + 1 < track.size() ? track[i + 1].m_startsStretch : !pending.empty();
     points.push_back({{track[i].m_lat, track[i].m_lon}, track[i].m_seconds, isUncounted});
   }
   if (end)
     points.push_back(*end);
-  DropJumps(points, session.GetHeader().m_vehicle);
+  DropJumps(points, pending.size(), session.GetHeader().m_vehicle);
   EndAtTarget(points, back.m_target);
   DropBothWays(points);
 
