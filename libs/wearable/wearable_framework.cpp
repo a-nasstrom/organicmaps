@@ -1,5 +1,7 @@
 #include "wearable/wearable_framework.hpp"
 
+#include "wearable/place_info.hpp"
+
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
 #include "indexer/map_style_reader.hpp"
@@ -28,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <numbers>
 #include <set>
 #include <tuple>
@@ -837,6 +840,46 @@ WearableFramework::Tapped WearableFramework::GetTapped(Frame const & frame, cpu_
       nearest = {&target, distance};
   }
   return nearest;
+}
+
+PickedPoint WearableFramework::Pick(Frame const & frame, cpu_render::PlacedOverlays const & placed,
+                                    m2::PointD const & mark, double zoom, PickedPoint const & last) const
+{
+  Viewport const & ground = frame.m_ground;
+  m2::PointF const point = ToScreen(ground, mark);
+  // The frame's pixels in one of the screen, and in a point of it.
+  double const framePx = std::exp2(ground.m_zoom - zoom);
+  double const framePoint = framePx * m_params.m_visualScale;
+  if (last.HasTarget() && ToScreen(ground, last.m_point).Length(point) <= framePx)
+    return last;
+
+  PickedPoint picked;
+  picked.m_point = mark;
+  auto const radiusPx = static_cast<float>(kPickSnapPoints * framePoint);
+  double placePx = std::numeric_limits<double>::infinity();
+  if (auto const [target, distancePx] = GetTapped(frame, placed, point, radiusPx, 0 /* iconRadiusPx */);
+      target && distancePx <= radiusPx)
+  {
+    placePx = distancePx;
+    picked.m_kind = PickedPoint::Kind::Place;
+    picked.m_point = FromScreen(ground, target->m_anchor);
+    picked.m_featureId = target->m_featureId;
+    picked.m_name = target->m_name;
+    if (picked.m_name.empty())
+    {
+      if (last.m_featureId == target->m_featureId)
+        picked.m_name = last.m_name;
+      else if (auto const info = GetPlaceInfo(*m_dataSource, target->m_featureId, m_params.m_lang))
+        picked.m_name = info->m_title;
+    }
+  }
+
+  double const unitsPerPx = FromScreen(ground, {0, 0}).Length(FromScreen(ground, {1, 0}));
+  auto const junction = FindJunction(*m_dataSource, mark, radiusPx * unitsPerPx, zoom,
+                                     StringUtf8Multilang::GetLangIndex(m_params.m_lang));
+  if (junction && junction->m_point.Length(mark) / unitsPerPx + kPickPlaceAdvantagePoints * framePoint < placePx)
+    return {PickedPoint::Kind::Junction, junction->m_point, junction->m_name, {}};
+  return picked;
 }
 
 UserFrame WearableFramework::GetUserFrame(Frame const & frame) const

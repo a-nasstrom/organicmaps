@@ -29,6 +29,7 @@ typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
   MWMWatchMenuEntryRecord,
   MWMWatchMenuEntryTrails,
   MWMWatchMenuEntrySearch,
+  MWMWatchMenuEntryPickPoint,
   MWMWatchMenuEntryBookmarks,
   MWMWatchMenuEntryHistory,
   MWMWatchMenuEntryMaps,

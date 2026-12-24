@@ -418,4 +418,56 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// What the mark in the middle of the map is drawn to (wearable::PickedPoint::Kind).
+typedef NS_ENUM(NSInteger, MWMWatchPickedKind) {
+  /// Nothing near: the point itself.
+  MWMWatchPickedKindPoint,
+  MWMWatchPickedKindPlace,
+  MWMWatchPickedKindJunction,
+} NS_SWIFT_NAME(WatchPickedKind);
+
+/// What is under the mark while a point of the map is chosen.
+NS_SWIFT_NAME(WatchPicked)
+NS_SWIFT_SENDABLE
+@interface MWMWatchPicked : NSObject
+@property(nonatomic, readonly) MWMWatchPickedKind kind;
+/// Of what is under the mark, not the mark's: the map slides there once it stops.
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+/// May be empty: a junction of nameless ways, a point.
+@property(nonatomic, readonly) NSString * name;
+/// The distance from the user, or the coordinates while the position is not known.
+@property(nonatomic, readonly) NSString * detail;
+/// For the place's card.
+@property(nonatomic, readonly, nullable) MWMWatchPlace * place;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@interface MWMWatchMap (PickPoint)
+/// What is under the mark over this point of the map at this zoom, by the last frame
+/// (wearable::WearableFramework::Pick). `position` is the user's, invalid while not known. Once the mark is on what was
+/// told last, that stays.
+- (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark
+                      zoom:(double)zoom
+                  position:(CLLocationCoordinate2D)position NS_SWIFT_NAME(pick(at:zoom:position:));
+/// Another choice begins: what was told last is forgotten.
+- (void)resetPick;
+/// While the map moves -pickAt: is asked this often at most.
+@property(class, nonatomic, readonly) NSTimeInterval pickStepSeconds;
+@end
+
+/// A part of the mark, a ring with a dot, drawn over the ones before it, as on Wear OS (wearable::PickMarkPart).
+NS_SWIFT_NAME(WatchPickMarkPart)
+NS_SWIFT_SENDABLE
+@interface MWMWatchPickMarkPart : NSObject
+/// Closed, from the point the mark tells, in points of the screen.
+@property(nonatomic, readonly) CGPathRef path;
+/// 0 for a filled shape.
+@property(nonatomic, readonly) CGFloat width;
+@property(nonatomic, readonly) uint32_t argb;
+/// `hasTarget`: the mark is on something.
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view
+                                       hasTarget:(BOOL)hasTarget NS_SWIFT_NAME(parts(in:hasTarget:));
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 NS_ASSUME_NONNULL_END

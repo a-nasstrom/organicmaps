@@ -125,6 +125,8 @@ final class MapModel: NSObject, ObservableObject {
     /// The card of a selected place is laid out within this: the map slides once it is known what the card covers, at
     /// once then, not to the middle and back.
     static let cardLayoutSeconds = 0.1
+    /// The map under the mark of a chosen point stands once nothing moved it for this long (our choice).
+    static let pickSettleSeconds = 0.2
     static let appearanceKey = "WatchMapAppearance"
     static let tiltKey = "WatchMapTilt"
     /// How often the automatic appearance checks the sun.
@@ -328,6 +330,7 @@ final class MapModel: NSObject, ObservableObject {
         lastZoomChange = ProcessInfo.processInfo.systemUptime
         cameraMoves.send()
         cameraDidMove()
+        pickMoved()
         saveState()
       }
     }
@@ -336,11 +339,24 @@ final class MapModel: NSObject, ObservableObject {
   let scale = WKInterfaceDevice.current().screenScale
 
   private(set) var center: CLLocationCoordinate2D {
-    didSet { cameraMoves.send() }
+    didSet {
+      cameraMoves.send()
+      pickMoved()
+    }
   }
 
   /// The center or the zoom changed.
   let cameraMoves = PassthroughSubject<Void, Never>()
+
+  /// A point of the map is being chosen: the map moves under the mark in its middle.
+  @Published private(set) var isPicking = false
+  /// What is under the mark.
+  let pick = PointPick()
+  /// The map followed the position before: it comes back there when nothing is chosen.
+  private var returnsAfterPicking = false
+  private var pickedAt: TimeInterval = 0
+  private var pickTask: Task<Void, Never>?
+  private var pickSettling: Task<Void, Never>?
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
   private(set) var myLocation: CLLocation?
@@ -552,7 +568,9 @@ final class MapModel: NSObject, ObservableObject {
     fitted = nil
     focus = nil
     stopFollowing()
-    centerInMiddle()
+    if offsetGlide == nil {
+      centerInMiddle()
+    }
     returnToPositionLater()
     let under = coordinate(atPointPx: CGPoint(x: from.x * scale, y: from.y * scale), map: map, camera: camera)
     center = centerShowing(under, at: CGPoint(x: to.x * scale, y: to.y * scale), map: map, camera: camera)
@@ -571,11 +589,188 @@ final class MapModel: NSObject, ObservableObject {
     leftView = view
   }
 
-  /// The map's center is in the screen's middle again, what is there staying there.
+  /// Where the center of the map the user took is, from the screen's middle: there, or under the mark while a point is
+  /// chosen, so that the crown zooms around it.
+  private var restOffsetPx: CGPoint {
+    guard isPicking else { return .zero }
+    let mark = pickMarkPx
+    return CGPoint(x: mark.x - sizePx.width / 2, y: mark.y - sizePx.height / 2)
+  }
+
+  /// The map's center is in the screen's middle again (restOffsetPx), what is there staying there.
   private func centerInMiddle() {
-    guard let map, sizePx.width > 0, leftView.centerOffsetPx != .zero else { return }
-    center = coordinate(atPointPx: CGPoint(x: sizePx.width / 2, y: sizePx.height / 2), map: map, camera: camera)
-    leftView.centerOffsetPx = .zero
+    let rest = restOffsetPx
+    guard let map, sizePx.width > 0, leftView.centerOffsetPx != rest else { return }
+    center = coordinate(atPointPx: CGPoint(x: sizePx.width / 2 + rest.x, y: sizePx.height / 2 + rest.y), map: map,
+                        camera: camera)
+    leftView.centerOffsetPx = rest
+  }
+
+  // MARK: Choosing a point
+
+  /// The middle of what is seen of the map, as the ring of scale's.
+  private var pickMarkPx: CGPoint {
+    WatchScaleRingRoom(sizePx: sizePx, panelWidth: panelWidth).centerPx
+  }
+
+  /// Where the mark stands on the screen, in points.
+  var pickMark: CGPoint {
+    let mark = pickMarkPx
+    return CGPoint(x: mark.x / scale, y: mark.y / scale)
+  }
+
+  /// The map stays as it is, under the mark; a chosen point glides under it, also while the finger moves the map on.
+  func startPicking(at coordinate: CLLocationCoordinate2D? = nil) {
+    guard let map, sizePx.width > 0, !isPicking else { return }
+    stopSlide()
+    returnToPosition?.cancel()
+    fitted = nil
+    focus = nil
+    returnsAfterPicking = isFollowing
+    stopFollowing()
+    let camera = camera
+    pick.picked = nil
+    isPicking = true
+    let core = core
+    queue.async { core.map?.resetPick() }
+    if let coordinate {
+      let point = screenPointPx(of: coordinate, map: map, camera: camera)
+      leftView.centerOffsetPx = CGPoint(x: point.x - sizePx.width / 2, y: point.y - sizePx.height / 2)
+      center = coordinate
+      glideOffset()
+    } else {
+      centerInMiddle()
+    }
+    cameraDidMove()
+    pickMoved()
+  }
+
+  /// The choice is over without a point: the map goes back to the position it followed.
+  func cancelPicking() {
+    guard isPicking else { return }
+    endPicking()
+    if returnsAfterPicking {
+      showMyPosition()
+    } else {
+      returnToPositionLater()
+    }
+  }
+
+  /// The point is chosen: the map stays there, navigating until it comes back by itself.
+  func finishPicking() {
+    guard isPicking else { return }
+    endPicking()
+    returnToPositionLater()
+  }
+
+  /// Also when something else moves the map: it is shown as that asks.
+  private func endPicking() {
+    guard isPicking else { return }
+    isPicking = false
+    offsetGlide?.cancel()
+    offsetGlide = nil
+    pickTask?.cancel()
+    pickTask = nil
+    pickSettling?.cancel()
+    pickSettling = nil
+  }
+
+  private var offsetGlide: Task<Void, Never>?
+
+  /// The map's center goes to its place under the mark.
+  private func glideOffset() {
+    let from = leftView.centerOffsetPx
+    let start = Date.now
+    offsetGlide = Task { @MainActor [weak self] in
+      while let self, !Task.isCancelled {
+        let progress = min(Date.now.timeIntervalSince(start) / Constants.slideSeconds, 1)
+        let share = 1 - pow(1 - progress, 3)
+        let rest = restOffsetPx
+        leftView.centerOffsetPx = CGPoint(x: from.x + (rest.x - from.x) * share, y: from.y + (rest.y - from.y) * share)
+        cameraDidMove()
+        if progress >= 1 {
+          offsetGlide = nil
+          pickMoved()
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(16))
+      }
+    }
+  }
+
+  /// The camera moved: what is under the mark is asked again, and once the map stands, it slides to that.
+  private func pickMoved() {
+    guard isPicking else { return }
+    pickSettling?.cancel()
+    pickSettling = nil
+    refreshPicked()
+  }
+
+  /// The frame or the user's position changed: the map stands all the same.
+  private func refreshPicked() {
+    guard isPicking else { return }
+    askPicked()
+    if pickSettling == nil {
+      settlePick()
+    }
+  }
+
+  /// At the core's rate.
+  private func askPicked() {
+    if pickTask == nil {
+      let wait = pickedAt + MWMWatchMap.pickStepSeconds - ProcessInfo.processInfo.systemUptime
+      pickTask = Task { @MainActor [weak self] in
+        if wait > 0 {
+          try? await Task.sleep(for: .seconds(wait))
+        }
+        guard !Task.isCancelled else { return }
+        await self?.updatePicked()
+        guard !Task.isCancelled else { return }
+        self?.pickTask = nil
+      }
+    }
+  }
+
+  private func settlePick() {
+    pickSettling = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(Constants.pickSettleSeconds))
+      guard let self, !Task.isCancelled else { return }
+      // Their ends begin it again.
+      guard !isDragging, zoomAnimation == nil, offsetGlide == nil, slide == nil else {
+        pickSettling = nil
+        return
+      }
+      await updatePicked()
+      guard !Task.isCancelled, isPicking else { return }
+      pickSettling = nil
+      if let picked = pick.picked, picked.kind != .point, !isUnderMark(picked.coordinate) {
+        WKInterfaceDevice.current().play(.click)
+        startSlide(to: picked.coordinate)
+      }
+    }
+  }
+
+  private func isUnderMark(_ coordinate: CLLocationCoordinate2D) -> Bool {
+    guard let map else { return true }
+    let point = screenPointPx(of: coordinate, map: map, camera: camera), mark = pickMarkPx
+    return hypot(point.x - mark.x, point.y - mark.y) < 1
+  }
+
+  private func updatePicked() async {
+    guard isPicking else { return }
+    pickedAt = ProcessInfo.processInfo.systemUptime
+    let mark = center, zoom = zoom, core = core
+    let position = shownCoordinate ?? kCLLocationCoordinate2DInvalid
+    let picked = await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: core.map?.pick(at: mark, zoom: zoom, position: position)) }
+    }
+    guard isPicking, let picked else { return }
+    if let shown = pick.picked, shown.kind == picked.kind, shown.name == picked.name, shown.detail == picked.detail,
+       shown.coordinate.latitude == picked.coordinate.latitude,
+       shown.coordinate.longitude == picked.coordinate.longitude {
+      return
+    }
+    pick.picked = picked
   }
 
   private var returnToPosition: Task<Void, Never>?
@@ -583,11 +778,11 @@ final class MapModel: NSObject, ObservableObject {
   /// While navigating the map comes back to the position a while after the user moved it, as the phone's
   /// does after 20 s; sooner on a watch, glanced at.
   private func returnToPositionLater() {
-    guard isNavigating else { return }
+    guard isNavigating, !isPicking else { return }
     returnToPosition?.cancel()
     returnToPosition = Task { @MainActor [weak self] in
       try? await Task.sleep(for: .seconds(10))
-      guard let self, !Task.isCancelled, isNavigating, !isFollowing else { return }
+      guard let self, !Task.isCancelled, isNavigating, !isFollowing, !isPicking else { return }
       showMyPosition()
     }
   }
@@ -624,7 +819,10 @@ final class MapModel: NSObject, ObservableObject {
     userZooms()
     let from = zoomAnimation == nil ? zoom : zoomTarget
     let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
-    if target > from {
+    if isPicking, target <= from {
+      // Around the mark.
+      fitted = nil
+    } else if target > from {
       fitted = nil
       if let map, sizePx.width > 0 {
         let camera = camera
@@ -720,6 +918,7 @@ final class MapModel: NSObject, ObservableObject {
         }
         if progress >= 1 {
           zoomAnimation = nil
+          pickMoved()
           break
         }
         try? await Task.sleep(for: .milliseconds(16))
@@ -729,6 +928,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Back to the position, the map following it: gliding there on a bright screen, as the phone's camera.
   func showMyPosition() {
+    endPicking()
     stopSlide()
     fitted = nil
     focus = nil
@@ -763,6 +963,7 @@ final class MapModel: NSObject, ObservableObject {
       showMyPosition()
       return
     }
+    endPicking()
     stopSlide()
     resumedAt = coordinate
     updateOuting()
@@ -775,6 +976,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Shows the point at a street zoom.
   func show(_ coordinate: CLLocationCoordinate2D) {
+    endPicking()
     stopSlide()
     fitted = nil
     isFollowing = false
@@ -799,6 +1001,7 @@ final class MapModel: NSObject, ObservableObject {
       let start = Date.now
       let from = self?.center ?? end
       let fromOffset = self?.leftView.centerOffsetPx ?? .zero
+      let toOffset = self?.restOffsetPx ?? .zero
       while let self, !Task.isCancelled {
         let progress = min(Date.now.timeIntervalSince(start) / Constants.slideSeconds, 1)
         // Ease out, as the system's animations and the zoom's.
@@ -807,7 +1010,8 @@ final class MapModel: NSObject, ObservableObject {
         center = CLLocationCoordinate2D(latitude: from.latitude + (end.latitude - from.latitude) * share,
                                         longitude: from.longitude + (end.longitude - from.longitude) * share)
         // From the followed position's place, low on an outing, to the middle.
-        leftView.centerOffsetPx = CGPoint(x: fromOffset.x * (1 - share), y: fromOffset.y * (1 - share))
+        leftView.centerOffsetPx = CGPoint(x: fromOffset.x + (toOffset.x - fromOffset.x) * share,
+                                          y: fromOffset.y + (toOffset.y - fromOffset.y) * share)
         cameraDidMove()
         if progress >= 1 {
           slide = nil
@@ -863,11 +1067,17 @@ final class MapModel: NSObject, ObservableObject {
                waitsForCard: true)
   }
 
+  /// Brings what is under a point of the screen, in points, under the mark.
+  func pick(atScreenPoint point: CGPoint) {
+    guard isPicking, let map, sizePx.width > 0 else { return }
+    startSlide(to: coordinate(atPointPx: CGPoint(x: point.x * scale, y: point.y * scale), map: map, camera: camera))
+  }
+
   /// The camera a slide ends with: turned as now, its center in the screen's middle.
   private var slidCamera: MapCamera {
     var camera = camera
     camera.center = slide?.end ?? camera.center
-    camera.centerOffsetPx = .zero
+    camera.centerOffsetPx = restOffsetPx
     return camera
   }
 
@@ -903,6 +1113,7 @@ final class MapModel: NSObject, ObservableObject {
 
   private func show(_ latLons: [(Double, Double)], ends: [Double]) {
     guard !latLons.isEmpty else { return }
+    endPicking()
     stopSlide()
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
@@ -1056,6 +1267,7 @@ final class MapModel: NSObject, ObservableObject {
   /// The finger is lifted: the frame is drawn for where the map stopped.
   func endDrag() {
     isDragging = false
+    pickMoved()
     requestRender()
     saveState()
   }
@@ -1429,6 +1641,9 @@ final class MapModel: NSObject, ObservableObject {
     }
     didSet {
       if panelWidth != oldValue {
+        if isPicking, offsetGlide == nil {
+          centerInMiddle()
+        }
         updateOuting()
         cameraDidMove()
       }
@@ -1969,6 +2184,8 @@ final class MapModel: NSObject, ObservableObject {
                                             screenPx: sizePx, centerOffsetPx: camera.centerOffsetPx,
                                             tilt: camera.tilt, background: Color(argb: background))
           self.updateLayer()
+          // It may show what was not placed before.
+          self.refreshPicked()
         }
         self.isRendering = false
         if self.needsRender || !self.frameCoversScreen {
@@ -2047,7 +2264,7 @@ final class MapModel: NSObject, ObservableObject {
       applyStyle()
     }
     // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
-    if isFollowing || (isFirst && !hasSavedCenter && fitted == nil) {
+    if isFollowing || (isFirst && !hasSavedCenter && fitted == nil && !isPicking) {
       isFollowing = true
       let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
       if isOuting, autoZoom {
@@ -2064,6 +2281,8 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     moveShown()
+    // How far what is under the mark is.
+    refreshPicked()
   }
 }
 
@@ -2078,6 +2297,9 @@ extension MapModel {
     guard powerState.isVisible != isVisible || powerState.isAlwaysOn != isAlwaysOn else { return }
     powerState.isVisible = isVisible
     powerState.isAlwaysOn = isAlwaysOn
+    if !isVisible {
+      cancelPicking()
+    }
     // A check missed while the app slept is made now.
     updateTracker()
     // Gliding only on a bright screen: dimmed, the latest at once.

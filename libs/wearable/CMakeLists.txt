@@ -17,6 +17,8 @@ set(SRC
   map_labels.hpp
   maps_catalog.cpp
   maps_catalog.hpp
+  pick_point.cpp
+  pick_point.hpp
   place_info.cpp
   place_info.hpp
   place_search.cpp

@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -154,7 +154,7 @@ the panel's numbers make way, the turn stays. The menu button is there only with
 its two buttons, in the map's part.
 
 - During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
-  drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
+  drops one ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
@@ -1675,6 +1675,57 @@ the map moved, without an outing, in both units, on the light and the dark map: 
 (the middle of the seen map once moved), its text whole, off the way's name and the +/- buttons. Zoom, then dim the screen or open a place's
 card: no ring, and none after; turn under the card: no ring. Wear OS, standing with the compass off: `dumpsys
 SurfaceFlinger --latency` of the map's surface tells no new frames after the fade.
+
+## Picking a point
+
+What the user sees: a long press under the finger is not exact. "Pick a point" in the menu, during an outing too, or
+moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves under it by the
+finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The plate at the bottom tells what is under the
+mark (an object, a summit, a junction, else "Map Point") and how far it is from the user. A tap on the plate opens the
+usual card of a place: the route there, the heart, the rest. The cross at the top leaves. On watchOS; the bridge of
+Wear OS is there, its screen is not drawn yet.
+
+Rules:
+- The mark is drawn to what is within 12 points of it on the screen (our choice), whatever the zoom: zoomed in, a point
+  beside it is chosen. While the map moves the plate and the mark's color tell the target already, asked every 0.15 s at
+  most; once the map stands for 0.2 s it slides so that the mark is right on it, with a tap on the wrist.
+- Once on a target the mark stays on it while the zoom changes, until the map is moved by more than a pixel.
+- A place is what a long press would find there, the same search. Without a name it is told by its type.
+- A junction is a point from which the drawn ways lead in three directions or more: a way's bend and the border of two
+  maps, where one road ends and goes on, are none, nor is a bridge over a road. From zoom 14 on: farther out the small
+  ways are not drawn. Told by the names of its ways, two at most, or "Junction".
+- A place wins over a junction unless the junction is nearer by more than 4 points: a guidepost stands at the trails' meeting.
+- The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
+  known.
+- A long press on an empty place gives its point without an outing too; a drag then goes on from it: the point slides
+  under the mark. The finger still down goes on as well, past 24 points, so that its tremble does not. Of a route's
+  point and of a trail a drag only moves the map, as before. A tap in the mode brings what is under the finger under the mark.
+- The map does not come back to the position by itself while a point is picked, navigating either; the panel, its turn and
+  the notices stay. The mode ends with a dimmed screen, another screen, a route being built and the arrival. Opened from
+  the followed position it goes back there; navigating the map comes back in any case.
+- The mark is a thin ring with a dot, the owner's choice of four looks (a pin that rises while the map moves, the corners
+  of a square and a crosshair were the others). Of `Look`'s colors with an edge of the map's opposite, so it is seen on
+  any map; the accent color on a target.
+
+Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetPickDetail`, `GetPickMark` (the mark as
+shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
+`screen::MenuEntry::PickPoint`.
+
+watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,
+`MapModel.startPicking`, `pickMoved`, `cancelPicking`; the bridge `MWMWatchMap.pick(at:zoom:position:)`, `resetPick`,
+`WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
+
+Wear OS, the bridge only: `WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`, read by
+`PickedPoint` and `PickMarkPart` (`map/PickPoint.kt`); the menu's row is left out in `WearApp.menuItem`.
+
+Tests: `pick_point_tests.cpp` (`PickPoint_*`), `wear_bridge_tests.cpp` (`WearBridge_Pick*`: each target stays once the
+mark is on it), the menus in `screen_lists_tests.cpp`.
+
+Regression checks: at a trail's fork in Klagenfurt (46.63838, 14.28765), zoom 15.5: a long press beside it, a drag: the mark
+settles on the fork, "Junction"; the crown keeps it there; the plate opens the card at that point. The summit
+Predigtstuhl (46.595, 14.35): its name, its height on the card. Record a track: the same from the workout's menu, the
+distance goes on while walking; navigating, the map stays under the mark for longer than 10 s; dim the screen: the map
+is back at the position.
 
 ## Bookmark lists
 

@@ -240,6 +240,9 @@ private fun menuItem(
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
 
+        // Not drawn here yet.
+        ScreenLists.MenuEntry.PICK_POINT -> null
+
         ScreenLists.MenuEntry.BOOKMARKS ->
             MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))
 

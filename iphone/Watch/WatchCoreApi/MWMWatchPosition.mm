@@ -44,6 +44,7 @@ SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Trails);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Search);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PickPoint);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Bookmarks);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, History);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Maps);

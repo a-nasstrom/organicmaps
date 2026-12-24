@@ -26,6 +26,8 @@ enum class MenuEntry : uint8_t
   // The trails nearby and the round trips.
   Trails,
   Search,
+  // A point of the map under the mark in its middle (pick_point.hpp).
+  PickPoint,
   Bookmarks,
   // The outings done.
   History,

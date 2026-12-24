@@ -476,6 +476,43 @@ std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float ic
   return w.Take();
 }
 
+std::vector<uint8_t> WearMap::Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position)
+{
+  m_pick = m_framework.Pick(m_placedFrame, m_placed, mercator::FromLatLon(lat, lon), zoom, m_pick);
+  m_picked = m_pick.m_featureId;
+  std::optional<m2::PointD> user;
+  if (position)
+    user = mercator::FromLatLon(*position);
+  ms::LatLon const latLon = mercator::ToLatLon(m_pick.m_point);
+  Writer w;
+  w.U8(static_cast<uint8_t>(m_pick.m_kind));
+  w.Str(m_pick.m_name);
+  w.F64(latLon.m_lat);
+  w.F64(latLon.m_lon);
+  w.Str(wearable::GetPickDetail(m_pick, user));
+  w.U8(m_pick.m_featureId.IsValid() ? 1 : 0);
+  return w.Take();
+}
+
+std::vector<uint8_t> WearMap::GetPickMark(wearable::View view, bool hasTarget)
+{
+  auto const parts = wearable::GetPickMark(view, hasTarget);
+  Writer w;
+  w.I32(static_cast<int32_t>(parts.size()));
+  for (auto const & part : parts)
+  {
+    w.I32(static_cast<int32_t>(part.m_color));
+    w.F32(static_cast<float>(part.m_width));
+    w.I32(static_cast<int32_t>(part.m_line.size()));
+    for (auto const & p : part.m_line)
+    {
+      w.F32(static_cast<float>(p.x));
+      w.F32(static_cast<float>(p.y));
+    }
+  }
+  return w.Take();
+}
+
 // Title, secondary title, types, cuisines, opening hours, phones, operator, level, wheelchair, internet
 // (feature::Internet), ATM, elevation, description, Wikipedia HTML.
 std::vector<uint8_t> WearMap::GetPickedInfo(std::string const & language)

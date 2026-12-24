@@ -333,6 +333,38 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
+// The position is NaN while not known.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePick(JNIEnv * env, jclass, jlong handle,
+                                                                                     jdouble lat, jdouble lon,
+                                                                                     jdouble zoom, jdouble positionLat,
+                                                                                     jdouble positionLon)
+{
+  std::optional<ms::LatLon> position;
+  if (!std::isnan(positionLat))
+    position.emplace(positionLat, positionLon);
+  std::vector<uint8_t> const bytes = Map(handle).Pick(lat, lon, zoom, position);
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeResetPick(JNIEnv *, jclass, jlong handle)
+{
+  Map(handle).ResetPick();
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickMark(JNIEnv * env, jclass,
+                                                                                         jint view, jboolean hasTarget)
+{
+  std::vector<uint8_t> const bytes =
+      wear::WearMap::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget));
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+// wearable::kPickStepSeconds.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickStepSeconds(JNIEnv *, jclass)
+{
+  return wearable::kPickStepSeconds;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickedInfo(JNIEnv * env, jclass,
                                                                                            jlong handle,
                                                                                            jstring language)
