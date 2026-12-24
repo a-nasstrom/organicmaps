@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/position_heading.hpp"
+#include "wearable/position_mark.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -827,7 +828,7 @@ UNIT_TEST(PositionHeading_TurnBackByPositions)
     double m_noise;
     int m_maxSeconds;
   };
-  for (auto const & c : {Case{0.8, 0, 14}, {1.4, 0, 9}, {1.4, 1, 10}, {5, 0, 5}, {5, 1, 5}})
+  for (auto const & c : {Case{0.8, 0, 14}, {1.4, 0, 9}, {1.4, 1, 11}, {5, 0, 5}, {5, 1, 5}})
   {
     for (int phase = 0; phase < 12; ++phase)
     {
@@ -889,6 +890,189 @@ UNIT_TEST(PositionHeading_TurnBackNoise)
   {
     walk.Second(0, speed, true);
     TEST_LESS(std::abs(Difference(*walk.m_heading.GetCourse(), 0)), 45, (speed));
+  }
+}
+
+// As on the watches without the GPS's course: a position each so many meters, moving told by the tracker's own stop,
+// the noise wandering in some 8 s as in the watchOS recheck 6 of 2026-12-24.
+struct WatchWalk
+{
+  WatchWalk(bool isBicycle, double filterMeters, double sigma, int seed)
+    : m_tracker(isBicycle)
+    , m_filterMeters(filterMeters)
+    , m_noise(sigma)
+  {
+    for (int i = 0; i < 1000 * seed; ++i)
+      m_noise();
+    m_tracker.SetPlan(filterMeters, false /* isResting */, 0);
+    m_heading.SetOuting(true);
+  }
+
+  void Fix(double east, double north)
+  {
+    double const lat = kLat + north / 111'200.0;
+    double const lon = kLon + east / 76'480.0;
+    m_tracker.OnFix(lat, lon, m_seconds, 5, {}, {});
+    m_heading.SetMoving(m_tracker.IsMoving(m_seconds), m_seconds);
+    m_heading.OnFix(lat, lon, 5, -1, -1, m_seconds);
+  }
+
+  void AdvanceTo(double seconds)
+  {
+    m_seconds = seconds;
+    m_tracker.Tick(m_seconds);
+    m_heading.SetMoving(m_tracker.IsMoving(m_seconds), m_seconds);
+    m_heading.Advance(m_seconds);
+  }
+
+  // A second of the way; returns the course shown, negative for none.
+  double Second(double course, double speed)
+  {
+    AdvanceTo(m_seconds + 1);
+    m_x += speed * std::sin(course * std::numbers::pi / 180);
+    m_y += speed * std::cos(course * std::numbers::pi / 180);
+    double const keep = std::exp(-1 / 8.0);
+    m_east = keep * m_east + std::sqrt(1 - keep * keep) * m_noise();
+    m_north = keep * m_north + std::sqrt(1 - keep * keep) * m_noise();
+    double const east = m_x + m_east;
+    double const north = m_y + m_north;
+    if (!m_hasFix || std::hypot(east - m_fixEast, north - m_fixNorth) >= m_filterMeters)
+    {
+      m_hasFix = true;
+      m_fixEast = east;
+      m_fixNorth = north;
+      Fix(east, north);
+    }
+    m_heading.Advance(m_seconds + 0.9);
+    return m_heading.GetCourse().value_or(-1);
+  }
+
+  PositionHeading m_heading;
+  PositionTracker m_tracker;
+  double m_seconds = 0;
+
+private:
+  double m_filterMeters;
+  Noise m_noise;
+  bool m_hasFix = false;
+  double m_x = 0, m_y = 0, m_east = 0, m_north = 0, m_fixEast = 0, m_fixNorth = 0;
+};
+
+// The recheck's stop on the SE at 17:12:57, 3 m of noise: 24 s after it the arrow and the map turned back.
+UNIT_TEST(PositionHeading_StandingAsInTheRecheck)
+{
+  struct Fix
+  {
+    double m_seconds, m_lat, m_lon;
+  };
+  double constexpr kStop = 1395.6;
+  WatchWalk walk(false /* isBicycle */, 5, 0, 0);
+  walk.AdvanceTo(1300);
+  for (auto const & fix : {Fix{1356.7, 46.6152566, 14.2955808},
+                           {1359.7, 46.6153361, 14.2955702},
+                           {1363.7, 46.6154003, 14.2956095},
+                           {1374.7, 46.6154510, 14.2955748},
+                           {1378.7, 46.6154944, 14.2955469},
+                           {1381.7, 46.6155400, 14.2955020},
+                           {1383.7, 46.6155844, 14.2955164},
+                           {1385.7, 46.6156432, 14.2955036},
+                           {1388.7, 46.6157011, 14.2954930},
+                           {1393.7, 46.6157491, 14.2954842},
+                           {1399.7, 46.6156951, 14.2955278},
+                           {1405.7, 46.6157432, 14.2954987},
+                           {1413.7, 46.6156966, 14.2955281},
+                           {1419.7, 46.6156457, 14.2955816},
+                           {1421.7, 46.6156797, 14.2955315},
+                           {1425.7, 46.6157294, 14.2955846},
+                           {1432.7, 46.6156876, 14.2955518},
+                           {1435.7, 46.6156889, 14.2954527}})
+  {
+    // Between the positions too: the turn is a glide.
+    while (walk.m_seconds + 0.5 < fix.m_seconds)
+    {
+      walk.AdvanceTo(walk.m_seconds + 0.5);
+      auto const course = walk.m_heading.GetCourse();
+      TEST(walk.m_seconds < kStop || !course || std::abs(Difference(*course, 0)) < 60, (walk.m_seconds, *course));
+    }
+    walk.AdvanceTo(fix.m_seconds);
+    walk.Fix((fix.m_lon - kLon) * 76'480.0, (fix.m_lat - kLat) * 111'200.0);
+  }
+}
+
+// Standing after a walk or a ride, navigating or recording, the noise of the positions does not turn the arrow and the
+// map back.
+UNIT_TEST(PositionHeading_StandingNoise)
+{
+  int constexpr kStops = 100;
+  for (bool const isBicycle : {false, true})
+  {
+    for (double const filter : {0, 5})
+    {
+      for (auto const & [noise, maxTurned] : {std::pair{3.0, 1}, {4.0, 2}, {5.0, 3}, {6.0, 5}})
+      {
+        int turned = 0;
+        for (int seed = 0; seed < kStops; ++seed)
+        {
+          WatchWalk walk(isBicycle, filter, noise, seed);
+          for (int i = 0; i < 60; ++i)
+            walk.Second(0, isBicycle ? 5 : 1.4);
+          bool isTurned = false;
+          for (int i = 0; i < 60; ++i)
+          {
+            double const course = walk.Second(0, 0);
+            // Navigating, along the route while within a quarter turn of it.
+            double const way = walk.m_heading.GetWayCourse(0);
+            if (course < 0)
+              break;
+            isTurned = isTurned || std::abs(Difference(course, 0)) > 90 || std::abs(Difference(way, 0)) > 90;
+          }
+          turned += isTurned;
+        }
+        LOG(LINFO, (isBicycle ? "Bicycle" : "On foot", "filter", filter, "noise", noise, "turned back at", turned, "of",
+                    kStops, "stops"));
+        TEST_LESS_OR_EQUAL(turned, maxTurned, (isBicycle, filter, noise));
+      }
+    }
+  }
+}
+
+// Turned back for sure: seen within 10 s of the turn with a position each 5 m, also on noise.
+UNIT_TEST(PositionHeading_TurnBackOnTheWatch)
+{
+  struct Case
+  {
+    bool m_isBicycle;
+    double m_noise;
+    double m_maxMean;
+    int m_max;
+  };
+  int constexpr kWalks = 48;
+  for (auto const & c : {Case{false, 0, 8, 10},
+                         {false, 1, 10, 16},
+                         {false, 3, 18, 60},
+                         {true, 0, 4, 5},
+                         {true, 1, 5, 8},
+                         {true, 3, 9, 15}})
+  {
+    double const speed = c.m_isBicycle ? 5 : 1.4;
+    int sum = 0;
+    int longest = 0;
+    for (int seed = 0; seed < kWalks; ++seed)
+    {
+      WatchWalk walk(c.m_isBicycle, 5, c.m_noise, seed);
+      for (int i = 0; i < 60 + seed % 12; ++i)
+        walk.Second(0, speed);
+      int seconds = 1;
+      while (seconds < 60 && std::abs(Difference(walk.Second(180, speed), 180)) > 30)
+        ++seconds;
+      sum += seconds;
+      longest = std::max(longest, seconds);
+    }
+    double const mean = static_cast<double>(sum) / kWalks;
+    LOG(LINFO,
+        (c.m_isBicycle ? "Bicycle" : "On foot", "noise", c.m_noise, "turned back after", mean, "s, at most", longest));
+    TEST_LESS_OR_EQUAL(mean, c.m_maxMean, (c.m_isBicycle, c.m_noise));
+    TEST_LESS_OR_EQUAL(longest, c.m_max, (c.m_isBicycle, c.m_noise));
   }
 }
 }  // namespace position_heading_tests

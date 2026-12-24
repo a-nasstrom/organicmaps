@@ -143,12 +143,14 @@ public:
   bool IsSettled() const { return m_look.IsSettled() && m_course.IsSettled(); }
 
 private:
-  // The course of the positions since then; isTurn when it is a turn for sure.
-  void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isTurn = false);
+  // The course of the positions since then; isNewWay by FindNewWay.
+  void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay = false);
   bool IsCourseGone(double seconds) const;
   struct Anchor;
-  // The position the user turned back at and has walked from to the last one; none while going on.
-  std::optional<Anchor> FindTurnBack() const;
+  // Where the user turned back: the last positions are of an even way
+  // from there, by much more than of having stood since some time, as noise makes them. None while going on or
+  // standing.
+  std::optional<Anchor> FindNewWay();
   // The user went straight on where the route turned last.
   bool IsTurnPassed() const;
 
@@ -166,8 +168,8 @@ private:
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
   // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
-  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more: there one step
-  // is enough, from the turn itself, walked evenly over several positions while moving for sure (FindTurnBack).
+  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more: there the way
+  // itself is told from standing (FindNewWay).
   struct Anchor
   {
     double m_lat = 0;
@@ -183,6 +185,7 @@ private:
   };
   // The last trusted course as it came, not smoothed, and since when the positions it is of are.
   double m_lastCourse = 0;
+  double m_lastCourseSpeed = 0;
   double m_courseFromSeconds = 0;
   // The route's directions the user went along that the course may still be of, and until when; the last one the
   // latest.
@@ -197,8 +200,9 @@ private:
   std::vector<RouteCourse> m_routeCourses;
   Anchor m_lastFix;
   std::optional<Anchor> m_anchor;
-  // The last positions without the GPS's course, for FindTurnBack.
+  // The last positions without the GPS's course, for FindNewWay, and how far they are off the ways they are of.
   std::vector<Anchor> m_lastFixes;
+  double m_noiseMeters = 0;
   std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;
   double m_fixSeconds = 0;

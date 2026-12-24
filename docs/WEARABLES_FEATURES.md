@@ -603,12 +603,16 @@ Rules:
   until below 0.5 m/s. Slower or standing, the last trusted course is held 8 s, never a standing GPS's, then it is
   gone; without any position, after 60 s (review 8 P1-3). Without the GPS's course, the course of the last positions:
   two steps in a row the same way (within 45°), each beyond 10 m and both fixes' accuracies, trusted by the GPS's
-  speed when it gives one, never a single jump (review 8 P1-4). Turned back (120° or more off the course), one step is
-  enough, from the turn itself: 10 m beyond both accuracies in at least 4 s, each position within a quarter of the way
-  from where an even walk would be, while moving for sure (`FindTurnBack`); at 1.4 m/s the arrow turns 8 s after the
-  user, it took 28–38 s when the steps began before the turn. A noise of 3–6 m turns it no oftener than before; then,
-  or by a quarter turn off a route, the two steps are waited for. NaN in a reading or a fix is ignored. The power plan's heading filter of 5°
-  is applied by the core on both (watchOS's system does it again before).
+  speed when it gives one, never a single jump (review 8 P1-4). NaN in a reading or a fix is ignored. The power plan's
+  heading filter of 5° is applied by the core on both (watchOS's system does it again before).
+- Turned back without the GPS's course (`PositionHeading::FindNewWay`, our choices): while moving for sure, the positions
+  of the last 30 s are fitted by an even way, a bend and an even way back, and by the way before and standing since then.
+  A turn is 135° or more, as fast as before (0.6 to 1.6 times), 8 m back already, and five times nearer to the
+  positions than standing is. On foot the arrow turns 6 to 8 s after the user, by bicycle 2 s; on noise of 1 m 9 s (13 at
+  most), of 3 m 16 s. Until 2026-12-24 it was told by the ends of the way: standing, with a position each 5 m only,
+  noise of 3 m was taken for a turn, as the stop itself is told some 27 s late on such noise. So a step against the
+  course (more than a quarter turn off it) also waits until it is five times the positions' own noise. Standing a minute on noise
+  that wanders by 3 m the arrow and the map do not turn; by 4 to 6 m at up to 3 stops of 100 on foot (it was 16 to 51).
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
   fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
