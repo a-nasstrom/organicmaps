@@ -212,9 +212,15 @@ internal class MapModel(
         settings = newSettings
         if (usesCompass != newSettings.compass) {
             usesCompass = newSettings.compass
-            // Without the compass the map is not turned along it.
-            if (!usesCompass) isHeadingUp = false
+            isHeadingUp = isHeadingUp && outing.mayTurnMap(usesCompass)
             updatePower()
+            if (!usesCompass) {
+                // Where the compass turned the map it does not stay: along the way, or north up until the first course.
+                mapHeading = 0.0
+                isMapTurned = false
+                updateMapHeading(force = true)
+                moveShown()
+            }
         }
         if (power.gpsMode != newSettings.gpsMode) {
             power = power.copy(gpsMode = newSettings.gpsMode)
@@ -332,7 +338,7 @@ internal class MapModel(
 
     /** The position button: back to the position, then the map with the user and back north up. */
     fun tapPositionButton() {
-        if (!isFollowing || !usesCompass) return showMyPosition()
+        if (!isFollowing || !outing.mayTurnMap(usesCompass)) return showMyPosition()
         if (outing.isGuided) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
         updateMapHeading(force = true)
         moveShown()
@@ -366,6 +372,8 @@ internal class MapModel(
         glideInPlace()
         outing = new
         positionHeading.setOuting(new.isOuting)
+        // No more asked to turn where nothing turns the map: the compass off, without an outing.
+        isHeadingUp = isHeadingUp && new.mayTurnMap(usesCompass)
         aimMark()
         power = power.copy(isActive = new.isActive)
         updatePower()

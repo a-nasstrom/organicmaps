@@ -727,6 +727,14 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMapTur
   return static_cast<jint>(wearable::GetMapTurn(isOuting, isHeadingUp));
 }
 
+// Whether the position button turns the map (wearable::MayTurnMap).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayTurnMap(JNIEnv *, jclass,
+                                                                                         jboolean isOuting,
+                                                                                         jboolean usesCompass)
+{
+  return wearable::MayTurnMap(isOuting, usesCompass);
+}
+
 // The map's heading after a change (wearable::TurnMap).
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTurnMap(JNIEnv *, jclass, jint turn,
                                                                                      jdouble current, jdouble wayCourse,

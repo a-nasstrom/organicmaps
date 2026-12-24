@@ -168,22 +168,34 @@ final class MapModel: NSObject, ObservableObject {
   @Published private(set) var isHeadingUp = false
 
   /// The compass turns the mark at the position and, when asked, the map. Off, the compass and the frames of the
-  /// wrist's turns are spared.
+  /// wrist's turns are spared; on an outing the map still turns along the way.
   @Published var usesCompass: Bool {
     didSet {
       UserDefaults.standard.set(usesCompass, forKey: Constants.compassKey)
-      if !usesCompass {
-        isHeadingUp = false
-      }
+      dropHeadingUp()
       updatePower()
+      if !usesCompass, oldValue {
+        // Where the compass turned the map it does not stay: along the way, or north up until the first course.
+        mapHeading = 0
+        isMapTurned = false
+        updateMapHeading(force: true)
+        moveShown()
+      }
       requestRender()
+    }
+  }
+
+  /// No more asked to turn where nothing turns the map: the compass off, without an outing.
+  private func dropHeadingUp() {
+    if !WatchHeading.mayTurnMap(isOuting: isOuting, usesCompass: usesCompass) {
+      isHeadingUp = false
     }
   }
 
   /// The position button: back to the position, then the map with the user and back north up.
   /// Navigating, the map turns north up and back along the way.
   func tapPositionButton() {
-    guard isFollowing, usesCompass else {
+    guard isFollowing, WatchHeading.mayTurnMap(isOuting: isOuting, usesCompass: usesCompass) else {
       showMyPosition()
       return
     }
@@ -1536,6 +1548,7 @@ final class MapModel: NSObject, ObservableObject {
   /// An outing began or ended: one begins without the direction of the last (wearable::PositionHeading::SetOuting).
   private func updateDirection() {
     positionHeading.setOuting(isOuting)
+    dropHeadingUp()
     aimMark()
   }
 
@@ -2035,6 +2048,7 @@ extension MapModel {
     glideInPlace()
     powerState.isActive = isActive
     updateDirection()
+    updateMapHeading()
     updatePower()
     moveShown()
   }

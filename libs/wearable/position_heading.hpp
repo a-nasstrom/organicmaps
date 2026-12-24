@@ -97,6 +97,10 @@ enum class MapTurn
 // the compass.
 MapTurn GetMapTurn(bool isOuting, bool isHeadingUp);
 
+// Whether the position button turns the map. With the Compass setting off only on an outing, where the map goes along
+// the way (the owner's rule, 2026-12-24); without one there is nothing to turn it by.
+bool MayTurnMap(bool isOuting, bool usesCompass);
+
 // The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
 // gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the
 // map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from

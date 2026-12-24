@@ -386,6 +386,47 @@ UNIT_TEST(PositionHeading_MapTurnedOnceADirectionIsKnown)
   TEST(!IsMapTurned(MapTurn::NorthUp, true, 90, 90), ());
 }
 
+// The Compass setting off: the button turns the map on an outing alone, along the way; before the first direction it
+// stays north up, the position in the middle, and standing it stays as it is.
+UNIT_TEST(PositionHeading_MapTurnsWithTheCompassOff)
+{
+  TEST(MayTurnMap(true /* isOuting */, false /* usesCompass */), ());
+  TEST(!MayTurnMap(false, false), ());
+  TEST(MayTurnMap(true, true) && MayTurnMap(false, true), ());
+
+  SessionWalk walk;
+  walk.m_heading.SetOuting(true);
+  auto const turn = GetMapTurn(true /* isOuting */, true /* isHeadingUp */);
+  double map = 0;
+  bool isTurned = false;
+  auto const second = [&](double course, double speed, bool isMoving)
+  {
+    walk.Second(course, speed, isMoving);
+    TEST(!walk.m_heading.GetLook(), ());
+    double const way = walk.m_heading.GetWayCourse(-1);
+    map = TurnMap(turn, map, way, -1 /* look */, false /* force */);
+    isTurned = IsMapTurned(turn, isTurned, way, -1 /* look */);
+  };
+  for (int i = 0; i < 10; ++i)
+  {
+    second(-1, 0, false);
+    TEST(!isTurned && map == 0, (i, map));
+  }
+  for (int i = 0; i < 20; ++i)
+    second(120, 1.4, true);
+  TEST(isTurned, ());
+  TEST_ALMOST_EQUAL_ABS(map, 120.0, kMapTurnDegrees, ());
+  double const walked = map;
+  for (int i = 0; i < 120; ++i)
+  {
+    second(-1, 0, false);
+    TEST(isTurned && std::abs(Difference(map, walked)) < kMapTurnDegrees, (i, map));
+  }
+  // Asked back, north up.
+  TEST_EQUAL(TurnMap(GetMapTurn(true, false), map, -1, -1, true), 0, ());
+  TEST(!IsMapTurned(GetMapTurn(true, false), isTurned, -1, -1), ());
+}
+
 // A recording with the map turned with the user, the watch looking across the way: along the way, by the compass before
 // the first course and standing; without an outing by the compass (the owner's rule, 2026-12-24).
 UNIT_TEST(PositionHeading_RecordingTurnsTheMapAlongTheWay)

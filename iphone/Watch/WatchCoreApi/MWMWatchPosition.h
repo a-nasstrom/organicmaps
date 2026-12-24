@@ -266,6 +266,9 @@ NS_SWIFT_NAME(WatchHeading)
 /// Nothing glides until the next reading: no more steps are worth drawing.
 @property(nonatomic, readonly) BOOL isSettled;
 
+/// Whether the position button turns the map: with the Compass setting off only on an outing (wearable::MayTurnMap).
++ (BOOL)mayTurnMapOnOuting:(BOOL)isOuting
+               usesCompass:(BOOL)usesCompass NS_SWIFT_NAME(mayTurnMap(isOuting:usesCompass:));
 /// The map's heading after a change: turned only by 5° or more unless forced (wearable::TurnMap). Asked to turn with
 /// the user, on an outing along the way, without one along the compass (wearable::GetMapTurn).
 + (double)turnMapOnOuting:(BOOL)isOuting

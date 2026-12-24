@@ -660,6 +660,11 @@ MapTurn GetMapTurn(bool isOuting, bool isHeadingUp)
   return isOuting ? MapTurn::AlongWay : MapTurn::AlongCompass;
 }
 
+bool MayTurnMap(bool isOuting, bool usesCompass)
+{
+  return isOuting || usesCompass;
+}
+
 double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force)
 {
   double target = -1;

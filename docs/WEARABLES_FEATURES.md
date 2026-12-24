@@ -586,8 +586,12 @@ showing where the north is by the watch's compass, whichever way the map is turn
   the way.
 - On a map turned so the position's arrow always looks up: by the compass too once the map goes by it. North up it keeps
   the outing's last course.
-- The Compass setting off: no compass at all (the sensor off), the button is the position's arrow, which
-  turns only with the movement.
+- The Compass setting off: no compass at all (the sensor off), the position's arrow turns only with the movement. On an
+  outing the button turns the map along the way and back north up as with the compass on (the owner's decision,
+  2026-12-24; until then it only brought the map back to the position): before the first direction the map stays north
+  up, the position in the middle; standing it stays as it was, and the needle shows the map's north. Without an outing
+  the button only brings the map back to the position (`MayTurnMap`). Switched off on a map the compass turned, the map
+  goes along the way, or north up until the next course; as the outing ends, north up.
 
 Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
@@ -652,7 +656,7 @@ Rules:
 
 Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes and its
 glide); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
-(the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `TurnMap` (where the map turns, by 5°); the heading is passed to the
+(the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `MayTurnMap` (the button turns the map), `TurnMap` (where the map turns, by 5°); the heading is passed to the
 renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
@@ -676,7 +680,7 @@ Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark
 `PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
-sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
+sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no compass, the map turned with the Compass setting off, the derived course);
 regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):

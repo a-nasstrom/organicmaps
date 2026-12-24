@@ -477,6 +477,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMapTurn(isOuting: Boolean, isHeadingUp: Boolean): Int
 
+    /** The position button turns the map: with the Compass setting off only on an outing (wearable::MayTurnMap). */
+    @JvmStatic
+    external fun nativeMayTurnMap(isOuting: Boolean, usesCompass: Boolean): Boolean
+
     /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
     @JvmStatic
     external fun nativeTurnMap(turn: Int, current: Double, wayCourse: Double, look: Double, force: Boolean): Double

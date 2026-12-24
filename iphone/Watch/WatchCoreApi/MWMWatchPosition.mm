@@ -394,6 +394,11 @@ static_assert(wearable::kLookColorsCount == 30);
   return _heading.IsSettled();
 }
 
++ (BOOL)mayTurnMapOnOuting:(BOOL)isOuting usesCompass:(BOOL)usesCompass
+{
+  return wearable::MayTurnMap(isOuting, usesCompass);
+}
+
 + (double)turnMapOnOuting:(BOOL)isOuting
                 headingUp:(BOOL)isHeadingUp
                   current:(double)current
