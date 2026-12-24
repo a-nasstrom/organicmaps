@@ -1682,8 +1682,7 @@ What the user sees: a long press under the finger is not exact. "Pick a point" i
 moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves under it by the
 finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The plate at the bottom tells what is under the
 mark (an object, a summit, a junction, else "Map Point") and how far it is from the user. A tap on the plate opens the
-usual card of a place: the route there, the heart, the rest. The cross at the top leaves. On watchOS; the bridge of
-Wear OS is there, its screen is not drawn yet.
+usual card of a place: the route there, the heart, the rest. The cross at the top leaves. On both watches.
 
 Rules:
 - The mark is drawn to what is within 12 points of it on the screen (our choice), whatever the zoom: zoomed in, a point
@@ -1715,11 +1714,21 @@ watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPic
 `MapModel.startPicking`, `pickMoved`, `cancelPicking`; the bridge `MWMWatchMap.pick(at:zoom:position:)`, `resetPick`,
 `WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
 
-Wear OS, the bridge only: `WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`, read by
-`PickedPoint` and `PickMarkPart` (`map/PickPoint.kt`); the menu's row is left out in `WearApp.menuItem`.
+Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the map slides to it), `map/PickPoint.kt`
+(`PickedPoint`, `MapRenderer.pickPoint`), `map/PickMarkPainter.kt`, `MapModel.startPicking`, `cancelPicking`,
+`finishPicking`, `AppState.startPicking`, `takePicked`, the plate in `ui/PickPointView.kt`; the bridge
+`WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`.
+
+Wear OS differs in this:
+- The mark is drawn by the map's renderer, with the map's frame, not by a view over it.
+- The cross stands in the position button's place. The menu's button is away while a point is picked, so is the hint of
+  a route's point at the bottom; the core finds no room for the +/- buttons between the cross and the plate. Back leaves
+  the mode too, and a swipe up from the bottom moves the map.
+- The mark and the ring of scale have one center, the middle of the seen map (`nativeScaleRingRoom`): the mark is the small
+  ring inside, the ring of scale the wide one with its text, for a moment after a zoom.
 
 Tests: `pick_point_tests.cpp` (`PickPoint_*`), `wear_bridge_tests.cpp` (`WearBridge_Pick*`: each target stays once the
-mark is on it), the menus in `screen_lists_tests.cpp`.
+mark is on it), the menus in `screen_lists_tests.cpp`; Wear OS: `PointPickingTest`, the slides in `MapCameraTest`.
 
 Regression checks: at a trail's fork in Klagenfurt (46.63838, 14.28765), zoom 15.5: a long press beside it, a drag: the mark
 settles on the fork, "Junction"; the crown keeps it there; the plate opens the card at that point. The summit

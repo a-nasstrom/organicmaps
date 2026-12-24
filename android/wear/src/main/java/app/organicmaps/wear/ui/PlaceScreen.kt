@@ -51,6 +51,7 @@ import app.organicmaps.wear.core.WearStrings
 import app.organicmaps.wear.map.OpeningHours
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
+import app.organicmaps.wear.map.distanceTo
 import java.util.Calendar
 
 /**

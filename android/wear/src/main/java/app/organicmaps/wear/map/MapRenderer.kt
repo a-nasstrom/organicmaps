@@ -56,6 +56,8 @@ internal data class MapScene(
     val controls: FloatArray = FloatArray(0),
     /** The minimal panel's of them, which the names keep off. */
     val panelMark: RectF? = null,
+    /** The mark of the point being chosen. */
+    val pickMark: PickMark? = null,
 ) {
     /**
      * What the names in capsules keep to of the width (wearable::Outing): the way's is beside the mark too, but for a
@@ -144,8 +146,13 @@ internal class MapRenderer(
     private val positionPainter = PositionPainter(density)
     private val userPainter = UserPainter()
     private val pinPainter = PinPainter(pin, density)
+    private val pickMarkPainter = PickMarkPainter(density)
     private val scaleRing = ScaleRingPainter(density, handler, ::requestDisplay)
     private val main = Handler(Looper.getMainLooper())
+
+    /** Told of each frame composed, on the main thread; set there. */
+    @Volatile
+    var onFrame: (() -> Unit)? = null
 
     // Main thread: tells the latest search's results from an earlier one's.
     private var searchNumber = 0
@@ -386,29 +393,31 @@ internal class MapRenderer(
         }
     }
 
-    /** What the place page tells about the object the last [pick] found, on the main thread. */
-    fun pickedInfo(onResult: (PlaceInfo?) -> Unit) {
-        handler.post {
-            val info = if (map != 0L) PlaceInfo.read(WearMapNative.nativePickedInfo(map, language)) else null
-            main.post { onResult(info) }
-        }
-    }
+    /** What the place page tells about the object the last [pick] or [pickPoint] found, on the main thread. */
+    fun pickedInfo(onResult: (PlaceInfo?) -> Unit) =
+        ask(onResult) { map -> PlaceInfo.read(WearMapNative.nativePickedInfo(map, language)) }
 
     /** Meters above the sea from the terrain files, null where there are none; on the main thread. */
-    fun elevation(lat: Double, lon: Double, onResult: (Double?) -> Unit) {
+    fun elevation(lat: Double, lon: Double, onResult: (Double?) -> Unit) =
+        ask(onResult) { map -> WearMapNative.nativeElevation(map, lat, lon).takeUnless { it.isNaN() } }
+
+    /** The map of the catalog covering the point when it is not on the watch, on the main thread. */
+    fun missingMapAt(lat: Double, lon: Double, onResult: (MissingMap?) -> Unit) =
+        ask(onResult) { map -> MissingMap.read(WearMapNative.nativeMissingMapAt(map, lat, lon)) }
+
+    /**
+     * The render thread asks the core's map, once it is there, and the answer comes on the main thread: null without a
+     * map.
+     */
+    fun <T> ask(onResult: (T?) -> Unit, question: (map: Long) -> T?) {
         handler.post {
-            val meters = if (map != 0L) WearMapNative.nativeElevation(map, lat, lon).takeUnless { it.isNaN() } else null
-            main.post { onResult(meters) }
+            val answer = if (map != 0L) question(map) else null
+            main.post { onResult(answer) }
         }
     }
 
-    /** The map of the catalog covering the point when it is not on the watch, on the main thread. */
-    fun missingMapAt(lat: Double, lon: Double, onResult: (MissingMap?) -> Unit) {
-        handler.post {
-            val missing = if (map != 0L) MissingMap.read(WearMapNative.nativeMissingMapAt(map, lat, lon)) else null
-            main.post { onResult(missing) }
-        }
-    }
+    /** Something is drawn to ask about. Render thread. */
+    val hasFrame: Boolean get() = shape != null
 
     /**
      * The phone's search around the map's center, as MWMWatchSearch: the results so far come on the main thread,
@@ -673,6 +682,7 @@ internal class MapRenderer(
         this.shape = shape
         handler.removeCallbacks(labelsAgain)
         if (movedLabels) handler.postDelayed(labelsAgain, LABELS_DELAY_MS)
+        if (onFrame != null) main.post { onFrame?.invoke() }
     }
 
     private fun isNameWhole(current: MapScene, rect: RectF): Boolean = WearMapNative.nativeIsNameWhole(
@@ -717,6 +727,7 @@ internal class MapRenderer(
             val point = camera.toScreen(lat, lon, widthPx, heightPx, tileSizePx)
             pinPainter.draw(canvas, point[0], point[1])
         }
+        current.pickMark?.let { pickMarkPainter.draw(canvas, it, look.view) }
     }
 
     private fun drawUserFrame(canvas: Canvas, camera: MapCamera) {

@@ -48,7 +48,9 @@ import app.organicmaps.wear.route.NavigationState
 internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, isRaised: Boolean, links: MapLinks) {
     val configuration = LocalConfiguration.current
     val hasPages = state.navigator.workout.isRunning
-    val main = if (hasPages) rememberMainAction(R.string.details, links.route).modifier else Modifier
+    // Choosing a point, the plate has it.
+    val hasMain = hasPages && !state.model.picking.isActive
+    val main = if (hasMain) rememberMainAction(R.string.details, links.route).modifier else Modifier
     val color =
         SidePanelNative.nativeMinimalColor(state.view.ordinal, panel.state.ordinal).takeIf { it != 0 }?.let(::Color)
     val track = color?.copy(alpha = TRACK_ALPHA) ?: palette.panelEdge

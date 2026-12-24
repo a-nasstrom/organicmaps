@@ -31,6 +31,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
+import app.organicmaps.wear.map.distanceTo
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
 
@@ -163,7 +164,7 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
         textAlign = TextAlign.Center,
         modifier =
             modifier
-                .background(palette.panel.copy(alpha = HINT_ALPHA), RoundedCornerShape(CARD_CORNER))
+                .background(palette.panel.copy(alpha = HINT_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
                 .clickable(role = Role.Button, onClick = onMaps)
                 .padding(10.dp),
     )
@@ -184,7 +185,7 @@ private fun BottomCard(
     Column(
         modifier =
             modifier
-                .background(palette.panel.copy(alpha = CARD_ALPHA), RoundedCornerShape(CARD_CORNER))
+                .background(palette.panel.copy(alpha = MAP_CARD_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
                 .then(open)
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp),
     ) {
@@ -255,10 +256,10 @@ private fun Progress(progress: Float) {
     LinearProgressIndicator(progress = { progress }, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
 }
 
-private const val CARD_ALPHA = 0.8f
+internal const val MAP_CARD_ALPHA = 0.8f
 private const val HINT_ALPHA = 0.75f
 private const val CLOSE_ALPHA = 0.15f
-private val CARD_CORNER = 12.dp
+internal val MAP_CARD_CORNER = 12.dp
 private val MARK = 18.dp
 private val CLOSE_TARGET = 36.dp
 private val CARD_ICON = 28.dp

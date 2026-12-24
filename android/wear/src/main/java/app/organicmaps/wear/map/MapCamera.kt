@@ -1,6 +1,7 @@
 package app.organicmaps.wear.map
 
 import android.os.SystemClock
+import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.cos
@@ -121,12 +122,13 @@ internal class FollowedView(val heading: Double, private val offsetX: Float, pri
         from.centerOffsetYPx + (offsetY - from.centerOffsetYPx) * share.toFloat(),
     )
 
-    val isCentered: Boolean get() = offsetX == 0f && offsetY == 0f
+    /** Whether the center is drawn this many pixels from the screen's middle. */
+    fun isAt(offset: Offset): Boolean = offsetX == offset.x && offsetY == offset.y
 
-    /** This share of the way of the center to the screen's middle done, turned as it is. */
-    fun centered(share: Double): FollowedView {
-        val left = (1 - share).toFloat()
-        return FollowedView(heading, offsetX * left, offsetY * left)
+    /** This share of the way of the center to its place done, pixels from the screen's middle; turned as it is. */
+    fun toward(offset: Offset, share: Double): FollowedView {
+        val done = share.toFloat()
+        return FollowedView(heading, offsetX + (offset.x - offsetX) * done, offsetY + (offset.y - offsetY) * done)
     }
 
     /** The center's place on the screen, x and y in pixels. */
@@ -215,19 +217,20 @@ internal class ZoomAnimation(
 
 /**
  * The map panned to a point, its latitude and longitude, begun at the uptime; shown as [view] then, its center comes to
- * the screen's middle meanwhile.
+ * its place on the screen meanwhile. Without a point only that: the finger may move the map on.
  */
 internal class Slide(
     private val from: Pair<Double, Double>,
     val view: FollowedView,
-    val to: Pair<Double, Double>,
+    val to: Pair<Double, Double>?,
     private val start: Long,
 ) {
     /** The share of the way done, 1 once it is there. */
     fun share(now: Long): Double = easedShare(start, now, MILLIS)
 
-    fun center(share: Double): Pair<Double, Double> =
-        from.first + (to.first - from.first) * share to from.second + (to.second - from.second) * share
+    /** Null when the center does not move. */
+    fun center(share: Double): Pair<Double, Double>? =
+        to?.let { from.first + (it.first - from.first) * share to from.second + (it.second - from.second) * share }
 
     private companion object {
         const val MILLIS = 350.0

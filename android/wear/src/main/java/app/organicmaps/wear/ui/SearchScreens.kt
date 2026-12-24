@@ -33,6 +33,7 @@ import androidx.wear.input.wearableExtender
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.FoundPlace
+import app.organicmaps.wear.map.distanceTo
 
 /**
  * As the phone's search (SearchScreen in the watchOS app): a query typed or dictated in the system's input, the recent

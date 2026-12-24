@@ -16,14 +16,16 @@ private fun MapModel.zoomStep(step: Double) =
 /**
  * A double tap at a point of the screen, in pixels, toggles two zooms (wearable::screen::GetDoubleTapZoom), as
  * MapModel.doubleTap on watchOS: in, the tapped point in the middle, as after a drag (navigating, the map comes back by
- * itself); out, around the position, or to the overview of a route shown and not followed here.
+ * itself); out, around the position, or to the overview of a route shown and not followed here. While a point is
+ * chosen, the tapped one comes under the mark, and out is around the mark.
  */
 internal fun AppState.doubleTap(x: Float, y: Float) {
     val from = model.zoomTarget
     val shownRoute = shownRouteLine
     val target = WearMapNative.nativeDoubleTapZoom(from, shownRoute != null && model.isAreaShown)
     val point = if (target > from) model.coordinateAt(x, y) else null
-    val route = if (target < from) shownRoute else null
+    val leavesPlace = target < from && !model.picking.isActive
+    val route = if (leavesPlace) shownRoute else null
     when {
         point != null -> {
             model.slideTo(point.first, point.second)
@@ -37,7 +39,7 @@ internal fun AppState.doubleTap(x: Float, y: Float) {
             return
         }
 
-        target < from && model.lastLocation != null -> model.showMyPosition()
+        leavesPlace && model.lastLocation != null -> model.showMyPosition()
     }
     model.zoomTo(target)
 }
