@@ -48,6 +48,14 @@ double constexpr kTurnedBackMeters = 8;
 // Set off from a stop: as fast and as far already.
 double constexpr kSetOffSpeed = 0.7;
 double constexpr kSetOffMeters = 10;
+// Standing: slower than this share of the speed before for sure, by at least so many positions, each off by so many
+// meters at least.
+double constexpr kStandingSpeedShare = 0.25;
+double constexpr kMinStandingFixes = 4;
+double constexpr kStandingMinError = 0.5;
+double constexpr kStandingErrors = 3;
+// So many times the time a position is due in: turned back right before it, the user passes the last one's place again.
+double constexpr kSilentStopSteps = 3;
 // A step of the positions against the course is beyond so many times their own noise.
 double constexpr kStepBackNoises = 5;
 // The GPS's own smoothing of its course: that late it tells a turn (our choice).
@@ -187,6 +195,49 @@ WayFit FitWay(std::vector<LocalPoint> const & points, double bendSeconds, bool i
   }
   return {{solved[0].m_east, solved[0].m_north, bendSeconds}, solved[1], solved[2], std::max(squares, 0.0)};
 }
+
+// The even way of the positions added, by the least squares.
+struct EvenWay
+{
+  void Add(LocalPoint const & p)
+  {
+    m_count += 1;
+    m_seconds += p.m_seconds;
+    m_secondsSquares += p.m_seconds * p.m_seconds;
+    m_sum.m_east += p.m_east;
+    m_sum.m_north += p.m_north;
+    m_products.m_east += p.m_seconds * p.m_east;
+    m_products.m_north += p.m_seconds * p.m_north;
+    m_squares += p.m_east * p.m_east + p.m_north * p.m_north;
+  }
+
+  double GetSpread() const { return m_secondsSquares - m_seconds * m_seconds / m_count; }
+
+  double GetSpeed() const
+  {
+    if (m_count < 2)
+      return 0;
+    return std::hypot(m_products.m_east - m_seconds * m_sum.m_east / m_count,
+                      m_products.m_north - m_seconds * m_sum.m_north / m_count) /
+           GetSpread();
+  }
+
+  // By how far the positions are off it.
+  double GetSpeedError() const
+  {
+    double const speed = GetSpeed();
+    double const sums = m_sum.m_east * m_sum.m_east + m_sum.m_north * m_sum.m_north;
+    double const left = std::max(m_squares - sums / m_count - speed * speed * GetSpread(), 0.0);
+    return std::max(std::sqrt(left / (2 * m_count - 4)), kStandingMinError) / std::sqrt(GetSpread());
+  }
+
+  double m_count = 0;
+  double m_seconds = 0;
+  double m_secondsSquares = 0;
+  Velocity m_sum;
+  Velocity m_products;
+  double m_squares = 0;
+};
 
 bool IsSetOff(WayFit const & motion)
 {
@@ -398,6 +449,8 @@ void PositionHeading::StopCompass()
 
 void PositionHeading::SetMoving(std::optional<bool> isMoving, double seconds)
 {
+  if (isMoving == true && m_isMoving == false)
+    m_isStanding = false;
   m_isMoving = isMoving;
   m_seconds = std::max(m_seconds, seconds);
   if (isMoving == false && !m_untrustedSince)
@@ -414,6 +467,7 @@ void PositionHeading::SetOuting(bool isOuting)
     m_course.Reset();
     m_isCourseTrusted = false;
     m_isSetOff = false;
+    m_isStanding = false;
     m_untrustedSince.reset();
     // Nor by a step begun before it.
     m_anchor.reset();
@@ -441,16 +495,28 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
     m_anchor = here;
     m_lastStep.reset();
     m_lastFixes.clear();
+    m_isStanding = m_isStanding && speed < kCourseUntrustedSpeed;
     m_derivedSpeed = -1;
     OnCourse(course, speed, seconds - kGpsCourseLagSeconds, seconds);
     return;
   }
+  // The GPS's own speed tells the stop, though without a course.
+  if (speed >= 0 && speed < kCourseUntrustedSpeed && !m_untrustedSince)
+    m_untrustedSince = seconds;
+  else if (speed >= kCourseUntrustedSpeed && m_isMoving == true && !m_isStanding && !IsCourseGone(seconds))
+    m_untrustedSince.reset();
   // One older too: with a distance filter the user stood where it is until the next one.
   while (m_lastFixes.size() > kMinTurnFixes && seconds - m_lastFixes[1].m_seconds > kMotionSeconds)
     m_lastFixes.erase(m_lastFixes.begin());
   m_lastFixes.push_back(here);
   if (!m_anchor)
   {
+    m_anchor = here;
+    return;
+  }
+  if (auto const since = speed >= 0 ? std::nullopt : FindStop())
+  {
+    StandSince(*since);
     m_anchor = here;
     return;
   }
@@ -498,7 +564,7 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
 std::optional<PositionHeading::Anchor> PositionHeading::FindNewWay()
 {
   m_noiseMeters = 0;
-  bool const isSetOff = m_isMoving == false;
+  bool const isSetOff = m_isMoving == false || m_isStanding;
   // Only a way known is turned back from, and moving for sure.
   if (!isSetOff && (m_isMoving != true || !GetCourse()))
     return {};
@@ -546,10 +612,67 @@ std::optional<PositionHeading::Anchor> PositionHeading::FindNewWay()
                 here.m_accuracy};
 }
 
+std::optional<double> PositionHeading::FindStop() const
+{
+  if (m_isStanding || !GetCourse())
+    return {};
+  Anchor const & here = m_lastFixes.back();
+  double const metersPerDegree = Radians(ms::kEarthRadiusMeters);
+  double const metersPerLon = metersPerDegree * std::cos(Radians(here.m_lat));
+  EvenWay sinceThen;
+  EvenWay latest;
+  auto latestFrom = m_lastFixes.rbegin();
+  for (auto fix = m_lastFixes.rbegin(); fix != m_lastFixes.rend(); ++fix)
+  {
+    double const seconds = here.m_seconds - fix->m_seconds;
+    if (seconds > kMotionSeconds)
+      break;
+    auto const add = [&](EvenWay & way, Anchor const & a)
+    {
+      way.Add({(a.m_lon - here.m_lon) * metersPerLon, (a.m_lat - here.m_lat) * metersPerDegree,
+               a.m_seconds - here.m_seconds});
+    };
+    add(sinceThen, *fix);
+    // Its later half: turned back or set off again is no standing.
+    for (; here.m_seconds - latestFrom->m_seconds <= seconds / 2; ++latestFrom)
+      add(latest, *latestFrom);
+    if (seconds < kHeldCourseSeconds || sinceThen.m_count < kMinStandingFixes)
+      continue;
+    if (sinceThen.GetSpeed() + kStandingErrors * sinceThen.GetSpeedError() < kStandingSpeedShare * m_lastCourseSpeed &&
+        latest.GetSpeed() < 2 * kStandingSpeedShare * m_lastCourseSpeed)
+    {
+      return fix->m_seconds;
+    }
+  }
+  return {};
+}
+
+std::optional<double> PositionHeading::GetSilentStop(double seconds) const
+{
+  if (m_isStanding || m_distanceFilterMeters <= 0 || !m_course.Get() || m_lastCourseSpeed <= 0)
+    return {};
+  double const due = m_distanceFilterMeters / m_lastCourseSpeed;
+  // The stop was before the next position, somewhere.
+  double const stop = m_lastFix.m_seconds + due / 2;
+  if (seconds < std::max(stop + kHeldCourseSeconds, m_lastFix.m_seconds + kSilentStopSteps * due))
+    return {};
+  return stop;
+}
+
+void PositionHeading::StandSince(double since)
+{
+  m_isStanding = true;
+  m_untrustedSince = std::min(since, m_untrustedSince.value_or(since));
+  // The way before the stop is no part of the next one.
+  while (m_lastFixes.size() > 1 && m_lastFixes[1].m_seconds <= since)
+    m_lastFixes.erase(m_lastFixes.begin());
+  m_lastStep.reset();
+}
+
 void PositionHeading::OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay)
 {
   if (m_isMoving)
-    m_isCourseTrusted = (*m_isMoving || isNewWay) && speed >= kCourseUntrustedSpeed;
+    m_isCourseTrusted = ((*m_isMoving && !m_isStanding) || isNewWay) && speed >= kCourseUntrustedSpeed;
   else if (speed >= kCourseTrustedSpeed)
     m_isCourseTrusted = true;
   else if (speed >= 0 && speed < kCourseUntrustedSpeed)
@@ -567,6 +690,7 @@ void PositionHeading::OnCourse(double course, double speed, double fromSeconds, 
   m_untrustedSince.reset();
   m_trustedSeconds = seconds;
   m_isSetOff = isNewWay && m_isMoving == false;
+  m_isStanding = false;
   bool const isTurn = isNewWay && !IsAlong(course, m_lastCourse);
   m_lastCourse = course;
   m_lastCourseSpeed = speed;
@@ -640,6 +764,8 @@ bool PositionHeading::IsTurnPassed() const
 void PositionHeading::Advance(double seconds)
 {
   m_seconds = std::max(m_seconds, seconds);
+  if (auto const since = GetSilentStop(m_seconds))
+    StandSince(*since);
   m_look.Advance(seconds);
   m_course.Advance(seconds);
 }

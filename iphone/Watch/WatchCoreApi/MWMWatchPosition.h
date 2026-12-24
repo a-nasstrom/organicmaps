@@ -252,12 +252,14 @@ NS_SWIFT_NAME(WatchHeading)
 
 /// The power plan's heading filter: smaller changes of the compass are not taken.
 - (void)setCompassFilter:(double)degrees;
+/// The power plan's distance filter: with one a user standing gets no positions; 0 while the GPS rests.
+- (void)setDistanceFilter:(double)meters;
 /// A valid reading of the compass, now.
 - (void)addCompass:(double)degrees NS_SWIFT_NAME(addCompass(_:));
 /// The compass stopped: its old look goes.
 - (void)stopCompass;
 /// Whether the user moves, by the running workout's session or the map's tracker (its same stop): moving, the course
-/// is trusted from 0.5 m/s; standing, it is held for 8 s, then gone.
+/// is trusted from 0.5 m/s; standing, it is held for 8 s from the stop itself, told by the positions, then gone.
 - (void)setMoving:(BOOL)isMoving;
 /// An outing goes on: it begins without the course held from before it.
 - (void)setOuting:(BOOL)isOuting;

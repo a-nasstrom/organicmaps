@@ -357,6 +357,11 @@ static_assert(wearable::kLookColorsCount == 30);
   _heading.SetCompassFilter(degrees);
 }
 
+- (void)setDistanceFilter:(double)meters
+{
+  _heading.SetDistanceFilter(meters);
+}
+
 - (void)addCompass:(double)degrees
 {
   _heading.OnCompass(degrees, Now());

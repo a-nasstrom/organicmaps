@@ -106,9 +106,9 @@ bool MayTurnMap(bool isOuting, bool usesCompass);
 // map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from
 // kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, only a way set
 // off on for sure, which the session tells some 20 s later (FindNewWay). Where nothing says, from kCourseTrustedSpeed
-// until below kCourseUntrustedSpeed. Untrusted, the last course is held for kHeldCourseSeconds, then it is gone (no
-// direction for the arrow; the map turns as before a course); without any position, for kCourseLifetimeSeconds (review
-// 8 P1-3).
+// until below kCourseUntrustedSpeed. Untrusted, the last course is held for kHeldCourseSeconds from the stop itself,
+// not the session's (FindStop), then it is gone (no direction for the arrow; the map turns as before a course); without
+// any position, for kCourseLifetimeSeconds (review 8 P1-3).
 class PositionHeading
 {
 public:
@@ -117,6 +117,9 @@ public:
   // The power plan's heading filter (PowerPlan::m_headingFilterDegrees): smaller changes of the compass are not taken,
   // as watchOS's own headingFilter does before they come.
   void SetCompassFilter(double degrees) { m_compassFilterDegrees = degrees; }
+  // The power plan's distance filter in meters: with one a user standing gets no positions. 0 without one, and while
+  // the app rests the GPS itself.
+  void SetDistanceFilter(double meters) { m_distanceFilterMeters = meters; }
   // A reading from the true north; one the system calls invalid or unreliable is not passed.
   void OnCompass(double degrees, double seconds);
   // The compass stopped: an old look would point wrong.
@@ -156,15 +159,23 @@ private:
   // from there, by much more than of having stood since some time, as noise makes them. None while going on or
   // standing.
   std::optional<Anchor> FindNewWay();
+  // The user stands since then, long before the session tells it: the course is held from there. By the last positions,
+  // hardly farther along in kHeldCourseSeconds or more than their noise; by none for twice the time one was due in.
+  std::optional<double> FindStop() const;
+  std::optional<double> GetSilentStop(double seconds) const;
+  void StandSince(double since);
   // The user went straight on where the route turned last.
   bool IsTurnPassed() const;
 
   HeadingMean m_look;
   HeadingMean m_course;
   double m_compassFilterDegrees = 0;
+  double m_distanceFilterMeters = 0;
   std::optional<double> m_lastCompass;
   bool m_isCourseTrusted = false;
   std::optional<bool> m_isMoving;
+  // Told by the positions (FindStop, GetSilentStop), until a new way or the session's next moving.
+  bool m_isStanding = false;
   // The last trusted course is of a way set off on before the session told the moving.
   bool m_isSetOff = false;
   bool m_isOuting = false;

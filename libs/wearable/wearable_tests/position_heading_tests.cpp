@@ -946,6 +946,7 @@ struct WatchWalk
     for (int i = 0; i < 1000 * seed; ++i)
       m_noise();
     m_tracker.SetPlan(filterMeters, false /* isResting */, 0);
+    m_heading.SetDistanceFilter(filterMeters);
     m_heading.SetOuting(true);
   }
 
@@ -975,8 +976,12 @@ struct WatchWalk
     double const keep = std::exp(-1 / 8.0);
     m_east = keep * m_east + std::sqrt(1 - keep * keep) * m_noise();
     m_north = keep * m_north + std::sqrt(1 - keep * keep) * m_noise();
-    double const east = m_x + m_east;
-    double const north = m_y + m_north;
+    return Seen(m_x + m_east, m_y + m_north);
+  }
+
+  // The GPS sees the user there now, a position when beyond the filter; returns the course shown, negative for none.
+  double Seen(double east, double north)
+  {
     if (!m_hasFix || std::hypot(east - m_fixEast, north - m_fixNorth) >= m_filterMeters)
     {
       m_hasFix = true;
@@ -1037,6 +1042,55 @@ UNIT_TEST(PositionHeading_StandingAsInTheRecheck)
     }
     walk.AdvanceTo(fix.m_seconds);
     walk.Fix((fix.m_lon - kLon) * 76'480.0, (fix.m_lat - kLat) * 111'200.0);
+  }
+}
+
+// The Wear recheck 4 of 2026-12-24: 30 s along the route to the south, a stop, 12 s later a minute of noise of 3 m, a
+// position a second, with one 11 m off; at the automatic pause the arrow turned back.
+UNIT_TEST(PositionHeading_StandingWithAnOutlier)
+{
+  struct Off
+  {
+    double m_north, m_east;
+  };
+  std::vector<Off> const noise = {
+      {7.0, -2.0},   {1.2, 0.4},   {2.5, -4.2},  {-1.2, -2.3}, {-3.2, -2.5}, {-1.5, -0.9}, {-2.7, 1.3},  {-1.6, -9.6},
+      {3.6, -1.2},   {-2.2, 0.8},  {0.7, 0.2},   {-2.6, 0.6},  {-4.6, 4.3},  {-3.8, -0.6}, {0.1, 0.7},   {-0.7, 1.4},
+      {-10.9, -0.7}, {-0.9, -1.7}, {4.2, -3.3},  {-0.6, -6.5}, {0.4, -5.3},  {-5.1, 6.7},  {1.7, -0.4},  {0.1, -4.8},
+      {-3.6, 0.9},   {-6.8, 0.4},  {-5.7, -0.0}, {-3.8, 4.9},  {2.7, -2.0},  {-6.1, -2.8}, {-0.6, -3.4}, {0.5, 2.6},
+      {-0.6, -1.7},  {2.0, -1.3},  {2.2, -1.4},  {4.5, -1.2},  {-3.6, -0.1}, {-2.3, -3.3}, {-0.8, 1.9},  {-7.0, -0.5},
+      {-0.8, -0.8},  {2.1, -4.4},  {1.6, -1.1},  {-0.0, -1.0}, {-1.4, -2.0}, {0.9, 6.1},   {2.9, 2.3},   {1.4, -1.8},
+      {1.5, 6.0},    {-4.2, 2.2},  {2.8, 0.6},   {2.1, 4.0},   {6.5, 3.7},   {4.8, 0.8},   {2.3, 0.3},   {0.7, -1.6},
+      {1.9, 4.2},    {-0.7, 0.6},  {1.7, -0.1},  {2.7, 0.6}};
+  for (bool const isBicycle : {false, true})
+  {
+    for (double const filter : {0, 5})
+    {
+      for (bool const isOnRoute : {false, true})
+      {
+        WatchWalk walk(isBicycle, filter, 0, 0);
+        double const speed = isBicycle ? 5 : 1.4;
+        for (int i = 0; i < 33; ++i)
+          walk.Second(180, speed);
+        double const north = -33 * speed;
+        int second = 0;
+        auto const stand = [&](double offEast, double offNorth)
+        {
+          walk.AdvanceTo(walk.m_seconds + 1);
+          double const course = walk.Seen(offEast, north + offNorth);
+          double const way = walk.m_heading.GetWayCourse(isOnRoute ? 180 : -1);
+          ++second;
+          for (double const c : {course, way})
+            TEST(c < 0 || std::abs(Difference(c, 180)) < 90, (isBicycle, filter, isOnRoute, second, course, way));
+        };
+        for (int i = 0; i < 12; ++i)
+          stand(0, 0);
+        for (auto const & off : noise)
+          stand(off.m_east, off.m_north);
+        for (int i = 0; i < 60; ++i)
+          stand(0, 0);
+      }
+    }
   }
 }
 
@@ -1151,5 +1205,125 @@ UNIT_TEST(PositionHeading_SetOffBeforeTheSession)
       }
     }
   }
+}
+// The course is held some 8 s from the stop itself, not from the session's some 13 to 23 s later, and hardly ever lost
+// on the way (a corner in it).
+UNIT_TEST(PositionHeading_CourseGoneSoonAfterTheStop)
+{
+  struct Case
+  {
+    bool m_isBicycle;
+    double m_filter;
+    double m_noise;
+    double m_maxMean;
+    int m_maxLost;
+  };
+  int constexpr kWalks = 100;
+  int constexpr kWaySeconds = 120;
+  for (auto const & c : {Case{false, 0, 0, 8, 0},
+                         {false, 0, 1, 10, 0},
+                         {false, 0, 3, 22, 3},
+                         {false, 5, 0, 9, 0},
+                         {false, 5, 1, 12, 0},
+                         {false, 5, 3, 28, 15},
+                         {false, 10, 0, 18, 0},
+                         {false, 10, 1, 22, 0},
+                         {true, 0, 0, 8, 0},
+                         {true, 0, 3, 11, 0},
+                         {true, 5, 0, 9, 0},
+                         {true, 5, 1, 9, 0},
+                         {true, 5, 3, 14, 0}})
+  {
+    double const speed = c.m_isBicycle ? 5 : 1.4;
+    int sum = 0;
+    int longest = 0;
+    int shortest = 100;
+    int lost = 0;
+    int lostSeconds = 0;
+    for (int seed = 0; seed < kWalks; ++seed)
+    {
+      WatchWalk walk(c.m_isBicycle, c.m_filter, c.m_noise, seed);
+      int secondsWithout = 0;
+      for (int i = 0; i < kWaySeconds + seed % 12; ++i)
+        secondsWithout += walk.Second(i < 90 ? 0 : 90, speed) < 0 && i > 60;
+      lost += secondsWithout > 0;
+      lostSeconds += secondsWithout;
+      int seconds = 1;
+      while (seconds < 60 && walk.Second(0, 0) >= 0)
+        ++seconds;
+      sum += seconds;
+      longest = std::max(longest, seconds);
+      shortest = std::min(shortest, seconds);
+    }
+    double const mean = static_cast<double>(sum) / kWalks;
+    LOG(LINFO, (c.m_isBicycle ? "Bicycle" : "On foot", "filter", c.m_filter, "noise", c.m_noise, "gone after", mean,
+                "s,", shortest, "to", longest, "; lost on the way", lost, "times,", lostSeconds, "s"));
+    TEST_LESS_OR_EQUAL(mean, c.m_maxMean, (c.m_isBicycle, c.m_filter, c.m_noise));
+    TEST_LESS_OR_EQUAL(lost, c.m_maxLost, (c.m_isBicycle, c.m_filter, c.m_noise));
+  }
+}
+
+// Going on after a short stop, also right after the automatic pause: the way is known within some seconds, and is not
+// lost again while going.
+UNIT_TEST(PositionHeading_GoingOnAfterAStop)
+{
+  for (bool const isBicycle : {false, true})
+  {
+    for (double const filter : {0, 5})
+    {
+      for (int const stop : {3, 6, 10, 15, 20, 25, 30, 40})
+      {
+        int longest = 0;
+        for (int phase = 0; phase < 12; ++phase)
+        {
+          for (double const way : {0, 90, 180})
+          {
+            WatchWalk walk(isBicycle, filter, 0, 0);
+            double const speed = isBicycle ? 5 : 1.4;
+            for (int i = 0; i < 60 + phase; ++i)
+              walk.Second(0, speed);
+            for (int i = 0; i < stop; ++i)
+              walk.Second(0, 0);
+            int known = 0;
+            for (int i = 1; i <= 60; ++i)
+            {
+              double const course = walk.Second(way, speed);
+              bool const isAlong = course >= 0 && std::abs(Difference(course, way)) < 45;
+              if (!isAlong)
+                known = i;
+            }
+            longest = std::max(longest, known);
+          }
+        }
+        LOG(LINFO, (isBicycle ? "Bicycle" : "On foot", "filter", filter, "after a stop of", stop, "s along the way in",
+                    longest, "s at most"));
+        // Before the stop is told a turn waits for the steps of the positions.
+        int const most = isBicycle ? 7 : (stop < 10 ? 19 : 14);
+        TEST_LESS_OR_EQUAL(longest, most, (isBicycle, filter, stop));
+      }
+    }
+  }
+}
+// Standing the GPS may give its speed without a course: the course is held 8 s from there too.
+UNIT_TEST(PositionHeading_StopByTheSpeedWithoutACourse)
+{
+  PositionHeading heading;
+  heading.SetMoving(true, 0);
+  double t = 0;
+  auto const go = [&](int seconds, double course, double speed)
+  {
+    for (int i = 0; i < seconds; ++i, ++t)
+      heading.OnFix(kLat, kLon, 5, course, speed, t);
+    heading.Advance(t);
+  };
+  go(20, 90, 1.4);
+  go(6, -1, 0);
+  TEST(heading.GetCourse(), ());
+  // Going again in time.
+  go(3, -1, 0.8);
+  go(6, -1, 0);
+  TEST(heading.GetCourse(), ());
+  go(4, -1, 0);
+  TEST(!heading.GetCourse(), ());
 }
 }  // namespace position_heading_tests

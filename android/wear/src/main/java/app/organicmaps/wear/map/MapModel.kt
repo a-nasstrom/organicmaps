@@ -745,6 +745,7 @@ internal class MapModel(
         val old = plan
         plan = PowerPlan.of(power, context.getSystemService(PowerManager::class.java))
         positionHeading.setCompassFilter(plan.headingFilterDegrees)
+        positionHeading.setDistanceFilter(if (isGpsResting) 0.0 else plan.distanceFilterMeters)
         updateLocation()
         updateCompass()
         publish()

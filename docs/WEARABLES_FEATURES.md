@@ -650,19 +650,31 @@ Rules:
   two steps in a row the same way (within 45°), each beyond 10 m and both fixes' accuracies, trusted by the GPS's
   speed when it gives one, never a single jump (review 8 P1-4). NaN in a reading or a fix is ignored. The power plan's
   heading filter of 5° is applied by the core on both (watchOS's system does it again before).
+- Those 8 s count from the stop itself, not from the automatic pause some 13 to 23 s later (Wear recheck 4, P3-1). By
+  the GPS's speed below 0.5 m/s; without it by the positions (`PositionHeading::FindStop`, `GetSilentStop`, our
+  choices): their even way over 8 s or more is under a quarter of the speed before, three of its errors added; or, with
+  a distance filter, no position for three times the time one was due in. The automatic pause's own rule is unchanged.
+  With a position each 5 m the course is gone 7 to 10 s after the stop on foot, 8 s by bicycle; 14 to 21 s on foot
+  with one each 10 m (the saving GPS); on noise of 3 m some 21 s on foot, 13 s by bicycle. It was 20 to 23 s on foot with
+  one each 5 m, 28 to 30 s with one each second. On such noise on foot the course is lost on the way for some 8 s once in some 15 minutes,
+  the map then going by the compass; on 1 m never.
+- After that stop only a clear way sets off anew (below), so a jump of the GPS does not turn the arrow back (P2-1:
+  noise of 3 m with a position 11 m off).
 - Turned back without the GPS's course (`PositionHeading::FindNewWay`, our choices): while moving for sure, the positions
   of the last 30 s are fitted by an even way, a bend and an even way back, and by the way before and standing since then.
   A turn is 135° or more, as fast as before (0.6 to 1.6 times), 8 m back already, and five times nearer to the
   positions than standing is. On foot the arrow turns 6 to 8 s after the user, by bicycle 2 s; on noise of 1 m 9 s (13 at
   most), of 3 m 16 s. Until 2026-12-24 it was told by the ends of the way: standing, with a position each 5 m only,
   noise of 3 m was taken for a turn, as the stop itself is told some 27 s late on such noise. So a step against the
-  course (more than a quarter turn off it) also waits until it is five times the positions' own noise. Standing a minute on noise
-  that wanders by 3 m the arrow and the map do not turn; by 4 to 6 m at up to 3 stops of 100 on foot (it was 16 to 51).
+  course (more than a quarter turn off it) also waits until it is five times the positions' own noise. Standing a
+  minute on noise that wanders by 3 m the arrow and the map do not turn; by 4 to 6 m at up to 1 stop of 100 on foot (it
+  was 16 to 51).
 - Set off after a stop without the GPS's course: the session tells the moving 15 to 30 m late (the automatic pause's
   own rule, unchanged), but the way is told before it, by the same fit: at least 4 positions, 0.7 m/s, 10 m already,
   eight times nearer to the positions than standing. On foot the arrow and the map go along the way some 11 s after the
   user set off, 12 at most without noise (15 back the way they came), instead of 27; by bicycle 3 to 4 s instead of 7.
-  The way is kept until the session tells the moving. With a position each 10 m (the saving GPS) it stays 20 s. Standing
+  After any stop of 10 s or more, so also right after the automatic pause, the map does not go back to the compass on
+  the way. The way is kept until the session tells the moving. With a position each 10 m (the saving GPS) it stays 20 s. Standing
   3 minutes on noise of 3 to 4 m it is taken for a way at up to 1 stop of 100, of 6 m at 6 to 17, most of them where the
   automatic pause itself ends by such noise.
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
@@ -706,7 +718,8 @@ watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `us
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `MapTurning.kt` (`isHeadingUp`), `PositionMarker.kt`, `PositionHeading.kt`
+`updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `MapTurning.kt` (`isHeadingUp`), `ShownPosition.kt`,
+`PositionMarker.kt`, `PositionHeading.kt`
 (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
 `WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeMapTurn`, `nativeTurnMap`,
 `PositionButton.kt` (the
@@ -720,7 +733,9 @@ Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark
 `PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
-sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no compass, the map turned with the Compass setting off, the derived course);
+sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no
+compass, the map turned with the Compass setting off, the derived course, standing on the recheck's noise with a jump, the
+course gone soon after the stop and going on after one);
 regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):

@@ -2110,6 +2110,7 @@ extension MapModel {
     }
 
     positionHeading.setCompassFilter(plan.headingFilterDegrees)
+    positionHeading.setDistanceFilter(isGpsResting ? 0 : plan.distanceFilterMeters)
     if plan.compass, usesCompass, CLLocationManager.headingAvailable() {
       locationManager.headingFilter = plan.headingFilterDegrees
       if !isHeadingRunning {

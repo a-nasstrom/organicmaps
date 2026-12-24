@@ -670,6 +670,13 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
   reinterpret_cast<wearable::PositionHeading *>(heading)->SetCompassFilter(degrees);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingDistanceFilter(JNIEnv *, jclass,
+                                                                                                jlong heading,
+                                                                                                jdouble meters)
+{
+  reinterpret_cast<wearable::PositionHeading *>(heading)->SetDistanceFilter(meters);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCompass(JNIEnv *, jclass,
                                                                                          jlong heading, jdouble degrees,
                                                                                          jdouble seconds)
