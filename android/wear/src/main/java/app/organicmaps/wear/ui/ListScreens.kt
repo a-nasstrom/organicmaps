@@ -197,6 +197,7 @@ private class SettingsTexts(
     val gpsMode: String,
     val maxHeartRate: String,
     val backSetting: String,
+    val outingScreenTitle: String,
     val mapTitle: String,
     val outingTitle: String,
     val systemTitle: String,
@@ -213,6 +214,7 @@ private class SettingsTexts(
                 gpsMode = stringResource(settings.gpsMode.title),
                 maxHeartRate = heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto),
                 backSetting = stringResource(settings.backSetting.title),
+                outingScreenTitle = stringResource(R.string.watch_outing_screen),
                 mapTitle = stringResource(R.string.map),
                 outingTitle = stringResource(R.string.watch_outing),
                 systemTitle = stringResource(R.string.watch_system),
@@ -231,6 +233,11 @@ private fun ListRows.settingsRow(
 ) {
     val settings = state.settings
     when (row) {
+        ScreenLists.SettingsRow.OUTING_SCREEN_GROUP -> section(texts.outingScreenTitle)
+
+        // The minimal panel is not drawn yet.
+        ScreenLists.SettingsRow.PANEL -> Unit
+
         ScreenLists.SettingsRow.MAP_GROUP -> section(texts.mapTitle)
 
         ScreenLists.SettingsRow.APPEARANCE ->
@@ -284,9 +291,6 @@ private fun ListRows.settingsRow(
 
         ScreenLists.SettingsRow.BACK_LEADS ->
             choice(R.string.watch_back_leads, links.to(SettingChoice.BACK_LEADS)) { texts.backSetting }
-
-        // Of ScreenLists.outingScreenSettings alone, which is not drawn yet.
-        ScreenLists.SettingsRow.OUTING_SCREEN_GROUP, ScreenLists.SettingsRow.PANEL -> Unit
 
         ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
 

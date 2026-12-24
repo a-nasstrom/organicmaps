@@ -300,8 +300,8 @@ internal data class MinimalPanel(
     /** Of the screen's width, taken from the map: none. */
     val share: Double,
 ) {
-    /** OFF_ROUTE is against it too. */
-    enum class State { USUAL, REROUTING, POSITION_LOST, OFF_ROUTE, PAUSED }
+    /** WRONG_WAY: the sign to turn around takes the number's place. */
+    enum class State { USUAL, REROUTING, POSITION_LOST, WRONG_WAY, OFF_ROUTE, PAUSED }
 
     companion object {
         /** [isRerouting]: [PanelNotice.REROUTING] waits to be told. */
