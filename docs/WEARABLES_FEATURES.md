@@ -110,6 +110,11 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - On Wear OS every row ends at the line on the right (the owner's choice of 2026-12-23), 3% of the screen's width from it
   and at least as far from the screen's edge; a sign is on the right of its number, where it stays as the digits change,
   the speed's unit under it.
+- On Wear OS the heart rate and the signs of a pause, an automatic one and a lost position have one place and one weight:
+  another state changes the sign and the number's brightness.
+- On Wear OS the panel is a grid of seven rows, each always at its own height (the owner's choice of 2026-12-24), on a
+  route and free: the state, the sign (a turn, off the route), the distance to it, the large number, its unit, the
+  climb, the distance or the arrival. A row with nothing to show stays empty, no other moves into its place.
 - On the Apple Watch every row stays in the middle (the owner's choice of the same day), at least 5% of the screen's
   width free on the left, 4% before the line, a sign on the left of its number; the last row is above the corner's curve
   on every size.
@@ -121,7 +126,7 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the climb left and the arrival.
 - The distance to the finish is there once: with the finish as the next turn it is under the flag and the arrival is in
   the line. Where the large number is that distance, the flag is alone.
-- Two lines on every screen; where only one is known, it is larger under its sign.
+- Two lines on every screen; where only one is known, on the Apple Watch it is larger under its sign.
 - The speed is whole from 10 up, with one decimal below; the arrival has no AM, PM or "+1", which do not fit.
 - The large number is dimmed while it is not of now: the position lost, a pause.
 - A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
@@ -151,7 +156,8 @@ its two buttons, in the map's part.
 
 - During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
   drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
-- Over the cards the same notice is told in one line above them, the cards stay in reach.
+- Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
+  again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
   not enough; the waiting mark's has no sign there, on Wear OS over the cards neither.
 - In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the

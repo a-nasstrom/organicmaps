@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -70,7 +74,7 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel(modifier)
 
-        PanelNotice.REROUTING -> StepPanel(GuidanceStep.Rerouting, state.north, modifier)
+        PanelNotice.REROUTING -> ReroutingPanel(state.north, modifier)
 
         // The turn and the distances are the last position's: not told as current (V-17).
         PanelNotice.POSITION_LOST -> PositionLostPanel(events.waitingMark, modifier)
@@ -149,6 +153,21 @@ private fun StepPanel(step: GuidanceStep, north: Float, modifier: Modifier) {
         color = panelColor(step),
         modifier = modifier,
     )
+}
+
+// Over the cards a sign alone: its words do not fit there in one line, and it is gone before they run by.
+@Composable
+private fun ReroutingPanel(north: Float, modifier: Modifier) {
+    if (!LocalNoticeOneLine.current) return StepPanel(GuidanceStep.Rerouting, north, modifier)
+    val text = GuidanceStep.Rerouting.text(LocalContext.current)
+    Box(modifier.clearAndSetSemantics { contentDescription = text }, contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.size(PANEL_HEIGHT).background(palette.warningSurface, CircleShape).keepTouches(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_reroute), null, Modifier.size(REROUTING_ICON), palette.noticeText)
+        }
+    }
 }
 
 /**
@@ -300,3 +319,4 @@ internal fun markName(number: Int): String = stringResource(R.string.watch_mark)
 private val PANEL_HEIGHT = 32.dp
 private val ONE_LINE_HEIGHT = 28.dp
 private val STATUS_ICON = 18.dp
+private val REROUTING_ICON = 24.dp

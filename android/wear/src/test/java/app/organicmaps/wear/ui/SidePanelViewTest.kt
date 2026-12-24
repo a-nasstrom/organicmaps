@@ -61,12 +61,7 @@ class SidePanelViewTest {
 
     @Test
     fun theSlotsFollowOneAnother() {
-        val two = setOf(Slot.FIRST_OF_TWO, Slot.SECOND_OF_TWO)
-        val slots = Slot.entries - Slot.TOP_WITHOUT_TURN
-        (slots - two).zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
-        val withTwo = slots - Slot.LINE
-        withTwo.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
-        assertTrue(Slot.TOP_WITHOUT_TURN.bottom < Slot.MAIN.top)
+        Slot.entries.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
     }
 
     @Test

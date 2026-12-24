@@ -61,7 +61,9 @@ internal fun NavigationScreen(
         onMap()
         navigator.goBack(choice, if (choice.mark == 0) startName else "$markTitle ${choice.mark}")
     }
-    ListScreen(navigator.destination?.name?.ifEmpty { null } ?: stringResource(R.string.watch_workout)) {
+    val title = navigator.destination?.name?.ifEmpty { null } ?: stringResource(R.string.watch_workout)
+    // The sign of a route planned again is narrower than the title it is told over (CardsNotice).
+    ListScreen(if (navigator.guide.isRerouting) "" else title) {
         val links =
             PageLinks(
                 onField,

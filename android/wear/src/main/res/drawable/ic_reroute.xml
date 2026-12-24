@@ -1,0 +1,22 @@
+<!-- The way as it was, dotted, and the new one that leaves it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24"
+  android:viewportHeight="24">
+  <path
+    android:fillColor="#FFFFFFFF"
+    android:pathData="M7,8.2m-1.4,0a1.4,1.4 0 1 1 2.8,0a1.4,1.4 0 1 1 -2.8,0M7,3.6m-1.4,0a1.4,1.4 0 1 1 2.8,0a1.4,1.4 0 1 1 -2.8,0" />
+  <path
+    android:pathData="M7,21V18C7,12.5 16.5,14 16.5,8.5V4.5"
+    android:strokeWidth="2.6"
+    android:strokeColor="#FFFFFFFF"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round" />
+  <path
+    android:pathData="M12.7,7.8L16.5,4L20.3,7.8"
+    android:strokeWidth="2.6"
+    android:strokeColor="#FFFFFFFF"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round" />
+</vector>
