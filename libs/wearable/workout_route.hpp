@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -132,6 +133,11 @@ public:
   std::optional<Fix> const & GetConfirmedJump() const { return m_confirmedJump; }
   // The last positions are a jump away, not confirmed yet.
   bool IsJumpPending() const { return m_jump.has_value(); }
+  // The first and the last of these, none without a jump pending.
+  std::optional<std::pair<Fix, Fix>> GetPendingJump() const
+  {
+    return m_jump ? std::make_optional(std::make_pair(*m_jumpStart, *m_jump)) : std::nullopt;
+  }
   // The time of the last position before the last jump that went on with the way.
   double GetSeenBeforeJump() const { return m_seenBeforeJump; }
 

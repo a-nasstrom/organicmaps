@@ -285,6 +285,8 @@ public:
   // So far, for the live charts and the energy estimate.
   std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }
   std::vector<TrackPoint> const & GetTrack() const { return m_track; }
+  // Since a jump of the position that the next ones have not confirmed yet: what the track goes on with once they do.
+  std::vector<TrackPoint> GetPendingTrack() const;
   // By the latest anchor at or before the time, for Health's pause events and the track's times.
   int64_t ToWallMs(double sessionSeconds) const;
   // The session seconds of a monotonic time.

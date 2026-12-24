@@ -126,6 +126,15 @@ public:
     Fix();
     return *this;
   }
+  Outing & Stand(double seconds)
+  {
+    for (double t = 0; t < seconds; ++t)
+    {
+      ++m_seconds;
+      Fix();
+    }
+    return *this;
+  }
   Outing & SetPaused(bool paused)
   {
     m_session->SetPaused(kMono + m_seconds, paused);
@@ -374,6 +383,95 @@ UNIT_TEST(WayBack_Jumps)
     outing.GoAlong({At(0, 1700), At(0, 1120)}).Shift(0, north).Go(At(0, 1100));
     TEST_ALMOST_EQUAL_ABS(Length(ToPoints(Back(outing).m_line)), 1100.0 + north, 50.0, (north));
   }
+}
+
+// Two jumps in turn, to one side or to both, after a stand or with one there, and Back from a second after the return
+// on, before the next positions confirm it.
+UNIT_TEST(WayBack_JumpsInTurn)
+{
+  double constexpr kSpeed = 1.4;
+  double constexpr kPress = 400;
+  for (double const second : {60, -60})
+  {
+    for (double const jumped : {4, 20})
+    {
+      for (double const between : {3, 20})
+      {
+        for (auto const & [standBefore, standThere] :
+             std::vector<std::pair<double, double>>{{0, 0}, {15, 0}, {0, 15}, {15, 15}})
+        {
+          for (double const after : {1, 4, 7, 50})
+          {
+            double north = kPress + (2 * jumped + between + after) * kSpeed;
+            Outing outing;
+            outing.Go(At(0, 900), 3).Go(At(0, north)).Stand(standBefore);
+            outing.Shift(60, 0).Go(At(0, north -= jumped * kSpeed)).Stand(standThere);
+            outing.Shift(0, 0).Go(At(0, north -= between * kSpeed)).Stand(standBefore);
+            outing.Shift(second, 0).Go(At(0, north -= jumped * kSpeed)).Stand(standThere);
+            outing.Shift(0, 0).Go(At(0, kPress));
+            auto const back = Back(outing);
+            TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back.m_line)), kPress, 20.0,
+                                  (second, jumped, between, standBefore, standThere, after));
+            TEST(back.m_breaks.empty(), (second, jumped, between, standBefore, standThere, after));
+          }
+        }
+      }
+    }
+  }
+}
+
+// A loop that begins with a long step, a few positions lost, and ends with a jump the other way, not back from there:
+// no way there and back.
+UNIT_TEST(WayBack_LoopBeforeAJump)
+{
+  Outing outing;
+  outing.Go(At(0, 400)).Lose(At(50, 400), 25).GoAlong({At(600, 400), At(600, 1000), At(60, 1000), At(60, 430)});
+  outing.Shift(-60, 0).Go(At(60, 440));
+  auto const line = ToPoints(Back(outing).m_line);
+  TEST_GREATER(Length(line), 2600, ());
+  TEST_LESS(DistanceTo(line, At(600, 700)), 10, ());
+}
+
+// As recorded on a watch (run report watchos-recheck-2, 9): positions without a speed, two jumps 60 m east on the way
+// home, the second one after a stop, so that it ends an auto-pause. Back at each position on the line leads straight
+// home.
+UNIT_TEST(WayBack_JumpsRecorded)
+{
+  WorkoutSession::Config config;
+  config.m_autoPause = true;
+  config.m_isFree = true;
+  config.m_distanceFilterMeters = 5;
+  WorkoutSession session(config, "", kMono, kWall);
+  double seconds = 0;
+  auto const go = [&](double east, double from, double to, double interval, bool isBackHome)
+  {
+    double const step = from < to ? 6 : -6;
+    for (double north = from; (to - north) * step >= 0; north += step)
+    {
+      auto const latLon = LatLonAt(east, north);
+      activity_journal::Fix fix;
+      fix.m_lat = latLon.m_lat;
+      fix.m_lon = latLon.m_lon;
+      fix.m_horizontalAccuracy = 5;
+      session.OnFix(kMono + seconds, fix);
+      if (isBackHome)
+      {
+        auto const back = GetWayBack(session, {0, BackMode::Track});
+        TEST(back, ());
+        TEST_ALMOST_EQUAL_ABS(Length(ToPoints(back->m_line)), north, 1.0, (seconds));
+        TEST(back->m_breaks.empty(), (seconds));
+      }
+      seconds += interval;
+    }
+  };
+  go(0, 0, 330, 2, false);
+  go(0, 324, 216, 2, false);
+  go(60, 210, 192, 2, false);
+  go(0, 186, 132, 4, true);
+  seconds += 8;
+  go(0, 150, 132, 3, false);
+  go(60, 126, 114, 3, false);
+  go(0, 110, 86, 3, true);
 }
 
 // A gap of the GPS over 60 m where the way out is known is no way out again either; where it is not known, the way back
