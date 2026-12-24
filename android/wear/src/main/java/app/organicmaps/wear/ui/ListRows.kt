@@ -34,7 +34,6 @@ internal class ListRows(
     private val spec: TransformationSpec,
     private val target: ScrollTarget = ScrollTarget(),
 ) {
-    private var endsPlain = false
     private var count = 0
 
     init {
@@ -47,7 +46,6 @@ internal class ListRows(
     }
 
     fun row(content: @Composable (Modifier, SurfaceTransformation) -> Unit) {
-        endsPlain = false
         count++
         column.item {
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
@@ -56,14 +54,12 @@ internal class ListRows(
 
     /** Text without a surface: it keeps its size, as the watchOS app's list text. */
     fun plain(content: @Composable () -> Unit) {
-        endsPlain = true
         count++
         column.item { content() }
     }
 
-    /** What does not narrow toward the rim must scroll up from it to be seen whole: room under it. */
+    /** Room under the last row: two lines in it, or what does not narrow toward the rim, are cut there. */
     fun end() {
-        if (!endsPlain) return
         column.item {
             Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * END_SHARE).dp))
         }
