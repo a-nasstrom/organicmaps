@@ -129,6 +129,9 @@ internal class FollowedView(val heading: Double, private val offsetX: Float, pri
         return FollowedView(heading, offsetX * left, offsetY * left)
     }
 
+    /** The center's place on the screen, x and y in pixels. */
+    fun place(widthPx: Int, heightPx: Int) = floatArrayOf(widthPx / 2f + offsetX, heightPx / 2f + offsetY)
+
     companion object {
         /** Following nothing, as the map starts and shows an area. */
         val NORTH_UP = FollowedView(0.0, 0f, 0f)
@@ -193,7 +196,12 @@ private fun easedShare(start: Long, now: Long, millis: Double): Double {
 }
 
 /** The zoom going to another, begun at the uptime. */
-internal class ZoomAnimation(private val from: Double, val to: Double, private val start: Long) {
+internal class ZoomAnimation(
+    private val from: Double,
+    val to: Double,
+    private val start: Long,
+    val isByHand: Boolean,
+) {
     /** The zoom now and whether it is there. */
     fun at(now: Long): Pair<Double, Boolean> {
         val share = easedShare(start, now, MILLIS)

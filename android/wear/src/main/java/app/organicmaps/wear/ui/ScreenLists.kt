@@ -40,6 +40,8 @@ internal object ScreenLists {
         MAX_HEART_RATE,
         ROUTING_OPTIONS,
         BACK_LEADS,
+        OUTING_SCREEN_GROUP,
+        PANEL,
         SYSTEM_GROUP,
         UNITS,
         MOBILE_DATA,
@@ -65,7 +67,15 @@ internal object ScreenLists {
     fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
         WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
 
+    /** What of the menu is wanted during an outing, rows after its cards. */
+    fun outingMenu(hasPosition: Boolean): List<MenuEntry> =
+        WearMapNative.nativeOutingMenu(hasPosition).map { MenuEntry.entries[it] }
+
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
+
+    /** The section of the outing's screen, its header first. */
+    fun outingScreenSettings(): List<SettingsRow> =
+        WearMapNative.nativeOutingScreenSettings().map { SettingsRow.entries[it] }
 
     /**
      * Of a session (SessionNative's), 0 before there is one, by the setting of the way back

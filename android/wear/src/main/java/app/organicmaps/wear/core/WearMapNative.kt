@@ -407,6 +407,10 @@ internal object WearMapNative {
         hasPosition: Boolean,
     ): IntArray
 
+    /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
+    @JvmStatic
+    external fun nativeOutingMenu(hasPosition: Boolean): IntArray
+
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic
     external fun nativeSettings(): IntArray
@@ -646,4 +650,80 @@ internal object WearMapNative {
     /** The colors of every view, one after another (wearable::GetColors), for [app.organicmaps.wear.map.Palette]. */
     @JvmStatic
     external fun nativeLooks(): IntArray
+
+    /** Meters on the ground in a pixel of the flat map at the latitude (wearable::GetMetersPerPixel). */
+    @JvmStatic
+    external fun nativeMetersPerPx(lat: Double, zoom: Double, tileSizePx: Int): Double
+
+    /**
+     * The ring of scale while the user zooms, for a screen of this smaller side (wearable::GetScaleRing): its text in
+     * the units set, "200 m". [radius] holds one number: the meters of the ring shown now, 0 for none, which stays
+     * while it fits; replaced with the radius on the ground of the ring to show.
+     */
+    @JvmStatic
+    external fun nativeScaleRing(metersPerPx: Double, smallerSidePx: Double, radius: DoubleArray): String
+
+    /**
+     * How much of the ring of scale is seen (wearable::ScaleRingFader): whole for 1.5 s after the last zoom by hand,
+     * then it fades in 0.4 s; never freed.
+     */
+    @JvmStatic
+    external fun nativeRingFaderCreate(): Long
+
+    /** The zoom is changed by hand, now. */
+    @JvmStatic
+    external fun nativeRingFaderAim(fader: Long)
+
+    /** The seconds since the last step or aim; infinite: gone at once. */
+    @JvmStatic
+    external fun nativeRingFaderStep(fader: Long, seconds: Double)
+
+    /** The ring is gone: no more steps are needed. */
+    @JvmStatic
+    external fun nativeRingFaderIsSettled(fader: Long): Boolean
+
+    /** From 0, no ring, to 1. */
+    @JvmStatic
+    external fun nativeRingFaderGet(fader: Long): Double
+
+    /**
+     * The closed line of the ring of scale on the ground, for the map's own projection: latitudes and longitudes in
+     * turn (wearable::GetScaleRingLine). `mapHeading` is the direction at the top of the screen.
+     */
+    @JvmStatic
+    external fun nativeScaleRingLine(lat: Double, lon: Double, meters: Double, mapHeading: Double): DoubleArray
+
+    /**
+     * The middle of the ring's text of this size, for its line and its center on the screen, x and y in pixels
+     * (wearable::GetScaleRingTextPlace); the controls and the screen as in [nativeFreeArea].
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeScaleRingTextPlace(
+        line: FloatArray,
+        centerX: Float,
+        centerY: Float,
+        textWidth: Float,
+        textHeight: Float,
+        controls: FloatArray,
+        screen: FloatArray,
+    ): FloatArray
+
+    /**
+     * Where the ring of scale is and the side of the room around it, for [nativeScaleRing]: x, y, side in pixels
+     * (wearable::GetScaleRingRoom). [panelWidth] is the share of the width a panel at the left takes; [followed] the
+     * place of the followed position, null once the map is moved: the middle of what is seen of the map then.
+     */
+    @JvmStatic
+    external fun nativeScaleRingRoom(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelWidth: Double,
+        followed: FloatArray?,
+    ): DoubleArray
+
+    /** The section of the outing's screen, its header first (wearable::screen::GetOutingScreenSettings). */
+    @JvmStatic
+    external fun nativeOutingScreenSettings(): IntArray
 }

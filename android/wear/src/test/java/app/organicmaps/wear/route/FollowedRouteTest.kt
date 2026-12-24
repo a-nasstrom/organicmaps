@@ -81,6 +81,18 @@ class FollowedRouteTest {
         }
     }
 
+    /** The mark a way back leads to is kept over a kill: the outing goes on there, and ends at the start, 0. */
+    @Test
+    fun keepsTheMarkOfAWayBack() {
+        val file = folder.newFile("mark.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        for (mark in listOf(2, 0, null)) {
+            FollowedRoute(RouteType.PEDESTRIAN, "Mark 2", line, entry = FollowedRoute.Entry(backMark = mark))
+                .write(file)
+            assertEquals(mark, FollowedRoute.read(file)!!.finish.backMark)
+        }
+    }
+
     /** A file of the first version, without stops, is still read. */
     @Test
     fun readsTheFirstVersion() {

@@ -31,6 +31,8 @@ internal fun AppState.doubleTap(x: Float, y: Float) {
         }
 
         route != null -> {
+            // First: the fit publishes the new camera, and the ring with it.
+            model.zoomedByHand()
             model.showAll(route)
             return
         }

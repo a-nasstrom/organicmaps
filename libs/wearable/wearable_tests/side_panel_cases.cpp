@@ -96,6 +96,29 @@ Line ToLine(SidePanel const & panel)
                 metric(1), value(1), B(panel.m_isToStart), panel.m_progress, panel.m_share, panel.m_metersToRoute});
 }
 
+Line ToLine(MinimalInput const & input)
+{
+  auto line = ToLine(input.m_panel);
+  line.m_key = "minimal_in";
+  line.m_values.push_back(B(input.m_isRerouting));
+  return line;
+}
+
+MinimalInput ToMinimalInput(Line line)
+{
+  bool const isRerouting = *line.m_values.back() != 0;
+  line.m_values.pop_back();
+  return {ToPanelInput(line), isRerouting};
+}
+
+Line ToLine(MinimalPanel const & panel)
+{
+  auto const & turn = panel.m_turn;
+  return MakeLine("minimal", {E(panel.m_state), E(panel.m_main.m_metric), panel.m_main.m_value,
+                              turn ? Value(turn->m_meters) : Value(), B(turn && turn->m_isDistanceShown),
+                              panel.m_progress, panel.m_share});
+}
+
 Line ToLine(MapState const & state)
 {
   return MakeLine("map_in", {E(state.m_phase), B(state.m_isStartingAtOnce), B(state.m_isRecording),
@@ -144,6 +167,11 @@ Line Answer(Line const & in)
 {
   if (in.m_key == "panel_in")
     return ToLine(GetSidePanel(ToPanelInput(in)));
+  if (in.m_key == "minimal_in")
+  {
+    auto const input = ToMinimalInput(in);
+    return ToLine(GetMinimalPanel(input.m_panel, input.m_isRerouting));
+  }
   if (in.m_key == "map_in")
     return ToLine(GetPanelShow(ToMapState(in)));
   TEST_EQUAL(in.m_key, "notice_in", ());

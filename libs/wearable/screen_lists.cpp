@@ -35,6 +35,15 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   return entries;
 }
 
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
+{
+  std::vector<MenuEntry> entries = {MenuEntry::Layers};
+  if (hasPosition)
+    entries.push_back(MenuEntry::ShareLocation);
+  entries.push_back(MenuEntry::Settings);
+  return entries;
+}
+
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
@@ -46,6 +55,12 @@ std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
   return rows;
+}
+
+std::vector<SettingsRow> GetOutingScreenSettings()
+{
+  using enum SettingsRow;
+  return {OutingScreenGroup, Panel, Compass, ZoomButtons, Appearance};
 }
 
 std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)
@@ -169,6 +184,8 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::MaxHeartRate: return "MaxHeartRate";
   case SettingsRow::RoutingOptions: return "RoutingOptions";
   case SettingsRow::BackLeads: return "BackLeads";
+  case SettingsRow::OutingScreenGroup: return "OutingScreenGroup";
+  case SettingsRow::Panel: return "Panel";
   case SettingsRow::SystemGroup: return "SystemGroup";
   case SettingsRow::Units: return "Units";
   case SettingsRow::MobileData: return "MobileData";

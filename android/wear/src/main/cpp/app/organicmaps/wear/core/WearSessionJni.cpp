@@ -174,6 +174,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIs
   return session_jni::Get(handle).GetHeader().m_isFree;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsNavigation(JNIEnv *, jclass,
+                                                                                           jlong handle)
+{
+  return session_jni::Get(handle).IsNavigation();
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHasCountedWay(JNIEnv *, jclass,
                                                                                             jlong handle)
 {
@@ -245,6 +251,14 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgre
                                                                                    jdouble mono, jdouble meters)
 {
   session_jni::Get(handle).OnProgress(mono, meters);
+}
+
+// The mark's number on a way back, 0 the start; negative for any other route.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEndsAtArrival(JNIEnv *, jclass,
+                                                                                            jlong handle, jdouble mono,
+                                                                                            jint backMark)
+{
+  return session_jni::Get(handle).OnArrival(mono, backMark >= 0 ? std::optional<int>(backMark) : std::nullopt);
 }
 
 // Meters along the followed line journaled last; NaN for none.

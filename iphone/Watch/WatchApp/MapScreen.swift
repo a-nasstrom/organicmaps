@@ -330,6 +330,9 @@ struct MapScreen: View {
           .ignoresSafeArea()
       }
     }
+    .onChange(of: app.selection != nil, initial: true) { _, isCardOpen in
+      model.scaleRing.isCovered = isCardOpen
+    }
     // The position is in the middle of the map's part.
     .onChange(of: panel?.share ?? 0, initial: true) { _, share in
       model.panelWidth = share

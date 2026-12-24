@@ -256,6 +256,14 @@ void WorkoutSession::OnProgress(double mono, double passedMeters)
   Input(ToTimeMs(mono), Progress{passedMeters});
 }
 
+bool WorkoutSession::OnArrival(double mono, std::optional<int> backMark)
+{
+  if (m_state == State::Ended || backMark.value_or(0) == 0)
+    return true;
+  Input(ToTimeMs(mono), Progress{});
+  return false;
+}
+
 void WorkoutSession::SetPaused(double mono, bool paused)
 {
   if (paused && (m_state == State::Running || m_state == State::AutoPaused))
@@ -416,9 +424,12 @@ void WorkoutSession::Apply(Record const & record)
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
-      if (data.m_passedMeters == 0)
+      if (!data.m_passedMeters)
+        m_doneBeforeMeters = 0;
+      else if (*data.m_passedMeters == 0)
         m_doneBeforeMeters = m_isLineCut ? m_doneBeforeMeters + m_passedMeters.value_or(0) : 0;
       m_isLineCut = false;
+      m_isRouteOver = !data.m_passedMeters;
       m_passedMeters = data.m_passedMeters;
     }
     else if constexpr (std::is_same_v<T, Terrain>)

@@ -25,6 +25,13 @@ UNIT_TEST(ScreenLists_Menu)
   TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
 }
 
+UNIT_TEST(ScreenLists_OutingMenu)
+{
+  using enum MenuEntry;
+  TEST_EQUAL(GetOutingMenu(true /* hasPosition */), (std::vector<MenuEntry>{Layers, ShareLocation, Settings}), ());
+  TEST_EQUAL(GetOutingMenu(false /* hasPosition */), (std::vector<MenuEntry>{Layers, Settings}), ());
+}
+
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;
@@ -36,6 +43,9 @@ UNIT_TEST(ScreenLists_Settings)
   auto wear = watch;
   wear.insert(wear.end() - 1, HealthConnect);
   TEST_EQUAL(GetSettings(true), wear, ());
+
+  TEST_EQUAL(GetOutingScreenSettings(),
+             (std::vector<SettingsRow>{OutingScreenGroup, Panel, Compass, ZoomButtons, Appearance}), ());
 }
 
 UNIT_TEST(ScreenLists_Cards)

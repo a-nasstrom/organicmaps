@@ -111,25 +111,27 @@ internal class MenuItem(
 internal fun MenuScreen(items: List<MenuItem>) {
     // As the watchOS menu: the app's name, not translated.
     ListScreen(stringResource(R.string.app_name)) {
-        items.forEach { item ->
-            row { modifier, transformation ->
-                FilledTonalButton(
-                    onClick = item.onClick,
-                    modifier = modifier,
-                    transformation = transformation,
-                    icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                    // At a larger text size the long titles first smaller, then running (S15).
-                    label = { FittingMarquee(stringResource(item.title)) },
-                    secondaryLabel = item.subtitle?.let { { Marquee(it) } },
-                    colors =
-                        if (item.isStop) {
-                            dangerButtonColors()
-                        } else {
-                            ButtonDefaults.filledTonalButtonColors()
-                        },
-                )
-            }
-        }
+        items.forEach { menuRow(it) }
+    }
+}
+
+internal fun ListRows.menuRow(item: MenuItem) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = item.onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(item.icon), contentDescription = null) },
+            // At a larger text size the long titles first smaller, then running (S15).
+            label = { FittingMarquee(stringResource(item.title)) },
+            secondaryLabel = item.subtitle?.let { { Marquee(it) } },
+            colors =
+                if (item.isStop) {
+                    dangerButtonColors()
+                } else {
+                    ButtonDefaults.filledTonalButtonColors()
+                },
+        )
     }
 }
 
@@ -282,6 +284,9 @@ private fun ListRows.settingsRow(
 
         ScreenLists.SettingsRow.BACK_LEADS ->
             choice(R.string.watch_back_leads, links.to(SettingChoice.BACK_LEADS)) { texts.backSetting }
+
+        // Of ScreenLists.outingScreenSettings alone, which is not drawn yet.
+        ScreenLists.SettingsRow.OUTING_SCREEN_GROUP, ScreenLists.SettingsRow.PANEL -> Unit
 
         ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
 

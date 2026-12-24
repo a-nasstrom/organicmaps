@@ -341,6 +341,81 @@ NS_SWIFT_SENDABLE
                                    heading:(double)heading
                                    deltaPx:(CGPoint)deltaPx;
 
+/// Meters on the ground in a pixel of the flat map at the latitude (wearable::GetMetersPerPixel). Pure.
+- (double)metersPerPxAtLatitude:(double)latitude zoom:(double)zoom NS_SWIFT_NAME(metersPerPx(latitude:zoom:));
+
+@end
+
+/// The ring of scale while the user zooms, in the units set (wearable::GetScaleRing).
+NS_SWIFT_NAME(WatchScaleRing)
+NS_SWIFT_SENDABLE
+@interface MWMWatchScaleRing : NSObject
+/// The radius on the ground.
+@property(nonatomic, readonly) double meters;
+/// As written on the ring: "200 m", "1 km", "500 ft", "0.5 mi".
+@property(nonatomic, readonly) NSString * text;
+/// For a screen of this smaller side; `shownMeters` of the ring shown now, 0 for none: it stays while it fits.
+- (instancetype)initWithMetersPerPx:(double)metersPerPx
+                      smallerSidePx:(double)smallerSidePx
+                        shownMeters:(double)shownMeters NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// How much of the ring of scale is seen, as on Wear OS (wearable::ScaleRingFader): whole for 1.5 s after the last
+/// zoom by hand, then it fades in 0.4 s.
+NS_SWIFT_NAME(WatchScaleRingFader)
+@interface MWMWatchScaleRingFader : NSObject
+/// The zoom is changed by hand, now.
+- (void)aim;
+/// The seconds since the last step or aim; infinite: gone at once.
+- (void)step:(double)seconds NS_SWIFT_NAME(step(seconds:));
+/// The ring is gone: no more steps are needed.
+@property(nonatomic, readonly) BOOL isSettled;
+/// From 0, no ring, to 1.
+@property(nonatomic, readonly) double opacity;
+@end
+
+/// The ring of scale on the screen, in pixels.
+NS_SWIFT_NAME(WatchScaleRingShape)
+@interface MWMWatchScaleRingShape : NSObject
+/// Closed.
+@property(nonatomic, readonly) CGPathRef line;
+/// The middle of its text (wearable::GetScaleRingTextPlace).
+@property(nonatomic, readonly) CGPoint textCenter;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@interface MWMWatchMap (ScaleRing)
+/// The ring of this radius lying on the ground around the point, on a screen showing the map as -pointAtCoordinate:
+/// tells; its text, of this size, clear of the controls (as +freeAreaWithControls:). Pure.
+- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
+                                       around:(CLLocationCoordinate2D)ringCenter
+                                   textSizePx:(CGSize)textSizePx
+                                     controls:(NSArray<NSNumber *> *)controls
+                                   pxPerPoint:(double)pxPerPoint
+                                       center:(CLLocationCoordinate2D)center
+                                         zoom:(double)zoom
+                                      heading:(double)heading
+                               centerOffsetPx:(CGPoint)centerOffsetPx
+                                         tilt:(double)tiltDegrees
+                                       sizePx:(CGSize)sizePx
+    NS_SWIFT_NAME(scaleRing(meters:around:textSizePx:controls:pxPerPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+@end
+
+/// Where the ring of scale is on the screen and the room around it, as on Wear OS (wearable::GetScaleRingRoom).
+NS_SWIFT_NAME(WatchScaleRingRoom)
+NS_SWIFT_SENDABLE
+@interface MWMWatchScaleRingRoom : NSObject
+/// The ring's center, pixels.
+@property(nonatomic, readonly) CGPoint centerPx;
+/// `smallerSidePx` of WatchScaleRing.
+@property(nonatomic, readonly) double sidePx;
+/// Around the position the map follows, at its place on the screen.
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx;
+/// Around the middle of what is seen of the moved map; `panelWidth` is the share of the width a panel at the left
+/// takes.
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 NS_ASSUME_NONNULL_END

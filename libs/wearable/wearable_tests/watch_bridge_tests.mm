@@ -702,43 +702,47 @@ UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
 }
 
 // The side panel and the notices as Swift asks for them, for the inputs of the fixture.
+MWMWatchSidePanelInput * ToInput(wearable::screen::SidePanelInput const & core)
+{
+  auto const number = [](std::optional<double> const & value) -> NSNumber * { return value ? @(*value) : nil; };
+  MWMWatchSidePanelInput * input = [[MWMWatchSidePanelInput alloc] init];
+  input.isRound = core.m_isRoundScreen;
+  input.heartRate = number(core.m_heartRate);
+  input.maxHeartRate = number(core.m_maxHeartRate);
+  input.metersDone = number(core.m_metersDone);
+  input.ascent = number(core.m_ascent);
+  input.averageSpeed = number(core.m_averageSpeed);
+  input.isPositionLost = core.m_isPositionLost;
+  input.isPauseProvisional = core.m_isPauseProvisional;
+  input.isWaitingToResume = core.m_isWaitingToResume;
+  input.isPausedByUser = core.m_isPausedByUser;
+  input.isAutoPaused = core.m_isAutoPaused;
+  input.isRecording = core.m_isRecording;
+  if (core.m_route)
+  {
+    MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
+    route.metersToTurn = number(core.m_route->m_metersToTurn);
+    route.isTurnFinish = core.m_route->m_isTurnFinish;
+    route.isTurnDue = core.m_route->m_isTurnDue;
+    route.isOffRoute = core.m_route->m_isOffRoute;
+    route.metersToRoute = number(core.m_route->m_metersToRoute);
+    route.isWrongWay = core.m_route->m_isWrongWay;
+    route.isOnApproach = core.m_route->m_isOnApproach;
+    route.metersLeft = number(core.m_route->m_metersLeft);
+    route.ascentLeft = number(core.m_route->m_ascentLeft);
+    route.arrivalSeconds = number(core.m_route->m_arrivalSeconds);
+    route.completion = number(core.m_route->m_completion);
+    input.route = route;
+  }
+  return input;
+}
+
 Line AskSidePanel(Line const & in)
 {
   using namespace side_panel_cases;
-  auto const number = [](std::optional<double> const & value) -> NSNumber * { return value ? @(*value) : nil; };
   if (in.m_key == "panel_in")
   {
-    auto const core = ToPanelInput(in);
-    MWMWatchSidePanelInput * input = [[MWMWatchSidePanelInput alloc] init];
-    input.isRound = core.m_isRoundScreen;
-    input.heartRate = number(core.m_heartRate);
-    input.maxHeartRate = number(core.m_maxHeartRate);
-    input.metersDone = number(core.m_metersDone);
-    input.ascent = number(core.m_ascent);
-    input.averageSpeed = number(core.m_averageSpeed);
-    input.isPositionLost = core.m_isPositionLost;
-    input.isPauseProvisional = core.m_isPauseProvisional;
-    input.isWaitingToResume = core.m_isWaitingToResume;
-    input.isPausedByUser = core.m_isPausedByUser;
-    input.isAutoPaused = core.m_isAutoPaused;
-    input.isRecording = core.m_isRecording;
-    if (core.m_route)
-    {
-      MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
-      route.metersToTurn = number(core.m_route->m_metersToTurn);
-      route.isTurnFinish = core.m_route->m_isTurnFinish;
-      route.isTurnDue = core.m_route->m_isTurnDue;
-      route.isOffRoute = core.m_route->m_isOffRoute;
-      route.metersToRoute = number(core.m_route->m_metersToRoute);
-      route.isWrongWay = core.m_route->m_isWrongWay;
-      route.isOnApproach = core.m_route->m_isOnApproach;
-      route.metersLeft = number(core.m_route->m_metersLeft);
-      route.ascentLeft = number(core.m_route->m_ascentLeft);
-      route.arrivalSeconds = number(core.m_route->m_arrivalSeconds);
-      route.completion = number(core.m_route->m_completion);
-      input.route = route;
-    }
-    MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:input];
+    MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:ToInput(ToPanelInput(in))];
     MWMWatchPanelTurn * turn = panel.turn;
     auto const line = [panel](NSUInteger i) { return i < panel.lines.count ? panel.lines[i] : nil; };
     auto const metric = [&line](NSUInteger i)
@@ -750,6 +754,16 @@ Line AskSidePanel(Line const & in)
          turn.isEmphasised ? 1.0 : 0.0, turn.isDistanceShown ? 1.0 : 0.0, static_cast<double>(panel.mainField.metric),
          Known(panel.mainField.value), metric(0), Known(line(0).value), metric(1), Known(line(1).value),
          panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share, Known(panel.metersToRoute)});
+  }
+  if (in.m_key == "minimal_in")
+  {
+    auto const core = ToMinimalInput(in);
+    MWMWatchMinimalPanel * panel = [[MWMWatchMinimalPanel alloc] initWithInput:ToInput(core.m_panel)
+                                                                     rerouting:core.m_isRerouting];
+    MWMWatchPanelTurn * turn = panel.turn;
+    return MakeLine("minimal", {static_cast<double>(panel.state), static_cast<double>(panel.mainField.metric),
+                                Known(panel.mainField.value), turn ? std::optional<double>(turn.meters) : std::nullopt,
+                                turn.isDistanceShown ? 1.0 : 0.0, Known(panel.progress), panel.share});
   }
   if (in.m_key == "map_in")
   {
@@ -789,6 +803,30 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
   for (bool const is24Hours : {false, true})
     TEST_EQUAL(std::string([MWMWatchSidePanel arrivalText:arrival is24Hours:is24Hours].UTF8String),
                wearable::screen::GetArrivalText(1'798'000'000, offset, is24Hours), ());
+}
+
+UNIT_TEST(WatchBridge_MinimalPanelColorAndSettings)
+{
+  auto const & look = wearable::GetLook(wearable::View::NeonBlue);
+  TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateOffRoute inView:MWMWatchViewNeonBlue],
+             look.m_danger, ());
+  TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateUsual inView:MWMWatchViewNeonBlue], 0, ());
+
+  std::vector<wearable::screen::SettingsRow> rows;
+  for (NSNumber * row in [MWMWatchLists outingScreenSettings])
+    rows.push_back(static_cast<wearable::screen::SettingsRow>(row.intValue));
+  TEST_EQUAL(rows, wearable::screen::GetOutingScreenSettings(), ());
+}
+
+UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
+{
+  for (bool const hasPosition : {false, true})
+  {
+    std::vector<wearable::screen::MenuEntry> entries;
+    for (NSNumber * entry in [MWMWatchLists outingMenuWithPosition:hasPosition])
+      entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
+    TEST_EQUAL(entries, wearable::screen::GetOutingMenu(hasPosition), ());
+  }
 }
 
 UNIT_TEST(WatchBridge_CardsFollowTheWayBack)

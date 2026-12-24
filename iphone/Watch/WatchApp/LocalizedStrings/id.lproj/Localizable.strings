@@ -566,6 +566,18 @@
 /* Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. */
 "watch_outing" = "Perjalanan";
 
+/* Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. */
+"watch_outing_screen" = "Outing screen";
+
+/* Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal. */
+"watch_panel" = "Panel";
+
+/* Watch apps settings: a value of watch_panel: the whole panel on the left of the map. */
+"watch_panel_usual" = "Usual";
+
+/* Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. */
+"watch_panel_minimal" = "Minimal";
+
 /* Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. */
 "watch_system" = "Sistem";
 

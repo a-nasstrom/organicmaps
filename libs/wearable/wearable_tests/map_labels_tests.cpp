@@ -52,6 +52,7 @@ UNIT_TEST(MapLabels_Forms)
       {OverlayKind::RoutePoint, OverlayForm::Plain},
       {OverlayKind::Place, OverlayForm::Capsule},
       {OverlayKind::Peak, OverlayForm::Capsule},
+      {OverlayKind::Pass, OverlayForm::Plain},
       {OverlayKind::SavedPlace, OverlayForm::Capsule},
       {OverlayKind::Water, OverlayForm::Badge},
       {OverlayKind::Shelter, OverlayForm::Badge},
@@ -291,6 +292,20 @@ UNIT_TEST(MapLabels_PeakWithItsHeight)
   TEST_EQUAL(dress("", ""), "", ());
   // 5 pixels a byte: the height whole, the name cut.
   TEST_EQUAL(dress("Dobratsch", "2166 m", 70), "Dobr… 2166 m", ());
+}
+
+// Its icon and its name stay on an outing as the map draws them.
+UNIT_TEST(MapLabels_PassAsOnTheMap)
+{
+  FakeMeasurer const measurer;
+  std::vector<Overlay> overlays = {MakeOverlay(OverlayKind::Pass, "Gailbergsattel"), MakeOverlay(OverlayKind::Other)};
+  DressForOuting(overlays, MakeStyle(), measurer);
+  TEST_EQUAL(overlays.size(), 1, ());
+  TEST_EQUAL(overlays[0].m_kind, OverlayKind::Pass, ());
+  TEST_EQUAL(overlays[0].m_form, OverlayForm::Plain, ());
+  TEST_EQUAL(overlays[0].m_symbol, "symbol", ());
+  TEST_EQUAL(overlays[0].m_text, "Gailbergsattel", ());
+  TEST_EQUAL(overlays[0].m_textOffsetY, 7, ());
 }
 
 UNIT_TEST(MapLabels_FitText)

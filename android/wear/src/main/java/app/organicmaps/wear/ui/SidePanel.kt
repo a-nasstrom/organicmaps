@@ -2,6 +2,7 @@ package app.organicmaps.wear.ui
 
 import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.core.SidePanelNative.Input
+import app.organicmaps.wear.core.SidePanelNative.Minimal
 import app.organicmaps.wear.core.SidePanelNative.Panel
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.Metric
@@ -277,6 +278,49 @@ internal enum class PanelNotice {
             val number =
                 SidePanelNative.nativeNotice(numbers, turn?.meters ?: Double.NaN, turn?.isEmphasised == true)
             return entries[number]
+        }
+    }
+}
+
+/** How much of the panel there is, the user's setting (wearable::screen::PanelForm). */
+internal enum class PanelForm { USUAL, MINIMAL }
+
+/**
+ * The small mark over the map in the panel's place (wearable::screen::MinimalPanel): one number, or the turn as it
+ * comes near. The notices stay the usual panel's: [PanelNotice.of] is asked with the turn of [SidePanel].
+ */
+internal data class MinimalPanel(
+    /** What its color tells. */
+    val state: State,
+    val main: SidePanel.Field,
+    /** In the number's place while it is there. */
+    val turn: SidePanel.Turn?,
+    /** Along the route, from 0 to 1, for the rim; null without a route. */
+    val progress: Double?,
+    /** Of the screen's width, taken from the map: none. */
+    val share: Double,
+) {
+    /** OFF_ROUTE is against it too. */
+    enum class State { USUAL, REROUTING, POSITION_LOST, OFF_ROUTE, PAUSED }
+
+    companion object {
+        /** [isRerouting]: [PanelNotice.REROUTING] waits to be told. */
+        fun of(input: SidePanelInput, isRerouting: Boolean): MinimalPanel =
+            read(SidePanelNative.nativeMinimalPanel(input.write(), isRerouting))
+
+        /** The answer of SidePanelNative.nativeMinimalPanel. */
+        fun read(values: DoubleArray): MinimalPanel {
+            fun known(index: Int) = values[index].takeIf { !it.isNaN() }
+            return MinimalPanel(
+                state = State.entries[values[Minimal.STATE].toInt()],
+                main = SidePanel.Field(Metric.entries[values[Minimal.MAIN_METRIC].toInt()], known(Minimal.MAIN_VALUE)),
+                turn =
+                    known(Minimal.TURN_METERS)?.let {
+                        SidePanel.Turn(it, true, values[Minimal.IS_TURN_DISTANCE_SHOWN] != 0.0)
+                    },
+                progress = known(Minimal.PROGRESS),
+                share = values[Minimal.SHARE],
+            )
         }
     }
 }

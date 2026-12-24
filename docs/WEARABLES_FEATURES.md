@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -173,6 +173,36 @@ Over the cards the same notices (`OutingNotice`) are told in one line in the tit
 
 Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `enums.expected`.
 
+## The minimal panel
+
+What the user will see: with the panel's setting on "Minimal", a small mark at the left over the map in the panel's place,
+with one number, or the next turn as it comes near, and a rim that fills along the route. The core and the bridges are
+ready; neither app draws it yet, nor lists its setting.
+
+Rules: the core's, one for both watches.
+- Either the usual panel or the minimal one: the guidance is never hidden altogether.
+- The number is the usual panel's large one: the average speed, along the phone's route not measured on the watch the
+  distance left; a dash without its value.
+- The turn takes the number's place while the usual panel emphasises it: from 60 m on foot, 150 m by bicycle, or just told
+  by the voice. Nearer than 10 m its sign is alone. The finish has its distance here along the phone's route too.
+- The color tells the state, the first that holds, as the notices are ordered: a route built again and a lost position
+  (`Look::m_accent`), off the route or against it (`m_danger`), a pause (`m_pause`). The number, the sign and the rim take
+  it; in the usual state each has its own.
+- While a route is built again the old one's turn is not shown.
+- The rim is the part of the route done; without a route there is none.
+- The map has the panel's width back (`GetPanelShare` is 0): the followed position is in the middle of the screen, low
+  while the map is turned along the way, and the names and the ring of scale have the whole screen. The mark itself is
+  to be passed among the controls the names keep clear of.
+- The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
+- The section of the outing's screen in the settings, one list for both: the panel, the compass, the zoom buttons, the
+  appearance. The last three are the settings there are, in one more place.
+
+Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPanelShare`), `GetOutingScreenSettings`
+(`screen_lists.*`). Bridges: `WatchMinimalPanel`, `WatchLists.outingScreenSettings()`; `MinimalPanel` (`SidePanel.kt`),
+`ScreenLists.outingScreenSettings`.
+
+Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
+
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap on the map (nothing) and a long
 press (the card beside the panel); the same with `-AppleLanguages "(ar)"`.
@@ -182,7 +212,8 @@ History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
 ## Arrival, stops and loops
 
 What the user sees: arriving at a stop, a tap and "Stop reached" for 4 s instead of the next turn, the
-stop's letter gone from the map; arriving at the destination, a tap and the workout's summary.
+stop's letter gone from the map; arriving at the destination, a tap and the workout's summary; back at a mark, a tap
+and "You have arrived!", the outing goes on ([Back to start](#back-to-start)).
 
 Rules:
 - A stop or the destination is reached when the position matched on the route passes it (as
@@ -193,10 +224,12 @@ Rules:
 - A loop (start and end within 50 m of each other) counts as finished by the straight line only after
   half of it, not at its start.
 - Haptic `.success` for both.
+- The outing ends at any route's finish but a mark's, by the core's rule (`WorkoutSession::OnArrival`).
 
-Core: `RouteFollower::Update`: `State::m_stopReached`, `State::m_finished`, `State::m_completion`.
+Core: `RouteFollower::Update`: `State::m_stopReached`, `State::m_finished`, `State::m_completion`;
+`WorkoutSession::OnArrival`.
 
-watchOS: `Navigator.didUpdate` (drops the first stop, the banner with `isStopReached`, the summary on
+watchOS: `Navigator.didUpdate` (drops the first stop, the banner with `reached`, the summary on
 finish), `MapScreen` (`StatusPanel` "watch_stop_reached").
 
 Wear OS: the same state; the banner and the summary in the app.
@@ -499,8 +532,9 @@ History: after step 2 of the plan.
 
 What the user sees: the outing's controls as small cards, two by two, one move from the map: Pause (Continue while
 paused by hand) · Mark · Back · Stop; Lap under them only with laps on. A card that does nothing now is pale and keeps
-its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last the
-Settings: the rest of the menu is for after the outing (the owner's choice of 2026-12-23).
+its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last
+Map Styles and Layers, Share My Location (once there is a position) and the Settings: the rest of the menu is for after
+the outing (the owner's choice of 2026-12-23 and 2026-12-24).
 
 A mark is a place on the outing, "I was here": one press drops it where the user is, also while paused, with a tap, "Mark
 3" for 4 s and a badge on the map at once. It is also saved to My Places, named by its time.
@@ -516,9 +550,9 @@ Rules: the core's, one for both watches.
   words, "Mark 3 waits for GPS", as long as it waits. So does a mark dropped before the first position, after a relaunch
   too. Pressed again meanwhile, it is the same mark. No position in the whole outing: it is dropped with the end.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
-  end. Only the settings are there, one row.
+  end. Only the layers, sharing the position and the settings are there, a row each.
 
-Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
+Core: `screen_lists.*` (`GetCards`, `GetOutingMenu`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
 `GetMarkToTell`, `OnMarkTold`, `GetWaitingMark`, `Notice::Mark`, `UserLayer::SetOutingMarks`.
 
 watchOS: `Cards.swift` (`OutingCards`), first of `NavigationStatsScreen`'s pages; `StopNavigationButton`;
@@ -531,15 +565,17 @@ Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workou
 
 Tests: `screen_lists_tests.cpp`, `user_layer_tests.cpp`, `side_panel_tests.cpp`.
 
-Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
+Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Layers, Share My Location, Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
 one badge on the map.
 
 ## Back to start
 
 What the user sees: the Back card, more than 50 m from the outing's start or its last mark. One press leads back at once;
-when both are away, one question: to the last mark or to the start. The outing goes on and ends there. The setting "Back
+when both are away, one question: to the last mark or to the start. The outing goes on. The setting "Back
 leads" (Settings, Outing): the way I came (the default), the shortest route, or ask each time, then the question's rows
 tell both.
+At the start the outing ends, as at any finish. At a mark it goes on (the owner's decision, 2026-12-24): the usual tap,
+voice and "You have arrived!" for 4 s, the route gone from the map, the recording as before; Back then leads to the start.
 
 Rules: the core's, one for both watches.
 - Along the track: from its last point to the target's first pass (within 25 m, once 50 m away), with its small bends left
@@ -551,23 +587,27 @@ Rules: the core's, one for both watches.
   straight where none lead, and drawn as an approach: it is only a proposal. Off it nothing is told, another way over the
   break is built, the rest stays.
 - After a kill the breaks come back with the route; killed inside one, the way begins at its end, from the user.
+- Which of the two it leads to is kept with the route over a kill. Killed after the arrival at a mark, the outing comes
+  back as a recording, with no route missed (`WorkoutSession::IsNavigation`, journaled by the arrival).
 - The history names the outing as without Back: the route followed before, the workout's own name, or where it began.
 - The progress line goes on after a kill from what was done before it, on any route followed.
 
-Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `RouteBuilder::BuildWayBack`, `RebuildWayBack`,
-`Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
+Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `WorkoutSession::OnArrival`, `IsNavigation`,
+`RouteBuilder::BuildWayBack`, `RebuildWayBack`, `Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
 
-watchOS: `Navigator.backChoices`, `goBack`, `rebuildWayBack`, `routeBreaks`, `FollowedRoute.breaks`; `WaysBack`
+watchOS: `Navigator.backChoices`, `goBack`, `rebuildWayBack`, `routeBreaks`, `FollowedRoute.breaks`, `backMark`; `WaysBack`
 (`Cards.swift`); `SettingsScreen` (`.backLeads`); strings `watch_back_to_mark`, `watch_back_to_the_start`,
 `watch_back_leads`, `watch_back_ask`, `watch_back_same_way`, `watch_back_by_route`.
 
 Wear OS: `Navigator.goBack`, `Workout.backChoices`, `wayBack`, `WayBack.kt`; `Guide.rebuild` (another way over a break);
-`FollowedRoute.resumeWayBack` (its breaks are in the file); `BackDialog` (`Cards.kt`), `BackLeadsScreen`.
+`Workout.endsAtArrival`; `FollowedRoute.resumeWayBack` (its breaks and `backMark` are in the file);
+`BackDialog` (`Cards.kt`), `BackLeadsScreen`.
 
 Tests: `way_back_tests.cpp`, `user_layer_tests.cpp`, `TrailTest.kt`, `FollowedRouteTest.kt`.
 
 Regression checks: record a walk, a mark, a pause by hand over 100 m of it, walk on; Back: the question; to the start:
-the breaks are dashed; walk off inside one: a new way; kill the app: Continue leads on, the breaks still dashed.
+the breaks are dashed; walk off inside one: a new way; kill the app: Continue leads on, the breaks still dashed. Back to
+the mark: "You have arrived!", no summary, the time and the distance go on; then Back to the start: the summary there.
 
 History: eeaf11f; by the core, with marks, in stage H.
 
@@ -1430,8 +1470,8 @@ History: d89e94a, 90ab2c8, fd5f02b.
 
 ## The map of an outing
 
-What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
-shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
+What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules,
+shows water, shelters, toilets and the user's marks as round badges, and keeps mountain passes and saddles; streets, house numbers and the rest are not named.
 Under the position is the name of the way being followed. The map leans back all the while.
 
 Rules:
@@ -1440,6 +1480,8 @@ Rules:
 - A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
   the way's name, and off the position's mark, which is lost on a white capsule. It is looked at where the name is now,
   as the map moves.
+- A pass or a saddle stays as the map draws it, its icon and its name (the owner's rule, 2026-12-24), without its
+  height: a capsule with both is too wide for a small round screen. It is not among the places ahead on the route.
 - A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
 - Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
   the phone's route and a recovered line have none.
@@ -1468,7 +1510,7 @@ Rules:
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
 `screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
-`tilt.*`.
+`tilt.*`; `libs/cpu_render/outdoor_places.*` (`IsPass`).
 
 watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `leftView`, `glideInPlace`, `frameCamera`),
 `MapLabelsView.swift`.
@@ -1478,6 +1520,70 @@ Wear OS: `MapModel.kt`, `MapRenderer.kt`, `FrameShape.kt`, `LabelPainter.kt`.
 Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLayer_BookmarksOnAnOuting`),
 `navigation_screen_tests.cpp` (`NavigationScreen_NameIsWholeOrHidden`), `wearable_framework_tests.cpp`
 (`WearableFramework_Outing`, `_SelectedPlaceStays`, `_LeaveFollowing`, `_TilesOnWholePixels`), `MapCameraTest.kt`.
+
+## Ring of scale
+
+What the user sees: while the zoom is changed by hand (the crown or the bezel, a +/- button, a double tap), a thin ring
+around the position, or around the middle of the seen map once it is moved, with its radius written on it: "200 m",
+"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. Done on both watches.
+
+Rules:
+- The radius is the largest of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of the room around its center, so
+  the written number is always round (WristTopo's "0.3 mi" is hard to lay along the map). Meters, from 1000 m
+  kilometers; feet up to 2000 ft, then 0.5, 1, 2, 5… miles; at most 2000 km or 2000 mi, more than any screen shows.
+  At the nearest zoom from some 60° of latitude on 5 m and less too: 10 m does not fit there.
+- While the zoom moves the ring grows or shrinks with the map. The one shown stays until it is wider than 80 % or
+  narrower than 28 % of the room, so that it does not flicker where two radii meet: the next one is up to 2.5 times
+  larger (2.6 from feet to miles) and comes at 74 % at most (our choice).
+- One of other units, or of a zoom far from this one, does not stay.
+- The scale is the flat map's at the latitude of the ring's center; the poles' is that of the map's edge.
+- Whole at once with a change, for 1.5 s after the last one, then it fades in 0.4 s (our choice, to be checked on real
+  watches). A change while it fades shows it whole again.
+- The text is the core's own, as `platform::Distance` writes "1.0 km"; the unit's word and the space before it are
+  the same as in the other distances.
+- It lies on the ground: a closed line of 48 points through the map's own projection, so it is an ellipse on the leaned
+  map.
+- The room is what is seen of the map around the ring's center: twice the way to the nearest edge, the screen's, the rim
+  of a round one or the panel's, so that the ring is whole around a low position too. Once the map is moved the center is
+  the middle of the map beside the panel. At least 30 % of the smaller side, for a position gliding back from the edge.
+  One rule for both watches; watchOS has the bridge and still takes the smaller side of the map beside the panel and the
+  screen's middle.
+- The text is on the line right of and below the center. When it is not whole there (4 points from the sides
+  or the rim, 14 from the top and the bottom) or not clear of what lies over the map (the panel, the buttons, the bars,
+  the clock on Wear OS, the name of the way under the position, the position itself on a moved map) by 4 points, it goes to the nearest point of the line where it is. With no
+  such point it lies over a control, and with none on the screen right below. A small ring's text goes out of the ring,
+  off the position's mark.
+- Only by hand: the auto zoom, the way back to the position and a route shown whole do not show it; a double tap back to
+  a shown route does. Gone at once when the screen is dimmed, the map is hidden or a place's card opens; not shown under
+  that card, and it does not come back after them.
+- Over the map and its labels, under the name of the way and the position's mark.
+- Drawn on demand: no frames while it holds, those of the fade, then none (Wear OS).
+
+Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given the shown ring's meters),
+`GetScaleRingRoom`, `GetScaleRingLine`, `GetScaleRingTextPlace`, `ScaleRingFader` (`Aim` with each change by hand, `Step`, `IsSettled`,
+`Get`; an infinite step: gone at once).
+
+watchOS: `ScaleRingView.swift` (`ScaleRing` the state, `ScaleRingView` in `MapLabelsView`), `MapModel.userZooms`,
+`updateScaleRing`; the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `scaleRing(meters:around:…)`,
+`WatchScaleRing`, `WatchScaleRingRoom` (not used yet), `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
+waits too.
+
+Wear OS: `ScaleRingPainter` draws it in `MapRenderer.drawScene`, between the labels and the position.
+`MapModel.zoomedByHand` starts it, `MapScene.zoomedByHandAt` carries it to the render thread. The bridge:
+`WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeScaleRingRoom`, `nativeScaleRingLine`,
+`nativeScaleRingTextPlace`, `nativeRingFader*`.
+
+Tests: `scale_ring_tests.cpp`: the scale against the map's own projection, both series, the border
+(`ScaleRing_Border`), the shown ring staying while zoomed on (`ScaleRing_StaysWhileItFits`), other units, a ring that
+fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the line on the ground and on the turned screen
+(`ScaleRing_Line*`), the text's place (`ScaleRing_Text*`), the room on a round and a square screen, beside the
+panel, around a low position (`ScaleRing_Room*`), the fader's times.
+
+Regression checks: turn the crown while a track is recorded, north up and with the map turned (the position low), with
+the map moved, without an outing, in both units, on the light and the dark map: the ring is whole around the position
+(the middle of the seen map once moved), its text whole, off the way's name and the +/- buttons. Zoom, then dim the screen or open a place's
+card: no ring, and none after; turn under the card: no ring. Wear OS, standing with the compass off: `dumpsys
+SurfaceFlinger --latency` of the map's surface tells no new frames after the fade.
 
 ## Bookmark lists
 

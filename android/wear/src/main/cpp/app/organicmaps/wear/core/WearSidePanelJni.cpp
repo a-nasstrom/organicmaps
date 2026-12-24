@@ -1,3 +1,4 @@
+#include "wearable/look.hpp"
 #include "wearable/screen_lists.hpp"
 #include "wearable/side_panel.hpp"
 #include "wearable/voice_notices.hpp"
@@ -22,6 +23,7 @@ using namespace wearable::screen;
 
 jsize constexpr kInputSize = 24;
 jsize constexpr kPanelSize = 17;
+jsize constexpr kMinimalSize = 7;
 
 std::optional<double> Known(double value)
 {
@@ -40,38 +42,9 @@ jintArray ToArray(JNIEnv * env, std::vector<jint> const & values)
   env->SetIntArrayRegion(array, 0, size, values.data());
   return array;
 }
-}  // namespace side_panel_jni
 
-extern "C"
+SidePanelInput ReadInput(JNIEnv * env, jdoubleArray values)
 {
-// What Kotlin's enums and layouts follow by number: the cards, the notices, the states, the
-// metrics, the values of the input and of the panel.
-JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv * env, jclass)
-{
-  using namespace side_panel_jni;
-  return ToArray(
-      env, {static_cast<jint>(Card::Lap) + 1, static_cast<jint>(Notice::PlaceAhead) + 1,
-            static_cast<jint>(OutingState::AutoPaused) + 1, static_cast<jint>(Metric::Count), kInputSize, kPanelSize});
-}
-
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(JNIEnv *, jclass, jint phase,
-                                                                                      jboolean isStartingAtOnce,
-                                                                                      jboolean isRecording,
-                                                                                      jboolean isPhoneGuiding,
-                                                                                      jboolean hasCard)
-{
-  using namespace wearable::screen;
-  return static_cast<jint>(GetPanelShow({.m_phase = static_cast<OutingPhase>(phase),
-                                         .m_isStartingAtOnce = static_cast<bool>(isStartingAtOnce),
-                                         .m_isRecording = static_cast<bool>(isRecording),
-                                         .m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
-                                         .m_hasCard = static_cast<bool>(hasCard)}));
-}
-
-JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv * env, jclass,
-                                                                                          jdoubleArray values)
-{
-  using namespace side_panel_jni;
   CHECK_EQUAL(env->GetArrayLength(values), kInputSize, ());
   jdouble v[kInputSize];
   env->GetDoubleArrayRegion(values, 0, kInputSize, v);
@@ -104,8 +77,42 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
     route.m_completion = Known(v[22]);
     route.m_metersToRoute = Known(v[23]);
   }
+  return input;
+}
+}  // namespace side_panel_jni
 
-  auto const panel = GetSidePanel(input);
+extern "C"
+{
+// What Kotlin's enums and layouts follow by number: the cards, the notices, the states, the
+// metrics, the values of the input and of the panel; the minimal panel's form, states and values.
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv * env, jclass)
+{
+  using namespace side_panel_jni;
+  return ToArray(
+      env, {static_cast<jint>(Card::Lap) + 1, static_cast<jint>(Notice::PlaceAhead) + 1,
+            static_cast<jint>(OutingState::AutoPaused) + 1, static_cast<jint>(Metric::Count), kInputSize, kPanelSize,
+            static_cast<jint>(PanelForm::Minimal) + 1, static_cast<jint>(MinimalState::Paused) + 1, kMinimalSize});
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(JNIEnv *, jclass, jint phase,
+                                                                                      jboolean isStartingAtOnce,
+                                                                                      jboolean isRecording,
+                                                                                      jboolean isPhoneGuiding,
+                                                                                      jboolean hasCard)
+{
+  using namespace wearable::screen;
+  return static_cast<jint>(GetPanelShow({.m_phase = static_cast<OutingPhase>(phase),
+                                         .m_isStartingAtOnce = static_cast<bool>(isStartingAtOnce),
+                                         .m_isRecording = static_cast<bool>(isRecording),
+                                         .m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
+                                         .m_hasCard = static_cast<bool>(hasCard)}));
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv * env, jclass,
+                                                                                          jdoubleArray values)
+{
+  using namespace side_panel_jni;
+  auto const panel = GetSidePanel(ReadInput(env, values));
   auto const & turn = panel.m_turn;
   auto const & lines = panel.m_lines;
   double const nan = OrNan({});
@@ -188,5 +195,33 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNoti
   if (auto const meters = Known(metersToTurn))
     turn = SidePanel::Turn{*meters, static_cast<bool>(isTurnEmphasised)};
   return static_cast<jint>(GetNotice(notices, turn));
+}
+
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalPanel(JNIEnv * env, jclass,
+                                                                                                 jdoubleArray values,
+                                                                                                 jboolean isRerouting)
+{
+  using namespace side_panel_jni;
+  auto const panel = GetMinimalPanel(ReadInput(env, values), isRerouting);
+  auto const & turn = panel.m_turn;
+  jdouble const result[kMinimalSize] = {static_cast<double>(panel.m_state),
+                                        static_cast<double>(panel.m_main.m_metric),
+                                        OrNan(panel.m_main.m_value),
+                                        turn ? turn->m_meters : OrNan({}),
+                                        turn && turn->m_isDistanceShown ? 1.0 : 0.0,
+                                        OrNan(panel.m_progress),
+                                        panel.m_share};
+  auto const array = env->NewDoubleArray(kMinimalSize);
+  env->SetDoubleArrayRegion(array, 0, kMinimalSize, result);
+  return array;
+}
+
+// 0 in the usual state.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(JNIEnv *, jclass, jint view,
+                                                                                         jint state)
+{
+  auto const & look = wearable::GetLook(static_cast<wearable::View>(view));
+  return static_cast<jint>(
+      wearable::screen::GetMinimalColor(look, static_cast<wearable::screen::MinimalState>(state)).value_or(0));
 }
 }  // extern "C"

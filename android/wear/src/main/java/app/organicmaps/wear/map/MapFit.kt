@@ -39,7 +39,8 @@ internal class MapFit(private val host: Host) {
         private set
 
     // The controls with the +/- buttons: what the marks keep clear of.
-    private var allControls = FloatArray(0)
+    var allControls = FloatArray(0)
+        private set
     private var freeArea = FloatArray(FREE_AREA_SIZE)
     private var pxPerDp = 1f
     private var isRoundScreen = true

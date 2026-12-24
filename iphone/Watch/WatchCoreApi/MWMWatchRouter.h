@@ -794,9 +794,11 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) MWMWatchWorkoutKind kind;
 /// Recovered from the journal of a navigation still on the approach to its route's start: led on to it.
 @property(nonatomic, readonly) BOOL waitsForRoute;
-/// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
-/// the recovery question's wording).
+/// Started without a route, as journaled at its start.
 @property(nonatomic, readonly) BOOL isFree;
+/// Not a recording, nor one since the arrival at a mark (wearable::WorkoutSession::IsNavigation): the recovery
+/// question's wording (C0-3), and whether a route is missed.
+@property(nonatomic, readonly) BOOL isNavigation;
 /// Some way counted: a workout without one begins anew once the start's access questions are answered
 /// (wearable::WorkoutSession::HasCountedWay).
 @property(nonatomic, readonly) BOOL hasCountedWay;
@@ -824,6 +826,10 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.
 @property(nonatomic, readonly, nullable) NSNumber * passedMeters;
+/// The guidance reached its route's end: whether the outing ends there; back at a mark it goes on, without the route
+/// (wearable::WorkoutSession::OnArrival). `backMark`: the mark's number on a way back, 0 the start, nil for any other
+/// route.
+- (BOOL)endsAtArrivalWithBackMark:(nullable NSNumber *)backMark NS_SWIFT_NAME(endsAtArrival(backMark:));
 /// How a recovered navigation goes on, the core's one decision for both watches (wearable::GetResumeCourse): by the
 /// roads built again from the user, as a reroute; a trail or a track from where the user is on it, searched only
 /// forward from the progress, with no approach; killed on the approach (`waitsForRoute`), through the route's start or

@@ -3,7 +3,9 @@ package app.organicmaps.wear.map
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import androidx.compose.ui.graphics.toArgb
+import app.organicmaps.wear.core.WearMapNative
 
 /**
  * The user's position by the core's sizes, as on the watchOS app (MapScreen.swift, MyPositionMark): the dot and the
@@ -48,6 +50,18 @@ internal class PositionPainter(private val density: Float) {
         rim.color = palette.positionRim.toArgb()
         arrowEdge.color = palette.positionRim.toArgb()
     }
+
+    /** Whether the rectangle leaves the mark at these pixels alone (wearable::screen::IsNameClearOf). */
+    fun isClearOf(position: FloatArray?, rect: RectF): Boolean = position == null ||
+        WearMapNative.nativeIsNameClearOf(
+            position[0],
+            position[1],
+            REACH_DP * density,
+            rect.left,
+            rect.top,
+            rect.right,
+            rect.bottom,
+        )
 
     fun draw(canvas: Canvas, mark: PositionMark, x: Float, y: Float, accuracyRadiusPx: Float) {
         if (mark.isDimmed) {

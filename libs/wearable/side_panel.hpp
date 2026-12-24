@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/look.hpp"
 #include "wearable/workout_metrics.hpp"
 
 #include "platform/measurement_utils.hpp"
@@ -54,13 +55,23 @@ enum class PanelShow : uint8_t
 // opens the cards, and the position does not move aside and back.
 PanelShow GetPanelShow(MapState const & state);
 
+// How much of the panel there is, the user's setting; never none at all. Both apps keep it by its number.
+enum class PanelForm : uint8_t
+{
+  Usual,
+  // A small mark over the map (MinimalPanel).
+  Minimal,
+};
+
 // The panel's share of the screen's width. The large number takes three digits and the turn's distance "120 m" without
 // being drawn smaller from 61 points on (26 and 16 points of the rounded heavy type, 54 points wide at most, and the
 // margins): the smallest screens of both, 192 dp round and 162 points wide (SE 40 mm), give just that.
 double constexpr kPanelShareRound = 0.32;
 double constexpr kPanelShareRectangular = 0.38;
 
-double GetPanelShare(bool isRound);
+// The minimal one lies over the map and takes none of its width: the position (GetFollowedAnchor) and all that keeps to
+// the map's part have the whole screen back.
+double GetPanelShare(bool isRound, PanelForm form = PanelForm::Usual);
 
 // What the guidance tells of the route followed, the watch's or the phone's.
 struct FollowedRoute
@@ -173,6 +184,40 @@ double constexpr kTurnHereMeters = 10;
 //  not measured here      |                  |
 SidePanel GetSidePanel(SidePanelInput const & input);
 
+// What the minimal panel's color tells, the first that holds, in the order of the notices.
+enum class MinimalState : uint8_t
+{
+  Usual,
+  Rerouting,
+  PositionLost,
+  // Or against it.
+  OffRoute,
+  // By the user or by itself.
+  Paused,
+};
+
+// One number, or the turn as it comes near; the rest is a tap away, in the cards.
+struct MinimalPanel
+{
+  MinimalState m_state = MinimalState::Usual;
+  // The usual panel's large number.
+  SidePanel::Field m_main;
+  // In the number's place while the usual panel emphasises it: the sign with its distance, or alone when it is here.
+  std::optional<SidePanel::Turn> m_turn;
+  // Along the route, from 0 to 1, for the rim; none without a route.
+  std::optional<double> m_progress;
+  // Of the screen's width, taken from the map: GetPanelShare of this form.
+  double m_share = 0;
+};
+
+// isRerouting: Notice::Rerouting waits to be told. The notices are the usual panel's: GetNotice is asked with the turn
+// of GetSidePanel, which gives way to a far one too.
+MinimalPanel GetMinimalPanel(SidePanelInput const & input, bool isRerouting);
+
+// Of the whole minimal panel, the number, the sign and the rim, in place of their usual colors; none in the usual
+// state.
+std::optional<Look::Color> GetMinimalColor(Look const & look, MinimalState state);
+
 // The speed's number in the panel, without its unit: whole from 10 up, with one decimal below.
 std::string GetSpeedText(double metersPerSecond, measurement_utils::Units units);
 
@@ -213,5 +258,7 @@ bool TellsMark(Notice notice, bool isMarkWaiting);
 std::string DebugPrint(OutingPhase phase);
 std::string DebugPrint(PanelShow show);
 std::string DebugPrint(OutingState state);
+std::string DebugPrint(PanelForm form);
+std::string DebugPrint(MinimalState state);
 std::string DebugPrint(Notice notice);
 }  // namespace wearable::screen

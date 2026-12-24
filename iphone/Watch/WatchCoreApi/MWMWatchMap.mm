@@ -6,6 +6,7 @@
 
 #include "wearable/navigation_screen.hpp"
 #include "wearable/place_search.hpp"
+#include "wearable/scale_ring.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "ge0/url_generator.hpp"
@@ -983,6 +984,142 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   mercator::ClampPoint(moved);
   ms::LatLon const latLon = mercator::ToLatLon(moved);
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+}
+
+- (double)metersPerPxAtLatitude:(double)latitude zoom:(double)zoom
+{
+  return wearable::GetMetersPerPixel(latitude, zoom, _framework->GetTileSizePx());
+}
+
+@end
+
+@implementation MWMWatchScaleRing
+
+- (instancetype)initWithMetersPerPx:(double)metersPerPx
+                      smallerSidePx:(double)smallerSidePx
+                        shownMeters:(double)shownMeters
+{
+  self = [super init];
+  if (self)
+  {
+    auto const ring =
+        wearable::GetScaleRing(metersPerPx, smallerSidePx, measurement_utils::GetMeasurementUnits(), shownMeters);
+    _meters = ring.m_meters;
+    _text = @(ring.m_text.c_str());
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchScaleRingFader
+{
+  wearable::ScaleRingFader _fader;
+}
+
+- (void)aim
+{
+  _fader.Aim();
+}
+
+- (void)step:(double)seconds
+{
+  _fader.Step(seconds);
+}
+
+- (BOOL)isSettled
+{
+  return _fader.IsSettled();
+}
+
+- (double)opacity
+{
+  return _fader.Get();
+}
+
+@end
+
+@implementation MWMWatchScaleRingShape
+
+- (instancetype)initWithLine:(CGPathRef)line textCenter:(CGPoint)textCenter
+{
+  self = [super init];
+  if (self)
+  {
+    _line = CGPathRetain(line);
+    _textCenter = textCenter;
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  CGPathRelease(_line);
+}
+
+@end
+
+@implementation MWMWatchMap (ScaleRing)
+
+- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
+                                       around:(CLLocationCoordinate2D)ringCenter
+                                   textSizePx:(CGSize)textSizePx
+                                     controls:(NSArray<NSNumber *> *)controls
+                                   pxPerPoint:(double)pxPerPoint
+                                       center:(CLLocationCoordinate2D)center
+                                         zoom:(double)zoom
+                                      heading:(double)heading
+                               centerOffsetPx:(CGPoint)centerOffsetPx
+                                         tilt:(double)tiltDegrees
+                                       sizePx:(CGSize)sizePx
+{
+  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx);
+  auto const toScreen = [&](ms::LatLon const & latLon)
+  { return m2::PointD(self.framework.ToScreen(viewport, mercator::FromLatLon(latLon))); };
+  ms::LatLon const around(ringCenter.latitude, ringCenter.longitude);
+  std::vector<m2::PointD> points;
+  std::vector<CGPoint> line;
+  for (auto const & latLon : wearable::GetScaleRingLine(around, meters, heading))
+  {
+    points.push_back(toScreen(latLon));
+    line.push_back(CGPointMake(points.back().x, points.back().y));
+  }
+  auto const text =
+      wearable::GetScaleRingTextPlace(points, toScreen(around), m2::PointD(textSizePx.width, textSizePx.height),
+                                      MakeScreen(controls, sizePx, pxPerPoint));
+  CGMutablePathRef const path = CGPathCreateMutable();
+  CGPathAddLines(path, nullptr, line.data(), line.size());
+  CGPathCloseSubpath(path);
+  auto * shape = [[MWMWatchScaleRingShape alloc] initWithLine:path textCenter:CGPointMake(text.x, text.y)];
+  CGPathRelease(path);
+  return shape;
+}
+
+@end
+
+@implementation MWMWatchScaleRingRoom
+
+- (instancetype)initWithRoom:(wearable::ScaleRingRoom const &)room
+{
+  self = [super init];
+  if (self)
+  {
+    _centerPx = CGPointMake(room.m_center.x, room.m_center.y);
+    _sidePx = room.m_sidePx;
+  }
+  return self;
+}
+
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx
+{
+  return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
+                                                       panelWidth, m2::PointD(followedPx.x, followedPx.y))];
+}
+
+- (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth
+{
+  return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
+                                                       panelWidth, {})];
 }
 
 @end

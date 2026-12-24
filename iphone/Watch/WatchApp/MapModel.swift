@@ -151,6 +151,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   let layer = MapLayer()
+  let scaleRing = ScaleRing()
 
   @Published private(set) var hasMaps = true
   @Published private(set) var isFollowing = false {
@@ -651,6 +652,27 @@ final class MapModel: NSObject, ObservableObject {
 
   private func userZooms() {
     zoomedAt = ProcessInfo.processInfo.systemUptime
+    scaleRing.aim()
+    if scaleRing.drawing == nil {
+      // At the last zoom too, where nothing else moves.
+      updateLayer()
+    }
+  }
+
+  /// Around the followed position, once the map is moved around the middle of the screen, which a zoom keeps.
+  private func updateScaleRing(_ camera: MapCamera, map: MWMWatchMap) {
+    guard scaleRing.isShown else { return }
+    let position = isFollowing ? shownPosition ?? shownCoordinate : nil
+    var controls = controlsPx
+    if let mark = layer.position?.point, let name = layer.frame?.labels.wayName {
+      // The way's name stays under the position: the ring's text keeps off it as off a control.
+      let center = CGPoint(x: mark.x * scale + name.centerPx.x, y: mark.y * scale + name.centerPx.y)
+      let size = CGSize(width: name.image.width, height: name.image.height)
+      controls += [center.x - size.width / 2, center.y - size.height / 2,
+                   center.x + size.width / 2, center.y + size.height / 2].map { NSNumber(value: $0) }
+    }
+    scaleRing.update(around: position ?? camera.center, map: map, camera: camera, sizePx: sizePx,
+                     sidePx: min(sizePx.width * (1 - panelWidth), sizePx.height), controls: controls, scale: scale)
   }
 
   private var zoomAnimation: Task<Void, Never>?
@@ -1798,7 +1820,8 @@ final class MapModel: NSObject, ObservableObject {
     updateTilt()
     updateMark()
     let camera = camera
-    guard !waitsForFrame(camera, map: map) else { return }
+    scaleRing.isWaiting = waitsForFrame(camera, map: map)
+    guard !scaleRing.isWaiting else { return }
     if let frame = layer.frame {
       let shown = frame.camera
       // The frame is centered on the screen; its center's point goes where the camera shows it now.
@@ -1847,6 +1870,7 @@ final class MapModel: NSObject, ObservableObject {
     if position != layer.position {
       layer.position = position
     }
+    updateScaleRing(camera, map: map)
     // A degree is not seen on the needle: the model's views are not redrawn for less.
     let north = -(heading ?? camera.heading)
     if abs((north - northOnScreen + 540).truncatingRemainder(dividingBy: 360) - 180) >= 1 {
@@ -2061,6 +2085,9 @@ extension MapModel {
     let old = powerPlan
     let plan = WatchPower.plan(for: powerState)
     powerPlan = plan
+    if !plan.drawsMap {
+      scaleRing.hide()
+    }
 
     locationManager.allowsBackgroundLocationUpdates = plan.backgroundLocation
     if plan.location == .off {

@@ -105,6 +105,7 @@ std::string DebugPrint(OverlayKind kind)
   case OverlayKind::ContourHeight: return "ContourHeight";
   case OverlayKind::Place: return "Place";
   case OverlayKind::Peak: return "Peak";
+  case OverlayKind::Pass: return "Pass";
   case OverlayKind::Water: return "Water";
   case OverlayKind::Shelter: return "Shelter";
   case OverlayKind::Toilets: return "Toilets";
