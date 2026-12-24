@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.LocalTextStyle
@@ -122,10 +123,9 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
  * they need it, running only when none fits. Names of the user's things and of places run in one line ([Marquee]).
  */
 @Composable
-internal fun RowLabel(text: String, maxLines: Int = 2) {
-    val style = LocalTextStyle.current
+internal fun RowLabel(text: String, style: TextStyle = LocalTextStyle.current, maxLines: Int = 2) {
     var step by remember(text, style) { mutableIntStateOf(0) }
-    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text)
+    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text, style = style)
     Text(
         text,
         style = style.copy(fontSize = style.fontSize * scale),
@@ -141,6 +141,11 @@ internal fun RowLabel(text: String, maxLines: Int = 2) {
 /** What a choice in a row means: a sentence. */
 @Composable
 internal fun RowHint(text: String) = RowLabel(text, maxLines = HINT_LINES)
+
+/** The title of a list or a question, centered as the top of a round screen is narrow; a long name runs. */
+@Composable
+internal fun ListTitle(text: String, style: TextStyle = LocalTextStyle.current) =
+    RowLabel(text, style.copy(textAlign = TextAlign.Center))
 
 private const val HINT_LINES = 4
 internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)

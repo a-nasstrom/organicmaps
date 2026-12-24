@@ -90,7 +90,7 @@ internal fun ListScreen(
         ) {
             val rows = ListRows(this, spec, target)
             rows.row { modifier, transformation ->
-                ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
+                ListHeader(modifier = modifier, transformation = transformation) { ListTitle(title) }
             }
             rows.content()
             rows.end()

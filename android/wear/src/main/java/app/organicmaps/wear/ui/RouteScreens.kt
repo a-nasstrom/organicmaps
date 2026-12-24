@@ -447,7 +447,7 @@ private fun PointDialog(
     AlertDialog(
         visible = choosing != null,
         onDismissRequest = onDismiss,
-        title = { Marquee(point?.name.orEmpty()) },
+        title = { ListTitle(point?.name.orEmpty()) },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = {
                 when (kind) {

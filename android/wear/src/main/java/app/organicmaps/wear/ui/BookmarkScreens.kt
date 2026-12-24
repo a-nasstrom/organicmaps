@@ -147,7 +147,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
     AlertDialog(
         visible = isDeleting,
         onDismissRequest = { isDeleting = false },
-        title = { Marquee(list.name, style = MaterialTheme.typography.titleSmall) },
+        title = { ListTitle(list.name, MaterialTheme.typography.titleSmall) },
         text = { Text(stringResource(R.string.delete_list), textAlign = TextAlign.Center) },
         confirmButton = {
             AlertDialogDefaults.ConfirmButton(onClick = {
@@ -308,7 +308,7 @@ private fun DeleteDialog(visible: Boolean, name: String, onDismiss: () -> Unit, 
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        title = { Marquee(name.ifEmpty { "–" }, style = MaterialTheme.typography.titleSmall) },
+        title = { ListTitle(name.ifEmpty { "–" }, MaterialTheme.typography.titleSmall) },
         text = { Text(stringResource(R.string.delete), textAlign = TextAlign.Center) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },

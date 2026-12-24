@@ -613,7 +613,7 @@ private fun DeleteMapDialog(
     AlertDialog(
         visible = map != null,
         onDismissRequest = onDismiss,
-        title = { Marquee(map?.let { names[it.id] ?: it.id }.orEmpty()) },
+        title = { ListTitle(map?.let { names[it.id] ?: it.id }.orEmpty()) },
         text = { Text(stringResource(R.string.downloader_delete_map)) },
         confirmButton = {
             AlertDialogDefaults.ConfirmButton(onClick = {

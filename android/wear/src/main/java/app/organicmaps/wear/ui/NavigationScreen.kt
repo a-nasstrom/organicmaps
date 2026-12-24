@@ -175,7 +175,7 @@ internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () ->
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        title = { Marquee(stringResource(title), style = MaterialTheme.typography.titleSmall) },
+        title = { ListTitle(stringResource(title), MaterialTheme.typography.titleSmall) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onStop) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )
