@@ -1,8 +1,14 @@
 #pragma once
 
+#include "wearable/navigation_screen.hpp"
+
 #include "platform/measurement_utils.hpp"
 
+#include "geometry/latlon.hpp"
+#include "geometry/point2d.hpp"
+
 #include <string>
+#include <vector>
 
 namespace wearable
 {
@@ -20,11 +26,23 @@ struct ScaleRing
   std::string m_text;
 };
 
-// The ring for a screen of this smaller side: the largest radius of 1, 2, 5, 10, 20, 50… whose ring is not wider than
-// 80 % of it. `shownMeters` is the radius of the ring shown now, 0 for none: it stays while it fits and is not too
-// small, so that the ring does not flicker where two radii meet.
+// The ring for a screen of this smaller side, of its part beside a panel: the largest radius of 1, 2, 5, 10, 20, 50…
+// whose ring is not wider than 80 % of it. `shownMeters` is the radius of the ring shown now, 0 for none: it stays
+// while it fits and is not too small, so that the ring does not flicker where two radii meet.
 ScaleRing GetScaleRing(double metersPerPx, double smallerSidePx, measurement_utils::Units units,
                        double shownMeters = 0);
+
+// The closed line of the ring on the ground, for the map's own projection: drawn so it is right in every direction, on
+// the leaned map too. `mapHeading` is the direction at the top of the screen, degrees clockwise from the north. The
+// first point is right of and below the center on the screen, the others follow clockwise. The longitudes go on past
+// 180°.
+std::vector<ms::LatLon> GetScaleRingLine(ms::LatLon const & center, double meters, double mapHeading);
+
+// The middle of the ring's text, a box of this size in pixels, for the line and its center on the screen. It is on the
+// line, or as far out of it as it needs to leave the position's mark alone: at the first point, or at the nearest one
+// to it along the line where the text is whole on the screen and clear of the controls.
+m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::PointD const & center,
+                                 m2::PointD const & textSize, screen::Screen const & screen);
 
 // How much of the ring is seen: whole since the zoom is changed by hand and some time after the last change, then it
 // fades.

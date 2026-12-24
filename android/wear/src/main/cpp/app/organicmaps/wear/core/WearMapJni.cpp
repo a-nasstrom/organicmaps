@@ -1062,4 +1062,35 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRin
 {
   return reinterpret_cast<wearable::ScaleRingFader *>(fader)->Get();
 }
+
+// The ring's line on the ground (wearable::GetScaleRingLine).
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRingLine(
+    JNIEnv * env, jclass, jdouble lat, jdouble lon, jdouble meters, jdouble mapHeading)
+{
+  std::vector<double> values;
+  for (auto const & point : wearable::GetScaleRingLine({lat, lon}, meters, mapHeading))
+  {
+    values.push_back(point.m_lat);
+    values.push_back(point.m_lon);
+  }
+  return ToDoubles(env, values);
+}
+
+// Where the ring's text goes on the screen (wearable::GetScaleRingTextPlace).
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRingTextPlace(
+    JNIEnv * env, jclass, jfloatArray line, jfloat centerX, jfloat centerY, jfloat textWidth, jfloat textHeight,
+    jfloatArray controls, jfloatArray screen)
+{
+  std::vector<float> values(env->GetArrayLength(line));
+  env->GetFloatArrayRegion(line, 0, static_cast<jsize>(values.size()), values.data());
+  std::vector<m2::PointD> points;
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    points.emplace_back(values[i], values[i + 1]);
+  auto const place = wearable::GetScaleRingTextPlace(
+      points, m2::PointD(centerX, centerY), m2::PointD(textWidth, textHeight), MakeScreen(env, controls, screen));
+  float const result[] = {static_cast<float>(place.x), static_cast<float>(place.y)};
+  jfloatArray array = env->NewFloatArray(2);
+  env->SetFloatArrayRegion(array, 0, 2, result);
+  return array;
+}
 }  // extern "C"

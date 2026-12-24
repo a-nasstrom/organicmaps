@@ -375,4 +375,31 @@ NS_SWIFT_NAME(WatchScaleRingFader)
 @property(nonatomic, readonly) double opacity;
 @end
 
+/// The ring of scale on the screen, in pixels.
+NS_SWIFT_NAME(WatchScaleRingShape)
+@interface MWMWatchScaleRingShape : NSObject
+/// Closed.
+@property(nonatomic, readonly) CGPathRef line;
+/// The middle of its text (wearable::GetScaleRingTextPlace).
+@property(nonatomic, readonly) CGPoint textCenter;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+@interface MWMWatchMap (ScaleRing)
+/// The ring of this radius lying on the ground around the point, on a screen showing the map as -pointAtCoordinate:
+/// tells; its text, of this size, clear of the controls (as +freeAreaWithControls:). Pure.
+- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
+                                       around:(CLLocationCoordinate2D)ringCenter
+                                   textSizePx:(CGSize)textSizePx
+                                     controls:(NSArray<NSNumber *> *)controls
+                                   pxPerPoint:(double)pxPerPoint
+                                       center:(CLLocationCoordinate2D)center
+                                         zoom:(double)zoom
+                                      heading:(double)heading
+                               centerOffsetPx:(CGPoint)centerOffsetPx
+                                         tilt:(double)tiltDegrees
+                                       sizePx:(CGSize)sizePx
+    NS_SWIFT_NAME(scaleRing(meters:around:textSizePx:controls:pxPerPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+@end
+
 NS_ASSUME_NONNULL_END
