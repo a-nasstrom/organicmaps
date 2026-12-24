@@ -691,8 +691,8 @@ Rules:
   drops any `RenderNode`'s that is not drawn: the next picture with the map composes it at once
   (`MapRenderer.isComposeDue`, `RenderNode.hasDisplayList`).
 - Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
-  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS only: `MWMWatchMap.isFrameWhole`,
-  `MapModel.keepsFrame`, `waitsForFrame`).
+  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS: `MWMWatchMap.isFrameWhole`,
+  `MapModel.keepsFrame`, `waitsForFrame`; Wear OS: `MapRenderer.keepsFrame`, `waitsForFrame`, `FrameWait`).
 - Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
   least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
 - Jumps over 300 m (a position fixed anew) and a screen not bright: the latest at once, a frame composed for
