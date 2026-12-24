@@ -57,7 +57,7 @@ internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) 
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.watch_loop_title)) },
+                label = { RowLabel(stringResource(R.string.watch_loop_title)) },
             )
         }
         section(nearbyTitle)
@@ -134,7 +134,7 @@ internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
                 },
                 modifier = modifier,
                 transformation = transformation,
-                label = { Marquee(stringResource(R.string.search_show_on_map)) },
+                label = { RowLabel(stringResource(R.string.search_show_on_map)) },
             )
         }
         section(followTitle)

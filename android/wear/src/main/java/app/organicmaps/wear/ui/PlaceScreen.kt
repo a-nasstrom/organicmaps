@@ -126,7 +126,7 @@ internal fun ListRows.shareRow(onShare: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.share)) },
+            label = { RowLabel(stringResource(R.string.share)) },
         )
     }
 }

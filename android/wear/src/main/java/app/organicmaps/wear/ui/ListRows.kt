@@ -117,6 +117,32 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
     )
 }
 
+/**
+ * A label of a row in the app's own words, read at once: in up to two lines of whole words, in a smaller size where
+ * they need it, running only when none fits. Names of the user's things and of places run in one line ([Marquee]).
+ */
+@Composable
+internal fun RowLabel(text: String, maxLines: Int = 2) {
+    val style = LocalTextStyle.current
+    var step by remember(text, style) { mutableIntStateOf(0) }
+    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text)
+    Text(
+        text,
+        style = style.copy(fontSize = style.fontSize * scale),
+        maxLines = maxLines,
+        onTextLayout = {
+            // A word wider than the line is broken, which is no overflow.
+            val widestWord = it.multiParagraph.intrinsics.minIntrinsicWidth
+            if (it.hasVisualOverflow || widestWord > it.layoutInput.constraints.maxWidth) step++
+        },
+    )
+}
+
+/** What a choice in a row means: a sentence. */
+@Composable
+internal fun RowHint(text: String) = RowLabel(text, maxLines = HINT_LINES)
+
+private const val HINT_LINES = 4
 internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
 
 @Composable

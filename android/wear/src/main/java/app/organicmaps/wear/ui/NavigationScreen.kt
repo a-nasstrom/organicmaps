@@ -199,7 +199,7 @@ private fun ListRows.sensorsRow(state: AppState) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_heart_filled), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.watch_health_access_title)) },
+            label = { RowLabel(stringResource(R.string.watch_health_access_title)) },
             colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.heart),
         )
     }
@@ -212,7 +212,7 @@ private fun ListRows.settingsRow(onClick: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.settings)) },
+            label = { RowLabel(stringResource(R.string.settings)) },
         )
     }
 }

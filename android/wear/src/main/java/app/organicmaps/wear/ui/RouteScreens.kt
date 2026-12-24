@@ -95,7 +95,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = null) },
-                    label = { Marquee(stringResource(R.string.reverse_route)) },
+                    label = { RowLabel(stringResource(R.string.reverse_route)) },
                 )
             }
         }
@@ -104,7 +104,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
                 onClick = navigator::cancel,
                 modifier = modifier,
                 transformation = transformation,
-                label = { Marquee(stringResource(R.string.cancel)) },
+                label = { RowLabel(stringResource(R.string.cancel)) },
                 colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
             )
         }
@@ -125,7 +125,7 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
             icon = {
                 Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = palette.action)
             },
-            label = { Marquee(stringResource(R.string.route_add_destination)) },
+            label = { RowLabel(stringResource(R.string.route_add_destination)) },
         )
     }
 }
@@ -151,7 +151,7 @@ private fun ListRows.startButton(navigator: Navigator) {
             modifier = modifier.then(main.modifier),
             transformation = transformation,
             icon = { main.Hint { Icon(painterResource(navigator.type.icon), contentDescription = null) } },
-            label = { Marquee(stringResource(R.string.p2p_start)) },
+            label = { RowLabel(stringResource(R.string.p2p_start)) },
             colors =
                 ButtonDefaults.filledTonalButtonColors(
                     containerColor = palette.goodSurface,
@@ -170,8 +170,8 @@ private fun ListRows.positionWait(navigator: Navigator) {
             modifier = modifier,
             transformation = transformation,
             icon = { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) },
-            label = { Marquee(stringResource(R.string.watch_waiting_for_gps)) },
-            secondaryLabel = { Marquee(stringResource(R.string.cancel)) },
+            label = { RowLabel(stringResource(R.string.watch_waiting_for_gps)) },
+            secondaryLabel = { RowLabel(stringResource(R.string.cancel)) },
         )
     }
 }
@@ -192,7 +192,7 @@ private fun ListRows.nearestEntry(navigator: Navigator) {
             onClick = navigator::followFromStart,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(stringResource(R.string.watch_from_start)) },
+            label = { RowLabel(stringResource(R.string.watch_from_start)) },
         )
     }
 }
@@ -397,7 +397,7 @@ private fun ListRows.points(
                     Letter("A", palette.position)
                 }
             },
-            label = { Marquee(start?.name?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.p2p_your_location)) },
+            label = { PointLabel(start?.name, R.string.p2p_your_location) },
         )
     }
     navigator.stops.forEachIndexed { index, stop ->
@@ -418,11 +418,15 @@ private fun ListRows.points(
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_route_finish), contentDescription = null) },
-            label = {
-                Marquee(finish?.name?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.choose_destination))
-            },
+            label = { PointLabel(finish?.name, R.string.choose_destination) },
         )
     }
+}
+
+// A point without a name is told in the app's words.
+@Composable
+private fun PointLabel(name: String?, unnamed: Int) {
+    if (name.isNullOrEmpty()) RowLabel(stringResource(unnamed)) else Marquee(name)
 }
 
 @Composable
@@ -453,7 +457,7 @@ private fun PointDialog(
                     null -> Unit
                 }
                 onDismiss()
-            }) { Marquee(stringResource(R.string.placepage_remove_stop)) }
+            }) { RowLabel(stringResource(R.string.placepage_remove_stop)) }
         },
     ) {
         if (kind == Navigator.PointKind.STOP && point != null) {
@@ -464,7 +468,7 @@ private fun PointDialog(
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Marquee(stringResource(R.string.watch_stop_earlier)) },
+                    label = { RowLabel(stringResource(R.string.watch_stop_earlier)) },
                 )
             }
             item {
@@ -474,7 +478,7 @@ private fun PointDialog(
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Marquee(stringResource(R.string.watch_stop_later)) },
+                    label = { RowLabel(stringResource(R.string.watch_stop_later)) },
                 )
             }
         }
@@ -652,7 +656,7 @@ internal fun MissingMapsScreen(state: AppState, onDone: () -> Unit) {
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                    label = { Marquee(downloadAll) },
+                    label = { RowLabel(downloadAll) },
                 )
             }
         }

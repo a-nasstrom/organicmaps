@@ -78,7 +78,7 @@ internal fun BookmarksScreen(state: AppState, links: BookmarkLinks) {
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.bookmarks_import)) },
+                label = { RowLabel(stringResource(R.string.bookmarks_import)) },
             )
         }
     }
@@ -137,7 +137,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-                    label = { Marquee(stringResource(R.string.delete_list)) },
+                    label = { RowLabel(stringResource(R.string.delete_list)) },
                     colors = dangerButtonColors(),
                 )
             }
@@ -214,7 +214,7 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_route_add_stop), contentDescription = null) },
-                    label = { Marquee(stringResource(R.string.placepage_add_stop)) },
+                    label = { RowLabel(stringResource(R.string.placepage_add_stop)) },
                 )
             }
         }
@@ -297,7 +297,7 @@ private fun ListRows.deleteRow(onClick: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.delete)) },
+            label = { RowLabel(stringResource(R.string.delete)) },
             colors = dangerButtonColors(),
         )
     }
@@ -321,7 +321,7 @@ private fun ListRows.showOnMapRow(onClick: () -> Unit) {
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(stringResource(R.string.search_show_on_map)) },
+            label = { RowLabel(stringResource(R.string.search_show_on_map)) },
         )
     }
 }
@@ -421,7 +421,7 @@ internal fun ListRows.awayRows(onRetry: () -> Unit) {
             onClick = onRetry,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(stringResource(R.string.downloader_retry)) },
+            label = { RowLabel(stringResource(R.string.downloader_retry)) },
         )
     }
 }

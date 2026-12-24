@@ -97,7 +97,7 @@ internal fun MetricChoicesScreen(state: AppState, metric: Metric, onDone: () -> 
                     },
                     modifier = modifier,
                     transformation = transformation,
-                    label = { Marquee(stringResource(choice.title)) },
+                    label = { RowLabel(stringResource(choice.title)) },
                 )
             }
         }
