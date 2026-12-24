@@ -576,11 +576,15 @@ History: eeaf11f; by the core, with marks, in stage H.
 What the user sees: the position button is a compass needle (red north, white south, two tones each)
 showing where the north is by the watch's compass, whichever way the map is turned.
 - Map moved: a tap brings it back to the position.
-- On the position, not navigating: a tap turns the map along the compass around the user (heading up),
-  another back north up. Moving the map ends it.
+- On the position, not navigating: a tap turns the map with the user (heading up), another back north up. Moving the
+  map ends it. Without an outing it turns along the compass; on a recording along the way, however the watch is held,
+  as navigating (the owner's rule, 2026-12-24; along the compass until then).
 - Navigating: the map turns by the way (the course; standing, the last course is held 8 s, so the wrist's turns do
-  not turn the map at each stop; then, and before the first course, the compass); a tap turns it north up, another
-  back. Each navigation starts turned by the way.
+  not turn the map at each stop; then, and before the first course, the compass; with neither it is north up, the
+  position in the middle, or stays as it was); a tap turns it north up, another back. Each navigation starts turned by
+  the way.
+- On a map turned so the position's arrow always looks up: by the compass too once the map goes by it. North up it keeps
+  the outing's last course.
 - The Compass setting off: no compass at all (the sensor off), the button is the position's arrow, which
   turns only with the movement.
 
@@ -618,7 +622,8 @@ Rules:
     is the core's trusted course (the GPS's, else the last positions'), on the route along it, as
     [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
     outing's last one, and no other's: a new outing begins without the course held from before it
-    (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass.
+    (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass;
+    also once the course is gone, on a map turned with the user, so that it looks up on it always.
   - Along the route is within a quarter turn of it as it goes now, or as it went where the course's own positions are
     from: the course lags the route's turns by some 20 to 30 m when the GPS gives none, 3 s with the GPS's (our
     choice), and two turns close by would swing the arrow and the map there, back and there again.
@@ -635,7 +640,7 @@ Rules:
 
 Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes and its
 glide); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
-(the look, the trusted course, `GetWayCourse` along the route, the speed), `TurnMap` (where the map turns, by 5°); the heading is passed to the
+(the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `TurnMap` (where the map turns, by 5°); the heading is passed to the
 renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
@@ -647,7 +652,7 @@ watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `us
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
 `isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `PositionMarker.kt`, `PositionHeading.kt`
 (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
-`WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeTurnMap`,
+`WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeMapTurn`, `nativeTurnMap`,
 `PositionButton.kt` (the
 needle, the location arrow with the compass off), `PositionPainter.kt` (the dot and the arrow).
 The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
@@ -656,7 +661,7 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
 
 Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
-`PositionMark_ANewOutingInheritsNoDirection`,
+`PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
 sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);

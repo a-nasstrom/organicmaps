@@ -13,9 +13,9 @@ internal class PositionMarker {
     /** The latest mark is shown. */
     val isSettled: Boolean get() = WearMapNative.nativeMarkerIsSettled(marker)
 
-    /** The way's course negative when not known. */
-    fun aim(isOuting: Boolean, wayCourse: Double, look: Double?) =
-        WearMapNative.nativeMarkerAim(marker, isOuting, wayCourse, look ?: -1.0)
+    /** The way's course negative when not known; on a map turned with the user the arrow looks up. */
+    fun aim(isOuting: Boolean, wayCourse: Double, look: Double?, isMapTurned: Boolean) =
+        WearMapNative.nativeMarkerAim(marker, isOuting, wayCourse, look ?: -1.0, isMapTurned)
 
     /** One step of the glide; true once the latest mark is shown. */
     fun step(seconds: Double): Boolean {

@@ -126,7 +126,7 @@ UNIT_TEST(PositionMark_EveryCombination)
   for (auto const & test : kCases)
   {
     PositionMarker marker;
-    marker.Aim(test.m_isOuting, test.m_course, test.m_look);
+    marker.Aim(test.m_isOuting, test.m_course, test.m_look, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TEST(marker.IsSettled(), ());
     TestMark(marker, test.m_shown, test.m_angle,
@@ -147,7 +147,7 @@ UNIT_TEST(PositionMark_StandingKeepsTheLastDirection)
       PositionMarker marker;
       auto const aim = [&](bool isOuting)
       {
-        marker.Aim(isOuting, heading.GetWayCourse(routeCourse), look);
+        marker.Aim(isOuting, heading.GetWayCourse(routeCourse), look, false /* isMapTurned */);
         marker.Step(kAtOnce);
       };
       heading.SetMoving(true, 0);
@@ -189,7 +189,7 @@ UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
       {
         heading.SetOuting(isOuting);
         heading.Advance(t);
-        marker.Aim(isOuting, heading.GetCourse().value_or(-1), look);
+        marker.Aim(isOuting, heading.GetCourse().value_or(-1), look, false /* isMapTurned */);
         marker.Step(kAtOnce);
       };
       // Returns the meters gone until the arrow points along the way.
@@ -230,12 +230,41 @@ UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
 }
 
 // The tip at the dot grows into the arrow, turning to the way by the shorter side, and back.
+// On a map turned with the user the arrow looks up, whichever way the map goes by: the course, or the compass before it
+// and once it is dropped.
+UNIT_TEST(PositionMark_LooksUpOnATurnedMap)
+{
+  for (double const look : {10.0, 130.0, 300.0})
+  {
+    PositionMarker marker;
+    double map = 0;
+    auto const testUp = [&](double wayCourse, double heading, double expected)
+    {
+      map = TurnMap(GetMapTurn(true /* isOuting */, true /* isHeadingUp */), map, wayCourse, heading, true /* force */);
+      marker.Aim(true, wayCourse, heading, true /* isMapTurned */);
+      marker.Step(kAtOnce);
+      TEST_ALMOST_EQUAL_ABS(map, expected, 1e-9, (look, wayCourse, heading));
+      TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, map, 1e-9, (look, wayCourse, heading));
+    };
+    testUp(-1, look, look);
+    testUp(200, look, 200);
+    testUp(-1, look, look);
+    testUp(80, look, 80);
+    // Without a compass both stay.
+    testUp(-1, -1, 80);
+    // North up, standing: where the outing went last.
+    marker.Aim(true, -1, look, false /* isMapTurned */);
+    marker.Step(kAtOnce);
+    TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, 80.0, 1e-9, (look));
+  }
+}
+
 UNIT_TEST(PositionMark_TheTipGrowsIntoTheArrow)
 {
   PositionMarker marker;
-  marker.Aim(false, -1, 350);
+  marker.Aim(false, -1, 350, false /* isMapTurned */);
   marker.Step(kAtOnce);
-  marker.Aim(true, 20, 350);
+  marker.Aim(true, 20, 350, false /* isMapTurned */);
   TEST(!marker.IsSettled(), ());
   auto last = marker.Get(View::Dark);
   TEST_ALMOST_EQUAL_ABS(last.m_angle, 350.0, 1e-9, ("Not by a jump"));
@@ -255,7 +284,7 @@ UNIT_TEST(PositionMark_TheTipGrowsIntoTheArrow)
   TestMark(marker, Shown::Arrow, 20, "Grown");
 
   // The outing over without a compass: the arrow shrinks into the dot.
-  marker.Aim(false, -1, -1);
+  marker.Aim(false, -1, -1, false /* isMapTurned */);
   marker.Step(1 / 30.0);
   TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, 20.0, 1e-9, ());
   for (steps = 0; !marker.IsSettled(); ++steps)
@@ -272,10 +301,10 @@ UNIT_TEST(PositionMark_OneFamily)
   for (auto const view : kViews)
   {
     PositionMarker marker;
-    marker.Aim(false, -1, 0);
+    marker.Aim(false, -1, 0, false /* isMapTurned */);
     marker.Step(kAtOnce);
     auto const dot = marker.Get(view);
-    marker.Aim(true, 0, 0);
+    marker.Aim(true, 0, 0, false /* isMapTurned */);
     marker.Step(kAtOnce);
     auto const arrow = marker.Get(view);
     TEST_EQUAL(dot.m_edge, arrow.m_edge, (view));
@@ -291,10 +320,10 @@ UNIT_TEST(PositionMark_Angles)
   for (auto const & [from, to] : {std::pair(0.0, 0.0), {360.0, 0.0}, {359.5, 359.5}, {365.0, 5.0}})
   {
     PositionMarker marker;
-    marker.Aim(false, -1, from);
+    marker.Aim(false, -1, from, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TestMark(marker, Shown::DotAndTip, to, "Look");
-    marker.Aim(true, from, 100);
+    marker.Aim(true, from, 100, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TestMark(marker, Shown::Arrow, to, "Course");
   }

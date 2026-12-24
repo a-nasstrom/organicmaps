@@ -217,26 +217,18 @@ NS_SWIFT_NAME(WatchPosition)
 
 @end
 
-/// Where the map turns to (wearable::MapTurn).
-typedef NS_ENUM(NSInteger, MWMWatchMapTurn) {
-  /// North up: as asked, and off navigation unless asked otherwise.
-  MWMWatchMapTurnNorthUp,
-  /// Along the compass around the user, by the position button off navigation.
-  MWMWatchMapTurnAlongCompass,
-  /// Along the way while navigating.
-  MWMWatchMapTurnAlongWay,
-} NS_SWIFT_NAME(WatchMapTurn);
-
 /// Which mark is at the position and its glide to the latest one, as on Wear OS (wearable::PositionMarker): on an
 /// outing the arrow where the user goes, moving or standing; without one the dot and the arrow's tip where the watch
 /// looks, which grows into the arrow as an outing begins.
 NS_SWIFT_NAME(WatchPositionMarker)
 @interface MWMWatchPositionMarker : NSObject
 
-/// The way's course and the compass's heading, each negative when not known.
+/// The way's course and the compass's heading, each negative when not known; on a map turned with the user the arrow
+/// looks up.
 - (void)aimOnOuting:(BOOL)isOuting
           wayCourse:(double)wayCourse
-               look:(double)look NS_SWIFT_NAME(aim(isOuting:wayCourse:look:));
+               look:(double)look
+          mapTurned:(BOOL)isMapTurned NS_SWIFT_NAME(aim(isOuting:wayCourse:look:isMapTurned:));
 /// One step of the glide; infinite seconds: at once.
 - (void)step:(double)seconds NS_SWIFT_NAME(step(seconds:));
 /// The latest mark is shown.
@@ -274,17 +266,20 @@ NS_SWIFT_NAME(WatchHeading)
 /// Nothing glides until the next reading: no more steps are worth drawing.
 @property(nonatomic, readonly) BOOL isSettled;
 
-/// The map's heading after a change: turned only by 5° or more unless forced (wearable::TurnMap).
-+ (double)turnMap:(MWMWatchMapTurn)turn
-          current:(double)current
-        wayCourse:(double)wayCourse
-             look:(double)look
-            force:(BOOL)force NS_SWIFT_NAME(turnMap(_:current:wayCourse:look:force:));
+/// The map's heading after a change: turned only by 5° or more unless forced (wearable::TurnMap). Asked to turn with
+/// the user, on an outing along the way, without one along the compass (wearable::GetMapTurn).
++ (double)turnMapOnOuting:(BOOL)isOuting
+                headingUp:(BOOL)isHeadingUp
+                  current:(double)current
+                wayCourse:(double)wayCourse
+                     look:(double)look
+                    force:(BOOL)force NS_SWIFT_NAME(turnMap(isOuting:isHeadingUp:current:wayCourse:look:force:));
 /// Whether the map is turned along a direction, not before the first one is known (wearable::IsMapTurned).
-+ (BOOL)isMapTurned:(MWMWatchMapTurn)turn
-          wasTurned:(BOOL)wasTurned
-          wayCourse:(double)wayCourse
-               look:(double)look NS_SWIFT_NAME(isMapTurned(_:wasTurned:wayCourse:look:));
++ (BOOL)isMapTurnedOnOuting:(BOOL)isOuting
+                  headingUp:(BOOL)isHeadingUp
+                  wasTurned:(BOOL)wasTurned
+                  wayCourse:(double)wayCourse
+                       look:(double)look NS_SWIFT_NAME(isMapTurned(isOuting:isHeadingUp:wasTurned:wayCourse:look:));
 
 @end
 

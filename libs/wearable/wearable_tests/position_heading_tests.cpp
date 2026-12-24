@@ -385,6 +385,56 @@ UNIT_TEST(PositionHeading_MapTurnedOnceADirectionIsKnown)
   TEST(!IsMapTurned(MapTurn::NorthUp, true, 90, 90), ());
 }
 
+// A recording with the map turned with the user, the watch looking across the way: along the way, by the compass before
+// the first course and standing; without an outing by the compass (the owner's rule, 2026-12-24).
+UNIT_TEST(PositionHeading_RecordingTurnsTheMapAlongTheWay)
+{
+  TEST(GetMapTurn(true /* isOuting */, true /* isHeadingUp */) == MapTurn::AlongWay, ());
+  TEST(GetMapTurn(false, true) == MapTurn::AlongCompass, ());
+  TEST(GetMapTurn(true, false) == MapTurn::NorthUp && GetMapTurn(false, false) == MapTurn::NorthUp, ());
+
+  double constexpr kLook = 200;
+  double constexpr kWay = 90;
+  for (bool const isOuting : {true, false})
+  {
+    for (bool const hasCompass : {true, false})
+    {
+      SessionWalk walk;
+      walk.m_heading.SetOuting(isOuting);
+      double map = 0;
+      bool isTurned = false;
+      // The map after a second of it; the compass told each time.
+      auto const second = [&](double speed, bool isMoving)
+      {
+        if (hasCompass)
+          walk.m_heading.OnCompass(kLook, walk.m_seconds);
+        walk.Second(speed > 0 ? kWay : -1, speed, isMoving);
+        auto const turn = GetMapTurn(isOuting, true /* isHeadingUp */);
+        double const course = walk.m_heading.GetCourse().value_or(-1);
+        double const look = walk.m_heading.GetLook().value_or(-1);
+        map = TurnMap(turn, map, course, look, false /* force */);
+        isTurned = IsMapTurned(turn, isTurned, course, look);
+      };
+      for (int i = 0; i < 5; ++i)
+        second(0, false);
+      // Nothing known: north up, the position in the middle.
+      TEST_EQUAL(isTurned, hasCompass, (isOuting));
+      TEST_ALMOST_EQUAL_ABS(map, hasCompass ? kLook : 0.0, 1e-6, (isOuting));
+      for (int i = 0; i < 20; ++i)
+        second(1.4, true);
+      TEST(isTurned, ());
+      TEST_ALMOST_EQUAL_ABS(map, isOuting || !hasCompass ? kWay : kLook, 1.0, (isOuting, hasCompass));
+      // At a short stop the map stays, then the compass; without one it stays as it was.
+      for (int i = 0; i < 5; ++i)
+        second(0, false);
+      TEST_ALMOST_EQUAL_ABS(map, isOuting || !hasCompass ? kWay : kLook, 1.0, (isOuting, hasCompass));
+      for (int i = 0; i < 10; ++i)
+        second(0, false);
+      TEST_ALMOST_EQUAL_ABS(map, hasCompass ? kLook : kWay, 1.0, (isOuting, hasCompass));
+    }
+  }
+}
+
 UNIT_TEST(PositionHeading_SlowTurnBack)
 {
   // Back after a missed turn at 0.8 m/s: the arrow turns round with the user.

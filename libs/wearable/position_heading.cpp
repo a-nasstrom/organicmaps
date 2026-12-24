@@ -502,6 +502,13 @@ double PositionHeading::GetSpeed() const
   return -1;
 }
 
+MapTurn GetMapTurn(bool isOuting, bool isHeadingUp)
+{
+  if (!isHeadingUp)
+    return MapTurn::NorthUp;
+  return isOuting ? MapTurn::AlongWay : MapTurn::AlongCompass;
+}
+
 double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force)
 {
   double target = -1;

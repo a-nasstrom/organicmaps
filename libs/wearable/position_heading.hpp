@@ -86,11 +86,16 @@ enum class MapTurn
 {
   // North up: as asked, and off navigation unless asked otherwise.
   NorthUp,
-  // Along the compass around the user, by the position button off navigation.
+  // Along the compass around the user, by the position button without an outing.
   AlongCompass,
-  // Along the way while navigating.
+  // Along the way on an outing.
   AlongWay,
 };
+
+// How the map asked to turn with the user (isHeadingUp) turns: on an outing, a recording as well as a navigation, the
+// way the user goes, however the watch is held (the owner's rule, 2026-12-24); looking at the map without one, along
+// the compass.
+MapTurn GetMapTurn(bool isOuting, bool isHeadingUp);
 
 // The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
 // gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the

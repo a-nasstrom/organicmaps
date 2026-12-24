@@ -78,8 +78,9 @@ public:
   // An outing: a route followed (the approach and the way back too) or a recording, moving, standing or paused. The
   // way's course (PositionHeading::GetWayCourse) and the compass's heading, each negative when not known. The course is
   // dropped soon after a stop: the outing's last one is kept, and only its own (PositionHeading::SetOuting). Before its
-  // first one the arrow points where the watch looks.
-  void Aim(bool isOuting, double wayCourse, double heading);
+  // first one the arrow points where the watch looks; so also once the course is dropped on a map turned with the user
+  // (isMapTurned), which goes by the compass then (TurnMap): the arrow looks up on it always.
+  void Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned);
   // One step of the glide; infinite seconds: at once.
   void Step(double seconds);
   // The latest mark is shown: no more steps are needed.
