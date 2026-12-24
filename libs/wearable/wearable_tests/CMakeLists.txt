@@ -28,6 +28,7 @@ set(SRC
   side_panel_cases.cpp
   side_panel_cases.hpp
   side_panel_tests.cpp
+  start_countdown_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp

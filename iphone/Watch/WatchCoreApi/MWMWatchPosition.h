@@ -44,6 +44,7 @@ typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowCompass,
   MWMWatchSettingsRowZoomButtons,
   MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowStartCountdown,
   MWMWatchSettingsRowMapGroup,
   MWMWatchSettingsRowAutoZoom,
   MWMWatchSettingsRowLargeLabels,

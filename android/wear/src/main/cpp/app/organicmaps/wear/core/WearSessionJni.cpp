@@ -1,5 +1,6 @@
 #include "wearable/personal_pace.hpp"
 #include "wearable/side_panel.hpp"
+#include "wearable/start_countdown.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
@@ -9,6 +10,7 @@
 #include <jni.h>
 
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
@@ -117,6 +119,26 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeKindFo
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeStartKind(JNIEnv *, jclass, jint lastChosen)
 {
   return static_cast<jint>(wearable::workout_session::GetStartKind(lastChosen));
+}
+
+// Whether a start waits for 3, 2, 1 (wearable::start_countdown::IsNeeded).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsCountdownNeeded(
+    JNIEnv *, jclass, jboolean isOn, jboolean isByUser, jboolean isOutingRunning)
+{
+  return wearable::start_countdown::IsNeeded(isOn, isByUser, isOutingRunning);
+}
+
+// See SessionNative.Countdown for the layout.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCountdownStep(JNIEnv * env, jclass,
+                                                                                                jdouble seconds,
+                                                                                                jint shown)
+{
+  auto const step = wearable::start_countdown::GetStep(seconds, shown);
+  jdouble const values[] = {static_cast<jdouble>(step.m_number), static_cast<jdouble>(step.m_tap), step.m_nextSeconds,
+                            step.m_ringShare};
+  jdoubleArray result = env->NewDoubleArray(std::size(values));
+  env->SetDoubleArrayRegion(result, 0, std::size(values), values);
+  return result;
 }
 
 // A new workout writing its journal to `path`; mono in seconds of elapsedRealtime, wall in ms since 1970.

@@ -52,6 +52,7 @@ SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ShareLocation);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Settings);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StartCountdown);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Compass);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, AutoZoom);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, ZoomButtons);

@@ -254,6 +254,11 @@ private fun ListRows.settingsRow(
         ScreenLists.SettingsRow.APPEARANCE ->
             choice(R.string.pref_appearance_title, links.to(SettingChoice.APPEARANCE)) { texts.appearance }
 
+        ScreenLists.SettingsRow.START_COUNTDOWN ->
+            toggle(R.string.watch_start_countdown, settings.startCountdown) {
+                state.change(settings.copy(startCountdown = it))
+            }
+
         ScreenLists.SettingsRow.COMPASS ->
             toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
                 state.change(settings.copy(compass = it))

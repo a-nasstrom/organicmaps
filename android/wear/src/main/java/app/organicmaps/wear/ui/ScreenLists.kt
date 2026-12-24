@@ -28,6 +28,7 @@ internal object ScreenLists {
         COMPASS,
         ZOOM_BUTTONS,
         APPEARANCE,
+        START_COUNTDOWN,
         MAP_GROUP,
         AUTO_ZOOM,
         LARGE_LABELS,

@@ -35,11 +35,30 @@ UNIT_TEST(ScreenLists_OutingMenu)
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> const watch = {
-      OutingScreenGroup, Panel,       Compass,       ZoomButtons, Appearance,   MapGroup,
-      AutoZoom,          LargeLabels, BookmarkNames, OutingGroup, AutoPause,    Laps,
-      StopConfirmation,  TurnTaps,    Voice,         GpsAccuracy, MaxHeartRate, RoutingOptions,
-      BackLeads,         SystemGroup, Units,         MobileData,  Version};
+  std::vector<SettingsRow> const watch = {OutingScreenGroup,
+                                          Panel,
+                                          Compass,
+                                          ZoomButtons,
+                                          Appearance,
+                                          StartCountdown,
+                                          MapGroup,
+                                          AutoZoom,
+                                          LargeLabels,
+                                          BookmarkNames,
+                                          OutingGroup,
+                                          AutoPause,
+                                          Laps,
+                                          StopConfirmation,
+                                          TurnTaps,
+                                          Voice,
+                                          GpsAccuracy,
+                                          MaxHeartRate,
+                                          RoutingOptions,
+                                          BackLeads,
+                                          SystemGroup,
+                                          Units,
+                                          MobileData,
+                                          Version};
   TEST_EQUAL(GetSettings(false), watch, ());
   auto wear = watch;
   wear.insert(wear.end() - 1, HealthConnect);
