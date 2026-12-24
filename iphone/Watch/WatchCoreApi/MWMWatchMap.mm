@@ -7,6 +7,7 @@
 #include "wearable/navigation_screen.hpp"
 #include "wearable/pick_point.hpp"
 #include "wearable/place_search.hpp"
+#include "wearable/point_direction.hpp"
 #include "wearable/scale_ring.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -32,6 +33,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace
@@ -1214,12 +1216,61 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
   CGPathRelease(_path);
 }
 
-+ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view hasTarget:(BOOL)hasTarget
++ (NSArray<MWMWatchPickMarkPart *> *)partsOf:(std::vector<wearable::PickMarkPart> const &)mark
 {
   auto * parts = [NSMutableArray<MWMWatchPickMarkPart *> array];
-  for (auto const & part : wearable::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget)))
+  for (auto const & part : mark)
     [parts addObject:[[MWMWatchPickMarkPart alloc] initWithPart:part]];
   return parts;
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view hasTarget:(BOOL)hasTarget
+{
+  return [self partsOf:wearable::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget))];
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)directionTargetInView:(MWMWatchView)view
+{
+  return [self partsOf:wearable::GetDirectionTargetMark(static_cast<wearable::View>(view))];
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)directionEdgeInView:(MWMWatchView)view
+{
+  return [self partsOf:wearable::GetDirectionEdgeMark(static_cast<wearable::View>(view))];
+}
+
+@end
+
+@implementation MWMWatchMap (PointDirection)
+
+- (MWMWatchDirectionMarks)directionMarksTo:(CLLocationCoordinate2D)target
+                                  position:(CLLocationCoordinate2D)position
+                                textSizePx:(CGSize)textSizePx
+                                  controls:(NSArray<NSNumber *> *)controls
+                                pxPerPoint:(double)pxPerPoint
+                                panelWidth:(double)panelWidth
+                                    center:(CLLocationCoordinate2D)center
+                                      zoom:(double)zoom
+                                   heading:(double)heading
+                            centerOffsetPx:(CGPoint)centerOffsetPx
+                                      tilt:(double)tiltDegrees
+                                    sizePx:(CGSize)sizePx
+{
+  std::optional<m2::PointD> user;
+  if (CLLocationCoordinate2DIsValid(position))
+    user = mercator::FromLatLon(position.latitude, position.longitude);
+  auto const marks = self.framework.GetDirectionMarks(
+      MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx),
+      mercator::FromLatLon(target.latitude, target.longitude), user, MakeScreen(controls, sizePx, pxPerPoint),
+      panelWidth, m2::PointD(textSizePx.width, textSizePx.height));
+  auto const toPoint = [](std::optional<m2::PointD> const & p) { return p ? CGPointMake(p->x, p->y) : CGPointZero; };
+  return {.target = toPoint(marks.m_target),
+          .edge = toPoint(marks.m_edge),
+          .angle = marks.m_angle,
+          .text = toPoint(marks.m_text),
+          .hasTarget = marks.m_target.has_value(),
+          .hasEdge = marks.m_edge.has_value(),
+          .hasText = marks.m_text.has_value()};
 }
 
 @end

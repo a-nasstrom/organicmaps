@@ -35,18 +35,6 @@ double constexpr kPickHaloWidth = 1.5;
 double constexpr kPickDotRadius = 2;
 double constexpr kPickRingRadius = 13;
 int constexpr kPickCirclePoints = 32;
-
-std::vector<m2::PointD> MakePickCircle(double radius)
-{
-  std::vector<m2::PointD> points;
-  points.reserve(kPickCirclePoints);
-  for (int i = 0; i < kPickCirclePoints; ++i)
-  {
-    double const angle = 2 * std::numbers::pi * i / kPickCirclePoints;
-    points.emplace_back(radius * std::cos(angle), radius * std::sin(angle));
-  }
-  return points;
-}
 }  // namespace
 
 std::string DebugPrint(PickedPoint::Kind kind)
@@ -137,14 +125,32 @@ std::string GetPickDetail(PickedPoint const & picked, std::optional<m2::PointD> 
   return measurement_utils::FormatLatLon(latLon.m_lat, latLon.m_lon, true /* withComma */, 5);
 }
 
-std::vector<PickMarkPart> GetPickMark(View view, bool hasTarget)
+PickMarkColors GetPickMarkColors(View view, bool hasTarget)
 {
   Look const & colors = GetLook(view);
   // Dark on the light map, light on the others, with an edge of the opposite.
   bool const isLight = view == View::Light;
-  auto const edge = isLight ? colors.m_capsule : colors.m_panel;
-  auto const ink = hasTarget ? colors.m_accent : isLight ? colors.m_capsuleText : colors.m_primaryText;
+  return {.m_ink = hasTarget ? colors.m_accent
+                 : isLight   ? colors.m_capsuleText
+                             : colors.m_primaryText,
+          .m_edge = isLight ? colors.m_capsule : colors.m_panel};
+}
 
+std::vector<m2::PointD> MakePickCircle(double radius)
+{
+  std::vector<m2::PointD> points;
+  points.reserve(kPickCirclePoints);
+  for (int i = 0; i < kPickCirclePoints; ++i)
+  {
+    double const angle = 2 * std::numbers::pi * i / kPickCirclePoints;
+    points.emplace_back(radius * std::cos(angle), radius * std::sin(angle));
+  }
+  return points;
+}
+
+std::vector<PickMarkPart> GetPickMark(View view, bool hasTarget)
+{
+  auto const [ink, edge] = GetPickMarkColors(view, hasTarget);
   auto const ring = MakePickCircle(kPickRingRadius);
   return {{ring, kPickLineWidth + 2 * kPickHaloWidth, edge},
           {ring, kPickLineWidth, ink},

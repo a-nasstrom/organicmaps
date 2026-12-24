@@ -1736,6 +1736,52 @@ Predigtstuhl (46.595, 14.35): its name, its height on the card. Record a track: 
 distance goes on while walking; navigating, the map stays under the mark for longer than 10 s; dim the screen: the map
 is back at the position.
 
+## Direction to a point
+
+What the user sees: "Direction" (an arrow) on the card of a place, beside the route there: no route, only which way
+the point is and how far in a straight line. The point has its mark on the map, a ring with a dot. While it is out of
+the seen map a small triangle at the edge points to it, the distance beside it. It works with a recording and without
+one, until "Clear the direction" in the menu or in the workout's menu. At the point the watch taps once and tells "You
+are at the point"; the direction stays. On watchOS; the bridge of Wear OS is there, its screen is not drawn yet.
+
+Rules:
+- Never together with guidance: a started route clears the direction, and so does the phone's route once shown. While
+  a route is planned the marks are hidden, and are back if it is not started. The card has no "Direction" then.
+- A route the phone sends while a direction is set does not come up by itself: it is asked about, as during an outing.
+- One target: another place's "Direction" replaces it. It is kept through a restart, with whether it is reached.
+- The mark at the edge is on the line from the position to the point, or from the middle of the seen map when the
+  position is not on it. The seen map is the round or the rectangular screen less the side panel; the marks keep off
+  the buttons, the minimal panel and a card. A point under a button counts as out of the seen map.
+- The distance goes around its mark to the first place clear of the buttons and the position; where a narrow map has
+  no such place it may come nearer to the position.
+- The distance is as elsewhere: rounded, in the user's units. Without a position there is the target's mark only.
+- Reached is within 30 m (our choice), told once for a target. The tap does not depend on the setting of the turns'
+  taps.
+- Nothing of it on a dimmed screen, as of the route's line there.
+- The marks are worked out when the camera or the position moves, never by a timer.
+
+Core: `libs/wearable/point_direction.*`: `PointDirection` (the target, reached, saved as a line of text),
+`GetDirectionMarks` (where the marks and the distance are), `GetDirectionTargetMark`, `GetDirectionEdgeMark` (shapes,
+drawn as they are by both watches, in the colors of the mark of [Picking a point](#picking-a-point));
+`WearableFramework::GetDirectionMarks`; `screen::MenuEntry::ClearDirection`, `Notice::PointReached`.
+
+watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `AppModel.showDirection`,
+`clearDirection`, `offersDirection`, `MapModel.setDirection`, `hideDirection`; the bridge `WatchPointDirection`
+(`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `WatchPickMarkPart.directionTarget`, `directionEdge`
+(`MWMWatchMap.h`).
+
+Wear OS, the bridge only: `WearMapNative.nativeDirection*`, read by `PointDirection` and `DirectionMarks`
+(`map/PointDirection.kt`); `ScreenLists.menu` and `outingMenu` take `hasDirection`, the row is left out in
+`WearApp.menuItem`; the notice `POINT_REACHED` shows nothing.
+
+Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp` (`WearBridge_DirectionIsTheCore`),
+`watch_bridge_tests.mm` (`WatchBridge_PointDirection`), the menus in `screen_lists_tests.cpp`.
+
+Regression checks: stand at 46.6237, 14.3073, open Lindwurm's card, "Direction": the map is back at the position, the
+mark or the triangle with the distance shows. Record a walk with a point out of the map: the triangle keeps beside the
+panel, turns with the map, and the distance is not over the arrow. Come within 30 m: one tap, one notice. Restart the
+app: the direction is there. Plan a route: no marks; cancel: they are back; start it: they are gone for good.
+
 ## Bookmark lists
 
 What the user sees: Menu > Bookmarks and Tracks lists the lists on the watch, My places first, each shown on the

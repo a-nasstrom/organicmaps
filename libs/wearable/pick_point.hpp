@@ -92,4 +92,15 @@ struct PickMarkPart
 
 // `hasTarget`: the mark is on something (PickedPoint::HasTarget).
 std::vector<PickMarkPart> GetPickMark(View view, bool hasTarget);
+
+// Of the marks of this family: seen on any map, with an edge of its opposite.
+struct PickMarkColors
+{
+  Look::Color m_ink = 0;
+  Look::Color m_edge = 0;
+};
+
+PickMarkColors GetPickMarkColors(View view, bool hasTarget);
+// Around the point, as a part's line.
+std::vector<m2::PointD> MakePickCircle(double radius);
 }  // namespace wearable

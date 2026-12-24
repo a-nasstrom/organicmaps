@@ -4,6 +4,7 @@
 
 #include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
+#include "wearable/point_direction.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/screen_lists.hpp"
@@ -41,6 +42,7 @@ NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
 #define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Stop);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ClearDirection);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Trails);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Search);
@@ -116,16 +118,18 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                           hasPhoneRoute:(BOOL)hasPhoneRoute
                             isRecording:(BOOL)isRecording
                             hasPosition:(BOOL)hasPosition
+                           hasDirection:(BOOL)hasDirection
 {
   return Numbers(wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
                                             .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
                                             .m_isRecording = static_cast<bool>(isRecording),
-                                            .m_hasPosition = static_cast<bool>(hasPosition)}));
+                                            .m_hasPosition = static_cast<bool>(hasPosition),
+                                            .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
-+ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition direction:(BOOL)hasDirection
 {
-  return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition)));
+  return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition), static_cast<bool>(hasDirection)));
 }
 
 + (NSArray<NSNumber *> *)settings
@@ -430,6 +434,53 @@ static_assert(wearable::kLookColorsCount == 30);
                        look:(double)look
 {
   return wearable::IsMapTurned(wearable::GetMapTurn(isOuting, isHeadingUp), wasTurned, wayCourse, look);
+}
+
+@end
+
+@implementation MWMWatchPointDirection
+{
+  wearable::PointDirection _direction;
+}
+
+- (instancetype)initWithSaved:(NSString *)saved
+{
+  self = [super init];
+  if (self && saved != nil)
+    _direction = wearable::PointDirection::Restore(saved.UTF8String);
+  return self;
+}
+
+- (void)setTarget:(CLLocationCoordinate2D)target name:(NSString *)name
+{
+  _direction.Set({target.latitude, target.longitude}, name.UTF8String);
+}
+
+- (void)clear
+{
+  _direction.Clear();
+}
+
+- (CLLocationCoordinate2D)target
+{
+  auto const & target = _direction.GetTarget();
+  return target ? CLLocationCoordinate2DMake(target->m_point.m_lat, target->m_point.m_lon)
+                : kCLLocationCoordinate2DInvalid;
+}
+
+- (NSString *)saved
+{
+  return @(_direction.Save().c_str());
+}
+
+- (BOOL)onPosition:(CLLocationCoordinate2D)position
+{
+  return _direction.OnPosition({position.latitude, position.longitude});
+}
+
+- (NSString *)distanceFrom:(CLLocationCoordinate2D)position
+{
+  return @(_direction.GetDistance({position.latitude, position.longitude}).c_str());
 }
 
 @end

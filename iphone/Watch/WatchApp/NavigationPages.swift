@@ -164,12 +164,16 @@ struct NavigationStatsScreen: View {
 
   /// The core's choice and order, the same as on Wear OS (wearable::screen::GetOutingMenu).
   private var menuEntries: [WatchMenuEntry] {
-    WatchLists.outingMenu(hasPosition: app.myLocationShareURL != nil)
+    WatchLists.outingMenu(hasPosition: app.myLocationShareURL != nil, hasDirection: app.hasDirection)
       .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
   }
 
   @ViewBuilder private func menuRow(_ entry: WatchMenuEntry) -> some View {
     switch entry {
+    case .clearDirection:
+      Button(action: app.clearDirection) {
+        row("watch_clear_direction", "line.diagonal.arrow")
+      }
     case .pickPoint:
       Button(action: app.startPicking) {
         row("watch_pick_point", "mappin.and.ellipse")

@@ -154,6 +154,7 @@ final class MapModel: NSObject, ObservableObject {
 
   let layer = MapLayer()
   let scaleRing = ScaleRing()
+  let direction = PointDirection()
 
   @Published private(set) var hasMaps = true
   @Published private(set) var isFollowing = false {
@@ -875,6 +876,11 @@ final class MapModel: NSObject, ObservableObject {
         controls += pixels(of: [CGRect(x: mark.x - reach, y: mark.y - reach, width: 2 * reach, height: 2 * reach)])
       }
     }
+    if let drawing = direction.drawing, let text = drawing.textCenter {
+      let size = drawing.textSize
+      controls += pixels(of: [CGRect(x: text.x - size.width / 2, y: text.y - size.height / 2, width: size.width,
+                                     height: size.height)])
+    }
     if let mark = layer.position?.point, let name = layer.frame?.labels.wayName {
       // The way's name stays under the position: the ring's text keeps off it as off a control.
       let center = CGPoint(x: mark.x * scale + name.centerPx.x, y: mark.y * scale + name.centerPx.y)
@@ -1246,6 +1252,23 @@ final class MapModel: NSObject, ObservableObject {
     pixels(of: controlFrames + (zoomButtonsFrame.map { [$0] } ?? []))
   }
 
+  /// No buttons are at the bottom: the map is seen in the band of their bar, which is among the controls.
+  var isBottomBarEmpty = false {
+    didSet {
+      if isBottomBarEmpty != oldValue {
+        updateLayer()
+      }
+    }
+  }
+
+  /// What the marks of the direction to a point keep off.
+  private var directionControlsPx: [NSNumber] {
+    guard isBottomBarEmpty else { return controlsPx }
+    let screen = CGSize(width: sizePx.width / scale, height: sizePx.height / scale)
+    let frames = controlFrames.filter { $0.minY <= 0 || $0.maxY < screen.height || $0.width < screen.width }
+    return pixels(of: frames + (zoomButtonsFrame.map { [$0] } ?? []))
+  }
+
   private func pixels(of frames: [CGRect]) -> [NSNumber] {
     frames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
   }
@@ -1280,6 +1303,22 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   // MARK: - Route, bookmarks and tracks
+
+  func hideDirection(_ isHidden: Bool) {
+    guard direction.isHidden != isHidden else { return }
+    direction.isHidden = isHidden
+    updateLayer()
+  }
+
+  /// The direction to this point, or none.
+  func setDirection(to target: CLLocationCoordinate2D?, name: String = "") {
+    if let target {
+      direction.set(target, name: name)
+    } else {
+      direction.clear()
+    }
+    updateLayer()
+  }
 
   /// The approach to the route's start, apart from the route.
   func setApproach(_ polyline: WatchPolyline?) {
@@ -2118,6 +2157,9 @@ final class MapModel: NSObject, ObservableObject {
     if position != layer.position {
       layer.position = position
     }
+    direction.update(shown: position == nil ? nil : shownPosition ?? shownCoordinate, position: shownCoordinate, map: map,
+                     camera: camera, sizePx: sizePx, panelWidth: panelWidth, controls: directionControlsPx,
+                     scale: scale)
     updateScaleRing(camera, map: map)
     // A degree is not seen on the needle: the model's views are not redrawn for less.
     let north = -(heading ?? camera.heading)

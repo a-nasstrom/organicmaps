@@ -1321,7 +1321,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 6, 7}), ());
+             (std::vector<jint>{6, 13, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 6, 7}), ());
   auto const color = [&jni](wearable::View view, wearable::screen::MinimalState state)
   {
     return static_cast<uint32_t>(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(
@@ -1533,6 +1533,53 @@ UNIT_TEST(WearBridge_PickMarkIsTheCore)
     }
   }
   TEST(bytes.IsAtEnd(), ());
+}
+
+UNIT_TEST(WearBridge_DirectionIsTheCore)
+{
+  wear::WearMap const map(2 /* visualScale */, "en");
+  wear::View view{53.8983673, 27.560646, 16, 454, 454, 40, {0, 30}, 25};
+  wearable::screen::Screen const screen{m2::RectD(0, 0, 454, 454), true /* isRound */, {}, 2};
+  m2::PointD const textSize(90, 32);
+  wearable::WearableFramework const framework({.m_visualScale = 2});
+  wearable::Viewport viewport{mercator::FromLatLon(view.m_lat, view.m_lon), view.m_zoom, 454, 454};
+  viewport.m_heading = math::DegToRad(view.m_headingDegrees);
+  viewport.m_centerOffsetPx = view.m_centerOffsetPx;
+  viewport.m_tilt = wearable::MakeTilt(view.m_tiltDegrees, 454);
+  ms::LatLon const user(view.m_lat, view.m_lon);
+  for (ms::LatLon const & target : {ms::LatLon(view.m_lat + 1e-4, view.m_lon), ms::LatLon(view.m_lat + 1, 28)})
+  {
+    for (auto const & position : {std::optional(user), std::optional<ms::LatLon>()})
+    {
+      auto const values = map.GetDirectionMarks(view, target, position, screen, 0.3, textSize);
+      std::optional<m2::PointD> point;
+      if (position)
+        point = mercator::FromLatLon(*position);
+      auto const marks =
+          framework.GetDirectionMarks(viewport, mercator::FromLatLon(target), point, screen, 0.3, textSize);
+      TEST_EQUAL(values.size(), 10, ());
+      auto const test = [&](size_t at, std::optional<m2::PointD> const & mark)
+      {
+        TEST_EQUAL(values[at], mark ? 1 : 0, (at));
+        if (mark)
+          TEST_LESS(mark->Length({values[at + 1], values[at + 2]}), 1e-3, (at));
+      };
+      test(0, marks.m_target);
+      test(3, marks.m_edge);
+      test(6, marks.m_text);
+      if (marks.m_edge)
+        TEST_ALMOST_EQUAL_ABS(values[9], marks.m_angle, 1e-3, ());
+    }
+  }
+
+  for (bool const isEdge : {false, true})
+  {
+    auto const parts = isEdge ? wearable::GetDirectionEdgeMark(wearable::View::Dark)
+                              : wearable::GetDirectionTargetMark(wearable::View::Dark);
+    Bytes bytes(wear::WearMap::GetDirectionMark(wearable::View::Dark, isEdge));
+    TEST_EQUAL(bytes.Get<int32_t>(), static_cast<int32_t>(parts.size()), ());
+    TEST_EQUAL(bytes.Get<uint32_t>(), parts[0].m_color, ());
+  }
 }
 
 // What an outing hides is not found by a tap where it was; what it shows is.

@@ -583,6 +583,27 @@ m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF c
   return {viewport.m_center.x + d.x / k, viewport.m_center.y - d.y / k};
 }
 
+DirectionMarks WearableFramework::GetDirectionMarks(Viewport const & viewport, m2::PointD const & target,
+                                                    std::optional<m2::PointD> const & position,
+                                                    screen::Screen const & screen, double panelWidth,
+                                                    m2::PointD const & textSize) const
+{
+  double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
+  auto const toGround = [&](m2::PointD const & point)
+  {
+    return ToHeadingUp({(point.x - viewport.m_center.x) * k, (viewport.m_center.y - point.y) * k}, viewport.m_heading);
+  };
+  DirectionScene scene{.m_target = toGround(target),
+                       .m_center = m2::PointD(GetAnchor(viewport)),
+                       .m_tilt = viewport.m_tilt,
+                       .m_screen = screen,
+                       .m_panelWidth = panelWidth,
+                       .m_textSize = textSize};
+  if (position)
+    scene.m_position = toGround(*position);
+  return wearable::GetDirectionMarks(scene);
+}
+
 TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
 {
   TileSpace space{viewport, GetAnchor(viewport), viewport.m_heading};

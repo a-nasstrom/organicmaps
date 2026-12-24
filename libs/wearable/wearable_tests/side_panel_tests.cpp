@@ -484,8 +484,8 @@ UNIT_TEST(MinimalPanel_Anchor)
 UNIT_TEST(SidePanel_Notice)
 {
   using enum Notice;
-  std::vector<Notice> const order = {RouteNotRestored, Rerouting, PositionLost, WrongWay, OffRoute,  RouteStart,
-                                     StopReached,      Lap,       Mark,         Daylight, PlaceAhead};
+  std::vector<Notice> const order = {RouteNotRestored, Rerouting,    PositionLost, WrongWay, OffRoute, RouteStart,
+                                     StopReached,      PointReached, Lap,          Mark,     Daylight, PlaceAhead};
   TEST_EQUAL(GetNotice({}, {}), None, ());
   TEST_EQUAL(GetNotice({None}, {}), None, ());
   // Each before all that come after it, however they are listed.
