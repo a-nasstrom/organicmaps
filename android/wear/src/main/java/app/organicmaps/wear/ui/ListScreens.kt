@@ -2,12 +2,13 @@ package app.organicmaps.wear.ui
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -401,12 +402,13 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
     val auto = stringResource(R.string.auto)
     ScreenScaffold {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Marquee(
-                stringResource(R.string.watch_max_heart_rate),
-                modifier = Modifier.padding(top = WHEEL_TITLE_TOP).widthIn(max = WHEEL_TITLE_WIDTH),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(Modifier.padding(top = WHEEL_TITLE_TOP).width(WHEEL_TITLE_WIDTH)) {
+                FittingMarquee(
+                    stringResource(R.string.watch_max_heart_rate),
+                    style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Wheel(
                 WheelChoice(rates, selected, { heartRateText(it) ?: auto }, onTurn = { chosen.intValue = it }),
                 isActive = true,
