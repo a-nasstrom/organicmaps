@@ -50482,6 +50482,34 @@ vi = Chuyến đi
 zh-Hans = 外出
 zh-Hant = 外出
 
+[watch_outing_screen]
+comment = Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing.
+tags = android-wear,apple-watch
+en = Outing screen
+ru = Экран в пути
+uk = Екран у дорозі
+
+[watch_panel]
+comment = Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal.
+tags = android-wear,apple-watch
+en = Panel
+ru = Панель
+uk = Панель
+
+[watch_panel_usual]
+comment = Watch apps settings: a value of watch_panel: the whole panel on the left of the map.
+tags = android-wear,apple-watch
+en = Usual
+ru = Обычная
+uk = Звичайна
+
+[watch_panel_minimal]
+comment = Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone.
+tags = android-wear,apple-watch
+en = Minimal
+ru = Минимальная
+uk = Мінімальна
+
 [watch_system]
 comment = Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short.
 tags = android-wear,apple-watch
