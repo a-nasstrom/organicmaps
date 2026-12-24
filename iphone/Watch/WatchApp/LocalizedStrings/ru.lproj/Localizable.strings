@@ -575,6 +575,15 @@
 /* Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short. */
 "watch_junction" = "Развилка";
 
+/* Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short. */
+"watch_direction" = "Направление";
+
+/* Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. */
+"watch_clear_direction" = "Убрать направление";
+
+/* Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. */
+"watch_point_reached" = "Вы у цели";
+
 /* Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. */
 "watch_outing_screen" = "Экран в пути";
 

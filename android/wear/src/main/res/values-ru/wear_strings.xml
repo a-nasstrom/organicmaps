@@ -403,6 +403,12 @@
     <string name="watch_pick_point">Выбрать точку</string>
     <!-- Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short. -->
     <string name="watch_junction">Развилка</string>
+    <!-- Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short. -->
+    <string name="watch_direction">Направление</string>
+    <!-- Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. -->
+    <string name="watch_clear_direction">Убрать направление</string>
+    <!-- Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. -->
+    <string name="watch_point_reached">Вы у цели</string>
     <!-- Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. -->
     <string name="watch_outing_screen">Экран в пути</string>
     <!-- Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal. -->
