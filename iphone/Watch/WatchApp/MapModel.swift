@@ -574,15 +574,28 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// The zoom the crown turns, set at once.
+  var crownZoom: Double {
+    get { zoom }
+    set {
+      // The crown may tell the zoom it has: not the user's.
+      guard newValue != zoom else { return }
+      userZooms()
+      zoomAnimation?.cancel()
+      zoomAnimation = nil
+      zoom = newValue
+    }
+  }
+
   /// The + button: one level in, smoothly, as the phone's buttons zoom.
   func zoomIn() {
-    zoomedAt = ProcessInfo.processInfo.systemUptime
+    userZooms()
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
 
   /// The − button: one level out.
   func zoomOut() {
-    zoomedAt = ProcessInfo.processInfo.systemUptime
+    userZooms()
     animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
   }
 
@@ -590,7 +603,7 @@ final class MapModel: NSObject, ObservableObject {
   /// on Wear OS: in, the tapped point in the middle, as after a drag (navigating, the map comes back by itself); out,
   /// around the position, or to the overview of a route shown and not followed here.
   func doubleTap(at point: CGPoint) {
-    zoomedAt = ProcessInfo.processInfo.systemUptime
+    userZooms()
     let from = zoomAnimation == nil ? zoom : zoomTarget
     let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
     if target > from {
@@ -616,8 +629,12 @@ final class MapModel: NSObject, ObservableObject {
   /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
   private var shownRoute: [(Double, Double)]?
 
-  /// A double tap or a +/- button zoomed: the auto zoom waits.
+  /// When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
   private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
+
+  private func userZooms() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
+  }
 
   private var zoomAnimation: Task<Void, Never>?
   private var zoomTarget = 0.0

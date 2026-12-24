@@ -1429,6 +1429,8 @@ Rules:
   is up the screen, and nothing moves as the first direction comes.
 - Moved by the user, the map is north up; what is in the screen's middle stays there, and what is under the finger stays
   under it. When the outing or its panel ends, the position glides to its other place.
+- Whatever the user zooms by (the crown, a +/- button, a double tap), the auto zoom leaves that zoom for 10 s, then goes on
+  with the next position (`screen::GetAutoZoom`).
 - An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,

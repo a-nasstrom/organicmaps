@@ -342,6 +342,25 @@ UNIT_TEST(NavigationScreen_DoubleTapZoom)
   TEST_EQUAL(GetDoubleTapZoom(11, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
 }
 
+// Whatever the user zoomed by, in or out, on the go: the zoom stays with each position until the wait is over.
+UNIT_TEST(NavigationScreen_UserZoomStays)
+{
+  for (bool const isBicycle : {false, true})
+  {
+    double const speed = isBicycle ? 5 : 1.4;
+    for (double const asked : {4.4, 13.0, 17.2, 19.0})
+    {
+      double zoom = asked;
+      for (double seconds = 0.6; seconds < kAutoZoomWaitSeconds; seconds += 1)
+      {
+        zoom = GetAutoZoom(zoom, isBicycle, speed, seconds);
+        TEST_EQUAL(zoom, asked, (isBicycle, seconds));
+      }
+      TEST_EQUAL(GetAutoZoom(zoom, isBicycle, speed, kAutoZoomWaitSeconds), GetGuidedZoom(isBicycle, speed), ());
+    }
+  }
+}
+
 UNIT_TEST(NavigationScreen_AutoZoomWaits)
 {
   TEST(!MayAutoZoom(0), ());

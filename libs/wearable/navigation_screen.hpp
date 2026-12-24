@@ -114,8 +114,8 @@ double constexpr kDoubleTapOverviewZoom = 13;
 // overview at any zoom: the tap goes in from it, a level nearer at least (a short one is shown at the close zoom).
 double GetDoubleTapZoom(double zoom, bool isRouteWhole);
 
-// The auto zoom of the navigation waits this long after a double tap or a +/- button, as the moved map comes back to
-// the position: else the overview asked for goes with the next position.
+// The auto zoom of the navigation waits this long after any zoom of the user's (the crown, a +/- button, a double tap),
+// as the moved map comes back to the position: else the zoom asked for goes with the next position.
 double constexpr kAutoZoomWaitSeconds = 10;
 
 bool MayAutoZoom(double secondsSinceZoom);

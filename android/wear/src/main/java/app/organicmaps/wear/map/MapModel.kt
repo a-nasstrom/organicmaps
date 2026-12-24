@@ -111,7 +111,7 @@ internal class MapModel(
     private var isDragging = false
     private var lastZoomChange = 0L
 
-    // A double tap or a +/- button zoomed: the auto zoom waits.
+    // When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
     private var zoomedAt = 0L
 
     private var myLocation: Location? = null
@@ -290,6 +290,7 @@ internal class MapModel(
         fit.dropAll()
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
+        zoomedAt = lastZoomChange
         publish()
         // When the crown stops, the frame is composed for the zoom it ended at.
         handler.removeCallbacks(settle)

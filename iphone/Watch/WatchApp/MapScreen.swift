@@ -260,7 +260,7 @@ struct MapScreen: View {
       }
       .focusable()
       .focused($hasCrown)
-      .digitalCrownRotation($model.zoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
+      .digitalCrownRotation($model.crownZoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
                             sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
       .onAppear {
         model.setScreenSize(geometry.size)
