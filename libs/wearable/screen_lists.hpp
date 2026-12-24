@@ -74,6 +74,10 @@ enum class SettingsRow : uint8_t
   RoutingOptions,
   // What Back does (BackSetting).
   BackLeads,
+  // What the map's screen shows during an outing, a list of its own (GetOutingScreenSettings).
+  OutingScreenGroup,
+  // The usual panel or the minimal one (PanelForm).
+  Panel,
   SystemGroup,
   Units,
   MobileData,
@@ -83,6 +87,10 @@ enum class SettingsRow : uint8_t
 };
 
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect);
+
+// The section of the outing's screen: its header, then its rows. All but Panel are the settings above in one more
+// place, not new ones.
+std::vector<SettingsRow> GetOutingScreenSettings();
 
 // The controls as small cards, two in a row, all reachable at once (docs/WEARABLES_PLAN_H.md, proposal 4).
 enum class Card : uint8_t

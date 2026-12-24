@@ -43,6 +43,9 @@ UNIT_TEST(ScreenLists_Settings)
   auto wear = watch;
   wear.insert(wear.end() - 1, HealthConnect);
   TEST_EQUAL(GetSettings(true), wear, ());
+
+  TEST_EQUAL(GetOutingScreenSettings(),
+             (std::vector<SettingsRow>{OutingScreenGroup, Panel, Compass, ZoomButtons, Appearance}), ());
 }
 
 UNIT_TEST(ScreenLists_Cards)

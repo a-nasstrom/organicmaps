@@ -57,6 +57,12 @@ std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
   return rows;
 }
 
+std::vector<SettingsRow> GetOutingScreenSettings()
+{
+  using enum SettingsRow;
+  return {OutingScreenGroup, Panel, Compass, ZoomButtons, Appearance};
+}
+
 std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)
 {
   bool const isPausedByUser = session && session->IsPausedByUser();
@@ -178,6 +184,8 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::MaxHeartRate: return "MaxHeartRate";
   case SettingsRow::RoutingOptions: return "RoutingOptions";
   case SettingsRow::BackLeads: return "BackLeads";
+  case SettingsRow::OutingScreenGroup: return "OutingScreenGroup";
+  case SettingsRow::Panel: return "Panel";
   case SettingsRow::SystemGroup: return "SystemGroup";
   case SettingsRow::Units: return "Units";
   case SettingsRow::MobileData: return "MobileData";

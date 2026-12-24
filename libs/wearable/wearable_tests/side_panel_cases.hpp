@@ -27,6 +27,17 @@ wearable::screen::SidePanelInput ToPanelInput(parity::Line const & line);
 // the route.
 parity::Line ToLine(wearable::screen::SidePanel const & panel);
 
+// "minimal_in": the values of "panel_in", then a route built again; "minimal": the state, the number's metric and
+// value, the turn's meters and distance shown, the progress, the share of the width.
+struct MinimalInput
+{
+  wearable::screen::SidePanelInput m_panel;
+  bool m_isRerouting = false;
+};
+parity::Line ToLine(MinimalInput const & input);
+MinimalInput ToMinimalInput(parity::Line line);
+parity::Line ToLine(wearable::screen::MinimalPanel const & panel);
+
 // "map_in": the phase, the phone's route taken over, measured on this watch, the phone guiding, a card over the map;
 // "map": the panel shown.
 parity::Line ToLine(wearable::screen::MapState const & state);

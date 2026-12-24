@@ -718,4 +718,8 @@ internal object WearMapNative {
         panelWidth: Double,
         followed: FloatArray?,
     ): DoubleArray
+
+    /** The section of the outing's screen, its header first (wearable::screen::GetOutingScreenSettings). */
+    @JvmStatic
+    external fun nativeOutingScreenSettings(): IntArray
 }

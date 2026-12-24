@@ -3,6 +3,8 @@ package app.organicmaps.wear.core
 import app.organicmaps.wear.map.View
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.ui.MinimalPanel
+import app.organicmaps.wear.ui.PanelForm
 import app.organicmaps.wear.ui.PanelNotice
 import app.organicmaps.wear.ui.PanelShow
 import app.organicmaps.wear.ui.ScreenLists
@@ -23,10 +25,12 @@ class EnumNamesTest {
                 "Card" to ScreenLists.Card.entries,
                 "MenuEntry" to ScreenLists.MenuEntry.entries,
                 "Metric" to Metric.entries,
+                "MinimalState" to MinimalPanel.State.entries,
                 "Notice" to PanelNotice.entries,
                 "OutingPhase" to Navigator.Phase.entries,
                 "OutingState" to SidePanel.State.entries,
                 "Page" to ScreenLists.Page.entries,
+                "PanelForm" to PanelForm.entries,
                 "PanelShow" to PanelShow.entries,
                 "SettingsRow" to ScreenLists.SettingsRow.entries,
                 "View" to View.entries,

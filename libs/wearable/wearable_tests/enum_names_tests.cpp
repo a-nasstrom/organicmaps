@@ -28,11 +28,11 @@ std::string Names(std::string line, Enum last)
 UNIT_TEST(EnumNames_FixtureIsTheCore)
 {
   std::string const names = Names("Card", Card::Lap) + Names("MenuEntry", MenuEntry::Settings) +
-                            Names("Metric", Metric::RemainingAscent) + Names("Notice", Notice::PlaceAhead) +
-                            Names("OutingPhase", OutingPhase::Navigating) +
+                            Names("Metric", Metric::RemainingAscent) + Names("MinimalState", MinimalState::Paused) +
+                            Names("Notice", Notice::PlaceAhead) + Names("OutingPhase", OutingPhase::Navigating) +
                             Names("OutingState", OutingState::AutoPaused) + Names("Page", Page::HeartRate) +
-                            Names("PanelShow", PanelShow::NumbersCovered) + Names("SettingsRow", SettingsRow::Version) +
-                            Names("View", View::Roadster);
+                            Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::NumbersCovered) +
+                            Names("SettingsRow", SettingsRow::Version) + Names("View", View::Roadster);
   // Its last entry is the count's neighbour: one added is not left out here.
   TEST_EQUAL(static_cast<int>(Metric::RemainingAscent) + 1, static_cast<int>(Metric::Count), ());
   TEST_EQUAL(static_cast<int>(View::Roadster) + 1, static_cast<int>(View::Count), ());

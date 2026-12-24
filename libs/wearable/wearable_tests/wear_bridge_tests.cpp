@@ -154,6 +154,10 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePane
                                                                                       jboolean, jboolean, jboolean);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv *, jclass,
                                                                                           jdoubleArray);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalPanel(JNIEnv *, jclass,
+                                                                                                 jdoubleArray,
+                                                                                                 jboolean);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(JNIEnv *, jclass, jint, jint);
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jlong, jint,
                                                                                        jboolean);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
@@ -1255,6 +1259,17 @@ Line AskSidePanel(Line const & in)
              Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(env, nullptr, jni.Doubles(values))))
       line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
   }
+  else if (in.m_key == "minimal_in")
+  {
+    line.m_key = "minimal";
+    std::vector<double> values;
+    for (auto const & value : v)
+      values.push_back(value.value_or(nan));
+    values.pop_back();
+    for (double const value : FakeJni::Doubles(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalPanel(
+             env, nullptr, jni.Doubles(values), *v.back() != 0)))
+      line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
+  }
   else if (in.m_key == "map_in")
   {
     line.m_key = "map";
@@ -1304,7 +1319,15 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17}), ());
+             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 5, 7}), ());
+  auto const color = [&jni](wearable::View view, wearable::screen::MinimalState state)
+  {
+    return static_cast<uint32_t>(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(
+        jni.Env(), nullptr, static_cast<jint>(view), static_cast<jint>(state)));
+  };
+  TEST_EQUAL(color(wearable::View::NeonBlue, wearable::screen::MinimalState::OffRoute),
+             wearable::GetLook(wearable::View::NeonBlue).m_danger, ());
+  TEST_EQUAL(color(wearable::View::NeonBlue, wearable::screen::MinimalState::Usual), 0, ());
   TEST_EQUAL(
       FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
       wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());

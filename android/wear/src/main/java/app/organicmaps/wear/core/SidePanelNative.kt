@@ -1,6 +1,8 @@
 package app.organicmaps.wear.core
 
 import app.organicmaps.wear.route.Metric
+import app.organicmaps.wear.ui.MinimalPanel
+import app.organicmaps.wear.ui.PanelForm
 import app.organicmaps.wear.ui.PanelNotice
 import app.organicmaps.wear.ui.PanelShow
 import app.organicmaps.wear.ui.ScreenLists
@@ -62,6 +64,18 @@ internal object SidePanelNative {
         const val SIZE = 17
     }
 
+    /** The layout of [nativeMinimalPanel]'s answer. */
+    object Minimal {
+        const val STATE = 0
+        const val MAIN_METRIC = 1
+        const val MAIN_VALUE = 2
+        const val TURN_METERS = 3
+        const val IS_TURN_DISTANCE_SHOWN = 4
+        const val PROGRESS = 5
+        const val SHARE = 6
+        const val SIZE = 7
+    }
+
     init {
         System.loadLibrary("organicmaps_wear")
         // The enums and the layouts follow the core's by number: one changed on one side only fails here, at once.
@@ -74,6 +88,9 @@ internal object SidePanelNative {
                 Metric.entries.size,
                 Input.SIZE,
                 Panel.SIZE,
+                PanelForm.entries.size,
+                MinimalPanel.State.entries.size,
+                Minimal.SIZE,
             )
         check(sizes == own) { "The side panel's enums and layouts differ from the core's: $own, not $sizes" }
     }
@@ -120,4 +137,12 @@ internal object SidePanelNative {
     /** wearable::screen::GetNotice, as [PanelNotice]; the panel's turn, NaN without one. */
     @JvmStatic
     external fun nativeNotice(waiting: IntArray, metersToTurn: Double, isTurnEmphasised: Boolean): Int
+
+    /** wearable::screen::GetMinimalPanel, by [Input] and [Minimal]. */
+    @JvmStatic
+    external fun nativeMinimalPanel(input: DoubleArray, isRerouting: Boolean): DoubleArray
+
+    /** wearable::screen::GetMinimalColor of a View and a [MinimalPanel.State], 0xAARRGGBB; 0 in the usual state. */
+    @JvmStatic
+    external fun nativeMinimalColor(view: Int, state: Int): Int
 }

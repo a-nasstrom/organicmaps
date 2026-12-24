@@ -1109,4 +1109,11 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   auto const room = wearable::GetScaleRingRoom(m2::PointD(widthPx, heightPx), isRound, panelWidth, position);
   return ToDoubles(env, {room.m_center.x, room.m_center.y, room.m_sidePx});
 }
+
+// The section of the outing's screen in the settings (wearable::screen::GetOutingScreenSettings).
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingScreenSettings(JNIEnv * env,
+                                                                                                    jclass)
+{
+  return ToIntArray(env, wearable::screen::GetOutingScreenSettings());
+}
 }  // extern "C"
