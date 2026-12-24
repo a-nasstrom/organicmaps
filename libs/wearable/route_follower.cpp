@@ -541,7 +541,8 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
       m_backOnRoutePositions = 0;
       bool const isFarOff = state.m_distanceToRouteMeters >= kFarOffThresholdFactor * m_matchingThresholdMeters &&
                             state.m_distanceToRouteMeters >= kFarOffAccuracyFactor * info.m_horizontalAccuracy;
-      if (!m_offRouteConfirmed && ((lasted && moved && !IsWander(now, state.m_distanceToRouteMeters)) || isFarOff))
+      bool const isWander = IsWander(now, state.m_distanceToRouteMeters);
+      if (!m_offRouteConfirmed && ((lasted && moved && !isWander) || isFarOff))
       {
         m_offRouteConfirmed = true;
         if (!m_backOnRouteTime || now - *m_backOnRouteTime >= kOffRouteRepeatSeconds)
@@ -550,6 +551,7 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
           m_offRouteRepeatSeconds = kOffRouteRepeatSeconds;
         }
       }
+      state.m_isWander = isWander && !m_offRouteConfirmed;
     }
   }
   state.m_offRoute = m_offRouteConfirmed;

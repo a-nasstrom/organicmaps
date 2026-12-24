@@ -2563,6 +2563,9 @@ struct OutingResult
   std::optional<double> m_backSeconds;
   int m_notices = 0;
   int m_builds = 0;
+  // Positions with "off the route" shown, the first of them.
+  int m_shown = 0;
+  std::optional<double> m_shownSeconds;
 };
 
 OutingResult GoOut(Outing const & outing)
@@ -2608,6 +2611,12 @@ OutingResult GoOut(Outing const & outing)
     }
     auto const state = guidance.Update(fix);
     result.m_notices += state.m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
+    if (state.m_metersToRouteShown)
+    {
+      ++result.m_shown;
+      if (!result.m_shownSeconds)
+        result.m_shownSeconds = since;
+    }
     if (state.m_offRoute && !result.m_offSeconds)
       result.m_offSeconds = since;
     if (isOff && !state.m_offRoute)
@@ -2627,7 +2636,7 @@ OutingResult GoOut(Outing const & outing)
 // route. Without the receiver's speed and course it was told in 14-27 s, a new route built each 10 s.
 UNIT_TEST(GuidanceSimulation_GpsWanderIsNotLeaving)
 {
-  size_t walks = 0, told = 0;
+  size_t walks = 0, told = 0, shown = 0;
   for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
     for (double const speed : {0.0, type == VehicleType::Bicycle ? 5.0 : 1.4})
       for (double const filter : {5.0, 10.0})
@@ -2646,6 +2655,9 @@ UNIT_TEST(GuidanceSimulation_GpsWanderIsNotLeaving)
                 outing.m_seed = seed;
                 auto const result = GoOut(outing);
                 ++walks;
+                shown += result.m_shown > 0 ? 1 : 0;
+                if (speed == 0)
+                  TEST_EQUAL(result.m_shown, 0, (type, filter, accuracy, meters, seconds, seed));
                 if (!result.m_offSeconds)
                 {
                   TEST_EQUAL(result.m_builds, 0, ());
@@ -2657,8 +2669,9 @@ UNIT_TEST(GuidanceSimulation_GpsWanderIsNotLeaving)
                 TEST(result.m_backSeconds, ());
                 TEST_LESS(*result.m_backSeconds, 3.0, (type, filter, accuracy, meters, seconds, seed));
               }
-  LOG(LINFO, ("Told off the route", told, "of", walks));
+  LOG(LINFO, ("Told off the route", told, "shown", shown, "of", walks));
   TEST_LESS_OR_EQUAL(told, walks / 100, ());
+  TEST_LESS_OR_EQUAL(shown, walks / 100, ());
 }
 
 // Leaving it 40 m aside for good is told as soon as by the positions alone.
@@ -2682,6 +2695,7 @@ UNIT_TEST(GuidanceSimulation_LeavingIsToldAsSoon)
             auto const byPositions = GoOut(outing);
             TEST(result.m_offSeconds && byPositions.m_offSeconds, (type, speed, degrees, filter, seed));
             TEST_LESS_OR_EQUAL(*result.m_offSeconds, *byPositions.m_offSeconds, (type, speed, degrees, filter, seed));
+            TEST(result.m_shownSeconds == byPositions.m_shownSeconds, (type, speed, degrees, filter, seed));
           }
 }
 

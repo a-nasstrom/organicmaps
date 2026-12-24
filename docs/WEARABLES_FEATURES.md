@@ -135,12 +135,11 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the cards. A route being planned without a recording has no panel.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
-- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
-  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
-  approach the distance is to it, or to the route itself within the corridor where the user joins it. Nearer than 10 m the
-  user is on the route: no sign, off it for sure too, as going back along a route by the roads, which is matched forward
-  only. Not in a break of a way back; against the route the notice alone
-  tells it.
+- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it
+  (not in a wander of the GPS), some 10 s before that is sure and told; from then on the distance is the notice's, to
+  the point to rejoin. On the approach the distance is to it, or to the route itself within the corridor where the user
+  joins it. Nearer than 10 m the user is on the route: no sign, off it for sure too, as going back along a route by the
+  roads, which is matched forward only. Not in a break of a way back; against the route the notice alone tells it.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;
@@ -417,12 +416,14 @@ Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off
   saving GPS gives a position every 20 m), while moving 10 m or being clearly away (twice the matching
   distance), as the phone counts only positions that moved (`m_moveAwayCounter`): drift while standing is
   not leaving.
-- A wander of the GPS is not leaving (a forest, a canyon): the receiver measures the speed and the course apart from
-  the position, and when by these, since the last position within 10 m of the line, the user has made less than 0.6 of
-  the way off the route, it is not told. For 75 s at most, as their own error adds up; without a speed and a course, and
-  80 m away on foot or 120 m by bicycle, as before. Simulated, 15-40 m for 20-60 s, a filter of 5 and 10 m: told in 133
-  of 360 outings moving (after 14-52 s, 317 rebuilds) and 13 of 360 standing; now in 3 and none. Leaving for good
-  40 m aside is told at the same second as before (on foot 26-39 s straight aside, 5 m/s by bicycle 15-18 s).
+- A wander of the GPS is not leaving (a forest, a canyon): the receiver measures the speed and the course apart from the
+  position, and when by these, since the last position within 10 m of the line, the user has made less than 0.6 of the
+  way off the route, it is not told. For 75 s at most, as their own error adds up; without a speed and a course, and 80
+  m away on foot or 120 m by bicycle, as before. Nor is the distance to the route shown then, but the next turn as
+  before (`State::m_isWander`). Simulated, 15-40 m for 20-60 s, standing and moving, a filter of 5 and 10 m: of 720
+  outings told in 154 (after 14-56 s, most with a rebuild each 10-20 s) and shown in 340; now in 3 and 4, none of them
+  standing. Leaving for good 40 m aside is told at the same second as before (on foot 26-39 s straight aside, 5 m/s by
+  bicycle 15-18 s).
 - Positions less accurate than 50 m count neither way (OsmAnd's 50 m for routing, Ferrostar's accuracy
   limit).
 - Back on the route at the first position within 0.75 of the matching distance (our choice: no flicker at the edge;

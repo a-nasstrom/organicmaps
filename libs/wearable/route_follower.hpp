@@ -102,6 +102,9 @@ public:
     // one to take; the way back to it once that is sure. On the approach how far that is, or the route itself where it
     // is near. None on it and in a break.
     std::optional<double> m_metersToRouteShown;
+    // Not matched, and not off the route: the GPS wanders, the user's own speed and course keep them on it.
+    // The next turn is still the one to take.
+    bool m_isWander = false;
     // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
     // RouteRebuild starts no later try without it, watchos F14).
     bool m_hasMapHere = true;

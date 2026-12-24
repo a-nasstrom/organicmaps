@@ -318,7 +318,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   self = [super init];
   if (self)
   {
-    _onRoute = state.m_onRoute;
+    _onRoute = state.m_onRoute || state.m_isWander;
     _offRouteCount = offRouteCount;
     _voiceText = @"";
     _finished = state.m_finished;
