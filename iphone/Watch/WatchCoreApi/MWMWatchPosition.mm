@@ -285,11 +285,6 @@ static_assert(wearable::kLookColorsCount == 30);
   return next ? [NSDate dateWithTimeIntervalSinceNow:*next - now] : nil;
 }
 
-+ (double)wayCourse:(double)course routeCourse:(double)routeCourse
-{
-  return wearable::GetWayCourse(course, routeCourse);
-}
-
 + (BOOL)isTurnPanelDue:(double)metersToTurn bicycle:(BOOL)bicycle secondsSinceTold:(double)secondsSinceTold
 {
   return wearable::screen::IsTurnPanelDue(metersToTurn, bicycle, secondsSinceTold);
@@ -382,10 +377,10 @@ static_assert(wearable::kLookColorsCount == 30);
   return _heading.GetLook().value_or(-1);
 }
 
-- (double)course
+- (double)wayCourseOnRoute:(double)routeCourse
 {
   _heading.Advance(Now());
-  return _heading.GetCourse().value_or(-1);
+  return _heading.GetWayCourse(routeCourse);
 }
 
 - (double)speed

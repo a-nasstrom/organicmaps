@@ -586,12 +586,6 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeWayCourse(JNIEnv *, jclass, jdouble course,
-                                                                                       jdouble routeCourse)
-{
-  return wearable::GetWayCourse(course, routeCourse);
-}
-
 // What both watch apps list and in which order (wearable/screen_lists.hpp): numbers of the core's enums.
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMenu(
     JNIEnv * env, jclass, jboolean isActive, jboolean hasPhoneRoute, jboolean isRecording, jboolean hasPosition)
@@ -688,6 +682,13 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
   reinterpret_cast<wearable::PositionHeading *>(heading)->SetMoving(static_cast<bool>(isMoving), seconds);
 }
 
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingWayCourse(JNIEnv *, jclass,
+                                                                                              jlong heading,
+                                                                                              jdouble routeCourse)
+{
+  return reinterpret_cast<wearable::PositionHeading *>(heading)->GetWayCourse(routeCourse);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingOuting(JNIEnv *, jclass, jlong heading,
                                                                                         jboolean isOuting)
 {
@@ -705,15 +706,14 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
                                                                 seconds);
 }
 
-// At the time: the look, the trusted course, the speed (each negative when not known), 1 when settled.
+// At the time: the look, the speed (each negative when not known), 1 when settled.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingState(JNIEnv * env, jclass,
                                                                                                jlong heading,
                                                                                                jdouble seconds)
 {
   auto & h = *reinterpret_cast<wearable::PositionHeading *>(heading);
   h.Advance(seconds);
-  double const values[] = {h.GetLook().value_or(-1), h.GetCourse().value_or(-1), h.GetSpeed(),
-                           h.IsSettled() ? 1.0 : 0.0};
+  double const values[] = {h.GetLook().value_or(-1), h.GetSpeed(), h.IsSettled() ? 1.0 : 0.0};
   jdoubleArray array = env->NewDoubleArray(std::size(values));
   env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;

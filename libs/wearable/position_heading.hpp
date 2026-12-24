@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 namespace wearable
 {
@@ -122,6 +123,12 @@ public:
   std::optional<double> GetLook() const { return m_look.Get(); }
   // The last trusted course, held for a while when slower; none before the first and once it is too old.
   std::optional<double> GetCourse() const;
+  // Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
+  // when going across or against it (within a quarter turn). The course lags the route's turns, by two steps of the
+  // positions when the GPS gives none: along the route as it went until just now is along it still, else two turns
+  // close by swing the map there, back and there again. `routeCourse` negative off the route; negative without a
+  // course.
+  double GetWayCourse(double routeCourse);
   bool IsCourseTrusted() const { return m_isCourseTrusted; }
   // The GPS's speed, else the speed of the last positions while their course is fresh; negative when not known.
   double GetSpeed() const;
@@ -158,6 +165,13 @@ private:
     double m_course = 0;
     double m_seconds = 0;
   };
+  // The route's directions the user went along lately, the last one the latest.
+  struct RouteCourse
+  {
+    double m_course = 0;
+    double m_seconds = 0;
+  };
+  std::vector<RouteCourse> m_routeCourses;
   std::optional<Anchor> m_anchor;
   std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;

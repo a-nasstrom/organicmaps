@@ -622,4 +622,73 @@ UNIT_TEST(PositionHeading_Settles)
   course.Advance(100);
   TEST_EQUAL(*course.Get(), held, ());
 }
+double constexpr kLat = 46.62;
+double constexpr kLon = 14.30;
+
+UNIT_TEST(PositionHeading_WayCourse)
+{
+  auto const get = [](double course, double routeCourse)
+  {
+    PositionHeading heading;
+    if (course >= 0)
+      heading.OnFix(kLat, kLon, 5, course, 1.4, 0);
+    return heading.GetWayCourse(routeCourse);
+  };
+  // Off the route, or without a course.
+  TEST_ALMOST_EQUAL_ABS(get(45, -1), 45.0, 1e-9, ());
+  TEST_LESS(get(-1, 90), 0, ());
+  TEST_LESS(get(-1, -1), 0, ());
+
+  // On the route the course's noise does not turn the arrow, across north too.
+  TEST_EQUAL(get(80, 90), 90, ());
+  TEST_EQUAL(get(350, 10), 10, ());
+  TEST_EQUAL(get(20, 340), 340, ());
+
+  // Across or against the route: the course.
+  TEST_ALMOST_EQUAL_ABS(get(181, 90), 181.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(get(270, 90), 270.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(get(185, 5), 185.0, 1e-9, ());
+}
+
+// The recheck's P3-1 on Wear OS: two turns of a route 8 m apart, 270, 192, then 159 degrees. The arrow and the map
+// turn once at each, not back to the west while the course lags, with the GPS's course and with the positions' one.
+UNIT_TEST(PositionHeading_WayCourseAtTurnsCloseBy)
+{
+  for (bool const hasGpsCourse : {false, true})
+  {
+    PositionHeading heading;
+    double lat = kLat, lon = kLon, t = 0;
+    // Goes `meters` by `course` where the route's direction is `routeCourse`.
+    auto const walk = [&](double course, double routeCourse, double meters, auto const & check)
+    {
+      for (double gone = 0; gone < meters; gone += 1.4)
+      {
+        t += 1;
+        lat += 1.4 * std::cos(course * M_PI / 180) / 111'320.0;
+        lon += 1.4 * std::sin(course * M_PI / 180) / (111'320.0 * std::cos(kLat * M_PI / 180));
+        heading.OnFix(lat, lon, 5, hasGpsCourse ? course : -1, hasGpsCourse ? 1.4 : -1, t);
+        check(heading.GetWayCourse(routeCourse), gone);
+      }
+    };
+    auto const isRoute = [&](double expected)
+    { return [&, expected](double way, double gone) { TEST_EQUAL(way, expected, (hasGpsCourse, gone)); }; };
+    auto const any = [](double, double) {};
+    walk(270, 270, 60, any);
+    walk(270, 270, 20, isRoute(270));
+    walk(192, 192, 8, isRoute(192));
+    walk(159, 159, 60, isRoute(159));
+
+    // Turned back later on, the arrow turns with the user, and goes back along the turns without the route's direction.
+    double turnedAfter = -1;
+    walk(339, 159, 55, [&](double way, double gone)
+    {
+      if (turnedAfter < 0 && std::abs(std::remainder(way - 339, 360.0)) < 10)
+        turnedAfter = gone;
+      if (turnedAfter >= 0)
+        TEST_NOT_EQUAL(way, 159, (hasGpsCourse, gone));
+    });
+    TEST(turnedAfter >= 0 && turnedAfter < 50, (hasGpsCourse, turnedAfter));
+    walk(12, 192, 8, [&](double way, double gone) { TEST_NOT_EQUAL(way, 192, (hasGpsCourse, gone)); });
+  }
+}
 }  // namespace position_heading_tests

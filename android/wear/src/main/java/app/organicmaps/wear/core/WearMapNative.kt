@@ -376,10 +376,6 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMarkerGet(marker: Long, view: Int): DoubleArray
 
-    /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
-    @JvmStatic
-    external fun nativeWayCourse(course: Double, routeCourse: Double): Double
-
     /** What tells a round trip apart in its list: its stop nearest the middle of its way (screen::GetLoopPlace). */
     @JvmStatic
     external fun nativeLoopPlace(stopNames: Array<String>): String
@@ -442,6 +438,10 @@ internal object WearMapNative {
     /** Whether the user moves: moving, the course is trusted from 0.5 m/s; standing, held 8 s, then gone. */
     @JvmStatic
     external fun nativeHeadingMoving(heading: Long, isMoving: Boolean, seconds: Double)
+
+    /** Where the user goes: along the route while on it, else the course; negative ones are not known. */
+    @JvmStatic
+    external fun nativeHeadingWayCourse(heading: Long, routeCourse: Double): Double
 
     /** An outing goes on: it begins without the course held from before it. */
     @JvmStatic

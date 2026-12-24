@@ -690,10 +690,7 @@ internal class MapModel(
 
     // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
     // Negative before the first course.
-    private fun bearing(): Double {
-        val course = positionHeading.course ?: return -1.0
-        return WearMapNative.nativeWayCourse(course, routeSnap?.course ?: -1.0)
-    }
+    private fun bearing(): Double = positionHeading.wayCourse(routeSnap?.course)
 
     private fun didUpdate(location: Location) {
         rest.onPosition(location)

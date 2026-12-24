@@ -1529,9 +1529,7 @@ final class MapModel: NSObject, ObservableObject {
   /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
   /// Negative before the first course.
   private var bearing: Double {
-    let course = positionHeading.course
-    guard course >= 0 else { return -1 }
-    return WatchPosition.wayCourse(course, routeCourse: routeSnap?.course ?? -1)
+    positionHeading.wayCourse(routeCourse: routeSnap?.course ?? -1)
   }
 
   /// The recovered workout ended before a fix: its last position is no longer the user's.

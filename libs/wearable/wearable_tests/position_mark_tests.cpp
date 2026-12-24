@@ -147,7 +147,7 @@ UNIT_TEST(PositionMark_StandingKeepsTheLastDirection)
       PositionMarker marker;
       auto const aim = [&](bool isOuting)
       {
-        marker.Aim(isOuting, GetWayCourse(heading.GetCourse().value_or(-1), routeCourse), look);
+        marker.Aim(isOuting, heading.GetWayCourse(routeCourse), look);
         marker.Step(kAtOnce);
       };
       heading.SetMoving(true, 0);
@@ -298,23 +298,5 @@ UNIT_TEST(PositionMark_Angles)
     marker.Step(kAtOnce);
     TestMark(marker, Shown::Arrow, to, "Course");
   }
-}
-
-UNIT_TEST(PositionMark_WayCourse)
-{
-  // Off the route, or without a course.
-  TEST_EQUAL(GetWayCourse(45, -1), 45, ());
-  TEST_LESS(GetWayCourse(-1, 90), 0, ());
-  TEST_LESS(GetWayCourse(-1, -1), 0, ());
-
-  // On the route the course's noise does not turn the arrow, across north too.
-  TEST_EQUAL(GetWayCourse(80, 90), 90, ());
-  TEST_EQUAL(GetWayCourse(350, 10), 10, ());
-  TEST_EQUAL(GetWayCourse(20, 340), 340, ());
-
-  // Across or against the route: the course.
-  TEST_EQUAL(GetWayCourse(180, 90), 180, ());
-  TEST_EQUAL(GetWayCourse(270, 90), 270, ());
-  TEST_EQUAL(GetWayCourse(185, 5), 185, ());
 }
 }  // namespace position_mark_tests
