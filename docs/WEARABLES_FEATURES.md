@@ -285,8 +285,8 @@ History: b5c3813.
 
 ## Wrong way
 
-What the user sees: going back along the route, a tap and an orange "Turn around" instead of the next
-turn, until going the route's way again.
+What the user sees: going back along the route, an orange "Turn around" instead of the next turn, until going the
+route's way again; a tap once that is sure.
 
 Rules:
 - The course is the GPS's when moving at 0.7 m/s or more, else from the positions 10 m or more apart.
@@ -296,6 +296,15 @@ Rules:
   10 s).
 - Also off the route within 50 m of it, by its nearest segment: the matching follows the route forward
   only and soon loses a user going back.
+- Shown sooner than told: from 8 m back by the positions (as the arrow turns, see
+  [Position on the route](#position-on-the-route)) with the receiver's own course against the route too (our choice).
+  The old turn, its distance growing, stood there until it was told. Simulated on foot, a position each 5 m: gone 7-10 s
+  after turning around, 18-22 s before; each 10 m 15-22 s, 23-29 s before; by bicycle 2-5 s, 4-8 s before. Without the
+  receiver's speed and course a wander along the route looks the same: shown when told, as before (22-36 s on foot).
+- Not by a wander of the GPS: while the receiver tells that the user stands or goes on, it is neither shown nor told,
+  for 75 s at most. Simulated, up to 40 m along the route and across it for 20-60 s: none of 2880, told in 224 of the
+  1440 standing before.
+- Not where a track itself comes back, some meters before its far end: that is its way back.
 - Told once (`Notice::TurnAround`, haptic `.retry`) until the user goes the right way again.
 - Not on the approach within the corridor of a part of the route that may be joined there: the approach often comes back
   along the trail, and going along the trail itself is no mistake. It is held until the user is away from it.
@@ -308,10 +317,12 @@ Wear OS: the same state.
 
 Tests: `RouteFollower_WrongWay` (by the GPS course and by positions), `RouteFollower_StepsBackAreNotWrongWay`,
 `GuidanceSimulation_WalkingBack`, `GuidanceSimulation_AlongTheTrailAgainstTheApproach`,
-`GuidanceSimulation_TurnAroundHeldAtTheTrail`;
+`GuidanceSimulation_TurnAroundHeldAtTheTrail`, `GuidanceSimulation_TurnedBackTheOldTurnGoes` (with both panels),
+`GuidanceSimulation_WanderIsNotTurningBack`, `GuidanceSimulation_BackBeforeTheFarEndIsNotAgainst`;
 the noisy walks check no false "turn around".
 
-Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions.
+Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions, the tap some 10 s later. The
+emulators' `geo fix` always tells the course 0 (north), their test provider none.
 
 History: step 2 (20 m of way back), 8b91a10, a40cb4f.
 
@@ -336,7 +347,7 @@ Rules:
   standing, by the compass.
 - Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
   two of them in a row (our choice): the way done tells it before the course does, which without the GPS's needs 30 m,
-  and before "Turn around", which needs 20 m to be sure.
+  and before the tap of "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
 
 Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing` (`GetBearingAt`);

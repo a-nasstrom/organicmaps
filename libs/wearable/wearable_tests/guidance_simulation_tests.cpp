@@ -8,6 +8,7 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/route_rebuild.hpp"
+#include "wearable/side_panel.hpp"
 #include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
@@ -2726,5 +2727,183 @@ UNIT_TEST(GuidanceSimulation_OffRouteCourse)
   TEST(state.m_offRoute, ());
   TEST(guidance.GetOffRouteCourse(), ());
   TEST_ALMOST_EQUAL_ABS(*guidance.GetOffRouteCourse(), 90.0, 2.0, ());
+}
+
+// A user along a straight stretch to a turn (north) who turns around, or whose GPS wanders along the line.
+struct Stretch
+{
+  VehicleType m_type = VehicleType::Pedestrian;
+  double m_speedMps = 1.4;
+  double m_filterMeters = 5;
+  // Between the receiver's positions.
+  int m_stepSeconds = 1;
+  double m_accuracyMeters = 5;
+  bool m_hasVelocity = true;
+  bool m_isTrack = false;
+  // After 60 s: turned around, going on, else standing.
+  bool m_turnsBack = false;
+  bool m_goesOn = false;
+  // The wander: by this course, how far, how long.
+  double m_wanderDegrees = 0;
+  double m_wanderMeters = 0;
+  double m_wanderSeconds = 0;
+  uint32_t m_seed = 1;
+};
+
+struct StretchResult
+{
+  // Seconds from the turning around, or from the wander's start: the old turn gone from the panel for good, both panels
+  // telling to turn around, the notice of it.
+  std::optional<double> m_turnGoneSeconds;
+  std::optional<double> m_wrongWaySeconds;
+  std::optional<double> m_noticeSeconds;
+};
+
+StretchResult WalkStretch(Stretch const & stretch)
+{
+  double constexpr kEventTime = 60;
+  double constexpr kRampSeconds = 6;
+  double const start = 1'800'000'000;
+  double const turnAt = 200 + stretch.m_speedMps * (stretch.m_goesOn ? 200 : kEventTime) + 12;
+  std::vector<m2::PointD> const line = {kWalkStart, Offset(0, turnAt), Offset(500, turnAt)};
+  Guidance guidance(stretch.m_isTrack ? MakeTrack(line) : MakeRoadRoute(line, stretch.m_type), stretch.m_type);
+  std::mt19937 random(stretch.m_seed);
+  std::normal_distribution<double> noise(0, 1);
+  StretchResult result;
+  double north = 200, driftEast = 0, driftNorth = 0;
+  std::optional<m2::PointD> last;
+  for (int t = 0; t < 150; ++t)
+  {
+    double const since = t - kEventTime;
+    bool const isBack = stretch.m_turnsBack && since >= 0;
+    double const speed = since < 0 || isBack || stretch.m_goesOn ? stretch.m_speedMps : 0;
+    north += isBack ? -speed : speed;
+    driftEast = 0.9 * driftEast + 0.9 * noise(random);
+    driftNorth = 0.9 * driftNorth + 0.9 * noise(random);
+    double const share =
+        std::clamp(std::min(since, stretch.m_wanderSeconds - since) / kRampSeconds, 0.0, 1.0) * stretch.m_wanderMeters;
+    double const speedNoise = 0.1 * noise(random);
+    double const courseNoise = 8 * noise(random);
+    double const wander = stretch.m_wanderDegrees * M_PI / 180;
+    auto const position = Offset(driftEast + share * std::sin(wander), north + driftNorth + share * std::cos(wander));
+    if (t % stretch.m_stepSeconds != 0)
+      continue;
+    if (last && mercator::DistanceOnEarth(*last, position) < stretch.m_filterMeters)
+      continue;
+    last = position;
+    auto fix = FixAt(position, start + t);
+    fix.m_horizontalAccuracy = stretch.m_accuracyMeters;
+    if (stretch.m_hasVelocity)
+    {
+      fix.m_speed = std::max(speed + speedNoise, 0.0);
+      if (speed > 0)
+        fix.m_bearing = std::fmod(360 + (isBack ? 180 : 0) + courseNoise, 360);
+    }
+    auto const state = guidance.Update(fix);
+
+    screen::SidePanelInput input;
+    input.m_route.emplace();
+    if (state.m_onRoute || state.m_isWander)
+      input.m_route->m_metersToTurn = state.m_distanceToTurnMeters;
+    input.m_route->m_isTurnDue = state.m_isTurnPanelDue;
+    input.m_route->m_isOffRoute = state.m_isOffRouteShown;
+    input.m_route->m_metersToRoute = state.m_metersToRouteShown;
+    input.m_route->m_isWrongWay = state.m_wrongWay;
+    bool const isTurnShown = screen::GetSidePanel(input).m_turn.has_value();
+    auto const minimal = screen::GetMinimalPanel(input, false /* isRerouting */);
+    // Both agree.
+    TEST(isTurnShown || !minimal.m_turn, ());
+    if (since < 0)
+      continue;
+    if (isTurnShown)
+      result.m_turnGoneSeconds.reset();
+    else if (!result.m_turnGoneSeconds)
+      result.m_turnGoneSeconds = since;
+    if (minimal.m_state == screen::MinimalState::WrongWay && !result.m_wrongWaySeconds)
+      result.m_wrongWaySeconds = since;
+    if (state.m_notice == RouteFollower::Notice::TurnAround && !result.m_noticeSeconds)
+      result.m_noticeSeconds = since;
+  }
+  return result;
+}
+
+// The old turn, its distance growing, stood in the panel until "turn around" was sure: on foot 16-36 s. By the
+// receiver's own course it goes with the position 8 m back, both panels tell to turn around; the notice as before.
+UNIT_TEST(GuidanceSimulation_TurnedBackTheOldTurnGoes)
+{
+  for (bool const isTrack : {false, true})
+    for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
+      for (bool const hasVelocity : {true, false})
+        for (double const filter : {5.0, 10.0})
+          for (int const step : {1, 4})
+            for (uint32_t seed = 1; seed <= 5; ++seed)
+            {
+              Stretch stretch;
+              stretch.m_type = type;
+              stretch.m_speedMps = type == VehicleType::Bicycle ? 5 : 1.4;
+              stretch.m_isTrack = isTrack;
+              stretch.m_hasVelocity = hasVelocity;
+              stretch.m_filterMeters = filter;
+              stretch.m_stepSeconds = step;
+              stretch.m_turnsBack = true;
+              stretch.m_seed = seed;
+              auto const result = WalkStretch(stretch);
+              TEST(result.m_turnGoneSeconds && result.m_noticeSeconds,
+                   (isTrack, type, hasVelocity, filter, step, seed));
+              TEST(result.m_wrongWaySeconds == result.m_turnGoneSeconds, (isTrack, type, filter, step, seed));
+              if (hasVelocity)
+                TEST_LESS_OR_EQUAL(*result.m_turnGoneSeconds, (10 + 2 * filter) / stretch.m_speedMps + 2 * step,
+                                   (isTrack, type, filter, step, seed));
+              else
+                TEST(result.m_turnGoneSeconds == result.m_noticeSeconds, (isTrack, type, filter, step, seed));
+            }
+}
+
+// A wander of the GPS along the route or across it, the user standing or going on, is not turning back.
+UNIT_TEST(GuidanceSimulation_WanderIsNotTurningBack)
+{
+  for (bool const isMoving : {false, true})
+    for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
+      for (double const filter : {5.0, 10.0})
+        for (double const accuracy : {5.0, 25.0})
+          for (double const degrees : {0.0, 90.0, 180.0})
+            for (double const meters : {0.0, 15.0, 25.0, 40.0})
+              for (double const seconds : {20.0, 40.0, 60.0})
+                for (uint32_t seed = 1; seed <= 5; ++seed)
+                {
+                  Stretch stretch;
+                  stretch.m_type = type;
+                  stretch.m_speedMps = type == VehicleType::Bicycle ? 5 : 1.4;
+                  stretch.m_filterMeters = filter;
+                  stretch.m_accuracyMeters = accuracy;
+                  stretch.m_goesOn = isMoving;
+                  stretch.m_wanderDegrees = degrees;
+                  stretch.m_wanderMeters = meters;
+                  stretch.m_wanderSeconds = seconds;
+                  stretch.m_seed = seed;
+                  auto const result = WalkStretch(stretch);
+                  TEST(!result.m_wrongWaySeconds && !result.m_noticeSeconds,
+                       (isMoving, type, filter, accuracy, degrees, meters, seconds, seed));
+                }
+}
+
+// Turned back some meters before the far end of an out-and-back: that is its way back, not against it.
+UNIT_TEST(GuidanceSimulation_BackBeforeTheFarEndIsNotAgainst)
+{
+  for (double const before : {5.0, 15.0, 30.0})
+  {
+    Guidance guidance(MakeTrack({kWalkStart, Offset(0, 300), kWalkStart}), VehicleType::Pedestrian);
+    double north = 100;
+    bool isBack = false;
+    for (int t = 0; t < 300 && north > 50; ++t)
+    {
+      isBack |= north > 300 - before;
+      north += isBack ? -1.4 : 1.4;
+      auto fix = FixAt(Offset(0, north), 1'800'000'000 + t);
+      fix.m_speed = 1.4;
+      fix.m_bearing = isBack ? 180 : 0;
+      TEST(!guidance.Update(fix).m_wrongWay, (before, t, north));
+    }
+  }
 }
 }  // namespace guidance_simulation_tests

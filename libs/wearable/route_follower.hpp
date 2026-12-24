@@ -81,7 +81,7 @@ public:
     Notice m_notice = Notice::None;
     // A stop of the route was just passed: the guidance goes on to the next one.
     bool m_stopReached = false;
-    // On the route but going against it.
+    // On the route but going against it: for the screens, 8 m back; Notice::TurnAround comes once that is sure, 20 m.
     bool m_wrongWay = false;
     // On the approach to the route's start (Guidance): the state is the approach's, m_leftMeters and m_leftSeconds
     // are to the start, m_arrivalSeconds the whole way; the screens say "to the start" on those two (run G7).
@@ -215,6 +215,7 @@ private:
   // taken from.
   uint32_t m_wrongWayCount = 0;
   std::optional<m2::PointD> m_wrongWayStart;
+  double m_wrongWayStartTime = 0;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
   // The last one known; negative before.
@@ -230,6 +231,8 @@ private:
   std::optional<bool> m_isGoingBack;
   std::optional<double> m_farthestMeters;
   uint32_t m_returnPositions = 0;
+  // Going back by the receiver's own course too, where it gives one.
+  bool m_isTurnedBack = false;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();
