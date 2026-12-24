@@ -131,8 +131,7 @@ internal class MapModel(
 
     private val tilt = TiltGlide()
     private val tiltRule get() = TiltRule(outing.isOuting, isBicycle, settings.tiltDegrees.toDouble())
-    private var shownLat: Double? = null
-    private var shownLon = 0.0
+    private val shownPosition = ShownPosition()
     private var shownMapHeading = 0.0
     private val positionMarker = PositionMarker()
     private var returning: Returning? = null
@@ -520,7 +519,7 @@ internal class MapModel(
         isFollowing = true
         returning = null
         slide = null
-        val target = shownLat?.let { it to shownLon } ?: myLocation?.let { it.latitude to it.longitude } ?: return
+        val target = shownPosition.place ?: myPosition() ?: return
         val minZoom =
             if (outing.isOuting) WearMapNative.nativeGuidedZoom(isBicycle, positionHeading.speed) else MY_POSITION_ZOOM
         if (zoom < minZoom) animateZoom(minZoom)
@@ -577,23 +576,12 @@ internal class MapModel(
     private fun moveShown() {
         positionHeading.update()
         val target = shownCoordinate()
-        val current = shownLat
-        val jumps =
-            target == null ||
-                current == null ||
-                metersBetween(current, shownLon, target.first, target.second) > SMOOTHING_MAX_JUMP_M
-        if (!smoothsMovement() || jumps) {
+        if (!smoothsMovement() || target == null || shownPosition.isFarFrom(target)) {
             stopAnimating()
             returning = null
-            target?.let {
-                shownLat = it.first
-                shownLon = it.second
-            }
+            target?.let(shownPosition::jumpTo)
             shownMapHeading = turning.heading
-            if (isFollowing && target != null) {
-                lat = target.first
-                lon = target.second
-            }
+            if (isFollowing && target != null) centerOn(target)
             publish()
             return
         }
@@ -622,12 +610,8 @@ internal class MapModel(
         // All stepped every frame: the zoom, the slide and the tilt go on together.
         val zoomedAndSlid = stepZoom(now) and stepSlide(now) and tilt.step(seconds)
         val returned = (returning?.share ?: 1.0) >= 1.0
-        val shown = shownLat
-        if (isFollowing && shown != null) {
-            val center = returning?.center(shown, shownLon) ?: (shown to shownLon)
-            lat = center.first
-            lon = center.second
-        }
+        val shown = shownPosition.place
+        if (isFollowing && shown != null) centerOn(returning?.center(shown.first, shown.second) ?: shown)
         if (returned) returning = null
         if (glided && returned && zoomedAndSlid) {
             isAnimating = false
@@ -642,27 +626,8 @@ internal class MapModel(
         // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
         // them by its steps of 5°.
         updateMapHeading()
-        val position = 1 - exp(-seconds / POSITION_SMOOTHING_S)
         val turnShare = 1 - exp(-seconds / TURN_SMOOTHING_S)
-        var done = true
-        val target = shownCoordinate()
-        val current = shownLat
-        if (target != null && current != null) {
-            val nextLat = current + (target.first - current) * position
-            val nextLon = shownLon + (target.second - shownLon) * position
-            val left = metersBetween(nextLat, nextLon, target.first, target.second)
-            if (left < GLIDE_DONE_M) {
-                shownLat = target.first
-                shownLon = target.second
-            } else {
-                shownLat = nextLat
-                shownLon = nextLon
-                done = false
-            }
-        } else if (target != null) {
-            shownLat = target.first
-            shownLon = target.second
-        }
+        val done = shownPosition.step(shownCoordinate(), seconds)
         val (headingNow, headingDone) = turn(shownMapHeading, turning.heading, turnShare)
         shownMapHeading = headingNow
         aimMark()
@@ -830,7 +795,7 @@ internal class MapModel(
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation
         val place =
-            if (location == null) resumedAt else shownLat?.let { it to shownLon } ?: shownCoordinate()
+            if (location == null) resumedAt else shownPosition.place ?: shownCoordinate()
         val accuracy = location?.accuracy?.toDouble() ?: 0.0
         val isDimmed = location == null || markTracker.isPositionLost
         return place?.let { positionMarker.at(it, view, camera.heading, accuracy, isDimmed) }
@@ -854,10 +819,7 @@ internal class MapModel(
 // MapModel.swift, Constants.
 private const val DEFAULT_ZOOM = 15.0
 private const val MY_POSITION_ZOOM = 16.0
-private const val POSITION_SMOOTHING_S = 0.3
 private const val TURN_SMOOTHING_S = 0.12
-private const val SMOOTHING_MAX_JUMP_M = 300.0
-private const val GLIDE_DONE_M = 0.3
 private const val GLIDE_DONE_DEGREES = 0.5
 private const val RETURN_DELAY_MS = 10_000L
 
@@ -879,12 +841,6 @@ private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boo
 // The first and the last point.
 private fun ends(latLons: FloatArray): DoubleArray =
     (latLons.take(2) + latLons.takeLast(2)).map(Float::toDouble).toDoubleArray()
-
-private fun metersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val result = FloatArray(1)
-    Location.distanceBetween(lat1, lon1, lat2, lon2, result)
-    return result[0].toDouble()
-}
 
 /** Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel. */
 internal data class WorkoutMark(val isMoving: Boolean, val isLost: Boolean, val isBicycle: Boolean)
