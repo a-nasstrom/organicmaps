@@ -360,7 +360,13 @@ internal object WearMapNative {
 
     /** The way's course and the compass's look negative when not known. */
     @JvmStatic
-    external fun nativeMarkerAim(marker: Long, isOuting: Boolean, wayCourse: Double, look: Double)
+    external fun nativeMarkerAim(
+        marker: Long,
+        isOuting: Boolean,
+        wayCourse: Double,
+        look: Double,
+        isMapTurned: Boolean,
+    )
 
     /** One step of the glide; infinite seconds: at once. */
     @JvmStatic
@@ -463,6 +469,13 @@ internal object WearMapNative {
     /** At the time: the look, the trusted course, the speed (each negative when not known), 1 when settled. */
     @JvmStatic
     external fun nativeHeadingState(heading: Long, seconds: Double): DoubleArray
+
+    /**
+     * How the map turns (wearable::GetMapTurn): asked to turn with the user, on an outing along the way, without one
+     * along the compass.
+     */
+    @JvmStatic
+    external fun nativeMapTurn(isOuting: Boolean, isHeadingUp: Boolean): Int
 
     /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
     @JvmStatic

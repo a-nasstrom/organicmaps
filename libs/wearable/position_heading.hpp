@@ -44,7 +44,9 @@ public:
   explicit HeadingMean(Params const & params);
 
   void Add(double degrees, double seconds);
-  // The mean at the time; earlier times are ignored.
+  // A sample that is a turn for sure, not noise: the mean turns to it at once.
+  void TurnTo(double degrees, double seconds);
+  // The mean at the time; earlier times are ignored. A turn begun goes through, also when no sample comes meanwhile.
   void Advance(double seconds);
   void Reset();
 
@@ -84,11 +86,16 @@ enum class MapTurn
 {
   // North up: as asked, and off navigation unless asked otherwise.
   NorthUp,
-  // Along the compass around the user, by the position button off navigation.
+  // Along the compass around the user, by the position button without an outing.
   AlongCompass,
-  // Along the way while navigating.
+  // Along the way on an outing.
   AlongWay,
 };
+
+// How the map asked to turn with the user (isHeadingUp) turns: on an outing, a recording as well as a navigation, the
+// way the user goes, however the watch is held (the owner's rule, 2026-12-24); looking at the map without one, along
+// the compass.
+MapTurn GetMapTurn(bool isOuting, bool isHeadingUp);
 
 // The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
 // gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the
@@ -136,9 +143,12 @@ public:
   bool IsSettled() const { return m_look.IsSettled() && m_course.IsSettled(); }
 
 private:
-  // The course of the positions since then.
-  void OnCourse(double course, double speed, double fromSeconds, double seconds);
+  // The course of the positions since then; isTurn when it is a turn for sure.
+  void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isTurn = false);
   bool IsCourseGone(double seconds) const;
+  struct Anchor;
+  // The position the user turned back at and has walked from to the last one; none while going on.
+  std::optional<Anchor> FindTurnBack() const;
   // The user went straight on where the route turned last.
   bool IsTurnPassed() const;
 
@@ -156,7 +166,8 @@ private:
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
   // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
-  // the GPS's speed when it has one.
+  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more: there one step
+  // is enough, from the turn itself, walked evenly over several positions while moving for sure (FindTurnBack).
   struct Anchor
   {
     double m_lat = 0;
@@ -186,6 +197,8 @@ private:
   std::vector<RouteCourse> m_routeCourses;
   Anchor m_lastFix;
   std::optional<Anchor> m_anchor;
+  // The last positions without the GPS's course, for FindTurnBack.
+  std::vector<Anchor> m_lastFixes;
   std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;
   double m_fixSeconds = 0;

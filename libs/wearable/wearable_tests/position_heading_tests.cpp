@@ -385,6 +385,56 @@ UNIT_TEST(PositionHeading_MapTurnedOnceADirectionIsKnown)
   TEST(!IsMapTurned(MapTurn::NorthUp, true, 90, 90), ());
 }
 
+// A recording with the map turned with the user, the watch looking across the way: along the way, by the compass before
+// the first course and standing; without an outing by the compass (the owner's rule, 2026-12-24).
+UNIT_TEST(PositionHeading_RecordingTurnsTheMapAlongTheWay)
+{
+  TEST(GetMapTurn(true /* isOuting */, true /* isHeadingUp */) == MapTurn::AlongWay, ());
+  TEST(GetMapTurn(false, true) == MapTurn::AlongCompass, ());
+  TEST(GetMapTurn(true, false) == MapTurn::NorthUp && GetMapTurn(false, false) == MapTurn::NorthUp, ());
+
+  double constexpr kLook = 200;
+  double constexpr kWay = 90;
+  for (bool const isOuting : {true, false})
+  {
+    for (bool const hasCompass : {true, false})
+    {
+      SessionWalk walk;
+      walk.m_heading.SetOuting(isOuting);
+      double map = 0;
+      bool isTurned = false;
+      // The map after a second of it; the compass told each time.
+      auto const second = [&](double speed, bool isMoving)
+      {
+        if (hasCompass)
+          walk.m_heading.OnCompass(kLook, walk.m_seconds);
+        walk.Second(speed > 0 ? kWay : -1, speed, isMoving);
+        auto const turn = GetMapTurn(isOuting, true /* isHeadingUp */);
+        double const course = walk.m_heading.GetCourse().value_or(-1);
+        double const look = walk.m_heading.GetLook().value_or(-1);
+        map = TurnMap(turn, map, course, look, false /* force */);
+        isTurned = IsMapTurned(turn, isTurned, course, look);
+      };
+      for (int i = 0; i < 5; ++i)
+        second(0, false);
+      // Nothing known: north up, the position in the middle.
+      TEST_EQUAL(isTurned, hasCompass, (isOuting));
+      TEST_ALMOST_EQUAL_ABS(map, hasCompass ? kLook : 0.0, 1e-6, (isOuting));
+      for (int i = 0; i < 20; ++i)
+        second(1.4, true);
+      TEST(isTurned, ());
+      TEST_ALMOST_EQUAL_ABS(map, isOuting || !hasCompass ? kWay : kLook, 1.0, (isOuting, hasCompass));
+      // At a short stop the map stays, then the compass; without one it stays as it was.
+      for (int i = 0; i < 5; ++i)
+        second(0, false);
+      TEST_ALMOST_EQUAL_ABS(map, isOuting || !hasCompass ? kWay : kLook, 1.0, (isOuting, hasCompass));
+      for (int i = 0; i < 10; ++i)
+        second(0, false);
+      TEST_ALMOST_EQUAL_ABS(map, hasCompass ? kLook : kWay, 1.0, (isOuting, hasCompass));
+    }
+  }
+}
+
 UNIT_TEST(PositionHeading_SlowTurnBack)
 {
   // Back after a missed turn at 0.8 m/s: the arrow turns round with the user.
@@ -710,6 +760,135 @@ UNIT_TEST(PositionHeading_WayCourseAtTurnsCloseBy)
     });
     TEST(turnedAfter >= 0 && turnedAfter < 50, (hasGpsCourse, turnedAfter));
     walk(12, 192, 8, [&](double way, double gone) { TEST_NOT_EQUAL(way, 192, (hasGpsCourse, gone)); });
+  }
+}
+
+// Positions alone, a second apart, with noise: white (each fix on its own) or wandering as the GPS's (10 s).
+struct PositionWalk
+{
+  PositionWalk(double sigma, bool isWandering, int seed) : m_noise(sigma), m_isWandering(isWandering)
+  {
+    for (int i = 0; i < 1000 * seed; ++i)
+      m_noise();
+    m_east = m_noise();
+    m_north = m_noise();
+  }
+
+  void Second(double course, double speed, std::optional<bool> isMoving)
+  {
+    m_x += speed * std::sin(course * std::numbers::pi / 180);
+    m_y += speed * std::cos(course * std::numbers::pi / 180);
+    double const keep = m_isWandering ? std::exp(-0.1) : 0;
+    m_east = keep * m_east + std::sqrt(1 - keep * keep) * m_noise();
+    m_north = keep * m_north + std::sqrt(1 - keep * keep) * m_noise();
+    m_seconds += 1;
+    m_heading.SetMoving(isMoving, m_seconds);
+    m_heading.OnFix(kLat + (m_y + m_north) / 111'200.0, kLon + (m_x + m_east) / 76'480.0, m_accuracy, -1, -1,
+                    m_seconds);
+    m_heading.Advance(m_seconds + 0.9);
+  }
+
+  PositionHeading m_heading;
+  double m_seconds = 0;
+  double m_accuracy = 5;
+
+private:
+  Noise m_noise;
+  bool m_isWandering;
+  double m_x = 0, m_y = 0, m_east = 0, m_north = 0;
+};
+
+// The seconds from turning back until the course is within 30 degrees of the way back.
+int TurnBack(PositionWalk & walk, double course, double speed)
+{
+  int turned = -1;
+  for (int i = 1; i <= 60; ++i)
+  {
+    walk.Second(course, speed, true);
+    auto const shown = walk.m_heading.GetCourse();
+    TEST(shown, (course, speed, i));
+    bool const isBack = std::abs(Difference(*shown, course)) < 30;
+    if (turned < 0 && isBack)
+      turned = i;
+    // Once, not there and back again.
+    if (turned >= 0)
+      TEST(isBack, (course, speed, i, *shown));
+  }
+  return turned;
+}
+
+// The last recheck's P2-1 on Wear OS: without the GPS's course a turn back took 28-38 s, as its steps of 10 m began
+// before the turn. Now some 10 m from the turn itself, wherever in a step it is, there and back.
+UNIT_TEST(PositionHeading_TurnBackByPositions)
+{
+  struct Case
+  {
+    double m_speed;
+    double m_noise;
+    int m_maxSeconds;
+  };
+  for (auto const & c : {Case{0.8, 0, 14}, {1.4, 0, 9}, {1.4, 1, 10}, {5, 0, 5}, {5, 1, 5}})
+  {
+    for (int phase = 0; phase < 12; ++phase)
+    {
+      PositionWalk walk(c.m_noise, true /* isWandering */, phase);
+      for (int i = 0; i < 40 + phase; ++i)
+        walk.Second(0, c.m_speed, true);
+      for (double const course : {180, 0, 180})
+      {
+        int const turned = TurnBack(walk, course, c.m_speed);
+        TEST(turned > 0 && turned <= c.m_maxSeconds, (c.m_speed, c.m_noise, phase, course, turned));
+      }
+    }
+  }
+}
+
+// The positions' noise is no turn back: standing after a walk and walking slowly.
+UNIT_TEST(PositionHeading_TurnBackNoise)
+{
+  int constexpr kWalks = 30;
+  for (bool const isWandering : {false, true})
+  {
+    for (double const noise : {3, 6})
+    {
+      int turns = 0;
+      for (int seed = 0; seed < kWalks; ++seed)
+      {
+        PositionWalk walk(noise, isWandering, seed);
+        walk.m_accuracy = std::max(5.0, 1.5 * noise);
+        for (int i = 0; i < 60; ++i)
+        {
+          walk.Second(0, 0.8, true);
+          auto const course = walk.m_heading.GetCourse();
+          if (noise < 6)
+            TEST(!course || std::abs(Difference(*course, 0)) < 90, (isWandering, seed, i, *course));
+        }
+        double last = walk.m_heading.GetCourse().value_or(0);
+        // The session tells the stop some seconds later.
+        for (int i = 0; i < 120; ++i)
+        {
+          walk.Second(0, 0, i < 10);
+          auto const course = walk.m_heading.GetCourse();
+          if (!course || std::abs(Difference(*course, last)) < 60)
+            continue;
+          ++turns;
+          last = *course;
+        }
+      }
+      LOG(LINFO, ("Noise", noise, isWandering ? "wandering" : "white", "turns in", kWalks, "stops:", turns));
+      // At 6 m two steps of 10 m may still go the same way, as before the rule for the turn back: as often as then.
+      TEST_LESS_OR_EQUAL(turns, noise < 6 ? 0 : 2, (isWandering, noise));
+    }
+  }
+
+  // A jump of 12 m back and there again while walking: no turn.
+  PositionWalk walk(0, false, 0);
+  for (int i = 0; i < 40; ++i)
+    walk.Second(0, 1.4, true);
+  for (double const speed : {-12.0, 1.4, 1.4, 1.4, 12.0, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4})
+  {
+    walk.Second(0, speed, true);
+    TEST_LESS(std::abs(Difference(*walk.m_heading.GetCourse(), 0)), 45, (speed));
   }
 }
 }  // namespace position_heading_tests

@@ -27,6 +27,13 @@ double constexpr kMinDerivedMeters = 10;
 double constexpr kDerivedLifetimeSeconds = 20;
 // Two steps of the last positions the same way within this are a way walked; a jump and its way back are not.
 double constexpr kSameWayDegrees = 45;
+// Turned back: the way of the last positions is farther than this off the course (our choices from here on, checked on
+// simulated noise: PositionHeading_TurnBackNoise). Hairpins too.
+double constexpr kTurnedBackDegrees = 120;
+// It is walked, not jumped: for this long at least, and each position within this share of the way from where an even
+// walk would be then.
+double constexpr kTurnedBackSeconds = 4;
+double constexpr kTurnedBackMaxOffShare = 0.25;
 // The GPS's own smoothing of its course: that late it tells a turn (our choice).
 double constexpr kGpsCourseLagSeconds = 3;
 // Within a quarter turn of a way is along it.
@@ -165,15 +172,23 @@ void HeadingMean::Add(double degrees, double seconds)
   m_sampleSeconds = m_seconds;
 }
 
+void HeadingMean::TurnTo(double degrees, double seconds)
+{
+  Add(degrees, seconds);
+  m_recent = m_sample;
+  m_turning = true;
+}
+
 void HeadingMean::Advance(double seconds)
 {
   if (!m_hasValue || seconds <= m_seconds)
     return;
-  double const live =
-      std::min({seconds, m_sampleSeconds + m_params.m_maxSampleSeconds, m_seconds + kMaxAdvanceSeconds});
-  while (m_seconds < live)
+  double const last = std::min(seconds, m_seconds + kMaxAdvanceSeconds);
+  double const live = std::min(last, m_sampleSeconds + m_params.m_maxSampleSeconds);
+  // A turn begun goes through: the next course may be ten meters away.
+  while (m_seconds < (m_turning ? last : live))
   {
-    double const step = std::min(kStepSeconds, live - m_seconds);
+    double const step = std::min(kStepSeconds, (m_turning ? last : live) - m_seconds);
     Step(step);
     m_seconds += step;
   }
@@ -237,9 +252,12 @@ std::optional<double> HeadingMean::Get() const
 
 bool HeadingMean::IsSettled() const
 {
-  if (!m_hasValue || m_seconds >= m_sampleSeconds + m_params.m_maxSampleSeconds)
+  if (!m_hasValue)
     return true;
-  return !m_turning && std::abs(SignedAngle(m_mean, m_sample)) < kSettledDegrees;
+  if (m_turning)
+    return false;
+  return m_seconds >= m_sampleSeconds + m_params.m_maxSampleSeconds ||
+         std::abs(SignedAngle(m_mean, m_sample)) < kSettledDegrees;
 }
 
 PositionHeading::PositionHeading() : m_look(HeadingMean::Compass()), m_course(HeadingMean::Course()) {}
@@ -278,6 +296,7 @@ void PositionHeading::SetOuting(bool isOuting)
     // Nor by a step begun before it.
     m_anchor.reset();
     m_lastStep.reset();
+    m_lastFixes.clear();
     m_routeCourses.clear();
   }
   m_isOuting = isOuting;
@@ -299,13 +318,27 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
   {
     m_anchor = here;
     m_lastStep.reset();
+    m_lastFixes.clear();
     m_derivedSpeed = -1;
     OnCourse(course, speed, seconds - kGpsCourseLagSeconds, seconds);
     return;
   }
+  std::erase_if(m_lastFixes, [&](auto const & fix) { return seconds - fix.m_seconds > kDerivedLifetimeSeconds; });
+  m_lastFixes.push_back(here);
   if (!m_anchor)
   {
     m_anchor = here;
+    return;
+  }
+  if (auto const turn = FindTurnBack())
+  {
+    double const back = Bearing(turn->m_lat, turn->m_lon, lat, lon);
+    // The next step goes on from here, the same way.
+    m_anchor = here;
+    m_lastStep = {back, turn->m_seconds, seconds};
+    m_derivedSpeed = ms::DistanceOnEarth(turn->m_lat, turn->m_lon, lat, lon) / (seconds - turn->m_seconds);
+    m_derivedSeconds = seconds;
+    OnCourse(back, speed >= 0 ? speed : m_derivedSpeed, turn->m_seconds, seconds, true /* isTurn */);
     return;
   }
   double const meters = ms::DistanceOnEarth(m_anchor->m_lat, m_anchor->m_lon, lat, lon);
@@ -332,7 +365,42 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
   OnCourse(derived, trustedSpeed, lastStep->m_fromSeconds, seconds);
 }
 
-void PositionHeading::OnCourse(double course, double speed, double fromSeconds, double seconds)
+std::optional<PositionHeading::Anchor> PositionHeading::FindTurnBack() const
+{
+  // Only a way known is turned back from, and moving for sure: standing, the noise wanders as far.
+  if (m_isMoving != true || !GetCourse())
+    return {};
+  // The last position so far away, beyond both errors, and so long ago: the turn's soon after it. Before that it is one
+  // of the way there, and from it the way is not even.
+  Anchor const & here = m_lastFixes.back();
+  auto const meters = [&here](Anchor const & fix)
+  { return ms::DistanceOnEarth(fix.m_lat, fix.m_lon, here.m_lat, here.m_lon); };
+  auto const last = std::find_if(m_lastFixes.rbegin(), m_lastFixes.rend(), [&](auto const & fix)
+  {
+    return here.m_seconds - fix.m_seconds >= kTurnedBackSeconds &&
+           meters(fix) >= std::max(kMinDerivedMeters, fix.m_accuracy + here.m_accuracy);
+  });
+  if (last == m_lastFixes.rend())
+    return {};
+  auto const from = std::prev(last.base());
+  double const back = Bearing(from->m_lat, from->m_lon, here.m_lat, here.m_lon);
+  if (DegreesApart(back, m_lastCourse) < kTurnedBackDegrees)
+    return {};
+
+  double const total = meters(*from);
+  double const duration = here.m_seconds - from->m_seconds;
+  bool const isEven = std::all_of(from, m_lastFixes.end(), [&](auto const & fix)
+  {
+    double const share = (fix.m_seconds - from->m_seconds) / duration;
+    ms::LatLon const even(std::lerp(from->m_lat, here.m_lat, share), std::lerp(from->m_lon, here.m_lon, share));
+    return ms::DistanceOnEarth(even, {fix.m_lat, fix.m_lon}) <= kTurnedBackMaxOffShare * total;
+  });
+  if (!isEven)
+    return {};
+  return *from;
+}
+
+void PositionHeading::OnCourse(double course, double speed, double fromSeconds, double seconds, bool isTurn)
 {
   if (m_isMoving)
     m_isCourseTrusted = *m_isMoving && speed >= kCourseUntrustedSpeed;
@@ -354,7 +422,10 @@ void PositionHeading::OnCourse(double course, double speed, double fromSeconds, 
   m_trustedSeconds = seconds;
   m_lastCourse = course;
   m_courseFromSeconds = fromSeconds;
-  m_course.Add(course, seconds);
+  if (isTurn)
+    m_course.TurnTo(course, seconds);
+  else
+    m_course.Add(course, seconds);
 }
 
 bool PositionHeading::IsCourseGone(double seconds) const
@@ -395,7 +466,9 @@ double PositionHeading::GetWayCourse(double routeCourse)
         m_routeCourses.size() > 1 || DegreesApart(latest, m_lastCourse) < DegreesApart(course, m_lastCourse);
     return isNewer ? latest : course;
   }
-  if (!wasAlong && !IsAlong(course, routeCourse))
+  // The mean still turning to a way along the route is not of it any more, though across it halfway.
+  bool const isTurningAlong = m_course.IsTurning() && IsAlong(m_lastCourse, routeCourse);
+  if (!wasAlong && !isTurningAlong && !IsAlong(course, routeCourse))
     return course;
   if (m_routeCourses.empty() || DegreesApart(m_routeCourses.back().m_fromCourse, routeCourse) > kOneWayDegrees)
     m_routeCourses.push_back({routeCourse, routeCourse, m_seconds, m_lastFix});
@@ -427,6 +500,13 @@ double PositionHeading::GetSpeed() const
   if (m_derivedSpeed >= 0 && m_fixSeconds - m_derivedSeconds < kDerivedLifetimeSeconds)
     return m_derivedSpeed;
   return -1;
+}
+
+MapTurn GetMapTurn(bool isOuting, bool isHeadingUp)
+{
+  if (!isHeadingUp)
+    return MapTurn::NorthUp;
+  return isOuting ? MapTurn::AlongWay : MapTurn::AlongCompass;
 }
 
 double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool force)

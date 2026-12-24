@@ -312,9 +312,9 @@ static_assert(wearable::kLookColorsCount == 30);
   wearable::PositionMarker _marker;
 }
 
-- (void)aimOnOuting:(BOOL)isOuting wayCourse:(double)wayCourse look:(double)look
+- (void)aimOnOuting:(BOOL)isOuting wayCourse:(double)wayCourse look:(double)look mapTurned:(BOOL)isMapTurned
 {
-  _marker.Aim(isOuting, wayCourse, look);
+  _marker.Aim(isOuting, wayCourse, look, isMapTurned);
 }
 
 - (void)step:(double)seconds
@@ -394,18 +394,23 @@ static_assert(wearable::kLookColorsCount == 30);
   return _heading.IsSettled();
 }
 
-+ (double)turnMap:(MWMWatchMapTurn)turn
-          current:(double)current
-        wayCourse:(double)wayCourse
-             look:(double)look
-            force:(BOOL)force
++ (double)turnMapOnOuting:(BOOL)isOuting
+                headingUp:(BOOL)isHeadingUp
+                  current:(double)current
+                wayCourse:(double)wayCourse
+                     look:(double)look
+                    force:(BOOL)force
 {
-  return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
+  return wearable::TurnMap(wearable::GetMapTurn(isOuting, isHeadingUp), current, wayCourse, look, force);
 }
 
-+ (BOOL)isMapTurned:(MWMWatchMapTurn)turn wasTurned:(BOOL)wasTurned wayCourse:(double)wayCourse look:(double)look
++ (BOOL)isMapTurnedOnOuting:(BOOL)isOuting
+                  headingUp:(BOOL)isHeadingUp
+                  wasTurned:(BOOL)wasTurned
+                  wayCourse:(double)wayCourse
+                       look:(double)look
 {
-  return wearable::IsMapTurned(static_cast<wearable::MapTurn>(turn), wasTurned, wayCourse, look);
+  return wearable::IsMapTurned(wearable::GetMapTurn(isOuting, isHeadingUp), wasTurned, wayCourse, look);
 }
 
 @end

@@ -557,9 +557,10 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarke
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerAim(JNIEnv *, jclass, jlong marker,
                                                                                     jboolean isOuting,
-                                                                                    jdouble wayCourse, jdouble look)
+                                                                                    jdouble wayCourse, jdouble look,
+                                                                                    jboolean isMapTurned)
 {
-  reinterpret_cast<wearable::PositionMarker *>(marker)->Aim(isOuting, wayCourse, look);
+  reinterpret_cast<wearable::PositionMarker *>(marker)->Aim(isOuting, wayCourse, look, isMapTurned);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerStep(JNIEnv *, jclass, jlong marker,
@@ -719,7 +720,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return array;
 }
 
-// The map's heading after a change (wearable::TurnMap): 0 north up, 1 along the compass, 2 along the way.
+// How the map turns, a wearable::MapTurn (wearable::GetMapTurn).
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMapTurn(JNIEnv *, jclass, jboolean isOuting,
+                                                                                  jboolean isHeadingUp)
+{
+  return static_cast<jint>(wearable::GetMapTurn(isOuting, isHeadingUp));
+}
+
+// The map's heading after a change (wearable::TurnMap).
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTurnMap(JNIEnv *, jclass, jint turn,
                                                                                      jdouble current, jdouble wayCourse,
                                                                                      jdouble look, jboolean force)

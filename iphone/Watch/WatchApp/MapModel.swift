@@ -162,8 +162,8 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// Outside navigation the map turns along the compass around the user, by the position button's second tap;
-  /// the navigation turns it by itself. Moving the map ends it.
+  /// Outside navigation the map turns with the user, by the position button's second tap: along the compass, on a
+  /// recording along the way; the navigation turns it by itself. Moving the map ends it.
   @Published private(set) var isHeadingUp = false
 
   /// The compass turns the mark at the position and, when asked, the map. Off, the compass and the frames of the
@@ -179,7 +179,7 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// The position button: back to the position, then the map along the compass and back north up.
+  /// The position button: back to the position, then the map with the user and back north up.
   /// Navigating, the map turns north up and back along the way.
   func tapPositionButton() {
     guard isFollowing, usesCompass else {
@@ -1519,7 +1519,8 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func aimMark() {
-    positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1)
+    positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1,
+                       isMapTurned: isFollowing && isMapTurned)
   }
 
   /// The mark glides to the latest one, or is it at once.
@@ -1541,16 +1542,17 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func updateMapHeading(force: Bool = false) {
-    // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes, held
-    // while standing (wearable::TurnMap).
-    let turn: WatchMapTurn = isNavigating ? (isNorthUpNavigating ? .northUp : .alongWay)
-      : (isHeadingUp ? .alongCompass : .northUp)
-    let target = WatchHeading.turnMap(turn, current: mapHeading, wayCourse: bearing, look: heading ?? -1, force: force)
+    // North up or with the user, a navigation unless asked otherwise, else as asked: on an outing the way the user goes,
+    // held while standing, without one along the compass (wearable::GetMapTurn, wearable::TurnMap).
+    let turnsWithUser = isNavigating ? !isNorthUpNavigating : isHeadingUp
+    let target = WatchHeading.turnMap(isOuting: isOuting, isHeadingUp: turnsWithUser, current: mapHeading,
+                                      wayCourse: bearing, look: heading ?? -1, force: force)
     // Set once: each set would redraw the views watching it.
     if target != mapHeading {
       mapHeading = target
     }
-    let isTurned = WatchHeading.isMapTurned(turn, wasTurned: isMapTurned, wayCourse: bearing, look: heading ?? -1)
+    let isTurned = WatchHeading.isMapTurned(isOuting: isOuting, isHeadingUp: turnsWithUser, wasTurned: isMapTurned,
+                                            wayCourse: bearing, look: heading ?? -1)
     if isTurned != isMapTurned {
       if isOuting {
         // The position goes low with the turn, or back to the middle.

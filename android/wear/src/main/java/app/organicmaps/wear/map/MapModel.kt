@@ -51,7 +51,10 @@ internal class MapModel(
             onButtonChanged?.invoke()
         }
 
-    /** Outside navigation the map turns along the compass around the user, by the button's second tap. */
+    /**
+     * Outside navigation the map turns with the user, by the button's second tap: along the compass, on a recording
+     * along the way.
+     */
     var isHeadingUp = false
         private set
 
@@ -313,7 +316,7 @@ internal class MapModel(
         animateZoom(target)
     }
 
-    /** The position button: back to the position, then the map along the compass and back north up. */
+    /** The position button: back to the position, then the map with the user and back north up. */
     fun tapPositionButton() {
         if (!isFollowing || !usesCompass) return showMyPosition()
         if (outing.isGuided) isNorthUpNavigating = !isNorthUpNavigating else isHeadingUp = !isHeadingUp
@@ -353,7 +356,8 @@ internal class MapModel(
         power = power.copy(isActive = new.isActive)
         updatePower()
         if (new.isNavigating == old.isNavigating && new.isGuided == old.isGuided) {
-            // The map of an outing tells less.
+            // The map of an outing tells less, and turns along the way.
+            updateMapHeading()
             publish()
             return
         }
@@ -683,9 +687,10 @@ internal class MapModel(
 
     private fun updateMapHeading(force: Boolean = false) {
         positionHeading.update()
-        // North up, as asked or outside navigation; along the compass, as asked; navigating, the way the user goes,
-        // held while standing (wearable::TurnMap).
-        val turn = if (outing.isGuided) alongWay(!isNorthUpNavigating) else alongCompass(isHeadingUp)
+        // North up or with the user, a navigation unless asked otherwise, else as asked: on an outing the way the user
+        // goes, held while standing, without one along the compass (wearable::GetMapTurn, wearable::TurnMap).
+        val turnsWithUser = if (outing.isGuided) !isNorthUpNavigating else isHeadingUp
+        val turn = WearMapNative.nativeMapTurn(outing.isOuting, turnsWithUser)
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
         val isTurned = WearMapNative.nativeIsMapTurned(turn, isMapTurned, bearing(), heading ?: -1.0)
         if (isTurned != isMapTurned) {
@@ -826,7 +831,7 @@ internal class MapModel(
 
     // True once the latest mark is shown.
     private fun aimMark(): Boolean {
-        positionMarker.aim(outing.isOuting, bearing(), heading)
+        positionMarker.aim(outing.isOuting, bearing(), heading, isFollowing && isMapTurned)
         return if (smoothsMovement()) positionMarker.isSettled else positionMarker.jump()
     }
 
@@ -856,15 +861,6 @@ private const val FULL_TURN = 360.0
 
 // How often the automatic appearance checks the sun.
 private const val APPEARANCE_CHECK_MS = 60_000L
-
-// wearable::MapTurn.
-private const val TURN_NORTH_UP = 0
-private const val TURN_ALONG_COMPASS = 1
-private const val TURN_ALONG_WAY = 2
-
-private fun alongWay(isTurned: Boolean) = if (isTurned) TURN_ALONG_WAY else TURN_NORTH_UP
-
-private fun alongCompass(isTurned: Boolean) = if (isTurned) TURN_ALONG_COMPASS else TURN_NORTH_UP
 
 /** An angle turned by a share of the shortest way toward another; whether it is there. */
 private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {

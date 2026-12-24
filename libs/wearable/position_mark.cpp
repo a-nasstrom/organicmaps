@@ -84,7 +84,7 @@ void PositionTracker::Tick(double seconds)
   m_quality->Tick(seconds);
 }
 
-void PositionMarker::Aim(bool isOuting, double wayCourse, double heading)
+void PositionMarker::Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned)
 {
   auto const normalized = [](double angle) { return angle < 0 ? -1.0 : std::fmod(angle, 360.0); };
   if (!isOuting)
@@ -92,7 +92,8 @@ void PositionMarker::Aim(bool isOuting, double wayCourse, double heading)
   else if (wayCourse >= 0)
     m_outingCourse = normalized(wayCourse);
   m_isOuting = isOuting;
-  m_target = m_outingCourse >= 0 ? m_outingCourse : normalized(heading);
+  bool const isByCompass = m_outingCourse < 0 || (isMapTurned && wayCourse < 0 && heading >= 0);
+  m_target = isByCompass ? normalized(heading) : m_outingCourse;
   // The first direction does not turn from anywhere.
   if (m_angle < 0)
     m_angle = m_target;
