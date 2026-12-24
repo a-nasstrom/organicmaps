@@ -330,15 +330,7 @@ private fun ListRows.tiltRow(state: AppState) {
 }
 
 private fun ListRows.versionRow(version: String) {
-    row { modifier, _ ->
-        Text(
-            version,
-            modifier = modifier.marquee(),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-        )
-    }
+    plain { PlainText(version) }
 }
 
 /** One of a few options, as the watchOS app's pickers: a tap chooses it and goes back. */
