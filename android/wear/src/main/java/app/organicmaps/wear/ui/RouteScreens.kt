@@ -291,17 +291,19 @@ private fun Summary(navigator: Navigator) {
 }
 
 internal fun daylightText(context: Context, daylight: Navigator.Daylight): String {
-    val warning = context.getString(
-        when (daylight.light) {
-            Navigator.Light.AFTER_DARK -> R.string.watch_arrival_after_dark
-            Navigator.Light.NEAR_SUNSET -> R.string.watch_arrival_near_sunset
-            else -> R.string.watch_arrival_after_sunset
-        },
-    )
+    val warning = context.getString(daylight.light.warning)
     if (daylight.sunsetMillis <= 0) return warning
     return warning + SEPARATOR + context.getString(R.string.watch_sunset) + " " +
         DateFormat.getTimeFormat(context).format(Date(daylight.sunsetMillis))
 }
+
+internal val Navigator.Light.warning: Int
+    get() =
+        when (this) {
+            Navigator.Light.AFTER_DARK -> R.string.watch_arrival_after_dark
+            Navigator.Light.NEAR_SUNSET -> R.string.watch_arrival_near_sunset
+            else -> R.string.watch_arrival_after_sunset
+        }
 
 // The way from the user to a chosen start, in green as on the map.
 private fun ListRows.approach(navigator: Navigator) {
