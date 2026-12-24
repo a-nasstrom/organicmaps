@@ -8,6 +8,7 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.turnHapticsKey) private var turnHaptics = true
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
+  @AppStorage(StartCountdown.settingKey) private var startCountdown = true
   @AppStorage(Navigator.lapsKey) private var laps = false
   @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
   @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
@@ -72,6 +73,7 @@ struct SettingsScreen: View {
           Text(appearance.title).tag(appearance)
         }
       }
+    case .startCountdown: Toggle(L("watch_start_countdown"), isOn: $startCountdown)
     case .compass:
       Toggle(isOn: $model.usesCompass) {
         VStack(alignment: .leading, spacing: 1) {
@@ -145,8 +147,6 @@ struct SettingsScreen: View {
           .foregroundStyle(.secondary)
           .listRowBackground(Color.clear)
       }
-    // The minimal panel is not drawn yet.
-    case .panel: EmptyView()
     // The group headers are the sections; Health Connect is Wear OS's.
     case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
     @unknown default: EmptyView()
