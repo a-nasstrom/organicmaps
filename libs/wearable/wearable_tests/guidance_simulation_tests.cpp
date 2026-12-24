@@ -1362,6 +1362,8 @@ void WalkWayCourse(std::vector<std::shared_ptr<Route>> const & routes, double co
     double const userCourse = fix.m_bearing;
     if (!hasGpsCourse)
       fix.m_bearing = fix.m_speed = -1;
+    // The session says so all the while, on both watches.
+    heading.SetMoving(true, fix.m_timestamp);
     heading.OnFix(fix.m_latitude, fix.m_longitude, fix.m_horizontalAccuracy, fix.m_bearing, fix.m_speed,
                   fix.m_timestamp);
     auto const state = guidance->Update(fix);
@@ -1554,6 +1556,68 @@ UNIT_TEST(GuidanceSimulation_WayCourseForwardAgain)
             TEST_LESS(off, 120, (isTrack, bend, rebuiltAfter, gone - toTurn, way));
         });
         TEST(isForward, (isTrack, bend, rebuiltAfter));
+      }
+    }
+  }
+}
+
+// The last recheck's P2-1 on Wear OS: against the route for a minute, the route rebuilt meanwhile, then forward again
+// along the line, straight and round a bend: the arrow turns with the user each time, by the positions alone.
+UNIT_TEST(GuidanceSimulation_WayCourseTurnsBackAndForward)
+{
+  double constexpr kSpeed = 1.4;
+  double constexpr kOut = 100, kBack = 85;
+  for (double const bend : {0, 7})
+  {
+    auto const road = [bend](double north) { return Offset(bend * std::sin(north / 45), north); };
+    auto const add = [&](double from, double to, std::vector<m2::PointD> & line)
+    {
+      double const step = from < to ? 5 : -5;
+      for (double north = from; std::abs(north - from) <= std::abs(to - from); north += step)
+        line.push_back(road(north));
+    };
+    std::vector<m2::PointD> line, walk;
+    add(0, 300, line);
+    add(0, kOut, walk);
+    add(kOut - 5, kOut - kBack, walk);
+    add(kOut - kBack + 5, 250, walk);
+    auto const length = [&](double north)
+    {
+      double result = 0;
+      for (double at = 0; at < north; at += 5)
+        result += mercator::DistanceOnEarth(road(at), road(at + 5));
+      return result;
+    };
+    double const turnedBack = length(kOut);
+    double const turnedForward = 2 * turnedBack - length(kOut - kBack);
+    for (bool const isTrack : {false, true})
+    {
+      // Rebuilt some way back, right about the turn forward and after it.
+      for (double const rebuiltAt : {-60, -30, -5, 0, 5, 10})
+      {
+        std::vector<m2::PointD> rebuilt;
+        add(5 * std::round((kOut - kBack + std::abs(rebuiltAt)) / 5), 300, rebuilt);
+        double backAfter = -1, forwardAfter = -1;
+        auto const make = [&](std::vector<m2::PointD> const & points)
+        { return isTrack ? MakeTrack(points) : MakeRoadRoute(points); };
+        WalkWayCourse({make(line), make(rebuilt)}, turnedForward + rebuiltAt, walk, kSpeed,
+                      [&](double gone, double userCourse, double way)
+        {
+          bool const isWithUser = std::abs(std::remainder(way - userCourse, 360.0)) < 45;
+          if (gone > turnedForward + 1)
+          {
+            if (forwardAfter < 0 && isWithUser)
+              forwardAfter = (gone - turnedForward) / kSpeed;
+            if (forwardAfter >= 0)
+              TEST(isWithUser, (isTrack, bend, rebuiltAt, gone - turnedForward, way));
+          }
+          else if (gone > turnedBack + 1 && backAfter < 0 && isWithUser)
+          {
+            backAfter = (gone - turnedBack) / kSpeed;
+          }
+        });
+        TEST(backAfter >= 0 && backAfter <= 10, (isTrack, bend, rebuiltAt, backAfter));
+        TEST(forwardAfter >= 0 && forwardAfter <= 10, (isTrack, bend, rebuiltAt, forwardAfter));
       }
     }
   }

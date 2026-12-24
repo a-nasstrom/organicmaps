@@ -599,7 +599,11 @@ Rules:
   until below 0.5 m/s. Slower or standing, the last trusted course is held 8 s, never a standing GPS's, then it is
   gone; without any position, after 60 s (review 8 P1-3). Without the GPS's course, the course of the last positions:
   two steps in a row the same way (within 45°), each beyond 10 m and both fixes' accuracies, trusted by the GPS's
-  speed when it gives one, never a single jump (review 8 P1-4). NaN in a reading or a fix is ignored. The power plan's heading filter of 5°
+  speed when it gives one, never a single jump (review 8 P1-4). Turned back (120° or more off the course), one step is
+  enough, from the turn itself: 10 m beyond both accuracies in at least 4 s, each position within a quarter of the way
+  from where an even walk would be, while moving for sure (`FindTurnBack`); at 1.4 m/s the arrow turns 8 s after the
+  user, it took 28–38 s when the steps began before the turn. A noise of 3–6 m turns it no oftener than before; then,
+  or by a quarter turn off a route, the two steps are waited for. NaN in a reading or a fix is ignored. The power plan's heading filter of 5°
   is applied by the core on both (watchOS's system does it again before).
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector

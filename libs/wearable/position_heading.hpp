@@ -44,7 +44,9 @@ public:
   explicit HeadingMean(Params const & params);
 
   void Add(double degrees, double seconds);
-  // The mean at the time; earlier times are ignored.
+  // A sample that is a turn for sure, not noise: the mean turns to it at once.
+  void TurnTo(double degrees, double seconds);
+  // The mean at the time; earlier times are ignored. A turn begun goes through, also when no sample comes meanwhile.
   void Advance(double seconds);
   void Reset();
 
@@ -136,9 +138,12 @@ public:
   bool IsSettled() const { return m_look.IsSettled() && m_course.IsSettled(); }
 
 private:
-  // The course of the positions since then.
-  void OnCourse(double course, double speed, double fromSeconds, double seconds);
+  // The course of the positions since then; isTurn when it is a turn for sure.
+  void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isTurn = false);
   bool IsCourseGone(double seconds) const;
+  struct Anchor;
+  // The position the user turned back at and has walked from to the last one; none while going on.
+  std::optional<Anchor> FindTurnBack() const;
   // The user went straight on where the route turned last.
   bool IsTurnPassed() const;
 
@@ -156,7 +161,8 @@ private:
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
   // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
-  // the GPS's speed when it has one.
+  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more: there one step
+  // is enough, from the turn itself, walked evenly over several positions while moving for sure (FindTurnBack).
   struct Anchor
   {
     double m_lat = 0;
@@ -186,6 +192,8 @@ private:
   std::vector<RouteCourse> m_routeCourses;
   Anchor m_lastFix;
   std::optional<Anchor> m_anchor;
+  // The last positions without the GPS's course, for FindTurnBack.
+  std::vector<Anchor> m_lastFixes;
   std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;
   double m_fixSeconds = 0;
