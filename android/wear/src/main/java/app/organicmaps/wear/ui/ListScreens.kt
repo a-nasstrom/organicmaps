@@ -285,6 +285,9 @@ private fun ListRows.settingsRow(
         ScreenLists.SettingsRow.BACK_LEADS ->
             choice(R.string.watch_back_leads, links.to(SettingChoice.BACK_LEADS)) { texts.backSetting }
 
+        // Of ScreenLists.outingScreenSettings alone, which is not drawn yet.
+        ScreenLists.SettingsRow.OUTING_SCREEN_GROUP, ScreenLists.SettingsRow.PANEL -> Unit
+
         ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
 
         ScreenLists.SettingsRow.UNITS ->

@@ -1,6 +1,7 @@
 package app.organicmaps.wear.core
 
 import app.organicmaps.wear.route.Metric
+import app.organicmaps.wear.ui.MinimalPanel
 import app.organicmaps.wear.ui.SidePanel
 import app.organicmaps.wear.ui.SidePanelInput
 import java.io.File
@@ -120,5 +121,23 @@ class SidePanelParityTest {
         assertTrue(panels.any { SidePanel.Field(Metric.ARRIVAL, 9000.0) in it.lines })
         assertEquals(SidePanel.State.entries.toSet(), panels.map { it.state }.toSet())
         assertEquals((0..5).toSet(), panels.mapNotNull { it.heartZone }.toSet())
+    }
+
+    @Test
+    fun theMinimalAnswerIsReadAsTheCoreMeantIt() {
+        val inputs = lines("minimal_in")
+        val panels = lines("minimal").map(MinimalPanel::read)
+        assertEquals(inputs.size, panels.size)
+        inputs.zip(panels).forEach { (input, panel) ->
+            assertEquals(input.last() != 0.0, panel.state == MinimalPanel.State.REROUTING)
+            val isMeasured = input[12] == 0.0 || input[11] != 0.0
+            assertEquals(if (isMeasured) Metric.AVERAGE_SPEED else Metric.REMAINING_DISTANCE, panel.main.metric)
+            assertEquals(input[if (isMeasured) 5 else 19].takeIf { !it.isNaN() }, panel.main.value)
+            panel.turn?.let { assertEquals(SidePanel.Turn(input[13], true, input[13] >= 10), it) }
+            assertEquals(0.0, panel.share, 0.0)
+        }
+        assertTrue(panels.any { it.turn != null } && panels.any { it.progress == 0.35 })
+        assertTrue(inputs.zip(panels).all { (input, panel) -> input[12] != 0.0 || panel.progress == null })
+        assertEquals(MinimalPanel.State.entries.toSet(), panels.map { it.state }.toSet())
     }
 }

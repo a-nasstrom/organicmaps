@@ -23,6 +23,13 @@ SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, Current);
 SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, PositionLost);
 SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, Paused);
 SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, AutoPaused);
+SAME_NUMBER(MWMWatchPanelForm, wearable::screen::PanelForm, Usual);
+SAME_NUMBER(MWMWatchPanelForm, wearable::screen::PanelForm, Minimal);
+SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, Usual);
+SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, Rerouting);
+SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, PositionLost);
+SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, OffRoute);
+SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, Paused);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, None);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteNotRestored);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Rerouting);
@@ -67,6 +74,39 @@ std::optional<double> Known(NSNumber * number)
 NSNumber * ToNumber(std::optional<double> const & value)
 {
   return value ? @(*value) : nil;
+}
+
+wearable::screen::SidePanelInput ToCore(MWMWatchSidePanelInput * input)
+{
+  wearable::screen::SidePanelInput core;
+  core.m_isRoundScreen = input.isRound;
+  core.m_heartRate = side_panel_bridge::Known(input.heartRate);
+  core.m_maxHeartRate = side_panel_bridge::Known(input.maxHeartRate);
+  core.m_metersDone = side_panel_bridge::Known(input.metersDone);
+  core.m_ascent = side_panel_bridge::Known(input.ascent);
+  core.m_averageSpeed = side_panel_bridge::Known(input.averageSpeed);
+  core.m_isPositionLost = input.isPositionLost;
+  core.m_isPauseProvisional = input.isPauseProvisional;
+  core.m_isWaitingToResume = input.isWaitingToResume;
+  core.m_isPausedByUser = input.isPausedByUser;
+  core.m_isAutoPaused = input.isAutoPaused;
+  core.m_isRecording = input.isRecording;
+  if (MWMWatchFollowedRoute * from = input.route)
+  {
+    auto & route = core.m_route.emplace();
+    route.m_metersToTurn = side_panel_bridge::Known(from.metersToTurn);
+    route.m_isTurnFinish = from.isTurnFinish;
+    route.m_isTurnDue = from.isTurnDue;
+    route.m_isOffRoute = from.isOffRoute;
+    route.m_metersToRoute = side_panel_bridge::Known(from.metersToRoute);
+    route.m_isWrongWay = from.isWrongWay;
+    route.m_isOnApproach = from.isOnApproach;
+    route.m_metersLeft = side_panel_bridge::Known(from.metersLeft);
+    route.m_ascentLeft = side_panel_bridge::Known(from.ascentLeft);
+    route.m_arrivalSeconds = side_panel_bridge::Known(from.arrivalSeconds);
+    route.m_completion = side_panel_bridge::Known(from.completion);
+  }
+  return core;
 }
 }  // namespace side_panel_bridge
 
@@ -123,36 +163,7 @@ NSNumber * ToNumber(std::optional<double> const & value)
   self = [super init];
   if (self)
   {
-    wearable::screen::SidePanelInput core;
-    core.m_isRoundScreen = input.isRound;
-    core.m_heartRate = side_panel_bridge::Known(input.heartRate);
-    core.m_maxHeartRate = side_panel_bridge::Known(input.maxHeartRate);
-    core.m_metersDone = side_panel_bridge::Known(input.metersDone);
-    core.m_ascent = side_panel_bridge::Known(input.ascent);
-    core.m_averageSpeed = side_panel_bridge::Known(input.averageSpeed);
-    core.m_isPositionLost = input.isPositionLost;
-    core.m_isPauseProvisional = input.isPauseProvisional;
-    core.m_isWaitingToResume = input.isWaitingToResume;
-    core.m_isPausedByUser = input.isPausedByUser;
-    core.m_isAutoPaused = input.isAutoPaused;
-    core.m_isRecording = input.isRecording;
-    if (MWMWatchFollowedRoute * from = input.route)
-    {
-      auto & route = core.m_route.emplace();
-      route.m_metersToTurn = side_panel_bridge::Known(from.metersToTurn);
-      route.m_isTurnFinish = from.isTurnFinish;
-      route.m_isTurnDue = from.isTurnDue;
-      route.m_isOffRoute = from.isOffRoute;
-      route.m_metersToRoute = side_panel_bridge::Known(from.metersToRoute);
-      route.m_isWrongWay = from.isWrongWay;
-      route.m_isOnApproach = from.isOnApproach;
-      route.m_metersLeft = side_panel_bridge::Known(from.metersLeft);
-      route.m_ascentLeft = side_panel_bridge::Known(from.ascentLeft);
-      route.m_arrivalSeconds = side_panel_bridge::Known(from.arrivalSeconds);
-      route.m_completion = side_panel_bridge::Known(from.completion);
-    }
-
-    auto const panel = wearable::screen::GetSidePanel(core);
+    auto const panel = wearable::screen::GetSidePanel(side_panel_bridge::ToCore(input));
     _state = static_cast<MWMWatchOutingState>(panel.m_state);
     _heartRate = side_panel_bridge::ToNumber(panel.m_heartRate);
     _heartZone = panel.m_heartZone ? @(*panel.m_heartZone) : nil;
@@ -237,6 +248,34 @@ NSNumber * ToNumber(std::optional<double> const & value)
   return side_panel_bridge::ToNumber(
       [self onMarkTold:wearable::screen::TellsMark(static_cast<wearable::screen::Notice>(notice),
                                                    self.session.IsMarkWaiting())]);
+}
+
+@end
+
+@implementation MWMWatchMinimalPanel
+
+- (instancetype)initWithInput:(MWMWatchSidePanelInput *)input rerouting:(BOOL)isRerouting
+{
+  self = [super init];
+  if (self)
+  {
+    auto const panel = wearable::screen::GetMinimalPanel(side_panel_bridge::ToCore(input), isRerouting);
+    _state = static_cast<MWMWatchMinimalState>(panel.m_state);
+    _mainField = [[MWMWatchPanelField alloc] initWithField:panel.m_main];
+    if (panel.m_turn)
+      _turn = [[MWMWatchPanelTurn alloc] initWithMeters:panel.m_turn->m_meters
+                                             emphasised:panel.m_turn->m_isEmphasised
+                                          distanceShown:panel.m_turn->m_isDistanceShown];
+    _progress = side_panel_bridge::ToNumber(panel.m_progress);
+    _share = panel.m_share;
+  }
+  return self;
+}
+
++ (uint32_t)colorOfState:(MWMWatchMinimalState)state inView:(MWMWatchView)view
+{
+  auto const & look = wearable::GetLook(static_cast<wearable::View>(view));
+  return wearable::screen::GetMinimalColor(look, static_cast<wearable::screen::MinimalState>(state)).value_or(0);
 }
 
 @end

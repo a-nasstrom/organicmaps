@@ -173,6 +173,36 @@ Over the cards the same notices (`OutingNotice`) are told in one line in the tit
 
 Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `enums.expected`.
 
+## The minimal panel
+
+What the user will see: with the panel's setting on "Minimal", a small mark at the left over the map in the panel's place,
+with one number, or the next turn as it comes near, and a rim that fills along the route. The core and the bridges are
+ready; neither app draws it yet, nor lists its setting.
+
+Rules: the core's, one for both watches.
+- Either the usual panel or the minimal one: the guidance is never hidden altogether.
+- The number is the usual panel's large one: the average speed, along the phone's route not measured on the watch the
+  distance left; a dash without its value.
+- The turn takes the number's place while the usual panel emphasises it: from 60 m on foot, 150 m by bicycle, or just told
+  by the voice. Nearer than 10 m its sign is alone. The finish has its distance here along the phone's route too.
+- The color tells the state, the first that holds, as the notices are ordered: a route built again and a lost position
+  (`Look::m_accent`), off the route or against it (`m_danger`), a pause (`m_pause`). The number, the sign and the rim take
+  it; in the usual state each has its own.
+- While a route is built again the old one's turn is not shown.
+- The rim is the part of the route done; without a route there is none.
+- The map has the panel's width back (`GetPanelShare` is 0): the followed position is in the middle of the screen, low
+  while the map is turned along the way, and the names and the ring of scale have the whole screen. The mark itself is
+  to be passed among the controls the names keep clear of.
+- The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
+- The section of the outing's screen in the settings, one list for both: the panel, the compass, the zoom buttons, the
+  appearance. The last three are the settings there are, in one more place.
+
+Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPanelShare`), `GetOutingScreenSettings`
+(`screen_lists.*`). Bridges: `WatchMinimalPanel`, `WatchLists.outingScreenSettings()`; `MinimalPanel` (`SidePanel.kt`),
+`ScreenLists.outingScreenSettings`.
+
+Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
+
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap on the map (nothing) and a long
 press (the card beside the panel); the same with `-AppleLanguages "(ar)"`.

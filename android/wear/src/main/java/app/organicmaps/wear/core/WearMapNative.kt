@@ -704,4 +704,8 @@ internal object WearMapNative {
         controls: FloatArray,
         screen: FloatArray,
     ): FloatArray
+
+    /** The section of the outing's screen, its header first (wearable::screen::GetOutingScreenSettings). */
+    @JvmStatic
+    external fun nativeOutingScreenSettings(): IntArray
 }

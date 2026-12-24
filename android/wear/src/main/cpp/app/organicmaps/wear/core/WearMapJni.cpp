@@ -1093,4 +1093,11 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   env->SetFloatArrayRegion(array, 0, 2, result);
   return array;
 }
+
+// The section of the outing's screen in the settings (wearable::screen::GetOutingScreenSettings).
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingScreenSettings(JNIEnv * env,
+                                                                                                    jclass)
+{
+  return ToIntArray(env, wearable::screen::GetOutingScreenSettings());
+}
 }  // extern "C"

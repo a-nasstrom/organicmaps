@@ -67,6 +67,8 @@ SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, GpsAccuracy);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MaxHeartRate);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, RoutingOptions);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, BackLeads);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, OutingScreenGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Panel);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, SystemGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Units);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MobileData);
@@ -127,6 +129,11 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 + (NSArray<NSNumber *> *)settings
 {
   return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));
+}
+
++ (NSArray<NSNumber *> *)outingScreenSettings
+{
+  return Numbers(wearable::screen::GetOutingScreenSettings());
 }
 
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(MWMWatchWorkout *)workout
