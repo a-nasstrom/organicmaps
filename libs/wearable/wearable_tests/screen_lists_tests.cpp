@@ -2,11 +2,13 @@
 
 #include "wearable/screen_lists.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
 namespace screen_lists_tests
 {
+using namespace wearable;
 using namespace wearable::screen;
 
 UNIT_TEST(ScreenLists_Menu)
@@ -23,35 +25,100 @@ UNIT_TEST(ScreenLists_Menu)
   TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
 }
 
+UNIT_TEST(ScreenLists_OutingMenu)
+{
+  using enum MenuEntry;
+  TEST_EQUAL(GetOutingMenu(true /* hasPosition */), (std::vector<MenuEntry>{Layers, ShareLocation, Settings}), ());
+  TEST_EQUAL(GetOutingMenu(false /* hasPosition */), (std::vector<MenuEntry>{Layers, Settings}), ());
+}
+
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> const watch = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
-                                          LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
-                                          StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
-                                          RoutingOptions,   SystemGroup,   Units,       MobileData,  Version};
+  std::vector<SettingsRow> const watch = {
+      OutingScreenGroup, Panel,       Compass,       ZoomButtons, Appearance,   MapGroup,
+      AutoZoom,          LargeLabels, BookmarkNames, OutingGroup, AutoPause,    Laps,
+      StopConfirmation,  TurnTaps,    Voice,         GpsAccuracy, MaxHeartRate, RoutingOptions,
+      BackLeads,         SystemGroup, Units,         MobileData,  Version};
   TEST_EQUAL(GetSettings(false), watch, ());
   auto wear = watch;
   wear.insert(wear.end() - 1, HealthConnect);
   TEST_EQUAL(GetSettings(true), wear, ());
 }
 
-UNIT_TEST(ScreenLists_Controls)
+UNIT_TEST(ScreenLists_Cards)
 {
-  using enum Control;
-  TEST_EQUAL(GetControls(false, false), (std::vector<Control>{Pause, Stop}), ());
-  TEST_EQUAL(GetControls(true, true), (std::vector<Control>{Pause, Lap, Stop, BackToStart}), ());
+  using enum Card;
+  WorkoutSession::Config config;
+  config.m_isFree = true;
+  WorkoutSession session(config, "", 1000, 1'766'000'000'000);
+  double mono = 1000;
+  // The user walks to this many meters north of the start.
+  double place = 0;
+  auto const goTo = [&](double meters)
+  {
+    while (place != meters)
+    {
+      place += std::clamp(meters - place, -5.0, 5.0);
+      activity_journal::Fix fix;
+      fix.m_lat = 46.62 + place / 111'195;
+      fix.m_lon = 14.30;
+      fix.m_horizontalAccuracy = 5;
+      fix.m_speed = 5;
+      session.OnFix(++mono, fix);
+    }
+  };
+  auto const drop = [&] { TEST(session.DropMark(mono, *session.GetLastPosition()), ()); };
+  auto const isBackEnabled = [&](bool expected)
+  {
+    std::vector<CardItem> const cards = {
+        {Pause}, {Mark, session.GetLastPosition().has_value()}, {Back, expected}, {Stop}};
+    for (auto const setting : {BackSetting::Track, BackSetting::Shortest, BackSetting::Ask})
+    {
+      // One rule: the card is enabled exactly when Back has something to offer.
+      TEST_EQUAL(GetBackChoices(session, setting).empty(), !expected, (place));
+      TEST_EQUAL(GetCards(&session, setting, false), cards, (place));
+    }
+  };
+
+  // On the approach only Stop is of use; no position yet, near the start: nothing moves.
+  TEST_EQUAL(GetCards(nullptr, BackSetting::Ask, true),
+             (std::vector<CardItem>{{Pause, false}, {Mark, false}, {Back, false}, {Stop}, {Lap, false}}), ());
+  isBackEnabled(false);
+  goTo(5);
+  isBackEnabled(false);
+  goTo(kMinBackMeters);
+  isBackEnabled(false);
+  goTo(200);
+  isBackEnabled(true);
+  // At the start again with the mark far: back to the mark, where the meters from the start alone would disable it.
+  drop();
+  goTo(5);
+  isBackEnabled(true);
+  // Near both the start and the last mark.
+  drop();
+  isBackEnabled(false);
+
+  // Laps under the four; Continue in Pause's place.
+  goTo(200);
+  session.SetPaused(mono, true);
+  TEST_EQUAL(GetCards(&session, BackSetting::Track, true),
+             (std::vector<CardItem>{{Continue}, {Mark}, {Back}, {Stop}, {Lap}}), ());
 }
 
 UNIT_TEST(ScreenLists_Pages)
 {
   using enum Page;
-  // Ahead right after the first fields: wanted at a stop.
-  TEST_EQUAL(GetPages({.m_hasAhead = true, .m_hasMoreFields = true, .m_hasElevation = true, .m_hasHeartRate = true}),
-             (std::vector<Page>{Fields, Ahead, Controls, MoreFields, Elevation, HeartRate}), ());
+  // The cards at once; ahead right after the first fields: wanted at a stop.
+  TEST_EQUAL(GetPages({.m_hasAhead = true, .m_hasMoreFields = true, .m_hasRouteHeights = true, .m_heartRates = 2}),
+             (std::vector<Page>{Controls, Fields, Ahead, MoreFields, Elevation, HeartRate}), ());
   // A recording without a route, the wrist down: the fields and the charts.
-  TEST_EQUAL(GetPages({.m_hasMoreFields = true, .m_hasElevation = true, .m_hasControls = false}),
+  TEST_EQUAL(GetPages({.m_hasMoreFields = true, .m_heights = 9, .m_hasControls = false}),
              (std::vector<Page>{Fields, MoreFields, Elevation}), ());
+  // A route without heights: the way's own, from two of them on. The heart's page the same.
+  TEST_EQUAL(GetPages({.m_heights = 1, .m_heartRates = 1}), (std::vector<Page>{Controls, Fields}), ());
+  TEST_EQUAL(GetPages({.m_heights = 2, .m_heartRates = 2}), (std::vector<Page>{Controls, Fields, Elevation, HeartRate}),
+             ());
 }
 
 UNIT_TEST(ScreenLists_SearchCategories)
@@ -85,5 +152,31 @@ UNIT_TEST(ScreenLists_LoopPlace)
   TEST_EQUAL(GetLoopPlace({"", "Kreuzbergl", ""}), "Kreuzbergl", ());
   TEST_EQUAL(GetLoopPlace({"", ""}), "", ());
   TEST_EQUAL(GetLoopPlace({}), "", ());
+}
+
+UNIT_TEST(ScreenLists_Numbers)
+{
+  auto const test = [](std::vector<int> const & numbers, int first, int last, int step)
+  {
+    TEST_EQUAL(numbers.front(), first, ());
+    TEST_EQUAL(numbers.back(), last, ());
+    for (size_t i = 1; i < numbers.size(); ++i)
+      TEST_EQUAL(numbers[i] - numbers[i - 1], step, (i));
+  };
+  test(GetLoopLengths(false /* isBicycle */), 1, 60, 1);
+  test(GetLoopLengths(true), 5, 200, 5);
+  auto rates = GetMaxHeartRates();
+  TEST_EQUAL(rates.front(), 0, ("by the age"));
+  rates.erase(rates.begin());
+  test(rates, 120, 220, 5);
+
+  // From one way of travel to the other, and a length of an earlier build.
+  TEST_EQUAL(GetLoopLength(false, 200), 60, ());
+  TEST_EQUAL(GetLoopLength(false, 25), 25, ());
+  TEST_EQUAL(GetLoopLength(true, 1), 5, ());
+  TEST_EQUAL(GetLoopLength(true, 2), 5, ());
+  TEST_EQUAL(GetLoopLength(true, 7), 5, ());
+  TEST_EQUAL(GetLoopLength(true, 8), 10, ());
+  TEST_EQUAL(GetLoopLength(false, 0), 1, ());
 }
 }  // namespace screen_lists_tests

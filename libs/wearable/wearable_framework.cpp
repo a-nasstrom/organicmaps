@@ -40,6 +40,11 @@ namespace
 std::string_view constexpr kSymbolsDensity = "xhdpi";
 double constexpr kSymbolsDensityScale = 2.0;
 
+// On an outing, before the visual scale: read at a glance, a little over the map's usual labels.
+double constexpr kCapsuleFontSize = 12;
+// Of the free width of the screen: a round one is narrower at the position.
+float constexpr kMaxCapsuleShare = 0.75f;
+
 int GetTileZoom(double zoom)
 {
   return static_cast<int>(std::lround(WearableFramework::ClampZoom(zoom)));
@@ -122,6 +127,7 @@ WearableFramework::WearableFramework(Params const & params)
   , m_userLayer(params.m_visualScale)
   , m_terrain(std::make_unique<terrain::TerrainProvider>())
 {
+  m_userLayer.SetView(GetView(params.m_style));
   Transliteration::Instance().Init(GetPlatform().ResourcesDir());
   // Names in other scripts stay as they are: the watches have no Latin letters setting (run fixes S4).
   Transliteration::Instance().SetMode(Transliteration::Mode::Disabled);
@@ -348,6 +354,7 @@ void WearableFramework::SetLargeFont(bool large)
   double const scale = large ? kLargeFontScale : 1.0;
   m_renderer->SetFontScale(scale);
   m_userLayer.SetFontScale(scale);
+  m_fontScale = scale;
   ClearOverlays();
 }
 
@@ -371,11 +378,51 @@ void WearableFramework::SetStyle(MapStyle style)
   // As Framework::MarkMapStyle: the classificator stays, the rules of another family load once.
   classificator::EnsureStyleLoaded(style);
   GetStyleReader().SetCurrentStyle(style);
+  // Each style takes megabytes of a watch: a view left is loaded again if it is chosen again.
+  classificator::FreeStyleRules(m_params.m_style);
   m_params.m_style = style;
   m_renderer->SetStyle(style);
+  m_userLayer.SetView(GetView(style));
   UpdateRelations();
   LoadSymbols();
   ClearOverlays();
+}
+
+bool WearableFramework::SetOuting(Outing const & outing)
+{
+  bool changed = outing.m_isActive != m_outing.m_isActive ||
+                 (outing.m_isActive &&
+                  (outing.m_freeWidthPx != m_outing.m_freeWidthPx || outing.m_screenPx != m_outing.m_screenPx));
+  std::string const before = GetWayName();
+  m_outing = outing;
+  m_userLayer.SetOuting(outing.m_isActive);
+  if (outing.m_isActive)
+    changed |= m_placesAhead.Update(m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(), outing.m_position);
+  else
+    m_placesAhead.Reset();
+  if (outing.m_isActive && outing.m_position)
+  {
+    m_followedWay.Update(*m_dataSource, *outing.m_position, m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(),
+                         StringUtf8Multilang::GetLangIndex(m_params.m_lang));
+  }
+  else
+  {
+    m_followedWay.Reset();
+  }
+  return changed || GetWayName() != before;
+}
+
+std::string WearableFramework::GetWayName() const
+{
+  if (auto const name = m_followedWay.GetName(); !name.empty() || !m_followedWay.IsOnRoute())
+    return name;
+  return m_userLayer.GetRouteName();
+}
+
+OutingStyle WearableFramework::GetOutingStyle() const
+{
+  return {GetView(m_params.m_style), static_cast<float>(kCapsuleFontSize * m_params.m_visualScale * m_fontScale),
+          kMaxCapsuleShare * m_outing.m_freeWidthPx};
 }
 
 void WearableFramework::ClearOverlays()
@@ -398,7 +445,7 @@ namespace
 {
 m2::PointF GetAnchor(Viewport const & viewport)
 {
-  return {viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f + viewport.m_centerOffsetPx};
+  return m2::PointF(viewport.m_widthPx / 2.0f, viewport.m_heightPx / 2.0f) + viewport.m_centerOffsetPx;
 }
 
 // North-up pixels relative to the anchor turned to the screen: the heading goes up.
@@ -413,13 +460,114 @@ m2::PointD FromHeadingUp(m2::PointD const & d, double heading)
   double const c = std::cos(heading), s = std::sin(heading);
   return {d.x * c - d.y * s, d.x * s + d.y * c};
 }
+
+// Whether two convex shapes, each of its points in order, have a point in common: no side of either parts them.
+bool Intersect(std::vector<m2::PointD> const & a, std::vector<m2::PointD> const & b)
+{
+  auto const isParted = [](std::vector<m2::PointD> const & sides, std::vector<m2::PointD> const & other)
+  {
+    for (size_t i = 0; i < sides.size(); ++i)
+    {
+      m2::PointD const & from = sides[i];
+      m2::PointD const side = sides[(i + 1) % sides.size()] - from;
+      double const inner = m2::CrossProduct(side, sides[(i + 2) % sides.size()] - from);
+      if (std::all_of(other.begin(), other.end(),
+                      [&](m2::PointD const & p) { return m2::CrossProduct(side, p - from) * inner < 0; }))
+        return true;
+    }
+    return false;
+  };
+  return !isParted(a, b) && !isParted(b, a);
+}
+
+// Texts along lines farther away are too small on the leaned ground beside the upright labels: they only crowd it.
+double constexpr kMinPathTextScale = 0.7;
+
+// The selected place is the badge this near to its point: a building's label is not where its entrance is.
+double constexpr kSelectedPlaceMeters = 15;
+// Before the map's own ones, after the user's marks and the route's points (user_layer.cpp).
+int32_t constexpr kSelectedPlacePriority = std::numeric_limits<int32_t>::max() - 10;
 }  // namespace
+
+Viewport Frame::GetTilted() const
+{
+  Viewport viewport = m_ground;
+  viewport.m_tilt = m_tilt;
+  return viewport;
+}
+
+bool Frame::IsMoved(Frame const & other) const
+{
+  return m_ground.m_zoom == other.m_ground.m_zoom && m_ground.m_widthPx == other.m_ground.m_widthPx &&
+         m_ground.m_heightPx == other.m_ground.m_heightPx && m_ground.m_heading == other.m_ground.m_heading &&
+         m_ground.m_centerOffsetPx == other.m_ground.m_centerOffsetPx && m_tilt == other.m_tilt;
+}
+
+Frame WearableFramework::GetFrame(Viewport const & screen, uint32_t marginPx)
+{
+  Frame frame{screen, screen.m_tilt};
+  frame.m_marginPx = marginPx;
+  frame.m_ground.m_tilt = {};
+  auto const width = static_cast<float>(screen.m_widthPx), height = static_cast<float>(screen.m_heightPx);
+  if (screen.m_tilt.IsFlat())
+  {
+    frame.m_ground.m_widthPx += 2 * marginPx;
+    frame.m_ground.m_heightPx += 2 * marginPx;
+    frame.m_screen = m2::RectF(marginPx, marginPx, marginPx + width, marginPx + height);
+    return frame;
+  }
+
+  // The screen's sides on the ground, from the center's place: its top and bottom are level, the others go apart ahead.
+  Tilt const & tilt = screen.m_tilt;
+  m2::PointD const anchor(GetAnchor(screen));
+  double const top = tilt.Unproject({0, -anchor.y}).y - marginPx;
+  double const bottom = tilt.Unproject({0, height - anchor.y}).y + marginPx;
+  // The margin is across the side.
+  auto const sideX = [&](double x, double y)
+  {
+    double const slope = x * std::sin(tilt.m_pitch) / tilt.m_distancePx;
+    return x - slope * y + std::copysign(marginPx * std::hypot(1, slope), x);
+  };
+  double const left = -anchor.x, right = width - anchor.x;
+  double const minX = std::min(sideX(left, top), sideX(left, bottom));
+  double const maxX = std::max(sideX(right, top), sideX(right, bottom));
+  // The center's place on whole pixels.
+  m2::PointD const place(std::ceil(-minX), std::ceil(-top));
+  frame.m_ground.m_widthPx = static_cast<uint32_t>(std::ceil(place.x + maxX));
+  frame.m_ground.m_heightPx = static_cast<uint32_t>(std::ceil(place.y + bottom));
+  frame.m_ground.m_centerOffsetPx =
+      m2::PointF(place.x - frame.m_ground.m_widthPx / 2.0, place.y - frame.m_ground.m_heightPx / 2.0);
+  frame.m_screen = m2::RectF(0, 0, width, height);
+  frame.m_screen.Offset(m2::PointF(place - anchor));
+  for (auto const & [x, y] : {std::pair(left, top), {right, top}, {right, bottom}, {left, bottom}})
+    frame.m_seen.emplace_back(place.x + sideX(x, y), place.y + y);
+  return frame;
+}
+
+bool WearableFramework::IsSeen(Frame const & frame, std::vector<m2::PointF> const & points, float sparePx)
+{
+  auto seen = frame.m_seen;
+  if (seen.empty())
+  {
+    float const w = frame.m_ground.m_widthPx, h = frame.m_ground.m_heightPx;
+    seen = {{0, 0}, {w, 0}, {w, h}, {0, h}};
+  }
+  // Convex and clockwise on the screen: inside is on the right of each side.
+  for (size_t i = 0; i < seen.size(); ++i)
+  {
+    m2::PointF const & from = seen[i];
+    m2::PointF const side = (seen[(i + 1) % seen.size()] - from).Normalize();
+    if (!std::ranges::all_of(points, [&](m2::PointF const & p) { return CrossProduct(side, p - from) >= sparePx; }))
+      return false;
+  }
+  return true;
+}
 
 m2::PointF WearableFramework::ToScreen(Viewport const & viewport, m2::PointD const & mercator) const
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
-  m2::PointD const d =
-      ToHeadingUp({(mercator.x - viewport.m_center.x) * k, (viewport.m_center.y - mercator.y) * k}, viewport.m_heading);
+  m2::PointD const d = viewport.m_tilt.Project(ToHeadingUp(
+      {(mercator.x - viewport.m_center.x) * k, (viewport.m_center.y - mercator.y) * k}, viewport.m_heading));
   m2::PointF const anchor = GetAnchor(viewport);
   return {static_cast<float>(anchor.x + d.x), static_cast<float>(anchor.y + d.y)};
 }
@@ -428,28 +576,34 @@ m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF c
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
   m2::PointF const anchor = GetAnchor(viewport);
-  m2::PointD const d = FromHeadingUp({px.x - anchor.x, px.y - anchor.y}, viewport.m_heading);
+  m2::PointD const d = FromHeadingUp(viewport.m_tilt.Unproject({px.x - anchor.x, px.y - anchor.y}), viewport.m_heading);
   return {viewport.m_center.x + d.x / k, viewport.m_center.y - d.y / k};
 }
 
 TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
 {
   TileSpace space{viewport, GetAnchor(viewport), viewport.m_heading};
-  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == 0)
+  if (viewport.m_heading == 0 && viewport.m_centerOffsetPx == m2::PointF(0, 0))
     return space;
   // The farthest screen corner from the anchor bounds the square at any heading.
   float const dx = std::max(space.m_anchor.x, viewport.m_widthPx - space.m_anchor.x);
   float const dy = std::max(space.m_anchor.y, viewport.m_heightPx - space.m_anchor.y);
-  auto const side = static_cast<uint32_t>(std::ceil(2 * std::hypot(dx, dy)));
+  // Even: its center is on a whole pixel, as the anchor is.
+  uint32_t const side = 2 * static_cast<uint32_t>(std::ceil(std::hypot(dx, dy)));
   space.m_viewport.m_widthPx = space.m_viewport.m_heightPx = side;
   space.m_viewport.m_heading = 0;
-  space.m_viewport.m_centerOffsetPx = 0;
+  space.m_viewport.m_centerOffsetPx = {0, 0};
   return space;
 }
 
-std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & screenViewport) const
+std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Frame const & frame) const
 {
-  Viewport const viewport = GetTileSpace(screenViewport).m_viewport;
+  TileSpace const space = GetTileSpace(frame.m_ground);
+  Viewport const & viewport = space.m_viewport;
+  std::vector<m2::PointD> seen;
+  for (auto const & point : frame.m_seen)
+    seen.push_back(m2::PointD(GetAnchor(viewport)) +
+                   FromHeadingUp(m2::PointD(point - space.m_anchor), space.m_heading));
   int const zoom = GetTileZoom(viewport.m_zoom);
   int const maxIndex = (1 << zoom) - 1;
   double const tileSize = mercator::Bounds::kRangeX / (1 << zoom);
@@ -472,6 +626,8 @@ std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Viewport const & scr
       m2::RectD const rect = cpu_render::GetTileRect(key);
       m2::PointF const a = ToScreen(viewport, {rect.minX(), rect.maxY()});
       m2::PointF const b = ToScreen(viewport, {rect.maxX(), rect.minY()});
+      if (!seen.empty() && !Intersect({m2::PointD(a), {b.x, a.y}, m2::PointD(b), {a.x, b.y}}, seen))
+        continue;
       tiles.push_back({key, m2::RectF(a, b)});
     }
   }
@@ -499,20 +655,48 @@ void WearableFramework::CacheOverlays(cpu_render::TileKey const & key, std::vect
   }
 }
 
-cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & viewport,
-                                                            std::vector<VisibleTile> const & tiles,
+cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame, std::vector<VisibleTile> const & tiles,
                                                             cpu_render::TextMeasurer const & measurer,
                                                             std::vector<cpu_render::Overlay> const & userLabels)
 {
-  TileSpace const space = GetTileSpace(viewport);
-  bool const turned =
-      space.m_viewport.m_widthPx != viewport.m_widthPx || space.m_viewport.m_heightPx != viewport.m_heightPx;
+  Viewport const & ground = frame.m_ground;
+  // The labels are placed as the screen shows them.
+  Viewport const tilted = frame.GetTilted();
+  Tilt const & tilt = frame.m_tilt;
+  TileSpace const space = GetTileSpace(ground);
+  bool const turned = !tilt.IsFlat() || space.m_viewport.m_widthPx != ground.m_widthPx ||
+                      space.m_viewport.m_heightPx != ground.m_heightPx;
+  m2::PointD const anchor(space.m_anchor);
   m2::PointD const spaceCenter(space.m_viewport.m_widthPx / 2.0, space.m_viewport.m_heightPx / 2.0);
-  // Holds the turned copies while placing; a list keeps them in place.
-  std::list<std::vector<cpu_render::Overlay>> turnedOverlays;
+  // Holds the changed copies while placing; a list keeps them in place.
+  std::list<std::vector<cpu_render::Overlay>> copies;
+  OutingStyle const outingStyle = GetOutingStyle();
+  auto const dressed =
+      [&](std::vector<cpu_render::Overlay> const & overlays) -> std::vector<cpu_render::Overlay> const *
+  {
+    if (!m_outing.m_isActive)
+      return &overlays;
+    auto & copy = copies.emplace_back(overlays);
+    DressForOuting(copy, outingStyle, measurer);
+    return &copy;
+  };
   std::vector<cpu_render::OverlaySource> sources;
   if (!userLabels.empty())
-    sources.push_back({&userLabels, 1, {0, 0}});
+  {
+    if (!tilt.IsFlat())
+    {
+      auto & overlays = copies.emplace_back(userLabels);
+      if (m_outing.m_isActive)
+        DressForOuting(overlays, outingStyle, measurer);
+      for (auto & overlay : overlays)
+        overlay.m_position = m2::PointF(anchor + tilt.Project(m2::PointD(overlay.m_position) - anchor));
+      sources.push_back({&overlays, 1, {0, 0}});
+    }
+    else
+    {
+      sources.push_back({dressed(userLabels), 1, {0, 0}});
+    }
+  }
   for (auto const & tile : tiles)
   {
     auto const it = m_overlays.find(tile.m_key);
@@ -523,22 +707,43 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
     float const scale = tile.m_screenRect.SizeX() / GetTileSizePx();
     if (!turned)
     {
-      sources.push_back({&it->second, scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
+      sources.push_back({dressed(it->second), scale, {tile.m_screenRect.minX(), tile.m_screenRect.minY()}});
       continue;
     }
     // Labels are placed on the screen upright: only their places turn, and the labels along roads
     // with the roads, then made readable again.
-    auto & overlays = turnedOverlays.emplace_back(it->second);
+    auto & overlays = copies.emplace_back(it->second);
+    if (m_outing.m_isActive)
+      DressForOuting(overlays, outingStyle, measurer);
+    if (!tilt.IsFlat())
+    {
+      std::erase_if(overlays, [&](cpu_render::Overlay const & overlay)
+      {
+        m2::PointD const tilePx(tile.m_screenRect.minX() + overlay.m_position.x * scale,
+                                tile.m_screenRect.minY() + overlay.m_position.y * scale);
+        return overlay.m_isPathText &&
+               tilt.GetScale(ToHeadingUp(tilePx - spaceCenter, space.m_heading).y) < kMinPathTextScale;
+      });
+    }
     for (auto & overlay : overlays)
     {
       m2::PointD const tilePx(tile.m_screenRect.minX() + overlay.m_position.x * scale,
                               tile.m_screenRect.minY() + overlay.m_position.y * scale);
       m2::PointD const d = ToHeadingUp(tilePx - spaceCenter, space.m_heading);
-      overlay.m_position = {static_cast<float>(space.m_anchor.x + d.x), static_cast<float>(space.m_anchor.y + d.y)};
+      m2::PointD const place = tilt.Project(d);
+      overlay.m_position = m2::PointF(anchor + place);
       overlay.m_pathLength *= scale;
       if (overlay.m_isPathText)
       {
         float angle = overlay.m_angle - static_cast<float>(space.m_heading);
+        if (!tilt.IsFlat())
+        {
+          // Along its line as the screen shows it.
+          m2::PointD const half = m2::PointD(std::cos(angle), std::sin(angle)) * (overlay.m_pathLength / 2);
+          m2::PointD const line = tilt.Project(d + half) - tilt.Project(d - half);
+          overlay.m_pathLength = static_cast<float>(line.Length());
+          angle = static_cast<float>(std::atan2(line.y, line.x));
+        }
         float constexpr kPi = std::numbers::pi_v<float>;
         while (angle > kPi / 2)
           angle -= kPi;
@@ -549,13 +754,95 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Viewport const & vie
     }
     sources.push_back({&overlays, 1, {0, 0}});
   }
-  m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
-  return cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, screen);
+  if (m_outing.m_isActive)
+  {
+    // Each source has its own copy, in the same order.
+    std::vector<route_ahead::Place> places;
+    for (auto const & source : sources)
+      for (auto const & overlay : *source.m_overlays)
+        if (IsPlaceBadge(overlay.m_kind))
+          places.push_back({GetBadgeSymbol(overlay.m_kind),
+                            FromScreen(tilted, overlay.m_position * source.m_scale + source.m_offset)});
+    // The place the user looks at stays whatever its turn, before the others beside it.
+    std::optional<size_t> selected;
+    if (auto const point = m_userLayer.GetSelected())
+    {
+      double nearest = kSelectedPlaceMeters;
+      for (size_t i = 0; i < places.size(); ++i)
+      {
+        if (double const meters = mercator::DistanceOnEarth(*point, places[i].m_point); meters <= nearest)
+        {
+          nearest = meters;
+          selected = i;
+        }
+      }
+    }
+    auto isTold = m_placesAhead.Pick(std::move(places));
+    if (selected)
+      isTold[*selected] = true;
+    size_t index = 0;
+    for (auto & copy : copies)
+      for (auto & overlay : copy)
+        if (IsPlaceBadge(overlay.m_kind) && index++ == selected)
+          overlay.m_priority = kSelectedPlacePriority;
+    index = 0;
+    for (auto & copy : copies)
+      std::erase_if(copy, [&](auto const & overlay) { return IsPlaceBadge(overlay.m_kind) && !isTold[index++]; });
+  }
+  std::optional<cpu_render::PlacedCapsule> wayName;
+  std::vector<m2::RectF> taken;
+  if (auto const name = GetWayName(); m_outing.m_isActive && m_outing.m_position && !name.empty())
+  {
+    m2::PointF const position = ToScreen(tilted, *m_outing.m_position);
+    // Of the screen, not of the bigger frame around it.
+    wayName = PlaceWayName(name, position - frame.m_screen.LeftBottom(), m_outing, GetView(m_params.m_style),
+                           m_fontScale, measurer);
+    if (wayName)
+    {
+      m2::RectF rect = wayName->m_rect;
+      rect.Offset(position);
+      taken.push_back(rect);
+    }
+  }
+  m2::RectF shown = frame.m_screen;
+  shown.Inflate(frame.m_marginPx, frame.m_marginPx);
+  auto placed = cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, shown, taken);
+  if (!tilt.IsFlat())
+    placed.Move([&](m2::PointF const & p) { return m2::PointF(anchor + tilt.Unproject(m2::PointD(p) - anchor)); });
+  placed.m_wayName = std::move(wayName);
+  return placed;
 }
 
-UserFrame WearableFramework::GetUserFrame(Viewport const & viewport) const
+WearableFramework::Tapped WearableFramework::GetTapped(Frame const & frame, cpu_render::PlacedOverlays const & placed,
+                                                       m2::PointF const & point, float radiusPx, float iconRadiusPx)
 {
-  m2::RectF const screen(0, 0, static_cast<float>(viewport.m_widthPx), static_cast<float>(viewport.m_heightPx));
-  return m_userLayer.Project(screen, [&](m2::PointD const & p) { return ToScreen(viewport, p); }, viewport.m_zoom);
+  m2::PointD const anchor(GetAnchor(frame.m_ground));
+  auto const toScreen = [&](m2::PointF const & p)
+  { return m2::PointF(anchor + frame.m_tilt.Project(m2::PointD(p) - anchor)); };
+  m2::PointF const tap = toScreen(point);
+  Tapped nearest;
+  for (auto const & target : placed.m_targets)
+  {
+    // A nameless icon tells about its object, as on the phone.
+    if (target.m_name.empty() && !target.m_featureId.IsValid())
+      continue;
+    m2::RectF rect = target.m_rect;
+    rect.Offset(toScreen(rect.Center()) - rect.Center());
+    rect.Inflate(radiusPx, radiusPx);
+    if (!rect.IsPointInside(tap))
+      continue;
+    // By the object's point, so that a line crossing a long caption is nearer than the object.
+    float const distance = std::max(static_cast<float>(toScreen(target.m_anchor).Length(tap)) - iconRadiusPx, 0.0f);
+    if (!nearest.m_target || distance < nearest.m_distancePx)
+      nearest = {&target, distance};
+  }
+  return nearest;
+}
+
+UserFrame WearableFramework::GetUserFrame(Frame const & frame) const
+{
+  Viewport const & ground = frame.m_ground;
+  m2::RectF const picture(0, 0, static_cast<float>(ground.m_widthPx), static_cast<float>(ground.m_heightPx));
+  return m_userLayer.Project(picture, [&](m2::PointD const & p) { return ToScreen(ground, p); }, ground.m_zoom);
 }
 }  // namespace wearable

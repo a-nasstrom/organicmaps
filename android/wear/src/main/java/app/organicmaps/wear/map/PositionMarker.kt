@@ -1,0 +1,49 @@
+package app.organicmaps.wear.map
+
+import app.organicmaps.wear.core.WearMapNative
+
+/**
+ * Which mark is at the position and its glide to the latest one, by the core as on watchOS (wearable::PositionMarker):
+ * on an outing the arrow where the user goes, moving or standing; without one the dot and the arrow's tip where the
+ * watch looks, which grows into the arrow as an outing begins.
+ */
+internal class PositionMarker {
+    private val marker = WearMapNative.nativeMarkerCreate()
+
+    /** The latest mark is shown. */
+    val isSettled: Boolean get() = WearMapNative.nativeMarkerIsSettled(marker)
+
+    /** The way's course negative when not known; on a map turned with the user the arrow looks up. */
+    fun aim(isOuting: Boolean, wayCourse: Double, look: Double?, isMapTurned: Boolean) =
+        WearMapNative.nativeMarkerAim(marker, isOuting, wayCourse, look ?: -1.0, isMapTurned)
+
+    /** One step of the glide; true once the latest mark is shown. */
+    fun step(seconds: Double): Boolean {
+        WearMapNative.nativeMarkerStep(marker, seconds)
+        return isSettled
+    }
+
+    fun jump() = step(Double.POSITIVE_INFINITY)
+
+    /** The mark at the place, on a map turned by [mapHeading]. */
+    fun at(
+        place: Pair<Double, Double>,
+        view: View,
+        mapHeading: Double,
+        accuracyMeters: Double,
+        isDimmed: Boolean,
+    ): PositionMark {
+        val mark = WearMapNative.nativeMarkerGet(marker, view.ordinal)
+        return PositionMark(
+            lat = place.first,
+            lon = place.second,
+            accuracyMeters = if (mark[5] != 0.0) accuracyMeters else 0.0,
+            dotRadius = mark[0].toFloat(),
+            arrowSize = mark[1].toFloat(),
+            arrowOffset = mark[2].toFloat(),
+            angle = (mark[3] - mapHeading).toFloat(),
+            edge = mark[4].toFloat(),
+            isDimmed = isDimmed,
+        )
+    }
+}

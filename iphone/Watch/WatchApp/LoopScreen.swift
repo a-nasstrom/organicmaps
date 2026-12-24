@@ -4,6 +4,7 @@ import SwiftUI
 /// A round trip where no trail fits: the way of travel, about how long and how hard; the routes found from
 /// the user (or the map's center) back to it, to plan as any route.
 struct LoopScreen: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var model: MapModel
@@ -21,7 +22,8 @@ struct LoopScreen: View {
   @State private var searchStart: CLLocationCoordinate2D?
 
   private var unitMeters: Double { model.imperialUnits ? 1609.344 : 1000 }
-  private var lengthRange: ClosedRange<Int> { type == .bicycle ? 5 ... 200 : 1 ... 60 }
+  /// One of them, whichever was stored.
+  private var chosenLength: Int { WatchLists.loopLength(isBicycle: type == .bicycle, nearest: length) }
 
   var body: some View {
     ScrollViewReader { proxy in
@@ -48,17 +50,20 @@ struct LoopScreen: View {
         .listRowBackground(Color.clear)
       }
       Section(L("length")) {
-        Stepper(value: clamped($length, lengthRange), in: lengthRange, step: type == .bicycle ? 5 : 1) {
-          // The stepper's own font is too large: "10 km" broke into letters on 40 mm.
-          Text(WatchDistance(value: Double(length) * unitMeters, unit: .meters).formatted)
-            .font(.title3.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity)
+        // Another wheel for each way of travel: SwiftUI crashes when the list of a turning one is replaced.
+        LengthWheel(lengths: WatchLists.loopLengths(isBicycle: type == .bicycle).map(\.intValue),
+                    unit: L(model.imperialUnits ? "mi" : "km"), chosen: chosenLength) { [type] in
+          // Of the wheel shown, not of the one just replaced, still turning.
+          if type == self.type {
+            length = $0
+          }
         }
+        .id(type)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
       }
-      // As the length: each step lights one more bar of a rising scale; its name in the header, as the
-      // middle of the stepper is too narrow for it on 40 mm.
+      // Each step lights one more bar of a rising scale; its name in the header, as the middle of the stepper is too
+      // narrow for it on 40 mm. Under the title: beside it a long one is squeezed there.
       Section {
         Stepper(value: clamped($grade, 0 ... 5), in: 0 ... 5) {
           GradeScale(grade: clamped($grade, 0 ... 5).wrappedValue)
@@ -66,16 +71,13 @@ struct LoopScreen: View {
         }
       } header: {
         let grade = clamped($grade, 0 ... 5).wrappedValue
-        HStack {
+        VStack(alignment: .leading, spacing: 0) {
           Text(L("elevation_profile_difficulty"))
-            .lineLimit(1)
-            .layoutPriority(1)
-          Spacer(minLength: 6)
           Text(grade == 0 ? L("watch_loop_grade_auto") : L("watch_loop_grade_\(grade)"))
             .foregroundStyle(grade == 0 ? Color.secondary : ElevationView.slopeColors[grade - 1])
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
       }
       Picker(marquee: L("watch_loop_direction"), selection: $direction) {
         ForEach(-1 ... 7, id: \.self) { direction in
@@ -87,7 +89,7 @@ struct LoopScreen: View {
           ProgressView(value: progress)
           Button(marquee: L("cancel"), role: .cancel) { navigator.cancelLoops() }
         } else {
-          Button(marquee: L("watch_loop_find"), action: find)
+          Button(action: find) { MarqueeText(text: L("watch_loop_find"), fitScale: 0.75) }
         }
       }
       if let loops {
@@ -115,7 +117,6 @@ struct LoopScreen: View {
       }
     }
     .navigationTitle(L("watch_loop_title"))
-    .onChange(of: type) { length = min(max(length, lengthRange.lowerBound), lengthRange.upperBound) }
     // A value stored out of bounds by an earlier build.
     .onAppear { grade = min(max(grade, 0), 5) }
     .onDisappear {
@@ -127,15 +128,17 @@ struct LoopScreen: View {
 
   private func typeButton(_ value: WatchRouteType, _ image: String) -> some View {
     Button {
+      // At once a length of the new way of travel.
+      length = WatchLists.loopLength(isBicycle: value == .bicycle, nearest: length)
       type = value
       loops = nil
     } label: {
       // The chosen one filled, as a segmented control.
       Image(systemName: image)
         .font(.title3)
-        .foregroundStyle(type == value ? .black : .white)
+        .foregroundStyle(type == value ? palette.panel : palette.primaryText)
         .frame(maxWidth: .infinity, minHeight: 40)
-        .background(type == value ? Color.white : Color.white.opacity(0.15), in: Capsule())
+        .background(type == value ? palette.primaryText : palette.primaryText.opacity(0.15), in: Capsule())
     }
     // A row with several buttons needs a style, or a tap triggers all of them.
     .buttonStyle(.plain)
@@ -157,6 +160,8 @@ struct LoopScreen: View {
       } else {
         Image(systemName: "location.north.fill")
           .rotationEffect(.degrees(Double(direction) * 45))
+          // Right to left the turn is mirrored: the east would be on the left.
+          .environment(\.layoutDirection, .leftToRight)
         Text(L("watch_direction_\(Self.directionKeys[direction])"))
       }
     }
@@ -191,7 +196,7 @@ struct LoopScreen: View {
     searchStart = start
     loops = nil
     progress = 0
-    let lengthMeters = Double(clamped($length, lengthRange).wrappedValue) * unitMeters
+    let lengthMeters = Double(chosenLength) * unitMeters
     let grade = clamped($grade, 0 ... 5).wrappedValue
     let bearing = direction >= 0 ? Double(direction) * 45 : nil
     Task {
@@ -209,8 +214,36 @@ struct LoopScreen: View {
   }
 }
 
+/// The platform's wheel for a number: a swipe turns it, and the crown once it is tapped. Its lengths never change: a
+/// wheel with others is another view.
+private struct LengthWheel: View {
+  @Environment(\.palette) private var palette
+  let lengths: [Int]
+  let unit: String
+  let chosen: Int
+  let onChoose: (Int) -> Void
+
+  var body: some View {
+    Picker(L("length"), selection: Binding(get: { chosen }, set: onChoose)) {
+      ForEach(lengths, id: \.self) { length in
+        // Heavy and rounded, as the side panel's digits; whole, without the "9.0" of a measured distance.
+        Text("\(length) \(unit)")
+          .font(.system(size: 26, weight: .heavy, design: .rounded))
+          .foregroundStyle(palette.primaryText)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .tag(length)
+      }
+    }
+    .pickerStyle(.wheel)
+    .labelsHidden()
+    .frame(height: 64)
+  }
+}
+
 /// The loop's shape, north up, in the color of its grade, with its start: where it goes from the user.
 private struct LoopOutline: View {
+  @Environment(\.palette) private var palette
   let loop: WatchLoop
   let color: Color
 
@@ -236,7 +269,7 @@ private struct LoopOutline: View {
       path.addLines(local.map(place))
       context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
       let start = place(local[0])
-      context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(.white))
+      context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(palette.primaryText))
     }
     .accessibilityHidden(true)
   }
@@ -244,13 +277,14 @@ private struct LoopOutline: View {
 
 /// Five bars rising from easy to very hard, lit up to the grade in the grades' colors; none for any difficulty.
 private struct GradeScale: View {
+  @Environment(\.palette) private var palette
   let grade: Int
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 4) {
       ForEach(1 ... 5, id: \.self) { bar in
         RoundedRectangle(cornerRadius: 2)
-          .fill(bar <= grade ? ElevationView.slopeColors[bar - 1] : Color.white.opacity(0.2))
+          .fill(bar <= grade ? ElevationView.slopeColors[bar - 1] : palette.primaryText.opacity(0.2))
           .frame(width: 7, height: 6 + CGFloat(bar) * 5)
       }
     }

@@ -11,6 +11,10 @@ set(SRC
   elevation_profile.hpp
   guidance.cpp
   guidance.hpp
+  look.cpp
+  look.hpp
+  map_labels.cpp
+  map_labels.hpp
   maps_catalog.cpp
   maps_catalog.hpp
   place_info.cpp
@@ -41,18 +45,26 @@ set(SRC
   route_builder.hpp
   route_rebuild.cpp
   route_rebuild.hpp
+  scale_ring.cpp
+  scale_ring.hpp
   screen_lists.cpp
   screen_lists.hpp
+  side_panel.cpp
+  side_panel.hpp
   route_follower.cpp
   route_follower.hpp
   route_generator.cpp
   route_generator.hpp
+  tilt.cpp
+  tilt.hpp
   user_layer.cpp
   user_layer.hpp
   voice_notices.cpp
   voice_notices.hpp
   wearable_framework.cpp
   wearable_framework.hpp
+  way_back.cpp
+  way_back.hpp
   workout_energy.cpp
   workout_energy.hpp
   workout_events.cpp

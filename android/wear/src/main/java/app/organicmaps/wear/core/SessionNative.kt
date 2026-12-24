@@ -66,6 +66,25 @@ internal object SessionNative {
     const val EVENT_SIZE = 6
     const val SAMPLE_SIZE = 5
     const val TRACK_SIZE = 5
+    const val MARK_SIZE = 4
+    const val BACK_CHOICE_SIZE = 2
+
+    // wearable::BackMode: along the walked track backwards, or by the router as to any place.
+    const val BACK_BY_TRACK = 0
+    const val BACK_SHORTEST = 1
+
+    // wearable::BackSetting, the user's: one of the modes, or both offered each time.
+    const val BACK_SETTING_TRACK = 0
+    const val BACK_SETTING_SHORTEST = 1
+    const val BACK_SETTING_ASK = 2
+
+    /** The layout of [nativeWayBack]: these, then the breaks' indices, then the line's latitude and longitude pairs. */
+    object WayBack {
+        const val TARGET_LAT = 0
+        const val TARGET_LON = 1
+        const val BREAK_COUNT = 2
+        const val BREAKS = 3
+    }
 
     init {
         System.loadLibrary("organicmaps_wear")
@@ -130,6 +149,13 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeIsFree(session: Long): Boolean
 
+    /**
+     * Not a recording, nor one since the arrival at a mark (wearable::WorkoutSession::IsNavigation): a recovered one's
+     * question, and whether its route is missed.
+     */
+    @JvmStatic
+    external fun nativeIsNavigation(session: Long): Boolean
+
     /** Some way counted: a workout without one begins anew once the start's access questions are answered. */
     @JvmStatic
     external fun nativeHasCountedWay(session: Long): Boolean
@@ -175,6 +201,14 @@ internal object SessionNative {
     /** Meters along the followed route's line, 0 for a new line: a recovered navigation goes on from there. */
     @JvmStatic
     external fun nativeProgress(session: Long, mono: Double, meters: Double)
+
+    /**
+     * The guidance reached its route's end: whether the outing ends there; back at a mark it goes on, without the
+     * route (wearable::WorkoutSession::OnArrival). [backMark]: the mark's number on a way back, 0 the start, negative
+     * for any other route.
+     */
+    @JvmStatic
+    external fun nativeEndsAtArrival(session: Long, mono: Double, backMark: Int): Boolean
 
     /** The progress journaled last; NaN for none. */
     @JvmStatic
@@ -222,6 +256,61 @@ internal object SessionNative {
     @JvmStatic
     external fun nativeMarkLap(session: Long, mono: Double): DoubleArray
 
+    /**
+     * A mark at the position shown (wearable::WorkoutSession::DropMark), also while paused: its [MARK_SIZE] values,
+     * then 1 when it is new, 0 when the last one is at the same spot, then 1 when it waits: dropped while the position
+     * is lost, or with no position known yet, NaN, it is placed at the next one, and only then among [nativeMarks];
+     * empty once the workout ended.
+     */
+    @JvmStatic
+    external fun nativeDropMark(session: Long, mono: Double, lat: Double, lon: Double): DoubleArray
+
+    /**
+     * The number of the mark still to be told (wearable::WorkoutSession::GetMarkToTell) and of the one that waits for a
+     * position, 0 for none.
+     */
+    @JvmStatic
+    external fun nativeMarksToTell(session: Long): DoubleArray
+
+    /**
+     * What the screen tells now, a PanelNotice: the seconds after which to say it again, when the mark it tells is told
+     * (wearable::WorkoutSession::OnMarkTold); NaN when it tells none.
+     */
+    @JvmStatic
+    external fun nativeOnNotice(session: Long, mono: Double, notice: Int): Double
+
+    /** The outing's marks, [MARK_SIZE] values each: the number from 1, latitude, longitude, the wall time. */
+    @JvmStatic
+    external fun nativeMarks(session: Long): DoubleArray
+
+    /**
+     * What Back offers now by the user's setting (wearable::GetBackChoices): none for no Back at all, one done at once,
+     * more the rows of one question. [BACK_CHOICE_SIZE] values each: the mark's number or 0 for the start, the mode.
+     */
+    @JvmStatic
+    external fun nativeBackChoices(session: Long, setting: Int): DoubleArray
+
+    /**
+     * The way back to a mark or, 0, to the start (wearable::GetWayBack), see [WayBack]: the line for
+     * RouterNative.nativeFollowWayBack; no line by the shortest way, the router then goes to the target; empty for
+     * none.
+     */
+    @JvmStatic
+    external fun nativeWayBack(session: Long, mark: Int, mode: Int): FloatArray
+
+    /**
+     * The rest of a way back followed when the app was killed (wearable::GetResumeWayBack), of the route's line and its
+     * [RouterNative.nativeBreaks], from the progress journaled: the layout of [nativeWayBack].
+     */
+    @JvmStatic
+    external fun nativeResumeWayBack(
+        latLons: FloatArray,
+        breaks: DoubleArray,
+        passedMeters: Double,
+        userLat: Double,
+        userLon: Double,
+    ): FloatArray
+
     @JvmStatic
     external fun nativeEnd(session: Long, mono: Double, wallMs: Long)
 
@@ -243,6 +332,9 @@ internal object SessionNative {
 
         /** Its pauses, each up to a cap; a provisional one not yet. */
         const val REST_SECONDS = 2
+
+        /** The way done along the route before a kill, meters: the guidance's completion goes on from it. */
+        const val DONE_METERS = 3
     }
 
     /** The outing so far for the arrival's rests (wearable::RestRatio::GetOuting); see [Outing]. */

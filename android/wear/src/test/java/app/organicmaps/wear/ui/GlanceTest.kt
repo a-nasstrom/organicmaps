@@ -77,6 +77,7 @@ class GlanceTest {
                 snap = null,
                 rejoinMeters = 0.0,
                 rejoinCourse = -1.0,
+                metersToRoute = null,
                 nextStreet = street,
                 voiceText = "",
             )

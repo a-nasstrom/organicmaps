@@ -5,6 +5,9 @@ set(SRC
   barometer_tests.cpp
   daylight_tests.cpp
   elevation_profile_tests.cpp
+  enum_names_tests.cpp
+  look_tests.cpp
+  map_labels_tests.cpp
   maps_catalog_tests.cpp
   navigation_screen_tests.cpp
   place_info_tests.cpp
@@ -20,7 +23,11 @@ set(SRC
   route_ahead_tests.cpp
   route_builder_tests.cpp
   route_rebuild_tests.cpp
+  scale_ring_tests.cpp
   screen_lists_tests.cpp
+  side_panel_cases.cpp
+  side_panel_cases.hpp
+  side_panel_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp
@@ -31,9 +38,11 @@ set(SRC
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
+  tilt_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp
   voice_notices_tests.cpp
+  way_back_tests.cpp
   wearable_framework_tests.cpp
   workout_analysis_tests.cpp
   workout_metrics_tests.cpp
@@ -53,11 +62,15 @@ target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
 if (APPLE)
   target_sources(${PROJECT_NAME} PRIVATE
     watch_bridge_tests.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapLabels.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchPosition.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchSidePanel.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/WatchCanvas.mm
   )
   target_include_directories(${PROJECT_NAME} PRIVATE ${OMIM_ROOT}/iphone/Watch/WatchCoreApi)
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    "-framework Foundation" "-framework CoreLocation" "-framework CoreGraphics")
+    "-framework Foundation" "-framework CoreLocation" "-framework CoreGraphics" "-framework CoreText")
 endif()
 
 # The Wear OS bridge's C++ built for the host against the JDK's jni.h (wear_bridge_tests.cpp): the parity of its JNI
@@ -73,6 +86,7 @@ if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
     ${WEAR_CORE}/WearRouter.cpp
     ${WEAR_CORE}/WearRouterJni.cpp
     ${WEAR_CORE}/WearSessionJni.cpp
+    ${WEAR_CORE}/WearSidePanelJni.cpp
   )
   target_include_directories(${PROJECT_NAME} PRIVATE
     ${OMIM_ROOT}/android/wear/src/main/cpp ${JAVA_INCLUDE_PATH} ${JAVA_INCLUDE_PATH2})

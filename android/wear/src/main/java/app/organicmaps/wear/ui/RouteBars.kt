@@ -49,7 +49,7 @@ private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: 
     Column(
         modifier =
             modifier
-                .background(Color.Black.copy(alpha = PANEL_ALPHA), RoundedCornerShape(PANEL_CORNER))
+                .background(palette.panel.copy(alpha = PANEL_ALPHA), RoundedCornerShape(PANEL_CORNER))
                 .keepTouches()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -69,7 +69,7 @@ private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: 
         Text(
             stringResource(R.string.cancel),
             style = MaterialTheme.typography.labelSmall,
-            color = CANCEL_COLOR,
+            color = palette.danger,
             textAlign = TextAlign.Center,
             modifier = Modifier.clickable(role = Role.Button, onClick = onCancel).padding(6.dp),
         )
@@ -99,16 +99,27 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
     )
 }
 
-/** The cross and, with an icon, the green start at the ends of the lens along the rim. */
+/**
+ * The cross and, with an icon, the green start at the ends of the lens along the rim; beside a panel at the left the
+ * cross is at the bottom, clear of it.
+ */
 @Composable
-internal fun BoxScope.RimButtons(screen: Dp, onClose: () -> Unit, startIcon: Int?, onStart: () -> Unit) {
+internal fun BoxScope.RimButtons(
+    screen: Dp,
+    onClose: () -> Unit,
+    startIcon: Int?,
+    onStart: () -> Unit,
+    isBesidePanel: Boolean = false,
+) {
     val radius = screen / 2 - RIM_BUTTON / 2 - RIM_GAP
     val x = radius * BUTTON_SIN
     val y = radius * BUTTON_COS
     RoundButton(
         R.drawable.ic_close,
         R.string.cancel,
-        Modifier.align(Alignment.Center).offset(-x, y),
+        Modifier.align(Alignment.Center).let {
+            if (isBesidePanel) it.offset(-radius * CLOSE_SIN, radius * CLOSE_COS) else it.offset(-x, y)
+        },
         onClose,
     )
     if (startIcon != null) {
@@ -132,12 +143,13 @@ internal fun RoundButton(
     look: RoundLook = RoundLook(),
 ) {
     val main = look.main
+    val color = if (look.isGreen) palette.goodSurface else palette.panel.copy(alpha = PANEL_ALPHA)
     Box(
         modifier =
             modifier
                 .size(RIM_BUTTON)
                 .overMap()
-                .background(if (look.isGreen) START_GREEN else Color.Black.copy(alpha = PANEL_ALPHA), CircleShape)
+                .background(color, CircleShape)
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -146,7 +158,7 @@ internal fun RoundButton(
                 Icon(
                     painterResource(icon),
                     contentDescription = stringResource(description),
-                    tint = look.tint,
+                    tint = look.tint ?: palette.primaryText,
                     modifier = Modifier.size(ICON),
                 )
             }
@@ -155,11 +167,7 @@ internal fun RoundButton(
 }
 
 /** With the main action a start, green; the place's buttons are alike, their icons colored. */
-internal class RoundLook(
-    val main: MainAction? = null,
-    val isGreen: Boolean = main != null,
-    val tint: Color = Color.White,
-)
+internal class RoundLook(val main: MainAction? = null, val isGreen: Boolean = main != null, val tint: Color? = null)
 
 private const val PANEL_ALPHA = 0.8f
 private const val SECONDS_PER_MINUTE = 60.0
@@ -173,5 +181,8 @@ internal val RIM_GAP = 4.dp
 private const val BUTTON_SIN = 0.848f
 private const val BUTTON_COS = 0.530f
 
+// Beside the panel, 8 degrees left of the bottom.
+private const val CLOSE_SIN = 0.139f
+private const val CLOSE_COS = 0.990f
+
 // The watchOS red of a cancel.
-private val CANCEL_COLOR = Color(0xFFFF453A)

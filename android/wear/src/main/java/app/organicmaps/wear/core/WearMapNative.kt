@@ -37,7 +37,39 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeSymbolsPng(map: Long): ByteArray
 
-    // Plain values rather than an object: nothing to unpack on the native side of the call.
+    /**
+     * The frame composed for a screen, bigger than it by the margin on each side, and tilted by what the screen sees
+     * ahead: its width, its height, and the center's place right of and below its middle (WearMap::GetFrame).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFrame(
+        widthPx: Int,
+        heightPx: Int,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
+    ): FloatArray
+
+    /**
+     * Whether the points of that frame, two numbers each, are where its tiles are, this far from their edge
+     * (wearable::WearableFramework::IsSeen).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsSeen(
+        widthPx: Int,
+        heightPx: Int,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
+        points: FloatArray,
+        sparePx: Float,
+    ): Boolean
+
+    // Of the frame for the screen. Plain values rather than an object: nothing to unpack on the native side.
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeVisibleTiles(
@@ -48,12 +80,34 @@ internal object WearMapNative {
         widthPx: Int,
         heightPx: Int,
         headingDegrees: Double,
-        centerOffsetPx: Float,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
     ): FloatArray
 
     /** True when the style changed: its symbols then differ too. */
     @JvmStatic
-    external fun nativeSetStyle(map: Long, outdoors: Boolean, dark: Boolean): Boolean
+    external fun nativeSetStyle(map: Long, outdoors: Boolean, view: Int): Boolean
+
+    /**
+     * What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position if known
+     * and the screen: its width beside the panel, whether it is round, its size. True when the labels must be placed
+     * again; the tiles stay.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeSetOuting(
+        map: Long,
+        isActive: Boolean,
+        hasPosition: Boolean,
+        lat: Double,
+        lon: Double,
+        freeWidthPx: Float,
+        isRoundScreen: Boolean,
+        widthPx: Int,
+        heightPx: Int,
+    ): Boolean
 
     @JvmStatic
     external fun nativeSetTrails(map: Long, hiking: Boolean, cycling: Boolean)
@@ -90,7 +144,10 @@ internal object WearMapNative {
         widthPx: Int,
         heightPx: Int,
         headingDegrees: Double,
-        centerOffsetPx: Float,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
         measurer: TextMeasurer,
     ): ByteArray
 
@@ -121,7 +178,10 @@ internal object WearMapNative {
         widthPx: Int,
         heightPx: Int,
         headingDegrees: Double,
-        centerOffsetPx: Float,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
     ): ByteArray
 
     /** The named icon or label of the last frame nearest to its point, see WearMap::PlaceAt. */
@@ -199,9 +259,17 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeSetHighlight(map: Long, latLons: FloatArray, counts: IntArray, argb: Int)
 
-    /** The planned route and the approach to its start, latitude and longitude pairs; empty clears them. */
+    /**
+     * The planned route and the approach to its start, latitude and longitude pairs, with the route's breaks
+     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them. A trail's or a track's [name] is told
+     * where the way along it has none.
+     */
     @JvmStatic
-    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray)
+    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray, name: String)
+
+    /** The marks dropped on the outing in their order, latitude and longitude pairs: badges; empty clears them. */
+    @JvmStatic
+    external fun nativeSetOutingMarks(map: Long, latLons: FloatArray)
 
     /** The downloadable map covering the point when it is not on the watch, see WearMap::GetMissingMapAt. */
     @JvmStatic
@@ -286,25 +354,49 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeTrackerState(tracker: Long, seconds: Double): DoubleArray
 
+    /** Which mark is at the position and its glide to the latest one (wearable::PositionMarker); never freed. */
+    @JvmStatic
+    external fun nativeMarkerCreate(): Long
+
+    /** The way's course and the compass's look negative when not known. */
+    @JvmStatic
+    external fun nativeMarkerAim(
+        marker: Long,
+        isOuting: Boolean,
+        wayCourse: Double,
+        look: Double,
+        isMapTurned: Boolean,
+    )
+
+    /** One step of the glide; infinite seconds: at once. */
+    @JvmStatic
+    external fun nativeMarkerStep(marker: Long, seconds: Double)
+
+    @JvmStatic
+    external fun nativeMarkerIsSettled(marker: Long): Boolean
+
     /**
-     * The mark at the position (wearable::GetPositionMark): 1 for the arrow of the way, 0 for the dot; its angle from
-     * the north, negative for the dot alone. The course and the compass's heading negative when not known.
+     * What to draw, in dp: the dot's radius, the arrow's size, its offset, its angle from the north, the edge of both,
+     * 1 for the circle of the accuracy.
      */
     @JvmStatic
-    external fun nativePositionMark(
-        isMoving: Boolean,
-        isNavigating: Boolean,
-        wayCourse: Double,
-        heading: Double,
-    ): DoubleArray
-
-    /** Where the user goes: along the route while on it, else the course (wearable::GetWayCourse). */
-    @JvmStatic
-    external fun nativeWayCourse(course: Double, routeCourse: Double): Double
+    external fun nativeMarkerGet(marker: Long, view: Int): DoubleArray
 
     /** What tells a round trip apart in its list: its stop nearest the middle of its way (screen::GetLoopPlace). */
     @JvmStatic
     external fun nativeLoopPlace(stopNames: Array<String>): String
+
+    /** The lengths of a round trip to choose from, kilometers or miles (wearable::screen::GetLoopLengths). */
+    @JvmStatic
+    external fun nativeLoopLengths(isBicycle: Boolean): IntArray
+
+    /** The one of them nearest this length (wearable::screen::GetLoopLength). */
+    @JvmStatic
+    external fun nativeLoopLength(isBicycle: Boolean, length: Int): Int
+
+    /** The maximum heart rates to choose from, 0 first for none (wearable::screen::GetMaxHeartRates). */
+    @JvmStatic
+    external fun nativeMaxHeartRates(): IntArray
 
     /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
@@ -315,22 +407,22 @@ internal object WearMapNative {
         hasPosition: Boolean,
     ): IntArray
 
+    /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
+    @JvmStatic
+    external fun nativeOutingMenu(hasPosition: Boolean): IntArray
+
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic
     external fun nativeSettings(): IntArray
-
-    /** The workout's controls in their order (wearable::screen::GetControls), as ScreenLists.Control. */
-    @JvmStatic
-    external fun nativeControls(countsLaps: Boolean, canGoBackToStart: Boolean): IntArray
 
     /** The pages behind the map in their order (wearable::screen::GetPages), as ScreenLists.Page. */
     @JvmStatic
     external fun nativePages(
         hasAhead: Boolean,
         hasMoreFields: Boolean,
-        hasElevation: Boolean,
-        hasHeartRate: Boolean,
-        hasControls: Boolean,
+        hasRouteHeights: Boolean,
+        heights: Int,
+        heartRates: Int,
     ): IntArray
 
     /**
@@ -345,6 +437,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingCompassFilter(heading: Long, degrees: Double)
 
+    /** The power plan's distance filter: with one a user standing gets no positions; 0 while the GPS rests. */
+    @JvmStatic
+    external fun nativeHeadingDistanceFilter(heading: Long, meters: Double)
+
     /** A reliable reading of the compass, degrees from the true north. */
     @JvmStatic
     external fun nativeHeadingCompass(heading: Long, degrees: Double, seconds: Double)
@@ -356,6 +452,14 @@ internal object WearMapNative {
     /** Whether the user moves: moving, the course is trusted from 0.5 m/s; standing, held 8 s, then gone. */
     @JvmStatic
     external fun nativeHeadingMoving(heading: Long, isMoving: Boolean, seconds: Double)
+
+    /** Where the user goes: along the route while on it, else the course; negative ones are not known. */
+    @JvmStatic
+    external fun nativeHeadingWayCourse(heading: Long, routeCourse: Double): Double
+
+    /** An outing goes on: it begins without the course held from before it. */
+    @JvmStatic
+    external fun nativeHeadingOuting(heading: Long, isOuting: Boolean)
 
     /** NaN for an unknown accuracy, course or speed. */
     @Suppress("LongParameterList")
@@ -374,9 +478,24 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingState(heading: Long, seconds: Double): DoubleArray
 
+    /**
+     * How the map turns (wearable::GetMapTurn): asked to turn with the user, on an outing along the way, without one
+     * along the compass.
+     */
+    @JvmStatic
+    external fun nativeMapTurn(isOuting: Boolean, isHeadingUp: Boolean): Int
+
+    /** The position button turns the map: with the Compass setting off only on an outing (wearable::MayTurnMap). */
+    @JvmStatic
+    external fun nativeMayTurnMap(isOuting: Boolean, usesCompass: Boolean): Boolean
+
     /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
     @JvmStatic
     external fun nativeTurnMap(turn: Int, current: Double, wayCourse: Double, look: Double, force: Boolean): Double
+
+    /** The map is turned along a direction, not before the first one is known (wearable::IsMapTurned). */
+    @JvmStatic
+    external fun nativeIsMapTurned(turn: Int, wasTurned: Boolean, wayCourse: Double, look: Double): Boolean
 
     /**
      * The next turn in full, not only its sign (wearable::screen::IsTurnPanelDue): shortly before it, or a few seconds
@@ -422,6 +541,7 @@ internal object WearMapNative {
      * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
      * then the tiles' size.
      */
+    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFitOnScreen(
         bounds: DoubleArray,
@@ -429,6 +549,9 @@ internal object WearMapNative {
         controls: FloatArray,
         freeArea: FloatArray,
         screen: FloatArray,
+        isOuting: Boolean,
+        isBicycle: Boolean,
+        tiltSetting: Double,
     ): DoubleArray
 
     /**
@@ -456,11 +579,151 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
 
-    /** The auto zoom may act this long after a double tap or a +/- button (wearable::screen::MayAutoZoom). */
+    /**
+     * Whether a place's name is whole there, in pixels: beside the panel, inside the rim and under the clock; hidden
+     * otherwise (wearable::screen::IsNameWhole).
+     */
+    @Suppress("LongParameterList")
     @JvmStatic
-    external fun nativeMayAutoZoom(secondsSinceZoom: Double): Boolean
+    external fun nativeIsNameWhole(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelPx: Float,
+        clockPx: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
+
+    /** Whether a place's name leaves the position's mark alone, in pixels (wearable::screen::IsNameClearOf). */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeIsNameClearOf(
+        x: Float,
+        y: Float,
+        radiusPx: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
+
+    /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
+    @JvmStatic
+    external fun nativeIsPositionLow(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
+
+    /**
+     * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
+     * this share of the width at the left edge, or low (wearable::screen::GetFollowedAnchor).
+     */
+    @JvmStatic
+    external fun nativeFollowedAnchor(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelWidth: Double,
+        isLow: Boolean,
+    ): DoubleArray
+
+    /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */
+    @JvmStatic
+    external fun nativeTiltDegrees(isOuting: Boolean, isBicycle: Boolean, zoom: Double, setting: Double): Double
+
+    /** The angle shown after the seconds on its way to the target (wearable::StepTilt). */
+    @JvmStatic
+    external fun nativeStepTilt(shownDegrees: Double, targetDegrees: Double, seconds: Double): Double
+
+    /** The 3 x 3 matrix of the tilt and its inverse, row by row (wearable::Tilt). */
+    @JvmStatic
+    external fun nativeTiltMatrices(degrees: Double, screenHeightPx: Int): DoubleArray
+
+    /** The zoom while an outing goes, by its speed, negative when not known (wearable::screen::GetGuidedZoom). */
+    @JvmStatic
+    external fun nativeGuidedZoom(isBicycle: Boolean, speedMps: Double): Double
+
+    /** The zoom the auto zoom sets with a position; `zoom` itself for none (wearable::screen::GetAutoZoom). */
+    @JvmStatic
+    external fun nativeAutoZoom(zoom: Double, isBicycle: Boolean, speedMps: Double, secondsSinceZoom: Double): Double
 
     /** The sizes of the core's enums the lists number, for [app.organicmaps.wear.ui.ScreenLists] to check its own. */
     @JvmStatic
     external fun nativeListSizes(): IntArray
+
+    /** The colors of every view, one after another (wearable::GetColors), for [app.organicmaps.wear.map.Palette]. */
+    @JvmStatic
+    external fun nativeLooks(): IntArray
+
+    /** Meters on the ground in a pixel of the flat map at the latitude (wearable::GetMetersPerPixel). */
+    @JvmStatic
+    external fun nativeMetersPerPx(lat: Double, zoom: Double, tileSizePx: Int): Double
+
+    /**
+     * The ring of scale while the user zooms, for a screen of this smaller side (wearable::GetScaleRing): its text in
+     * the units set, "200 m". [radius] holds one number: the meters of the ring shown now, 0 for none, which stays
+     * while it fits; replaced with the radius on the ground of the ring to show.
+     */
+    @JvmStatic
+    external fun nativeScaleRing(metersPerPx: Double, smallerSidePx: Double, radius: DoubleArray): String
+
+    /**
+     * How much of the ring of scale is seen (wearable::ScaleRingFader): whole for 1.5 s after the last zoom by hand,
+     * then it fades in 0.4 s; never freed.
+     */
+    @JvmStatic
+    external fun nativeRingFaderCreate(): Long
+
+    /** The zoom is changed by hand, now. */
+    @JvmStatic
+    external fun nativeRingFaderAim(fader: Long)
+
+    /** The seconds since the last step or aim; infinite: gone at once. */
+    @JvmStatic
+    external fun nativeRingFaderStep(fader: Long, seconds: Double)
+
+    /** The ring is gone: no more steps are needed. */
+    @JvmStatic
+    external fun nativeRingFaderIsSettled(fader: Long): Boolean
+
+    /** From 0, no ring, to 1. */
+    @JvmStatic
+    external fun nativeRingFaderGet(fader: Long): Double
+
+    /**
+     * The closed line of the ring of scale on the ground, for the map's own projection: latitudes and longitudes in
+     * turn (wearable::GetScaleRingLine). `mapHeading` is the direction at the top of the screen.
+     */
+    @JvmStatic
+    external fun nativeScaleRingLine(lat: Double, lon: Double, meters: Double, mapHeading: Double): DoubleArray
+
+    /**
+     * The middle of the ring's text of this size, for its line and its center on the screen, x and y in pixels
+     * (wearable::GetScaleRingTextPlace); the controls and the screen as in [nativeFreeArea].
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeScaleRingTextPlace(
+        line: FloatArray,
+        centerX: Float,
+        centerY: Float,
+        textWidth: Float,
+        textHeight: Float,
+        controls: FloatArray,
+        screen: FloatArray,
+    ): FloatArray
+
+    /**
+     * Where the ring of scale is and the side of the room around it, for [nativeScaleRing]: x, y, side in pixels
+     * (wearable::GetScaleRingRoom). [panelWidth] is the share of the width a panel at the left takes; [followed] the
+     * place of the followed position, null once the map is moved: the middle of what is seen of the map then.
+     */
+    @JvmStatic
+    external fun nativeScaleRingRoom(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelWidth: Double,
+        followed: FloatArray?,
+    ): DoubleArray
 }

@@ -1,12 +1,18 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "platform/distance.hpp"
+
+#import "MWMWatchMapLabels+Core.h"
+#import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
+#import "MWMWatchSidePanel.h"
 
 #import <objc/runtime.h>
 
@@ -236,6 +242,14 @@ public:
       [m_workout markLap];
     }
   }
+  void Mark(double mono, double lat, double lon) override
+  {
+    Clock(mono);
+    @autoreleasepool
+    {
+      [m_workout dropMarkAt:CLLocationCoordinate2DMake(lat, lon) isNew:nil];
+    }
+  }
   void End(double mono, int64_t wallMs) override
   {
     SetClock(mono, wallMs);
@@ -264,7 +278,7 @@ public:
     @autoreleasepool
     {
       MWMWatchOuting * o = m_workout.outing;
-      return {o.outingId, o.movingSeconds, o.restSeconds};
+      return {o.outingId, o.movingSeconds, o.restSeconds, o.doneMeters};
     }
   }
   Lines TakeEvents() override
@@ -342,9 +356,41 @@ public:
                   altitudes:altitudes
                  heartRates:heartRates];
       lines.push_back(MakeLine("energy", {Known(energy)}));
+      if (w.marks.count == 0)
+        return lines;
+      for (MWMWatchMark * mark in w.marks)
+      {
+        lines.push_back(MakeLine("mark", {static_cast<double>(mark.number), mark.coordinate.latitude,
+                                          mark.coordinate.longitude, Ms(mark.date)}));
+      }
+      auto const back = WayBackLines(static_cast<int>(w.marks.count),
+                                     [&](wearable::BackSetting setting)
+      {
+        std::vector<wearable::BackChoice> choices;
+        for (MWMWatchBackChoice * choice in [w backChoicesFor:static_cast<MWMWatchBackSetting>(setting)])
+          choices.push_back({static_cast<int>(choice.mark), static_cast<wearable::BackMode>(choice.mode)});
+        return choices;
+      }, [&](wearable::BackChoice const & choice) -> std::optional<wearable::WayBack>
+      {
+        MWMWatchWayBack * way =
+            [w wayBackFor:[[MWMWatchBackChoice alloc] initWithMark:choice.m_mark
+                                                              mode:static_cast<MWMWatchBackMode>(choice.m_mode)]];
+        if (!way)
+          return {};
+        wearable::WayBack result;
+        result.m_target = ms::LatLon(way.target.latitude, way.target.longitude);
+        for (NSUInteger i = 0; i + 1 < way.line.count; i += 2)
+          result.m_line.emplace_back(way.line[i].doubleValue, way.line[i + 1].doubleValue);
+        for (NSNumber * at in way.breaks)
+          result.m_breaks.push_back(at.unsignedIntegerValue);
+        return result;
+      });
+      lines.insert(lines.end(), back.begin(), back.end());
     }
     return lines;
   }
+
+  MWMWatchWorkout * GetWorkout() const { return m_workout; }
 
   // The pauses settled at their resume (settledSince, date), wall ms, as Navigator adds them to Health.
   std::vector<std::pair<double, double>> m_settled;
@@ -574,6 +620,66 @@ UNIT_TEST(WatchBridge_SettledPauseIsTheCore)
   TEST_EQUAL(target.m_settled[0].second, header.m_wallStartMs + 360'000.0, ());
 }
 
+// The same spot is the same mark, none once ended; the state of a break reaches Swift.
+UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
+{
+  SwizzleClocks();
+  SetClock(kMonoStart, 1'766'000'000'000);
+  MWMWatchWorkout * workout = [[MWMWatchWorkout alloc] initWithKind:MWMWatchWorkoutKindWalk
+                                                               type:MWMWatchRouteTypePedestrian
+                                                          autoPause:YES
+                                                             isFree:YES
+                                                          lapMeters:0
+                                               distanceFilterMeters:5
+                                                            routeId:@""
+                                                        journalPath:@""];
+  SetClock(kMonoStart + 10, 1'766'000'010'000);
+  BOOL isNew = NO;
+  MWMWatchMark * mark = [workout dropMarkAt:CLLocationCoordinate2DMake(46.62, 14.30) isNew:&isNew];
+  TEST_EQUAL(mark.number, 1, ());
+  TEST(isNew, ());
+  TEST_EQUAL(Ms(mark.date), 1'766'000'010'000.0, ());
+  // 11 m to the north.
+  mark = [workout dropMarkAt:CLLocationCoordinate2DMake(46.6201, 14.30) isNew:&isNew];
+  TEST_EQUAL(mark.number, 1, ());
+  TEST(!isNew, ());
+  TEST_EQUAL(workout.marks.count, 1, ());
+  // Told for its time once the screen has room for it.
+  TEST_EQUAL(workout.markToTell.intValue, 1, ());
+  TEST(!workout.waitingMark, ());
+  TEST(![workout onNotice:MWMWatchNoticeOffRoute], ());
+  TEST_EQUAL([workout onNotice:MWMWatchNoticeMark].doubleValue, wearable::WorkoutSession::kMarkToldSeconds, ());
+  SetClock(kMonoStart + 20, 1'766'000'020'000);
+  TEST(![workout onNotice:MWMWatchNoticeMark] && !workout.markToTell, ());
+  TEST_EQUAL([workout backChoicesFor:MWMWatchBackSettingAsk].count, 0, ("No position yet"));
+  TEST(![workout wayBackFor:[[MWMWatchBackChoice alloc] initWithMark:0 mode:MWMWatchBackModeTrack]], ());
+  // None known: it waits, and is no mark once ended without any.
+  mark = [workout dropMarkAt:kCLLocationCoordinate2DInvalid isNew:&isNew];
+  TEST(isNew && mark.isWaiting, ());
+  TEST_EQUAL(mark.number, 2, ());
+  TEST_EQUAL(workout.waitingMark.intValue, 2, ());
+  TEST_EQUAL(workout.marks.count, 1, ());
+  [workout end];
+  TEST_EQUAL(workout.marks.count, 1, ());
+  TEST(![workout dropMarkAt:CLLocationCoordinate2DMake(46.63, 14.30) isNew:&isNew], ());
+  TEST(!isNew, ());
+
+  wearable::RouteFollower::State state;
+  for (bool const inBreak : {false, true})
+  {
+    state.m_isInBreak = inBreak;
+    // As wearable::Guidance tells it.
+    state.m_offRoute = true;
+    state.m_isOffRouteShown = !inBreak;
+    state.m_metersToRouteShown = inBreak ? std::optional<double>() : 60;
+    MWMWatchNavigationState * watchState = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0];
+    TEST_EQUAL(static_cast<bool>(watchState.inBreak), inBreak, ());
+    TEST_EQUAL(static_cast<bool>(watchState.offRoute), !inBreak, ());
+    TEST_EQUAL(watchState.metersToRoute.doubleValue, inBreak ? 0 : 60, ());
+  }
+  ResetClock();
+}
+
 // The barometer's pressure asks for the terrain under the user, as Navigator.addToCore reads it before each position.
 UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
 {
@@ -593,5 +699,210 @@ UNIT_TEST(WatchBridge_WantsTerrainIsTheCore)
   TEST(workout.wantsTerrain, ());
   SetClock(kMonoStart + 2 + wearable::Barometer::kStaleSeconds, 1'766'000'000'000);
   TEST(!workout.wantsTerrain, ("The barometer stopped"));
+}
+
+// The side panel and the notices as Swift asks for them, for the inputs of the fixture.
+MWMWatchSidePanelInput * ToInput(wearable::screen::SidePanelInput const & core)
+{
+  auto const number = [](std::optional<double> const & value) -> NSNumber * { return value ? @(*value) : nil; };
+  MWMWatchSidePanelInput * input = [[MWMWatchSidePanelInput alloc] init];
+  input.isRound = core.m_isRoundScreen;
+  input.heartRate = number(core.m_heartRate);
+  input.maxHeartRate = number(core.m_maxHeartRate);
+  input.metersDone = number(core.m_metersDone);
+  input.ascent = number(core.m_ascent);
+  input.averageSpeed = number(core.m_averageSpeed);
+  input.isPositionLost = core.m_isPositionLost;
+  input.isPauseProvisional = core.m_isPauseProvisional;
+  input.isWaitingToResume = core.m_isWaitingToResume;
+  input.isPausedByUser = core.m_isPausedByUser;
+  input.isAutoPaused = core.m_isAutoPaused;
+  input.isRecording = core.m_isRecording;
+  if (core.m_route)
+  {
+    MWMWatchFollowedRoute * route = [[MWMWatchFollowedRoute alloc] init];
+    route.metersToTurn = number(core.m_route->m_metersToTurn);
+    route.isTurnFinish = core.m_route->m_isTurnFinish;
+    route.isTurnDue = core.m_route->m_isTurnDue;
+    route.isOffRoute = core.m_route->m_isOffRoute;
+    route.metersToRoute = number(core.m_route->m_metersToRoute);
+    route.isWrongWay = core.m_route->m_isWrongWay;
+    route.isOnApproach = core.m_route->m_isOnApproach;
+    route.metersLeft = number(core.m_route->m_metersLeft);
+    route.ascentLeft = number(core.m_route->m_ascentLeft);
+    route.arrivalSeconds = number(core.m_route->m_arrivalSeconds);
+    route.completion = number(core.m_route->m_completion);
+    input.route = route;
+  }
+  return input;
+}
+
+Line AskSidePanel(Line const & in)
+{
+  using namespace side_panel_cases;
+  if (in.m_key == "panel_in")
+  {
+    MWMWatchSidePanel * panel = [[MWMWatchSidePanel alloc] initWithInput:ToInput(ToPanelInput(in))];
+    MWMWatchPanelTurn * turn = panel.turn;
+    auto const line = [panel](NSUInteger i) { return i < panel.lines.count ? panel.lines[i] : nil; };
+    auto const metric = [&line](NSUInteger i)
+    { return line(i) ? std::optional<double>(line(i).metric) : std::nullopt; };
+    return MakeLine(
+        "panel",
+        {static_cast<double>(panel.state), Known(panel.heartRate), Known(panel.heartZone),
+         panel.isPositionLostTold ? 1.0 : 0.0, turn ? std::optional<double>(turn.meters) : std::nullopt,
+         turn.isEmphasised ? 1.0 : 0.0, turn.isDistanceShown ? 1.0 : 0.0, static_cast<double>(panel.mainField.metric),
+         Known(panel.mainField.value), metric(0), Known(line(0).value), metric(1), Known(line(1).value),
+         panel.isToStart ? 1.0 : 0.0, Known(panel.progress), panel.share, Known(panel.metersToRoute)});
+  }
+  if (in.m_key == "minimal_in")
+  {
+    auto const core = ToMinimalInput(in);
+    MWMWatchMinimalPanel * panel = [[MWMWatchMinimalPanel alloc] initWithInput:ToInput(core.m_panel)
+                                                                     rerouting:core.m_isRerouting];
+    MWMWatchPanelTurn * turn = panel.turn;
+    return MakeLine("minimal", {static_cast<double>(panel.state), static_cast<double>(panel.mainField.metric),
+                                Known(panel.mainField.value), turn ? std::optional<double>(turn.meters) : std::nullopt,
+                                turn.isDistanceShown ? 1.0 : 0.0, Known(panel.progress), panel.share});
+  }
+  if (in.m_key == "map_in")
+  {
+    auto const state = ToMapState(in);
+    return MakeLine("map",
+                    {static_cast<double>([MWMWatchSidePanel showInPhase:static_cast<MWMWatchOutingPhase>(state.m_phase)
+                                                         startingAtOnce:state.m_isStartingAtOnce
+                                                              recording:state.m_isRecording
+                                                           phoneGuiding:state.m_isPhoneGuiding
+                                                                hasCard:state.m_hasCard])});
+  }
+  auto const input = ToNoticeInput(in);
+  NSMutableArray<NSNumber *> * waiting = [NSMutableArray array];
+  for (auto const notice : input.m_waiting)
+    [waiting addObject:@(static_cast<NSInteger>(notice))];
+  MWMWatchPanelTurn * turn = input.m_turn ? [[MWMWatchPanelTurn alloc] initWithMeters:input.m_turn->m_meters
+                                                                           emphasised:input.m_turn->m_isEmphasised
+                                                                        distanceShown:YES]
+                                          : nil;
+  return MakeLine("notice", {static_cast<double>([MWMWatchSidePanel noticeOfWaiting:waiting turn:turn])});
+}
+
+// Mutations tried, each failing it (2026-12-23): the turn never due, the climb left from the arrival, the turn of a
+// notice never emphasised, the laps from the pause.
+UNIT_TEST(WatchBridge_SidePanelIsTheCore)
+{
+  if (!RegenerationFolder())
+    side_panel_cases::TestFixture("watchOS", &AskSidePanel);
+  TEST_EQUAL(std::string([MWMWatchSidePanel speedText:15 / 3.6].UTF8String),
+             wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  // Four digits have no room for a separator in the panel.
+  TEST_EQUAL(std::string([MWMWatchSidePanel climbText:1234.4].UTF8String), platform::Distance::FormatAltitude(1234.4),
+             ());
+  TEST([[MWMWatchSidePanel climbText:1234.4] hasPrefix:@"1234"], ([MWMWatchSidePanel climbText:1234.4].UTF8String));
+  NSDate * arrival = [NSDate dateWithTimeIntervalSince1970:1'798'000'000];
+  auto const offset = static_cast<int32_t>([NSTimeZone.localTimeZone secondsFromGMTForDate:arrival]);
+  for (bool const is24Hours : {false, true})
+    TEST_EQUAL(std::string([MWMWatchSidePanel arrivalText:arrival is24Hours:is24Hours].UTF8String),
+               wearable::screen::GetArrivalText(1'798'000'000, offset, is24Hours), ());
+}
+
+UNIT_TEST(WatchBridge_MinimalPanelColor)
+{
+  auto const & look = wearable::GetLook(wearable::View::NeonBlue);
+  TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateOffRoute inView:MWMWatchViewNeonBlue],
+             look.m_danger, ());
+  TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateUsual inView:MWMWatchViewNeonBlue], 0, ());
+}
+
+UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
+{
+  for (bool const hasPosition : {false, true})
+  {
+    std::vector<wearable::screen::MenuEntry> entries;
+    for (NSNumber * entry in [MWMWatchLists outingMenuWithPosition:hasPosition])
+      entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
+    TEST_EQUAL(entries, wearable::screen::GetOutingMenu(hasPosition), ());
+  }
+}
+
+UNIT_TEST(WatchBridge_CardsFollowTheWayBack)
+{
+  using wearable::screen::Card;
+  using wearable::screen::CardItem;
+  auto const read = [](MWMWatchWorkout * workout, wearable::BackSetting setting, bool countsLaps)
+  {
+    std::vector<CardItem> cards;
+    for (MWMWatchCardItem * item in [MWMWatchLists cardsOfWorkout:workout
+                                                      backSetting:static_cast<MWMWatchBackSetting>(setting)
+                                                       countsLaps:countsLaps])
+      cards.push_back({static_cast<Card>(item.card), static_cast<bool>(item.isEnabled)});
+    return cards;
+  };
+  TEST_EQUAL(read(nil, wearable::BackSetting::Ask, false),
+             (std::vector<CardItem>{{Card::Pause, false}, {Card::Mark, false}, {Card::Back, false}, {Card::Stop}}), ());
+  WatchTarget target;
+  TestCards(target, [&](wearable::BackSetting setting, bool countsLaps)
+  { return read(target.GetWorkout(), setting, countsLaps); });
+}
+
+// The labels go to the app as the core placed them, each image once.
+UNIT_TEST(WatchBridge_MapLabels)
+{
+  using cpu_render::OverlayKind;
+  watch::CoreTextMeasurer const measurer;
+  cpu_render::PlacedText text{"1240", {20, 0xFF102030, 0xFFFFFFFF}, {50, 60}, 0.5f};
+  cpu_render::PlacedCapsule capsule{{"Dobratsch", {24, 0xFF000000, 0}, {200, 100}, 0}, {100, 82, 300, 118}, 0xFFFFFFFF};
+  cpu_render::PlacedOverlays placed;
+  placed.m_texts = {text, text};
+  placed.m_capsules = {capsule};
+  // The finish as a dot has no symbol of the places ahead.
+  placed.m_badges = {{OverlayKind::Toilets, {30, 40}, 12, 15, 0xFF111111, 0xFF222222},
+                     {OverlayKind::Mark, {1, 2}},
+                     {OverlayKind::RoutePoint, {3, 4}, 5, 6, 0xFF333333, 0xFF444444, true /* isDot */}};
+
+  cpu_render::SymbolAtlas const atlas;
+  watch::SymbolImages symbols(nullptr, atlas);
+  watch::LabelImages images;
+  auto labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed marks:{} symbols:symbols images:images];
+  TEST_EQUAL(labels.labels.count, 2, ());
+  TEST(labels.labels[0].image == labels.labels[1].image, ());
+  TEST_EQUAL(labels.labels[0].centerPx.x, 50, ());
+  TEST_EQUAL(labels.labels[0].centerPx.y, 60, ());
+  TEST_EQUAL(labels.labels[0].angle, 0.5, ());
+  // With its halo.
+  TEST_GREATER(labels.labels[0].sizePx.width, measurer.Measure("1240", 20).x + 4, ());
+
+  TEST_EQUAL(labels.capsules.count, 1, ());
+  TEST_EQUAL(labels.capsules[0].centerPx.x, 200, ());
+  TEST_EQUAL(labels.capsules[0].sizePx.width, 202, ());
+  TEST_EQUAL(labels.capsules[0].sizePx.height, 38, ());
+  TEST_EQUAL(labels.badges.count, 3, ());
+  TEST(!labels.badges[0].isDot && !labels.badges[1].isDot && labels.badges[2].isDot, ());
+  TEST_EQUAL(labels.badges[2].symbolSizePx, 6, ());
+  TEST_EQUAL(labels.badges[0].symbol, MWMWatchAheadKindToilets, ());
+  TEST_EQUAL(labels.badges[0].centerPx.y, 40, ());
+  TEST_EQUAL(labels.badges[0].radiusPx, 12, ());
+  TEST_EQUAL(labels.badges[0].symbolSizePx, 15, ());
+  TEST_EQUAL(labels.badges[0].fillArgb, 0xFF111111, ());
+  TEST_EQUAL(labels.badges[0].symbolArgb, 0xFF222222, ());
+  TEST_EQUAL(labels.badges[1].symbol, MWMWatchAheadKindMark, ());
+  TEST(!labels.wayName, ());
+
+  placed.m_wayName = capsule;
+  // The images outlive the cache.
+  images.Clear();
+  TEST_EQUAL(CGImageGetWidth(labels.capsules[0].image), 202, ());
+  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed marks:{} symbols:symbols images:images];
+  TEST(labels.wayName.image == labels.capsules[0].image, ());
+
+  // The user's marks are under the labels, those of a kind with one image.
+  wearable::UserFrame::Mark mark;
+  mark.m_center = {70, 80};
+  mark.m_radius = 10;
+  mark.m_outlineWidth = 2;
+  labels = [[MWMWatchMapLabels alloc] initWithPlaced:placed marks:{mark, mark} symbols:symbols images:images];
+  TEST_EQUAL(labels.labels.count, 4, ());
+  TEST_EQUAL(labels.labels[0].centerPx.x, 70, ());
+  TEST_GREATER(labels.labels[0].sizePx.width, 24, ());
+  TEST(labels.labels[0].image == labels.labels[1].image, ());
 }
 }  // namespace watch_bridge_tests

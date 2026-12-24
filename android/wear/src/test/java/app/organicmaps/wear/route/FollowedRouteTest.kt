@@ -52,6 +52,47 @@ class FollowedRouteTest {
         )
     }
 
+    /** The breaks of a way back are kept: after a kill too it is the map's proposal there. */
+    @Test
+    fun keepsTheBreaksOfAWayBack() {
+        val file = folder.newFile("back.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        val breaks = doubleArrayOf(120.5, 480.25)
+        FollowedRoute(RouteType.PEDESTRIAN, "Start", line, entry = FollowedRoute.Entry(breaks = breaks)).write(file)
+        assertArrayEquals(breaks, FollowedRoute.read(file)!!.entry.breaks, 0.0)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line).write(file)
+        val read = FollowedRoute.read(file)!!
+        assertEquals(0, read.entry.breaks.size)
+        // Nothing of the core is asked for it.
+        assertNull(read.resumeWayBack(0.0, 46.62, 14.30))
+    }
+
+    /** The history's name of an outing on a way back is kept over a kill: not the way back's own. */
+    @Test
+    fun keepsTheOutingsNameOnAWayBack() {
+        val file = folder.newFile("named.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        for (name in listOf("Lakeside", "", null)) {
+            FollowedRoute(RouteType.PEDESTRIAN, "Start", line, entry = FollowedRoute.Entry(outingName = name))
+                .write(file)
+            val read = FollowedRoute.read(file)!!
+            assertEquals("Start", read.name)
+            assertEquals(name, read.entry.outingName)
+        }
+    }
+
+    /** The mark a way back leads to is kept over a kill: the outing goes on there, and ends at the start, 0. */
+    @Test
+    fun keepsTheMarkOfAWayBack() {
+        val file = folder.newFile("mark.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        for (mark in listOf(2, 0, null)) {
+            FollowedRoute(RouteType.PEDESTRIAN, "Mark 2", line, entry = FollowedRoute.Entry(backMark = mark))
+                .write(file)
+            assertEquals(mark, FollowedRoute.read(file)!!.finish.backMark)
+        }
+    }
+
     /** A file of the first version, without stops, is still read. */
     @Test
     fun readsTheFirstVersion() {

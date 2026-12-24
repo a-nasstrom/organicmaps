@@ -3,15 +3,19 @@ package app.organicmaps.wear.map
 import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
+import app.organicmaps.wear.route.BackSetting
+import app.organicmaps.wear.ui.PanelForm
 
 /** Where the bookmarks' names go, as the phone's setting (wearable::UserLayer::NamePlacement order). */
 internal enum class NamePlacement { BOTTOM, RIGHT, HIDDEN }
 
-/** Light or dark map, as the phone's appearance setting; automatic follows the sun at the user's place. */
+/** The [View] chosen, as the phone's appearance setting; automatic is light or dark by the sun at the user's place. */
 internal enum class Appearance {
     AUTO,
     LIGHT,
     DARK,
+    NEON_BLUE,
+    ROADSTER,
 }
 
 /**
@@ -37,6 +41,8 @@ internal data class MapSettings(
     val turnTaps: Boolean = true,
     /** "Stop navigation?" before it stops. */
     val stopConfirmation: Boolean = true,
+    /** Where the Back card leads by. */
+    val backSetting: BackSetting = BackSetting.TRACK,
     /** The turns spoken. */
     val voice: Boolean = true,
     /** How exact the positions are while navigating. */
@@ -49,6 +55,10 @@ internal data class MapSettings(
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
     val namePlacement: NamePlacement = NamePlacement.BOTTOM,
+    /** The panel over the map during an outing. */
+    val panelForm: PanelForm = PanelForm.USUAL,
+    /** For trials, in debug builds only: the map's tilt on an outing, by the core (kTiltAuto), or 0 for none. */
+    val tiltDegrees: Int = TILT_AUTO,
 ) {
     /** A kilometer or a mile, as the splits of a workout. */
     val splitMeters: Double get() = if (imperialUnits) METERS_PER_MILE else METERS_PER_KM
@@ -56,6 +66,10 @@ internal data class MapSettings(
 
     companion object {
         private const val PREFS = "map"
+        const val TILT_AUTO = -1
+
+        /** What the trial's row goes through. */
+        val TILT_CHOICES = listOf(TILT_AUTO, 0, 20, 25, 30, 35)
 
         fun load(context: Context): MapSettings {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -77,6 +91,9 @@ internal data class MapSettings(
                 autoZoom = prefs.getBoolean(KEY_AUTO_ZOOM, defaults.autoZoom),
                 turnTaps = prefs.getBoolean(KEY_TURN_TAPS, defaults.turnTaps),
                 stopConfirmation = prefs.getBoolean(KEY_STOP_CONFIRMATION, defaults.stopConfirmation),
+                backSetting =
+                    BackSetting.entries.firstOrNull { it.name == prefs.getString(KEY_BACK, null) }
+                        ?: defaults.backSetting,
                 voice = prefs.getBoolean(KEY_VOICE, defaults.voice),
                 gpsMode =
                     GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
@@ -87,6 +104,10 @@ internal data class MapSettings(
                 namePlacement =
                     NamePlacement.entries.firstOrNull { it.name == prefs.getString(KEY_NAME_PLACEMENT, null) }
                         ?: defaults.namePlacement,
+                panelForm =
+                    PanelForm.entries.firstOrNull { it.name == prefs.getString(KEY_PANEL_FORM, null) }
+                        ?: defaults.panelForm,
+                tiltDegrees = prefs.getInt(KEY_TILT, defaults.tiltDegrees),
             )
         }
 
@@ -107,6 +128,7 @@ internal data class MapSettings(
                 .putBoolean(KEY_AUTO_ZOOM, settings.autoZoom)
                 .putBoolean(KEY_TURN_TAPS, settings.turnTaps)
                 .putBoolean(KEY_STOP_CONFIRMATION, settings.stopConfirmation)
+                .putString(KEY_BACK, settings.backSetting.name)
                 .putBoolean(KEY_VOICE, settings.voice)
                 .putString(KEY_GPS_MODE, settings.gpsMode.name)
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
@@ -114,6 +136,8 @@ internal data class MapSettings(
                 .putBoolean(KEY_LAPS, settings.laps)
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
+                .putString(KEY_PANEL_FORM, settings.panelForm.name)
+                .putInt(KEY_TILT, settings.tiltDegrees)
                 .apply()
         }
 
@@ -134,6 +158,7 @@ internal data class MapSettings(
         private const val KEY_AUTO_ZOOM = "autoZoom"
         private const val KEY_TURN_TAPS = "turnTaps"
         private const val KEY_STOP_CONFIRMATION = "stopConfirmation"
+        private const val KEY_BACK = "backLeads"
         private const val KEY_VOICE = "voice"
         private const val KEY_GPS_MODE = "gpsMode"
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"
@@ -141,6 +166,8 @@ internal data class MapSettings(
         private const val KEY_LAPS = "laps"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val KEY_NAME_PLACEMENT = "namePlacement"
+        private const val KEY_PANEL_FORM = "panelForm"
+        private const val KEY_TILT = "tiltDegrees"
         private const val METERS_PER_KM = 1000.0
         private const val METERS_PER_MILE = 1609.344
     }

@@ -1,5 +1,9 @@
 package app.organicmaps.wear.map
 
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.tan
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -8,20 +12,95 @@ class MapCameraTest {
 
     @Test
     fun centerIsAtTheAnchor() {
-        val camera = MapCamera(42.5, 1.52, 15.0, heading = 30.0, centerOffsetPx = 40f)
+        val camera = MapCamera(42.5, 1.52, 15.0, heading = 30.0, centerOffsetXPx = 60f, centerOffsetYPx = 40f)
         val point = camera.toScreen(42.5, 1.52, 384, 384, tileSize)
-        assertEquals(192f, point[0], EPS_PX)
+        assertEquals(252f, point[0], EPS_PX)
         assertEquals(232f, point[1], EPS_PX)
     }
 
     @Test
     fun screenAndMapRoundTrip() {
-        val camera = MapCamera(42.5, 1.52, 15.5, heading = 123.0, centerOffsetPx = 30f)
+        val camera = MapCamera(42.5, 1.52, 15.5, heading = 123.0, centerOffsetXPx = 61f, centerOffsetYPx = 30f)
         for ((x, y) in listOf(0f to 0f, 384f to 0f, 100f to 300f, 384f to 384f)) {
             val point = camera.fromScreen(x, y, 384, 384, tileSize)
             val back = camera.toScreen(point[0], point[1], 384, 384, tileSize)
             assertEquals(x, back[0], EPS_PX)
             assertEquals(y, back[1], EPS_PX)
+        }
+    }
+
+    @Test
+    fun tiltedScreenAndMapRoundTrip() {
+        val camera = MapCamera(42.5, 1.52, 17.0, heading = 123.0, centerOffsetYPx = 96f, tilt = tilt(30.0))
+        for ((x, y) in listOf(0f to 0f, 384f to 0f, 100f to 300f, 384f to 384f)) {
+            val point = camera.fromScreen(x, y, 384, 384, tileSize)
+            val back = camera.toScreen(point[0], point[1], 384, 384, tileSize)
+            assertEquals(x, back[0], EPS_PX)
+            assertEquals(y, back[1], EPS_PX)
+        }
+        // The position keeps its place; what is ahead is nearer to it than on the flat map.
+        val center = camera.toScreen(42.5, 1.52, 384, 384, tileSize)
+        assertEquals(192f, center[0], EPS_PX)
+        assertEquals(288f, center[1], EPS_PX)
+        val flat = camera.copy(tilt = MapTilt.FLAT)
+        val ahead = flat.fromScreen(192f, 0f, 384, 384, tileSize)
+        assert(camera.toScreen(ahead[0], ahead[1], 384, 384, tileSize)[1] > 50f)
+    }
+
+    // As wearable::Tilt gives them on a screen of 384 pixels.
+    private fun tilt(degrees: Double): MapTilt {
+        val pitch = Math.toRadians(degrees)
+        val matrix = doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(pitch), 0.0, 0.0, -sin(pitch) / 384, 1.0)
+        val inverse = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1 / cos(pitch), 0.0, 0.0, tan(pitch) / 384, 1.0)
+        return MapTilt(degrees, matrix, inverse)
+    }
+
+    @Test
+    fun leavingTheFollowingKeepsTheMiddle() {
+        for (degrees in listOf(0.0, 25.0, 30.0)) {
+            for (heading in listOf(0.0, 90.0, 180.0)) {
+                val following = MapCamera(42.5, 1.52, 17.0, heading, 61f, 83f, tilt(degrees))
+                // MapModel.stopFollowing, then a place slid to a point of the map (MapFit.keepFocusClear).
+                val middle = following.fromScreen(192f, 192f, 384, 384, tileSize)
+                val left = following.centered().copy(lat = middle[0], lon = middle[1])
+                val seen = following.toScreen(left.lat, left.lon, 384, 384, tileSize)
+                assertEquals(192f, seen[0], 0.5f)
+                assertEquals(192f, seen[1], 0.5f)
+                val place = following.fromScreen(265f, 90f, 384, 384, tileSize)
+                val slid = left.showing(place[0] to place[1], 232f, 162f, 384, 384, tileSize)
+                val shown = slid.toScreen(place[0], place[1], 384, 384, tileSize)
+                assertEquals(232f, shown[0], 0.5f)
+                assertEquals(162f, shown[1], 0.5f)
+            }
+        }
+    }
+
+    @Test
+    fun aSlideFromTheFollowingIsOneSmoothMove() {
+        for (degrees in listOf(0.0, 25.0, 30.0)) {
+            for (heading in listOf(0.0, 90.0, 272.0)) {
+                val tilt = tilt(degrees)
+                val following = MapCamera(42.5, 1.52, 17.0, heading, 0f, 83f, tilt)
+                val place = following.fromScreen(265f, 90f, 384, 384, tileSize)
+                // MapModel.slideTo: the place comes to the middle.
+                val end = following.centered().showing(place[0] to place[1], 192f, 192f, 384, 384, tileSize)
+                val view = FollowedView.at(heading, doubleArrayOf(0.5, 0.5 + 83.0 / 384), 384, 384)
+                val slide = Slide(following.lat to following.lon, view, end.lat to end.lon, 0)
+                var last = floatArrayOf(265f, 90f)
+                for (now in 0L..352L step 16) {
+                    val share = slide.share(now)
+                    val (lat, lon) = slide.center(share)
+                    val camera = slide.view.centered(share).camera(lat, lon, 17.0, tilt)
+                    assertEquals(heading, camera.heading, 0.0)
+                    val point = camera.toScreen(place[0], place[1], 384, 384, tileSize)
+                    // Eased out: the first frames go the farthest, never at once.
+                    val step = hypot(point[0] - last[0], point[1] - last[1])
+                    assert(if (now == 0L) step < 0.5f else step < 32f) { "$degrees $heading $now: $step" }
+                    last = point
+                }
+                assertEquals(192f, last[0], 0.5f)
+                assertEquals(192f, last[1], 0.5f)
+            }
         }
     }
 
@@ -47,12 +126,33 @@ class MapCameraTest {
 
     @Test
     fun draggingMovesTheMapWithTheFinger() {
-        val camera = MapCamera(42.5, 1.52, 15.0, heading = 45.0)
+        val camera = MapCamera(42.5, 1.52, 15.0, heading = 45.0, centerOffsetXPx = 61f, centerOffsetYPx = 30f)
         val dragged = camera.dragged(50f, -20f, tileSize)
-        // The point under the screen's center goes where the finger took it.
+        // The point at the center's place goes where the finger took it.
         val point = dragged.toScreen(camera.lat, camera.lon, 384, 384, tileSize)
-        assertEquals(192f + 50f, point[0], EPS_PX)
-        assertEquals(192f - 20f, point[1], EPS_PX)
+        assertEquals(192f + 61f + 50f, point[0], EPS_PX)
+        assertEquals(192f + 30f - 20f, point[1], EPS_PX)
+    }
+
+    @Test
+    fun theLeanedMapStaysUnderTheFinger() {
+        for (degrees in listOf(0.0, 12.0, 25.0, 30.0)) {
+            for (heading in listOf(0.0, 70.0)) {
+                var camera = MapCamera(42.5, 1.52, 15.0, heading, 0f, 60f, tilt(degrees))
+                var finger = 60f to 300f
+                val under = camera.fromScreen(finger.first, finger.second, 384, 384, tileSize)
+                // Up the screen, where the leaned map is smaller, and across it.
+                repeat(20) {
+                    val from = camera.fromScreen(finger.first, finger.second, 384, 384, tileSize)
+                    finger = finger.first + 12f to finger.second - 13f
+                    camera =
+                        camera.showing(from[0] to from[1], finger.first, finger.second, 384, 384, tileSize)
+                }
+                val shown = camera.toScreen(under[0], under[1], 384, 384, tileSize)
+                assertEquals(finger.first, shown[0], 0.5f)
+                assertEquals(finger.second, shown[1], 0.5f)
+            }
+        }
     }
 
     @Test

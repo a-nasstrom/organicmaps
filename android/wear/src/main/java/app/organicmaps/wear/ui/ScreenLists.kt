@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.core.WearMapNative
 
 /**
@@ -22,11 +23,13 @@ internal object ScreenLists {
     }
 
     enum class SettingsRow {
-        MAP_GROUP,
-        APPEARANCE,
+        OUTING_SCREEN_GROUP,
+        PANEL,
         COMPASS,
-        AUTO_ZOOM,
         ZOOM_BUTTONS,
+        APPEARANCE,
+        MAP_GROUP,
+        AUTO_ZOOM,
         LARGE_LABELS,
         BOOKMARK_NAMES,
         OUTING_GROUP,
@@ -38,6 +41,7 @@ internal object ScreenLists {
         GPS_ACCURACY,
         MAX_HEART_RATE,
         ROUTING_OPTIONS,
+        BACK_LEADS,
         SYSTEM_GROUP,
         UNITS,
         MOBILE_DATA,
@@ -45,32 +49,47 @@ internal object ScreenLists {
         VERSION,
     }
 
-    enum class Control { PAUSE, LAP, STOP, BACK_TO_START }
+    /** The controls as small cards (wearable::screen::Card). */
+    enum class Card { PAUSE, CONTINUE, MARK, BACK, STOP, LAP }
 
-    enum class Page { FIELDS, AHEAD, CONTROLS, MORE_FIELDS, ELEVATION, HEART_RATE }
+    /** Shown pale and not pressed when not enabled. */
+    data class CardItem(val card: Card, val isEnabled: Boolean)
+
+    enum class Page { CONTROLS, FIELDS, AHEAD, MORE_FIELDS, ELEVATION, HEART_RATE }
 
     // The enums follow the core's by number: an entry added on one side only fails here, at once (review 9).
     init {
         val sizes = WearMapNative.nativeListSizes().toList()
-        val own = listOf(MenuEntry.entries.size, SettingsRow.entries.size, Control.entries.size, Page.entries.size)
+        val own = listOf(MenuEntry.entries.size, SettingsRow.entries.size, Page.entries.size)
         check(sizes == own) { "The lists' enums differ from the core's: $own, not $sizes" }
     }
 
     fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
         WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
 
+    /** What of the menu is wanted during an outing, rows after its cards. */
+    fun outingMenu(hasPosition: Boolean): List<MenuEntry> =
+        WearMapNative.nativeOutingMenu(hasPosition).map { MenuEntry.entries[it] }
+
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
 
-    fun controls(countsLaps: Boolean, canGoBackToStart: Boolean): List<Control> =
-        WearMapNative.nativeControls(countsLaps, canGoBackToStart).map { Control.entries[it] }
+    /**
+     * Of a session (SessionNative's), 0 before there is one, by the setting of the way back
+     * (SessionNative.BACK_SETTING_*): Back is enabled when SessionNative.nativeBackChoices offers something.
+     */
+    fun cards(session: Long, backSetting: Int, countsLaps: Boolean): List<CardItem> = SidePanelNative
+        .nativeCards(session, backSetting, countsLaps)
+        .toList()
+        .chunked(2) { (card, isEnabled) -> CardItem(Card.entries[card], isEnabled != 0) }
 
+    /** [heights] and [heartRates] are how many samples of the workout have them. */
     fun pages(
         hasAhead: Boolean,
         hasMoreFields: Boolean,
-        hasElevation: Boolean,
-        hasHeartRate: Boolean,
-        hasControls: Boolean = true,
-    ): List<Page> = WearMapNative.nativePages(hasAhead, hasMoreFields, hasElevation, hasHeartRate, hasControls).map {
+        hasRouteHeights: Boolean,
+        heights: Int,
+        heartRates: Int,
+    ): List<Page> = WearMapNative.nativePages(hasAhead, hasMoreFields, hasRouteHeights, heights, heartRates).map {
         Page.entries[it]
     }
 }

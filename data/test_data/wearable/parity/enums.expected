@@ -1,0 +1,12 @@
+Card Pause Continue Mark Back Stop Lap
+MenuEntry Stop PhoneRoute Record Trails Search Bookmarks History Maps Layers ShareLocation Settings
+Metric ElapsedTime Distance CurrentPace AveragePace CurrentSpeed AverageSpeed HeartRate HeartRateZone Ascent Altitude Energy Steps RemainingDistance RemainingTime Arrival ClockTime TimeToSunset RemainingAscent
+MinimalState Usual Rerouting PositionLost WrongWay OffRoute Paused
+Notice None RouteNotRestored Rerouting PositionLost WrongWay OffRoute RouteStart StopReached Lap Mark Daylight PlaceAhead
+OutingPhase Idle Building Preview Navigating
+OutingState Current PositionLost Paused AutoPaused
+Page Controls Fields Ahead MoreFields Elevation HeartRate
+PanelForm Usual Minimal
+PanelShow Hidden Whole NumbersCovered
+SettingsRow OutingScreenGroup Panel Compass ZoomButtons Appearance MapGroup AutoZoom LargeLabels BookmarkNames OutingGroup AutoPause Laps StopConfirmation TurnTaps Voice GpsAccuracy MaxHeartRate RoutingOptions BackLeads SystemGroup Units MobileData HealthConnect Version
+View Light Dark NeonBlue Roadster

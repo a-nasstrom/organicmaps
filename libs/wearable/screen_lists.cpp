@@ -3,9 +3,21 @@
 #include "base/assert.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace wearable::screen
 {
+namespace
+{
+std::vector<int> GetNumbers(int first, int last, int step)
+{
+  std::vector<int> numbers;
+  for (int number = first; number <= last; number += step)
+    numbers.push_back(number);
+  return numbers;
+}
+}  // namespace
+
 std::vector<MenuEntry> GetMenu(MenuState const & state)
 {
   std::vector<MenuEntry> entries;
@@ -23,42 +35,56 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   return entries;
 }
 
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
+{
+  std::vector<MenuEntry> entries = {MenuEntry::Layers};
+  if (hasPosition)
+    entries.push_back(MenuEntry::ShareLocation);
+  entries.push_back(MenuEntry::Settings);
+  return entries;
+}
+
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
-  std::vector<SettingsRow> rows = {MapGroup,         Appearance,    Compass,     AutoZoom,    ZoomButtons,
-                                   LargeLabels,      BookmarkNames, OutingGroup, AutoPause,   Laps,
-                                   StopConfirmation, TurnTaps,      Voice,       GpsAccuracy, MaxHeartRate,
-                                   RoutingOptions,   SystemGroup,   Units,       MobileData};
+  std::vector<SettingsRow> rows = {
+      OutingScreenGroup, Panel,       Compass,       ZoomButtons, Appearance,   MapGroup,
+      AutoZoom,          LargeLabels, BookmarkNames, OutingGroup, AutoPause,    Laps,
+      StopConfirmation,  TurnTaps,    Voice,         GpsAccuracy, MaxHeartRate, RoutingOptions,
+      BackLeads,         SystemGroup, Units,         MobileData};
   if (hasHealthConnect)
     rows.push_back(HealthConnect);
   rows.push_back(Version);
   return rows;
 }
 
-std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart)
+std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps)
 {
-  std::vector<Control> controls = {Control::Pause};
+  bool const isPausedByUser = session && session->IsPausedByUser();
+  bool const canMark = session && session->GetLastPosition();
+  bool const canGoBack = session && !GetBackChoices(*session, setting).empty();
+  std::vector<CardItem> cards = {{isPausedByUser ? Card::Continue : Card::Pause, session != nullptr},
+                                 {Card::Mark, canMark},
+                                 {Card::Back, canGoBack},
+                                 {Card::Stop}};
   if (countsLaps)
-    controls.push_back(Control::Lap);
-  controls.push_back(Control::Stop);
-  if (canGoBackToStart)
-    controls.push_back(Control::BackToStart);
-  return controls;
+    cards.push_back({Card::Lap, session != nullptr});
+  return cards;
 }
 
 std::vector<Page> GetPages(PagesState const & state)
 {
-  std::vector<Page> pages = {Page::Fields};
-  if (state.m_hasAhead)
-    pages.push_back(Page::Ahead);
+  std::vector<Page> pages;
   if (state.m_hasControls)
     pages.push_back(Page::Controls);
+  pages.push_back(Page::Fields);
+  if (state.m_hasAhead)
+    pages.push_back(Page::Ahead);
   if (state.m_hasMoreFields)
     pages.push_back(Page::MoreFields);
-  if (state.m_hasElevation)
+  if (state.m_hasRouteHeights || state.m_heights >= kMinChartSamples)
     pages.push_back(Page::Elevation);
-  if (state.m_hasHeartRate)
+  if (state.m_heartRates >= kMinChartSamples)
     pages.push_back(Page::HeartRate);
   return pages;
 }
@@ -91,6 +117,26 @@ std::string GetLoopPlace(std::vector<std::string> const & stopNames)
         return stopNames[i];
   }
   return {};
+}
+
+std::vector<int> GetLoopLengths(bool isBicycle)
+{
+  return isBicycle ? GetNumbers(5, 200, 5) : GetNumbers(1, 60, 1);
+}
+
+int GetLoopLength(bool isBicycle, int length)
+{
+  auto const lengths = GetLoopLengths(isBicycle);
+  return *std::min_element(lengths.begin(), lengths.end(),
+                           [length](int l, int r) { return std::abs(l - length) < std::abs(r - length); });
+}
+
+std::vector<int> GetMaxHeartRates()
+{
+  // Of anyone from a long retired to a child.
+  auto rates = GetNumbers(120, 220, 5);
+  rates.insert(rates.begin(), 0);
+  return rates;
 }
 
 std::string DebugPrint(MenuEntry entry)
@@ -132,6 +178,9 @@ std::string DebugPrint(SettingsRow row)
   case SettingsRow::GpsAccuracy: return "GpsAccuracy";
   case SettingsRow::MaxHeartRate: return "MaxHeartRate";
   case SettingsRow::RoutingOptions: return "RoutingOptions";
+  case SettingsRow::BackLeads: return "BackLeads";
+  case SettingsRow::OutingScreenGroup: return "OutingScreenGroup";
+  case SettingsRow::Panel: return "Panel";
   case SettingsRow::SystemGroup: return "SystemGroup";
   case SettingsRow::Units: return "Units";
   case SettingsRow::MobileData: return "MobileData";
@@ -141,25 +190,32 @@ std::string DebugPrint(SettingsRow row)
   UNREACHABLE();
 }
 
-std::string DebugPrint(Control control)
+std::string DebugPrint(Card card)
 {
-  switch (control)
+  switch (card)
   {
-  case Control::Pause: return "Pause";
-  case Control::Lap: return "Lap";
-  case Control::Stop: return "Stop";
-  case Control::BackToStart: return "BackToStart";
+  case Card::Pause: return "Pause";
+  case Card::Continue: return "Continue";
+  case Card::Mark: return "Mark";
+  case Card::Back: return "Back";
+  case Card::Stop: return "Stop";
+  case Card::Lap: return "Lap";
   }
   UNREACHABLE();
+}
+
+std::string DebugPrint(CardItem const & item)
+{
+  return DebugPrint(item.m_card) + (item.m_isEnabled ? "" : " disabled");
 }
 
 std::string DebugPrint(Page page)
 {
   switch (page)
   {
+  case Page::Controls: return "Controls";
   case Page::Fields: return "Fields";
   case Page::Ahead: return "Ahead";
-  case Page::Controls: return "Controls";
   case Page::MoreFields: return "MoreFields";
   case Page::Elevation: return "Elevation";
   case Page::HeartRate: return "HeartRate";

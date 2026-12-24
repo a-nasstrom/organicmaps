@@ -28,6 +28,9 @@ public:
   std::string GetRecalculatingText() const { return m_tts.GetRecalculatingNotification(); }
   std::string GetArrivedText() const;
 
+  // A turn alone, for a screen reader: "Turn left."
+  static std::string GetDirectionText(std::string const & locale, routing::turns::CarDirection turn, uint8_t exitNum);
+
   // The distance spoken for one to a turn: the nearest the voice can say, in meters or feet (our choice:
   // nearest, the phone rounds up as it speaks ahead of its point).
   static uint32_t GetSpokenDistance(double meters, measurement_utils::Units units);

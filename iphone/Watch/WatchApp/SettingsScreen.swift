@@ -9,16 +9,26 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.stopConfirmationKey) private var stopConfirmation = true
   @AppStorage(Navigator.autoPauseKey) private var autoPause = true
   @AppStorage(Navigator.lapsKey) private var laps = false
+  @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
+  @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
   @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
 
   var body: some View {
     List {
-      // The core's three groups, the same as on Wear OS (wearable::screen::GetSettings).
+      // The core's groups, the same as on Wear OS (wearable::screen::GetSettings).
       ForEach(Self.groups, id: \.header) { group in
         Section(title(of: group.header)) {
           ForEach(group.rows, id: \.self) { row($0) }
         }
       }
+#if DEBUG
+      // For trials of the tilted map; not for the users, so not translated.
+      Picker("Tilt (debug)", selection: $model.tiltSetting) {
+        ForEach([-1.0, 0, 20, 25, 30, 35], id: \.self) { degrees in
+          Text(verbatim: degrees < 0 ? "Auto" : "\(Int(degrees))°")
+        }
+      }
+#endif
     }
     .navigationTitle(L("settings"))
   }
@@ -33,7 +43,7 @@ struct SettingsScreen: View {
     var groups: [Group] = []
     for row in WatchLists.settings().compactMap({ WatchSettingsRow(rawValue: $0.intValue) }) {
       switch row {
-      case .mapGroup, .outingGroup, .systemGroup: groups.append(Group(header: row))
+      case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup: groups.append(Group(header: row))
       default: groups[groups.count - 1].rows.append(row)
       }
     }
@@ -42,6 +52,7 @@ struct SettingsScreen: View {
 
   private func title(of header: WatchSettingsRow) -> String {
     switch header {
+    case .outingScreenGroup: L("watch_outing_screen")
     case .outingGroup: L("watch_outing")
     case .systemGroup: L("watch_system")
     default: L("map")
@@ -50,6 +61,11 @@ struct SettingsScreen: View {
 
   @ViewBuilder private func row(_ row: WatchSettingsRow) -> some View {
     switch row {
+    case .panel:
+      Picker(marquee: L("watch_panel"), selection: $panelForm) {
+        Text(L("watch_panel_usual")).tag(WatchPanelForm.usual)
+        Text(L("watch_panel_minimal")).tag(WatchPanelForm.minimal)
+      }
     case .appearance:
       Picker(marquee: L("pref_appearance_title"), selection: $model.appearance) {
         ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
@@ -100,7 +116,7 @@ struct SettingsScreen: View {
             .foregroundStyle(.secondary)
         }
         .tag(0)
-        ForEach(Array(stride(from: 120, through: 220, by: 5)), id: \.self) { beats in
+        ForEach(WatchLists.maxHeartRates().map(\.intValue).filter { $0 > 0 }, id: \.self) { beats in
           Text("\(beats)").tag(beats)
         }
       } label: {
@@ -109,6 +125,12 @@ struct SettingsScreen: View {
     case .routingOptions:
       NavigationLink(value: Screen.routeOptions) {
         MarqueeText(text: L("driving_options_title"))
+      }
+    case .backLeads:
+      Picker(marquee: L("watch_back_leads"), selection: $backSetting) {
+        MarqueeText(text: WatchBackMode.track.title).tag(WatchBackSetting.track)
+        MarqueeText(text: WatchBackMode.shortest.title).tag(WatchBackSetting.shortest)
+        MarqueeText(text: L("watch_back_ask")).tag(WatchBackSetting.ask)
       }
     case .units:
       Picker(marquee: L("measurement_units"), selection: $model.imperialUnits) {
@@ -123,8 +145,10 @@ struct SettingsScreen: View {
           .foregroundStyle(.secondary)
           .listRowBackground(Color.clear)
       }
+    // The minimal panel is not drawn yet.
+    case .panel: EmptyView()
     // The group headers are the sections; Health Connect is Wear OS's.
-    case .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
+    case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup, .healthConnect: EmptyView()
     @unknown default: EmptyView()
     }
   }

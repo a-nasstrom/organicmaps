@@ -14,6 +14,7 @@ struct OrganicMapsWatchApp: App {
       RootScreen()
         // Toggles' titles in one running line, as every label of the app.
         .toggleStyle(MarqueeToggleStyle())
+        .modifier(MapPalette())
         .environmentObject(app)
         .environmentObject(app.map)
         .environmentObject(app.phone)
@@ -261,13 +262,20 @@ final class AppModel: ObservableObject {
     map.showMyPosition()
   }
 
-  /// The position saved to My Places, named by its time: a waypoint of the way (the Action button during a
-  /// workout).
+  /// A mark where the user is, a waypoint of the way (the Mark card, the Action button during a workout): the outing's,
+  /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
-    guard let location = map.myLocation else { return }
-    library.save(name: Date.now.formatted(date: .abbreviated, time: .shortened),
-                 latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
-    WKInterfaceDevice.current().play(.click)
+    // None yet, at the start or after a relaunch: the outing's mark waits for the first one.
+    let place = map.myLocation?.coordinate ?? kCLLocationCoordinate2DInvalid
+    let name = Date.now.formatted(date: .abbreviated, time: .shortened)
+    let save = { [library] (coordinate: CLLocationCoordinate2D) in
+      library.save(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+    // On the approach to a route's start: a place only.
+    if navigator.dropMark(at: place, onPlaced: save) == nil, CLLocationCoordinate2DIsValid(place) {
+      save(place)
+      WKInterfaceDevice.current().play(.click)
+    }
   }
 
   private init() {
@@ -368,6 +376,10 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] mark in self?.map.setWorkoutMark(mark) }
       .store(in: &subscriptions)
+    navigator.$marks
+      .removeDuplicates()
+      .sink { [weak self] marks in self?.map.setOutingMarks(marks) }
+      .store(in: &subscriptions)
     navigator.$destination
       .map { $0?.type == .bicycle }
       .removeDuplicates()
@@ -439,7 +451,8 @@ final class AppModel: ObservableObject {
           lastPhonePolyline = state.polyline
         }
         lastPolyline = state.polyline
-        self?.map.setRoute(state, isNew: isNew && !isRecovered)
+        self?.map.setRoute(state, breaks: isPhone ? [] : self?.navigator.routeBreaks ?? [],
+                           name: isPhone ? "" : self?.navigator.routeName ?? "", isNew: isNew && !isRecovered)
       }
       .store(in: &subscriptions)
     phone.start()
@@ -704,7 +717,7 @@ final class AppModel: ObservableObject {
       trailPreview = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
-      await map.slide(to: point.stop.coordinate)
+      map.slide(to: point.stop.coordinate)
       return
     }
     // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
@@ -722,17 +735,22 @@ final class AppModel: ObservableObject {
     if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place)
-      await map.slide(to: place.coordinate)
+      map.slide(to: place.coordinate)
       return
     }
     selection = nil
     if found.isEmpty {
       trailPreview = nil
+      if isOnOuting {
+        pin = tap.coordinate
+        selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
+        map.slide(to: tap.coordinate)
+      }
     } else {
       trails = found
       trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
       // Where the finger was on the trail.
-      await map.slide(to: tap.coordinate)
+      map.slide(to: tap.coordinate)
     }
   }
 
@@ -742,17 +760,23 @@ final class AppModel: ObservableObject {
   /// moves the pin.
   func dropPin(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point) else { return }
+    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
+    let onObjectShare = 0.35
+    let place = tap.place.flatMap { tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare ? $0 : nil }
+    // A tap by the way on an empty place of an outing's map would cover it with a card: only a long one there.
+    let routePoint = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters)
+    if place == nil, routePoint == nil, isOnOuting {
+      return
+    }
     shownLines = nil
     trailPreview = nil
-    if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
+    if let point = routePoint {
       pin = nil
       selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
                                 pointKind: point.kind)
       return
     }
-    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
-    let onObjectShare = 0.35
-    if let place = tap.place, tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare {
+    if let place {
       pin = place.coordinate
       selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate,
                                 place: place)

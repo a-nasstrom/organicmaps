@@ -26,6 +26,9 @@ double constexpr kStartReachedMeters = 25;
 // standing beside it, nor going against it.
 double constexpr kJoinAlongMeters = 10;
 double constexpr kJoinAlongShare = 0.7;
+// The user on the approach nearer than this to the route is on it, and off nothing; the turn's distance ends there too
+// (screen::kTurnHereMeters).
+double constexpr kOnTheRouteItselfMeters = 10;
 // The last positions within the corridor kept for it: a minute on foot with a fix each second.
 size_t constexpr kJoinPositions = 60;
 // A route ending this near its start, and this many times longer than the way between its ends, is a round: no join
@@ -33,6 +36,9 @@ size_t constexpr kJoinPositions = 60;
 // anywhere: a round goes out and comes back, many times its ends' distance (our choice: 4).
 double constexpr kRoundMeters = 300;
 double constexpr kRoundLengthFactor = 4;
+
+// A user who takes another way than the one proposed over a break is last matched up to this before it.
+double constexpr kBreakMarginMeters = 25;
 
 // The nearest point of the route's segments [first, last) to the point.
 struct Projection
@@ -267,7 +273,23 @@ uint32_t Guidance::GetOffRouteCount() const
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);
-  state.m_rebuilds = state.m_offRoute && (state.m_onApproach || !GetRoute().IsTrack());
+  if (m_doneMeters > 0)
+  {
+    double const total = GetRoute().GetTotalDistanceMeters();
+    state.m_completion = (m_doneMeters + state.m_completion * total) / (m_doneMeters + total);
+  }
+  ApplyBreaks(state);
+  // Gone off in a break and on the route after it, until that is sure: nothing to show either.
+  m_isOffInBreak = state.m_offRoute && (state.m_isInBreak || (m_isOffInBreak && state.m_onRoute));
+  state.m_isOffRouteShown = state.m_offRoute && !m_isOffInBreak;
+  if (state.m_isOffRouteShown)
+    state.m_metersToRouteShown = state.m_rejoinDistanceMeters;
+  else if (!state.m_metersToRouteShown && !state.m_onRoute && !state.m_isInBreak && !m_isOffInBreak)
+    state.m_metersToRouteShown = state.m_distanceToRouteMeters;
+  // "0 m" to the route the user stands on told nothing.
+  if (state.m_metersToRouteShown && *state.m_metersToRouteShown < kOnTheRouteItselfMeters)
+    state.m_metersToRouteShown.reset();
+  state.m_rebuilds = state.m_offRoute && (state.m_onApproach || state.m_isInBreak || !GetRoute().IsTrack());
   m_toFinishSeconds = 0.0;
   if (!state.m_finished)
   {
@@ -301,6 +323,25 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
   return state;
 }
 
+void Guidance::ApplyBreaks(RouteFollower::State & state)
+{
+  m_currentBreak.reset();
+  if (m_breaks.empty() || state.m_onApproach || state.m_finished)
+    return;
+  double const passed = GetRoute().GetTotalDistanceMeters() - state.m_distanceToEndMeters;
+  for (size_t i = 0; i < m_breaks.size() && !m_currentBreak; ++i)
+    if (passed >= m_breaks[i].m_fromMeters - kBreakMarginMeters && passed < m_breaks[i].m_toMeters)
+      m_currentBreak = i;
+  state.m_isInBreak = m_currentBreak.has_value();
+  if (state.m_notice == RouteFollower::Notice::OffRoute)
+    if (state.m_isInBreak)
+      state.m_notice = RouteFollower::Notice::None;
+    else
+      m_isOffRouteTold = true;
+  else if (state.m_notice == RouteFollower::Notice::BackOnRoute && !std::exchange(m_isOffRouteTold, false))
+    state.m_notice = RouteFollower::Notice::None;
+}
+
 RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
 {
   if (m_approach)
@@ -308,8 +349,8 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
     auto state = m_approach->Update(info);
     m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
     auto const & start = GetRoute().GetPoly().GetPoints().front();
-    bool isNearRoute = false;
-    auto const join = JoinsRoute(info, position, isNearRoute);
+    NearRoute near;
+    auto const join = JoinsRoute(info, position, near);
     if (!state.m_finished && !join && mercator::DistanceOnEarth(position, start) > kStartReachedMeters)
     {
       // The approach is not the route's way: not learned from.
@@ -317,8 +358,28 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
         m_pace->Interrupt();
       state.m_onApproach = true;
       // On the route itself the user is about to join it, not off the way (run G2).
-      if (isNearRoute)
+      if (near.m_meters)
+      {
         state.m_offRoute = false;
+        if (!state.m_onRoute)
+          state.m_metersToRouteShown = near.m_meters;
+      }
+      // Nor going the wrong way: that is the approach's, which often comes back along the route.
+      if (!state.m_wrongWay)
+        m_isTurnAroundHeld = false;
+      if (near.m_isJoinable)
+      {
+        state.m_wrongWay = false;
+        if (state.m_notice == RouteFollower::Notice::TurnAround)
+        {
+          state.m_notice = RouteFollower::Notice::None;
+          m_isTurnAroundHeld = true;
+        }
+      }
+      else if (state.m_wrongWay && std::exchange(m_isTurnAroundHeld, false))
+      {
+        state.m_notice = RouteFollower::Notice::TurnAround;
+      }
       // Off the approach or back on it is not told: it is rebuilt quietly, the route not entered yet.
       if (state.m_notice == RouteFollower::Notice::OffRoute || state.m_notice == RouteFollower::Notice::BackOnRoute)
         state.m_notice = RouteFollower::Notice::None;
@@ -334,6 +395,7 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
       return state;
     }
     m_approach.reset();
+    m_isTurnAroundHeld = false;
     m_nearPositions.clear();
     // Entered partway: matched on from there, not where a later part of the route passes as well.
     if (join)
@@ -355,9 +417,9 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
 }
 
 std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::GpsInfo const & info,
-                                                                    m2::PointD const & position, bool & isNearRoute)
+                                                                    m2::PointD const & position, NearRoute & near)
 {
-  isNearRoute = false;
+  near = {};
   double const threshold = routing::GetRoutingSettings(m_type).m_matchingThresholdM;
   // A fix too uncertain to tell the route from the way beside it says nothing, and keeps the last.
   if (info.m_horizontalAccuracy < 0 || info.m_horizontalAccuracy > threshold)
@@ -372,7 +434,7 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
   { return Project(route, position, segment, segment + 1).m_distanceMeters <= corridor; };
   // Each passage of the route by the user, in the route's order (segments in a row within the corridor): the first
   // one the user goes along joins, measured from the first of the last positions in a row within its corridor.
-  bool nearRoute = false;
+  double const alongMeters = std::max(kJoinAlongMeters, info.m_horizontalAccuracy);
   for (size_t i = from; i < to;)
   {
     if (!isNear(i))
@@ -383,26 +445,33 @@ std::optional<routing::FollowedPolyline::Iter> Guidance::JoinsRoute(location::Gp
     size_t const first = i;
     while (i < to && isNear(i))
       ++i;
-    nearRoute = true;
     auto const here = Project(route, position, first, i);
+    near.m_meters = std::min(near.m_meters.value_or(here.m_distanceMeters), here.m_distanceMeters);
     if (IsWayBackToStart(here.m_alongMeters))
       continue;
-    auto runStart = m_nearPositions.rend();
+    near.m_isJoinable = true;
+    // Of them, those since the user turned back to go along the route, when gone against it before.
+    auto start = std::make_pair(here.m_alongMeters, position);
+    auto back = start;
     for (auto it = m_nearPositions.rbegin(); it != m_nearPositions.rend(); ++it)
     {
-      if (Project(route, *it, first, i).m_distanceMeters > corridor)
+      auto const last = Project(route, *it, first, i);
+      if (last.m_distanceMeters > corridor)
         break;
-      runStart = it;
+      if (last.m_alongMeters - back.first >= alongMeters)
+      {
+        start = back;
+        break;
+      }
+      start = {last.m_alongMeters, *it};
+      if (start.first < back.first)
+        back = start;
     }
-    if (runStart == m_nearPositions.rend())
-      continue;
-    double const along = here.m_alongMeters - Project(route, *runStart, first, i).m_alongMeters;
-    double const moved = mercator::DistanceOnEarth(*runStart, position);
-    if (along >= std::max(kJoinAlongMeters, info.m_horizontalAccuracy) && along >= kJoinAlongShare * moved)
+    double const along = here.m_alongMeters - start.first;
+    if (along >= alongMeters && along >= kJoinAlongShare * mercator::DistanceOnEarth(start.second, position))
       return here.m_iter;
   }
-  isNearRoute = nearRoute;
-  if (!nearRoute)
+  if (!near.m_meters)
   {
     m_nearPositions.clear();
     return {};

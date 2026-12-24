@@ -1,5 +1,6 @@
 #include "wearable/workout_session.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
@@ -255,6 +256,14 @@ void WorkoutSession::OnProgress(double mono, double passedMeters)
   Input(ToTimeMs(mono), Progress{passedMeters});
 }
 
+bool WorkoutSession::OnArrival(double mono, std::optional<int> backMark)
+{
+  if (m_state == State::Ended || backMark.value_or(0) == 0)
+    return true;
+  Input(ToTimeMs(mono), Progress{});
+  return false;
+}
+
 void WorkoutSession::SetPaused(double mono, bool paused)
 {
   if (paused && (m_state == State::Running || m_state == State::AutoPaused))
@@ -269,6 +278,44 @@ workout_events::Lap WorkoutSession::MarkLap(double mono)
     return {};
   Input(ToTimeMs(mono), UserAction::Lap);
   return m_handLaps.back();
+}
+
+std::optional<WorkoutSession::Marked> WorkoutSession::DropMark(double mono, std::optional<ms::LatLon> const & position)
+{
+  if (m_state == State::Ended)
+    return {};
+  uint32_t const timeMs = ToTimeMs(mono);
+  bool const isLost = !position || m_wasLost || m_quality.IsLost(timeMs / 1000.0);
+  bool const isSame = m_waitingMark || (!isLost && !m_marks.empty() &&
+                                        ms::DistanceOnEarth(m_marks.back().m_position, *position) <= kSameMarkMeters);
+  if (!isSame)
+  {
+    auto const shown = position.value_or(ms::LatLon(0, 0));
+    Input(timeMs, activity_journal::Mark{shown.m_lat, shown.m_lon, static_cast<int>(m_marks.size()) + 1, !position});
+  }
+  Marked const marked{m_waitingMark ? *m_waitingMark : m_marks.back(), !isSame, m_waitingMark.has_value()};
+  m_markToTell = marked.m_mark.m_number;
+  // Told already: for its time from this press.
+  if (m_markToldFrom)
+    m_markToldFrom = mono;
+  return marked;
+}
+
+std::optional<double> WorkoutSession::OnMarkTold(double mono, bool isTold)
+{
+  if (!m_markToTell || !isTold)
+  {
+    m_markToldFrom.reset();
+    return {};
+  }
+  if (!m_markToldFrom)
+    m_markToldFrom = mono;
+  double const left = *m_markToldFrom + kMarkToldSeconds - mono;
+  if (left > 0)
+    return left;
+  m_markToTell.reset();
+  m_markToldFrom.reset();
+  return {};
 }
 
 void WorkoutSession::End(double mono, int64_t wallNowMs)
@@ -313,6 +360,7 @@ void WorkoutSession::Apply(Record const & record)
   double const seconds = record.m_timeMs / 1000.0;
   if (m_state != State::Ended)
     CheckSilence(seconds);
+  m_wasLost = m_wasLost || m_quality.IsLost(seconds);
   uint32_t const previousMs = m_lastTimeMs;
   m_lastTimeMs = std::max(m_lastTimeMs, record.m_timeMs);
   std::visit([&](auto const & data)
@@ -376,6 +424,12 @@ void WorkoutSession::Apply(Record const & record)
     }
     else if constexpr (std::is_same_v<T, Progress>)
     {
+      if (!data.m_passedMeters)
+        m_doneBeforeMeters = 0;
+      else if (*data.m_passedMeters == 0)
+        m_doneBeforeMeters = m_isLineCut ? m_doneBeforeMeters + m_passedMeters.value_or(0) : 0;
+      m_isLineCut = false;
+      m_isRouteOver = !data.m_passedMeters;
       m_passedMeters = data.m_passedMeters;
     }
     else if constexpr (std::is_same_v<T, Terrain>)
@@ -386,6 +440,14 @@ void WorkoutSession::Apply(Record const & record)
       {
         m_barometer.AddTerrain(seconds, data.m_meters, m_lastFixAccuracy);
       }
+    }
+    else if constexpr (std::is_same_v<T, activity_journal::Mark>)
+    {
+      Mark const mark{data.m_number, ms::LatLon(data.m_lat, data.m_lon), seconds};
+      if (m_wasLost || data.m_isWaiting)
+        m_waitingMark = mark;
+      else
+        m_marks.push_back(mark);
     }
     else if constexpr (std::is_same_v<T, Shown>)
     {
@@ -398,6 +460,7 @@ void WorkoutSession::Apply(Record const & record)
       if (!data.m_isRelaunch)
         return;
       m_floorMs = std::max(m_floorMs, record.m_timeMs);
+      m_isLineCut = true;
       if (!kRelaunchGapIsPause || m_state == State::Ended || m_state == State::ManuallyPaused)
         return;
       // From the last record before the kill: the user decides whether to go on. Told, as any pause (finding R-2).
@@ -414,6 +477,15 @@ void WorkoutSession::Apply(Record const & record)
   }, record.m_data);
 }
 
+void WorkoutSession::PlaceWaitingMark(ms::LatLon const & position)
+{
+  if (!m_waitingMark)
+    return;
+  m_waitingMark->m_position = position;
+  m_marks.push_back(*m_waitingMark);
+  m_waitingMark.reset();
+}
+
 void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
 {
   if (m_state == State::Ended)
@@ -421,6 +493,8 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   // A repeated or late position.
   if (m_lastFixSeconds && seconds < *m_lastFixSeconds)
     return;
+  m_wasLost = false;
+  PlaceWaitingMark({fix.m_lat, fix.m_lon});
   auto const point = mercator::FromLatLon(fix.m_lat, fix.m_lon);
   location::GpsInfo info;
   info.m_latitude = fix.m_lat;
@@ -589,6 +663,10 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     return;
   }
   case UserAction::End:
+    // No position came any more: at the last one known.
+    if (m_waitingMark && m_lastFixLatLon)
+      PlaceWaitingMark(*m_lastFixLatLon);
+    m_waitingMark.reset();
     // Ended while paused, it ends where the pause began: a recovered workout saved the next morning is not a day long
     // in Health (review 2: Save of a recovered workout ended it at the relaunch), nor is any other trailing pause part
     // of it.
@@ -1052,6 +1130,22 @@ std::optional<double> WorkoutSession::GetNextDeadline(double monoNow) const
   return *deadline + m_monoOffset;
 }
 
+std::vector<WorkoutSession::TrackPoint> WorkoutSession::GetPendingTrack() const
+{
+  auto const jump = m_route.GetPendingJump();
+  if (!jump)
+    return {};
+  auto const toPoint = [this](WorkoutRouteFilter::Fix const & fix, bool startsStretch)
+  {
+    auto const latLon = mercator::ToLatLon(fix.m_point);
+    return TrackPoint{latLon.m_lat, latLon.m_lon, m_altitude, fix.m_time, startsStretch};
+  };
+  std::vector<TrackPoint> track = {toPoint(jump->first, true)};
+  if (jump->second.m_time > jump->first.m_time)
+    track.push_back(toPoint(jump->second, false));
+  return track;
+}
+
 WorkoutSession::Summary WorkoutSession::GetSummary() const
 {
   double const end = m_endSeconds.value_or(m_lastTimeMs / 1000.0);
@@ -1127,6 +1221,13 @@ std::string DebugPrint(WorkoutSession::Event const & event)
   if (event.m_settledSince)
     out << ", settled since " << *event.m_settledSince;
   out << ")";
+  return out.str();
+}
+
+std::string DebugPrint(WorkoutSession::Mark const & mark)
+{
+  std::ostringstream out;
+  out << "Mark(" << mark.m_number << ", " << DebugPrint(mark.m_position) << ", " << mark.m_seconds << " s)";
   return out.str();
 }
 

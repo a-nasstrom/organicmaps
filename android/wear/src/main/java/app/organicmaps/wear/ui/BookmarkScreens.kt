@@ -100,7 +100,7 @@ private fun ListRows.listRow(library: Library, entry: Library.Entry, onOpen: (Lo
                     Icon(
                         painterResource(if (entry.isVisible) R.drawable.ic_visible else R.drawable.ic_hidden),
                         contentDescription = stringResource(if (entry.isVisible) R.string.hide else R.string.show),
-                        tint = if (entry.isVisible) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (entry.isVisible) palette.primaryText else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
@@ -138,7 +138,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
                     label = { Marquee(stringResource(R.string.delete_list)) },
-                    colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED, iconColor = DELETE_RED),
+                    colors = dangerButtonColors(),
                 )
             }
         }
@@ -298,7 +298,7 @@ private fun ListRows.deleteRow(onClick: () -> Unit) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
             label = { Marquee(stringResource(R.string.delete)) },
-            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED, iconColor = DELETE_RED),
+            colors = dangerButtonColors(),
         )
     }
 }
@@ -345,7 +345,6 @@ private val EYE = 28.dp
 private val DOT = 12.dp
 private val THUMBNAIL = 30.dp
 private val SHAPE = 48.dp
-private val DELETE_RED = Color(0xFFFF453A)
 
 /**
  * The phone's lists to import, as the watchOS app's PhoneBookmarksScreen: each marked as there to take, on its way,
@@ -396,7 +395,7 @@ private fun ListRows.phoneRow(list: WearBookmarkList, isStored: Boolean, isAsked
             icon = {
                 when {
                     isAsked -> CircularProgressIndicator(Modifier.size(ICON))
-                    isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = STORED_GREEN)
+                    isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = palette.good)
                     else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
                 }
             },
@@ -461,4 +460,3 @@ private fun Counts(bookmarks: Int, tracks: Int) {
 private val ICON = 24.dp
 private val ROW = 52.dp
 private val COUNT_ICON = 12.dp
-private val STORED_GREEN = Color(0xFF30D158)

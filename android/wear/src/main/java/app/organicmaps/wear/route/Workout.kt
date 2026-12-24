@@ -83,15 +83,15 @@ internal class Workout(
         val isEnded: Boolean,
         /** Killed on the approach to its route's start: Continue leads on to it. */
         val waitsForRoute: Boolean = false,
-    ) {
         /**
-         * A navigation, not a free recording, as the journal tells: for the question's wording (C0-3), as on watchOS.
+         * A navigation, not a recording (nor one since a mark reached), as the journal tells: for the question's
+         * wording (C0-3), as on watchOS.
          */
-        val isNavigation: Boolean get() = !isFree
-    }
+        val isNavigation: Boolean = !isFree,
+    )
 
     val way = WayDone()
-    val events = WorkoutEvents(taps::told)
+    val events = WorkoutEvents({ session }, taps::told)
 
     // The core's wearable::WorkoutSession; 0 without one.
     private var session = 0L
@@ -151,6 +151,11 @@ internal class Workout(
      */
     var onMark: ((WorkoutMark?) -> Unit)? = null
     private var mark: WorkoutMark? = null
+
+    /** The outing's marks, latitude and longitude pairs in their order, a recovered one's too; none once it is over. */
+    var onMarks: ((FloatArray) -> Unit)? = null
+    private var markCount = 0
+    private var onMarkPlaced: ((lat: Double, lon: Double) -> Unit)? = null
 
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
@@ -284,6 +289,16 @@ internal class Workout(
         SessionNative.nativeProgress(handle, now(), meters)
     }
 
+    /**
+     * The guidance reached its route's end: whether the workout ends there, the core's rule. Back at a mark
+     * ([backMark], [BackChoice.mark]) it goes on, called [outingName] unless empty.
+     */
+    fun endsAtArrival(backMark: Int?, outingName: String): Boolean {
+        if (outingSession == 0L || SessionNative.nativeEndsAtArrival(session, now(), backMark ?: -1)) return true
+        if (outingName.isNotEmpty()) name = outingName
+        return false
+    }
+
     /** The progress journaled last along the followed line; null for none. */
     val passedMeters: Double?
         get() = session.takeIf { it != 0L }?.let { SessionNative.nativePassedMeters(it) }?.takeIf { !it.isNaN() }
@@ -306,6 +321,37 @@ internal class Workout(
         if (!isRunning || handle == 0L) return
         SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         update()
+    }
+
+    /** The outing under way for the core's lists; 0 on the approach to a route's start, where none counts yet. */
+    val outingSession: Long get() = if (waitsForRoute) 0L else session
+
+    /**
+     * Marks the place on the outing, with a tap and a notice; whether it is a new one, not the last one's spot again.
+     * Null while no outing counts. A new one is told to [onPlaced] with its position: now, or, dropped while the GPS is
+     * lost, at the next one.
+     */
+    fun dropMark(lat: Double, lon: Double, onPlaced: (lat: Double, lon: Double) -> Unit): Boolean? {
+        if (outingSession == 0L) return null
+        val mark = SessionNative.nativeDropMark(session, now(), lat, lon)
+        if (mark.isEmpty()) return null
+        val isNew = mark[SessionNative.MARK_SIZE] != 0.0
+        events.tellMark()
+        if (isNew) onMarkPlaced = onPlaced
+        update()
+        return isNew
+    }
+
+    /** What Back offers now by the setting: nothing, one way, done at once, or the rows of one question. */
+    fun backChoices(setting: BackSetting): List<BackChoice> {
+        if (outingSession == 0L) return emptyList()
+        return BackChoice.readAll(SessionNative.nativeBackChoices(session, setting.ordinal))
+    }
+
+    fun wayBack(choice: BackChoice): WayBack? {
+        if (outingSession == 0L) return null
+        val mode = if (choice.isByTrack) SessionNative.BACK_BY_TRACK else SessionNative.BACK_SHORTEST
+        return WayBack.read(SessionNative.nativeWayBack(session, choice.mark, mode))
     }
 
     fun markLap() {
@@ -401,7 +447,8 @@ internal class Workout(
             waitsForRoute = true
             isRunning = true
             isPaused = false
-            events.begin(countsLaps = false)
+            // As it begins at the start: Lap keeps its place among the cards.
+            events.begin(countsLaps = inputs.lapMeters() != null)
             way.clear()
             return Recovered(type, isFree, name, isEnded = false, waitsForRoute = true)
         }
@@ -424,6 +471,7 @@ internal class Workout(
             isFree,
             name,
             isEnded = snapshot[SessionNative.Snapshot.STATE].toInt() == SessionNative.ENDED,
+            isNavigation = SessionNative.nativeIsNavigation(handle),
         )
     }
 
@@ -517,6 +565,8 @@ internal class Workout(
         session = 0L
         sampleCount = -1
         way.clear()
+        onMarkPlaced = null
+        showMarks(DoubleArray(0))
         // Saved or dropped: the workout is no longer one to recover (owner's choice 4: journals are not kept).
         if (!keepsJournal && journal.exists() && !journal.delete()) Log.w(TAG, "The journal of a workout stays")
     }
@@ -570,7 +620,21 @@ internal class Workout(
                 ascent = snapshot[SessionNative.Snapshot.ASCENT].known,
             )
         readSamplesAndWay(handle)
+        showMarks(SessionNative.nativeMarks(handle))
+        events.readMarks()
         schedule(handle)
+    }
+
+    private fun showMarks(marks: DoubleArray) {
+        val count = marks.size / SessionNative.MARK_SIZE
+        if (count == markCount) return
+        markCount = count
+        val last = marks.size - SessionNative.MARK_SIZE
+        // One at a time: the next is dropped only once the last one is placed.
+        val placed = onMarkPlaced
+        onMarkPlaced = null
+        if (last >= 0) placed?.invoke(marks[last + 1], marks[last + 2])
+        onMarks?.invoke(FloatArray(count * 2) { marks[it / 2 * SessionNative.MARK_SIZE + 1 + it % 2].toFloat() })
     }
 
     // The session's events since the last update: the laps and the way back at the start told; whether a pause was
@@ -690,7 +754,7 @@ internal class Workout(
         private const val EVENT_LAP_SECONDS = 5
 
         // The monotonic clock that counts in sleep, as the positions' times.
-        private fun now() = SystemClock.elapsedRealtimeNanos() / NANOS_PER_S
+        internal fun now() = SystemClock.elapsedRealtimeNanos() / NANOS_PER_S
 
         private val Double.known: Double? get() = takeUnless { it.isNaN() }
 

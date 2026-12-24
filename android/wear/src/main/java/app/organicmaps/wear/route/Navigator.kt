@@ -37,8 +37,22 @@ internal class Navigator(
 ) {
     enum class Phase { IDLE, BUILDING, PREVIEW, NAVIGATING }
 
-    /** A point of the route with its name: the finish, a stop or a chosen start. */
-    data class Point(val name: String, val lat: Double, val lon: Double, val id: UUID = UUID.randomUUID())
+    /**
+     * A point of the route with its name: the finish, a stop or a chosen start. Of a way back, [outingName] is what the
+     * history calls the outing, as without it: not "Start" nor "Mark 1", and [backMark] the mark it leads to, 0 for the
+     * start: whether the outing ends there ([Workout.endsAtArrival]).
+     */
+    data class Point(
+        val name: String,
+        val lat: Double,
+        val lon: Double,
+        val id: UUID = UUID.randomUUID(),
+        val outingName: String? = null,
+        val backMark: Int? = null,
+    )
+
+    // Empty: the workout's own, or where it began.
+    private val outingName: String get() = destination?.let { it.outingName ?: it.name }.orEmpty()
 
     /** The maps a route needs that are not on the watch: blocking it, or only along a route built without them. */
     data class MissingMaps(val ids: List<String>, val blocksRoute: Boolean)
@@ -266,14 +280,6 @@ internal class Navigator(
             return stops.size > 1 && metersBetween(start.first, start.second, finish.lat, finish.lon) < SAME_START_M
         }
 
-    /** Far enough from where the navigation began to go back there. */
-    val canGoBackToStart: Boolean
-        get() {
-            val (startLat, startLon) = workout.way.start ?: return false
-            val (lat, lon) = model.myPosition() ?: return false
-            return metersBetween(startLat, startLon, lat, lon) > BACK_FROM_M
-        }
-
     /** A start chosen by the user, or the user's position. */
     private val planningStart: Pair<Double, Double>?
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
@@ -339,21 +345,20 @@ internal class Navigator(
         if (!canLocate { startWorkout(kind) }) return
         cancel()
         keepType(kind.type)
-        workout.begin(
-            kind.type,
-            isFree = true,
-            waitsForRoute = false,
-            at = model.lastLocation,
-            name = "",
-        )
+        workout.begin(kind.type, isFree = true, waitsForRoute = false, at = model.lastLocation, name = "")
         updateActive()
         model.showMyPosition()
     }
 
-    /** The finish is reached: told with the way done, the route gone. */
-    fun didArrive() {
+    /**
+     * The finish is reached, the route gone: told with the way done, or, false, the workout goes on from the mark the
+     * way back led to.
+     */
+    fun didArrive(): Boolean {
+        val endsOuting = workout.endsAtArrival(destination?.backMark, outingName)
         // Measured along the positions; a short way between two of them by the route.
-        endWorkout(isReached = true, routeMeters = startMeters, routeAscent = route?.elevation?.ascent)
+        if (endsOuting) endWorkout(true, startMeters, route?.elevation?.ascent) else cancel()
+        return endsOuting
     }
 
     /** The user ends the navigation or the workout on the way: told what was done, if anything. */
@@ -370,7 +375,7 @@ internal class Navigator(
         resumingRoute = null
         failedResume = null
         isRetryingResume = false
-        val summary = workout.summary(isReached, destination?.name.orEmpty(), routeMeters, routeAscent)
+        val summary = workout.summary(isReached, outingName, routeMeters, routeAscent)
         if (summary != null) {
             // Its journal goes once the summary is on the disk: a kill before saves it again at the next launch.
             workout.history.save(summary, workout::deleteJournal)
@@ -412,7 +417,8 @@ internal class Navigator(
         recoveredWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
         recoveredLine = pendingRoute?.latLons
         pendingRoute?.let {
-            renderer.setRoute(it.latLons, if (workout.waitsForRoute) it.entry.approach else FloatArray(0))
+            val approach = if (workout.waitsForRoute) it.entry.approach else FloatArray(0)
+            renderer.setRoute(it.latLons, approach, it.entry.breaks)
         }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
     }
@@ -455,15 +461,17 @@ internal class Navigator(
         resumingRoute = route
         keepType(route.type)
         startPoint = null
-        val finish =
-            Point(route.name, route.latLons[route.latLons.size - 2].toDouble(), route.latLons.last().toDouble())
+        val passed = workout.passedMeters ?: 0.0
+        val back = route.resumeWayBack(passed, user.first, user.second)
         // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
-        val course = route.resumeCourse(workout.waitsForRoute, workout.passedMeters ?: 0.0, user.first, user.second)
-        if (course.byRoads) {
+        val course = route.resumeCourse(workout.waitsForRoute, passed, user.first, user.second)
+        if (back != null) {
+            build(route.finish, emptyList(), Course.OfWayBack(back))
+        } else if (course.byRoads) {
             course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
-            build(finish, route.stops)
+            build(route.finish, route.stops)
         } else {
-            build(finish, route.stops, course.course)
+            build(route.finish, route.stops, course.course)
         }
         startsWhenBuilt = phase == Phase.BUILDING
     }
@@ -477,7 +485,7 @@ internal class Navigator(
 
     private fun writeFollowed(data: RouteData) {
         val name = destination?.name.orEmpty()
-        val entry = FollowedRoute.Entry(entersAtNearest, data.approach.line)
+        val entry = FollowedRoute.Entry(entersAtNearest, data, destination)
         FollowedRoute(type, name, data.line, stops, course == Course.Roads, entry).write(followedFile)
     }
 
@@ -507,13 +515,13 @@ internal class Navigator(
     fun didReachRouteStart() {
         // The way to the route's start is not its part (as watchOS without "approach in workout").
         workout.didReachRouteStart(model.lastLocation)
-        route?.let { renderer.setRoute(it.line, FloatArray(0)) }
+        route?.let { renderer.setRoute(it.line, FloatArray(0), it.breaks, course.routeName(destination)) }
     }
 
     /** The route or its approach built again from the user on the way. */
     fun didRebuild(data: RouteData) {
         route = data
-        renderer.setRoute(data.line, data.approach.line)
+        renderer.setRoute(data.line, data.approach.line, data.breaks, course.routeName(destination))
         keepFollowed(data)
     }
 
@@ -612,14 +620,21 @@ internal class Navigator(
     /** Once, when the next navigation starts: the phone's route then goes from the map. */
     var onNextStart: (() -> Unit)? = null
 
-    /** Back to where the navigation began: the same way or by the shortest route; followed at once. */
-    fun backToStart(isSameWay: Boolean, name: String) {
-        val (lat, lon) = workout.way.start ?: return
-        val user = model.lastLocation ?: return
-        val back = if (isSameWay) workout.way.back(user) else null
+    /**
+     * Back to a mark or to where the outing began, followed at once: along the walked track or by the roads
+     * (wearable::GetWayBack). The workout goes on, and ends at the start, not at a mark ([Workout.endsAtArrival]).
+     */
+    fun goBack(choice: BackChoice, name: String) =
+        goBack(choice, name, if (phase == Phase.NAVIGATING) outingName else "")
+
+    private fun goBack(choice: BackChoice, name: String, outingName: String) {
+        val back = workout.wayBack(choice) ?: return
+        startPoint = null
         keepType(workout.type)
-        build(Point(name, lat, lon), emptyList(), back?.let { Course.OfTrack(it) } ?: Course.Roads)
+        val course = if (back.line.isEmpty()) Course.Roads else Course.OfWayBack(back)
+        build(Point(name, back.lat, back.lon, outingName = outingName, backMark = choice.mark), emptyList(), course)
         startsWhenBuilt = phase == Phase.BUILDING
+        retryBuild = { goBack(choice, name, outingName) }
     }
 
     /** The trail, the track or the round trip the other way. */
@@ -633,6 +648,9 @@ internal class Navigator(
                 build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
 
             Course.Roads -> build(finish, stops.reversed())
+
+            // Started once built, never planned.
+            is Course.OfWayBack -> Unit
         }
     }
 
@@ -643,7 +661,7 @@ internal class Navigator(
         when (val current = course) {
             is Course.OfTrail -> build(finish, emptyList(), current.copy(fromStart = true))
             is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(current.latLons, current.hasApproach, true))
-            Course.Roads -> Unit
+            is Course.OfWayBack, Course.Roads -> Unit
         }
     }
 
@@ -826,7 +844,7 @@ internal class Navigator(
         entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
-        renderer.setRoute(data.line, data.approach.line)
+        renderer.setRoute(data.line, data.approach.line, data.breaks, course.routeName(destination))
         arrivalSeconds = data.arrivalSeconds
         checkDaylight()
         if (startsWhenBuilt) {
@@ -906,7 +924,6 @@ private const val KEY_CHOSEN_KIND = "chosenKind"
 private const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
 private const val FOLLOWED_FILE = "workout.route"
 private const val SAME_START_M = 30.0
-private const val BACK_FROM_M = 50.0
 private const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
 private const val MS_PER_S = 1000.0
 private const val MS_PER_S_LONG = 1000L

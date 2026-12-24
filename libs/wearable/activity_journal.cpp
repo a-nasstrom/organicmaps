@@ -40,6 +40,7 @@ enum class Type : uint8_t
   Progress,
   Shown,
   Terrain,
+  Mark,
 };
 
 // Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
@@ -56,6 +57,8 @@ size_t constexpr kMotionSize = 1;
 size_t constexpr kProgressSize = 4;
 size_t constexpr kShownSize = 8;
 size_t constexpr kTerrainSize = 10;
+size_t constexpr kMarkSize = 10;
+size_t constexpr kMarkWithWaitingSize = 11;
 
 uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
@@ -188,6 +191,8 @@ Type GetType(Record const & record)
       return Type::Shown;
     else if constexpr (std::is_same_v<T, Terrain>)
       return Type::Terrain;
+    else if constexpr (std::is_same_v<T, Mark>)
+      return Type::Mark;
     else
       return Type::Anchor;
   }, record.m_data);
@@ -256,6 +261,14 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
       e.Put(ToDegrees(data.m_lat));
       e.Put(ToDegrees(data.m_lon));
       e.Put(ToI16(data.m_meters));
+    }
+    else if constexpr (std::is_same_v<T, Mark>)
+    {
+      e.Put(ToDegrees(data.m_lat));
+      e.Put(ToDegrees(data.m_lon));
+      e.Put(ToUnsigned<uint16_t>(data.m_number, 1, kUnknownU16));
+      if (data.m_isWaiting)
+        e.Put(uint8_t{1});
     }
     else
     {
@@ -366,7 +379,7 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
   {
     if (!fits(kProgressSize))
       return {};
-    record.m_data = Progress{FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32).value_or(0)};
+    record.m_data = Progress{FromUnsigned(d.Get<uint32_t>(), 10, kUnknownU32)};
     return record;
   }
   case Type::Shown:
@@ -385,6 +398,19 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     terrain.m_lon = d.Get<int32_t>() / 1e7;
     terrain.m_meters = d.Get<int16_t>();
     record.m_data = terrain;
+    return record;
+  }
+  case Type::Mark:
+  {
+    if (!fits(kMarkSize))
+      return {};
+    Mark mark;
+    mark.m_lat = d.Get<int32_t>() / 1e7;
+    mark.m_lon = d.Get<int32_t>() / 1e7;
+    mark.m_number = d.Get<uint16_t>();
+    if (size >= kMarkWithWaitingSize)
+      mark.m_isWaiting = d.Get<uint8_t>() != 0;
+    record.m_data = mark;
     return record;
   }
   case Type::Invalid: break;
@@ -562,7 +588,11 @@ Record Writer::Append(Record const & record)
 
 bool Writer::IsFlushDue(Record const & record) const
 {
-  if (std::holds_alternative<UserAction>(record.m_data) || std::holds_alternative<Anchor>(record.m_data))
+  // The platform deletes the route's file right after: a kill then would tell a route not restored.
+  if (auto const * progress = std::get_if<Progress>(&record.m_data); progress && !progress->m_passedMeters)
+    return true;
+  if (std::holds_alternative<UserAction>(record.m_data) || std::holds_alternative<Mark>(record.m_data) ||
+      std::holds_alternative<Anchor>(record.m_data))
     return true;
   return record.m_timeMs >= m_lastFlushMs + kFlushIntervalMs;
 }
@@ -641,11 +671,13 @@ std::string DebugPrint(Record const & record)
     else if constexpr (std::is_same_v<T, Motion>)
       out << (!data.m_isStill ? "Motion unknown" : (*data.m_isStill ? "Motion still" : "Motion moving"));
     else if constexpr (std::is_same_v<T, Progress>)
-      out << "Progress " << data.m_passedMeters;
+      out << "Progress " << (data.m_passedMeters ? std::to_string(*data.m_passedMeters) : "none");
     else if constexpr (std::is_same_v<T, Shown>)
       out << "Shown " << data.m_movingSeconds;
     else if constexpr (std::is_same_v<T, Terrain>)
       out << "Terrain " << data.m_lat << " " << data.m_lon << " " << data.m_meters;
+    else if constexpr (std::is_same_v<T, Mark>)
+      out << "Mark " << data.m_number << " " << data.m_lat << " " << data.m_lon << (data.m_isWaiting ? " waiting" : "");
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

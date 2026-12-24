@@ -40,6 +40,21 @@ std::string VoiceNotices::GetTurnText(CarDirection turn, PedestrianDirection ped
   return m_tts.GetTurnNotification(notification);
 }
 
+// static
+std::string VoiceNotices::GetDirectionText(std::string const & locale, CarDirection turn, uint8_t exitNum)
+{
+  // No words for these.
+  if (turn == CarDirection::None || turn == CarDirection::StayOnRoundAbout || turn == CarDirection::StartAtEndOfStreet)
+    return {};
+  VoiceNotices voice;
+  voice.SetLocale(locale);
+  auto const text = [&](CarDirection direction, bool then)
+  { return voice.GetTurnText(direction, PedestrianDirection::None, exitNum, 0 /* distance */, then); };
+  if (turn == CarDirection::EnterRoundAbout && exitNum > 0)
+    return text(turn, false) + " " + text(CarDirection::LeaveRoundAbout, true);
+  return text(turn, false);
+}
+
 std::string VoiceNotices::GetText(RouteFollower::State const & state, bool followsTrack) const
 {
   using Notice = RouteFollower::Notice;

@@ -26,9 +26,30 @@ internal class FollowedRoute(
 ) {
     /**
      * How its line is entered: [isNearest], at its nearest point, the first of the line, rather than at the start of
-     * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one.
+     * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one;
+     * [breaks], of a way back ([RouteData.breaks]), and [outingName] and [backMark], also of one
+     * ([Navigator.Point]).
      */
-    class Entry(val isNearest: Boolean = false, val approach: FloatArray = FloatArray(0))
+    class Entry(
+        val isNearest: Boolean = false,
+        val approach: FloatArray = FloatArray(0),
+        val breaks: DoubleArray = DoubleArray(0),
+        val outingName: String? = null,
+        val backMark: Int? = null,
+    ) {
+        constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?) :
+            this(isNearest, data.approach.line, data.breaks, finish?.outingName, finish?.backMark)
+    }
+
+    val finish: Navigator.Point
+        get() =
+            Navigator.Point(
+                name,
+                latLons[latLons.size - 2].toDouble(),
+                latLons.last().toDouble(),
+                outingName = entry.outingName,
+                backMark = entry.backMark,
+            )
 
     /** How a recovered navigation goes on (wearable::ResumeCourse): by the roads, through [start] first, or [line]. */
     class ResumeCourse(
@@ -59,6 +80,17 @@ internal class FollowedRoute(
         )
     }
 
+    /**
+     * A way back with breaks goes on by its own rest: the ways over them are found anew (wearable::GetResumeWayBack).
+     * Null for any other route.
+     */
+    fun resumeWayBack(passedMeters: Double, userLat: Double, userLon: Double): WayBack? {
+        if (entry.breaks.isEmpty()) return null
+        return WayBack
+            .read(SessionNative.nativeResumeWayBack(latLons, entry.breaks, passedMeters, userLat, userLon))
+            ?.takeIf { it.line.isNotEmpty() }
+    }
+
     fun write(file: File) {
         try {
             DataOutputStream(file.outputStream().buffered()).use { out ->
@@ -77,6 +109,11 @@ internal class FollowedRoute(
                 out.writeBoolean(entry.isNearest)
                 out.writeInt(entry.approach.size)
                 entry.approach.forEach(out::writeFloat)
+                out.writeInt(entry.breaks.size)
+                entry.breaks.forEach(out::writeDouble)
+                out.writeBoolean(entry.outingName != null)
+                entry.outingName?.let(out::writeUTF)
+                out.writeInt(entry.backMark ?: NO_MARK)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -85,7 +122,8 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 5
+        private const val VERSION = 8
+        private const val NO_MARK = -1
 
         // SessionNative.nativeResumeCourse's layout.
         private const val BY_ROADS = 0
@@ -118,7 +156,11 @@ internal class FollowedRoute(
                     val isRoads = version >= 3 && input.readBoolean()
                     val isNearest = version >= 4 && input.readBoolean()
                     val approach = FloatArray(if (version >= 5) input.readInt() else 0) { input.readFloat() }
-                    FollowedRoute(type, name, latLons, stops, isRoads, Entry(isNearest, approach))
+                    val breaks = DoubleArray(if (version >= 6) input.readInt() else 0) { input.readDouble() }
+                    val outingName = if (version >= 7 && input.readBoolean()) input.readUTF() else null
+                    val backMark = if (version >= 8) input.readInt().takeIf { it != NO_MARK } else null
+                    val entry = Entry(isNearest, approach, breaks, outingName, backMark)
+                    FollowedRoute(type, name, latLons, stops, isRoads, entry)
                         .takeIf { latLons.size >= 4 }
                 }
             } catch (ignored: IOException) {

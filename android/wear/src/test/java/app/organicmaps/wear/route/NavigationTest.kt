@@ -69,14 +69,16 @@ class NavigationTest {
         assertNull(state.snap)
         assertEquals(60.0, state.rejoinMeters, 0.0)
         assertEquals(270.0, state.rejoinCourse, 0.0)
+        assertEquals(60.0, state.metersToRoute!!, 0.0)
+        assertNull(NavigationState.read(state(flags = ON_ROUTE))!!.metersToRoute)
     }
 
-    /** Against the route the user is on its line, but is not turned along it. */
+    /** Against the route the user is on its line, turned as the core tells: back along it. */
     @Test
-    fun wrongWayHasNoCourse() {
+    fun wrongWayHasTheCoresCourse() {
         val state = NavigationState.read(state(flags = ON_ROUTE or WRONG_WAY or SNAPPED))!!
         assertTrue(state.isWrongWay)
-        assertEquals(-1.0, state.snap!!.course, 0.0)
+        assertEquals(NavigationState.read(state(flags = ON_ROUTE or SNAPPED))!!.snap, state.snap)
     }
 
     @Test
@@ -129,6 +131,7 @@ class NavigationTest {
             .apply {
                 listOf(flags, Notice.TURN.ordinal, Turn.LEFT.ordinal, Turn.SHARP_RIGHT.ordinal, 2).forEach(::putInt)
                 listOf(120.0, 900.0, 700.0, 850.0, 0.25, 42.5, 1.5, 90.0, 60.0, 270.0).forEach(::putDouble)
+                putDouble(if (flags and ON_ROUTE == 0) 60.0 else Double.NaN)
                 putInt(text.size)
                 put(text)
                 putInt(VOICE.size)
@@ -139,7 +142,7 @@ class NavigationTest {
 
     private companion object {
         const val INTS = 7
-        const val DOUBLES = 11
+        const val DOUBLES = 12
         const val ARRIVAL = 840.0
         val VOICE = "Turn left.".toByteArray()
         const val ON_ROUTE = 1

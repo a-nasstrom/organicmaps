@@ -1,6 +1,7 @@
 package app.organicmaps.wear.route
 
 import android.content.Context
+import app.organicmaps.wear.core.WearMapNative
 
 /** What round trip was asked for the last time; the length in the units of the settings. */
 internal data class LoopSettings(
@@ -11,15 +12,12 @@ internal data class LoopSettings(
     /** An eighth of the compass from the north clockwise, negative for any direction. */
     val direction: Int = -1,
 ) {
-    private val lengths: IntRange get() = if (type == RouteType.BICYCLE) 5..200 else 1..60
+    /** Those to choose from. */
+    val lengths: List<Int> get() = WearMapNative.nativeLoopLengths(type == RouteType.BICYCLE).toList()
 
-    /** Within the lengths of the way of travel. */
-    fun by(newType: RouteType) = copy(type = newType).let { it.copy(length = it.length.coerceIn(it.lengths)) }
-
-    fun longer(by: Int): LoopSettings {
-        val step = if (type == RouteType.BICYCLE) BICYCLE_STEP else 1
-        return copy(length = (length + by * step).coerceIn(lengths))
-    }
+    /** With a length of the way of travel. */
+    fun by(newType: RouteType) =
+        copy(type = newType, length = WearMapNative.nativeLoopLength(newType == RouteType.BICYCLE, length))
 
     fun harder(by: Int) = copy(grade = (grade + by).coerceIn(0, HARDEST))
 
@@ -37,7 +35,6 @@ internal data class LoopSettings(
     companion object {
         const val HARDEST = 5
         private const val DIRECTIONS = 8
-        private const val BICYCLE_STEP = 5
         private const val TYPE = "type"
         private const val LENGTH = "length"
         private const val GRADE = "grade"

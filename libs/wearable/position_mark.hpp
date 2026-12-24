@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/look.hpp"
+
 #include "wearable/position_quality.hpp"
 #include "wearable/workout_route.hpp"
 
@@ -8,11 +10,11 @@
 
 namespace wearable
 {
-// The user's position on the watch maps (docs/WEARABLES_PLAN.md, step 19). Off navigation, standing or moving, a route
-// planned and not started, navigating and stopped: the dot in its white rim and the small triangle just off the rim
-// where the watch looks, from the compass only; without a compass heading the dot alone. Navigating while moving, the
-// phone's arrow where the user goes in place of the dot, from the GPS course: the two modes look apart at a glance
-// (the user's choice, 2026-12-20: no beam, no glow). The position lost, the mark dimmed.
+// The user's position on the watch maps (docs/WEARABLES_FEATURES.md, "Compass button and map orientation"), one family
+// of two marks in every view, of the look's m_position with an edge of its m_positionRim (the user's choice,
+// 2026-12-23). On an outing the arrow where the user goes, moving or standing; looking at the map without one, the dot
+// and the arrow's tip beside it, where the watch looks. No direction known: the dot alone, on an outing too. The
+// position lost, the mark dimmed.
 //
 // Angles are in degrees clockwise from the north, negative when not known.
 
@@ -52,29 +54,47 @@ private:
   std::optional<PositionQuality> m_quality;
 };
 
+// What to draw, around the position, in points: the dot, then the arrow over it, each with the edge outside its fill.
+// The arrow of the size 1 pointing up: (0, -1), (0.75, 0.8), (0, 0.35), (-0.75, 0.8).
 struct PositionMark
 {
-  enum class Kind
-  {
-    // The dot, with the triangle at its rim when the angle is known.
-    Dot,
-    // The arrow of the way in place of the dot.
-    WayArrow,
-  };
-
-  Kind m_kind = Kind::Dot;
-  // The arrow's way, or where the dot's triangle points, in [0, 360); negative for the dot alone.
+  // 0 for no dot.
+  double m_dotRadius = 0;
+  // 0 for no arrow.
+  double m_arrowSize = 0;
+  // From the position to the arrow's middle, along its angle: the tip stands off the dot.
+  double m_arrowOffset = 0;
+  // Where the arrow points, in [0, 360); negative without one.
   double m_angle = -1;
+  double m_edge = 0;
+  // The circle of the accuracy, under the dot only.
+  bool m_hasAccuracy = true;
 };
 
-// The mark for the moving and the navigation (started) with the way's course (GetWayCourse) and the compass's
-// heading, each negative when not known. The arrow only navigating, moving and with a course; the triangle never from
-// the course.
-PositionMark GetPositionMark(bool isMoving, bool isNavigating, double wayCourse, double heading);
+// Which mark is shown, and its glide to the latest one: as an outing begins, the tip at the dot grows into the arrow.
+class PositionMarker
+{
+public:
+  // An outing: a route followed (the approach and the way back too) or a recording, moving, standing or paused. The
+  // way's course (PositionHeading::GetWayCourse) and the compass's heading, each negative when not known. The course is
+  // dropped soon after a stop: the outing's last one is kept, and only its own (PositionHeading::SetOuting). Before its
+  // first one the arrow points where the watch looks; so also once the course is dropped on a map turned with the user
+  // (isMapTurned), which goes by the compass then (TurnMap): the arrow looks up on it always.
+  void Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned);
+  // One step of the glide; infinite seconds: at once.
+  void Step(double seconds);
+  // The latest mark is shown: no more steps are needed.
+  bool IsSettled() const;
+  PositionMark Get(View view) const;
 
-std::string DebugPrint(PositionMark::Kind kind);
+private:
+  bool IsArrow() const { return m_isOuting && m_target >= 0; }
 
-// Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
-// when going across or against it (within a quarter turn). Negative without a course.
-double GetWayCourse(double course, double routeCourse);
+  bool m_isOuting = false;
+  double m_outingCourse = -1;
+  double m_target = -1;
+  double m_angle = -1;
+  // From the dot, 0, to the arrow, 1.
+  double m_growth = 0;
+};
 }  // namespace wearable

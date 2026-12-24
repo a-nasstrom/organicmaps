@@ -17,10 +17,6 @@ internal class PositionHeading {
     var look: Double? = null
         private set
 
-    /** The last trusted course, held while slower; null before the first. */
-    var course: Double? = null
-        private set
-
     /** The GPS's speed, else the speed of the last positions while fresh; negative when not known. */
     var speed = -1.0
         private set
@@ -31,10 +27,24 @@ internal class PositionHeading {
 
     fun setCompassFilter(degrees: Double) = WearMapNative.nativeHeadingCompassFilter(heading, degrees)
 
+    fun setDistanceFilter(meters: Double) = WearMapNative.nativeHeadingDistanceFilter(heading, meters)
+
     fun onCompass(degrees: Double) = WearMapNative.nativeHeadingCompass(heading, degrees, now())
 
     /** Whether the user moves, by the session or the map's tracker (its same stop). */
     fun setMoving(isMoving: Boolean) = WearMapNative.nativeHeadingMoving(heading, isMoving, now())
+
+    /**
+     * Where the user goes: along the route while on it, else the last trusted course, held while slower; negative
+     * before the first one.
+     */
+    fun wayCourse(routeCourse: Double?): Double = WearMapNative.nativeHeadingWayCourse(heading, routeCourse ?: -1.0)
+
+    /** An outing goes on: it begins without the course held from before it. */
+    fun setOuting(isOuting: Boolean) {
+        WearMapNative.nativeHeadingOuting(heading, isOuting)
+        update()
+    }
 
     fun stopCompass() {
         WearMapNative.nativeHeadingStopCompass(heading)
@@ -56,9 +66,8 @@ internal class PositionHeading {
     fun update() {
         val state = WearMapNative.nativeHeadingState(heading, now())
         look = state[0].takeIf { it >= 0 }
-        course = state[1].takeIf { it >= 0 }
-        speed = state[2]
-        isSettled = state[3] != 0.0
+        speed = state[1]
+        isSettled = state[2] != 0.0
     }
 
     private fun now(): Double = SystemClock.elapsedRealtimeNanos() / NS_PER_S

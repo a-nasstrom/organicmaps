@@ -108,11 +108,11 @@ struct Motion
 };
 
 // How far along the followed route's line the user has come, in meters from its start: a recovered navigation goes on
-// from there, never back nor to a loop's finish near its start. Zero when a new line is followed. Older readers skip
-// this record type.
+// from there, never back nor to a loop's finish near its start. Zero when a new line is followed, none when the outing
+// goes on without one (WorkoutSession::OnArrival). Older readers skip this record type.
 struct Progress
 {
-  double m_passedMeters = 0;
+  std::optional<double> m_passedMeters;
   bool operator==(Progress const &) const = default;
 };
 
@@ -136,6 +136,19 @@ struct Terrain
   bool operator==(Terrain const &) const = default;
 };
 
+// A place the user marked on the way ("I was here"), numbered from 1 within the outing. On the disk at once, as a
+// user's action. Older readers skip this record type.
+struct Mark
+{
+  double m_lat = 0;
+  double m_lon = 0;
+  int m_number = 0;
+  // Dropped with no position known: it is where the next one is, the coordinates say nothing. Written only when so, a
+  // byte older readers skip.
+  bool m_isWaiting = false;
+  bool operator==(Mark const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -146,7 +159,7 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown, Terrain>;
+  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown, Terrain, Mark>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;
@@ -187,8 +200,8 @@ public:
   // Writes the record at once (the page cache outlives a killed process) and returns it as a reader will decode it.
   // A write that fails or is partial is cut back to the record's start and journaling stops: the file stays whole.
   Record Append(Record const & record);
-  // A user's action or an anchor, or kFlushIntervalMs of record time since the last sync: the file is due on the
-  // disk after this record. The caller writes an Anchor before a periodic sync.
+  // A user's action (a mark too) or an anchor, or kFlushIntervalMs of record time since the last sync: the file is due
+  // on the disk after this record. The caller writes an Anchor before a periodic sync.
   bool IsFlushDue(Record const & record) const;
   // Records wait for a sync for kFlushIntervalMs at the time.
   bool IsIntervalDue(uint32_t timeMs) const;

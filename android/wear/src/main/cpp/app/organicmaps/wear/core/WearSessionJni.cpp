@@ -1,4 +1,6 @@
 #include "wearable/personal_pace.hpp"
+#include "wearable/side_panel.hpp"
+#include "wearable/way_back.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
 
@@ -56,6 +58,13 @@ std::vector<double> ToJava(std::vector<WorkoutSession::Event> const & events)
   return values;
 }
 
+// SessionNative.MARK_SIZE values: the number, latitude, longitude and the wall time in ms.
+void AddMark(std::vector<double> & values, WorkoutSession const & session, WorkoutSession::Mark const & mark)
+{
+  values.insert(values.end(), {static_cast<double>(mark.m_number), mark.m_position.m_lat, mark.m_position.m_lon,
+                               static_cast<double>(session.ToWallMs(mark.m_seconds))});
+}
+
 std::string ToNative(JNIEnv * env, jstring text)
 {
   if (!text)
@@ -63,6 +72,32 @@ std::string ToNative(JNIEnv * env, jstring text)
   char const * chars = env->GetStringUTFChars(text, nullptr);
   std::string result(chars);
   env->ReleaseStringUTFChars(text, chars);
+  return result;
+}
+
+std::vector<ms::LatLon> ToLatLons(JNIEnv * env, jfloatArray latLons)
+{
+  jsize const size = env->GetArrayLength(latLons);
+  std::vector<float> values(static_cast<size_t>(size));
+  env->GetFloatArrayRegion(latLons, 0, size, values.data());
+  std::vector<ms::LatLon> line;
+  line.reserve(values.size() / 2);
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    line.emplace_back(values[i], values[i + 1]);
+  return line;
+}
+
+// See SessionNative.WayBack for the layout.
+jfloatArray ToJava(JNIEnv * env, wearable::WayBack const & back)
+{
+  std::vector<float> values = {static_cast<float>(back.m_target.m_lat), static_cast<float>(back.m_target.m_lon),
+                               static_cast<float>(back.m_breaks.size())};
+  for (size_t const at : back.m_breaks)
+    values.push_back(static_cast<float>(at));
+  for (auto const & point : back.m_line)
+    values.insert(values.end(), {static_cast<float>(point.m_lat), static_cast<float>(point.m_lon)});
+  jfloatArray result = env->NewFloatArray(static_cast<jsize>(values.size()));
+  env->SetFloatArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
   return result;
 }
 }  // namespace session_jni
@@ -139,6 +174,12 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIs
   return session_jni::Get(handle).GetHeader().m_isFree;
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeIsNavigation(JNIEnv *, jclass,
+                                                                                           jlong handle)
+{
+  return session_jni::Get(handle).IsNavigation();
+}
+
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHasCountedWay(JNIEnv *, jclass,
                                                                                             jlong handle)
 {
@@ -212,6 +253,14 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeProgre
   session_jni::Get(handle).OnProgress(mono, meters);
 }
 
+// The mark's number on a way back, 0 the start; negative for any other route.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEndsAtArrival(JNIEnv *, jclass,
+                                                                                            jlong handle, jdouble mono,
+                                                                                            jint backMark)
+{
+  return session_jni::Get(handle).OnArrival(mono, backMark >= 0 ? std::optional<int>(backMark) : std::nullopt);
+}
+
 // Meters along the followed line journaled last; NaN for none.
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePassedMeters(JNIEnv *, jclass,
                                                                                           jlong handle)
@@ -226,15 +275,8 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativ
     JNIEnv * env, jclass, jfloatArray latLons, jboolean byRoads, jboolean waitsForRoute, jdouble passedMeters,
     jdouble userLat, jdouble userLon)
 {
-  jsize const size = env->GetArrayLength(latLons);
-  std::vector<float> values(static_cast<size_t>(size));
-  env->GetFloatArrayRegion(latLons, 0, size, values.data());
-  std::vector<ms::LatLon> line;
-  line.reserve(values.size() / 2);
-  for (size_t i = 0; i + 1 < values.size(); i += 2)
-    line.emplace_back(values[i], values[i + 1]);
-  auto const course =
-      wearable::GetResumeCourse(line, byRoads, waitsForRoute, passedMeters, ms::LatLon(userLat, userLon));
+  auto const course = wearable::GetResumeCourse(session_jni::ToLatLons(env, latLons), byRoads, waitsForRoute,
+                                                passedMeters, ms::LatLon(userLat, userLon));
   auto const start = course.m_start.value_or(ms::LatLon());
   std::vector<float> out = {course.m_byRoads ? 1.f : 0.f, course.m_start ? 1.f : 0.f, static_cast<float>(start.m_lat),
                             static_cast<float>(start.m_lon), course.m_hasApproach ? 1.f : 0.f};
@@ -291,6 +333,95 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
   return session_jni::ToJava(env, {static_cast<double>(lap.m_number), lap.m_meters, lap.m_seconds});
 }
 
+// The mark at the position, NaN when none is known (wearable::WorkoutSession::DropMark): its MARK_SIZE values, then 1
+// when new, 0 for the last one at the same spot, then 1 when it waits for a position; empty once the workout ended.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(JNIEnv * env, jclass,
+                                                                                           jlong handle, jdouble mono,
+                                                                                           jdouble lat, jdouble lon)
+{
+  auto & session = session_jni::Get(handle);
+  std::vector<double> values;
+  std::optional<ms::LatLon> position;
+  if (!std::isnan(lat) && !std::isnan(lon))
+    position = ms::LatLon(lat, lon);
+  if (auto const marked = session.DropMark(mono, position))
+  {
+    session_jni::AddMark(values, session, marked->m_mark);
+    values.insert(values.end(), {marked->m_isNew ? 1.0 : 0.0, marked->m_isWaiting ? 1.0 : 0.0});
+  }
+  return session_jni::ToJava(env, values);
+}
+
+// MARK_SIZE values each, in their order.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarks(JNIEnv * env, jclass,
+                                                                                        jlong handle)
+{
+  auto const & session = session_jni::Get(handle);
+  std::vector<double> values;
+  for (auto const & mark : session.GetMarks())
+    session_jni::AddMark(values, session, mark);
+  return session_jni::ToJava(env, values);
+}
+
+// The number of the mark still to be told (WorkoutSession::GetMarkToTell) and of the one that waits for a position, 0
+// for none.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarksToTell(JNIEnv * env, jclass,
+                                                                                              jlong handle)
+{
+  auto const & session = session_jni::Get(handle);
+  auto const & waiting = session.GetWaitingMark();
+  return session_jni::ToJava(env, {static_cast<double>(session.GetMarkToTell().value_or(0)),
+                                   static_cast<double>(waiting ? waiting->m_number : 0)});
+}
+
+// The notice shown now, a number of screen::Notice: the seconds until the mark it tells is told (OnMarkTold), NaN when
+// it tells none.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOnNotice(JNIEnv *, jclass, jlong handle,
+                                                                                      jdouble mono, jint notice)
+{
+  auto & session = session_jni::Get(handle);
+  bool const isTold =
+      wearable::screen::TellsMark(static_cast<wearable::screen::Notice>(notice), session.IsMarkWaiting());
+  return session.OnMarkTold(mono, isTold).value_or(std::numeric_limits<double>::quiet_NaN());
+}
+
+// What Back offers (wearable::GetBackChoices): BACK_CHOICE_SIZE values each, the mark's number or 0 for the start and
+// the mode.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeBackChoices(JNIEnv * env, jclass,
+                                                                                              jlong handle,
+                                                                                              jint setting)
+{
+  std::vector<double> values;
+  for (auto const & choice :
+       wearable::GetBackChoices(session_jni::Get(handle), static_cast<wearable::BackSetting>(setting)))
+    values.insert(values.end(), {static_cast<double>(choice.m_mark), static_cast<double>(choice.m_mode)});
+  return session_jni::ToJava(env, values);
+}
+
+// The way back (wearable::GetWayBack), see SessionNative.WayBack for the layout; empty for none.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWayBack(JNIEnv * env, jclass,
+                                                                                         jlong handle, jint mark,
+                                                                                         jint mode)
+{
+  auto const back = wearable::GetWayBack(session_jni::Get(handle), {mark, static_cast<wearable::BackMode>(mode)});
+  return back ? session_jni::ToJava(env, *back) : env->NewFloatArray(0);
+}
+
+// The rest of a way back followed when the app was killed (wearable::GetResumeWayBack), of the route's line, lat, lon
+// pairs, and its RouterNative.nativeBreaks: the layout of nativeWayBack.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeWayBack(
+    JNIEnv * env, jclass, jfloatArray latLons, jdoubleArray breaks, jdouble passedMeters, jdouble userLat,
+    jdouble userLon)
+{
+  std::vector<double> meters(static_cast<size_t>(env->GetArrayLength(breaks)));
+  env->GetDoubleArrayRegion(breaks, 0, static_cast<jsize>(meters.size()), meters.data());
+  std::vector<wearable::RouteBreak> routeBreaks;
+  for (size_t i = 0; i + 1 < meters.size(); i += 2)
+    routeBreaks.push_back({meters[i], meters[i + 1]});
+  return session_jni::ToJava(env, wearable::GetResumeWayBack(session_jni::ToLatLons(env, latLons), routeBreaks,
+                                                             passedMeters, ms::LatLon(userLat, userLon)));
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEnd(JNIEnv *, jclass, jlong handle,
                                                                               jdouble mono, jlong wallMs)
 {
@@ -323,13 +454,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nati
                       s.m_positionLost ? 1.0 : 0.0, s.m_isMoving ? 1.0 : 0.0, s.m_shownMovingSeconds});
 }
 
-// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds
-// and its rests' seconds.
+// The outing so far for the arrival's rests (wearable::RestRatio::GetOuting): its start (wall ms), its moving seconds,
+// its rests' seconds and the meters done along the route before a kill.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv * env, jclass,
                                                                                          jlong handle, jdouble mono)
 {
   auto const outing = wearable::RestRatio::GetOuting(session_jni::Get(handle), mono);
-  return session_jni::ToJava(env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds});
+  return session_jni::ToJava(
+      env, {static_cast<double>(outing.m_id), outing.m_movingSeconds, outing.m_restSeconds, outing.m_doneMeters});
 }
 
 // Six values each: the type, the effective session seconds, 1 by the user, the lap's number, meters and seconds.

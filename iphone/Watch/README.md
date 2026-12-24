@@ -64,8 +64,9 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     chosen start and the finish, and Start always in sight (from a chosen start the guidance goes by the
     approach to it first); the start, the
     stops and the finish are drawn as the phone's route points (a letter or number inside), apart
-    from the user's position; then the next turn in one thin row (its distance, the street running,
-    the turn after it small), what is left in one line with the progress, and taps on the wrist
+    from the user's position; then the side panel on the left of the map (`SidePanel.swift`, its content the
+    core's choice): the heart rate, the next turn, one large number, an accent line and the progress along its
+    edge; a tap on it opens the menu, a swipe the workout's metrics; and taps on the wrist
     before turns with the phone's spoken instructions (headphones or the speaker; Voice and Repeat under
     the controls).
     Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
@@ -81,7 +82,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     first; deleting a list is asked first. The position button is a compass needle showing the
     north by the compass, whichever way the map is turned: a tap goes back to the position, then turns the map along the compass and back
     north up (navigating, the map turns by the way, and a tap turns it north up and back). The Compass
-    setting turns the compass off: the button is the position's arrow, which follows the movement only. The menu and the position buttons sit in the top bar over
+    setting turns the compass off: the button is the position's arrow, which follows the movement only. The menu (without the side panel) and the position buttons sit in the top bar over
     a shade that keeps the clock readable; the shade and the zoom buttons follow the map's light or
     dark style (the Appearance setting: by the sun, light or dark; the watch has no system one).
     The map turns with the user, the position low on the screen; on a bright screen the position, the
@@ -97,7 +98,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     tracks and trails get turn hints where they bend. Navigation runs as a workout
     (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
     On) without the map, which would only spend the battery: the next turn (or off the route, turn around,
-    rerouting) and the minutes left, drawn each second near a turn, else every 10 s; taps only wake it. A tap on what is left opens the workout's
+    rerouting) and the minutes left, drawn each second near a turn, else every 10 s; taps only wake it. A swipe over the side panel opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
     on the elevation chart, what lies ahead (the next water, toilets and sights that fit the screen, with
     the distance, time and climbing to each, the title opening all of them to the finish; a tap and their
@@ -129,9 +130,10 @@ It runs without the phone once maps are on the watch. Where the work stands and 
   - The elevation charts mark the position on the route or the tapped point of a trail; a tap on a
     chart shows the distance and height there, and from the mark how far and how high it is.
   - `PhoneLink.swift`: WatchConnectivity on the watch; `WatchLibrary.swift`: maps and bookmark lists
-    stored on the watch; `Navigator.swift`: routes built on the watch; `NavigationViews.swift`: the
-    navigation screen, the route overview, the elevation chart and a selected place;
-    `SettingsScreen.swift`: the settings.
+    stored on the watch; `Navigator.swift`: routes built on the watch; `Navigation*.swift`: the
+    navigation screen by part (the pages and their tiles, what lies ahead, the controls, the notices, the wrist
+    down), beside the map `SidePanel.swift`, the route overview, the elevation chart and the cards over the map;
+    `SettingsScreen.swift`: the settings; `WatchPalette.swift`: the colors by what they tell, of the core's look.
   - `LocalizedStrings/`: generated from `data/strings/strings.txt` (tag `apple-watch`), do not edit.
 - `WatchCoreApi/`: Objective-C++ bridge. `MWMWatchMap` owns `wearable::WearableFramework` and draws
   frames from cached tile images; `MWMWatchRouter` builds routes and guides along them;

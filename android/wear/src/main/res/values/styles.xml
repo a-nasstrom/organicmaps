@@ -6,6 +6,7 @@
   </style>
 
   <style name="MapTheme" parent="WearTheme">
+    <!-- The app's screens take the swipe back by themselves; from Wear OS 6 on (values-v36) it is the system's. -->
     <item name="android:windowSwipeToDismiss">false</item>
     <item name="android:windowBackground">@android:color/black</item>
   </style>

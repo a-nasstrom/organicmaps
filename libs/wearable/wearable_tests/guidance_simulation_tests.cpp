@@ -4,12 +4,15 @@
 
 #include "wearable/guidance.hpp"
 #include "wearable/navigation_screen.hpp"
+#include "wearable/position_heading.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_follower.hpp"
 #include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
 #include "base/file_name_utils.hpp"
+
+#include "routing/routing_helpers.hpp"
 
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
@@ -100,6 +103,31 @@ std::shared_ptr<Route> MakeTrack(std::vector<m2::PointD> const & points)
   RouteBuilder builder(framework.GetDataSource());
   std::shared_ptr<Route> route;
   TEST_EQUAL(builder.BuildTrack(VehicleType::Pedestrian, points.front(), track, route), RouterResultCode::NoError, ());
+  return route;
+}
+
+// A route by the roads through these points, a turn at each: matched forward only, unlike a track.
+std::shared_ptr<Route> MakeRoadRoute(std::vector<m2::PointD> const & points)
+{
+  std::vector<m2::PointD> geometry = {points.front()};
+  geometry.insert(geometry.end(), points.begin(), points.end());
+  std::vector<RouteSegment> segments;
+  std::vector<double> times;
+  for (size_t i = 1; i < geometry.size(); ++i)
+  {
+    bool const isLast = i + 1 == geometry.size();
+    turns::TurnItem const turn(static_cast<uint32_t>(i), isLast ? turns::PedestrianDirection::ReachedYourDestination
+                                                                : turns::PedestrianDirection::None);
+    segments.emplace_back(Segment(0, 0, static_cast<uint32_t>(i - 1), true), turn,
+                          geometry::PointWithAltitude(geometry[i], geometry::kDefaultAltitudeMeters),
+                          RouteSegment::RoadNameInfo());
+    times.push_back((times.empty() ? 0 : times.back()) + mercator::DistanceOnEarth(geometry[i - 1], geometry[i]) / 1.4);
+  }
+  FillSegmentInfo(times, segments);
+  auto route = std::make_shared<Route>();
+  route->SetGeometry(geometry.begin(), geometry.end());
+  route->SetRouteSegments(std::move(segments));
+  route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
   return route;
 }
 
@@ -1091,6 +1119,508 @@ UNIT_TEST(GuidanceSimulation_LeftBesideTheRoute)
                           1e-6, ());
   }
   TEST(checked, ());
+}
+
+// The panel has the way to the route from the first position off it, the way back to it once that is sure.
+UNIT_TEST(GuidanceSimulation_MetersToRouteShown)
+{
+  auto const route = MakeWalk();
+  Guidance guidance(route, VehicleType::Pedestrian);
+  size_t notSure = 0, sure = 0;
+  for (auto const & fix : BesideAndBack(*route))
+  {
+    auto const state = guidance.Update(fix);
+    double const meters = state.m_offRoute ? state.m_rejoinDistanceMeters : state.m_distanceToRouteMeters;
+    TEST_EQUAL(state.m_metersToRouteShown.has_value(), (!state.m_onRoute || state.m_offRoute) && meters >= 10,
+               (fix.m_timestamp));
+    if (!state.m_metersToRouteShown)
+      continue;
+    ++(state.m_offRoute ? sure : notSure);
+    TEST_EQUAL(*state.m_metersToRouteShown, meters, (fix.m_timestamp));
+  }
+  TEST_GREATER(notSure, 0, ());
+  TEST_GREATER(sure, 0, ());
+}
+
+// Back along a route by the roads the matching, which goes forward only, soon takes the user for off it: on the line
+// itself that is no "0 m" to the route (the last recheck on Wear OS), nor going forward again there.
+UNIT_TEST(GuidanceSimulation_NoMetersToRouteOnTheLine)
+{
+  std::vector<m2::PointD> line;
+  for (int i = 0; i <= 20; ++i)
+    line.push_back(Offset(0, 20 * i));
+  Guidance guidance(MakeRoadRoute(line), VehicleType::Pedestrian);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 1.6;
+  size_t off = 0;
+  for (auto const & fix : Simulate({Offset(0, 0), Offset(0, 200), Offset(0, 60), Offset(0, 300)}, 1.6, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    off += state.m_isOffRouteShown ? 1 : 0;
+    TEST(!state.m_metersToRouteShown, (fix.m_timestamp));
+  }
+  TEST_GREATER(off, 0, ());
+}
+
+// To the route past the approach, then along it the other way, which does not join it: how far the way is that is near
+// at every position, with nothing else to show.
+UNIT_TEST(GuidanceSimulation_MetersToRouteShownOnTheApproach)
+{
+  auto const route = MakeTrack({Offset(0, 0), Offset(0, 1000)});
+  auto const approach = MakeTrack({Offset(-300, 500), Offset(-300, 0), Offset(0, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 2;
+  std::vector<m2::PointD> const way = {Offset(-300, 500), Offset(-300, 400), Offset(-12, 400), Offset(-12, 100)};
+  size_t onApproach = 0, notSure = 0, sure = 0, nearRoute = 0;
+  for (auto const & fix : Simulate(way, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    TEST(state.m_onApproach, (fix.m_timestamp));
+    bool const isOnApproach = state.m_onRoute && !state.m_offRoute;
+    TEST_EQUAL(state.m_metersToRouteShown.has_value(), !isOnApproach, (fix.m_timestamp));
+    if (isOnApproach)
+    {
+      ++onApproach;
+    }
+    else if (state.m_offRoute)
+    {
+      ++sure;
+      TEST_EQUAL(*state.m_metersToRouteShown, state.m_rejoinDistanceMeters, ());
+    }
+    else if (*state.m_metersToRouteShown == state.m_distanceToRouteMeters)
+    {
+      ++notSure;
+    }
+    else
+    {
+      ++nearRoute;
+      TEST_LESS(*state.m_metersToRouteShown, 21, (fix.m_timestamp));
+    }
+  }
+  TEST_GREATER(onApproach, 0, ());
+  TEST_GREATER(notSure, 0, ());
+  TEST_GREATER(sure, 0, ());
+  // More than the 23 s seen empty.
+  TEST_GREATER(nearRoute, 100, ());
+}
+
+// Along the trail the way it was come by and back again, while the approach leads the other way (the last recheck on
+// watchOS): on the trail the user is about to join it, neither off the way nor going the wrong way, and joins it soon
+// after turning to go along it, not only once past all the way gone against it.
+UNIT_TEST(GuidanceSimulation_AlongTheTrailAgainstTheApproach)
+{
+  auto const route = MakeTrack({Offset(0, 0), Offset(0, 1000)});
+  for (double const beside : {0, 8})
+  {
+    for (double const stepMeters : {1.4, 5.0})
+    {
+      // To the trail, then back along it to its start.
+      auto const approach = MakeTrack({Offset(-100, 700), Offset(beside, 700), Offset(beside, 300), Offset(-100, 300),
+                                       Offset(-100, 0), Offset(0, 0)});
+      Guidance guidance(route, VehicleType::Pedestrian, approach);
+      GpsSimulation simulation;
+      simulation.m_stepMeters = stepMeters;
+      double const against = 60;
+      std::vector<m2::PointD> const way = {Offset(-100, 700), Offset(beside, 700), Offset(beside, 700 - against),
+                                           Offset(beside, 900)};
+      double joinedAfter = -1;
+      for (auto const & fix : Simulate(way, 1.4, simulation))
+      {
+        double const gone = (fix.m_timestamp - 1'800'000'000) * 1.4;
+        auto const state = guidance.Update(fix);
+        TEST(!state.m_wrongWay && state.m_notice != RouteFollower::Notice::TurnAround, (beside, stepMeters, gone));
+        if (gone > 100)
+          TEST(!state.m_metersToRouteShown, (beside, stepMeters, gone, *state.m_metersToRouteShown));
+        if (!state.m_onApproach)
+        {
+          TEST_EQUAL(state.m_notice, RouteFollower::Notice::RouteStart, ());
+          joinedAfter = gone - 100 - against;
+          break;
+        }
+      }
+      TEST(joinedAfter > 0 && joinedAfter < 25, (beside, stepMeters, joinedAfter));
+    }
+  }
+}
+
+// Back along the approach just past the trail it crosses: on the trail nothing is told, past it once.
+UNIT_TEST(GuidanceSimulation_TurnAroundHeldAtTheTrail)
+{
+  auto const route = MakeTrack({Offset(0, 0), Offset(0, 1000)});
+  auto const approach = MakeTrack({Offset(-200, 300), Offset(200, 300), Offset(200, 0), Offset(0, 0)});
+  Guidance guidance(route, VehicleType::Pedestrian, approach);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = 2;
+  std::vector<m2::PointD> const way = {Offset(-200, 300), Offset(25, 300), Offset(-150, 300)};
+  size_t told = 0;
+  for (auto const & fix : Simulate(way, 1.4, simulation))
+  {
+    auto const state = guidance.Update(fix);
+    double const fromTrail = (fix.m_timestamp - 1'800'000'000) * 1.4 - 250;
+    TEST(state.m_onApproach, (fromTrail));
+    if (state.m_notice == RouteFollower::Notice::TurnAround)
+    {
+      ++told;
+      TEST(state.m_wrongWay, (fromTrail));
+      TEST_GREATER(fromTrail, 15, ());
+    }
+    if (fromTrail > 25)
+      TEST(state.m_wrongWay && told == 1, (fromTrail, told));
+  }
+}
+
+// Turned back right after a turn (the last recheck on watchOS: the arrow and the map went on forward for 26 s, turning
+// once more the wrong way on the way): 10 m past it and back, without the GPS's course and with it, the turn left and
+// sharp. They turn with the user soon after, then only with the route's turn, never forward again.
+void TestTurnedBackAfterATurn(bool isTrack)
+{
+  double constexpr kLeg = 150;
+  double constexpr kPast = 10;
+  for (double const turn : {-80, -130, 100})
+  {
+    double const out = turn * M_PI / 180;
+    auto const past = [&](double meters) { return Offset(meters * std::sin(out), kLeg + meters * std::cos(out)); };
+    std::vector<m2::PointD> const line = {Offset(0, 0), Offset(0, kLeg), past(kLeg)};
+    std::vector<m2::PointD> const walk = {Offset(0, 0), Offset(0, kLeg), past(kPast), Offset(0, kLeg), Offset(0, 50)};
+    for (double const stepMeters : {1.4, 5.0, 7.0})
+    {
+      for (bool const hasGpsCourse : {false, true})
+      {
+        Guidance guidance(isTrack ? MakeTrack(line) : MakeRoadRoute(line), VehicleType::Pedestrian);
+        PositionHeading heading;
+        heading.SetOuting(true);
+        GpsSimulation simulation;
+        simulation.m_stepMeters = stepMeters;
+        double turnedAfter = -1;
+        double way = 0;
+        for (auto fix : Simulate(walk, 1.4, simulation))
+        {
+          double const gone = (fix.m_timestamp - 1'800'000'000) * 1.4;
+          double const back = gone - kLeg - kPast;
+          double const userCourse = fix.m_bearing;
+          if (!hasGpsCourse)
+            fix.m_bearing = fix.m_speed = -1;
+          heading.OnFix(fix.m_latitude, fix.m_longitude, fix.m_horizontalAccuracy, fix.m_bearing, fix.m_speed,
+                        fix.m_timestamp);
+          auto const state = guidance.Update(fix);
+          for (double wait = 0; wait < stepMeters / 1.4 - 0.1; wait += 0.2)
+          {
+            heading.Advance(fix.m_timestamp + wait);
+            // None keeps the last one, as PositionMarker does.
+            if (double const course = heading.GetWayCourse(state.m_routeBearing); course >= 0)
+              way = course;
+            if (back < 0.1)
+              continue;
+            double const off = std::abs(std::remainder(way - userCourse, 360.0));
+            if (turnedAfter < 0 && off < 45)
+              turnedAfter = back;
+            // At the turn itself, passed back, a position may still be matched to the other side of it: with a sharp
+            // one and no course of the GPS, until the positions tell it.
+            if (turnedAfter >= 0 && std::abs(back - kPast) > 7 + stepMeters)
+              TEST_LESS(off, turn == -130 && !hasGpsCourse ? 135 : 90,
+                        (turn, stepMeters, hasGpsCourse, isTrack, back, way));
+          }
+        }
+        TEST(turnedAfter >= 0 && turnedAfter <= (hasGpsCourse ? 10 + stepMeters : 10 + 2 * stepMeters),
+             (turn, stepMeters, hasGpsCourse, isTrack, turnedAfter));
+      }
+    }
+  }
+}
+
+UNIT_TEST(GuidanceSimulation_WayCourseTurnedBackAfterATurn)
+{
+  TestTurnedBackAfterATurn(true /* isTrack */);
+  TestTurnedBackAfterATurn(false /* isTrack */);
+}
+
+// The way's course over a walk, a fix each `step` meters and second, without the GPS's course or with it: `check` gets
+// the meters gone, the user's own course and the way's.
+template <typename Check>
+void WalkWayCourse(std::vector<std::shared_ptr<Route>> const & routes, double const changeAtMeters,
+                   std::vector<m2::PointD> const & walk, double step, Check && check, bool hasGpsCourse = false,
+                   double noiseMeters = 0)
+{
+  std::optional<Guidance> guidance;
+  guidance.emplace(routes.front(), VehicleType::Pedestrian);
+  bool isChanged = routes.size() == 1;
+  PositionHeading heading;
+  heading.SetOuting(true);
+  GpsSimulation simulation;
+  simulation.m_stepMeters = step;
+  simulation.m_noiseMeters = noiseMeters;
+  double way = -1;
+  for (auto fix : Simulate(walk, step, simulation))
+  {
+    double const gone = (fix.m_timestamp - 1'800'000'000) * step;
+    if (!isChanged && gone >= changeAtMeters)
+    {
+      isChanged = true;
+      guidance.emplace(routes.back(), VehicleType::Pedestrian);
+    }
+    double const userCourse = fix.m_bearing;
+    if (!hasGpsCourse)
+      fix.m_bearing = fix.m_speed = -1;
+    // The session says so all the while, on both watches.
+    heading.SetMoving(true, fix.m_timestamp);
+    heading.OnFix(fix.m_latitude, fix.m_longitude, fix.m_horizontalAccuracy, fix.m_bearing, fix.m_speed,
+                  fix.m_timestamp);
+    auto const state = guidance->Update(fix);
+    for (double wait = 0; wait < 0.9; wait += 0.2)
+    {
+      heading.Advance(fix.m_timestamp + wait);
+      if (double const course = heading.GetWayCourse(state.m_routeBearing); course >= 0)
+        way = course;
+      if (way >= 0)
+        check(gone, userCourse, way);
+    }
+  }
+}
+
+// The last recheck's P3-1 on Wear OS: a step of the line to the side, as long as a road is wide, and the short piece to
+// the road where a rebuilt route begins turned the arrow and the map across the way for some seconds and back.
+UNIT_TEST(GuidanceSimulation_WayCourseOverShortPieces)
+{
+  for (bool const isTrack : {false, true})
+  {
+    auto const make = [isTrack](std::vector<m2::PointD> const & line)
+    { return isTrack ? MakeTrack(line) : MakeRoadRoute(line); };
+    for (double const side : {3, 5, -6})
+    {
+      std::vector<m2::PointD> const line = {Offset(0, 0), Offset(0, 100), Offset(side, 100), Offset(side, 250)};
+      // Straight on, as people walk, and by the line itself.
+      for (auto const & walk :
+           {std::vector<m2::PointD>{Offset(0, 0), Offset(0, 90), Offset(side, 110), Offset(side, 200)},
+            std::vector<m2::PointD>{Offset(0, 0), Offset(0, 100), Offset(side, 100), Offset(side, 200)}})
+      {
+        WalkWayCourse({make(line)}, 0, walk, 1.6, [&](double gone, double, double way)
+        { TEST_LESS(std::abs(std::remainder(way, 360.0)), 20, (isTrack, side, gone, way)); });
+      }
+
+      // Rebuilt under way: to the road aside, then on, or back.
+      for (double const end : {300, -100})
+      {
+        auto const rebuilt = make({Offset(0, 100), Offset(side, 100), Offset(side, end)});
+        WalkWayCourse({make({Offset(0, 0), Offset(0, 90)}), rebuilt}, 100, {Offset(0, 0), Offset(0, 160)}, 1.6,
+                      [&](double gone, double, double way)
+        { TEST_LESS(std::abs(std::remainder(way, 360.0)), 30, (isTrack, side, end, gone, way)); });
+      }
+    }
+  }
+}
+
+// The way's course turns at the route's corners themselves, at once: not some meters before and after them, the map
+// standing across both streets meanwhile (the recheck on watchOS after 2f0a9748).
+UNIT_TEST(GuidanceSimulation_WayCourseAtCorners)
+{
+  auto const bearing = [](m2::PointD const & a, m2::PointD const & b)
+  { return std::atan2(b.x - a.x, b.y - a.y) * 180 / M_PI; };
+  auto const past = [](double degrees, double meters)
+  { return Offset(meters * std::sin(degrees * M_PI / 180), 100 + meters * std::cos(degrees * M_PI / 180)); };
+
+  std::vector<std::vector<m2::PointD>> lines;
+  for (double const turn : {45, 90, -90, 130})
+    lines.push_back({Offset(0, 0), past(0, 0), past(turn, 100)});
+  // A path's switchbacks, 18 m each. No more of them: without the GPS's course two steps of the positions the same way
+  // tell it, and there are none here; held a minute, it is gone.
+  std::vector<m2::PointD> switchbacks = {Offset(0, 0), Offset(0, 100)};
+  for (int i = 1; i <= 4; ++i)
+    switchbacks.push_back(Offset(i % 2 ? 17 : 0, 100 + 5 * i));
+  switchbacks.push_back(Offset(0, 200));
+  lines.push_back(switchbacks);
+
+  for (auto const & line : lines)
+  {
+    for (bool const isTrack : {false, true})
+    {
+      for (bool const hasGpsCourse : {false, true})
+      {
+        for (double const step : {1.4, 5.0})
+        {
+          WalkWayCourse({isTrack ? MakeTrack(line) : MakeRoadRoute(line)}, 0, line, step,
+                        [&](double gone, double, double way)
+          {
+            double from = 0;
+            for (size_t i = 1; i < line.size(); ++i)
+            {
+              double const to = from + mercator::DistanceOnEarth(line[i - 1], line[i]);
+              // The positions come a step apart, and a few meters past a switchback its legs are as near.
+              if (gone > from + 3 + step && gone < to - 1)
+                TEST_LESS(std::abs(std::remainder(way - bearing(line[i - 1], line[i]), 360.0)), 5,
+                          (line.size(), i, isTrack, hasGpsCourse, step, gone, way));
+              from = to;
+            }
+          }, hasGpsCourse);
+        }
+      }
+    }
+  }
+}
+
+// A bend is gone round smoothly, by no step the eye takes for a corner.
+UNIT_TEST(GuidanceSimulation_WayCourseRoundABend)
+{
+  double constexpr kRadius = 30;
+  std::vector<m2::PointD> line = {Offset(0, 0), Offset(0, 50)};
+  for (double degrees = 10; degrees <= 90; degrees += 10)
+  {
+    double const angle = degrees * M_PI / 180;
+    line.push_back(Offset(kRadius * (1 - std::cos(angle)), 50 + kRadius * std::sin(angle)));
+  }
+  line.push_back(Offset(100, 80));
+  double last = 0;
+  WalkWayCourse({MakeRoadRoute(line)}, 0, line, 1.4, [&](double gone, double, double way)
+  {
+    double const turned = std::remainder(way - last, 360.0);
+    TEST(turned > -3 && turned < 15, (gone, last, way));
+    last = way;
+  });
+  TEST_ALMOST_EQUAL_ABS(last, 90.0, 2.0, ());
+}
+
+// Straight on where the route turns: on the line, and on the side the route turns to, where the position comes to the
+// new street. The map does not stay turned along the street not taken, also without the GPS's course.
+UNIT_TEST(GuidanceSimulation_WayCoursePastATurn)
+{
+  std::vector<m2::PointD> const line = {Offset(0, 0), Offset(0, 100), Offset(100, 100)};
+  for (double const beside : {0, 4})
+  {
+    for (bool const hasGpsCourse : {false, true})
+    {
+      for (double const step : {1.4, 5.0})
+      {
+        for (double const noise : {0, 3})
+        {
+          double turnedMeters = 0, last = 0;
+          WalkWayCourse({MakeRoadRoute(line)}, 0, {Offset(beside, 0), Offset(beside, 200)}, step,
+                        [&](double gone, double, double way)
+          {
+            if (std::abs(std::remainder(way, 360.0)) > 20)
+              turnedMeters += gone - last;
+            last = gone;
+          }, hasGpsCourse, noise);
+          TEST_LESS(turnedMeters, 9 + 2 * step, (beside, hasGpsCourse, step, noise));
+          if (beside == 0 && noise == 0)
+            TEST_EQUAL(turnedMeters, 0, (hasGpsCourse, step));
+        }
+      }
+    }
+  }
+}
+
+// The last recheck's P3-3 on Wear OS: against the route along a road that bends, then forward again, the route rebuilt
+// about the turn, and over a step of the line: once the arrow goes forward it never points back.
+UNIT_TEST(GuidanceSimulation_WayCourseForwardAgain)
+{
+  auto const make = [](bool isTrack, std::vector<m2::PointD> const & line)
+  { return isTrack ? MakeTrack(line) : MakeRoadRoute(line); };
+  double constexpr kTurnedAt = 150;
+  double constexpr kStepAt = kTurnedAt - 48;
+  for (double const bend : {-7, 0, 7})
+  {
+    // Down the road, its step to the side included.
+    auto const road = [bend](double north) { return Offset(bend * std::sin(north / 45), north); };
+    m2::PointD const side = Offset(-8, 0) - Offset(0, 0);
+    auto const addDown = [&](double from, double to, std::vector<m2::PointD> & line)
+    {
+      for (double north = from; north > kStepAt; north -= 15)
+        line.push_back(road(north));
+      line.insert(line.end(), {road(kStepAt), road(kStepAt) + side, road(to) + side});
+    };
+    std::vector<m2::PointD> line, walk;
+    addDown(260, -20, line);
+    for (double north = 60; north < kTurnedAt; north += 15)
+      walk.push_back(road(north));
+    double toTurn = 0;
+    for (size_t i = 1; i < walk.size(); ++i)
+      toTurn += mercator::DistanceOnEarth(walk[i - 1], walk[i]);
+    toTurn += mercator::DistanceOnEarth(walk.back(), road(kTurnedAt));
+    addDown(kTurnedAt, 0, walk);
+
+    for (bool const isTrack : {false, true})
+    {
+      for (double const rebuiltAfter : {-30, -10, -3, 0, 3, 8, 14})
+      {
+        std::vector<m2::PointD> rebuilt;
+        addDown(kTurnedAt - std::abs(rebuiltAfter), -20, rebuilt);
+        bool isForward = false;
+        WalkWayCourse({make(isTrack, line), make(isTrack, rebuilt)}, toTurn + rebuiltAfter, walk, 1.6,
+                      [&](double gone, double userCourse, double way)
+        {
+          if (gone < toTurn + 1)
+            return;
+          double const off = std::abs(std::remainder(way - userCourse, 360.0));
+          isForward = isForward || off < 45;
+          if (isForward)
+            TEST_LESS(off, 120, (isTrack, bend, rebuiltAfter, gone - toTurn, way));
+        });
+        TEST(isForward, (isTrack, bend, rebuiltAfter));
+      }
+    }
+  }
+}
+
+// The last recheck's P2-1 on Wear OS: against the route for a minute, the route rebuilt meanwhile, then forward again
+// along the line, straight and round a bend: the arrow turns with the user each time, by the positions alone.
+UNIT_TEST(GuidanceSimulation_WayCourseTurnsBackAndForward)
+{
+  double constexpr kSpeed = 1.4;
+  double constexpr kOut = 100, kBack = 85;
+  for (double const bend : {0, 7})
+  {
+    auto const road = [bend](double north) { return Offset(bend * std::sin(north / 45), north); };
+    auto const add = [&](double from, double to, std::vector<m2::PointD> & line)
+    {
+      double const step = from < to ? 5 : -5;
+      for (double north = from; std::abs(north - from) <= std::abs(to - from); north += step)
+        line.push_back(road(north));
+    };
+    std::vector<m2::PointD> line, walk;
+    add(0, 300, line);
+    add(0, kOut, walk);
+    add(kOut - 5, kOut - kBack, walk);
+    add(kOut - kBack + 5, 250, walk);
+    auto const length = [&](double north)
+    {
+      double result = 0;
+      for (double at = 0; at < north; at += 5)
+        result += mercator::DistanceOnEarth(road(at), road(at + 5));
+      return result;
+    };
+    double const turnedBack = length(kOut);
+    double const turnedForward = 2 * turnedBack - length(kOut - kBack);
+    for (bool const isTrack : {false, true})
+    {
+      // Rebuilt some way back, right about the turn forward and after it.
+      for (double const rebuiltAt : {-60, -30, -5, 0, 5, 10})
+      {
+        std::vector<m2::PointD> rebuilt;
+        add(5 * std::round((kOut - kBack + std::abs(rebuiltAt)) / 5), 300, rebuilt);
+        double backAfter = -1, forwardAfter = -1;
+        auto const make = [&](std::vector<m2::PointD> const & points)
+        { return isTrack ? MakeTrack(points) : MakeRoadRoute(points); };
+        WalkWayCourse({make(line), make(rebuilt)}, turnedForward + rebuiltAt, walk, kSpeed,
+                      [&](double gone, double userCourse, double way)
+        {
+          bool const isWithUser = std::abs(std::remainder(way - userCourse, 360.0)) < 45;
+          if (gone > turnedForward + 1)
+          {
+            if (forwardAfter < 0 && isWithUser)
+              forwardAfter = (gone - turnedForward) / kSpeed;
+            if (forwardAfter >= 0)
+              TEST(isWithUser, (isTrack, bend, rebuiltAt, gone - turnedForward, way));
+          }
+          else if (gone > turnedBack + 1 && backAfter < 0 && isWithUser)
+          {
+            backAfter = (gone - turnedBack) / kSpeed;
+          }
+        });
+        TEST(backAfter >= 0 && backAfter <= 10, (isTrack, bend, rebuiltAt, backAfter));
+        TEST(forwardAfter >= 0 && forwardAfter <= 10, (isTrack, bend, rebuiltAt, forwardAfter));
+      }
+    }
+  }
 }
 
 UNIT_TEST(GuidanceSimulation_LeftAtTheUsersFlatPace)

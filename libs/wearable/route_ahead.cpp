@@ -1,8 +1,10 @@
 #include "wearable/route_ahead.hpp"
 
+#include "routing/base/followed_polyline.hpp"
 #include "routing/route.hpp"
 
-#include "indexer/classificator.hpp"
+#include "cpu_render/outdoor_places.hpp"
+
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_algo.hpp"
@@ -46,56 +48,19 @@ namespace
 // A stretch of the route queried at once: a rect around it holds few objects (our choice).
 double constexpr kChunkMeters = 1000;
 
-// The map's types of each kind; a shelter at a bus stop or a platform is the stop's, not a shelter on the way.
-class Kinds
+AheadKind GetKind(cpu_render::OutdoorPlace place)
 {
-public:
-  Kinds()
+  switch (place)
   {
-    auto const & c = classif();
-    auto const add = [&](std::vector<std::string_view> const & path, AheadKind kind)
-    { m_kinds.emplace(c.GetTypeByPath(path), kind); };
-    add({"amenity", "drinking_water"}, AheadKind::Water);
-    add({"amenity", "water_point"}, AheadKind::Water);
-    add({"natural", "spring"}, AheadKind::Water);
-    add({"amenity", "toilets"}, AheadKind::Toilets);
-    add({"amenity", "shelter"}, AheadKind::Shelter);
-    add({"amenity", "shelter", "basic_hut"}, AheadKind::Hut);
-    add({"amenity", "shelter", "public_transport"}, AheadKind::Count);
-    add({"highway", "bus_stop"}, AheadKind::Count);
-    add({"public_transport", "platform"}, AheadKind::Count);
-    add({"tourism", "alpine_hut"}, AheadKind::Hut);
-    add({"tourism", "wilderness_hut"}, AheadKind::Hut);
-    add({"tourism", "viewpoint"}, AheadKind::Viewpoint);
-    add({"natural", "peak"}, AheadKind::Peak);
+  case cpu_render::OutdoorPlace::Water: return AheadKind::Water;
+  case cpu_render::OutdoorPlace::Toilets: return AheadKind::Toilets;
+  case cpu_render::OutdoorPlace::Shelter: return AheadKind::Shelter;
+  case cpu_render::OutdoorPlace::Hut: return AheadKind::Hut;
+  case cpu_render::OutdoorPlace::Viewpoint: return AheadKind::Viewpoint;
+  case cpu_render::OutdoorPlace::Peak: return AheadKind::Peak;
   }
-
-  std::optional<AheadKind> Get(FeatureType & feature) const
-  {
-    std::optional<AheadKind> kind;
-    for (uint32_t const type : feature::TypesHolder(feature))
-    {
-      // The exact type first (a basic hut is a hut), then its two levels (amenity-shelter).
-      uint32_t truncated = type;
-      ftype::TruncValue(truncated, 2);
-      for (uint32_t const t : {type, truncated})
-      {
-        if (auto const it = m_kinds.find(t); it != m_kinds.end())
-        {
-          if (it->second == AheadKind::Count)
-            return {};
-          if (!kind)
-            kind = it->second;
-          break;
-        }
-      }
-    }
-    return kind;
-  }
-
-private:
-  std::map<uint32_t, AheadKind> m_kinds;
-};
+  UNREACHABLE();
+}
 
 struct Projection
 {
@@ -129,7 +94,6 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
   for (size_t i = 1; i < route.size(); ++i)
     along[i] = along[i - 1] + mercator::DistanceOnEarth(route[i - 1], route[i]);
 
-  static Kinds const kinds;
   std::map<FeatureID, AheadPoint> found;
   // Stretch by stretch, so that the rects hold only the objects near the route.
   for (size_t from = 0; from + 1 < route.size();)
@@ -144,8 +108,8 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
     {
       if (feature.GetGeomType() == feature::GeomType::Line || found.contains(feature.GetID()))
         return;
-      auto const kind = kinds.Get(feature);
-      if (!kind)
+      auto const place = cpu_render::GetOutdoorPlace(feature::TypesHolder(feature));
+      if (!place)
         return;
       m2::PointD const center = feature::GetCenter(feature);
       Projection const projection = Project(route, along, center, from, to);
@@ -153,8 +117,8 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
         return;
       feature::NameParamsOut names;
       feature.GetReadableName(true /* allowTranslit */, lang, names);
-      found.emplace(feature.GetID(), AheadPoint{*kind, std::string(names.primary), center, projection.m_routeMeters,
-                                                projection.m_offsetMeters});
+      found.emplace(feature.GetID(), AheadPoint{GetKind(*place), std::string(names.primary), center,
+                                                projection.m_routeMeters, projection.m_offsetMeters});
     }, rect, scales::GetUpperScale());
     from = to;
   }
@@ -192,6 +156,95 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
       result.push_back(std::move(point));
   }
   return result;
+}
+
+std::vector<bool> PickNext(routing::FollowedPolyline const & route, std::vector<Place> const & places, size_t count)
+{
+  std::vector<bool> picked(places.size(), false);
+  if (places.empty())
+    return picked;
+
+  struct Passing
+  {
+    size_t m_place;
+    m2::RectD m_corridor;
+    Projection m_nearest;
+    bool m_isFound = false;
+  };
+  std::vector<Passing> passings;
+  passings.reserve(places.size());
+  m2::RectD all;
+  for (size_t i = 0; i < places.size(); ++i)
+  {
+    passings.push_back({i, mercator::RectByCenterXYAndSizeInMeters(places[i].m_point, kCorridorMeters)});
+    all.Add(passings.back().m_corridor);
+  }
+
+  auto const & line = route.GetPolyline();
+  auto const & ends = route.GetSegDistanceMeters();
+  double const from = route.GetDistanceFromStartMeters() - kPassedMeters;
+  // From before the point done, for the places just passed to be known as such.
+  size_t const first = std::lower_bound(ends.begin(), ends.end(), from - kCorridorMeters) - ends.begin();
+  // A passing ends as the route leaves the corridor.
+  auto const finish = [from](Passing & passing)
+  {
+    if (passing.m_nearest.m_offsetMeters > kCorridorMeters)
+      return;
+    if (passing.m_nearest.m_routeMeters >= from)
+      passing.m_isFound = true;
+    else
+      passing.m_nearest = {};
+  };
+  bool wasNearAny = false;
+  for (size_t i = first; i < ends.size(); ++i)
+  {
+    m2::PointD const & a = line.GetPoint(i);
+    m2::PointD const & b = line.GetPoint(i + 1);
+    m2::RectD const segment(a, b);
+    bool const isNearAny = all.IsIntersect(segment);
+    if (!isNearAny && !wasNearAny)
+      continue;
+    wasNearAny = isNearAny;
+    for (auto & passing : passings)
+    {
+      if (passing.m_isFound)
+        continue;
+      double offset = std::numeric_limits<double>::max();
+      m2::PointD closest;
+      if (isNearAny && passing.m_corridor.IsIntersect(segment))
+      {
+        closest = m2::ParametrizedSegment<m2::PointD>(a, b).ClosestPointTo(places[passing.m_place].m_point);
+        offset = mercator::DistanceOnEarth(closest, places[passing.m_place].m_point);
+      }
+      if (offset > kCorridorMeters)
+        finish(passing);
+      else if (offset < passing.m_nearest.m_offsetMeters)
+        passing.m_nearest = {(i > 0 ? ends[i - 1] : 0) + mercator::DistanceOnEarth(a, closest), offset};
+    }
+  }
+  for (auto & passing : passings)
+    if (!passing.m_isFound)
+      finish(passing);
+
+  std::erase_if(passings, [](Passing const & passing) { return !passing.m_isFound; });
+  std::stable_sort(passings.begin(), passings.end(), [](Passing const & l, Passing const & r)
+  { return l.m_nearest.m_routeMeters < r.m_nearest.m_routeMeters; });
+  std::vector<Passing const *> kept;
+  for (auto const & passing : passings)
+  {
+    if (kept.size() == count)
+      break;
+    bool const isSame = std::any_of(kept.begin(), kept.end(), [&](Passing const * other)
+    {
+      return places[other->m_place].m_kind == places[passing.m_place].m_kind &&
+             passing.m_nearest.m_routeMeters - other->m_nearest.m_routeMeters < kSamePlaceMeters;
+    });
+    if (isSame)
+      continue;
+    kept.push_back(&passing);
+    picked[passing.m_place] = true;
+  }
+  return picked;
 }
 
 double GetTimeAt(routing::Route const & route, double routeMeters)

@@ -1,6 +1,7 @@
 #include "cpu_render/tile_renderer.hpp"
 
 #include "cpu_render/hillshade.hpp"
+#include "cpu_render/outdoor_places.hpp"
 
 // TODO: include indexer/feature_stylist.hpp after the stylist moves to indexer (docs/WEARABLES.md, seam 1).
 #include "drape_frontend/stylist.hpp"
@@ -11,6 +12,7 @@
 #include "indexer/feature.hpp"
 #include "indexer/feature_algo.hpp"
 #include "indexer/feature_data.hpp"
+#include "indexer/feature_utils.hpp"
 #include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
 
@@ -263,7 +265,7 @@ public:
     if (m_zoom >= kRelationsMinZoom && geomType == feature::GeomType::Line && !m_params.m_relations.IsEmpty())
     {
       relations.Init(f);
-      if (relations.HasColors())
+      if (relations.HasColors() && !MapStyleIsOutdoors(style))
         style = MapStyleIsDark(style) ? MapStyleOutdoorsDark : MapStyleOutdoorsLight;
     }
 
@@ -281,7 +283,7 @@ public:
       if (s.m_areaRule)
         Add3dBuilding(f, *s.m_areaRule);
       if (hasPointStyle)
-        AddPointOverlay(f, s, feature::GetCenter(f, m_dataScale));
+        AddPointOverlay(f, s, types, feature::GetCenter(f, m_dataScale));
       return;
     }
 
@@ -290,7 +292,7 @@ public:
     else if (!s.m_lineRules.empty())
       ProcessLine(f, s, relations);
     else if (geomType == feature::GeomType::Point)
-      AddPointOverlay(f, s, f.GetCenter());
+      AddPointOverlay(f, s, types, f.GetCenter());
   }
 
   void ReadTerrain()
@@ -469,7 +471,7 @@ private:
     }
 
     if (s.m_symbolRule || s.m_captionRule || s.m_houseNumberRule)
-      AddPointOverlay(f, s, feature::GetCenter(f, m_dataScale));
+      AddPointOverlay(f, s, types, feature::GetCenter(f, m_dataScale));
   }
 
   void ProcessLine(FeatureType & f, df::Stylist const & s, df::RelationsDrawInfo const & relations)
@@ -501,7 +503,7 @@ private:
 
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
     {
-      AddPathText(*s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), f.GetRank(),
+      AddPathText(OverlayKind::Way, *s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), f.GetRank(),
                   ToTextStyle(*s.m_pathtextRule->primary, m_textScale), parts);
     }
   }
@@ -617,7 +619,8 @@ private:
       TextStyle text = ToTextStyle(*textRule->primary, m_textScale);
       if (isDepth)
         text.m_color = ToArgb(style.GetDepthTextColor());
-      AddPathText(*textRule, strings::to_string(isoline.m_altitude) + unitSuffix, 0 /* rank */, text, parts);
+      AddPathText(OverlayKind::ContourHeight, *textRule, strings::to_string(isoline.m_altitude) + unitSuffix,
+                  0 /* rank */, text, parts);
     });
   }
 
@@ -654,8 +657,8 @@ private:
     }
   }
 
-  void AddPathText(drule::PathTextRule const & rule, std::string const & text, uint8_t rank, TextStyle const & style,
-                   std::vector<std::vector<m2::PointF>> const & parts)
+  void AddPathText(OverlayKind kind, drule::PathTextRule const & rule, std::string const & text, uint8_t rank,
+                   TextStyle const & style, std::vector<std::vector<m2::PointF>> const & parts)
   {
     m2::PointF from, to;
     float length = 0;
@@ -678,6 +681,7 @@ private:
 
     overlay.m_text = text;
     overlay.m_textStyle = style;
+    overlay.m_kind = kind;
     overlay.m_isPathText = true;
     overlay.m_angle = angle;
     overlay.m_pathLength = length;
@@ -686,7 +690,28 @@ private:
     m_list.m_overlays.push_back(std::move(overlay));
   }
 
-  void AddPointOverlay(FeatureType & f, df::Stylist const & s, m2::PointD const & center)
+  OverlayKind GetKind(feature::TypesHolder const & types) const
+  {
+    if (auto const place = GetOutdoorPlace(types))
+    {
+      switch (*place)
+      {
+      case OutdoorPlace::Water: return OverlayKind::Water;
+      case OutdoorPlace::Toilets: return OverlayKind::Toilets;
+      case OutdoorPlace::Shelter:
+      case OutdoorPlace::Hut: return OverlayKind::Shelter;
+      case OutdoorPlace::Peak: return OverlayKind::Peak;
+      case OutdoorPlace::Viewpoint: break;
+      }
+    }
+    // A square is a part of a town's streets.
+    if (m_isPlace(types) && !m_isSquare(types))
+      return OverlayKind::Place;
+    return IsPass(types) ? OverlayKind::Pass : OverlayKind::Other;
+  }
+
+  void AddPointOverlay(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,
+                       m2::PointD const & center)
   {
     if (!m_rect.IsPointInside(center))
       return;
@@ -695,6 +720,9 @@ private:
     overlay.m_position = ToPx(center);
     overlay.m_rank = f.GetRank();
     overlay.m_featureId = f.GetID();
+    overlay.m_kind = GetKind(types);
+    if (overlay.m_kind == OverlayKind::Peak)
+      overlay.m_elevation = feature::FormatElevation(f.GetMetadata(feature::Metadata::FMD_ELE));
     bool hasPriority = false;
     auto const usePriority = [&](int32_t priority)
     {
@@ -726,6 +754,8 @@ private:
              overlay.m_symbol.empty())
     {
       overlay.m_text = captions.GetHouseNumberText();
+      // An outdoor place without a name keeps its kind: it has a symbol, and no house number then.
+      overlay.m_kind = OverlayKind::HouseNumber;
       overlay.m_textStyle = ToTextStyle(*s.m_houseNumberRule->primary, m_textScale);
       usePriority(s.m_houseNumberRule->priority);
     }
@@ -757,6 +787,8 @@ private:
   ftypes::IsCoastlineChecker const & m_isCoastline = ftypes::IsCoastlineChecker::Instance();
   ftypes::IsBuildingHasPartsChecker const & m_isBuildingHasParts = ftypes::IsBuildingHasPartsChecker::Instance();
   ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
+  ftypes::IsPlaceChecker const & m_isPlace = ftypes::IsPlaceChecker::Instance();
+  ftypes::IsSquareChecker const & m_isSquare = ftypes::IsSquareChecker::Instance();
 };
 }  // namespace
 

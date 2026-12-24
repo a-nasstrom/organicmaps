@@ -215,6 +215,7 @@ private fun FlipButton(icon: Int, onClick: () -> Unit) {
 /** A way's shape, the north up, each line of latitude and longitude pairs; `start` marks where it begins. */
 @Composable
 internal fun Outline(lines: List<FloatArray>, color: Color, modifier: Modifier, hasStart: Boolean = false) {
+    val startColor = palette.primaryText
     Canvas(modifier) {
         val first = lines.firstOrNull { it.size > 2 } ?: return@Canvas
         // Near enough to the map's projection for a few kilometers: the east scaled by the latitude.
@@ -245,7 +246,7 @@ internal fun Outline(lines: List<FloatArray>, color: Color, modifier: Modifier, 
             }
         }
         drawPath(path, color, style = Stroke(OUTLINE_WIDTH.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        if (hasStart) drawCircle(Color.White, START_RADIUS.toPx(), place(first, 0))
+        if (hasStart) drawCircle(startColor, START_RADIUS.toPx(), place(first, 0))
     }
 }
 

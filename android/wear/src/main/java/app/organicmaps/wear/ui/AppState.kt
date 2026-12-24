@@ -23,10 +23,12 @@ import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
+import app.organicmaps.wear.map.View
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.showsPhoneRouteAtOnce
@@ -95,8 +97,11 @@ internal class AppState(
     /** The map turns with the compass or the way: the position button shows the north. */
     var isMapTurned by mutableStateOf(false)
         private set
-    var isDarkMap by mutableStateOf(false)
+    var view by mutableStateOf(View.LIGHT)
         private set
+
+    /** The controls over the map are more or less see-through by it. */
+    val isDarkMap: Boolean get() = view != View.LIGHT
 
     /** Where the +/- buttons go, in pixels (left, top, right, bottom); all zero while off or with no room for them. */
     var zoomButtons by mutableStateOf(FloatArray(4))
@@ -193,6 +198,9 @@ internal class AppState(
     /** Asks on the phone, or forgets what waits there. */
     var onHealthConnect: ((Boolean) -> Unit)? = null
 
+    /** A mark where the user is during an outing (AppSession). */
+    var onMarkPlace: (() -> Unit)? = null
+
     fun setHealthConnect(on: Boolean) {
         change(settings.copy(healthConnect = on))
         onHealthConnect?.invoke(on)
@@ -203,19 +211,22 @@ internal class AppState(
         north = model.northOnScreen.toFloat()
         isFollowing = model.isFollowing
         isMapTurned = model.isMapTurned
-        isDarkMap = model.isDarkMap
+        view = model.view
         zoomButtons = model.zoomButtons
     }
 
     /**
      * A tap drops a pin right there, the map staying as it is: on the object when the finger is right on its icon or
-     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin).
+     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin). A tap by
+     * the way on an empty place of an outing's map would cover it with a card: only a long one there.
      */
     fun dropPin(x: Float, y: Float) {
-        tap(x, y) { lat, lon, place ->
+        tap(x, y) { lat, lon, nearest ->
+            val place = nearest?.takeIf { it.distanceShare <= ON_OBJECT_SHARE }
+            if (place == null && navigator.isOnOuting) return@tap
             trails.show(null)
             if (selectRoutePoint(x, y, lat, lon)) return@tap
-            if (place != null && place.distanceShare <= ON_OBJECT_SHARE) {
+            if (place != null) {
                 model.pin = place.lat to place.lon
                 select(place.selected())
             } else {
@@ -225,7 +236,10 @@ internal class AppState(
         }
     }
 
-    /** A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap. */
+    /**
+     * A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap; on
+     * an outing it drops a pin where there is none.
+     */
     fun selectNearest(x: Float, y: Float) {
         tap(x, y) { lat, lon, place ->
             // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
@@ -257,6 +271,11 @@ internal class AppState(
             // While navigating, a trail does not change the route being followed.
             if (nearest == null || !navigator.canChangeRoute) {
                 trails.show(null)
+                if (navigator.isOnOuting) {
+                    model.pin = lat to lon
+                    select(SelectedPlace(name = null, lat = lat, lon = lon))
+                    model.slideAbove(lat, lon, PLACE_ABOVE_SHARE)
+                }
             } else {
                 trails.show(TrailsState.Preview(found, 0, lat to lon))
                 model.slideTo(lat, lon)
@@ -283,8 +302,9 @@ internal class AppState(
         isOfferingPhoneRoute = false
         isShowingPhoneRoute = true
         clearSelection()
-        drawPhoneRoute()
-        model.showAll(route.latLons)
+        phoneRouteShown()
+        // Guided by the phone, the map follows the position.
+        if (!isPhoneGuiding) model.showAll(route.latLons)
     }
 
     /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
@@ -298,7 +318,7 @@ internal class AppState(
         isAskingPhoneStop = false
         isShowingPhoneRoute = false
         if (phoneRoute.route != null) phoneRoute.hide()
-        drawPhoneRoute()
+        phoneRouteShown()
     }
 
     /**
@@ -395,10 +415,15 @@ internal class AppState(
         if (phoneRoute.navigationKey == 0L) showsWhenNavigating = false
         if (showsWhenNavigating && phoneRoute.route != null) {
             showsWhenNavigating = false
-            if (isFreeForPhoneRoute()) showPhoneRoute() else drawPhoneRoute()
+            if (isFreeForPhoneRoute()) showPhoneRoute() else phoneRouteShown()
         } else {
-            drawPhoneRoute()
+            phoneRouteShown()
         }
+    }
+
+    private fun phoneRouteShown() {
+        drawPhoneRoute()
+        model.setPhoneGuiding(isPhoneGuiding, phoneRoute.type == RouteType.BICYCLE)
     }
 
     // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.
@@ -436,10 +461,13 @@ internal class AppState(
 
     // The fingertip's radius on the map; nothing is within it before the map is there.
     private fun radiusMeters(x: Float, y: Float, lat: Double, lon: Double): Double {
-        val edge = model.coordinateAt(x + fingertipPx, y) ?: return -1.0
+        // On the map leaned back it is longer ahead than across.
+        val edges = listOf(model.coordinateAt(x + fingertipPx, y), model.coordinateAt(x, y - fingertipPx))
         val result = FloatArray(1)
-        Location.distanceBetween(lat, lon, edge.first, edge.second, result)
-        return result[0].toDouble()
+        return edges.filterNotNull().maxOfOrNull { (edgeLat, edgeLon) ->
+            Location.distanceBetween(lat, lon, edgeLat, edgeLon, result)
+            result[0].toDouble()
+        } ?: -1.0
     }
 
     // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.
@@ -511,14 +539,6 @@ internal class AppState(
         } else {
             library.save(title, place.lat, place.lon)
         }
-    }
-
-    /** The user's position among the saved places, as a waypoint of the way; false without one. */
-    fun markPosition(name: String): Boolean {
-        val (lat, lon) = model.myPosition() ?: return false
-        // Pressed twice at one place, it is one mark.
-        library.save(name, lat, lon)
-        return true
     }
 
     /** The lists' bookmarks and tracks, the hearts of My places, and the selection's halo, unless the pin marks it. */

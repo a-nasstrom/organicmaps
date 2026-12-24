@@ -120,6 +120,17 @@ std::vector<m2::PointD> FloatLatLonsToPoints(JNIEnv * env, jfloatArray latLons)
   return points;
 }
 
+// Two values each, as nativeBreaks gives them.
+std::vector<wearable::RouteBreak> ToBreaks(JNIEnv * env, jdoubleArray values)
+{
+  std::vector<double> meters(static_cast<size_t>(env->GetArrayLength(values)));
+  env->GetDoubleArrayRegion(values, 0, static_cast<jsize>(meters.size()), meters.data());
+  std::vector<wearable::RouteBreak> breaks;
+  for (size_t i = 0; i + 1 < meters.size(); i += 2)
+    breaks.push_back({meters[i], meters[i + 1]});
+  return breaks;
+}
+
 jbyteArray ToJavaBytes(JNIEnv * env, std::vector<uint8_t> const & bytes)
 {
   jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size()));
@@ -307,6 +318,37 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowT
                                              mercator::FromLatLon(userLat, userLon), hasApproach, fromStart)));
 }
 
+// Along a way back: SessionNative.WayBack's line and breaks.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowWayBack(
+    JNIEnv * env, jclass, jlong handle, jint type, jfloatArray line, jintArray breaks, jdouble userLat, jdouble userLon)
+{
+  std::vector<jint> indices(static_cast<size_t>(env->GetArrayLength(breaks)));
+  env->GetIntArrayRegion(breaks, 0, static_cast<jsize>(indices.size()), indices.data());
+  return static_cast<jint>(router_jni::ToResult(router_jni::Router(handle).FollowWayBack(
+      router_jni::Type(type), router_jni::FloatLatLonsToPoints(env, line),
+      std::vector<size_t>(indices.begin(), indices.end()), mercator::FromLatLon(userLat, userLon))));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(JNIEnv *, jclass, jlong handle,
+                                                                                        jdouble userLat,
+                                                                                        jdouble userLon)
+{
+  return static_cast<jint>(
+      router_jni::ToResult(router_jni::Router(handle).RebuildWayBack(mercator::FromLatLon(userLat, userLon))));
+}
+
+// Two values each: from and to, meters along the route.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(JNIEnv * env, jclass,
+                                                                                        jlong handle)
+{
+  std::vector<double> values;
+  for (auto const & b : router_jni::Router(handle).GetBreaks())
+    values.insert(values.end(), {b.m_fromMeters, b.m_toMeters});
+  jdoubleArray result = env->NewDoubleArray(static_cast<jsize>(values.size()));
+  env->SetDoubleArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+  return result;
+}
+
 // The trail or track kept was entered at its nearest point, not its start (run G3).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeEntersAtNearest(JNIEnv *, jclass,
                                                                                              jlong handle)
@@ -456,21 +498,17 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAsce
 }
 
 // The workout's outing so far (SessionNative.nativeOuting), before each position: the rests the arrival counts.
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong handle,
-                                                                                   jlong outingId,
-                                                                                   jdouble movingSeconds,
-                                                                                   jdouble restSeconds)
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(
+    JNIEnv *, jclass, jlong handle, jlong outingId, jdouble movingSeconds, jdouble restSeconds, jdouble doneMeters)
 {
-  router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds});
+  router_jni::Router(handle).SetOuting({outingId, movingSeconds, restSeconds, doneMeters});
 }
 
 // The arrival with the rests now, the outing set first; each second while the workout is paused, from any thread.
-JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass,
-                                                                                           jlong handle, jlong outingId,
-                                                                                           jdouble movingSeconds,
-                                                                                           jdouble restSeconds)
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
+    JNIEnv *, jclass, jlong handle, jlong outingId, jdouble movingSeconds, jdouble restSeconds, jdouble doneMeters)
 {
-  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds});
+  return router_jni::Router(handle).GetArrivalSeconds({outingId, movingSeconds, restSeconds, doneMeters});
 }
 
 // From the user to a place this far along the route: meters, then seconds at the user's pace with the rests; empty
@@ -623,14 +661,25 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetHig
   reinterpret_cast<wear::WearMap *>(map)->SetHighlight(std::move(lines), static_cast<uint32_t>(argb));
 }
 
-// The planned route on the map, drawn under the labels; empty arrays clear it.
+// The planned route on the map, drawn under the labels, with its breaks (nativeBreaks) and the name of a trail or a
+// track; empty arrays clear it.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetRoute(JNIEnv * env, jclass, jlong map,
                                                                                    jfloatArray route,
-                                                                                   jfloatArray approach)
+                                                                                   jfloatArray approach,
+                                                                                   jdoubleArray breaks, jstring name)
 {
-  reinterpret_cast<wear::WearMap *>(map)->SetRoute(router_jni::FloatLatLonsToPoints(env, route),
-                                                   router_jni::FloatLatLonsToPoints(env, approach));
+  reinterpret_cast<wear::WearMap *>(map)->SetRoute(
+      router_jni::FloatLatLonsToPoints(env, route), router_jni::FloatLatLonsToPoints(env, approach),
+      router_jni::ToBreaks(env, breaks), router_jni::ToStdString(env, name));
 }
+
+// The marks dropped on the outing (SessionNative.nativeMarks), in their order; an empty array clears them.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetOutingMarks(JNIEnv * env, jclass,
+                                                                                         jlong map, jfloatArray latLons)
+{
+  reinterpret_cast<wear::WearMap *>(map)->SetOutingMarks(router_jni::FloatLatLonsToPoints(env, latLons));
+}
+
 // The lists' tracks: latitude and longitude pairs, the points of each line, its color.
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetTracks(JNIEnv * env, jclass, jlong map,
                                                                                     jfloatArray latLons,

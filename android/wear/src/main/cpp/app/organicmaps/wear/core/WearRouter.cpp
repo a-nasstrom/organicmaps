@@ -306,6 +306,43 @@ routing::RouterResultCode WearRouter::FollowTrack(RouteType type, std::vector<m2
   return code;
 }
 
+void WearRouter::KeepWayBack(std::shared_ptr<routing::Route> route, std::vector<wearable::RouteBreak> breaks,
+                             RouteType type)
+{
+  if (!route)
+    return;
+  KeepTrack(std::move(route), nullptr, type);
+  std::lock_guard lock(m_guidanceMutex);
+  m_guidance->SetBreaks(std::move(breaks));
+}
+
+routing::RouterResultCode WearRouter::FollowWayBack(RouteType type, std::vector<m2::PointD> const & line,
+                                                    std::vector<size_t> const & breaks, m2::PointD const & user)
+{
+  std::shared_ptr<routing::Route> route;
+  std::vector<wearable::RouteBreak> routeBreaks;
+  auto const code = m_builder.BuildWayBack(ToVehicle(type), user, line, breaks, route, routeBreaks);
+  KeepWayBack(std::move(route), std::move(routeBreaks), type);
+  return code;
+}
+
+routing::RouterResultCode WearRouter::RebuildWayBack(m2::PointD const & user)
+{
+  if (!m_guidance)
+    return routing::RouterResultCode::InternalError;
+  std::shared_ptr<routing::Route> route;
+  std::vector<wearable::RouteBreak> routeBreaks;
+  auto const code = m_builder.RebuildWayBack(ToVehicle(m_type), user, *m_guidance, route, routeBreaks);
+  KeepWayBack(std::move(route), std::move(routeBreaks), m_type);
+  return code;
+}
+
+std::vector<wearable::RouteBreak> WearRouter::GetBreaks() const
+{
+  std::lock_guard lock(m_guidanceMutex);
+  return m_guidance ? m_guidance->GetBreaks() : std::vector<wearable::RouteBreak>();
+}
+
 std::vector<uint8_t> WearRouter::FindTrails(m2::PointD const & center, double radiusMeters)
 {
   // A list to scroll on a watch.
@@ -409,9 +446,10 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   if (state.m_rebuilds)
     state.m_hasMapHere = m_builder.HasMapAt(mercator::FromLatLon(info.m_latitude, info.m_longitude));
 
-  bool const flags[] = {state.m_onRoute,  state.m_finished, state.m_stopReached,    state.m_wrongWay,
-                        state.m_snapped,  state.m_offRoute, state.m_onApproach,     state.m_routeStarted,
-                        state.m_rebuilds, state.m_isBrief,  state.m_isTurnPanelDue, state.m_hasMapHere};
+  bool const flags[] = {state.m_onRoute,  state.m_finished,        state.m_stopReached,    state.m_wrongWay,
+                        state.m_snapped,  state.m_isOffRouteShown, state.m_onApproach,     state.m_routeStarted,
+                        state.m_rebuilds, state.m_isBrief,         state.m_isTurnPanelDue, state.m_hasMapHere,
+                        state.m_isInBreak};
   int32_t mask = 0;
   for (size_t i = 0; i < std::size(flags); ++i)
     mask |= flags[i] ? 1 << i : 0;
@@ -431,6 +469,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.Raw(state.m_routeBearing);
   w.Raw(state.m_rejoinDistanceMeters);
   w.Raw(state.m_rejoinBearing);
+  w.Raw(state.m_metersToRouteShown.value_or(std::numeric_limits<double>::quiet_NaN()));
   w.String(state.m_nextStreet);
   m_voice.SetUnits(measurement_utils::GetMeasurementUnits());
   w.String(m_voice.GetText(state, m_followsTrack));
@@ -483,8 +522,10 @@ void WearRouter::SetOuting(wearable::RestRatio::Outing const & outing)
   if (!rests)
     return;
   rests->SetOuting(outing);
-  if (m_guidance)
-    m_guidance->SetRestRatio(rests->Get());
+  if (!m_guidance)
+    return;
+  m_guidance->SetRestRatio(rests->Get());
+  m_guidance->SetDoneMeters(outing.m_doneMeters);
 }
 
 double WearRouter::GetArrivalSeconds(wearable::RestRatio::Outing const & outing)

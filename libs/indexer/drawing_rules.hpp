@@ -100,6 +100,8 @@ public:
   void LoadFromFormat(DrulesFormat const & fmt, size_t variant, Classificator & classifTree);
 
   bool IsEmpty() const { return m_dRules.empty(); }
+  // Frees the rules; no readers may access this holder or its rules.
+  void Clean();
 
   template <class ToDo>
   void ForEachRule(ToDo && toDo)
@@ -113,7 +115,6 @@ private:
 
   void InitBackgroundColors(DrulesFormat const & fmt, size_t variant);
   void InitColors(DrulesFormat const & fmt, size_t variant);
-  void Clean();
 
   /// background color for scales in range [0...scales::UPPER_STYLE_SCALE]
   std::vector<uint32_t> m_bgColors;

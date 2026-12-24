@@ -2,7 +2,6 @@ package app.organicmaps.wear.route
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -74,14 +73,6 @@ class TrailTest {
 
     @Test
     fun loopSettingsStayWithinBounds() {
-        val foot = LoopSettings(length = 60)
-        assertEquals(60, foot.longer(1).length)
-        assertEquals(59, foot.longer(-1).length)
-        assertEquals(1, LoopSettings(length = 1).longer(-1).length)
-        val bicycle = foot.copy(length = 2).by(RouteType.BICYCLE)
-        assertEquals(5, bicycle.length)
-        assertEquals(10, bicycle.longer(1).length)
-        assertEquals(60, bicycle.copy(length = 200).by(RouteType.PEDESTRIAN).length)
         assertEquals(0, LoopSettings(grade = 0).harder(-1).grade)
         assertEquals(5, LoopSettings(grade = 5).harder(1).grade)
         // Any, north … northwest, any again.
@@ -90,16 +81,23 @@ class TrailTest {
         assertEquals(-1, LoopSettings(direction = 7).turned(1).direction)
     }
 
+    /** The layouts of SessionNative.nativeWayBack and nativeBackChoices. */
     @Test
-    fun theWayBackStartsAtTheNearestOfTheLastPositions() {
-        val lats = listOf(0.0, 1.0, 2.0, 3.0, 4.0)
-        val lons = listOf(10.0, 11.0, 12.0, 13.0, 14.0)
-        // The user came back from 4 to near 3.
-        val back = WayDone.wayBack(lats, lons) { lat, _ -> abs(lat - 2.9).toFloat() }!!
-        assertArrayEquals(floatArrayOf(3f, 13f, 2f, 12f, 1f, 11f, 0f, 10f), back, 0f)
-        // At the start already, or nowhere been.
-        assertNull(WayDone.wayBack(lats, lons) { lat, _ -> lat.toFloat() })
-        assertNull(WayDone.wayBack(emptyList(), emptyList()) { _, _ -> 0f })
+    fun readsTheWayBackAndItsChoices() {
+        val back = WayBack.read(floatArrayOf(46.5f, 14.25f, 2f, 1f, 3f, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f))!!
+        assertEquals(46.5 to 14.25, back.lat to back.lon)
+        assertArrayEquals(intArrayOf(1, 3), back.breaks)
+        assertArrayEquals(floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f), back.line, 0f)
+        // The shortest way: the target only.
+        val shortest = WayBack.read(floatArrayOf(46.5f, 14.25f, 0f))!!
+        assertEquals(0, shortest.line.size + shortest.breaks.size)
+        assertNull(WayBack.read(FloatArray(0)))
+
+        assertEquals(
+            listOf(BackChoice(mark = 2, isByTrack = true), BackChoice(mark = 0, isByTrack = false)),
+            BackChoice.readAll(doubleArrayOf(2.0, 0.0, 0.0, 1.0)),
+        )
+        assertEquals(emptyList<BackChoice>(), BackChoice.readAll(DoubleArray(0)))
     }
 
     private fun buffer(fill: ByteBuffer.() -> Unit): ByteArray {

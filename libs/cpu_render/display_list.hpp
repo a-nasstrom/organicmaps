@@ -74,14 +74,61 @@ struct TextStyle
   ColorArgb m_haloColor = 0;  // alpha 0 means no halo
 };
 
+// What a label or an icon is of: by it an outing chooses what stays on the map and how it looks
+// (wearable::GetLabelForm).
+enum class OverlayKind : uint8_t
+{
+  Other,
+  // The name along a road or a path.
+  Way,
+  ContourHeight,
+  Place,
+  Peak,
+  // A mountain pass or a saddle.
+  Pass,
+  Water,
+  Shelter,
+  Toilets,
+  HouseNumber,
+  // Of the user, not of the map: a place kept, a mark dropped on the outing, a point of the route.
+  SavedPlace,
+  Mark,
+  RoutePoint,
+  Count
+};
+
+std::string DebugPrint(OverlayKind kind);
+
+enum class OverlayForm : uint8_t
+{
+  // The icon, the text with its halo, or both.
+  Plain,
+  // The text alone in a rounded pill.
+  Capsule,
+  // The kind's symbol, drawn by the platform, in a circle.
+  Badge,
+};
+
+std::string DebugPrint(OverlayForm form);
+
 // A label or icon candidate. Overlays are not drawn by tiles: they are placed per frame in screen space
 // (see OverlayPlacer), so labels stay upright, are not cut at tile edges and do not overlap.
 struct Overlay
 {
+  OverlayKind m_kind = OverlayKind::Other;
+  // A capsule or a badge is filled with m_fillColor; its text or symbol is of m_textStyle's color and size.
+  OverlayForm m_form = OverlayForm::Plain;
+  ColorArgb m_fillColor = 0;
+  // Of a badge: a plain center in place of the symbol.
+  bool m_isDot = false;
   m2::PointF m_position;  // tile pixels
   std::string m_symbol;   // name in the symbols atlas, may be empty
   std::string m_text;
   std::string m_auxText;  // optional second line
+  // What a capsule tells: the text cut to fit, a peak's with its elevation. The text itself is told on a tap.
+  std::string m_capsuleText;
+  // Of a peak, in the units set, with the sign of a mountain; empty when not known.
+  std::string m_elevation;
   TextStyle m_textStyle;
   TextStyle m_auxTextStyle;
   float m_textOffsetY = 0;  // pixels below the icon center when there is an icon

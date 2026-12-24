@@ -1,18 +1,24 @@
 #include "testing/testing.hpp"
 
+#include "cpu_render/outdoor_places.hpp"
 #include "cpu_render/tile_renderer.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
+#include "indexer/feature_data.hpp"
 #include "indexer/map_style_reader.hpp"
 
 #include "platform/local_country_file.hpp"
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <map>
 #include <numbers>
 #include <variant>
+#include <vector>
 
 namespace tile_renderer_tests
 {
@@ -101,6 +107,79 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_City)
   }
 }
 
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_OverlayKinds)
+{
+  TileRenderer::Params params;
+  params.m_visualScale = 2;
+  TileRenderer const renderer(m_dataSource, params);
+  std::map<OverlayKind, size_t> counts;
+  for (int const zoom : {13, 17, 18})
+  {
+    auto const center = TileAt(m_cityCenter, zoom);
+    for (int dx = -2; dx <= 2; ++dx)
+    {
+      for (int dy = -2; dy <= 2; ++dy)
+      {
+        auto const list = renderer.Render({center.m_x + dx, center.m_y + dy, zoom});
+        for (auto const & overlay : list.m_overlays)
+        {
+          ++counts[overlay.m_kind];
+          TEST_EQUAL(overlay.m_isPathText, overlay.m_kind == OverlayKind::Way, (overlay.m_text));
+          TEST_EQUAL(overlay.m_form, OverlayForm::Plain, (overlay.m_text));
+          if (overlay.m_kind == OverlayKind::HouseNumber)
+            TEST(overlay.m_symbol.empty(), (overlay.m_text));
+        }
+      }
+    }
+  }
+  for (auto const kind : {OverlayKind::Other, OverlayKind::Way, OverlayKind::HouseNumber, OverlayKind::Place})
+    TEST_GREATER(counts[kind], 0, (kind, counts));
+}
+
+UNIT_TEST(OutdoorPlaces_ByTypes)
+{
+  classificator::Load();
+  auto const get = [](std::vector<base::StringIL> const & paths)
+  {
+    feature::TypesHolder types;
+    for (auto const & path : paths)
+      types.Add(classif().GetTypeByPath(path));
+    return GetOutdoorPlace(types);
+  };
+  TEST_EQUAL(get({{"natural", "spring"}}), OutdoorPlace::Water, ());
+  TEST_EQUAL(get({{"amenity", "drinking_water"}}), OutdoorPlace::Water, ());
+  TEST_EQUAL(get({{"amenity", "toilets"}}), OutdoorPlace::Toilets, ());
+  TEST_EQUAL(get({{"amenity", "shelter"}}), OutdoorPlace::Shelter, ());
+  TEST_EQUAL(get({{"amenity", "shelter", "basic_hut"}}), OutdoorPlace::Hut, ());
+  TEST_EQUAL(get({{"tourism", "alpine_hut"}}), OutdoorPlace::Hut, ());
+  TEST_EQUAL(get({{"natural", "peak"}}), OutdoorPlace::Peak, ());
+  TEST_EQUAL(get({{"natural", "volcano"}}), OutdoorPlace::Peak, ());
+  TEST_EQUAL(get({{"natural", "volcano", "active"}}), OutdoorPlace::Peak, ());
+  TEST(!get({{"amenity", "cafe"}}), ());
+  // A stop's shelter.
+  TEST(!get({{"amenity", "shelter", "public_transport"}}), ());
+  TEST(!get({{"amenity", "shelter"}, {"highway", "bus_stop"}}), ());
+}
+
+UNIT_TEST(OutdoorPlaces_Passes)
+{
+  classificator::Load();
+  auto const get = [](std::vector<base::StringIL> const & paths)
+  {
+    feature::TypesHolder types;
+    for (auto const & path : paths)
+      types.Add(classif().GetTypeByPath(path));
+    return types;
+  };
+  TEST(IsPass(get({{"mountain_pass"}})), ());
+  TEST(IsPass(get({{"natural", "saddle"}})), ());
+  TEST(IsPass(get({{"tourism", "viewpoint"}, {"natural", "saddle"}})), ());
+  TEST(!IsPass(get({{"natural", "peak"}})), ());
+  // Not among the places ahead on a route.
+  TEST(!GetOutdoorPlace(get({{"mountain_pass"}})), ());
+  TEST(!GetOutdoorPlace(get({{"natural", "saddle"}})), ());
+}
+
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_EmptyTile)
 {
   TileRenderer const renderer(m_dataSource, {});
@@ -136,6 +215,51 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_VisualScale)
     TEST_ALMOST_EQUAL_ABS(bigLine.m_points.front().y, smallLine->m_points.front().y * 2, 1e-2f, ());
   }
 }
+
+// The colors of the lines, sorted.
+std::vector<ColorArgb> GetLineColors(DisplayList const & list)
+{
+  std::vector<ColorArgb> colors;
+  for (auto const & primitive : list.m_geometry)
+    if (auto const * line = std::get_if<LinePrimitive>(&primitive))
+      colors.push_back(line->m_style.m_color);
+  std::sort(colors.begin(), colors.end());
+  return colors;
+}
+
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
+{
+  auto const render = [this](MapStyle style, bool trails, int zoom)
+  {
+    classificator::EnsureStyleLoaded(style);
+    TileRenderer::Params params;
+    params.m_style = style;
+    params.m_relations.hiking = params.m_relations.cycling = trails;
+    params.m_relations.dark = true;
+    return TileRenderer(m_dataSource, params).Render(TileAt(m_cityCenter, zoom));
+  };
+
+  size_t stripes = 0;
+  for (int const zoom : {12, 14, 17})
+  {
+    auto const dark = render(MapStyleOutdoorsDark, true /* trails */, zoom);
+    for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+    {
+      auto const list = render(style, true /* trails */, zoom);
+      TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style, zoom));
+      TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
+      TEST_NOT_EQUAL(list.m_backgroundColor, dark.m_backgroundColor, (style, zoom));
+
+      // The roads under the trails keep the colors of the style: the trails only add their stripes.
+      auto const roads = GetLineColors(render(style, false /* trails */, zoom));
+      auto const all = GetLineColors(list);
+      TEST(std::includes(all.begin(), all.end(), roads.begin(), roads.end()), (style, zoom));
+      stripes += all.size() - roads.size();
+    }
+  }
+  TEST_GREATER(stripes, 0, ("The test map has trails here"));
+}
+
 UNIT_TEST(TileRenderer_OffsetPolyline)
 {
   // A straight line going east moves down: to the right of its direction on the screen.

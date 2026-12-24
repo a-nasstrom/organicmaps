@@ -3,6 +3,8 @@
 #include "wearable/activity_journal.hpp"
 #include "wearable/personal_pace.hpp"
 #include "wearable/route_follower.hpp"
+#include "wearable/screen_lists.hpp"
+#include "wearable/way_back.hpp"
 #include "wearable/workout_session.hpp"
 
 #include "geometry/point2d.hpp"
@@ -111,6 +113,7 @@ public:
   virtual void Progress(double mono, double passedMeters) = 0;
   virtual void SetPaused(double mono, bool paused) = 0;
   virtual void Lap(double mono) = 0;
+  virtual void Mark(double mono, double lat, double lon) = 0;
   virtual void End(double mono, int64_t wallMs) = 0;
   virtual void Tick(double mono, int64_t wallMs) = 0;
   // What the screens read each second, as now (the shown moving time is latched): a "snapshot" line of the seconds
@@ -120,7 +123,8 @@ public:
   virtual Lines TakeEvents() = 0;
   // The outing so far, as the app reads it for the arrival's rests.
   virtual wearable::RestRatio::Outing Outing(double mono) = 0;
-  // "header", "route_id", "summary", "pause", "hand_lap", "sample", "track" and "passed" lines.
+  // "header", "route_id", "summary", "pause", "hand_lap", "sample", "track" and "passed" lines; of an outing with
+  // marks also "mark" lines and the ways back (WayBackLines).
   virtual Lines Final() = 0;
 };
 
@@ -128,6 +132,17 @@ public:
 std::unique_ptr<Target> MakeCoreTarget();
 // The lines of a session as the core tells them: Final() of the core's target.
 Lines FinalLines(wearable::WorkoutSession const & session);
+// What Back offers and the ways back, asked from a target: for each setting its "back_choice" lines (the setting, the
+// mark or 0, the mode), then the way to the start and to each of the `marks` along the track, and the shortest one to
+// the start: a "way_back" line (the mark, the mode, the target) and a "way_back_point" for each point of its line (the
+// mark, latitude, longitude, 1 where the way to it is not known).
+Lines WayBackLines(int marks, std::function<std::vector<wearable::BackChoice>(wearable::BackSetting)> const & choices,
+                   std::function<std::optional<wearable::WayBack>(wearable::BackChoice const &)> const & wayBack);
+// The cards a target's bridge tells of its session along a short walk: Back disabled near the start, enabled away from
+// it, Continue after the user's pause (wearable::screen::GetCards).
+void TestCards(
+    Target & target,
+    std::function<std::vector<wearable::screen::CardItem>(wearable::BackSetting, bool countsLaps)> const & cards);
 // The body the fixtures' energy is estimated for (wearable::WorkoutEnergy, without the heart-rate path).
 double constexpr kEnergyWeightKg = 75;
 // The "energy" line's value: the samples' active energy for that body, as the watchOS app estimates it when Health

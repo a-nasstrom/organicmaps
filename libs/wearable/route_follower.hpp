@@ -65,7 +65,7 @@ public:
     bool m_isTurnPanelDue = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
-    // Of the route passed, from 0 to 1.
+    // Of the route passed, from 0 to 1; after a kill of the whole of it (Guidance::SetDoneMeters).
     double m_completion = 0;
     // Off the route: how far it is, to get back to it.
     double m_distanceToRouteMeters = 0;
@@ -89,10 +89,19 @@ public:
     // The approach ended at this position, at the route's start or joining it (Guidance): the route begins, and with
     // it a workout that waited for it, whatever the notice (a turn due right there is told rather than the start).
     bool m_routeStarted = false;
+    // In a break of a way back (Guidance::SetBreaks): the way there is a proposal by the map, not the walked track.
+    bool m_isInBreak = false;
     // Off the way for sure where a new one is built from the user, when RouteRebuild's pauses allow (Guidance): off
-    // the approach (a new approach) or off a route by the roads (a new route); off a track or a trail the way back to
-    // it is shown instead.
+    // the approach (a new approach), off a route by the roads (a new route) or in a break of a way back (a new way over
+    // it); off a track or a trail the way back to it is shown instead.
     bool m_rebuilds = false;
+    // For the screens (Guidance): the notice, the panel and the arrow back to the route. Off the route, but not in a
+    // break of a way back, where another way than the one proposed is no mistake.
+    bool m_isOffRouteShown = false;
+    // For the panel (Guidance): how far the route is from the first position off it, where the next turn is no more the
+    // one to take; the way back to it once that is sure. On the approach how far that is, or the route itself where it
+    // is near. None on it and in a break.
+    std::optional<double> m_metersToRouteShown;
     // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
     // RouteRebuild starts no later try without it, watchos F14).
     bool m_hasMapHere = true;
@@ -108,18 +117,18 @@ public:
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;
     bool m_snapped = false;
-    // The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
+    // The direction the user goes along the route there, degrees clockwise from the north, when snapped: the route's
+    // at a corner the new one at once, not a short piece's across it; the opposite one once the positions go back along
+    // it, sooner than m_wrongWay is sure. Negative otherwise, and until the first meters tell which way that is.
     double m_routeBearing = -1;
   };
 
   RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type);
 
   State Update(location::GpsInfo const & info);
-  // The route is entered here from this fix, partway along it (Guidance's join): matched on from this point.
-  void EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info)
-  {
-    m_route->EnterAt(iter, info);
-  }
+  // The route is entered here from this fix, partway along it (Guidance's join, its way back past a turn), the user
+  // going on along it: matched on from this point.
+  void EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info);
   routing::Route const & GetRoute() const { return *m_route; }
   // Consecutive positions that did not match the route.
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
@@ -141,6 +150,14 @@ private:
   // Going against a track by this course where it turned back on itself just ahead: the point of its way back here.
   std::optional<routing::FollowedPolyline::Iter> GetWayBack(m2::PointD const & position, double course,
                                                             double accuracyMeters) const;
+  // The point of the route nearest to the position on it: the matched one, or one just behind, as the matching goes
+  // forward only.
+  routing::FollowedPolyline::Iter GetPointAt(m2::PointD const & position) const;
+  double GetMetersAlong(routing::FollowedPolyline::Iter const & iter) const;
+  // Which way along the route the user goes, by the last position on it, this far along it.
+  void UpdateGoingBack(double alongMeters, double accuracyMeters);
+  // The route's direction there.
+  double GetBearingAt(routing::FollowedPolyline::Iter const & iter) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -185,6 +202,12 @@ private:
   // Meters along the route of the last position not going against it, and from the one before to it.
   double m_forwardMeters = 0;
   double m_forwardStepMeters = 0;
+
+  // Going back along the route or on, not known at first; the farthest the user came that way (at first where the user
+  // was), meters along the route, and the positions in a row short of it since.
+  std::optional<bool> m_isGoingBack;
+  std::optional<double> m_farthestMeters;
+  uint32_t m_returnPositions = 0;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();

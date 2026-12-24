@@ -323,6 +323,8 @@
     <string name="watch_route_calculating">Planning the route…</string>
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
     <string name="watch_rerouting">Recalculating the route…</string>
+    <!-- Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. -->
+    <string name="watch_mark_waiting_for_gps">Mark %d waits for GPS</string>
     <!-- Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. -->
     <string name="watch_off_route">Off the route</string>
     <!-- Apple Watch app: asked once while navigating when no way back to the route was found six times in a row, over the Try Again button (which tries at once) and OK. The watch keeps trying on its own as the user moves on. -->
@@ -395,6 +397,14 @@
     <string name="watch_auto_pause">Auto-pause</string>
     <!-- Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. -->
     <string name="watch_outing">Outing</string>
+    <!-- Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. -->
+    <string name="watch_outing_screen">Outing screen</string>
+    <!-- Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal. -->
+    <string name="watch_panel">Panel</string>
+    <!-- Watch apps settings: a value of watch_panel: the whole panel on the left of the map. -->
+    <string name="watch_panel_usual">Usual</string>
+    <!-- Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. -->
+    <string name="watch_panel_minimal">Minimal</string>
     <!-- Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. -->
     <string name="watch_system">System</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->
@@ -513,12 +523,22 @@
     <string name="watch_maximum">Max.</string>
     <!-- Apple Watch app: under the buttons that start a workout without a route. -->
     <string name="watch_start_workout_hint">The way is recorded, and the watch can lead you back to the start.</string>
-    <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
-    <string name="watch_back_to_start">Back to start</string>
     <!-- Apple Watch app: go back to the start along the way recorded since the start. -->
     <string name="watch_back_same_way">The way I came</string>
     <!-- Apple Watch app: go back to the start by the shortest route on the roads and paths. -->
     <string name="watch_back_by_route">Shortest route</string>
+    <!-- Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark, though in ru and uk it is the same word. -->
+    <string name="watch_mark">Mark</string>
+    <!-- Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. -->
+    <string name="watch_back">Back</string>
+    <!-- Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. -->
+    <string name="watch_back_to_mark">To the last mark</string>
+    <!-- Watch apps: a row of the question where to go back to: the start of the outing. -->
+    <string name="watch_back_to_the_start">To the start</string>
+    <!-- Watch apps, settings: the way the Back card of an outing leads by; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
+    <string name="watch_back_leads">Way back</string>
+    <!-- Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. -->
+    <string name="watch_back_ask">Ask each time</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">Start</string>
     <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->

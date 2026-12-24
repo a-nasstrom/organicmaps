@@ -27,7 +27,7 @@ internal class Guide(
     val voice: VoiceGuide,
 ) {
     /** What is told for a few seconds over the next turn. */
-    enum class Passing { ROUTE_START, STOP_REACHED, DAYLIGHT, AHEAD }
+    enum class Passing { ROUTE_START, STOP_REACHED, MARK_REACHED, DAYLIGHT, AHEAD }
 
     /** The guidance at the last position; null until the first one. */
     var state by mutableStateOf<NavigationState?>(null)
@@ -47,13 +47,6 @@ internal class Guide(
         private set
     var passing by mutableStateOf<Passing?>(null)
         private set
-
-    /**
-     * The next turn in full, not only its sign: near it, or a few seconds after it was told (the core's rule,
-     * wearable::screen::IsTurnPanelDue, by the guidance's state).
-     */
-    val isTurnClose: Boolean
-        get() = state?.isTurnPanelDue == true
 
     /** What lies ahead on the route, found once it is followed or built again. */
     var ahead by mutableStateOf(Ahead())
@@ -110,9 +103,11 @@ internal class Guide(
         }
     }
 
-    private fun passingStep(): GuidanceStep? = when (passing) {
+    /** What is told for a few seconds, whatever else goes on; a mark reached, after the guidance is over. */
+    fun passingStep(): GuidanceStep? = when (passing) {
         Passing.ROUTE_START -> GuidanceStep.RouteStart
         Passing.STOP_REACHED -> GuidanceStep.StopReached
+        Passing.MARK_REACHED -> GuidanceStep.MarkReached
         Passing.DAYLIGHT -> navigator.daylight?.let { GuidanceStep.Daylight(it) }
         Passing.AHEAD -> nearPoint?.let { GuidanceStep.Near(it) }
         null -> null
@@ -210,6 +205,7 @@ internal class Guide(
                     outing[SessionNative.Outing.ID].toLong(),
                     outing[SessionNative.Outing.MOVING_SECONDS],
                     outing[SessionNative.Outing.REST_SECONDS],
+                    outing[SessionNative.Outing.DONE_METERS],
                 )
             }
             NavigationState.read(
@@ -237,7 +233,7 @@ internal class Guide(
         if (newState.isFinished) {
             taps.arrival()
             val text = router.arrivedText
-            navigator.didArrive()
+            if (!navigator.didArrive()) show(Passing.MARK_REACHED, PASSING_MS)
             // After the navigation is over, which silences what was being said on the way.
             voice.say(text)
             return
@@ -275,7 +271,7 @@ internal class Guide(
                 newState.hasMapHere,
             )
         when (action) {
-            RouterNative.REBUILD_BUILD -> rebuild(newState.isOnApproach, location)
+            RouterNative.REBUILD_BUILD -> rebuild(newState, location)
 
             RouterNative.REBUILD_COULD_NOT ->
                 Log.i(
@@ -319,27 +315,35 @@ internal class Guide(
         couldNotRebuild = false
     }
 
-    private fun rebuild(onlyApproach: Boolean, location: Location) {
+    private fun rebuild(state: NavigationState, location: Location) {
+        val onlyApproach = state.isOnApproach
+        val isInBreak = state.isInBreak
         val finish =
             navigator.destination ?: run {
                 RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), false)
                 return
             }
         isRerouting = true
-        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS.
-        if (!onlyApproach) voice.say(router.recalculatingText)
+        // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS; nor
+        // in a break of a way back, where the way was only a proposal.
+        if (!onlyApproach && !isInBreak) voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
         val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
         val type = navigator.type
         router.run({ handle ->
             val code =
-                if (onlyApproach) {
-                    RouteResult.entries[RouterNative.nativeBuildApproach(handle, start.first, start.second)]
-                } else {
-                    buildRoute(handle, type, points, user = null)
+                when {
+                    onlyApproach ->
+                        RouteResult.entries[RouterNative.nativeBuildApproach(handle, start.first, start.second)]
+
+                    // Another way over it, the rest as it was.
+                    isInBreak ->
+                        RouteResult.entries[RouterNative.nativeRebuildWayBack(handle, start.first, start.second)]
+
+                    else -> buildRoute(handle, type, points, user = null)
                 }
-            if (code == RouteResult.SUCCESS) RouteData.read(RouterNative.nativeRouteData(handle)) else null
+            if (code == RouteResult.SUCCESS) RouteData.of(handle) else null
         }) { route ->
             if (number != session) return@run
             isRerouting = false
@@ -384,6 +388,9 @@ internal class Guide(
     }
 
     private fun tellNearAhead() {
+        // These have their seconds first: a place by the route's start took them from "Route start". After them it is
+        // still near.
+        if (passing == Passing.ROUTE_START || passing == Passing.STOP_REACHED) return
         nearPoint = ahead.cameNear(passedMeters ?: return) ?: return
         taps.attention()
         show(Passing.AHEAD, AHEAD_MS)

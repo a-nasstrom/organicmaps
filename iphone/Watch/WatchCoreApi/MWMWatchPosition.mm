@@ -1,5 +1,8 @@
 #import "MWMWatchPosition.h"
 
+#import "MWMWatchWorkout+Core.h"
+
+#include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
@@ -34,12 +37,76 @@ NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
 }
 }  // namespace
 
-// The Swift enums follow the core's by number.
-static_assert(MWMWatchMenuEntrySettings == static_cast<NSInteger>(wearable::screen::MenuEntry::Settings));
-static_assert(MWMWatchSettingsRowVersion == static_cast<NSInteger>(wearable::screen::SettingsRow::Version));
-static_assert(MWMWatchSettingsRowZoomButtons == static_cast<NSInteger>(wearable::screen::SettingsRow::ZoomButtons));
-static_assert(MWMWatchControlBackToStart == static_cast<NSInteger>(wearable::screen::Control::BackToStart));
-static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::Page::HeartRate));
+// The Swift enums follow the core's by number, each entry: two swapped have the same count and the same last one.
+#define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Stop);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Trails);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Search);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Bookmarks);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, History);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Maps);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Layers);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ShareLocation);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Settings);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Compass);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, AutoZoom);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, ZoomButtons);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, LargeLabels);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, BookmarkNames);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, OutingGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, AutoPause);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Laps);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StopConfirmation);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, TurnTaps);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Voice);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, GpsAccuracy);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MaxHeartRate);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, RoutingOptions);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, BackLeads);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, OutingScreenGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Panel);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, SystemGroup);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Units);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MobileData);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, HealthConnect);
+SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Version);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Pause);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Continue);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Mark);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Back);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Stop);
+SAME_NUMBER(MWMWatchCard, wearable::screen::Card, Lap);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Controls);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Fields);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Ahead);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, MoreFields);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, Elevation);
+SAME_NUMBER(MWMWatchPage, wearable::screen::Page, HeartRate);
+SAME_NUMBER(MWMWatchView, wearable::View, Light);
+SAME_NUMBER(MWMWatchView, wearable::View, Dark);
+SAME_NUMBER(MWMWatchView, wearable::View, NeonBlue);
+SAME_NUMBER(MWMWatchView, wearable::View, Roadster);
+static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View::Count));
+#undef SAME_NUMBER
+
+@implementation MWMWatchCardItem
+
+- (instancetype)initWithCard:(MWMWatchCard)card enabled:(BOOL)isEnabled
+{
+  self = [super init];
+  if (self)
+  {
+    _card = card;
+    _isEnabled = isEnabled;
+  }
+  return self;
+}
+
+@end
 
 @implementation MWMWatchLists
 
@@ -54,26 +121,39 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
                                             .m_hasPosition = static_cast<bool>(hasPosition)}));
 }
 
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
+{
+  return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition)));
+}
+
 + (NSArray<NSNumber *> *)settings
 {
   return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));
 }
 
-+ (NSArray<NSNumber *> *)controlsCountingLaps:(BOOL)countsLaps canGoBackToStart:(BOOL)canGoBackToStart
++ (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(MWMWatchWorkout *)workout
+                                    backSetting:(MWMWatchBackSetting)backSetting
+                                     countsLaps:(BOOL)countsLaps
 {
-  return Numbers(wearable::screen::GetControls(countsLaps, canGoBackToStart));
+  NSMutableArray<MWMWatchCardItem *> * cards = [NSMutableArray array];
+  for (auto const & [card, isEnabled] : wearable::screen::GetCards(
+           workout ? &workout.session : nullptr, static_cast<wearable::BackSetting>(backSetting), countsLaps))
+    [cards addObject:[[MWMWatchCardItem alloc] initWithCard:static_cast<MWMWatchCard>(card) enabled:isEnabled]];
+  return cards;
 }
 
 + (NSArray<NSNumber *> *)pagesWithAhead:(BOOL)hasAhead
                              moreFields:(BOOL)hasMoreFields
-                              elevation:(BOOL)hasElevation
-                              heartRate:(BOOL)hasHeartRate
+                           routeHeights:(BOOL)hasRouteHeights
+                                heights:(NSUInteger)heights
+                             heartRates:(NSUInteger)heartRates
                                controls:(BOOL)hasControls
 {
   return Numbers(wearable::screen::GetPages({.m_hasAhead = static_cast<bool>(hasAhead),
                                              .m_hasMoreFields = static_cast<bool>(hasMoreFields),
-                                             .m_hasElevation = static_cast<bool>(hasElevation),
-                                             .m_hasHeartRate = static_cast<bool>(hasHeartRate),
+                                             .m_hasRouteHeights = static_cast<bool>(hasRouteHeights),
+                                             .m_heights = heights,
+                                             .m_heartRates = heartRates,
                                              .m_hasControls = static_cast<bool>(hasControls)}));
 }
 
@@ -83,6 +163,68 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   for (NSString * name in stopNames)
     names.emplace_back(name.UTF8String);
   return @(wearable::screen::GetLoopPlace(names).c_str());
+}
+
++ (NSArray<NSNumber *> *)loopLengthsByBicycle:(BOOL)isBicycle
+{
+  return Numbers(wearable::screen::GetLoopLengths(isBicycle));
+}
+
++ (NSInteger)loopLengthByBicycle:(BOOL)isBicycle nearest:(NSInteger)length
+{
+  return wearable::screen::GetLoopLength(isBicycle, static_cast<int>(length));
+}
+
++ (NSArray<NSNumber *> *)maxHeartRates
+{
+  return Numbers(wearable::screen::GetMaxHeartRates());
+}
+
+@end
+
+// A color added to the core's look is added here too.
+static_assert(wearable::kLookColorsCount == 30);
+
+@implementation MWMWatchLook
+
+- (instancetype)initWithView:(MWMWatchView)view
+{
+  self = [super init];
+  if (self)
+  {
+    auto const & look = wearable::GetLook(static_cast<wearable::View>(view));
+    _panel = look.m_panel;
+    _panelEdge = look.m_panelEdge;
+    _cardSurface = look.m_cardSurface;
+    _primaryText = look.m_primaryText;
+    _secondaryText = look.m_secondaryText;
+    _accent = look.m_accent;
+    _action = look.m_action;
+    _good = look.m_good;
+    _danger = look.m_danger;
+    _pause = look.m_pause;
+    _heart = look.m_heart;
+    _fillText = look.m_fillText;
+    _turnArrow = look.m_turnArrow;
+    _turnSurface = look.m_turnSurface;
+    _noticeText = look.m_noticeText;
+    _noticeSurface = look.m_noticeSurface;
+    _goodSurface = look.m_goodSurface;
+    _warningSurface = look.m_warningSurface;
+    _dangerSurface = look.m_dangerSurface;
+    _capsule = look.m_capsule;
+    _capsuleText = look.m_capsuleText;
+    _badge = look.m_badge;
+    _badgeSymbol = look.m_badgeSymbol;
+    _route = look.m_route;
+    _routeOutline = look.m_routeOutline;
+    _approach = look.m_approach;
+    _chevron = look.m_chevron;
+    _position = look.m_position;
+    _positionRim = look.m_positionRim;
+    _progressDone = look.m_progressDone;
+  }
+  return self;
 }
 
 @end
@@ -150,20 +292,6 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   return next ? [NSDate dateWithTimeIntervalSinceNow:*next - now] : nil;
 }
 
-+ (MWMWatchPositionMark)markWhenMoving:(BOOL)isMoving
-                            navigating:(BOOL)isNavigating
-                             wayCourse:(double)wayCourse
-                               heading:(double)heading
-{
-  auto const mark = wearable::GetPositionMark(isMoving, isNavigating, wayCourse, heading);
-  return {mark.m_kind == wearable::PositionMark::Kind::WayArrow, mark.m_angle};
-}
-
-+ (double)wayCourse:(double)course routeCourse:(double)routeCourse
-{
-  return wearable::GetWayCourse(course, routeCourse);
-}
-
 + (BOOL)isTurnPanelDue:(double)metersToTurn bicycle:(BOOL)bicycle secondsSinceTold:(double)secondsSinceTold
 {
   return wearable::screen::IsTurnPanelDue(metersToTurn, bicycle, secondsSinceTold);
@@ -186,6 +314,34 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
 
 @end
 
+@implementation MWMWatchPositionMarker
+{
+  wearable::PositionMarker _marker;
+}
+
+- (void)aimOnOuting:(BOOL)isOuting wayCourse:(double)wayCourse look:(double)look mapTurned:(BOOL)isMapTurned
+{
+  _marker.Aim(isOuting, wayCourse, look, isMapTurned);
+}
+
+- (void)step:(double)seconds
+{
+  _marker.Step(seconds);
+}
+
+- (BOOL)isSettled
+{
+  return _marker.IsSettled();
+}
+
+- (MWMWatchPositionMark)markInView:(MWMWatchView)view
+{
+  auto const mark = _marker.Get(static_cast<wearable::View>(view));
+  return {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset, mark.m_angle, mark.m_edge, mark.m_hasAccuracy};
+}
+
+@end
+
 @implementation MWMWatchHeading
 {
   wearable::PositionHeading _heading;
@@ -196,6 +352,11 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   _heading.SetCompassFilter(degrees);
 }
 
+- (void)setDistanceFilter:(double)meters
+{
+  _heading.SetDistanceFilter(meters);
+}
+
 - (void)addCompass:(double)degrees
 {
   _heading.OnCompass(degrees, Now());
@@ -204,6 +365,11 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
 - (void)stopCompass
 {
   _heading.StopCompass();
+}
+
+- (void)setOuting:(BOOL)isOuting
+{
+  _heading.SetOuting(isOuting);
 }
 
 - (void)setMoving:(BOOL)isMoving
@@ -223,10 +389,10 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   return _heading.GetLook().value_or(-1);
 }
 
-- (double)course
+- (double)wayCourseOnRoute:(double)routeCourse
 {
   _heading.Advance(Now());
-  return _heading.GetCourse().value_or(-1);
+  return _heading.GetWayCourse(routeCourse);
 }
 
 - (double)speed
@@ -240,13 +406,28 @@ static_assert(MWMWatchPageHeartRate == static_cast<NSInteger>(wearable::screen::
   return _heading.IsSettled();
 }
 
-+ (double)turnMap:(MWMWatchMapTurn)turn
-          current:(double)current
-        wayCourse:(double)wayCourse
-             look:(double)look
-            force:(BOOL)force
++ (BOOL)mayTurnMapOnOuting:(BOOL)isOuting usesCompass:(BOOL)usesCompass
 {
-  return wearable::TurnMap(static_cast<wearable::MapTurn>(turn), current, wayCourse, look, force);
+  return wearable::MayTurnMap(isOuting, usesCompass);
+}
+
++ (double)turnMapOnOuting:(BOOL)isOuting
+                headingUp:(BOOL)isHeadingUp
+                  current:(double)current
+                wayCourse:(double)wayCourse
+                     look:(double)look
+                    force:(BOOL)force
+{
+  return wearable::TurnMap(wearable::GetMapTurn(isOuting, isHeadingUp), current, wayCourse, look, force);
+}
+
++ (BOOL)isMapTurnedOnOuting:(BOOL)isOuting
+                  headingUp:(BOOL)isHeadingUp
+                  wasTurned:(BOOL)wasTurned
+                  wayCourse:(double)wayCourse
+                       look:(double)look
+{
+  return wearable::IsMapTurned(wearable::GetMapTurn(isOuting, isHeadingUp), wasTurned, wayCourse, look);
 }
 
 @end

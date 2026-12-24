@@ -19,8 +19,18 @@ internal sealed interface Course {
      * nearest point is much closer (run G3).
      */
     class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true, val fromStart: Boolean = false) : Course
+
+    /** Back along the walked track, always from its first point. */
+    class OfWayBack(val back: WayBack) : Course
 }
 
 /** Latitude and longitude pairs the other way. */
 internal fun reversed(latLons: FloatArray) =
     FloatArray(latLons.size) { i -> latLons[latLons.size - 2 - i / 2 * 2 + i % 2] }
+
+/** A trail's or a track's name, for the map; not that of a line taken over from the phone or recovered. */
+internal fun Course.routeName(destination: Navigator.Point?): String = when (this) {
+    is Course.OfTrail -> trail.name
+    is Course.OfTrack -> destination?.name.orEmpty().takeIf { hasApproach }.orEmpty()
+    is Course.OfWayBack, Course.Roads -> ""
+}

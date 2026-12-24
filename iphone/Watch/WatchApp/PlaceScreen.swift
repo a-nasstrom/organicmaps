@@ -6,6 +6,7 @@ import SwiftUI
 /// stop" while there is a route) and "Route to". "Details" shows the rest: the week, its phone and other
 /// details, its descriptions, its coordinates and sharing it.
 struct PlaceScreen: View {
+  @Environment(\.palette) private var palette
   let place: SelectedPlace
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
@@ -108,7 +109,7 @@ struct PlaceScreen: View {
     if isAppending {
       return AnyView(HStack(spacing: 4) {
         save
-        actionButton(L("route_add_destination"), .addNext, tint: .blue) {
+        actionButton(L("route_add_destination"), .addNext, tint: palette.action) {
           app.selection = nil
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         }
@@ -138,7 +139,7 @@ struct PlaceScreen: View {
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         }
       }
-      actionButton(L("p2p_to_here"), .finish, tint: .blue) {
+      actionButton(L("p2p_to_here"), .finish, tint: palette.action) {
         app.selection = nil
         app.route(to: title, latitude: latitude, longitude: longitude)
       }
@@ -157,7 +158,7 @@ struct PlaceScreen: View {
         .foregroundStyle(tint)
         .padding(.horizontal, 2)
         .frame(maxWidth: .infinity, minHeight: 46)
-        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        .background(palette.primaryText.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
     .buttonStyle(.plain)
     .accessibilityLabel(title)
@@ -258,6 +259,7 @@ struct PlaceScreen: View {
 
 /// Whether it is open now and when that changes, in one line under the place's name.
 private struct OpeningHoursStatusLine: View {
+  @Environment(\.palette) private var palette
   let openingHours: String
 
   var body: some View {
@@ -265,7 +267,7 @@ private struct OpeningHoursStatusLine: View {
     var nextChange: NSDate?
     let state = WatchPlaceInfo.openingState(of: openingHours, at: now, nextChange: &nextChange)
     if let status = OpeningHoursSection.status(state, next: nextChange as Date?, now: now) {
-      (Text(status.state).foregroundStyle(status.color)
+      (Text(status.state).foregroundStyle(status.isOpen ? palette.good : palette.danger)
         + Text(status.details.map { " • " + $0 } ?? "").foregroundStyle(.secondary))
         .font(.footnote)
         .lineLimit(2)
@@ -275,6 +277,7 @@ private struct OpeningHoursStatusLine: View {
 
 /// Whether it is open now and when that changes, in the phone's words; a tap shows the week.
 private struct OpeningHoursSection: View {
+  @Environment(\.palette) private var palette
   let openingHours: String
   @State private var showsWeek = true
 
@@ -291,7 +294,7 @@ private struct OpeningHoursSection: View {
           VStack(alignment: .leading, spacing: 1) {
             if let status = Self.status(state, next: nextChange as Date?, now: now) {
               Text(status.state)
-                .foregroundStyle(status.color)
+                .foregroundStyle(status.isOpen ? palette.good : palette.danger)
               if let details = status.details {
                 Text(details)
                   .font(.footnote)
@@ -365,12 +368,12 @@ private struct OpeningHoursSection: View {
 
   /// As the phone's place page: open or closed now, and when that changes when it is soon.
   static func status(_ state: WatchOpeningState, next: Date?,
-                     now: Date) -> (state: String, color: Color, details: String?)? {
+                     now: Date) -> (state: String, isOpen: Bool, details: String?)? {
     switch state {
     case .allDay:
-      return (L("twentyfour_seven"), .green, nil)
+      return (L("twentyfour_seven"), true, nil)
     case .open:
-      guard let next else { return (L("editor_time_open"), .green, nil) }
+      guard let next else { return (L("editor_time_open"), true, nil) }
       let minutes = Int(next.timeIntervalSince(now) / 60)
       let time = next.formatted(date: .omitted, time: .shortened)
       let details: String? = if minutes < 3 * 60 {
@@ -380,9 +383,9 @@ private struct OpeningHoursSection: View {
       } else {
         nil
       }
-      return (L("editor_time_open"), .green, details)
+      return (L("editor_time_open"), true, details)
     case .closed:
-      guard let next else { return (L("closed_now"), .red, nil) }
+      guard let next else { return (L("closed_now"), false, nil) }
       let minutes = Int(next.timeIntervalSince(now) / 60)
       let time = next.formatted(date: .omitted, time: .shortened)
       let details: String? = if minutes < 3 * 60 {
@@ -396,7 +399,7 @@ private struct OpeningHoursSection: View {
       } else {
         nil
       }
-      return (L("closed_now"), .red, details)
+      return (L("closed_now"), false, details)
     default:
       return nil
     }
@@ -425,11 +428,37 @@ private struct ExpandableText: View {
 /// height and how far it is; a tap opens its details, the cross closes it. The buttons under it plan the
 /// route (PlaceButtons).
 struct PlaceCard: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
+  /// Of an outing, in the map's part: too narrow for the system's bar and for a cross beside the text, both are a row of
+  /// buttons in the card.
+  let isBesidePanel: Bool
 
   var body: some View {
+    VStack(spacing: 4) {
+      info
+      if isBesidePanel {
+        HStack(spacing: 4) {
+          Button {
+            app.selection = nil
+          } label: {
+            Image(systemName: "xmark")
+          }
+          .accessibilityLabel(L("close"))
+          PlaceButtons(isInCard: true)
+        }
+        .font(.footnote.weight(.semibold))
+        .buttonStyle(CardButtonStyle())
+        .padding(.horizontal, 4)
+      }
+    }
+    .padding(.vertical, 4)
+    .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+  }
+
+  @ViewBuilder private var info: some View {
     if let place = app.selection {
       HStack(spacing: 4) {
         Button {
@@ -452,11 +481,9 @@ struct PlaceCard: View {
                   .font(.footnote.weight(.semibold))
               }
               if let facts {
-                Text(facts)
+                Marquee(fitScale: 0.7) { Text(facts) }
                   .font(.caption2)
                   .foregroundStyle(.secondary)
-                  .lineLimit(1)
-                  .minimumScaleFactor(0.7)
               }
             }
             Spacer(minLength: 0)
@@ -464,21 +491,21 @@ struct PlaceCard: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        Button {
-          app.selection = nil
-        } label: {
-          Image(systemName: "xmark")
-            .font(.footnote.weight(.semibold))
-            .frame(width: 28, height: 28)
-            .background(.white.opacity(0.15), in: Circle())
+        if !isBesidePanel {
+          Button {
+            app.selection = nil
+          } label: {
+            Image(systemName: "xmark")
+              .font(.footnote.weight(.semibold))
+              .frame(width: 28, height: 28)
+              .background(palette.primaryText.opacity(0.15), in: Circle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(L("close"))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L("close"))
       }
       .padding(.leading, 8)
       .padding(.trailing, 4)
-      .padding(.vertical, 4)
-      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
     }
   }
 
@@ -514,14 +541,29 @@ struct PlaceCard: View {
   }
 }
 
+/// A round button of the card beside the panel; they share its row.
+private struct CardButtonStyle: ButtonStyle {
+  @Environment(\.palette) private var palette
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .frame(maxWidth: .infinity, minHeight: 32)
+      .background(palette.primaryText.opacity(configuration.isPressed ? 0.3 : 0.15), in: Capsule())
+      .contentShape(Capsule())
+  }
+}
+
 /// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
 /// is a route, and "Add destination" while it is planned), "Route to"; only "Add destination" while the next points are added from the route's
 /// overview; "Remove stop" for a point of the route. As the bar spreads them: one in the middle, two at the
 /// sides, three at the sides and in the middle, four evenly; the route's way on (finish, next point) last.
 struct PlaceButtons: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var library: WatchLibrary
+  /// Of an outing: in the card, no bar.
+  var isInCard = false
 
   var body: some View {
     if let place = app.selection {
@@ -535,7 +577,7 @@ struct PlaceButtons: View {
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         } label: {
           RouteIcon.addNext.image(size: 24)
-            .foregroundStyle(.blue)
+            .foregroundStyle(palette.action)
         }
         .accessibilityLabel(L("route_add_destination"))
       } else if place.routePoint != nil {
@@ -547,16 +589,17 @@ struct PlaceButtons: View {
         Spacer()
       } else if !navigator.canChangeRoute {
         // A place does not change the route being followed: it can only be saved.
-        Spacer()
         saveButton(title: title, latitude: latitude, longitude: longitude)
-        Spacer()
       } else {
-        Button {
-          app.route(from: title, latitude: latitude, longitude: longitude)
-        } label: {
-          RouteIcon.start.image(size: 24)
+        // An outing goes from where the user is.
+        if !isInCard {
+          Button {
+            app.route(from: title, latitude: latitude, longitude: longitude)
+          } label: {
+            RouteIcon.start.image(size: 24)
+          }
+          .accessibilityLabel(L("p2p_from_here"))
         }
-        .accessibilityLabel(L("p2p_from_here"))
         if navigator.canAddStop {
           Button {
             app.addStop(name: title, latitude: latitude, longitude: longitude)
@@ -581,7 +624,7 @@ struct PlaceButtons: View {
         } label: {
           // The buttons are alike, their icons colored: the finish's flag in blue.
           RouteIcon.finish.image(size: 24)
-            .foregroundStyle(.blue)
+            .foregroundStyle(palette.action)
         }
         .accessibilityLabel(L("p2p_to_here"))
         .mainAction(app.path.isEmpty)
@@ -608,6 +651,7 @@ struct PlaceButtons: View {
 /// point: "From" or "To"; and the next point while they are added from the route's overview. The point is
 /// chosen on the map or found by the search; the cross ends it.
 struct RoutePointHint: View {
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
@@ -631,7 +675,7 @@ struct RoutePointHint: View {
       }
       .padding(.horizontal, 10)
       .padding(.vertical, 6)
-      .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
+      .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
     }
   }
 
@@ -640,7 +684,7 @@ struct RoutePointHint: View {
       Image(systemName: image)
         .font(.footnote.weight(.semibold))
         .frame(width: 26, height: 26)
-        .background(.white.opacity(0.15), in: Circle())
+        .background(palette.primaryText.opacity(0.15), in: Circle())
     }
     .buttonStyle(.plain)
   }
@@ -690,9 +734,9 @@ enum RouteIcon {
             .offset(x: size * 0.22, y: size * 0.18)
         }
     // Red, as every removal: plainly not another way of the route.
-    case .remove: Self.asset("ic_remove_route_point", size: size).foregroundStyle(.red)
+    case .remove: Self.asset("ic_remove_route_point", size: size).modifier(RoleColor(role: \.danger))
     case .save: Self.symbol("heart", size: size * 0.85)
-    case .saved: Self.symbol("heart.fill", size: size * 0.85).foregroundStyle(.red)
+    case .saved: Self.symbol("heart.fill", size: size * 0.85).modifier(RoleColor(role: \.heart))
     }
   }
 
@@ -706,5 +750,15 @@ enum RouteIcon {
       .resizable()
       .scaledToFit()
       .frame(width: size, height: size)
+  }
+}
+
+/// For the icons, which are not views themselves.
+private struct RoleColor: ViewModifier {
+  let role: WatchPalette.Role
+  @Environment(\.palette) private var palette
+
+  func body(content: Content) -> some View {
+    content.foregroundStyle(palette[dynamicMember: role])
   }
 }

@@ -45,7 +45,7 @@ internal data class NavigationState(
     val isFinished: Boolean,
     val isStopReached: Boolean,
     val isWrongWay: Boolean,
-    /** Off the route for sure, not a position or two of drift. */
+    /** Off the route for sure, not a position or two of drift, as the screens show it: not in a break of a way back. */
     val isOffRoute: Boolean,
     /**
      * On the way to the route's start: [metersLeft] and [secondsLeft] are to it, the arrival the whole way; shown "to
@@ -71,6 +71,11 @@ internal data class NavigationState(
     /** Where to rejoin the route ahead: how far and which way, degrees from the north, negative when not known. */
     val rejoinMeters: Double,
     val rejoinCourse: Double,
+    /**
+     * For the panel: how far the route is, from the first position off it; null on it and where another way is no
+     * mistake.
+     */
+    val metersToRoute: Double?,
     val nextStreet: String,
     /** What to say now; empty for nothing. */
     val voiceText: String,
@@ -89,6 +94,8 @@ internal data class NavigationState(
      * after it, with the rests; the arrival is now + this. The phone's turn: its own time left, none when it sent none.
      */
     val arrivalSeconds: Double? = null,
+    /** In a break of a way back: the way there is the map's proposal, off it a new one is built, nothing is told. */
+    val isInBreak: Boolean = false,
 ) {
     data class Snap(val lat: Double, val lon: Double, val course: Double)
 
@@ -98,13 +105,13 @@ internal data class NavigationState(
             if (bytes.isEmpty()) return null
             val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             val flags = buffer.int
+
             fun flag(bit: Int) = flags and (1 shl bit) != 0
-            val isWrongWay = flag(WRONG_WAY)
             return NavigationState(
                 onRoute = flag(ON_ROUTE),
                 isFinished = flag(FINISHED),
                 isStopReached = flag(STOP_REACHED),
-                isWrongWay = isWrongWay,
+                isWrongWay = flag(WRONG_WAY),
                 isOffRoute = flag(OFF_ROUTE),
                 isOnApproach = flag(ON_APPROACH),
                 notice = Notice.entries[buffer.int],
@@ -116,13 +123,10 @@ internal data class NavigationState(
                 secondsLeft = buffer.double,
                 routeMetersLeft = buffer.double,
                 completion = buffer.double,
-                // The user going against the route is not turned along it.
-                snap =
-                    Snap(buffer.double, buffer.double, buffer.double)
-                        .let { if (isWrongWay) it.copy(course = -1.0) else it }
-                        .takeIf { flag(SNAPPED) },
+                snap = Snap(buffer.double, buffer.double, buffer.double).takeIf { flag(SNAPPED) },
                 rejoinMeters = buffer.double,
                 rejoinCourse = buffer.double,
+                metersToRoute = buffer.double.takeUnless { it.isNaN() },
                 nextStreet = buffer.text(),
                 voiceText = buffer.text(),
                 isRouteStarted = flag(ROUTE_STARTED),
@@ -131,6 +135,7 @@ internal data class NavigationState(
                 isTurnPanelDue = flag(TURN_PANEL_DUE),
                 hasMapHere = flag(HAS_MAP_HERE),
                 arrivalSeconds = buffer.double,
+                isInBreak = flag(IN_BREAK),
             )
         }
 
@@ -146,6 +151,7 @@ internal data class NavigationState(
         private const val BRIEF = 9
         private const val TURN_PANEL_DUE = 10
         private const val HAS_MAP_HERE = 11
+        private const val IN_BREAK = 12
     }
 }
 

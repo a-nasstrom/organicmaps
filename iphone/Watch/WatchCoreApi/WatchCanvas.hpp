@@ -9,6 +9,7 @@
 
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 
 // CoreGraphics + CoreText backend of cpu_render for watchOS. All drawing contexts here are flipped:
@@ -18,8 +19,8 @@ namespace watch
 // Rasterizes the geometry of a tile into an opaque image of list.m_tileSizePx pixels.
 CGImageRef CreateTileImage(cpu_render::DisplayList const & list) CF_RETURNS_RETAINED;
 
-// Creates an opaque bitmap context of the given size, flipped to cpu_render coordinates.
-CGContextRef CreateFlippedContext(size_t widthPx, size_t heightPx) CF_RETURNS_RETAINED;
+// Creates a bitmap context of the given size, flipped to cpu_render coordinates: opaque, or clear at first.
+CGContextRef CreateFlippedContext(size_t widthPx, size_t heightPx, bool isOpaque = true) CF_RETURNS_RETAINED;
 
 void SetFillColor(CGContextRef context, cpu_render::ColorArgb color);
 
@@ -49,8 +50,31 @@ private:
   std::map<std::string, CGImageRef> m_images;
 };
 
-void DrawOverlays(CGContextRef context, cpu_render::PlacedOverlays const & overlays, SymbolImages & symbols);
+// The texts, the capsules and the user's marks, each drawn once upright into an image of its own: the labels of a frame
+// are mostly those of the last one. Used from the render queue only.
+class LabelImages
+{
+public:
+  LabelImages() = default;
+  ~LabelImages() { Clear(); }
+  LabelImages(LabelImages const &) = delete;
+  LabelImages & operator=(LabelImages const &) = delete;
 
-// Tracks, the route and the marks; their labels are drawn with the overlays.
+  CGImageRef GetText(cpu_render::PlacedText const & text);
+  CGImageRef GetCapsule(cpu_render::PlacedCapsule const & capsule);
+  // Its center is the image's.
+  CGImageRef GetMark(wearable::UserFrame::Mark const & mark);
+  void Clear();
+
+private:
+  // The text, its size, color and halo; the fill of a capsule, 0 for a text alone. A mark's shape, radius and colors.
+  using Key = std::tuple<std::string, float, cpu_render::ColorArgb, cpu_render::ColorArgb, cpu_render::ColorArgb>;
+
+  CGImageRef Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize, cpu_render::ColorArgb fill);
+
+  std::map<Key, CGImageRef> m_images;
+};
+
+// Tracks and the route, which lie on the map; the marks and the labels stand over it.
 void DrawUserFrame(CGContextRef context, wearable::UserFrame const & frame);
 }  // namespace watch

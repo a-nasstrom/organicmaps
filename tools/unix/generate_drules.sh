@@ -15,15 +15,16 @@ function BuildStyle() {
   styleType=$1
   styleName=$2
   outBase=$3
+  sidePath=${4:-$DATA_PATH}
   echo "Building drawing rules for style $styleType/$styleName"
   # Each invocation also (re)writes the side files (classificator.txt, types.txt, visibility.txt,
-  # colors.txt, patterns.txt) into DATA_PATH; the single-variant drules go to a temp dir and are
+  # colors.txt, patterns.txt) into sidePath; the single-variant drules go to a temp dir and are
   # packed into family files below.
   python3 "$KOTHIC/libkomwm.py" \
     -s "$DATA_PATH/styles/$styleType/$styleName/style.mapcss" \
     -o "$outBase" \
     -p "$DATA_PATH/styles/$styleType/include/" \
-    -d "$DATA_PATH"
+    -d "$sidePath"
 }
 
 # Cleanup the side files produced by libkomwm.
@@ -42,6 +43,14 @@ BuildStyle outdoors dark     "$TMP_DIR/outdoors_dark"
 BuildStyle vehicle  light    "$TMP_DIR/vehicle_light"
 BuildStyle vehicle  dark     "$TMP_DIR/vehicle_dark"
 
+# The watches' own styles, with the structure of outdoors/dark. Their side files go to a temp dir, so that nothing
+# bundled into the phone apps depends on them.
+WATCH_SIDE_DIR="$TMP_DIR/watch_side"
+mkdir "$WATCH_SIDE_DIR"
+cp "$DATA_PATH/mapcss-mapping.csv" "$DATA_PATH/mapcss-dynamic.txt" "$WATCH_SIDE_DIR"
+BuildStyle outdoors neon     "$TMP_DIR/outdoors_neon"     "$WATCH_SIDE_DIR"
+BuildStyle outdoors roadster "$TMP_DIR/outdoors_roadster" "$WATCH_SIDE_DIR"
+
 # Pack each family's light + dark variants into a single file with a per-variant color palette.
 echo "Packing light/dark variants into family files..."
 python3 "$KOTHIC/merge_variants.py" "$DATA_PATH/drules_default" \
@@ -50,6 +59,9 @@ python3 "$KOTHIC/merge_variants.py" "$DATA_PATH/drules_outdoors" \
   light "$TMP_DIR/outdoors_light.bin" dark "$TMP_DIR/outdoors_dark.bin"
 python3 "$KOTHIC/merge_variants.py" "$DATA_PATH/drules_vehicle" \
   light "$TMP_DIR/vehicle_light.bin"  dark "$TMP_DIR/vehicle_dark.bin"
+# Bundled into the watch apps only.
+python3 "$KOTHIC/merge_variants.py" "$DATA_PATH/drules_watch" \
+  neon "$TMP_DIR/outdoors_neon.bin"   roadster "$TMP_DIR/outdoors_roadster.bin"
 
 # The designer builds styles at runtime into a single-variant file; ship the default light one.
 cp "$TMP_DIR/default_light.bin" "$DATA_PATH/drules_design.bin"

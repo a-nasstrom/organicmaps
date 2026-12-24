@@ -302,6 +302,7 @@ struct NavigationsScreen: View {
 }
 
 private struct NavigationRow: View {
+  @Environment(\.palette) private var palette
   let summary: WorkoutSummary
   @EnvironmentObject private var workout: WorkoutSession
   @EnvironmentObject private var model: MapModel
@@ -329,7 +330,7 @@ private struct NavigationRow: View {
           Text(details)
           if let heartRate = summary.averageHeartRate {
             Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
-              .foregroundStyle(workout.color(ofHeartRate: heartRate))
+              .foregroundStyle(workout.color(ofHeartRate: heartRate) ?? palette.heart)
           }
         }
         .font(.caption2)
@@ -365,6 +366,7 @@ struct NavigationSummaryScreen: View {
 /// The summary of a navigation, as the Fitness app shows a workout: the totals, the heart rate, speed and
 /// elevation charts, the splits and the way on the map.
 struct WorkoutSummaryScreen: View {
+  @Environment(\.palette) private var palette
   let summary: WorkoutSummary
   /// Closes the screen before the map shows the way.
   var onShowMap: (() -> Void)?
@@ -427,10 +429,15 @@ struct WorkoutSummaryScreen: View {
       }
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          MarqueeLabel(L(title.key), systemImage: title.image)
-            .font(.headline)
-            .foregroundStyle(summary.reached ? .green : .orange)
-            .fixedSize(horizontal: false, vertical: true)
+          // The words before their symbol: it goes where both have no room.
+          ViewThatFits(in: .horizontal) {
+            Label(L(title.key), systemImage: title.image)
+              .lineLimit(1)
+              .fixedSize()
+            MarqueeText(text: L(title.key), fitScale: 0.7)
+          }
+          .font(.headline)
+          .foregroundStyle(summary.reached ? palette.good : palette.accent)
           if let name = name ?? (summary.name.isEmpty ? nil : summary.name), !name.isEmpty {
             MarqueeText(text: name)
               .font(.footnote)
@@ -443,8 +450,8 @@ struct WorkoutSummaryScreen: View {
       Section {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
           GridRow {
-            value(L("watch_elapsed_time"), .yellow, Duration.seconds(summary.duration).formattedForRoute)
-            value(L("placepage_distance"), .green, WatchDistance(value: summary.distanceMeters, unit: .meters).formatted)
+            value(L("watch_elapsed_time"), palette.pause, Duration.seconds(summary.duration).formattedForRoute)
+            value(L("placepage_distance"), palette.good, WatchDistance(value: summary.distanceMeters, unit: .meters).formatted)
           }
           GridRow {
             if isPedestrian {
@@ -454,17 +461,17 @@ struct WorkoutSummaryScreen: View {
               value(L("watch_average_speed"), .cyan, summary.duration > 0
                 ? Measurement.speed(summary.distanceMeters / summary.duration) : "–")
             }
-            value(L("watch_heart_rate"), summary.averageHeartRate.map(workout.color(ofHeartRate:)) ?? .red,
+            value(L("watch_heart_rate"), summary.averageHeartRate.flatMap(workout.color(ofHeartRate:)) ?? palette.heart,
                   summary.averageHeartRate.map { "\(Int($0.rounded()))" } ?? "–")
           }
           GridRow {
-            value(L("elevation_profile_ascent"), .green, summary.ascentMeters.map(Measurement.altitude) ?? "–")
-            value(L("elevation_profile_descent"), .green, summary.descentMeters.map(Measurement.altitude) ?? "–")
+            value(L("elevation_profile_ascent"), palette.good, summary.ascentMeters.map(Measurement.altitude) ?? "–")
+            value(L("elevation_profile_descent"), palette.good, summary.descentMeters.map(Measurement.altitude) ?? "–")
           }
           if let low = analysis.minAltitude, let high = analysis.maxAltitude {
             GridRow {
-              value(L("elevation_profile_min_elevation"), .green, Measurement.altitude(low.intValue))
-              value(L("elevation_profile_max_elevation"), .green, Measurement.altitude(high.intValue))
+              value(L("elevation_profile_min_elevation"), palette.good, Measurement.altitude(low.intValue))
+              value(L("elevation_profile_max_elevation"), palette.good, Measurement.altitude(high.intValue))
             }
           }
           // How much of the way went up and down, the rest flat, as Samsung Health's slopes.
@@ -475,12 +482,12 @@ struct WorkoutSummaryScreen: View {
             }
           }
           GridRow {
-            value(L("watch_steps"), .orange, summary.steps.map { $0.formatted() } ?? "–")
+            value(L("watch_steps"), palette.accent, summary.steps.map { $0.formatted() } ?? "–")
             value(L("watch_active_energy"), .pink, summary.energyKcal.map(Measurement.energy) ?? "–")
           }
           GridRow {
             if isPedestrian {
-              value(L("watch_cadence"), .orange, cadence.map { "\($0)" } ?? "–")
+              value(L("watch_cadence"), palette.accent, cadence.map { "\($0)" } ?? "–")
               value(L("watch_best_pace"), .cyan, analysis.maxSpeed > 0
                 ? Self.pace(distance: analysis.maxSpeed * 60, duration: 60) ?? "–" : "–")
             } else {
@@ -538,7 +545,7 @@ struct WorkoutSummaryScreen: View {
           ForEach(Array(laps.enumerated()), id: \.offset) { index, lap in
             HStack {
               Text("\(index + 1)")
-                .foregroundStyle(.yellow)
+                .foregroundStyle(palette.pause)
                 .frame(width: 20, alignment: .leading)
               Text(WatchDistance(value: lap.meters, unit: .meters).formatted)
               Spacer()
@@ -612,7 +619,7 @@ struct WorkoutSummaryScreen: View {
       }
     }
     .chartXScale(domain: 0 ... WorkoutCharts.minutes(of: summary.samples))
-    .chartXAxis { WorkoutCharts.timeAxis }
+    .chartXAxis { WorkoutCharts.timeAxis(of: summary.samples) }
     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
     .frame(height: 80)
     .padding(.top, WorkoutCharts.topPadding)
@@ -634,17 +641,19 @@ struct WorkoutSummaryScreen: View {
             navigator.arrival = nil
           } label: {
             MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
+              .foregroundStyle(palette.fillText)
           }
           .buttonStyle(.borderedProminent)
-          .tint(.green)
+          .tint(palette.good)
         } else {
           Button {
             navigator.arrival = nil
           } label: {
             MarqueeLabel(L("done"), systemImage: "checkmark")
+              .foregroundStyle(palette.fillText)
           }
           .buttonStyle(.borderedProminent)
-          .tint(.green)
+          .tint(palette.good)
         }
       }
       if summary.track.latLons.count > 1 {
@@ -717,8 +726,13 @@ struct HeartRateZones: View {
   static func color(of heartRate: Double, maxHeartRate: Double) -> Color {
     let bounds = WatchWorkoutAnalysis.zoneBounds.map(\.doubleValue)
     guard heartRate >= bounds[0] * maxHeartRate else { return restColor }
-    let zone = bounds.dropFirst().firstIndex { heartRate < $0 * maxHeartRate }.map { $0 - 1 } ?? colors.count - 1
-    return colors[zone]
+    let zone = bounds.dropFirst().firstIndex { heartRate < $0 * maxHeartRate } ?? colors.count
+    return color(ofZone: zone)
+  }
+
+  /// 1 to 5, 0 below the first.
+  static func color(ofZone zone: Int) -> Color {
+    zone > 0 ? colors[zone - 1] : restColor
   }
 
   /// A line's colors by zone from its lowest to its highest heart rate, for a gradient upwards. The colors
@@ -774,6 +788,7 @@ struct HeartRateZones: View {
 /// The splits in one compact table, as Samsung Health's laps: the kilometer (or mile, the rest in its
 /// share), its pace or speed and its average heart rate under their symbols; the fastest in orange.
 struct SplitsTable: View {
+  @Environment(\.palette) private var palette
   let splits: [WatchSplit]
   let unitMeters: Double
   let isPedestrian: Bool
@@ -789,7 +804,7 @@ struct SplitsTable: View {
         Image(systemName: isPedestrian ? "stopwatch" : "speedometer")
         if hasHeartRate {
           Image(systemName: "heart.fill")
-            .foregroundStyle(.red)
+            .foregroundStyle(palette.heart)
         }
       }
       .font(.caption2)
@@ -797,14 +812,14 @@ struct SplitsTable: View {
       ForEach(Array(splits.enumerated()), id: \.offset) { index, split in
         GridRow {
           Text(label(of: split, index: index))
-            .foregroundStyle(split.isFastest ? .orange : .secondary)
+            .foregroundStyle(split.isFastest ? palette.accent : .secondary)
           Text(value(of: split))
-            .foregroundStyle(split.isFastest ? .orange : .primary)
+            .foregroundStyle(split.isFastest ? palette.accent : .primary)
           if hasHeartRate {
             Text(split.averageHeartRate.map { "\($0.intValue)" } ?? "–")
               .foregroundStyle(split.averageHeartRate.map {
-                maxHeartRate > 0 ? HeartRateZones.color(of: $0.doubleValue, maxHeartRate: maxHeartRate) : .red
-              } ?? .red)
+                maxHeartRate > 0 ? HeartRateZones.color(of: $0.doubleValue, maxHeartRate: maxHeartRate) : palette.heart
+              } ?? palette.heart)
           }
         }
         .font(.footnote.monospacedDigit())
@@ -847,16 +862,24 @@ enum WorkoutCharts {
     max(samples.last?.time ?? 0, 60) / 60
   }
 
-  /// Minutes since the start.
-  static var timeAxis: some AxisContent {
-    AxisMarks(values: .automatic(desiredCount: 3)) { value in
+  /// Minutes since the start: whole ones, or the labels of a short workout repeat; three at most.
+  static func timeAxis(of samples: [WorkoutSample]) -> some AxisContent {
+    let end = minutes(of: samples)
+    let steps = [1, 2, 5, 10, 15, 30, 60, 120, 180, 300, 720]
+    let step = Double(steps.first { end / Double($0) < 3 } ?? 1440)
+    return AxisMarks(values: Array(stride(from: 0, through: end, by: step))) { value in
+      let minutes = value.as(Double.self) ?? 0
       AxisGridLine()
-      AxisValueLabel {
-        if let minutes = value.as(Double.self) {
-          Text(Duration.seconds(minutes * 60).formattedForRoute)
-        }
+      AxisValueLabel(anchor: labelAnchor(at: minutes, of: end)) {
+        Text(Duration.seconds(minutes * 60).formattedForRoute)
       }
     }
+  }
+
+  /// A label under its line, but for the ends of the axis, where it would be cut.
+  static func labelAnchor(at value: Double, of end: Double) -> UnitPoint {
+    let share = value / end
+    return share < 0.15 ? .topLeading : share > 0.85 ? .topTrailing : .top
   }
 
   /// Drawn anew only when a sample comes: they come each few seconds, the screen each second.
@@ -868,6 +891,7 @@ enum WorkoutCharts {
 /// The heart rate over the workout in the zones' colors when the maximum is known, as the zones under it; red
 /// without; its average dashed.
 struct WorkoutHeartRateChart: View, Equatable {
+  @Environment(\.palette) private var palette
   let samples: [WorkoutSample]
   let average: Double?
   let maximum: Double?
@@ -887,14 +911,14 @@ struct WorkoutHeartRateChart: View, Equatable {
     let highest = points.map(\.1).max() ?? 180
     let hasZones = maxHeartRate > 0
     let color = { (heartRate: Double) in
-      hasZones ? HeartRateZones.color(of: heartRate, maxHeartRate: maxHeartRate) : .red
+      hasZones ? HeartRateZones.color(of: heartRate, maxHeartRate: maxHeartRate) : palette.heart
     }
     // One gradient over the line, by height: as cheap to draw as a single color.
     let lineStyle: AnyShapeStyle = hasZones
       ? AnyShapeStyle(LinearGradient(gradient: HeartRateZones.gradient(from: lowest, to: highest,
                                                                        maxHeartRate: maxHeartRate),
                                      startPoint: .bottom, endPoint: .top))
-      : AnyShapeStyle(Color.red)
+      : AnyShapeStyle(palette.heart)
     return VStack(alignment: .leading, spacing: 2) {
       if let average, let maximum {
         (Text("\(L("watch_average")) ").foregroundColor(.secondary)
@@ -919,7 +943,7 @@ struct WorkoutHeartRateChart: View, Equatable {
       }
       .chartYScale(domain: (lowest - 10) ... (highest + 10))
       .chartXScale(domain: 0 ... WorkoutCharts.minutes(of: samples))
-      .chartXAxis { WorkoutCharts.timeAxis }
+      .chartXAxis { WorkoutCharts.timeAxis(of: samples) }
       .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
       .frame(height: 80)
       .padding(.top, WorkoutCharts.topPadding)
@@ -929,6 +953,7 @@ struct WorkoutHeartRateChart: View, Equatable {
 
 /// The heights over the way done, filled green down from the line.
 struct WorkoutAltitudeChart: View, Equatable {
+  @Environment(\.palette) private var palette
   let samples: [WorkoutSample]
 
   static func == (lhs: Self, rhs: Self) -> Bool {
@@ -943,27 +968,27 @@ struct WorkoutAltitudeChart: View, Equatable {
     let low = points.map(\.1).min() ?? 0
     let high = points.map(\.1).max() ?? 0
     let padding = max((high - low) * 0.1, 10)
+    let length = max(points.last?.0 ?? 1, 1)
     return Chart {
       ForEach(points.indices, id: \.self) { index in
         AreaMark(x: .value("distance", points[index].0), yStart: .value("low", low - padding),
                  yEnd: .value("altitude", points[index].1))
-          .foregroundStyle(.linearGradient(colors: [.green.opacity(0.6), .green.opacity(0.1)], startPoint: .top,
+          .foregroundStyle(.linearGradient(colors: [palette.good.opacity(0.6), palette.good.opacity(0.1)], startPoint: .top,
                                            endPoint: .bottom))
           .interpolationMethod(.catmullRom)
         LineMark(x: .value("distance", points[index].0), y: .value("altitude", points[index].1))
-          .foregroundStyle(.green)
+          .foregroundStyle(palette.good)
           .interpolationMethod(.catmullRom)
       }
     }
     .chartYScale(domain: (low - padding) ... (high + padding))
-    .chartXScale(domain: 0 ... max(points.last?.0 ?? 1, 1))
+    .chartXScale(domain: 0 ... length)
     .chartXAxis {
       AxisMarks(values: .automatic(desiredCount: 3)) { value in
+        let meters = value.as(Double.self) ?? 0
         AxisGridLine()
-        AxisValueLabel {
-          if let meters = value.as(Double.self) {
-            Text(WatchDistance(value: meters, unit: .meters).formatted)
-          }
+        AxisValueLabel(anchor: WorkoutCharts.labelAnchor(at: meters, of: length)) {
+          Text(WatchDistance(value: meters, unit: .meters).formatted)
         }
       }
     }

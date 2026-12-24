@@ -16,7 +16,7 @@ internal class MarkTracker(private val onMovingChanged: () -> Unit, private val 
     private val tracker = WearMapNative.nativeTrackerCreate()
     private var workoutMark: WorkoutMark? = null
 
-    /** Moving now, by the workout's own stop: the course is the arrow's only then. */
+    /** Moving now, by the workout's own stop: the course is trusted then. */
     var isMoving = false
         private set
     var isPositionLost = false

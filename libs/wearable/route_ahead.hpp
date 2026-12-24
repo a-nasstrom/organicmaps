@@ -11,6 +11,7 @@ class DataSource;
 
 namespace routing
 {
+class FollowedPolyline;
 class Route;
 }  // namespace routing
 
@@ -61,12 +62,23 @@ namespace route_ahead
 double constexpr kCorridorMeters = 80;
 // The same kind closer than this along the route is one place (a spring and its trough, two benches of a shelter).
 double constexpr kSamePlaceMeters = 50;
+// A place just passed is still told for this much of the way.
+double constexpr kPassedMeters = 20;
 
 // The points along the route (mercator), each once and first where the route passes it, with the stops and the
 // finish; `lang` names the objects, as the app's language.
 std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::PointD> const & route,
                                   std::vector<AheadMark> const & marks, std::vector<m2::PointD> const & stops,
                                   int8_t lang);
+
+// Of the places, the next few along the route from the point done on it, by the same corridor and one of each kind at a
+// place: whether each is one of them. A place the route passes twice counts at its next passing.
+struct Place
+{
+  AheadKind m_kind = AheadKind::Count;
+  m2::PointD m_point;
+};
+std::vector<bool> PickNext(routing::FollowedPolyline const & route, std::vector<Place> const & places, size_t count);
 
 // Seconds from the route's start to a distance along it, by the route's own times.
 double GetTimeAt(routing::Route const & route, double routeMeters);

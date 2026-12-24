@@ -1,38 +1,41 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
@@ -41,34 +44,90 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.GuidanceStep
+import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
-import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
-import kotlin.math.roundToInt
+
+/** Above the cards, which a notice must leave their room: in one line. */
+internal val LocalNoticeOneLine = staticCompositionLocalOf { false }
+
+/** The notice is seen: not of the map under another screen, which stays composed. */
+internal val LocalNoticeSeen = compositionLocalOf { true }
 
 /**
- * What to do now, in one thin row under the clock, as the top of the watchOS app's map while navigating: the route
- * being built again, its start, a stop or the sunset told for a few seconds, the wrong way, the way back to the
- * route, else the next turn.
+ * What is told beside the panel, in one row under the clock over the map's part, or above the outing's cards: the one
+ * the core chooses of all that waits ([PanelNotice]). The next turn is drawn beside it on the map only.
  */
 @Composable
-internal fun GuidancePanel(state: AppState, modifier: Modifier = Modifier) {
-    // The turn and its distance are the last position's: not told as current (V-17). A new route is still told.
-    val step = state.navigator.guide.step()
-    if (state.navigator.workout.isPositionLost && step != null && step != GuidanceStep.Rerouting) {
-        StatusPanel(stringResource(R.string.watch_waiting_for_gps), Sign(icon = null), ORANGE, modifier)
-        return
-    }
-    when (step) {
-        null -> Unit
+internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotRestored: Boolean, modifier: Modifier) {
+    val navigator = state.navigator
+    val guide = navigator.guide.takeIf { navigator.phase == Navigator.Phase.NAVIGATING }
+    val now = guide?.state
+    val passing = navigator.guide.passingStep()
+    val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
+    val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })
+    val events = navigator.workout.events
+    TellTheCore(told, state)
+    when (told) {
+        PanelNotice.NONE -> Unit
 
-        // Far from the turn its sign is enough (TurnSign).
-        is GuidanceStep.NextTurn -> if (state.navigator.guide.isTurnClose) TurnPanel(step.state, modifier)
+        PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel(modifier)
 
-        else -> StepPanel(step, state.north, modifier)
+        PanelNotice.REROUTING -> ReroutingPanel(state.north, modifier)
+
+        // The turn and the distances are the last position's: not told as current (V-17).
+        PanelNotice.POSITION_LOST -> PositionLostPanel(events.waitingMark, modifier)
+
+        PanelNotice.WRONG_WAY -> StepPanel(GuidanceStep.WrongWay, state.north, modifier)
+
+        PanelNotice.OFF_ROUTE ->
+            now?.let { StepPanel(GuidanceStep.OffRoute(it.rejoinMeters, it.rejoinCourse), state.north, modifier) }
+
+        PanelNotice.LAP -> events.lapNotice?.let { (number, times) -> LapPanel(number, times, modifier) }
+
+        PanelNotice.MARK -> events.markNotice?.let { MarkPanel(it, events.waitingMark == it, modifier) }
+
+        PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
+            passing?.let { StepPanel(it, state.north, modifier) }
     }
 }
+
+// The core counts by it how long a mark was told: only while it is seen.
+@Composable
+private fun TellTheCore(told: PanelNotice, state: AppState) {
+    val events = state.navigator.workout.events
+    val teller = remember { Any() }
+    // With the wrist down the cards stay composed under the always-on screen.
+    if (!LocalNoticeSeen.current || state.ambient != null) return
+    LifecycleStartEffect(told, events.markNotice) {
+        events.onNotice(teller, told.ordinal)
+        onStopOrDispose { events.onNoticeUnseen(teller) }
+    }
+}
+
+// All there is to tell; which of it is shown is the core's choice.
+private fun AppState.waitingNotices(
+    isTellingRouteNotRestored: Boolean,
+    panel: SidePanel?,
+    guide: Guide?,
+    passing: GuidanceStep?,
+) = listOfNotNull(
+    PanelNotice.ROUTE_NOT_RESTORED.takeIf { isTellingRouteNotRestored },
+    PanelNotice.REROUTING.takeIf { guide?.isRerouting == true },
+    PanelNotice.POSITION_LOST.takeIf { panel?.isPositionLostTold == true },
+    PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
+    PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
+    PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
+    PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
+    when (passing) {
+        is GuidanceStep.RouteStart -> PanelNotice.ROUTE_START
+        is GuidanceStep.StopReached, is GuidanceStep.MarkReached -> PanelNotice.STOP_REACHED
+        is GuidanceStep.Daylight -> PanelNotice.DAYLIGHT
+        is GuidanceStep.Near -> PanelNotice.PLACE_AHEAD
+        else -> null
+    },
+)
 
 // A state of the guidance instead of the next turn: off the route with an arrow to the point of the route ahead to
 // rejoin it at, turning as the compass's north does; the wrong way, a new route, a place ahead.
@@ -89,12 +148,26 @@ private fun StepPanel(step: GuidanceStep, north: Float, modifier: Modifier) {
                         course != null -> R.drawable.ic_way_arrow
                         else -> step.icon
                     },
-                color = (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: Color.White,
                 rotation = course?.let { it.toFloat() + north } ?: 0f,
             ),
-        color = panelColor(step.tone),
+        color = panelColor(step),
         modifier = modifier,
     )
+}
+
+// Over the cards a sign alone: its words do not fit there in one line, and it is gone before they run by.
+@Composable
+private fun ReroutingPanel(north: Float, modifier: Modifier) {
+    if (!LocalNoticeOneLine.current) return StepPanel(GuidanceStep.Rerouting, north, modifier)
+    val text = GuidanceStep.Rerouting.text(LocalContext.current)
+    Box(modifier.clearAndSetSemantics { contentDescription = text }, contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.size(PANEL_HEIGHT).background(palette.warningSurface, CircleShape).keepTouches(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_reroute), null, Modifier.size(REROUTING_ICON), palette.noticeText)
+        }
+    }
 }
 
 /**
@@ -127,209 +200,123 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
     )
 }
 
-private fun panelColor(tone: GuidanceStep.Tone): Color = when (tone) {
-    GuidanceStep.Tone.PLACE -> PLACE_DARK
-    GuidanceStep.Tone.TURN -> TURN_GREEN
-    GuidanceStep.Tone.GOOD -> GOOD_GREEN
-    GuidanceStep.Tone.NOTICE -> ORANGE
-    GuidanceStep.Tone.WARNING -> RED
+@Composable
+private fun panelColor(step: GuidanceStep): Color = when (step.tone) {
+    // As on watchOS, of the place's kind.
+    GuidanceStep.Tone.PLACE -> (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: palette.noticeSurface
+
+    GuidanceStep.Tone.GOOD -> palette.goodSurface
+
+    GuidanceStep.Tone.NOTICE -> palette.warningSurface
+
+    GuidanceStep.Tone.WARNING -> palette.dangerSurface
 }
 
-/**
- * The next turn while it is far: its sign and distance in a small pill between the buttons, under the clock, so that
- * the map is seen; nothing once the panel tells it in full, or something else.
- */
-@Composable
-internal fun TurnSign(state: AppState, modifier: Modifier = Modifier) {
-    val guide = state.navigator.guide
-    if (state.navigator.workout.isPositionLost) return
-    val turn = (guide.step() as? GuidanceStep.NextTurn)?.state ?: return
-    TurnSign(turn, guide.isTurnClose, modifier)
-}
+// A spinner without an icon; in the text's color without its own; turned by degrees.
+private class Sign(val icon: Int?, val color: Color? = null, val rotation: Float = 0f)
 
-/** The sign of a turn that is not close yet; the phone's too. */
+// A state of the navigation instead of the next turn; without a sign where its words need the room. A tap on it is of
+// the notice, not of the map under it, where it dropped a pin.
 @Composable
-internal fun TurnSign(turn: NavigationState, isClose: Boolean, modifier: Modifier = Modifier) {
-    if (isClose) return
-    Row(
-        modifier =
-            modifier
-                .height(SIGN_HEIGHT)
-                .background(TURN_GREEN, RoundedCornerShape(SIGN_HEIGHT / 2))
-                .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Icon(painterResource(turn.turn.icon), contentDescription = null, modifier = Modifier.size(SIGN_ICON))
-        Text(
-            PlaceTexts.distance(turn.metersToTurn),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-    }
-}
-
-/** The turn, its distance, the street running in the rest of the line, the turn after it small at the end. */
-@Composable
-internal fun TurnPanel(now: NavigationState, modifier: Modifier) {
-    PanelRow(TURN_GREEN, modifier) {
-        Box {
-            Icon(painterResource(now.turn.icon), contentDescription = null, modifier = Modifier.size(TURN_ICON))
-            if (now.roundaboutExit > 0) {
-                Text(
-                    now.roundaboutExit.toString(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp),
-                )
-            }
-        }
-        Text(
-            PlaceTexts.distance(now.metersToTurn),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-        Text(
-            now.nextStreet,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            modifier = Modifier.weight(1f).marquee(),
-        )
-        if (now.thenTurn != Turn.NONE) {
-            Icon(painterResource(now.thenTurn.icon), contentDescription = null, modifier = Modifier.size(THEN_ICON))
-        }
-    }
-}
-
-// A spinner without an icon; turned by degrees.
-private class Sign(val icon: Int?, val color: Color = Color.White, val rotation: Float = 0f)
-
-// A state of the navigation instead of the next turn. A tap on it is of the notice, not of the map under it, where it
-// dropped a pin; the turn's sign and panel let the touches through.
-@Composable
-private fun StatusPanel(text: String, sign: Sign, color: Color, modifier: Modifier, value: String? = null) {
+private fun StatusPanel(text: String, sign: Sign?, color: Color, modifier: Modifier, value: String? = null) {
     PanelRow(color, modifier.keepTouches()) {
-        if (sign.icon == null) {
+        if (sign == null) {
+            // The words say its meaning.
+        } else if (sign.icon == null) {
             CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
         } else {
             Icon(
                 painterResource(sign.icon),
                 contentDescription = null,
-                tint = sign.color,
+                tint = sign.color ?: palette.noticeText,
                 modifier = Modifier.size(STATUS_ICON).rotate(sign.rotation),
             )
         }
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            modifier = Modifier.weight(1f).marquee(),
-        )
+        NoticeText(text, Modifier.weight(1f))
         value?.let { Text(it, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
+    }
+}
+
+// In two lines where one is short, as beside the panel, read at once: whole words, in a smaller size where they need
+// it; running only when that is not enough.
+@Composable
+private fun NoticeText(text: String, modifier: Modifier) {
+    val style = MaterialTheme.typography.labelMedium
+    val maxLines = if (LocalNoticeOneLine.current) 1 else 2
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val width = Constraints(maxWidth = constraints.maxWidth)
+        val fitting =
+            remember(text, style, width, maxLines) {
+                FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }.firstOrNull {
+                    val measured = measurer.measure(text, it, maxLines = maxLines, constraints = width)
+                    // A word wider than the line is broken, which is no overflow.
+                    val widestWord = measured.multiParagraph.intrinsics.minIntrinsicWidth
+                    !measured.hasVisualOverflow && widestWord <= width.maxWidth
+                }
+            }
+        if (fitting != null) Text(text, style = fitting, maxLines = maxLines) else Marquee(text, style = style)
     }
 }
 
 @Composable
 private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    val height = if (LocalNoticeOneLine.current) Modifier.height(ONE_LINE_HEIGHT) else Modifier.heightIn(PANEL_HEIGHT)
+    val shape = RoundedCornerShape(PANEL_HEIGHT / 2)
+    // The dark one melts into a dark map and into the cards.
+    val edge = if (color == palette.noticeSurface) Modifier.border(1.dp, palette.panelEdge, shape) else Modifier
     Row(
         modifier =
             modifier
-                .height(PANEL_HEIGHT)
-                .background(color, RoundedCornerShape(PANEL_HEIGHT / 2))
-                .padding(horizontal = 12.dp),
+                .then(height)
+                .background(color, shape)
+                .then(edge)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
 }
 
-/**
- * What is left at the very bottom of the map, as RemainingView in the watchOS app, made for the round screen: a lens
- * along its edge, clear of the position over it, with the distance and the climbing left (to the route's start on the
- * approach) and the way done as an arc along the rim. A tap opens the rest and the controls.
- */
-@Composable
-internal fun RemainingBar(navigator: Navigator, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val now = navigator.guide.state ?: return
-    val ascent = navigator.route?.elevation?.takeIf { !now.isOnApproach }?.ascentLeft(now.routeMetersLeft)
-    // As the watchOS bar and the workout's: the heart rate when the sensors give it.
-    val heartRate = navigator.workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
-    BottomLens(
-        onOpen,
-        modifier.drawWithContent {
-            drawContent()
-            drawProgress(now.completion.toFloat().coerceIn(0f, 1f))
-        },
-        below = heartRate,
-        isMain = true,
-    ) {
-        if (now.isOnApproach) {
-            Text(
-                stringResource(R.string.watch_to_start),
-                style = MaterialTheme.typography.bodyExtraSmall,
-                color = GREEN,
-                maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false).marquee(),
-            )
-        }
-        StopSign(navigator.workout)
-        LensDistance(now.metersLeft, ascent, isCurrent = !navigator.workout.isPositionLost)
-    }
-}
-
-/** A lap just ended, with its number and moving time; not over a turn that is close nor what is wrong. */
-internal val AppState.shownLap: Pair<Int, Lap>?
-    get() {
-        val step = if (navigator.phase == Navigator.Phase.NAVIGATING) navigator.guide.step() else null
-        val isFree = step == null || (step is GuidanceStep.NextTurn && !navigator.guide.isTurnClose)
-        return navigator.workout.events.lapNotice.takeIf { isFree }
-    }
-
 /** The route of a recovered navigation could not be restored: the workout goes on as a recording. */
 @Composable
 internal fun RouteNotRestoredPanel(modifier: Modifier) {
-    StatusPanel(stringResource(R.string.watch_route_not_restored), Sign(R.drawable.ic_error), ORANGE, modifier)
+    val text = stringResource(R.string.watch_route_not_restored)
+    StatusPanel(text, Sign(R.drawable.ic_error), palette.warningSurface, modifier)
 }
 
-/** Dark, not of the laps' yellow: it also lies over the controls, some of them yellow. */
+/** Dark, not of the laps' yellow: Pause is yellow too. */
 @Composable
-internal fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
+private fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)
-    StatusPanel(text, Sign(R.drawable.ic_lap, LAP_YELLOW), LAP_SURFACE, modifier)
+    StatusPanel(text, Sign(R.drawable.ic_lap, palette.pause), palette.noticeSurface, modifier)
 }
 
-// The way done along the rim, from the left to the right.
-private fun DrawScope.drawProgress(share: Float) {
-    val inset = ARC_INSET.toPx()
-    val side = size.width - inset * 2
-    val topLeft = Offset(inset, size.height - size.width + inset)
-    val stroke = Stroke(ARC_WIDTH.toPx(), cap = StrokeCap.Round)
-    val start = BOTTOM_ANGLE + ARC_SWEEP / 2
-    drawArc(TRACK, start, -ARC_SWEEP, false, topLeft, Size(side, side), style = stroke)
-    if (share > 0) drawArc(GREEN, start, -ARC_SWEEP * share, false, topLeft, Size(side, side), style = stroke)
-}
+/** The mark dropped meanwhile waits for the position too. */
+@Composable
+private fun PositionLostPanel(waitingMark: Int?, modifier: Modifier) = StatusPanel(
+    waitingMark?.let { waitingMarkText(it) } ?: stringResource(R.string.watch_waiting_for_gps),
+    Sign(icon = null).takeIf { waitingMark == null },
+    palette.warningSurface,
+    modifier,
+)
+
+/** A mark dropped, or the one already at this spot. */
+@Composable
+private fun MarkPanel(number: Int, isWaiting: Boolean, modifier: Modifier) = StatusPanel(
+    if (isWaiting) waitingMarkText(number) else markName(number),
+    Sign(R.drawable.ic_mark, palette.accent).takeIf { !isWaiting },
+    palette.noticeSurface,
+    modifier,
+)
+
+@Composable
+private fun waitingMarkText(number: Int): String = stringResource(R.string.watch_mark_waiting_for_gps, number)
+
+@Composable
+internal fun markName(number: Int): String = stringResource(R.string.watch_mark) + " $number"
 
 private val PANEL_HEIGHT = 32.dp
-private val LAP_SURFACE = Color(0xFF202124)
-private val LAP_YELLOW = Color(0xFFFFD60A)
-private val SIGN_HEIGHT = 26.dp
-private val SIGN_ICON = 18.dp
-private val TURN_ICON = 22.dp
-private val THEN_ICON = 16.dp
+private val ONE_LINE_HEIGHT = 28.dp
 private val STATUS_ICON = 18.dp
-
-private const val BOTTOM_ANGLE = 90f
-private const val ARC_SWEEP = 80f
-private val ARC_INSET = 6.dp
-private val ARC_WIDTH = 4.dp
-private val TRACK = Color.White.copy(alpha = 0.25f)
-
-// Color.navigationPanel in the watchOS app and its system colors.
-private val TURN_GREEN = Color(0xFF1F733D)
-private val GREEN = Color(0xFF30D158)
-private val PLACE_DARK = Color(0xE6202124)
-private val GOOD_GREEN = Color(0xFF248A3D)
-private val ORANGE = Color(0xFFD97800)
-private val RED = Color(0xFFD6332B)
+private val REROUTING_ICON = 24.dp

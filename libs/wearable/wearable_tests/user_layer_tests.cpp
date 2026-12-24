@@ -3,6 +3,8 @@
 #include "wearable/maps_catalog.hpp"
 #include "wearable/user_layer.hpp"
 
+#include "geometry/mercator.hpp"
+
 namespace user_layer_tests
 {
 using namespace wearable;
@@ -47,6 +49,42 @@ UNIT_TEST(UserLayer_Route)
 
   layer.SetRoute({});
   TEST(layer.IsEmpty(), ());
+}
+
+// The route, its approach and its start in the colors of the look given.
+UNIT_TEST(UserLayer_Look)
+{
+  UserLayer layer(1);
+  layer.SetRoute({{5, 5}, {95, 5}});
+  layer.SetApproach({{5, 95}, {5, 5}});
+  for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
+  {
+    auto const & look = GetLook(view);
+    layer.SetView(view);
+    auto const frame = layer.Project(kScreen, ToScreen, 16);
+    TEST_GREATER(frame.m_lines.size(), 4, (view));
+    TEST_EQUAL(frame.m_lines[0].m_style.m_color, look.m_routeOutline, (view));
+    TEST_EQUAL(frame.m_lines[1].m_style.m_color, look.m_approach, (view));
+    TEST_EQUAL(frame.m_lines[2].m_style.m_color, look.m_routeOutline, (view));
+    TEST_EQUAL(frame.m_lines[3].m_style.m_color, look.m_route, (view));
+    TEST_EQUAL(frame.m_lines[4].m_style.m_color, look.m_chevron, (view));
+    TEST_EQUAL(frame.m_marks[0].m_outlineColor, look.m_route, (view));
+    // The finish as a picture, in the neon views a small dot in the route's colors.
+    auto const & finish = frame.m_labels.back();
+    TEST_EQUAL(finish.m_kind, cpu_render::OverlayKind::RoutePoint, (view));
+    if (HasPlainMarks(view))
+    {
+      TEST(finish.m_symbol.empty() && finish.m_isDot, (view));
+      TEST_EQUAL(finish.m_form, cpu_render::OverlayForm::Badge, (view));
+      TEST_EQUAL(finish.m_fillColor, look.m_route, (view));
+      TEST_EQUAL(frame.m_marks[0].m_color, look.m_chevron, (view));
+    }
+    else
+    {
+      TEST_EQUAL(finish.m_symbol, "route-point-finish", (view));
+      TEST_EQUAL(finish.m_form, cpu_render::OverlayForm::Plain, (view));
+    }
+  }
 }
 
 // Chevrons along the route at street zooms: each spacing from the start, pointing the way, none zoomed out.
@@ -98,6 +136,83 @@ UNIT_TEST(UserLayer_Approach)
   TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
 }
 
+// A way back: solid along the walked track, dashed as the approach over its breaks, cut where they begin and end.
+UNIT_TEST(UserLayer_RouteBreaks)
+{
+  UserLayer layer(1);
+  // A pixel is about a meter here: over one of ToScreen's the Earth is not flat.
+  double constexpr kScale = 1e-5;
+  auto const toScreen = [](m2::PointD const & p) { return ToScreen(p / kScale); };
+  auto const meters = [](double from, double to)
+  { return mercator::DistanceOnEarth({from * kScale, 0}, {to * kScale, 0}); };
+  std::vector<m2::PointD> route;
+  for (double const x : {0, 20, 50, 90})
+    route.push_back(m2::PointD(x, 10) * kScale);
+  // From a point of the route to the middle of a segment, then to the end.
+  layer.SetRoute(std::vector(route), {{meters(0, 20), meters(0, 40)}, {meters(0, 70), meters(0, 90)}});
+  TEST_EQUAL(layer.GetRoute(), route, ());
+  auto const frame = layer.Project(kScreen, toScreen, 14);
+  // Two breaks of an outline and dashes each, then the two parts' outlines and lines.
+  TEST_EQUAL(frame.m_lines.size(), 8, ());
+  auto const test = [&](size_t i, float from, float to, bool isDashed)
+  {
+    auto const & line = frame.m_lines[i];
+    TEST_ALMOST_EQUAL_ABS(line.m_points.front().x, from, 0.01f, (i));
+    TEST_ALMOST_EQUAL_ABS(line.m_points.back().x, to, 0.01f, (i));
+    TEST_EQUAL(!line.m_style.m_dashes.empty(), isDashed, (i));
+  };
+  test(1, 20, 40, true);
+  test(3, 70, 90, true);
+  test(6, 0, 20, false);
+  test(7, 40, 70, false);
+  TEST_EQUAL(frame.m_lines[1].m_style.m_color, GetLook(View::Light).m_approach, ());
+  TEST_EQUAL(frame.m_lines[6].m_style.m_color, GetLook(View::Light).m_route, ());
+
+  // All of it, and none after a new route.
+  layer.SetRoute(std::vector(route), {{0, meters(0, 90)}});
+  TEST_EQUAL(layer.Project(kScreen, toScreen, 14).m_lines.size(), 2, ());
+  layer.SetRoute(std::vector(route));
+  TEST(layer.Project(kScreen, toScreen, 14).m_lines[1].m_style.m_dashes.empty(), ());
+}
+
+// The outing's marks: badges placed before the map's and the bookmarks' names, the last one first.
+UNIT_TEST(UserLayer_OutingMarks)
+{
+  UserLayer layer(1);
+  layer.SetOutingMarks({{10, 10}, {12, 10}});
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_labels.size(), 2, ());
+  TEST(frame.m_labels[0].m_position.EqualDxDy({12, 10}, 1e-4f), ());
+  for (auto const & label : frame.m_labels)
+  {
+    TEST_EQUAL(label.m_kind, cpu_render::OverlayKind::Mark, ());
+    TEST(!label.m_isTarget, ());
+  }
+  // They change nothing of what the map is fitted to.
+  TEST(layer.IsEmpty(), ());
+  layer.SetOutingMarks({});
+  TEST(layer.Project(kScreen, ToScreen).m_labels.empty(), ());
+}
+
+// A mark's own saved place is not drawn under its badge, nor named, until the outing ends; the others are.
+UNIT_TEST(UserLayer_OutingMarkHidesItsHeart)
+{
+  UserLayer layer(1);
+  auto const heart = [](m2::PointD const & point) { return UserMark{point, 0, "Place", false, MarkShape::Heart}; };
+  UserMark const dot{{10, 10}, 0, "Phone's"};
+  layer.SetTracksAndBookmarks({}, {heart({10 + 5e-6, 10 - 5e-6}), heart({12, 10}), dot});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen).m_marks.size(), 3, ());
+
+  layer.SetOutingMarks({{10, 10}});
+  auto const frame = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(frame.m_marks.size(), 2, ());
+  // Their names and the badge.
+  TEST_EQUAL(frame.m_labels.size(), 3, ());
+
+  layer.SetOutingMarks({});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen).m_marks.size(), 3, ());
+}
+
 UNIT_TEST(UserLayer_ClipsLines)
 {
   UserLayer layer(1);
@@ -146,6 +261,35 @@ UNIT_TEST(UserLayer_Bookmarks)
   TEST(frame.m_labels[0].m_symbol.empty(), ());
   TEST_GREATER(frame.m_labels[0].m_textOffsetY, frame.m_marks[0].m_radius, ());
 }
+// On an outing a saved place is its mark alone, but the route's destination and stops tell their names.
+UNIT_TEST(UserLayer_BookmarksOnAnOuting)
+{
+  auto const at = [](double meters) { return mercator::FromLatLon(46.62, 14.30 + meters / 76000); };
+  UserLayer layer(2);
+  layer.SetTracksAndBookmarks({}, {{.m_point = at(0), .m_name = "Camp"},
+                                   {.m_point = at(500), .m_name = "Hut"},
+                                   {.m_point = at(510), .m_name = "B", .m_routePoint = true},
+                                   {.m_point = at(1010), .m_name = "Lake"}});
+  layer.SetRoute({at(100), at(1000)});
+  auto const getNames = [&]
+  {
+    std::vector<std::string> names;
+    auto const frame = layer.Project({0, 0, 2000, 100}, [&](m2::PointD const & p)
+    { return m2::PointF(static_cast<float>((p.x - at(0).x) * 76000 + 100), 50); });
+    TEST_GREATER_OR_EQUAL(frame.m_marks.size(), 4, ("The marks stay"));
+    for (auto const & label : frame.m_labels)
+      if (label.m_kind == cpu_render::OverlayKind::SavedPlace)
+        names.push_back(label.m_text);
+    return names;
+  };
+  using Names = std::vector<std::string>;
+  TEST_EQUAL(getNames(), Names({"Camp", "Hut", "Lake"}), ());
+  layer.SetOuting(true);
+  TEST_EQUAL(getNames(), Names({"Hut", "Lake"}), ());
+  layer.SetRoute({});
+  TEST_EQUAL(getNames(), Names({"Hut"}), ());
+}
+
 UNIT_TEST(UserLayer_MarkShapes)
 {
   UserLayer layer(2);
@@ -193,6 +337,14 @@ UNIT_TEST(UserLayer_RoutePoints)
   // Not a place of the map under a tap.
   TEST(!frame.m_labels[0].m_isTarget, ());
   TEST_EQUAL(frame.m_labels[1].m_symbol, "route-point-finish", ());
+
+  // In the neon views the stops are of the route's colors too.
+  auto const & look = GetLook(View::Roadster);
+  layer.SetView(View::Roadster);
+  auto const plain = layer.Project(kScreen, ToScreen);
+  TEST_EQUAL(plain.m_marks[2].m_color, look.m_route, ());
+  TEST_EQUAL(plain.m_labels[0].m_text, "1", ());
+  TEST_EQUAL(plain.m_labels[0].m_textStyle.m_color, look.m_chevron, ());
 }
 
 UNIT_TEST(UserLayer_Regions)

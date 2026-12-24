@@ -1,6 +1,10 @@
 #include "wearable/navigation_screen.hpp"
 
+#include "wearable/tilt.hpp"
+
 #include "geometry/mercator.hpp"
+
+#include "base/assert.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -177,7 +181,8 @@ bool IsClear(m2::PointD const & point, Screen const & screen)
 }
 
 Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
-                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom)
+                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom,
+                   std::function<double(double zoom)> const & getTilt)
 {
   m2::RectD const rect(mercator::FromLatLon(southWest), mercator::FromLatLon(northEast));
   m2::PointD const middle = rect.Center();
@@ -206,14 +211,38 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
 
   if (Area(allowed) == 0)
     return camera(screenMiddle, zoomFor(screen.m_rect));
-  m2::RectD const & free = freeArea;
-  double const freeZoom = zoomFor(Area(free) > 0 ? free : allowed);
-  if (marks.empty())
-    return camera(Area(free) > 0 ? free.Center() : allowed.Center(), freeZoom);
+  m2::RectD const free = Area(freeArea) > 0 ? freeArea : allowed;
+  double const freeZoom = zoomFor(free);
   std::vector<m2::PointD> markPoints;
   for (auto const & mark : marks)
     markPoints.push_back(mercator::FromLatLon(mark));
 
+  // The same leaned back, smaller by some steps until all of it is seen as on the flat map.
+  auto const leaned = [&](m2::PointD const & at, double flatZoom)
+  {
+    for (double zoom = flatZoom; getTilt && zoom >= minZoom; zoom -= kFitZoomStep)
+    {
+      Tilt const tilt = MakeTilt(getTilt(zoom), screen.m_rect.SizeY());
+      if (tilt.IsFlat())
+        return camera(at, zoom);
+      double const pxPerUnit = tileSizePx * std::exp2(zoom) / mercator::Bounds::kRangeX;
+      m2::PointD const ground = tilt.Unproject(at - screenMiddle);
+      auto const project = [&](m2::PointD const & p)
+      {
+        m2::PointD const offset((p.x - middle.x) * pxPerUnit, (middle.y - p.y) * pxPerUnit);
+        return screenMiddle + tilt.Project(ground + offset);
+      };
+      m2::RectD const whole = m2::Inflate(marks.empty() ? free : allowed, kEpsPx, kEpsPx);
+      m2::PointD const corners[] = {rect.LeftTop(), rect.RightTop(), rect.LeftBottom(), rect.RightBottom()};
+      if (std::ranges::all_of(corners, [&](auto const & p) { return whole.IsPointInside(project(p)); }) &&
+          std::ranges::all_of(markPoints, [&](auto const & p) { return IsClear(project(p), allowed, obstacles); }))
+        return camera(screenMiddle + ground, zoom);
+    }
+    return camera(at, flatZoom);
+  };
+
+  if (marks.empty())
+    return leaned(free.Center(), freeZoom);
   // From the largest zoom down to the free area's: the first at which the area, moved within the screen, has its
   // marks clear; nearest the middle.
   for (double zoom = zoomFor(allowed); zoom > freeZoom; zoom -= kFitZoomStep)
@@ -235,11 +264,11 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
         return IsClear(p, allowed, obstacles);
       });
       if (isClear)
-        return camera(at, zoom);
+        return leaned(at, zoom);
     }
   }
   // The whole area within the free one: its marks clear too.
-  return camera(Area(free) > 0 ? free.Center() : allowed.Center(), freeZoom);
+  return leaned(free.Center(), freeZoom);
 }
 
 m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::RectD const & freeArea)
@@ -291,6 +320,78 @@ m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx)
 bool MayAutoZoom(double secondsSinceZoom)
 {
   return secondsSinceZoom >= kAutoZoomWaitSeconds;
+}
+
+m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, double top, double bottom)
+{
+  m2::PointD const middle = sizePx / 2;
+  double const far = std::max(std::abs(top - middle.y), std::abs(bottom - middle.y)) / middle.y;
+  if (far >= 1)
+    return {middle.x, middle.x - 1};
+  double const reach = isRound ? middle.x * std::sqrt(1 - far * far) : middle.x;
+  return {std::max(panelPx, middle.x - reach), middle.x + reach};
+}
+
+bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double clockPx, m2::RectD const & capsule)
+{
+  double const gap = kWayNameGap * kWayNameFont * sizePx.y;
+  if (capsule.minY() < clockPx + gap)
+    return false;
+  auto const span = GetFreeSpan(sizePx, isRound, panelPx, capsule.minY() - gap, capsule.maxY() + gap);
+  return capsule.minX() >= span.x + gap && capsule.maxX() <= span.y - gap;
+}
+
+bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule)
+{
+  m2::PointD const nearest(std::clamp(position.x, capsule.minX(), capsule.maxX()),
+                           std::clamp(position.y, capsule.minY(), capsule.maxY()));
+  return position.SquaredLength(nearest) >= radiusPx * radiusPx;
+}
+
+bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned)
+{
+  return isOuting && isFollowing && isMapTurned;
+}
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow)
+{
+  ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
+  ASSERT_LESS(panelWidth, 1, ());
+  // On whole pixels from the screen's middle: between them the tiles of a north-up map are drawn soft.
+  auto const at = [&sizePx](double across, double down) -> m2::PointD
+  {
+    return {0.5 + std::round((across - 0.5) * sizePx.x) / sizePx.x,
+            0.5 + std::floor((down - 0.5) * sizePx.y) / sizePx.y};
+  };
+  double const across = 0.5 + panelWidth / 2;
+  if (!isLow)
+    return at(across, 0.5);
+  if (!isRound)
+    return at(across, kAheadHeight);
+  // The lowest height at which the rim still leaves the name its room: GetFreeSpan the other way round.
+  double const font = kWayNameFont * sizePx.y;
+  double const room = (kWayNameRoom + 2 * kWayNameGap) * font / sizePx.x;
+  double const reach = std::max(room / 2, room + panelWidth - 0.5);
+  double const bottom = 0.5 + std::sqrt(std::max(0.25 - reach * reach, 0.0));
+  double const name = bottom - (kWayNameGap + kWayNameHeight / 2) * kWayNameFont;
+  return at(across, std::clamp(name - kWayNameOffset, 0.5, kAheadHeight));
+}
+
+double GetGuidedZoom(bool isBicycle, double speedMps)
+{
+  double const closest = isBicycle ? kGuidedZoomBicycle : kGuidedZoomWalk;
+  double const doublings = std::log2(std::max(speedMps, kGuidedZoomBaseMps) / kGuidedZoomBaseMps);
+  return std::max(closest - doublings, kGuidedZoomMin);
+}
+
+double GetAutoZoom(double zoom, bool isBicycle, double speedMps, double secondsSinceZoom)
+{
+  if (speedMps < 0 || !MayAutoZoom(secondsSinceZoom))
+    return zoom;
+  double const target = GetGuidedZoom(isBicycle, speedMps);
+  if (std::abs(target - zoom) < kAutoZoomStep)
+    return zoom;
+  return std::round(target / kAutoZoomStep) * kAutoZoomStep;
 }
 
 double GetDoubleTapZoom(double zoom, bool isRouteWhole)

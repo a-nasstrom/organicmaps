@@ -1,6 +1,7 @@
 #include "wearable/user_layer.hpp"
 
 #include "geometry/clipping.hpp"
+#include "geometry/mercator.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -60,33 +61,35 @@ float constexpr kMapsEdgeDash[] = {4, 3};
 // Points of a projected line closer than this are dropped.
 float constexpr kMinPointDistancePx = 1;
 
-cpu_render::ColorArgb constexpr kRouteColor = 0xFF2F7CF6;
 // Chevrons inside the route's line (our choice of size and spacing, as the navigation apps' arrows along the
-// route): white, from street zooms on, where the way between turns is long enough on the screen to need them.
-cpu_render::ColorArgb constexpr kChevronColor = 0xE6FFFFFF;
+// route): from street zooms on, where the way between turns is long enough on the screen to need them.
 float constexpr kChevronSpacing = 36;
 float constexpr kChevronLength = 3;
 float constexpr kChevronWidth = 4.5;
 float constexpr kChevronStroke = 1.2;
 double constexpr kChevronMinZoom = 15;
-cpu_render::ColorArgb constexpr kRouteOutlineColor = 0xFFFFFFFF;
-// The approach to the route's start: green dashes over a white outline, thinner than the route (the user's
+// The approach to the route's start: dashes over the route's outline, thinner than the route (the user's
 // choice: in its own color, plainly not the route).
-cpu_render::ColorArgb constexpr kApproachColor = 0xFF34C759;
 float constexpr kApproachWidthShare = 0.75;
 float constexpr kApproachDash[] = {6, 4};
-cpu_render::ColorArgb constexpr kRouteStartColor = 0xFF2F7CF6;
 cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
 cpu_render::ColorArgb constexpr kMarkHaloColor = 0xFFFFFFFF;
 cpu_render::ColorArgb constexpr kRoutePointTextColor = 0xFFFFFFFF;
 cpu_render::ColorArgb constexpr kRouteStartFillColor = 0xFFFFFFFF;
 
 std::string_view constexpr kRouteFinishSymbol = "route-point-finish";
+// The finish as a dot is of a badge's size: of its text (OverlayPlacer).
+float constexpr kRouteFinishDotSize = 12;
 
 // User labels are placed before any map label.
 int32_t constexpr kRouteFinishPriority = std::numeric_limits<int32_t>::max();
 int32_t constexpr kRoutePointPriority = kRouteFinishPriority - 1;
-int32_t constexpr kBookmarkPriority = kRoutePointPriority - 1;
+int32_t constexpr kOutingMarkPriority = kRoutePointPriority - 1;
+int32_t constexpr kBookmarkPriority = kOutingMarkPriority - 1;
+// A mark and the place saved with it, about a meter: the apps keep the two in different precision.
+double constexpr kSamePlaceMercator = 1e-5;
+// A route to a saved place ends at the road beside it.
+double constexpr kRoutePlaceMeters = 30;
 
 cpu_render::LineStyle MakeLineStyle(cpu_render::ColorArgb color, float width)
 {
@@ -157,9 +160,62 @@ void UserLayer::SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vect
   m_bookmarks = std::move(bookmarks);
 }
 
-void UserLayer::SetRoute(std::vector<m2::PointD> && polyline)
+void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks,
+                         std::string const & name)
 {
+  m_routeName = name;
   m_route = std::move(polyline);
+  ++m_routeNumber;
+  m_routeParts.clear();
+  m_breaks.clear();
+  if (m_route.empty())
+    return;
+
+  std::vector<m2::PointD> line = {m_route.front()};
+  double meters = 0;
+  auto const cut = [&](std::vector<std::vector<m2::PointD>> & lines, m2::PointD const & point)
+  {
+    if (line.back() != point)
+      line.push_back(point);
+    if (line.size() > 1)
+      lines.push_back(std::move(line));
+    line = {point};
+  };
+  // The cuts in their order: a break's beginning, then its end.
+  size_t next = 0;
+  for (size_t i = 1; i < m_route.size(); ++i)
+  {
+    m2::PointD const & from = m_route[i - 1];
+    m2::PointD const & to = m_route[i];
+    double const length = mercator::DistanceOnEarth(from, to);
+    for (; next < 2 * breaks.size(); ++next)
+    {
+      bool const isEnd = next % 2 == 1;
+      auto const & routeBreak = breaks[next / 2];
+      double const at = isEnd ? routeBreak.m_toMeters : routeBreak.m_fromMeters;
+      if (at >= meters + length)
+        break;
+      cut(isEnd ? m_breaks : m_routeParts, from + (to - from) * std::max((at - meters) / length, 0.0));
+    }
+    if (line.back() != to)
+      line.push_back(to);
+    meters += length;
+  }
+  if (line.size() > 1)
+    (next % 2 == 1 ? m_breaks : m_routeParts).push_back(std::move(line));
+}
+
+std::optional<m2::PointD> UserLayer::GetSelected() const
+{
+  auto const it = std::ranges::find(m_bookmarks, MarkShape::Halo, &UserMark::m_shape);
+  return it == m_bookmarks.end() ? std::nullopt : std::optional(it->m_point);
+}
+
+bool UserLayer::IsOnRoutePoint(m2::PointD const & point) const
+{
+  auto const isHere = [&](m2::PointD const & p) { return mercator::DistanceOnEarth(p, point) <= kRoutePlaceMeters; };
+  return (!m_route.empty() && isHere(m_route.back())) || std::ranges::any_of(m_bookmarks, [&](UserMark const & mark)
+  { return mark.m_routePoint && isHere(mark.m_point); });
 }
 
 m2::RectD UserLayer::GetBounds() const
@@ -221,22 +277,33 @@ void UserLayer::AddLine(std::vector<m2::PointD> const & points, cpu_render::Line
     addPath(part->GetPath());
 }
 
-void UserLayer::AddRouteChevrons(m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const
+void UserLayer::AddApproach(std::vector<m2::PointD> const & points, m2::RectD const & clipRect,
+                            ToScreenFn const & toScreen, UserFrame & frame) const
 {
-  if (m_route.size() < 2)
-    return;
+  auto const vs = static_cast<float>(m_visualScale);
+  float const width = kRouteWidth * kApproachWidthShare * vs;
+  AddLine(points, MakeLineStyle(m_look.m_routeOutline, width + 2 * kRouteOutlineWidth * vs), clipRect, toScreen, frame);
+  auto style = MakeLineStyle(m_look.m_approach, width);
+  style.m_dashes = {kApproachDash[0] * vs, kApproachDash[1] * vs};
+  style.m_cap = cpu_render::LineCap::Butt;
+  AddLine(points, style, clipRect, toScreen, frame);
+}
+
+void UserLayer::AddRouteChevrons(std::vector<m2::PointD> const & points, m2::RectD const & clipRect,
+                                 ToScreenFn const & toScreen, UserFrame & frame) const
+{
   auto const vs = static_cast<float>(m_visualScale);
   float const spacing = kChevronSpacing * vs;
   float const halfLength = kChevronLength * vs / 2;
   float const halfWidth = kChevronWidth * vs / 2;
-  auto style = MakeLineStyle(kChevronColor, kChevronStroke * vs);
-  // From the route's start, half a spacing in, then each spacing.
+  auto style = MakeLineStyle(m_look.m_chevron, kChevronStroke * vs);
+  // From the line's start, half a spacing in, then each spacing.
   double next = spacing / 2;
   double done = 0;
-  m2::PointF from = toScreen(m_route.front());
-  for (size_t i = 1; i < m_route.size(); ++i)
+  m2::PointF from = toScreen(points.front());
+  for (size_t i = 1; i < points.size(); ++i)
   {
-    m2::PointF const to = toScreen(m_route[i]);
+    m2::PointF const to = toScreen(points[i]);
     double const length = (to - from).Length();
     if (length > 0)
     {
@@ -323,20 +390,16 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       }
     }
   }
-  if (!m_approach.empty())
-  {
-    float const width = routeWidth * kApproachWidthShare;
-    AddLine(m_approach, MakeLineStyle(kRouteOutlineColor, width + routeOutlineWidth - routeWidth), clipRect, toScreen,
-            frame);
-    auto style = MakeLineStyle(kApproachColor, width);
-    style.m_dashes = {kApproachDash[0] * static_cast<float>(vs), kApproachDash[1] * static_cast<float>(vs)};
-    style.m_cap = cpu_render::LineCap::Butt;
-    AddLine(m_approach, style, clipRect, toScreen, frame);
-  }
-  AddLine(m_route, MakeLineStyle(kRouteOutlineColor, routeOutlineWidth), clipRect, toScreen, frame);
-  AddLine(m_route, MakeLineStyle(kRouteColor, routeWidth), clipRect, toScreen, frame);
+  AddApproach(m_approach, clipRect, toScreen, frame);
+  for (auto const & line : m_breaks)
+    AddApproach(line, clipRect, toScreen, frame);
+  for (auto const & part : m_routeParts)
+    AddLine(part, MakeLineStyle(m_look.m_routeOutline, routeOutlineWidth), clipRect, toScreen, frame);
+  for (auto const & part : m_routeParts)
+    AddLine(part, MakeLineStyle(m_look.m_route, routeWidth), clipRect, toScreen, frame);
   if (zoom >= kChevronMinZoom)
-    AddRouteChevrons(clipRect, toScreen, frame);
+    for (auto const & part : m_routeParts)
+      AddRouteChevrons(part, clipRect, toScreen, frame);
 
   m2::RectD markRect(screen.minX(), screen.minY(), screen.maxX(), screen.maxY());
   markRect.Inflate((kHeartRadius + kMarkOutlineWidth) * vs, (kHeartRadius + kMarkOutlineWidth) * vs);
@@ -365,10 +428,17 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     if (!mark.m_routePoint && mark.m_shape == MarkShape::Halo)
       addMark(mark);
 
+  auto const isOutingMark = [this](UserMark const & mark)
+  {
+    return mark.m_shape == MarkShape::Heart && std::ranges::any_of(m_outingMarks, [&mark](m2::PointD const & point)
+    { return point.EqualDxDy(mark.m_point, kSamePlaceMercator); });
+  };
+
   for (auto const & mark : m_bookmarks)
   {
-    if (mark.m_routePoint || mark.m_shape == MarkShape::Halo || !addMark(mark) || mark.m_name.empty() ||
-        m_namePlacement == NamePlacement::Hidden)
+    if (mark.m_routePoint || mark.m_shape == MarkShape::Halo || isOutingMark(mark) || !addMark(mark) ||
+        mark.m_name.empty() || m_namePlacement == NamePlacement::Hidden ||
+        (m_isOuting && !IsOnRoutePoint(mark.m_point)))
       continue;
     auto & label = frame.m_labels.emplace_back();
     label.m_position = frame.m_marks.back().m_center;
@@ -381,14 +451,25 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     else
       label.m_textOffsetY = radius + fontSize * 0.7f;
     label.m_priority = kBookmarkPriority;
+    label.m_kind = cpu_render::OverlayKind::SavedPlace;
+  }
+
+  // The form and the colors are the outing's (DressForOuting). Zoomed out the last of those that meet stays.
+  for (auto it = m_outingMarks.rbegin(); it != m_outingMarks.rend(); ++it)
+  {
+    auto & badge = frame.m_labels.emplace_back();
+    badge.m_position = toScreen(*it);
+    badge.m_priority = kOutingMarkPriority;
+    badge.m_isTarget = false;
+    badge.m_kind = cpu_render::OverlayKind::Mark;
   }
 
   if (!m_route.empty())
   {
     m2::PointF const start = toScreen(m_route.front());
     if (markRect.IsPointInside(m2::PointD(start)))
-      frame.m_marks.push_back(
-          {start, kRouteStartRadius * vs, kRouteStartRingWidth * vs, kRouteStartFillColor, kRouteStartColor});
+      frame.m_marks.push_back({start, kRouteStartRadius * vs, kRouteStartRingWidth * vs,
+                               m_hasPlainMarks ? m_look.m_chevron : kRouteStartFillColor, m_look.m_route});
   }
 
   // Over the route and the other marks, their names inside whatever the names setting.
@@ -399,21 +480,35 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     m2::PointF const center = toScreen(mark.m_point);
     if (!markRect.IsPointInside(m2::PointD(center)))
       continue;
-    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, mark.m_color});
+    cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_route : mark.m_color;
+    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color,
+                             m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor});
     auto & label = frame.m_labels.emplace_back();
     label.m_position = center;
     label.m_text = mark.m_name;
-    label.m_textStyle = {kRoutePointFontSize * vs, kRoutePointTextColor, mark.m_color};
+    label.m_textStyle = {kRoutePointFontSize * vs, m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor, color};
     label.m_priority = kRoutePointPriority;
     label.m_isTarget = false;
+    label.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
 
   if (!m_route.empty())
   {
     auto & finish = frame.m_labels.emplace_back();
     finish.m_position = toScreen(m_route.back());
-    finish.m_symbol = kRouteFinishSymbol;
+    if (m_hasPlainMarks)
+    {
+      finish.m_form = cpu_render::OverlayForm::Badge;
+      finish.m_isDot = true;
+      finish.m_fillColor = m_look.m_route;
+      finish.m_textStyle = {kRouteFinishDotSize * vs, m_look.m_chevron, 0 /* haloColor */};
+    }
+    else
+    {
+      finish.m_symbol = kRouteFinishSymbol;
+    }
     finish.m_priority = kRouteFinishPriority;
+    finish.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
   return frame;
 }

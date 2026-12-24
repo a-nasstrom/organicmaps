@@ -12,13 +12,13 @@ import kotlin.math.hypot
 
 /** What the fingers do on the map besides dragging it: points in pixels of the map. */
 internal interface MapTouches {
-    /** A tap drops a pin. */
+    /** A tap drops a pin; on an outing it only selects an object. */
     fun onTap(x: Float, y: Float)
 
     /** The ring of a long tap shows there, or goes. */
     fun onLongPressRing(x: Float, y: Float, shown: Boolean)
 
-    /** The long tap's ring is full: it selects the nearest object. */
+    /** The long tap's ring is full: it selects the nearest object, on an outing any point. */
     fun onLongPress(x: Float, y: Float)
 
     /** A double tap toggles two zooms. */
@@ -44,6 +44,9 @@ internal class MapSurfaceView(
     private var pressY = 0f
     private var isPressing = false
 
+    /** No other screen is over the map. */
+    var isOnTop = true
+
     // The long tap ran: the finger's release is not a tap.
     private var hasFired = false
 
@@ -64,7 +67,7 @@ internal class MapSurfaceView(
                 override fun onDown(e: MotionEvent): Boolean = true
 
                 override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
-                    model.drag(-distanceX, -distanceY)
+                    model.drag(e2.x + distanceX, e2.y + distanceY, e2.x, e2.y)
                     return true
                 }
 
@@ -120,6 +123,9 @@ internal class MapSurfaceView(
         removeCallbacks(fire)
         touches.onLongPressRing(pressX, pressY, shown = false)
     }
+
+    // The window takes a finger moving right for the swipe back, unless what is under it scrolls: the map does.
+    override fun canScrollHorizontally(direction: Int): Boolean = isOnTop
 
     override fun surfaceCreated(holder: SurfaceHolder) = Unit
 

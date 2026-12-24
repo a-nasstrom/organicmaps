@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.semantics.Role
@@ -25,32 +24,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import app.organicmaps.wear.R
 
 /**
  * The bar of the round screen: a lens along its very bottom, so that nothing is left empty under it and the map over it
- * stays clear; a line inside and a short one under it, where the rim is narrower. The planned route's length and what
- * is left of it are there both.
+ * stays clear; a line inside and a short one under it, where the rim is narrower. For what is planned or shown: an
+ * outing's numbers are in the panel beside the map (SidePanelView).
  */
 @Composable
 internal fun BottomLens(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     below: String? = null,
-    /** The screen's main action is to open it. */
-    isMain: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val main = if (isMain) rememberMainAction(R.string.details, onClick).modifier else Modifier
     Box(
         modifier =
             modifier
-                .then(main)
                 .fillMaxWidth()
                 .fillMaxHeight(HEIGHT_SHARE)
                 .overMap()
                 .clip(LENS)
-                .background(Color.Black.copy(alpha = ALPHA))
+                .background(palette.panel.copy(alpha = ALPHA))
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -63,28 +57,31 @@ internal fun BottomLens(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 content = content,
             )
-            below?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MUTED, maxLines = 1) }
+            below?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.primaryText.copy(alpha = MUTED_ALPHA),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
 /** A distance and, smaller, the climbing on it. */
 @Composable
-internal fun LensDistance(meters: Double, ascent: Double?, isCurrent: Boolean = true) {
-    // Without a position for a while the distance is the last one known: dimmed.
-    val color = if (isCurrent) Color.Unspecified else STALE
+internal fun LensDistance(meters: Double, ascent: Double?) {
     Text(
         PlaceTexts.distance(meters),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color = color,
         maxLines = 1,
     )
     if (ascent != null && ascent > 0) {
         Text(
             "↗ " + PlaceTexts.altitudeValue(ascent),
             style = MaterialTheme.typography.bodySmall,
-            color = color,
             maxLines = 1,
         )
     }
@@ -105,6 +102,5 @@ private const val HEIGHT_SHARE = 0.21f
 private const val UPPER_RADIUS = 1.1f
 private const val TEXT_WIDTH_SHARE = 0.56f
 private const val ALPHA = 0.8f
+private const val MUTED_ALPHA = 0.75f
 private val TEXT_TOP = 7.dp
-private val MUTED = Color.White.copy(alpha = 0.75f)
-private val STALE = Color.White.copy(alpha = 0.45f)

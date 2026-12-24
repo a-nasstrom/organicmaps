@@ -1,15 +1,21 @@
 #include "testing/testing.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/position_heading.hpp"
+#include "wearable/tilt.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace navigation_screen_tests
 {
 using namespace wearable::screen;
+using wearable::GetMapTurn, wearable::IsMapTurned;
+using wearable::GetTiltDegrees, wearable::kTiltFlatZoom, wearable::MakeTilt, wearable::Tilt;
 using wearable::Viewport;
 using wearable::WearableFramework;
 
@@ -67,9 +73,9 @@ double constexpr kTile = 256;
 
 // As the watches fit: the free area found once for the controls.
 Camera Fit(ms::LatLon const & sw, ms::LatLon const & ne, std::vector<ms::LatLon> const & marks, Screen const & screen,
-           double tileSizePx, double minZoom)
+           double tileSizePx, double minZoom, std::function<double(double)> const & getTilt = {})
 {
-  return FitOnScreen(sw, ne, marks, screen, GetFreeArea(screen), tileSizePx, minZoom);
+  return FitOnScreen(sw, ne, marks, screen, GetFreeArea(screen), tileSizePx, minZoom, getTilt);
 }
 double constexpr kMinZoom = 2;
 
@@ -248,6 +254,41 @@ UNIT_TEST(NavigationScreen_FitAreaClear)
   }
 }
 
+// On an outing the map is leaned back: an area shown is whole and clear of the controls there too.
+UNIT_TEST(NavigationScreen_FitLeaned)
+{
+  auto const getTilt = [](double zoom) { return GetTiltDegrees(true /* isOuting */, true /* isBicycle */, zoom); };
+  ms::LatLon const sw(46.620, 14.290);
+  // From a street's length, all of the tilt, to a map from above.
+  for (double const size : {0.001, 0.004, 0.02, 0.3})
+  {
+    ms::LatLon const ne(sw.m_lat + size, sw.m_lon + size);
+    ms::LatLon const nw(ne.m_lat, sw.m_lon), se(sw.m_lat, ne.m_lon);
+    for (auto const & screen : {WearPreview(), WatchPreview()})
+    {
+      for (auto const & marks : {std::vector<ms::LatLon>{}, {sw, ne}, {nw, se}})
+      {
+        auto const flat = Fit(sw, ne, marks, screen, kTile, kMinZoom);
+        auto const camera = Fit(sw, ne, marks, screen, kTile, kMinZoom, getTilt);
+        Tilt const tilt = MakeTilt(getTilt(camera.m_zoom), screen.m_rect.SizeY());
+        m2::PointD const middle = screen.m_rect.Center();
+        for (auto const & point : {sw, ne, nw, se})
+        {
+          auto const p = middle + tilt.Project(OnScreen(point, camera, screen.m_rect, kTile) - middle);
+          TEST(screen.m_rect.IsPointInside(p), (size, marks.size(), point, p));
+          if (marks.empty() || std::ranges::find(marks, point) != marks.end())
+            TEST(IsClear(p, screen), (size, marks.size(), point, p));
+        }
+        // Not much smaller for it, and as it was where the map is flat.
+        TEST(camera.m_zoom <= flat.m_zoom && camera.m_zoom > flat.m_zoom - 0.8,
+             (size, marks.size(), camera.m_zoom, flat.m_zoom));
+        if (flat.m_zoom <= kTiltFlatZoom)
+          TEST_EQUAL(camera.m_zoom, flat.m_zoom, ());
+      }
+    }
+  }
+}
+
 UNIT_TEST(NavigationScreen_MoveClear)
 {
   Screen const screen = WatchPreview();
@@ -303,11 +344,156 @@ UNIT_TEST(NavigationScreen_DoubleTapZoom)
   TEST_EQUAL(GetDoubleTapZoom(11, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
 }
 
+// Whatever the user zoomed by, in or out, on the go: the zoom stays with each position until the wait is over.
+UNIT_TEST(NavigationScreen_UserZoomStays)
+{
+  for (bool const isBicycle : {false, true})
+  {
+    double const speed = isBicycle ? 5 : 1.4;
+    for (double const asked : {4.4, 13.0, 17.2, 19.0})
+    {
+      double zoom = asked;
+      for (double seconds = 0.6; seconds < kAutoZoomWaitSeconds; seconds += 1)
+      {
+        zoom = GetAutoZoom(zoom, isBicycle, speed, seconds);
+        TEST_EQUAL(zoom, asked, (isBicycle, seconds));
+      }
+      TEST_EQUAL(GetAutoZoom(zoom, isBicycle, speed, kAutoZoomWaitSeconds), GetGuidedZoom(isBicycle, speed), ());
+    }
+  }
+}
+
 UNIT_TEST(NavigationScreen_AutoZoomWaits)
 {
   TEST(!MayAutoZoom(0), ());
   TEST(!MayAutoZoom(kAutoZoomWaitSeconds - 0.1), ());
   TEST(MayAutoZoom(kAutoZoomWaitSeconds), ());
+}
+
+UNIT_TEST(NavigationScreen_PositionLow)
+{
+  TEST(IsPositionLow(true /* isOuting */, true /* isFollowing */, true /* isMapTurned */), ());
+  TEST(!IsPositionLow(true, true, false), ("north up"));
+  TEST(!IsPositionLow(true, false, true), ("moved away"));
+  TEST(!IsPositionLow(false, true, true), ("along the compass without an outing"));
+}
+
+// The map's turn on an outing, a navigation or a recording, tells the position's place: along the way low, north up in
+// the middle of what the panel leaves.
+UNIT_TEST(NavigationScreen_AnchorByOrientation)
+{
+  double constexpr kCourse = 170;
+  double constexpr kPanel = 0.32;
+  for (auto const & [size, isRound] : {std::pair{m2::PointD(384, 384), true}, {m2::PointD(422, 514), false}})
+  {
+    auto const anchor = [&](bool isHeadingUp, double course)
+    {
+      auto const turn = GetMapTurn(true /* isOuting */, isHeadingUp);
+      bool const isTurned = IsMapTurned(turn, false /* wasTurned */, course, -1 /* look */);
+      return GetFollowedAnchor(size, isRound, kPanel, IsPositionLow(true, true, isTurned));
+    };
+    auto const middle = GetFollowedAnchor(size, isRound, kPanel, false /* isLow */);
+    TEST_ALMOST_EQUAL_ABS(middle.y, 0.5, 1 / size.y, (size));
+    TEST_GREATER(anchor(true, kCourse).y, 0.65, (size));
+    TEST_ALMOST_EQUAL_ABS(anchor(true, kCourse).x, middle.x, 1e-9, (size));
+    // No direction known yet: the map is still north up.
+    TEST_EQUAL(anchor(true, -1), middle, (size));
+    TEST_EQUAL(anchor(false, kCourse), middle, (size));
+  }
+}
+
+UNIT_TEST(NavigationScreen_FollowedAnchor)
+{
+  double constexpr kEps = 1e-9;
+  // Within a pixel, and on a whole one from the middle.
+  auto const testPx = [](m2::PointD const & size, m2::PointD const & anchor, double x, double y)
+  {
+    m2::PointD const px((anchor.x - 0.5) * size.x, (anchor.y - 0.5) * size.y);
+    TEST_LESS(std::abs(px.x - (x - 0.5) * size.x), 1, (size, anchor));
+    TEST_LESS(std::abs(px.y - (y - 0.5) * size.y), 1, (size, anchor));
+    TEST(px.EqualDxDy({std::round(px.x), std::round(px.y)}, 1e-6), (size, px));
+  };
+  // The smallest and the largest Wear OS screens and Apple Watches, and the studied round one.
+  m2::PointD const round[] = {{384, 384}, {480, 480}, {466, 466}};
+  m2::PointD const rectangular[] = {{324, 394}, {410, 502}};
+  for (auto const & size : round)
+  {
+    for (double const panel : {0.0, 0.32})
+    {
+      testPx(size, GetFollowedAnchor(size, true, panel, false), 0.5 + panel / 2, 0.5);
+      // Under the position the way's name of kWayNameRoom is whole beside the panel and inside the rim.
+      auto const anchor = GetFollowedAnchor(size, true, panel, true);
+      TEST_ALMOST_EQUAL_ABS(anchor.x, 0.5 + panel / 2, 0.5 / size.x + kEps, ());
+      double const font = kWayNameFont * size.y;
+      double const y = (anchor.y + kWayNameOffset) * size.y;
+      double const half = (kWayNameHeight / 2 + kWayNameGap) * font;
+      auto const span = GetFreeSpan(size, true, panel * size.x, y - half, y + half);
+      double const spare = span.y - span.x - (kWayNameRoom + 2 * kWayNameGap) * font;
+      TEST_GREATER(spare, -kEps, (size, panel));
+      // And as low as that allows.
+      TEST(kAheadHeight - anchor.y < 1 / size.y || spare < 4, (size, panel, anchor, spare));
+    }
+    testPx(size, GetFollowedAnchor(size, true, 0, true), 0.5, kAheadHeight);
+    TEST_ALMOST_EQUAL_ABS(GetFollowedAnchor(size, true, 0.32, true).y, 0.721, 1 / size.y + 1e-3, ());
+  }
+  for (auto const & size : rectangular)
+  {
+    testPx(size, GetFollowedAnchor(size, false, 0, true), 0.5, 0.75);
+    testPx(size, GetFollowedAnchor(size, false, 0, false), 0.5, 0.5);
+    testPx(size, GetFollowedAnchor(size, false, 0.38, true), 0.69, 0.75);
+    testPx(size, GetFollowedAnchor(size, false, 0.38, false), 0.69, 0.5);
+  }
+  // A panel so wide that no height is left on the circle: the middle, not a broken number.
+  testPx({384, 384}, GetFollowedAnchor({384, 384}, true, 0.6, true), 0.8, 0.5);
+}
+
+UNIT_TEST(NavigationScreen_NameIsWholeOrHidden)
+{
+  // An Apple Watch SE beside its panel, the clock over the top; a small round watch.
+  auto const onSe = [](double left, double top)
+  { return IsNameWhole({324, 394}, false, 123, 60, {left, top, left + 100, top + 30}); };
+  TEST(onSe(160, 200), ());
+  TEST(!onSe(160, 30), ("Under the clock"));
+  TEST(!onSe(160, 62), ("Its gap from the clock"));
+  TEST(!onSe(100, 200), ("Cut by the panel"));
+  TEST(!onSe(222, 200), ("Its gap from the edge"));
+  TEST(!onSe(260, 200) && !onSe(160, 380), ("Cut by the edges"));
+  auto const onRound = [](double left, double top)
+  { return IsNameWhole({384, 384}, true, 0, 36, {left, top, left + 100, top + 30}); };
+  TEST(onRound(140, 60) && onRound(270, 180), ());
+  TEST(!onRound(270, 60) && !onRound(20, 330), ("Cut by the rim"));
+}
+
+UNIT_TEST(NavigationScreen_NameClearOfPosition)
+{
+  m2::RectD const capsule(150, 280, 300, 316);
+  TEST(!IsNameClearOf({224, 295}, 24, capsule), ("The arrow on the name"));
+  TEST(!IsNameClearOf({224, 330}, 24, capsule) && !IsNameClearOf({310, 300}, 24, capsule), ("Over its edge"));
+  TEST(IsNameClearOf({224, 340}, 24, capsule) && IsNameClearOf({126, 300}, 24, capsule), ("Beside it"));
+  TEST(IsNameClearOf({318, 334}, 24, capsule), ("Off its corner"));
+}
+
+UNIT_TEST(NavigationScreen_GuidedZoom)
+{
+  // Standing, walking, and the speed not known yet.
+  for (double const speed : {-1.0, 0.0, 1.4, 2.5})
+  {
+    TEST_EQUAL(GetGuidedZoom(false /* isBicycle */, speed), 18, (speed));
+    TEST_EQUAL(GetGuidedZoom(true, speed), 17, (speed));
+  }
+  // A level less for each doubling, to 14.
+  TEST_ALMOST_EQUAL_ABS(GetGuidedZoom(false, 5), 17.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetGuidedZoom(true, 5), 16.0, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetGuidedZoom(true, 10), 15.0, 1e-9, ());
+  TEST_EQUAL(GetGuidedZoom(true, 40), 14, ());
+
+  double constexpr kLongAgo = 3600;
+  TEST_EQUAL(GetAutoZoom(16, false, 1.4, kLongAgo), 18, ());
+  TEST_EQUAL(GetAutoZoom(16, false, -1, kLongAgo), 16, ("the speed not known"));
+  TEST_EQUAL(GetAutoZoom(13, false, 1.4, kAutoZoomWaitSeconds - 1), 13, ("zoomed by the user"));
+  // Within a step nothing is drawn anew; past it, to a whole step.
+  TEST_EQUAL(GetAutoZoom(17, true, 2.9, kLongAgo), 17, ());
+  TEST_EQUAL(GetAutoZoom(17, true, 4, kLongAgo), 16.25, ());
 }
 
 UNIT_TEST(NavigationScreen_ZoomButtonsFrame)

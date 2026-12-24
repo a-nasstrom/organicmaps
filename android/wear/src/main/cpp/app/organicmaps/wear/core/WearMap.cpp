@@ -66,6 +66,23 @@ public:
     F32(r.maxX());
     F32(r.maxY());
   }
+  void Text(cpu_render::PlacedText const & text)
+  {
+    Str(text.m_text);
+    F32(text.m_style.m_fontSize);
+    U32(text.m_style.m_color);
+    U32(text.m_style.m_haloColor);
+    F32(text.m_center.x);
+    F32(text.m_center.y);
+    F32(text.m_angle);
+  }
+  void Capsule(cpu_render::PlacedCapsule const & capsule)
+  {
+    Text(capsule.m_text);
+    F32(static_cast<float>(capsule.m_rect.SizeX()));
+    F32(static_cast<float>(capsule.m_rect.SizeY()));
+    U32(capsule.m_fillColor);
+  }
   std::vector<uint8_t> && Take() { return std::move(m_bytes); }
 
 private:
@@ -151,25 +168,6 @@ std::vector<uint8_t> WriteUserFrame(wearable::UserFrame const & frame)
   }
   return w.Take();
 }
-
-bool SameScale(wearable::Viewport const & a, wearable::Viewport const & b)
-{
-  return a.m_zoom == b.m_zoom && a.m_widthPx == b.m_widthPx && a.m_heightPx == b.m_heightPx &&
-         a.m_heading == b.m_heading && a.m_centerOffsetPx == b.m_centerOffsetPx;
-}
-
-void Shift(cpu_render::PlacedOverlays & placed, m2::PointF const & d)
-{
-  for (auto & symbol : placed.m_symbols)
-    symbol.m_rect.Offset(d);
-  for (auto & text : placed.m_texts)
-    text.m_center += d;
-  for (auto & target : placed.m_targets)
-  {
-    target.m_rect.Offset(d);
-    target.m_anchor += d;
-  }
-}
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
@@ -232,22 +230,30 @@ std::string WearMap::GetSymbolsPng() const
   return png;
 }
 
-wearable::Viewport WearMap::MakeViewport(View const & view) const
+wearable::Frame WearMap::MakeFrame(View const & view)
 {
   wearable::Viewport viewport{mercator::FromLatLon(view.m_lat, view.m_lon),
                               wearable::WearableFramework::ClampZoom(view.m_zoom), view.m_widthPx, view.m_heightPx};
   viewport.m_heading = view.m_headingDegrees * M_PI / 180;
   viewport.m_centerOffsetPx = view.m_centerOffsetPx;
-  return viewport;
+  viewport.m_tilt = wearable::MakeTilt(view.m_tiltDegrees, view.m_heightPx);
+  return wearable::WearableFramework::GetFrame(viewport, view.m_marginPx);
 }
 
-bool WearMap::SetStyle(bool outdoors, bool dark)
+bool WearMap::SetStyle(bool outdoors, wearable::View view)
 {
-  MapStyle const style = outdoors ? (dark ? MapStyleOutdoorsDark : MapStyleOutdoorsLight)
-                                  : (dark ? MapStyleDefaultDark : MapStyleDefaultLight);
+  MapStyle const style = wearable::GetMapStyle(view, outdoors);
   if (style == m_framework.GetStyle())
     return false;
   m_framework.SetStyle(style);
+  m_needsPlacement = true;
+  return true;
+}
+
+bool WearMap::SetOuting(wearable::Outing const & outing)
+{
+  if (!m_framework.SetOuting(outing))
+    return false;
   m_needsPlacement = true;
   return true;
 }
@@ -302,11 +308,26 @@ void WearMap::InvalidateTiles()
   m_needsPlacement = true;
 }
 
+std::vector<float> WearMap::GetFrame(View const & view)
+{
+  auto const ground = MakeFrame(view).m_ground;
+  return {static_cast<float>(ground.m_widthPx), static_cast<float>(ground.m_heightPx), ground.m_centerOffsetPx.x,
+          ground.m_centerOffsetPx.y};
+}
+
+bool WearMap::IsSeen(View const & view, std::vector<float> const & px, float sparePx)
+{
+  std::vector<m2::PointF> points;
+  for (size_t i = 0; i + 1 < px.size(); i += 2)
+    points.emplace_back(px[i], px[i + 1]);
+  return wearable::WearableFramework::IsSeen(MakeFrame(view), points, sparePx);
+}
+
 std::vector<float> WearMap::GetVisibleTiles(View const & view) const
 {
-  wearable::Viewport const viewport = MakeViewport(view);
-  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(viewport);
-  auto const tiles = m_framework.GetVisibleTiles(viewport);
+  wearable::Frame const frame = MakeFrame(view);
+  wearable::TileSpace const space = wearable::WearableFramework::GetTileSpace(frame.m_ground);
+  auto const tiles = m_framework.GetVisibleTiles(frame);
   std::vector<float> out = {space.m_anchor.x, space.m_anchor.y, static_cast<float>(space.m_heading),
                             static_cast<float>(space.m_viewport.m_widthPx),
                             static_cast<float>(space.m_viewport.m_heightPx)};
@@ -329,34 +350,38 @@ std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
   return WriteDisplayList(list);
 }
 
-// Moved flag, then the icons (name, rect in the atlas, rect on the screen) and the labels (text, font size,
-// color, halo color, center, angle).
+// Moved flag, then the icons (rect in the atlas, rect on the screen), the labels (text, font size, color, halo color,
+// center, angle), the capsules (a label, width, height, fill), the badges (wearable::AheadKind, center, radius, the
+// symbol's size, fill, the symbol's color) and, after its flag, the capsule of the way's name, its center from the
+// user's position.
 std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
 {
-  wearable::Viewport const viewport = MakeViewport(view);
+  wearable::Frame const frame = MakeFrame(view);
+  wearable::Viewport const & ground = frame.m_ground;
   double const now = base::Timer::LocalTime();
-  bool const sameScale = !m_needsPlacement && SameScale(viewport, m_placedViewport);
-  if (sameScale && viewport.m_center == m_placedViewport.m_center && !m_hasMovedLabels)
+  bool const isMoved = !m_needsPlacement && frame.IsMoved(m_placedFrame);
+  m2::PointD const & placedCenter = m_placedFrame.m_ground.m_center;
+  if (isMoved && ground.m_center == placedCenter && !m_hasMovedLabels)
   {
     // The same frame: the labels stay.
   }
-  else if (sameScale && now - m_placedTime < kLabelsIntervalSeconds)
+  else if (isMoved && now - m_placedTime < kLabelsIntervalSeconds)
   {
-    m2::PointF const from = m_framework.ToScreen(m_placedViewport, m_placedViewport.m_center);
-    m2::PointF const to = m_framework.ToScreen(viewport, m_placedViewport.m_center);
-    Shift(m_placed, to - from);
+    m2::PointF const from = m_framework.ToScreen(m_placedFrame.m_ground, placedCenter);
+    m2::PointF const to = m_framework.ToScreen(ground, placedCenter);
+    m_placed.Shift(to - from);
     m_hasMovedLabels = true;
   }
   else
   {
-    auto const tiles = m_framework.GetVisibleTiles(viewport);
+    auto const tiles = m_framework.GetVisibleTiles(frame);
     // The marks' names first, as the watchOS app places them before the map's labels.
-    m_placed = m_framework.PlaceOverlays(viewport, tiles, measurer, m_framework.GetUserFrame(viewport).m_labels);
+    m_placed = m_framework.PlaceOverlays(frame, tiles, measurer, m_framework.GetUserFrame(frame).m_labels);
     m_placedTime = now;
     m_needsPlacement = false;
     m_hasMovedLabels = false;
   }
-  m_placedViewport = viewport;
+  m_placedFrame = frame;
 
   Writer w;
   w.U8(m_hasMovedLabels ? 1 : 0);
@@ -370,15 +395,24 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
   }
   w.I32(static_cast<int32_t>(m_placed.m_texts.size()));
   for (auto const & text : m_placed.m_texts)
+    w.Text(text);
+  w.I32(static_cast<int32_t>(m_placed.m_capsules.size()));
+  for (auto const & capsule : m_placed.m_capsules)
+    w.Capsule(capsule);
+  w.I32(static_cast<int32_t>(m_placed.m_badges.size()));
+  for (auto const & badge : m_placed.m_badges)
   {
-    w.Str(text.m_text);
-    w.F32(text.m_style.m_fontSize);
-    w.U32(text.m_style.m_color);
-    w.U32(text.m_style.m_haloColor);
-    w.F32(text.m_center.x);
-    w.F32(text.m_center.y);
-    w.F32(text.m_angle);
+    w.I32(badge.m_isDot ? -1 : static_cast<int32_t>(wearable::GetBadgeSymbol(badge.m_kind)));
+    w.F32(badge.m_center.x);
+    w.F32(badge.m_center.y);
+    w.F32(badge.m_radius);
+    w.F32(badge.m_symbolSize);
+    w.U32(badge.m_fillColor);
+    w.U32(badge.m_symbolColor);
   }
+  w.U8(m_placed.m_wayName ? 1 : 0);
+  if (m_placed.m_wayName)
+    w.Capsule(*m_placed.m_wayName);
   return w.Take();
 }
 void WearMap::SetMarks(std::vector<wearable::UserMark> && marks)
@@ -418,32 +452,13 @@ void WearMap::UpdateUserLayer()
 
 std::vector<uint8_t> WearMap::GetUserFrame(View const & view) const
 {
-  return WriteUserFrame(m_framework.GetUserFrame(MakeViewport(view)));
+  return WriteUserFrame(m_framework.GetUserFrame(MakeFrame(view)));
 }
 
 std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float iconRadiusPx)
 {
-  m2::PointF const point(x, y);
-  cpu_render::PlacedTarget const * nearest = nullptr;
-  float nearestDistance = std::numeric_limits<float>::max();
-  for (auto const & target : m_placed.m_targets)
-  {
-    // A nameless icon tells about its object, as on the phone.
-    if (target.m_name.empty() && !target.m_featureId.IsValid())
-      continue;
-    m2::RectF rect = target.m_rect;
-    rect.Inflate(radiusPx, radiusPx);
-    if (!rect.IsPointInside(point))
-      continue;
-    // Within the fingertip of its icon and label; the nearest by its icon (the anchor), so that a line crossing a
-    // long caption is nearer than the object.
-    float const distance = std::max(static_cast<float>(target.m_anchor.Length(point)) - iconRadiusPx, 0.0f);
-    if (distance < nearestDistance)
-    {
-      nearest = &target;
-      nearestDistance = distance;
-    }
-  }
+  auto const [nearest, distance] =
+      wearable::WearableFramework::GetTapped(m_placedFrame, m_placed, {x, y}, radiusPx, iconRadiusPx);
   Writer w;
   if (!nearest)
   {
@@ -451,12 +466,12 @@ std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float ic
     return w.Take();
   }
   m_picked = nearest->m_featureId;
-  ms::LatLon const latLon = mercator::ToLatLon(m_framework.FromScreen(m_placedViewport, nearest->m_anchor));
+  ms::LatLon const latLon = mercator::ToLatLon(m_framework.FromScreen(m_placedFrame.m_ground, nearest->m_anchor));
   w.U8(1);
   w.Str(nearest->m_name);
   w.F64(latLon.m_lat);
   w.F64(latLon.m_lon);
-  w.F32(nearestDistance);
+  w.F32(distance);
   w.U8(nearest->m_featureId.IsValid() ? 1 : 0);
   return w.Take();
 }
@@ -502,10 +517,17 @@ wearable::PlaceSearch & WearMap::GetSearch()
   return *m_search;
 }
 
-void WearMap::SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach)
+void WearMap::SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach,
+                       std::vector<wearable::RouteBreak> const & breaks, std::string const & name)
 {
-  m_framework.GetUserLayer().SetRoute(std::move(points));
+  m_framework.GetUserLayer().SetRoute(std::move(points), breaks, name);
   m_framework.GetUserLayer().SetApproach(std::move(approach));
+  m_needsPlacement = true;
+}
+
+void WearMap::SetOutingMarks(std::vector<m2::PointD> && marks)
+{
+  m_framework.GetUserLayer().SetOutingMarks(std::move(marks));
   m_needsPlacement = true;
 }
 

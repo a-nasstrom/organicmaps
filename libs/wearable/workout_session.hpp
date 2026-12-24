@@ -142,6 +142,17 @@ public:
     bool operator==(TrackPoint const &) const = default;
   };
 
+  // A place the user marked, numbered from 1 within the outing.
+  struct Mark
+  {
+    int m_number = 0;
+    ms::LatLon m_position;
+    // Session seconds: where on the track it is, also where the track passes it twice.
+    double m_seconds = 0;
+
+    bool operator==(Mark const &) const = default;
+  };
+
   struct Summary
   {
     int64_t m_wallStartMs = 0;
@@ -202,6 +213,16 @@ public:
   void OnTerrain(double mono, double lat, double lon, double meters);
   // The last progress journaled; none without a route followed.
   std::optional<double> GetPassedMeters() const { return m_passedMeters; }
+  // Along the line followed when the app was killed, up to there: a recovered navigation follows the rest of it as a
+  // new line, and the way done on it goes on from this (Guidance::SetDoneMeters). After more kills their sum; 0 once
+  // another line is followed.
+  double GetDoneBeforeMeters() const { return m_doneBeforeMeters; }
+  // The guidance reached the end of its route: whether the outing ends there, as at any finish and back at the start.
+  // Back at a mark it goes on, without the route. `backMark`: BackChoice::m_mark of a way back, none for another route.
+  bool OnArrival(double mono, std::optional<int> backMark);
+  // Not a recording: begun with a route, and not going on without one since a mark (OnArrival). For the recovery's
+  // question, and to tell a route that could not be read back.
+  bool IsNavigation() const { return !m_header.m_isFree && !m_isRouteOver; }
   // By the user, journaled: the auto-pause never resumes it, only the user's resume does; a recovery keeps it.
   void SetPaused(double mono, bool paused);
   // ManuallyPaused by the user's SetPaused, not by a relaunch's gap (the recovery's question).
@@ -218,6 +239,35 @@ public:
   // The pauses ended, from and to in session seconds, auto and by hand (a withdrawn one is not among them).
   std::vector<std::pair<double, double>> const & GetPauses() const { return m_pauses; }
   workout_events::Lap MarkLap(double mono);
+  // The user marks the position the watch shows, also while paused. Within kSameMarkMeters of the last mark it is that
+  // mark again (pressed twice): nothing is journaled, m_isNew is false. None once ended.
+  // While the position is lost the one shown is of a place left behind: the mark waits and is placed at the next
+  // position (at the last one known when the outing ends first), until then it is not among GetMarks and any press is
+  // that mark again. So does one without a position: none shown yet, at the start or after a relaunch. It is dropped
+  // when the outing ends without any.
+  struct Marked
+  {
+    Mark m_mark;
+    bool m_isNew = false;
+    bool m_isWaiting = false;
+  };
+  std::optional<Marked> DropMark(double mono, std::optional<ms::LatLon> const & position);
+  // Our choice: two positions of a watch standing at one place lie 5-10 m apart under trees, rarely 15.
+  static double constexpr kSameMarkMeters = 15;
+  // In their order, a recovery's too.
+  std::vector<Mark> const & GetMarks() const { return m_marks; }
+  // Dropped while the position is lost or not known, not placed yet.
+  bool IsMarkWaiting() const { return m_waitingMark.has_value(); }
+  std::optional<Mark> const & GetWaitingMark() const { return m_waitingMark; }
+  // The number of the mark the user is still to be told of, the answer to the press: the last one pressed for, new or
+  // not, until the screen has told it for kMarkToldSeconds in a row. What matters more only puts it off.
+  static double constexpr kMarkToldSeconds = 4;
+  std::optional<int> const & GetMarkToTell() const { return m_markToTell; }
+  // Whether the screen tells it now (screen::TellsMark): each time what is told changes, and again after the seconds
+  // returned; none when there is nothing to end.
+  std::optional<double> OnMarkTold(double mono, bool isTold);
+  // The last position taken, kept for the way or not; none before the first.
+  std::optional<ms::LatLon> const & GetLastPosition() const { return m_lastFixLatLon; }
   // Writes End and flushes; the platform deletes the file once the summary is saved.
   void End(double mono, int64_t wallNowMs);
   // Each second with the screen on, otherwise at GetNextDeadline: a stop told by the GPS's silence.
@@ -241,6 +291,8 @@ public:
   // So far, for the live charts and the energy estimate.
   std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }
   std::vector<TrackPoint> const & GetTrack() const { return m_track; }
+  // Since a jump of the position that the next ones have not confirmed yet: what the track goes on with once they do.
+  std::vector<TrackPoint> GetPendingTrack() const;
   // By the latest anchor at or before the time, for Health's pause events and the track's times.
   int64_t ToWallMs(double sessionSeconds) const;
   // The session seconds of a monotonic time.
@@ -312,6 +364,10 @@ private:
   bool m_isGpsResting = false;
   std::optional<bool> m_isStill;
   std::optional<double> m_passedMeters;
+  bool m_isRouteOver = false;
+  double m_doneBeforeMeters = 0;
+  // Relaunched, and no progress since: the next new line is the rest of the last one.
+  bool m_isLineCut = false;
   WorkoutRouteFilter m_route;
   workout_events::Laps m_laps;
   std::optional<workout_events::BackAtStart> m_backAtStart;
@@ -428,12 +484,20 @@ private:
   std::vector<WorkoutPoint> m_samples;
   workout_metrics::ClimbCounter m_climbs;
   std::vector<TrackPoint> m_track;
+  std::vector<Mark> m_marks;
+  std::optional<Mark> m_waitingMark;
+  std::optional<int> m_markToTell;
+  std::optional<double> m_markToldFrom;
+  void PlaceWaitingMark(ms::LatLon const & position);
+  // The position was lost at some record since the last one: also when the user, who walked on, has stopped to mark.
+  bool m_wasLost = false;
   std::vector<Event> m_events;
 };
 
 std::string DebugPrint(WorkoutSession::State state);
 std::string DebugPrint(WorkoutSession::Event::Type type);
 std::string DebugPrint(WorkoutSession::Event const & event);
+std::string DebugPrint(WorkoutSession::Mark const & mark);
 std::string DebugPrint(WorkoutSession::Snapshot const & snapshot);
 std::string DebugPrint(WorkoutSession::Summary const & summary);
 }  // namespace wearable

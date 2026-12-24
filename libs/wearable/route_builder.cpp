@@ -27,6 +27,7 @@
 #include "geometry/parametrized_segment.hpp"
 
 #include "base/logging.hpp"
+#include "base/timer.hpp"
 
 #include "defines.hpp"
 
@@ -41,17 +42,13 @@ using namespace routing;
 
 namespace
 {
-// A route the watch cannot find in this time is not worth the battery: the router gives up (Cancelled),
-// as BRouter bounds its search; the phone's routes take seconds.
-uint32_t constexpr kBuildTimeoutSeconds = 30;
-
 // Out of time is not found, not cancelled by the user: the app tells it.
 RouterResultCode CheckTimeout(RouterResultCode code, RouterDelegate const & delegate)
 {
   if (code != RouterResultCode::Cancelled ||
       delegate.GetCancellable().CancellationStatus() != base::Cancellable::Status::DeadlineExceeded)
     return code;
-  LOG(LINFO, ("No route in", kBuildTimeoutSeconds, "seconds"));
+  LOG(LINFO, ("No route in time"));
   return RouterResultCode::RouteNotFound;
 }
 
@@ -266,10 +263,6 @@ std::vector<kml::TrackGeometry> RouteBuilder::BuildTrail(FeatureID const & relat
 RouterResultCode RouteBuilder::BuildApproach(VehicleType type, m2::PointD const & user, m2::PointD const & start,
                                              std::shared_ptr<Route> & approach)
 {
-  // Farther than this from the start, the way to it is an approach by the map's roads and paths, as OsmAnd
-  // rejoins a track by a route beyond 60 m: a straight line crosses rails, rivers and buildings. Nearer, the
-  // route starts at the user.
-  double constexpr kApproachMeters = 60;
   approach.reset();
   if (mercator::DistanceOnEarth(user, start) <= kApproachMeters)
     return RouterResultCode::NoError;
@@ -288,6 +281,132 @@ RouterResultCode RouteBuilder::BuildTrackWithApproach(VehicleType type, m2::Poin
   if (BuildApproach(type, user, track.front().GetPoint(), approach) != RouterResultCode::NoError)
     approach.reset();
   return BuildTrack(type, approach ? track.front().GetPoint() : user, track, route);
+}
+
+namespace
+{
+// The line of a way back with its breaks measured along it.
+class WayBackLine
+{
+public:
+  explicit WayBackLine(m2::PointD const & user) : m_last(user) {}
+
+  void Add(m2::PointD const & point)
+  {
+    // Without heights, as a track followed on both watches.
+    m_track.emplace_back(point, geometry::kInvalidAltitude);
+    m_meters += mercator::DistanceOnEarth(m_last, point);
+    m_last = point;
+  }
+  // Over a break to the point: the way found, null for straight.
+  void AddBreak(std::shared_ptr<Route> const & way, m2::PointD const & to)
+  {
+    double const from = m_meters;
+    if (way)
+      for (auto const & point : way->GetPoly().GetPoints())
+        Add(point);
+    Add(to);
+    m_breaks.push_back({from, m_meters});
+  }
+  // From the user when it is the target alone.
+  kml::TrackGeometry GetTrack(m2::PointD const & user) const
+  {
+    if (m_track.size() > 1)
+      return m_track;
+    kml::TrackGeometry track = {{user, geometry::kInvalidAltitude}};
+    track.insert(track.end(), m_track.begin(), m_track.end());
+    return track;
+  }
+
+  m2::PointD m_last;
+  double m_meters = 0;
+  kml::TrackGeometry m_track;
+  std::vector<RouteBreak> m_breaks;
+};
+}  // namespace
+
+RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const & user,
+                                            std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
+                                            std::shared_ptr<Route> & route, std::vector<RouteBreak> & routeBreaks)
+{
+  base::Timer const timer;
+  WayFinder const finder{
+      [&](m2::PointD const & from, m2::PointD const & to, uint32_t seconds, std::shared_ptr<Route> & way)
+  { return Build(type, {from, to}, way, seconds); }, [&timer] { return timer.ElapsedSeconds(); }};
+  return BuildWayBack(type, user, line, breaks, finder, route, routeBreaks);
+}
+
+RouterResultCode RouteBuilder::BuildWayBack(VehicleType type, m2::PointD const & user,
+                                            std::vector<m2::PointD> const & line, std::vector<size_t> const & breaks,
+                                            WayFinder const & finder, std::shared_ptr<Route> & route,
+                                            std::vector<RouteBreak> & routeBreaks)
+{
+  route.reset();
+  routeBreaks.clear();
+  if (line.empty())
+    return RouterResultCode::RouteNotFound;
+  double const deadline = finder.m_now() + kBuildTimeoutSeconds;
+  WayBackLine way(user);
+  auto nextBreak = breaks.begin();
+  for (size_t i = 0; i < line.size(); ++i)
+  {
+    bool const isBreak = nextBreak != breaks.end() && *nextBreak == i;
+    if (isBreak)
+      ++nextBreak;
+    else if (i > 0 || mercator::DistanceOnEarth(user, line[i]) <= kApproachMeters)
+    {
+      way.Add(line[i]);
+      continue;
+    }
+    std::shared_ptr<Route> found;
+    double const left = deadline - finder.m_now();
+    if (left >= 1 && mercator::DistanceOnEarth(way.m_last, line[i]) > kApproachMeters)
+    {
+      auto const code = finder.m_find(way.m_last, line[i], static_cast<uint32_t>(left), found);
+      if (code == RouterResultCode::Cancelled)
+        return code;
+      if (code != RouterResultCode::NoError)
+        found.reset();
+    }
+    way.AddBreak(found, line[i]);
+  }
+  auto const code = BuildTrack(type, user, way.GetTrack(user), route);
+  if (code == RouterResultCode::NoError)
+    routeBreaks = std::move(way.m_breaks);
+  return code;
+}
+
+RouterResultCode RouteBuilder::RebuildWayBack(VehicleType type, m2::PointD const & user, Guidance const & guidance,
+                                              std::shared_ptr<Route> & route, std::vector<RouteBreak> & routeBreaks)
+{
+  route.reset();
+  routeBreaks.clear();
+  auto const current = guidance.GetCurrentBreak();
+  if (!current)
+    return RouterResultCode::RouteNotFound;
+  auto const & breaks = guidance.GetBreaks();
+  double const endMeters = breaks[*current].m_toMeters;
+  auto const & points = guidance.GetRoute().GetPoly().GetPoints();
+  auto const & ends = guidance.GetRoute().GetSegDistanceMeters();
+  // The break ends at a point of the route.
+  size_t next = 1;
+  while (next + 1 < points.size() && ends[next - 1] < endMeters - 0.5)
+    ++next;
+
+  std::shared_ptr<Route> found;
+  if (auto const code = BuildApproach(type, user, points[next], found); code != RouterResultCode::NoError)
+    return code;
+  WayBackLine way(user);
+  way.AddBreak(found, points[next]);
+  double const shift = way.m_meters - ends[next - 1];
+  for (size_t i = next + 1; i < points.size(); ++i)
+    way.Add(points[i]);
+  for (size_t i = *current + 1; i < breaks.size(); ++i)
+    way.m_breaks.push_back({breaks[i].m_fromMeters + shift, breaks[i].m_toMeters + shift});
+  auto const code = BuildTrack(type, user, way.GetTrack(user), route);
+  if (code == RouterResultCode::NoError)
+    routeBreaks = std::move(way.m_breaks);
+  return code;
 }
 
 RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & start, kml::TrackGeometry const & track,
@@ -422,7 +541,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, m2::PointD const & start,
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
-                                     std::shared_ptr<Route> & route)
+                                     std::shared_ptr<Route> & route, uint32_t timeoutSeconds)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
@@ -438,7 +557,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
 
   // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();
-  m_delegate.SetTimeout(kBuildTimeoutSeconds);
+  m_delegate.SetTimeout(timeoutSeconds);
   RoutesResult result("watch", 0 /* routesId */);
   std::vector<m2::PointD> const points = checkpoints;
   RouterResultCode const code = CheckTimeout(

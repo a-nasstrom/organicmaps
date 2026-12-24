@@ -15,10 +15,12 @@ internal class MapFit(private val host: Host) {
         val widthPx: Int
         val heightPx: Int
 
-        /** A slide or a drag goes on: the focus does not move under it. */
-        val isMoving: Boolean
+        val tiltRule: TiltRule
 
         fun camera(): MapCamera
+
+        /** The camera where the slide going on ends, the one now without a slide. */
+        fun cameraToBe(): MapCamera
 
         fun place(lat: Double, lon: Double, zoom: Double)
 
@@ -37,7 +39,8 @@ internal class MapFit(private val host: Host) {
         private set
 
     // The controls with the +/- buttons: what the marks keep clear of.
-    private var allControls = FloatArray(0)
+    var allControls = FloatArray(0)
+        private set
     private var freeArea = FloatArray(FREE_AREA_SIZE)
     private var pxPerDp = 1f
     private var isRoundScreen = true
@@ -95,11 +98,6 @@ internal class MapFit(private val host: Host) {
         if (isFitPending) fit()
     }
 
-    /** A slide ended: the card that came meanwhile may cover where it ended, only right after the selection. */
-    fun slideEnded() {
-        if (focus != null && followsControls(focusAt, focusAt)) keepFocusClear()
-    }
-
     /**
      * Before the map has its size and tiles and the controls have been laid out, the fit waits and is made once they
      * are (review 6 P1-9); the second within which the controls fit it again starts then.
@@ -113,7 +111,18 @@ internal class MapFit(private val host: Host) {
             fittedAt = SystemClock.uptimeMillis()
             fitShownAt = fittedAt
         }
-        val camera = WearMapNative.nativeFitOnScreen(area, fittedEnds, allControls, freeArea, screen(tileSize))
+        val tilt = host.tiltRule
+        val camera =
+            WearMapNative.nativeFitOnScreen(
+                area,
+                fittedEnds,
+                allControls,
+                freeArea,
+                screen(tileSize),
+                tilt.isOuting,
+                tilt.isBicycle,
+                tilt.setting,
+            )
         host.place(camera[0], camera[1], camera[2].coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM))
     }
 
@@ -193,19 +202,23 @@ internal class MapFit(private val host: Host) {
         return WearMapNative.nativeFollowsControls((now - fitAt) / MS_PER_S, (now - shownAt) / MS_PER_S)
     }
 
-    // The focus comes into the free area when it is not there, the map sliding to it.
+    // The focus comes into the free area when it is not there, the map sliding to it. While it slides already, where it
+    // goes is what is to be clear: the card that comes meanwhile turns the slide, not a second one after it.
     private fun keepFocusClear() {
         val (focusLat, focusLon) = focus ?: return
         val tileSize = host.tileSizePx
         val width = host.widthPx
         val height = host.heightPx
-        if (tileSize == 0 || width == 0 || host.isMoving) return
-        val camera = host.camera()
+        if (tileSize == 0 || width == 0) return
+        val camera = host.cameraToBe()
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
         val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
         if (move[0] == 0f && move[1] == 0f) return
-        val center = camera.fromScreen(width / 2f - move[0], height / 2f - move[1], width, height, tileSize)
-        host.slideTo(center[0], center[1])
+        // Where it is to be on the map the slide leaves, turned as it is now.
+        val slid =
+            camera.centered()
+                .showing(focusLat to focusLon, point[0] + move[0], point[1] + move[1], width, height, tileSize)
+        host.slideTo(slid.lat, slid.lon)
     }
 
     private companion object {

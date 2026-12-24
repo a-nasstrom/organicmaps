@@ -143,6 +143,32 @@ internal object RouterNative {
         fromStart: Boolean,
     ): Int
 
+    /**
+     * Along a way back (SessionNative.nativeWayBack's line and breaks), always from its first point: over its breaks by
+     * the map's roads and paths (wearable::RouteBuilder::BuildWayBack).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFollowWayBack(
+        router: Long,
+        type: Int,
+        line: FloatArray,
+        breaks: IntArray,
+        userLat: Double,
+        userLon: Double,
+    ): Int
+
+    /**
+     * Off the way in a break (NavigationState.rebuilds with isInBreak): a new way over it, then the way back as it was;
+     * the kept one stays when none is found.
+     */
+    @JvmStatic
+    external fun nativeRebuildWayBack(router: Long, userLat: Double, userLon: Double): Int
+
+    /** The breaks of the way back kept, from and to in meters along the route: drawn as an approach. */
+    @JvmStatic
+    external fun nativeBreaks(router: Long): DoubleArray
+
     /** The trail or track kept is entered at its nearest point, its start being much farther (run G3). */
     @JvmStatic
     external fun nativeEntersAtNearest(router: Long): Boolean
@@ -247,17 +273,29 @@ internal object RouterNative {
 
     /**
      * The workout's outing so far ([SessionNative.nativeOuting]), before each position on the router's thread: the
-     * rests the arrival counts, learned for the way of travel.
+     * rests the arrival counts, learned for the way of travel, and the way done before a kill.
      */
     @JvmStatic
-    external fun nativeSetOuting(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double)
+    external fun nativeSetOuting(
+        router: Long,
+        outingId: Long,
+        movingSeconds: Double,
+        restSeconds: Double,
+        doneMeters: Double,
+    )
 
     /**
      * The arrival with the rests now, the outing ([SessionNative.nativeOuting]) set first: each second while the
      * workout is paused, as no position comes then; 0 without a route. From any thread.
      */
     @JvmStatic
-    external fun nativeArrivalSeconds(router: Long, outingId: Long, movingSeconds: Double, restSeconds: Double): Double
+    external fun nativeArrivalSeconds(
+        router: Long,
+        outingId: Long,
+        movingSeconds: Double,
+        restSeconds: Double,
+        doneMeters: Double,
+    ): Double
 
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic

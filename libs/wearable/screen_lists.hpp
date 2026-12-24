@@ -1,6 +1,10 @@
 #pragma once
 
+#include "wearable/way_back.hpp"
+
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,15 +49,22 @@ struct MenuState
 
 std::vector<MenuEntry> GetMenu(MenuState const & state);
 
-// The settings in three groups, each group's header a row of its own.
+// The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition);
+
+// The settings in four groups, each group's header a row of its own.
 enum class SettingsRow : uint8_t
 {
-  MapGroup,
-  Appearance,
+  // What the map's screen shows during an outing.
+  OutingScreenGroup,
+  // The usual panel or the minimal one (PanelForm).
+  Panel,
   Compass,
-  AutoZoom,
   // The +/- buttons, off by default: the double tap and the crown or the bezel zoom.
   ZoomButtons,
+  Appearance,
+  MapGroup,
+  AutoZoom,
   LargeLabels,
   BookmarkNames,
   OutingGroup,
@@ -65,6 +76,8 @@ enum class SettingsRow : uint8_t
   GpsAccuracy,
   MaxHeartRate,
   RoutingOptions,
+  // What Back does (BackSetting).
+  BackLeads,
   SystemGroup,
   Units,
   MobileData,
@@ -75,40 +88,63 @@ enum class SettingsRow : uint8_t
 
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect);
 
-// The workout's controls: Pause or Continue first and largest, used at every stop; Stop after Lap, away from the
-// fields; the way back last, as it comes later and nothing moves under the finger then.
-enum class Control : uint8_t
+// The controls as small cards, two in a row, all reachable at once (docs/WEARABLES_PLAN_H.md, proposal 4).
+enum class Card : uint8_t
 {
-  // Pause, or Continue after the user's pause. On the approach to a route's start it waits (no workout counts yet):
-  // shown, not usable, so that nothing moves when it can be.
+  // On the approach to a route's start it waits (no workout counts yet): shown, not usable, so that nothing moves when
+  // it can be.
   Pause,
-  Lap,
+  // After the user's pause only: the automatic one ends by itself, and can still be made the user's.
+  Continue,
+  // "I was here": a mark at the position.
+  Mark,
+  // The way back to the start or a mark: always there, or Stop would move under the finger where it appears.
+  Back,
   Stop,
-  BackToStart,
+  Lap,
 };
 
-std::vector<Control> GetControls(bool countsLaps, bool canGoBackToStart);
+struct CardItem
+{
+  bool operator==(CardItem const &) const = default;
+
+  Card m_card = Card::Pause;
+  // Shown pale and not pressed when not.
+  bool m_isEnabled = true;
+};
+
+// Back is disabled when GetBackChoices offers nothing by the user's setting, a mark before the first position. No
+// session on the approach to a route's start: nothing to pause, to mark or to go back to yet.
+std::vector<CardItem> GetCards(WorkoutSession const * session, BackSetting setting, bool countsLaps);
 
 // The pages behind the map while a workout runs, in their order (pages on watchOS, sections of one list on Wear OS).
 enum class Page : uint8_t
 {
+  // The cards first: Pause is wanted at once, one move from the map.
+  Controls,
   // The first fields, with the hint on how to change them under them.
   Fields,
   // What lies ahead on the route: water and toilets with the way to them, wanted at a stop.
   Ahead,
-  Controls,
   // The other pages of fields.
   MoreFields,
+  // The followed route's heights, or those of the way done.
   Elevation,
   HeartRate,
 };
+
+// A line needs two points: with fewer there is no chart to open.
+size_t constexpr kMinChartSamples = 2;
 
 struct PagesState
 {
   bool m_hasAhead = false;
   bool m_hasMoreFields = false;
-  bool m_hasElevation = false;
-  bool m_hasHeartRate = false;
+  // The route followed has its heights; without them the way's own, as measured, are shown.
+  bool m_hasRouteHeights = false;
+  // Of the workout's samples, those with a height and with a heart rate.
+  size_t m_heights = 0;
+  size_t m_heartRates = 0;
   // Not with the wrist down (Always On): the controls are not touched then.
   bool m_hasControls = true;
 };
@@ -125,8 +161,17 @@ std::vector<std::string> GetSearchCategories(std::vector<std::string> const & ph
 // none has a name.
 std::string GetLoopPlace(std::vector<std::string> const & stopNames);
 
+// The numbers of the wheels, each in its order.
+// A round trip's length, kilometers or miles by the settings' units.
+std::vector<int> GetLoopLengths(bool isBicycle);
+// The offered length nearest this one, as the way of travel changes.
+int GetLoopLength(bool isBicycle, int length);
+// The heart's beats a minute the zones count from; 0, for the one by the age, comes first.
+std::vector<int> GetMaxHeartRates();
+
 std::string DebugPrint(MenuEntry entry);
 std::string DebugPrint(SettingsRow row);
-std::string DebugPrint(Control control);
+std::string DebugPrint(Card card);
+std::string DebugPrint(CardItem const & item);
 std::string DebugPrint(Page page);
 }  // namespace wearable::screen

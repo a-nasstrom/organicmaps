@@ -11,6 +11,22 @@
 
 namespace wearable
 {
+namespace
+{
+double constexpr kDotRadius = 6;
+double constexpr kArrowSize = 9;
+// The tip is the same arrow, smaller: about half the dot.
+double constexpr kTipSize = 4;
+// Between the edges of the dot and of the tip.
+double constexpr kTipGap = 1;
+// Below the arrow's middle, of its size.
+double constexpr kArrowFoot = 0.8;
+
+double constexpr kGrowSeconds = 0.35;
+double constexpr kTurnSeconds = 0.12;
+double constexpr kTurnedDegrees = 0.5;
+}  // namespace
+
 PositionTracker::PositionTracker(bool bicycle) : m_bicycle(bicycle)
 {
   Reset();
@@ -68,29 +84,57 @@ void PositionTracker::Tick(double seconds)
   m_quality->Tick(seconds);
 }
 
-PositionMark GetPositionMark(bool isMoving, bool isNavigating, double wayCourse, double heading)
+void PositionMarker::Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned)
 {
   auto const normalized = [](double angle) { return angle < 0 ? -1.0 : std::fmod(angle, 360.0); };
-  if (isMoving && isNavigating && wayCourse >= 0)
-    return {PositionMark::Kind::WayArrow, normalized(wayCourse)};
-  return {PositionMark::Kind::Dot, normalized(heading)};
+  if (!isOuting)
+    m_outingCourse = -1;
+  else if (wayCourse >= 0)
+    m_outingCourse = normalized(wayCourse);
+  m_isOuting = isOuting;
+  bool const isByCompass = m_outingCourse < 0 || (isMapTurned && wayCourse < 0 && heading >= 0);
+  m_target = isByCompass ? normalized(heading) : m_outingCourse;
+  // The first direction does not turn from anywhere.
+  if (m_angle < 0)
+    m_angle = m_target;
 }
 
-std::string DebugPrint(PositionMark::Kind kind)
+void PositionMarker::Step(double seconds)
 {
-  switch (kind)
+  double const growth = seconds / kGrowSeconds;
+  m_growth = IsArrow() ? std::min(m_growth + growth, 1.0) : std::max(m_growth - growth, 0.0);
+  if (m_target < 0)
   {
-  case PositionMark::Kind::Dot: return "Dot";
-  case PositionMark::Kind::WayArrow: return "WayArrow";
+    // The arrow shrinks where it pointed, then the dot is alone.
+    if (m_growth == 0)
+      m_angle = -1;
+    return;
   }
-  UNREACHABLE();
+  double const left = std::remainder(m_target - m_angle, 360.0);
+  double const turned = m_angle + left * (1 - std::exp(-seconds / kTurnSeconds));
+  m_angle = std::abs(left) <= kTurnedDegrees ? m_target : std::fmod(turned + 360.0, 360.0);
 }
 
-double GetWayCourse(double course, double routeCourse)
+bool PositionMarker::IsSettled() const
 {
-  if (course < 0 || routeCourse < 0)
-    return course;
-  double const difference = std::abs(std::remainder(course - routeCourse, 360.0));
-  return difference < 90 ? routeCourse : course;
+  return m_angle == m_target && m_growth == (IsArrow() ? 1.0 : 0.0);
+}
+
+PositionMark PositionMarker::Get(View view) const
+{
+  // White reads on the light map by nothing thinner; the dark edges are hairlines, as the neon views' reference.
+  double const edge = view == View::Light ? 1.5 : 0.5;
+  // Slow at both ends.
+  double const share = m_growth * m_growth * (3 - 2 * m_growth);
+  PositionMark mark;
+  mark.m_edge = edge;
+  mark.m_dotRadius = kDotRadius * (1 - share);
+  mark.m_hasAccuracy = m_growth == 0;
+  if (m_angle < 0)
+    return mark;
+  mark.m_angle = m_angle;
+  mark.m_arrowSize = std::lerp(kTipSize, kArrowSize, share);
+  mark.m_arrowOffset = (kDotRadius + 2 * edge + kTipGap + kTipSize * kArrowFoot) * (1 - share);
+  return mark;
 }
 }  // namespace wearable

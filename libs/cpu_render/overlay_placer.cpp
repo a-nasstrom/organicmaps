@@ -1,5 +1,6 @@
 #include "cpu_render/overlay_placer.hpp"
 
+#include "base/assert.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
@@ -12,6 +13,12 @@ namespace
 {
 // Free space around every placed overlay, pixels.
 float constexpr kPaddingPx = 2;
+// Of a capsule around its text and of a badge around its symbol, shares of the text's and the symbol's size.
+float constexpr kCapsulePaddingX = 0.55f;
+float constexpr kCapsulePaddingY = 0.12f;
+float constexpr kBadgeRadius = 0.8f;
+// Of the texts' size: a badge is seen beside the route, not read as a name.
+float constexpr kBadgeSymbolSize = 0.6f;
 
 std::string_view GetAttribute(std::string_view tag, std::string_view name)
 {
@@ -89,13 +96,85 @@ m2::RectF const * SymbolAtlas::Find(std::string const & name) const
   return it == m_symbols.end() ? nullptr : &it->second;
 }
 
+std::string DebugPrint(OverlayKind kind)
+{
+  switch (kind)
+  {
+  case OverlayKind::Other: return "Other";
+  case OverlayKind::Way: return "Way";
+  case OverlayKind::ContourHeight: return "ContourHeight";
+  case OverlayKind::Place: return "Place";
+  case OverlayKind::Peak: return "Peak";
+  case OverlayKind::Pass: return "Pass";
+  case OverlayKind::Water: return "Water";
+  case OverlayKind::Shelter: return "Shelter";
+  case OverlayKind::Toilets: return "Toilets";
+  case OverlayKind::HouseNumber: return "HouseNumber";
+  case OverlayKind::SavedPlace: return "SavedPlace";
+  case OverlayKind::Mark: return "Mark";
+  case OverlayKind::RoutePoint: return "RoutePoint";
+  case OverlayKind::Count: return "Count";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(OverlayForm form)
+{
+  switch (form)
+  {
+  case OverlayForm::Plain: return "Plain";
+  case OverlayForm::Capsule: return "Capsule";
+  case OverlayForm::Badge: return "Badge";
+  }
+  UNREACHABLE();
+}
+
+void PlacedOverlays::Shift(m2::PointF const & d)
+{
+  Move([&d](m2::PointF const & p) { return p + d; });
+}
+
+void PlacedOverlays::Move(std::function<m2::PointF(m2::PointF const &)> const & toPlace)
+{
+  auto const moveRect = [&toPlace](m2::RectF & rect)
+  {
+    m2::PointF const center = rect.Center();
+    rect.Offset(toPlace(center) - center);
+  };
+  for (auto & symbol : m_symbols)
+    moveRect(symbol.m_rect);
+  for (auto & text : m_texts)
+    text.m_center = toPlace(text.m_center);
+  for (auto & capsule : m_capsules)
+  {
+    capsule.m_text.m_center = toPlace(capsule.m_text.m_center);
+    moveRect(capsule.m_rect);
+  }
+  for (auto & badge : m_badges)
+    badge.m_center = toPlace(badge.m_center);
+  for (auto & target : m_targets)
+  {
+    moveRect(target.m_rect);
+    target.m_anchor = toPlace(target.m_anchor);
+  }
+}
+
+PlacedCapsule MakeCapsule(TextMeasurer const & measurer, std::string const & text, TextStyle const & style,
+                          ColorArgb fillColor, m2::PointF const & center)
+{
+  m2::PointF const size = measurer.Measure(text, style.m_fontSize);
+  m2::PointF const padding = m2::PointF(kCapsulePaddingX, kCapsulePaddingY) * (2 * style.m_fontSize);
+  return {{text, style, center, 0}, MakeRect(center, size + padding), fillColor};
+}
+
 OverlayPlacer::OverlayPlacer(TextMeasurer const & measurer, SymbolAtlas const & atlas, float symbolScale)
   : m_measurer(measurer)
   , m_atlas(atlas)
   , m_symbolScale(symbolScale)
 {}
 
-PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, m2::RectF const & screenRect) const
+PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, m2::RectF const & screenRect,
+                                    std::vector<m2::RectF> const & taken) const
 {
   struct Candidate
   {
@@ -115,11 +194,25 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
 
   PlacedOverlays result;
   Collisions collisions;
+  bool isTakenAdded = false;
+  auto const addTarget = [&](Overlay const & overlay, m2::RectF const & rect, m2::PointF const & position)
+  {
+    if (overlay.m_isTarget)
+      result.m_targets.push_back({rect, position, overlay.m_text, overlay.m_featureId});
+  };
   for (auto const & [overlay, source] : candidates)
   {
     m2::PointF const position = overlay->m_position * source->m_scale + source->m_offset;
     if (!screenRect.IsPointInside(position))
       continue;
+
+    // The route's points, the first by their priority, are not hidden by anything.
+    if (!isTakenAdded && overlay->m_kind != OverlayKind::RoutePoint)
+    {
+      for (auto const & rect : taken)
+        collisions.Add(rect);
+      isTakenAdded = true;
+    }
 
     if (overlay->m_isPathText)
     {
@@ -131,6 +224,42 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
         continue;
       collisions.Add(rect);
       result.m_texts.push_back({overlay->m_text, overlay->m_textStyle, position, overlay->m_angle});
+      continue;
+    }
+
+    if (overlay->m_form == OverlayForm::Capsule)
+    {
+      if (overlay->m_capsuleText.empty())
+        continue;
+      auto capsule =
+          MakeCapsule(m_measurer, overlay->m_capsuleText, overlay->m_textStyle, overlay->m_fillColor, position);
+      m2::PointF const offset(
+          overlay->m_textOffsetX > 0 ? overlay->m_textOffsetX + static_cast<float>(capsule.m_rect.SizeX()) / 2 : 0,
+          overlay->m_textOffsetY);
+      capsule.m_text.m_center += offset;
+      capsule.m_rect.Offset(offset);
+      if (collisions.Intersects(capsule.m_rect))
+        continue;
+      collisions.Add(capsule.m_rect);
+      addTarget(*overlay, capsule.m_rect, position);
+      result.m_capsules.push_back(std::move(capsule));
+      continue;
+    }
+
+    if (overlay->m_form == OverlayForm::Badge)
+    {
+      float const size = overlay->m_textStyle.m_fontSize * kBadgeSymbolSize;
+      float const radius = size * kBadgeRadius;
+      m2::RectF const rect = MakeRect(position, {2 * radius, 2 * radius});
+      // From center to center, with a badge's width between them.
+      auto const isNear = [&](PlacedBadge const & badge)
+      { return badge.m_center.Length(position) < badge.m_radius + 3 * radius; };
+      if (collisions.Intersects(rect) || std::any_of(result.m_badges.begin(), result.m_badges.end(), isNear))
+        continue;
+      collisions.Add(rect);
+      addTarget(*overlay, rect, position);
+      result.m_badges.push_back({overlay->m_kind, position, radius, size, overlay->m_fillColor,
+                                 overlay->m_textStyle.m_color, overlay->m_isDot});
       continue;
     }
 
@@ -177,8 +306,7 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
       collisions.Add(symbolRect);
       result.m_symbols.push_back({overlay->m_symbol, symbolRect});
     }
-    if (overlay->m_isTarget)
-      result.m_targets.push_back({placeText ? whole : symbolRect, position, overlay->m_text, overlay->m_featureId});
+    addTarget(*overlay, placeText ? whole : symbolRect, position);
     if (placeText)
     {
       // The second line is optional, as in drape. Checked before adding the first line, which touches it.

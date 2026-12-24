@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.organicmaps.wear.R
+import app.organicmaps.wear.map.Palette
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.route.Navigator
 import kotlin.math.abs
@@ -39,7 +40,7 @@ internal fun BoxScope.PlaceRimButtons(state: AppState, screen: Dp) {
                 .offset(radius * sin(angle).toFloat(), radius * cos(angle).toFloat())
                 .then(main?.modifier ?: Modifier),
             action.onClick,
-            RoundLook(main, isGreen = false, tint = action.tint),
+            RoundLook(main, isGreen = false, tint = action.tint?.invoke(palette)),
         )
     }
 }
@@ -52,7 +53,7 @@ private fun placeActions(state: AppState, place: SelectedPlace, title: String): 
         RimAction(
             if (isSaved) R.drawable.ic_heart_filled else R.drawable.ic_heart,
             if (isSaved) R.string.delete else R.string.save,
-            tint = if (isSaved) SAVED_COLOR else Color.White,
+            tint = Palette::heart.takeIf { isSaved },
         ) { state.toggleSaved(place, title) }
     val route = { action: () -> Unit ->
         state.clearSelection()
@@ -71,7 +72,7 @@ private fun placeActions(state: AppState, place: SelectedPlace, title: String): 
                 R.drawable.ic_route_add_next,
                 R.string.route_add_destination,
                 isMain = true,
-                tint = ROUTE_TO_COLOR,
+                tint = Palette::action,
             ) {
                 route { navigator.appendDestination(title, place.lat, place.lon) }
             },
@@ -93,7 +94,7 @@ private fun placeActions(state: AppState, place: SelectedPlace, title: String): 
             RimAction(R.drawable.ic_route_add_next, R.string.route_add_destination) {
                 route { navigator.appendDestination(title, place.lat, place.lon) }
             }.takeIf { navigator.canAppendDestination },
-            RimAction(R.drawable.ic_route_finish, R.string.p2p_to_here, isMain = true, tint = ROUTE_TO_COLOR) {
+            RimAction(R.drawable.ic_route_finish, R.string.p2p_to_here, isMain = true, tint = Palette::action) {
                 route { navigator.routeTo(title, place.lat, place.lon) }
             },
         )
@@ -116,7 +117,8 @@ private class RimAction(
     val icon: Int,
     val description: Int,
     val isMain: Boolean = false,
-    val tint: Color = Color.White,
+    /** White without one. */
+    val tint: ((Palette) -> Color)? = null,
     val onClick: () -> Unit,
 )
 

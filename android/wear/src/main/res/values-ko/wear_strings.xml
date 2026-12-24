@@ -513,12 +513,22 @@
     <string name="watch_maximum">최대</string>
     <!-- Apple Watch app: under the buttons that start a workout without a route. -->
     <string name="watch_start_workout_hint">이동 경로가 기록되며, 시계가 출발지로 다시 안내할 수 있습니다.</string>
-    <!-- Apple Watch app: a workout control that leads back to where the workout started, as the Compass app's Backtrack. -->
-    <string name="watch_back_to_start">출발지로 돌아가기</string>
     <!-- Apple Watch app: go back to the start along the way recorded since the start. -->
     <string name="watch_back_same_way">왔던 길로</string>
     <!-- Apple Watch app: go back to the start by the shortest route on the roads and paths. -->
     <string name="watch_back_by_route">최단 경로</string>
+    <!-- Watch apps: the card in the outing's controls that marks the current position, one short word (a noun); with a number after it the notice of a mark dropped and a mark's name ("Mark 3"). Not a bookmark, though in ru and uk it is the same word. -->
+    <string name="watch_mark">표시</string>
+    <!-- Watch apps: the card in the outing's controls that leads back to the outing's start or to a mark, one short word; also the title of its question. -->
+    <string name="watch_back">돌아가기</string>
+    <!-- Watch apps: a row of the question where to go back to: the last mark dropped on the outing. See watch_mark. -->
+    <string name="watch_back_to_mark">마지막 표시로</string>
+    <!-- Watch apps: a row of the question where to go back to: the start of the outing. -->
+    <string name="watch_back_to_the_start">출발지로</string>
+    <!-- Watch apps, settings: the way the Back card of an outing leads by; its values: watch_back_same_way, watch_back_by_route, watch_back_ask. -->
+    <string name="watch_back_leads">돌아가는 길</string>
+    <!-- Watch apps, settings: a value of watch_back_leads: the way back is chosen each time. -->
+    <string name="watch_back_ask">매번 묻기</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">출발지</string>
     <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->

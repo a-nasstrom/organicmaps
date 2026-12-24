@@ -1,14 +1,18 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 #include "app/organicmaps/wear/core/WearRouter.hpp"
+
+#include "platform/local_country_file.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -16,6 +20,7 @@
 
 #include <jni.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -68,6 +73,26 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSetPau
                                                                                     jboolean);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarkLap(JNIEnv *, jclass, jlong,
                                                                                           jdouble);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(JNIEnv *, jclass, jlong,
+                                                                                           jdouble, jdouble, jdouble);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarks(JNIEnv *, jclass, jlong);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeMarksToTell(JNIEnv *, jclass, jlong);
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOnNotice(JNIEnv *, jclass, jlong, jdouble,
+                                                                                      jint);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeBackChoices(JNIEnv *, jclass, jlong,
+                                                                                              jint);
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeWayBack(JNIEnv *, jclass, jlong, jint,
+                                                                                         jint);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFollowWayBack(JNIEnv *, jclass, jlong, jint,
+                                                                                       jfloatArray, jintArray, jdouble,
+                                                                                       jdouble);
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeWayBack(JNIEnv *, jclass,
+                                                                                               jfloatArray,
+                                                                                               jdoubleArray, jdouble,
+                                                                                               jdouble, jdouble);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(JNIEnv *, jclass, jlong,
+                                                                                        jdouble, jdouble);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeEnd(JNIEnv *, jclass, jlong, jdouble, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeTick(JNIEnv *, jclass, jlong, jdouble, jlong);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeSnapshot(JNIEnv *, jclass, jlong,
@@ -113,16 +138,33 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPace
                                                                                   jstring);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace(JNIEnv *, jclass, jlong, jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong, jlong,
-                                                                                   jdouble, jdouble);
+                                                                                   jdouble, jdouble, jdouble);
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass, jlong,
-                                                                                           jlong, jdouble, jdouble);
+                                                                                           jlong, jdouble, jdouble,
+                                                                                           jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeWayTo(JNIEnv *, jclass, jlong,
                                                                                        jdouble);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong, jdouble,
                                                                                     jdouble);
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeOuting(JNIEnv *, jclass, jlong,
                                                                                          jdouble);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(JNIEnv *, jclass);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(JNIEnv *, jclass, jint, jboolean,
+                                                                                      jboolean, jboolean, jboolean);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(JNIEnv *, jclass,
+                                                                                          jdoubleArray);
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalPanel(JNIEnv *, jclass,
+                                                                                                 jdoubleArray,
+                                                                                                 jboolean);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(JNIEnv *, jclass, jint, jint);
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jlong, jint,
+                                                                                       jboolean);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
+                                                                                   jboolean);
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(JNIEnv *, jclass, jdouble);
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(JNIEnv *, jclass, jlong,
+                                                                                           jint, jboolean);
 }
 
 // The watch's Platform reads the APK through Android: not built for the host. The map's catalog refers to it; the
@@ -144,6 +186,7 @@ struct Object
   std::vector<double> m_doubles;
   std::vector<float> m_floats;
   std::vector<jbyte> m_bytes;
+  std::vector<jint> m_ints;
   std::string m_text;
 };
 
@@ -161,7 +204,7 @@ public:
     m_table.GetArrayLength = [](JNIEnv *, jarray array)
     {
       auto const & o = *reinterpret_cast<Object *>(array);
-      return static_cast<jsize>(std::max({o.m_doubles.size(), o.m_floats.size(), o.m_bytes.size()}));
+      return static_cast<jsize>(std::max({o.m_doubles.size(), o.m_floats.size(), o.m_bytes.size(), o.m_ints.size()}));
     };
     m_table.SetDoubleArrayRegion = [](JNIEnv *, jdoubleArray array, jsize start, jsize size, jdouble const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_doubles.begin() + start); };
@@ -169,6 +212,24 @@ public:
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_floats.begin() + start); };
     m_table.SetByteArrayRegion = [](JNIEnv *, jbyteArray array, jsize start, jsize size, jbyte const * values)
     { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_bytes.begin() + start); };
+    m_table.NewIntArray = [](JNIEnv * env, jsize size)
+    {
+      auto * object = Self(env).New(0, 0, 0);
+      object->m_ints.resize(size);
+      return reinterpret_cast<jintArray>(object);
+    };
+    m_table.SetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint const * values)
+    { std::copy(values, values + size, reinterpret_cast<Object *>(array)->m_ints.begin() + start); };
+    m_table.GetIntArrayRegion = [](JNIEnv *, jintArray array, jsize start, jsize size, jint * values)
+    {
+      auto const & ints = reinterpret_cast<Object *>(array)->m_ints;
+      std::copy(ints.begin() + start, ints.begin() + start + size, values);
+    };
+    m_table.GetDoubleArrayRegion = [](JNIEnv *, jdoubleArray array, jsize start, jsize size, jdouble * values)
+    {
+      auto const & doubles = reinterpret_cast<Object *>(array)->m_doubles;
+      std::copy(doubles.begin() + start, doubles.begin() + start + size, values);
+    };
     m_table.GetFloatArrayRegion = [](JNIEnv *, jfloatArray array, jsize start, jsize size, jfloat * values)
     {
       auto const & floats = reinterpret_cast<Object *>(array)->m_floats;
@@ -195,7 +256,21 @@ public:
     object->m_floats = values;
     return reinterpret_cast<jfloatArray>(object);
   }
+  jintArray Ints(std::vector<jint> const & values)
+  {
+    auto * object = New(0, 0, 0);
+    object->m_ints = values;
+    return reinterpret_cast<jintArray>(object);
+  }
 
+  jdoubleArray Doubles(std::vector<double> const & values)
+  {
+    auto * object = New(values.size(), 0, 0);
+    object->m_doubles = values;
+    return reinterpret_cast<jdoubleArray>(object);
+  }
+
+  static std::vector<jint> const & Ints(jintArray array) { return reinterpret_cast<Object *>(array)->m_ints; }
   static std::vector<double> const & Doubles(jdoubleArray array)
   {
     return reinterpret_cast<Object *>(array)->m_doubles;
@@ -259,6 +334,21 @@ Line Raw(std::string const & key, std::vector<double> const & values, std::optio
 // session seconds (it tells their wall times).
 // Nor an estimated energy: the app shows Health Services' own (WorkoutSensors.kt).
 Untold const kUntold = {{"energy"}, {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
+
+// Read by SessionNative.WayBack's layout: the target 0 and 1, the breaks' count 2, their indices, the line.
+std::optional<wearable::WayBack> ReadWayBack(std::vector<float> const & values)
+{
+  if (values.empty())
+    return {};
+  wearable::WayBack back;
+  back.m_target = ms::LatLon(values[0], values[1]);
+  size_t const line = 3 + static_cast<size_t>(values[2]);
+  for (size_t i = 3; i < line; ++i)
+    back.m_breaks.push_back(static_cast<size_t>(values[i]));
+  for (size_t i = line; i + 1 < values.size(); i += 2)
+    back.m_line.emplace_back(values[i], values[i + 1]);
+  return back;
+}
 
 // The session's JNI functions as Workout.kt calls them; what they return read by SessionNative.kt's layout, and kept
 // raw for the Kotlin tests.
@@ -332,6 +422,10 @@ public:
   void Lap(double mono) override
   {
     Java_app_organicmaps_wear_core_SessionNative_nativeMarkLap(Env(), nullptr, m_handle, mono);
+  }
+  void Mark(double mono, double lat, double lon) override
+  {
+    Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(Env(), nullptr, m_handle, mono, lat, lon);
   }
   void End(double mono, int64_t wallMs) override
   {
@@ -420,6 +514,36 @@ public:
     double const passed = Java_app_organicmaps_wear_core_SessionNative_nativePassedMeters(env, nullptr, m_handle);
     m_raw.push_back(Raw("passed", {passed}));
     lines.push_back(Raw("passed", {passed}));
+
+    // SessionNative.MARK_SIZE values each.
+    auto const & marks =
+        FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeMarks(env, nullptr, m_handle));
+    if (marks.empty())
+      return lines;
+    for (size_t i = 0; i + 4 <= marks.size(); i += 4)
+    {
+      m_raw.push_back(Raw("mark", {marks.begin() + i, marks.begin() + i + 4}));
+      lines.push_back(m_raw.back());
+    }
+    auto const back = WayBackLines(static_cast<int>(marks.size() / 4),
+                                   [&](wearable::BackSetting setting)
+    {
+      auto const & values = FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeBackChoices(
+          env, nullptr, m_handle, static_cast<jint>(setting)));
+      m_raw.push_back(Raw("back_choices", values, static_cast<double>(setting)));
+      // SessionNative.BACK_CHOICE_SIZE values each.
+      std::vector<wearable::BackChoice> choices;
+      for (size_t i = 0; i + 2 <= values.size(); i += 2)
+        choices.push_back({static_cast<int>(values[i]), static_cast<wearable::BackMode>(values[i + 1])});
+      return choices;
+    }, [&](wearable::BackChoice const & choice)
+    {
+      auto const & values = FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeWayBack(
+          env, nullptr, m_handle, choice.m_mark, static_cast<jint>(choice.m_mode)));
+      m_raw.push_back(Raw("way_back", {values.begin(), values.end()}));
+      return ReadWayBack(values);
+    });
+    lines.insert(lines.end(), back.begin(), back.end());
     return lines;
   }
 
@@ -434,9 +558,9 @@ public:
   {
     auto const & o =
         FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeOuting(Env(), nullptr, m_handle, mono));
-    TEST_EQUAL(o.size(), 3, ());
+    TEST_EQUAL(o.size(), 4, ());
     m_raw.push_back(Raw("outing", o));
-    return {static_cast<int64_t>(o[0]), o[1], o[2]};
+    return {static_cast<int64_t>(o[0]), o[1], o[2], o[3]};
   }
 
   Lines const & GetRaw() const { return m_raw; }
@@ -512,7 +636,7 @@ public:
     auto const & outing = FakeJni::Doubles(
         Java_app_organicmaps_wear_core_SessionNative_nativeOuting(env, nullptr, session, kMonoStart + seconds));
     Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(env, nullptr, m_handle, static_cast<jlong>(outing[0]),
-                                                                outing[1], outing[2]);
+                                                                outing[1], outing[2], outing[3]);
     auto const & bytes = FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(
         env, nullptr, m_handle, seconds, fix.m_lat, fix.m_lon, AsFloat(fix.m_horizontalAccuracy),
         fix.m_speed ? AsFloat(fix.m_speed) : -1.0, fix.m_course ? AsFloat(fix.m_course) : -1.0));
@@ -526,8 +650,8 @@ public:
       value = Take<double>(bytes, at);
     // The flags' bits: ON_ROUTE 0, FINISHED 1, STOP_REACHED 2, WRONG_WAY 3, SNAPPED 4, OFF_ROUTE 5, ON_APPROACH 6,
     // ROUTE_STARTED 7, REBUILDS 8, BRIEF 9, TURN_PANEL_DUE 10; then the meters to the turn, left, the seconds left,
-    // the route's meters left, the completion, the shown point and course, the way back and its course; the texts; the
-    // arrival with the rests last.
+    // the route's meters left, the completion, the shown point and course, the way back and its course, the panel's
+    // meters to the route; the texts; the arrival with the rests last.
     std::vector<std::optional<double>> nav = {seconds, static_cast<double>(notice)};
     for (int bit = 0; bit < 11; ++bit)
       nav.push_back((flags >> bit) & 1 ? 1.0 : 0.0);
@@ -536,6 +660,12 @@ public:
     nav.push_back(values[8]);
     nav.push_back(values[9]);
     m_lines.push_back(MakeLine("nav", nav));
+    // The panel's way to the route: the way back once off it for sure, none on it.
+    auto const metersToRoute = Take<double>(bytes, at);
+    if ((flags >> 5) & 1)
+      TEST_EQUAL(metersToRoute, values[8], (seconds));
+    else
+      TEST_EQUAL(std::isnan(metersToRoute), (flags & 1) != 0, (seconds));
     double arrival = 0;
     std::memcpy(&arrival, bytes.data() + bytes.size() - sizeof(double), sizeof(double));
     m_lines.push_back(MakeLine("arrival", {seconds, arrival}));
@@ -804,15 +934,16 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   auto const outing =
       FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeOuting(env, nullptr, session, 2400));
   auto const core = wearable::RestRatio::GetOuting(*reinterpret_cast<wearable::WorkoutSession *>(session), 2400);
-  TEST_EQUAL(outing.size(), 3, ());
+  TEST_EQUAL(outing.size(), 4, ());
   TEST_EQUAL(static_cast<int64_t>(outing[0]), core.m_id, ());
   TEST_EQUAL(outing[1], core.m_movingSeconds, ());
   TEST_EQUAL(outing[2], core.m_restSeconds, ());
+  TEST_EQUAL(outing[3], core.m_doneMeters, ());
   TEST_EQUAL(core.m_restSeconds, 600.0, ());
   Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(env, nullptr, session);
 
   Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(env, nullptr, handle, core.m_id, core.m_movingSeconds,
-                                                              core.m_restSeconds);
+                                                              core.m_restSeconds, core.m_doneMeters);
   wearable::RestRatio rides;
   rides.SetOuting(core);
   TEST_ALMOST_EQUAL_ABS(planned(), routeSeconds * (1 + rides.Get()), 1e-6, ());
@@ -843,9 +974,10 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   auto paused = core;
   paused.m_restSeconds += 300;
   rides.SetOuting(paused);
-  TEST_ALMOST_EQUAL_ABS(Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
-                            env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds),
-                        leftSeconds * (1 + rides.Get()), 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(
+      Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
+          env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds, paused.m_doneMeters),
+      leftSeconds * (1 + rides.Get()), 1e-6, ());
 }
 // The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
 UNIT_TEST(WearBridge_WantsTerrainIsTheCore)
@@ -936,6 +1068,151 @@ UNIT_TEST(WearBridge_KilledOnTheApproachKeepsTheStart)
   TEST(follow(false), ("chosen anew"));
 }
 
+// The marks and the way back through the bridge: the same spot is the same mark, none once ended; the router follows
+// the line with its break, tells it, and asks for a new way beside it without an off-route notice.
+UNIT_TEST(WearBridge_WayBackIsFollowed)
+{
+  WearTarget target;
+  wearable::activity_journal::Header header;
+  header.m_isFree = true;
+  header.m_distanceFilterMeters = 5;
+  target.Start(header, "", kMonoStart, 1'766'000'000'000);
+  FakeJni & jni = target.Jni();
+  JNIEnv * env = jni.Env();
+  double constexpr kNorth = 1 / 111'320.0;
+  double const east = 1 / (111'320.0 * std::cos(46.62 * M_PI / 180));
+  auto const at = [&](double e, double n) { return ms::LatLon(46.62 + n * kNorth, 14.30 + e * east); };
+  double mono = kMonoStart;
+  auto const fix = [&](double e, double n)
+  {
+    wearable::activity_journal::Fix f;
+    f.m_lat = at(e, n).m_lat;
+    f.m_lon = at(e, n).m_lon;
+    f.m_horizontalAccuracy = 5;
+    f.m_speed = 1.4;
+    target.Fix(mono, f);
+    target.Tick(mono, 1'766'000'000'000 + std::llround((mono - kMonoStart) * 1000));
+  };
+  auto const drop = [&](double e, double n)
+  {
+    return FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(
+        env, nullptr, target.Handle(), mono, at(e, n).m_lat, at(e, n).m_lon));
+  };
+  for (double n = 0; n <= 420; n += 1.4, ++mono)
+    fix(0, n);
+  auto const first = drop(0, 420);
+  TEST_EQUAL(first.size(), 6, ());
+  TEST_EQUAL(first[0], 1, ());
+  TEST_EQUAL(first[4], 1, ("new"));
+  TEST_EQUAL(first[5], 0, ("not waiting"));
+  auto const same = drop(8, 424);
+  TEST_EQUAL(std::vector<double>(same.begin(), same.begin() + 4), std::vector<double>(first.begin(), first.begin() + 4),
+             ());
+  TEST_EQUAL(same[4], 0, ("the same spot"));
+  // The mark to tell and the one waiting; its time from the notice that tells it.
+  using wearable::screen::Notice;
+  auto const toTell = [&]
+  {
+    return FakeJni::Doubles(
+        Java_app_organicmaps_wear_core_SessionNative_nativeMarksToTell(env, nullptr, target.Handle()));
+  };
+  auto const onNotice = [&](double seconds, Notice notice)
+  {
+    return Java_app_organicmaps_wear_core_SessionNative_nativeOnNotice(env, nullptr, target.Handle(), mono + seconds,
+                                                                       static_cast<jint>(notice));
+  };
+  TEST_EQUAL(toTell(), (std::vector<double>{1, 0}), ());
+  TEST(std::isnan(onNotice(0, Notice::PositionLost)), ("Of no mark: none waits"));
+  TEST_EQUAL(onNotice(1, Notice::Mark), wearable::WorkoutSession::kMarkToldSeconds, ());
+  TEST(std::isnan(onNotice(1 + wearable::WorkoutSession::kMarkToldSeconds, Notice::Mark)), ());
+  TEST_EQUAL(toTell(), (std::vector<double>{0, 0}), ());
+  // Lost for five minutes, then 400 m to the east.
+  mono += 300;
+  // With no position to give, the mark waits for the next one.
+  double constexpr kNone = std::numeric_limits<double>::quiet_NaN();
+  auto const waiting = FakeJni::Doubles(
+      Java_app_organicmaps_wear_core_SessionNative_nativeDropMark(env, nullptr, target.Handle(), mono, kNone, kNone));
+  TEST_EQUAL(waiting.size(), 6, ());
+  TEST(waiting[0] == 2 && waiting[4] == 1 && waiting[5] == 1, (waiting));
+  TEST_EQUAL(toTell(), (std::vector<double>{2, 2}), ());
+  for (double n = 420; n <= 840; n += 1.4, ++mono)
+    fix(400, n);
+  auto const marks =
+      FakeJni::Doubles(Java_app_organicmaps_wear_core_SessionNative_nativeMarks(env, nullptr, target.Handle()));
+  TEST_EQUAL(marks.size(), 8, ());
+  TEST_ALMOST_EQUAL_ABS(marks[6], at(400, 420).m_lon, 1e-6, ());
+
+  auto const back = ReadWayBack(
+      FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeWayBack(env, nullptr, target.Handle(), 0, 0)));
+  TEST(back, ());
+  TEST_EQUAL(back->m_breaks.size(), 1, ());
+
+  wearable::WearableFramework framework({});
+  wear::WearRouter router(framework.GetDataSource());
+  auto const handle = reinterpret_cast<jlong>(&router);
+  std::vector<float> line;
+  for (auto const & point : back->m_line)
+    line.insert(line.end(), {static_cast<float>(point.m_lat), static_cast<float>(point.m_lon)});
+  Java_app_organicmaps_wear_core_RouterNative_nativeSetVoiceLocale(env, nullptr, handle, jni.String("en"));
+  auto const user = at(400, 840);
+  TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowWayBack(
+                 env, nullptr, handle, 0, jni.Floats(line), jni.Ints({static_cast<jint>(back->m_breaks[0])}),
+                 user.m_lat, user.m_lon),
+             0, ());
+  auto const breaks = FakeJni::Doubles(Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(env, nullptr, handle));
+  TEST_EQUAL(breaks.size(), 2, ());
+  TEST_ALMOST_EQUAL_ABS(breaks[0], 420.0, 5.0, ());
+  TEST_ALMOST_EQUAL_ABS(breaks[1], 820.0, 5.0, ());
+
+  // Down the track, then over the break 100 m south of its straight line.
+  int rebuilds = 0, inBreak = 0, offRoute = 0;
+  double seconds = 0;
+  auto const go = [&](ms::LatLon const & p, double course)
+  {
+    auto const & bytes = FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(
+        env, nullptr, handle, seconds++, p.m_lat, p.m_lon, 5, 1.4, course));
+    size_t offset = 0;
+    auto const flags = Take<int32_t>(bytes, offset);
+    auto const notice = static_cast<wearable::RouteFollower::Notice>(Take<int32_t>(bytes, offset));
+    TEST_NOT_EQUAL(notice, wearable::RouteFollower::Notice::OffRoute, (seconds));
+    // NavigationState's OFF_ROUTE 5, REBUILDS 8 and IN_BREAK 12.
+    offRoute += (flags >> 5) & 1;
+    rebuilds += (flags >> 8) & 1;
+    inBreak += (flags >> 12) & 1;
+    TEST(((flags >> 8) & 1) == 0 || ((flags >> 12) & 1) == 1, ("Rebuilt in the break only"));
+  };
+  for (double n = 840; n >= 320; n -= 1.4)
+    go(at(400, n), 180);
+  for (double e = 400; e >= 30; e -= 1.4)
+    go(at(e, 320), 270);
+  TEST_GREATER(rebuilds, 0, ());
+  TEST_GREATER(inBreak, 0, ());
+  TEST_EQUAL(offRoute, 0, ("Not shown in the break"));
+  // Straight from here, within 60 m of the break's end is not: 104 m away, none without a map, the kept way stays.
+  TEST_NOT_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeRebuildWayBack(env, nullptr, handle,
+                                                                                  at(30, 320).m_lat, at(30, 320).m_lon),
+                 0, ());
+  TEST_EQUAL(FakeJni::Doubles(Java_app_organicmaps_wear_core_RouterNative_nativeBreaks(env, nullptr, handle)), breaks,
+             ());
+
+  // Killed at its beginning: the line and the breaks as the app saves them give the same way back.
+  auto const & route =
+      FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(env, nullptr, handle));
+  size_t offset = 0;
+  std::vector<float> saved(static_cast<size_t>(Take<int32_t>(route, offset)) * 2);
+  for (auto & value : saved)
+    value = Take<float>(route, offset);
+  auto const resumed = ReadWayBack(FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeResumeWayBack(
+      env, nullptr, jni.Floats(saved), jni.Doubles(breaks), 0, user.m_lat, user.m_lon)));
+  TEST(resumed, ());
+  TEST_EQUAL(resumed->m_breaks.size(), 1, ());
+  TEST_ALMOST_EQUAL_ABS(resumed->m_target.m_lat, back->m_target.m_lat, 1e-4, ());
+  TEST_ALMOST_EQUAL_ABS(resumed->m_target.m_lon, back->m_target.m_lon, 1e-4, ());
+
+  target.End(mono, 1'766'000'000'000 + std::llround((mono - kMonoStart) * 1000));
+  TEST(drop(400, 700).empty(), ("Ended"));
+}
+
 // Wear OS run 3, note A: a walker's turn where the track doubles back reaches the watch as the U-turn, its text too.
 UNIT_TEST(WearBridge_WalkersUTurn)
 {
@@ -962,5 +1239,270 @@ UNIT_TEST(WearBridge_WalkersUTurn)
   TEST_GREATER(bytes.size(), sizeof(values), ());
   std::memcpy(values, bytes.data(), sizeof(values));
   TEST(values[2] == 8 || values[2] == 9, (values[2]));
+}
+
+// The side panel and the notices as SidePanelNative.kt asks for them: the fixture's lines are its arrays.
+Line AskSidePanel(Line const & in)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  double const nan = std::numeric_limits<double>::quiet_NaN();
+  auto const & v = in.m_values;
+  Line line;
+  if (in.m_key == "panel_in")
+  {
+    line.m_key = "panel";
+    std::vector<double> values;
+    for (auto const & value : v)
+      values.push_back(value.value_or(nan));
+    for (double const value : FakeJni::Doubles(
+             Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(env, nullptr, jni.Doubles(values))))
+      line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
+  }
+  else if (in.m_key == "minimal_in")
+  {
+    line.m_key = "minimal";
+    std::vector<double> values;
+    for (auto const & value : v)
+      values.push_back(value.value_or(nan));
+    values.pop_back();
+    for (double const value : FakeJni::Doubles(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalPanel(
+             env, nullptr, jni.Doubles(values), *v.back() != 0)))
+      line.m_values.push_back(std::isnan(value) ? std::nullopt : std::optional<double>(value));
+  }
+  else if (in.m_key == "map_in")
+  {
+    line.m_key = "map";
+    line.m_values.push_back(Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(
+        env, nullptr, static_cast<jint>(*v[0]), *v[1] != 0, *v[2] != 0, *v[3] != 0, *v[4] != 0));
+  }
+  else
+  {
+    line.m_key = "notice";
+    std::vector<jint> waiting;
+    for (size_t i = 2; i < v.size(); ++i)
+      waiting.push_back(static_cast<jint>(*v[i]));
+    line.m_values.push_back(Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(
+        env, nullptr, jni.Ints(waiting), v[0].value_or(nan), *v[1] != 0));
+  }
+  return line;
+}
+
+UNIT_TEST(WearBridge_CardsFollowTheWayBack)
+{
+  using wearable::screen::Card;
+  using wearable::screen::CardItem;
+  WearTarget target;
+  // As ScreenLists.cards reads them: by two, the card and whether it is enabled.
+  auto const read = [&](jlong session, wearable::BackSetting setting, bool countsLaps)
+  {
+    auto const & values = FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(
+        target.Jni().Env(), nullptr, session, static_cast<jint>(setting), countsLaps));
+    std::vector<CardItem> cards;
+    for (size_t i = 0; i + 2 <= values.size(); i += 2)
+      cards.push_back({static_cast<Card>(values[i]), values[i + 1] != 0});
+    return cards;
+  };
+  TEST_EQUAL(read(0, wearable::BackSetting::Ask, false),
+             (std::vector<CardItem>{{Card::Pause, false}, {Card::Mark, false}, {Card::Back, false}, {Card::Stop}}), ());
+  TestCards(target,
+            [&](wearable::BackSetting setting, bool countsLaps) { return read(target.Handle(), setting, countsLaps); });
+}
+
+// Mutations tried, each failing it (2026-12-23): the climb read from the speed, off the route from against it, the
+// meters from the start dropped.
+UNIT_TEST(WearBridge_SidePanelIsTheCore)
+{
+  if (RegenerationFolder())
+    return;
+  side_panel_cases::TestFixture("Wear OS", &AskSidePanel);
+  // What the Kotlin side checks its own enums and layouts against.
+  FakeJni jni;
+  TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
+             (std::vector<jint>{6, 12, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 6, 7}), ());
+  auto const color = [&jni](wearable::View view, wearable::screen::MinimalState state)
+  {
+    return static_cast<uint32_t>(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(
+        jni.Env(), nullptr, static_cast<jint>(view), static_cast<jint>(state)));
+  };
+  TEST_EQUAL(color(wearable::View::NeonBlue, wearable::screen::MinimalState::OffRoute),
+             wearable::GetLook(wearable::View::NeonBlue).m_danger, ());
+  TEST_EQUAL(color(wearable::View::NeonBlue, wearable::screen::MinimalState::Usual), 0, ());
+  TEST_EQUAL(
+      FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(jni.Env(), nullptr, 15 / 3.6)),
+      wearable::screen::GetSpeedText(15 / 3.6, measurement_utils::GetMeasurementUnits()), ());
+  for (bool const is24Hours : {false, true})
+    TEST_EQUAL(FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(
+                   jni.Env(), nullptr, 1'798'000'000, 3600, is24Hours)),
+               wearable::screen::GetArrivalText(1'798'000'000, 3600, is24Hours), ());
+}
+
+class FakeMeasurer : public cpu_render::TextMeasurer
+{
+public:
+  m2::PointF Measure(std::string const & text, float fontSize) const override
+  {
+    return {fontSize * 0.5f * text.size(), fontSize};
+  }
+};
+
+// The labels of a frame by the layout LabelPainter.kt reads.
+struct Labels
+{
+  struct Label
+  {
+    std::string m_text;
+    m2::PointF m_center;
+    float m_angle = 0;
+  };
+  struct Badge
+  {
+    int32_t m_symbol = 0;
+    m2::PointF m_center;
+  };
+
+  explicit Labels(std::vector<uint8_t> const & bytes)
+  {
+    size_t at = 0;
+    auto const read = [&]<typename T>(T & value)
+    {
+      TEST_LESS_OR_EQUAL(at + sizeof(T), bytes.size(), ());
+      std::memcpy(&value, bytes.data() + at, sizeof(T));
+      at += sizeof(T);
+    };
+    auto const integer = [&]()
+    {
+      int32_t value = 0;
+      read(value);
+      return value;
+    };
+    auto const number = [&]()
+    {
+      float value = 0;
+      read(value);
+      return value;
+    };
+    auto const skip = [&](size_t count) { at += count * sizeof(float); };
+    auto const point = [&]()
+    {
+      float const x = number();
+      return m2::PointF(x, number());
+    };
+    auto const label = [&]()
+    {
+      Label result;
+      auto const size = static_cast<size_t>(integer());
+      TEST_LESS_OR_EQUAL(at + size, bytes.size(), ());
+      result.m_text.assign(reinterpret_cast<char const *>(bytes.data()) + at, size);
+      at += size;
+      skip(3);  // the size and the colors
+      result.m_center = point();
+      result.m_angle = number();
+      return result;
+    };
+    auto const capsule = [&]()
+    {
+      auto result = label();
+      skip(3);  // the width, the height and the fill
+      return result;
+    };
+
+    ++at;  // the moved flag
+    for (int32_t i = integer(); i > 0; --i)
+    {
+      skip(4);
+      float const minX = number(), minY = number(), maxX = number(), maxY = number();
+      m_icons.emplace_back((minX + maxX) / 2, (minY + maxY) / 2);
+    }
+    for (int32_t i = integer(); i > 0; --i)
+      m_texts.push_back(label());
+    for (int32_t i = integer(); i > 0; --i)
+      m_capsules.push_back(capsule());
+    for (int32_t i = integer(); i > 0; --i)
+    {
+      Badge badge;
+      badge.m_symbol = integer();
+      badge.m_center = point();
+      skip(4);  // the radius, the symbol's size and the colors
+      m_badges.push_back(badge);
+    }
+    uint8_t hasWayName = 0;
+    read(hasWayName);
+    if (hasWayName)
+      m_wayName = capsule();
+    TEST_EQUAL(at, bytes.size(), ("Read to the end"));
+  }
+
+  std::vector<m2::PointF> m_icons;
+  std::vector<Label> m_texts;
+  std::vector<Label> m_capsules;
+  std::vector<Badge> m_badges;
+  std::optional<Label> m_wayName;
+};
+
+// What an outing hides is not found by a tap where it was; what it shows is.
+UNIT_TEST(WearBridge_MapLabelsOfAnOuting)
+{
+  if (RegenerationFolder())
+    return;
+  wear::WearMap map(2 /* visualScale */, "en");
+  // Not by WearMap::RegisterMap: that asks the watch's catalog for the regions.
+  auto file = platform::LocalCountryFile::MakeForTesting("minsk-pass");
+  TEST_EQUAL(map.GetDataSource().RegisterMap(file).second, MwmSet::RegResult::Success, ());
+  FakeMeasurer const measurer;
+  wear::View const view{53.8983673, 27.560646, 17, 454, 454};
+  // The square, then x, y, zoom and the rect of each tile.
+  auto const tiles = map.GetVisibleTiles(view);
+  for (size_t i = 5; i + 6 < tiles.size(); i += 7)
+    map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));
+
+  auto const isFound = [&](m2::PointF const & p) { return map.PlaceAt(p.x, p.y, 0, 0)[0] != 0; };
+  Labels const before(map.PlaceOverlays(view, measurer));
+  TEST(!before.m_icons.empty() && !before.m_texts.empty(), ());
+  TEST(before.m_capsules.empty() && before.m_badges.empty() && !before.m_wayName, ());
+  auto const found = std::count_if(before.m_icons.begin(), before.m_icons.end(), isFound);
+  TEST_GREATER(found, 0, ());
+
+  wearable::Outing const outing{true, mercator::FromLatLon(view.m_lat, view.m_lon), 454};
+  TEST(map.SetOuting(outing), ());
+  TEST(!map.SetOuting(outing), ("The same again places nothing"));
+  Labels const during(map.PlaceOverlays(view, measurer));
+  TEST(during.m_icons.empty() && during.m_texts.empty(), (during.m_icons.size(), during.m_texts.size()));
+  for (auto const & icon : before.m_icons)
+  {
+    // Unless a shown one is there now.
+    auto const isNear = [&](auto const & shown) { return shown.m_center.Length(icon) < 100; };
+    if (std::none_of(during.m_capsules.begin(), during.m_capsules.end(), isNear) &&
+        std::none_of(during.m_badges.begin(), during.m_badges.end(), isNear))
+      TEST(!isFound(icon), (icon));
+  }
+  for (auto const & capsule : during.m_capsules)
+    TEST(isFound(capsule.m_center), (capsule.m_text));
+  for (auto const & badge : during.m_badges)
+  {
+    TEST(isFound(badge.m_center), (badge.m_symbol));
+    TEST_GREATER_OR_EQUAL(badge.m_symbol, 0, ());
+  }
+  // The finish of a route in Roadster is a dot: no symbol.
+  auto const at = [&](double lon) { return mercator::FromLatLon(view.m_lat, lon); };
+  map.SetStyle(true /* outdoors */, wearable::View::Roadster);
+  map.SetRoute({at(view.m_lon), at(view.m_lon + 0.001)}, {});
+  Labels const guided(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(guided.m_badges.size(), 1, ());
+  TEST_EQUAL(guided.m_badges[0].m_symbol, -1, ());
+  map.SetRoute({}, {});
+  // A mark dropped on the outing: a badge at once.
+  map.SetOutingMarks({at(view.m_lon + 0.001)});
+  Labels const marked(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(marked.m_badges.size(), 1, ());
+  map.SetOutingMarks({});
+  map.SetStyle(false /* outdoors */, wearable::View::Light);
+  for (size_t i = 5; i + 6 < tiles.size(); i += 7)
+    map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));
+
+  TEST(map.SetOuting({}), ());
+  Labels const after(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(after.m_icons.size(), before.m_icons.size(), ());
+  TEST_EQUAL(after.m_texts.size(), before.m_texts.size(), ());
 }
 }  // namespace wear_bridge_tests

@@ -3,6 +3,7 @@
 
 @class MWMWatchMap;
 @class MWMWatchRouteComposition;
+@class MWMWatchWayBack;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -151,22 +152,31 @@ NS_SWIFT_SENDABLE
 /// Where to show the user: on the route's line when the GPS's error explains the difference.
 @property(nonatomic, readonly) CLLocationCoordinate2D shownCoordinate;
 @property(nonatomic, readonly) BOOL snapped;
-/// The route's direction there, degrees clockwise from the north, when snapped; negative otherwise.
+/// The way the user goes along the route there, degrees clockwise from the north, when snapped: the route's, or back
+/// (wearable::RouteFollower::State::m_routeBearing). Negative otherwise.
 @property(nonatomic, readonly) double routeCourse;
-/// Off the route for sure, not a position or two of drift: the banner, the alert, rebuilding the route.
+/// Off the route for sure, not a position or two of drift, as the screens show it: not in a break of a way back
+/// (wearable::RouteFollower::State::m_isOffRouteShown). A new route is asked for by `rebuilds`.
 @property(nonatomic, readonly) BOOL offRoute;
 /// While off the route: the point to rejoin it, ahead of the way done, its distance and direction (degrees
 /// clockwise from the north).
 @property(nonatomic, readonly) CLLocationCoordinate2D rejoinCoordinate;
 @property(nonatomic, readonly) double rejoinDistanceMeters;
 @property(nonatomic, readonly) double rejoinCourse;
+/// For the panel: how far the route is, from the first position off it; nil on it and where another way is no mistake
+/// (wearable::RouteFollower::State::m_metersToRouteShown).
+@property(nonatomic, readonly, nullable) NSNumber * metersToRoute;
 /// On the approach to the route's start: the state is the approach's, `leftMeters` and `leftSeconds` are to the
 /// start and `arrivalSeconds` the whole way; shown "to the start" (run G7).
 @property(nonatomic, readonly) BOOL onApproach;
 /// The approach ended at this position: the route begins, and a workout that waited for it, whatever the notice.
 @property(nonatomic, readonly) BOOL routeStarted;
-/// Off the way for sure where a new one is built (the approach, a route by the roads; not a track or a trail).
+/// Off the way for sure where a new one is built (the approach, a route by the roads, a break of a way back; not a
+/// track or a trail).
 @property(nonatomic, readonly) BOOL rebuilds;
+/// In a break of a way back: the way there is the map's proposal; off it nothing is told, and `rebuilds` asks for
+/// `rebuildWayBack(from:)`.
+@property(nonatomic, readonly) BOOL inBreak;
 /// Where it rebuilds: the watch has the map there to build from (no later try is started without it).
 @property(nonatomic, readonly) BOOL hasMapHere;
 /// A close turn already told as the previous turn's "then", soon after a reroute: no voice, its side's tap.
@@ -192,6 +202,8 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) int64_t outingId;
 @property(nonatomic, readonly) double movingSeconds;
 @property(nonatomic, readonly) double restSeconds;
+/// The way done along the route before a kill: `completion` goes on from it.
+@property(nonatomic, readonly) double doneMeters;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -252,6 +264,15 @@ NS_SWIFT_SENDABLE
                                  approach:(BOOL)approach
                                 fromStart:(BOOL)fromStart
     NS_SWIFT_NAME(followTrack(latLons:from:type:approach:fromStart:));
+/// Along a way back by the track, always from its first point: over its breaks by the map's roads and paths, straight
+/// where none lead (wearable::RouteBuilder::BuildWayBack).
+- (MWMWatchRouteResult)followWayBack:(MWMWatchWayBack *)wayBack
+                                from:(CLLocationCoordinate2D)user
+                                type:(MWMWatchRouteType)type NS_SWIFT_NAME(follow(wayBack:from:type:));
+/// Off the way in a break: a new way over it, then the way back as it was; the kept one stays when none is found.
+- (MWMWatchRouteResult)rebuildWayBackFrom:(CLLocationCoordinate2D)user NS_SWIFT_NAME(rebuildWayBack(from:));
+/// The breaks of the way back kept: pairs of from and to, meters along the route, to be drawn as an approach.
+@property(nonatomic, readonly) NSArray<NSNumber *> * wayBackBreaks;
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
@@ -506,6 +527,8 @@ typedef NS_ENUM(NSInteger, MWMWatchMetric) {
   MWMWatchMetricArrival,
   MWMWatchMetricClockTime,
   MWMWatchMetricTimeToSunset,
+  /// The climb left on the route: of the side panel, not offered on the pages.
+  MWMWatchMetricRemainingAscent,
 } NS_SWIFT_NAME(WatchMetric);
 
 /// A lap: its number, length and moving time.
@@ -680,6 +703,60 @@ NS_SWIFT_NAME(WatchResumeCourse)
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// A mark dropped on the way (wearable::WorkoutSession::Mark): its number in the outing, from 1.
+NS_SWIFT_NAME(WatchMark)
+NS_SWIFT_SENDABLE
+@interface MWMWatchMark : NSObject
+@property(nonatomic, readonly) NSInteger number;
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+@property(nonatomic, readonly) NSDate * date;
+/// Dropped while the position is lost: it is placed at the next one, `coordinate` is the last known till then.
+@property(nonatomic, readonly) BOOL isWaiting;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// How to go back (wearable::BackMode): along the walked track backwards, or by the router as to any place.
+typedef NS_ENUM(NSInteger, MWMWatchBackMode) {
+  MWMWatchBackModeTrack,
+  MWMWatchBackModeShortest,
+} NS_SWIFT_NAME(WatchBackMode);
+
+/// The user's setting (wearable::BackSetting), kept by number: one of the modes, or both offered each time.
+typedef NS_ENUM(NSInteger, MWMWatchBackSetting) {
+  MWMWatchBackSettingTrack,
+  MWMWatchBackSettingShortest,
+  MWMWatchBackSettingAsk,
+} NS_SWIFT_NAME(WatchBackSetting);
+
+/// One of the ways Back offers (wearable::BackChoice).
+NS_SWIFT_NAME(WatchBackChoice)
+NS_SWIFT_SENDABLE
+@interface MWMWatchBackChoice : NSObject
+/// The number of the mark, 0 for the start.
+@property(nonatomic, readonly) NSInteger mark;
+@property(nonatomic, readonly) MWMWatchBackMode mode;
+- (instancetype)initWithMark:(NSInteger)mark mode:(MWMWatchBackMode)mode NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The way back to a mark or the start (wearable::WayBack).
+NS_SWIFT_NAME(WatchWayBack)
+NS_SWIFT_SENDABLE
+@interface MWMWatchWayBack : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D target;
+/// Along the track: lat, lon pairs from its last point; empty by the shortest way, the router then goes to the target.
+@property(nonatomic, readonly) NSArray<NSNumber *> * line;
+/// The indices of the line's points the way to is not known.
+@property(nonatomic, readonly) NSArray<NSNumber *> * breaks;
+/// The rest of one followed when the app was killed (wearable::GetResumeWayBack): of the route's line (lat, lon pairs)
+/// and its `wayBackBreaks`, both saved, from the progress journaled.
+- (instancetype)initWithLine:(NSArray<NSNumber *> *)latLons
+                      breaks:(NSArray<NSNumber *> *)breaks
+                passedMeters:(double)passedMeters
+                        user:(CLLocationCoordinate2D)user NS_SWIFT_NAME(init(resuming:breaks:passedMeters:user:));
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// A workout's state from its inputs (wearable::WorkoutSession): the moving time with auto-pauses, the way,
 /// the laps, back at the start, the samples and the live values. Every input is journaled to a file first: a
 /// file left by a killed app is the workout to recover, replayed to the state it had. Its times are those of
@@ -717,9 +794,11 @@ NS_SWIFT_NAME(WatchWorkout)
 @property(nonatomic, readonly) MWMWatchWorkoutKind kind;
 /// Recovered from the journal of a navigation still on the approach to its route's start: led on to it.
 @property(nonatomic, readonly) BOOL waitsForRoute;
-/// Started without a route, as journaled at its start: a recovered one was a free recording, not a navigation (C0-3:
-/// the recovery question's wording).
+/// Started without a route, as journaled at its start.
 @property(nonatomic, readonly) BOOL isFree;
+/// Not a recording, nor one since the arrival at a mark (wearable::WorkoutSession::IsNavigation): the recovery
+/// question's wording (C0-3), and whether a route is missed.
+@property(nonatomic, readonly) BOOL isNavigation;
 /// Some way counted: a workout without one begins anew once the start's access questions are answered
 /// (wearable::WorkoutSession::HasCountedWay).
 @property(nonatomic, readonly) BOOL hasCountedWay;
@@ -747,6 +826,10 @@ NS_SWIFT_NAME(WatchWorkout)
 - (void)setProgress:(double)passedMeters NS_SWIFT_NAME(setProgress(_:));
 /// The progress journaled last; nil for none.
 @property(nonatomic, readonly, nullable) NSNumber * passedMeters;
+/// The guidance reached its route's end: whether the outing ends there; back at a mark it goes on, without the route
+/// (wearable::WorkoutSession::OnArrival). `backMark`: the mark's number on a way back, 0 the start, nil for any other
+/// route.
+- (BOOL)endsAtArrivalWithBackMark:(nullable NSNumber *)backMark NS_SWIFT_NAME(endsAtArrival(backMark:));
 /// How a recovered navigation goes on, the core's one decision for both watches (wearable::GetResumeCourse): by the
 /// roads built again from the user, as a reroute; a trail or a track from where the user is on it, searched only
 /// forward from the progress, with no approach; killed on the approach (`waitsForRoute`), through the route's start or
@@ -777,6 +860,18 @@ NS_SWIFT_NAME(WatchWorkout)
 /// When the pause under way began, as the core dates it; nil while the workout goes on.
 @property(nonatomic, readonly, nullable) NSDate * pauseStartDate;
 - (MWMWatchLap *)markLap;
+/// A mark at the position shown, also while paused (wearable::WorkoutSession::DropMark): a new one, or the last one
+/// when it is at the same spot, `isNew` tells; nil once the workout ended. Invalid coordinates when no position is
+/// known yet: the mark waits for it. One that waits is not among `marks` yet.
+- (nullable MWMWatchMark *)dropMarkAt:(CLLocationCoordinate2D)coordinate
+                                isNew:(nullable BOOL *)isNew NS_SWIFT_NAME(dropMark(at:isNew:));
+/// The outing's marks in their order, a recovered outing's too.
+@property(nonatomic, readonly) NSArray<MWMWatchMark *> * marks;
+/// What Back offers now (wearable::GetBackChoices): empty for no Back at all, one done at once, more the rows of one
+/// question.
+- (NSArray<MWMWatchBackChoice *> *)backChoicesFor:(MWMWatchBackSetting)setting NS_SWIFT_NAME(backChoices(for:));
+/// The way back (wearable::GetWayBack); nil for a mark the outing does not have, or before its first position.
+- (nullable MWMWatchWayBack *)wayBackFor:(MWMWatchBackChoice *)choice NS_SWIFT_NAME(wayBack(for:));
 - (void)end;
 /// The GPS silent: a stop is told by the time. Each second with the screen on, or after `tickDelay`.
 - (void)tick;

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,43 +50,48 @@ import app.organicmaps.wear.route.RouteType
 internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     val context = LocalContext.current
     val trails = state.trails
+    // The settings shown; the length kept may be ahead of them while its wheel turns.
     var asked by remember { mutableStateOf(LoopSettings.load(context)) }
-    val change = { new: LoopSettings ->
-        asked = new
-        new.save(context)
+    val show = { asked = LoopSettings.load(context) }
+    val change = { step: LoopSettings.() -> LoopSettings ->
+        LoopSettings.load(context).step().save(context)
+        show()
     }
+    // The crown turns the length's wheel, not the list; until the list is scrolled.
+    val isWheelActive = remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { trails.cancelLoops() } }
     val unit = if (state.settings.imperialUnits) MILE_M else KILOMETER_M
     val title = stringResource(R.string.watch_loop_title)
     // The results come below the button: shown, not left out of sight (the full run: it looked as if the button did
     // nothing).
-    ListScreen(title, scrollKey = trails.loops?.size) {
+    ListScreen(
+        title,
+        scrollKey = trails.loops?.size,
+        onScroll = { isWheelActive.value = false },
+        isCrownTaken = isWheelActive.value,
+    ) {
         plain {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TypeButton(RouteType.PEDESTRIAN, asked, Modifier.weight(1f)) {
-                    change(it)
+                    change { by(RouteType.PEDESTRIAN) }
                     trails.forgetLoops()
                 }
                 TypeButton(RouteType.BICYCLE, asked, Modifier.weight(1f)) {
-                    change(it)
+                    change { by(RouteType.BICYCLE) }
                     trails.forgetLoops()
                 }
             }
         }
+        plain { LengthWheel(asked, unit, isWheelActive, show) }
         plain {
-            Stepper(stringResource(R.string.length), { change(asked.longer(it)) }) {
-                Text(PlaceTexts.distance(asked.length * unit), style = MaterialTheme.typography.titleMedium)
-            }
+            Stepper(gradeTitle(asked.grade), { change { harder(it) } }) { GradeScale(asked.grade) }
         }
         plain {
-            Stepper(gradeTitle(asked.grade), { change(asked.harder(it)) }) { GradeScale(asked.grade) }
-        }
-        plain {
-            Stepper(stringResource(R.string.watch_loop_direction), { change(asked.turned(it)) }) {
+            Stepper(stringResource(R.string.watch_loop_direction), { change { turned(it) } }) {
                 Direction(asked.direction)
             }
         }
-        search(state, asked, unit)
+        search(state, unit)
         trails.loops?.let { loops ->
             scrollTarget()
             // How many were found.
@@ -101,14 +107,30 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     }
 }
 
+// The length turned to is kept at once and shown at rest (WheelChoice).
+@Composable
+private fun LengthWheel(asked: LoopSettings, unit: Double, isActive: MutableState<Boolean>, onRest: () -> Unit) {
+    val context = LocalContext.current
+    val lengths = remember(asked.type) { asked.lengths }
+    // Whole, without the "9.0" of a measured distance.
+    val unitName = splitUnit(PlaceTexts.distance(lengths.last() * unit)).second
+    val keep = { length: Int -> LoopSettings.load(context).copy(length = length).save(context) }
+    val choice = WheelChoice(lengths, asked.length, { "$it $unitName" }, keep, onRest)
+    WheelRow(stringResource(R.string.length), choice, isActive.value, { isActive.value = true }) {
+        WheelNumber("$it $unitName")
+    }
+}
+
 // Looks for them, or tells how far the search is and stops it.
-private fun ListRows.search(state: AppState, asked: LoopSettings, unit: Double) {
+private fun ListRows.search(state: AppState, unit: Double) {
     val trails = state.trails
     val progress = trails.loopProgress
     if (progress == null) {
         row { modifier, transformation ->
+            val context = LocalContext.current
             Button(
                 onClick = {
+                    val asked = LoopSettings.load(context)
                     val (lat, lon) = state.model.myPosition() ?: (state.model.lat to state.model.lon)
                     val bearing = asked.direction.takeIf { it >= 0 }?.let { it * EIGHTH_TURN }
                     trails.findLoops(LoopRequest(asked.type, lat, lon, asked.length * unit, asked.grade, bearing))
@@ -168,14 +190,17 @@ private fun NotFound() {
 }
 
 @Composable
-private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier, onChange: (LoopSettings) -> Unit) {
+private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier, onClick: () -> Unit) {
     val isChosen = type == asked.type
     FilledTonalIconButton(
-        onClick = { onChange(asked.by(type)) },
+        onClick = onClick,
         modifier = modifier,
         colors =
             if (isChosen) {
-                IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White, contentColor = Color.Black)
+                IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = palette.primaryText,
+                    contentColor = palette.panel,
+                )
             } else {
                 IconButtonDefaults.filledTonalIconButtonColors()
             },
@@ -212,7 +237,7 @@ private fun gradeTitle(grade: Int): String =
 private fun GradeScale(grade: Int) {
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (bar in 1..LoopSettings.HARDEST) {
-            val color = if (bar <= grade) gradeColor(bar) else Color.White.copy(alpha = 0.2f)
+            val color = if (bar <= grade) gradeColor(bar) else palette.primaryText.copy(alpha = 0.2f)
             Box(Modifier.width(8.dp).height((6 + bar * 5).dp).background(color, RoundedCornerShape(2.dp)))
         }
     }

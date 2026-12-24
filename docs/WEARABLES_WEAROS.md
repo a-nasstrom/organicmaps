@@ -271,14 +271,14 @@ How every step goes:
   `OverlayPlacer_LabelsThatAreNoTargets`).
 - W3.3 done: the navigation. The green start of the planned route turns the map along the way with the position low
   and zooms it by the speed; moved by the finger, the map comes back after 10 s, and the position button keeps it
-  north up. `GuidancePanel` under the clock has the next turn, its distance, the street and the turn after it. What is
-  left is in `BottomLens`, a lens along the round screen's rim with the way done as an arc, so that it never covers the
-  position and leaves nothing empty under it; the planned route's length is there too, with the cross and the start
+  north up. The next turn and the numbers are in the panel at the left (`SidePanelView`, of the core's `GetSidePanel`),
+  whose edge is the way done; one notice at a time is told beside it (`OutingNotice`, by `GetNotice`), and a tap on the
+  panel opens the outing's cards. What is planned is in `BottomLens`, a lens along the round screen's rim, with the cross and the start
   along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
   sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
   of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
-  is a dot with the small triangle at its rim where the watch looks, the arrow in its place only navigating and
-  moving (plan step 19, the user's choice, for both platforms). The surfaces and the ways of a route are one colored
+  is the arrow where they go; without an outing a dot with the arrow's tip beside it where the watch looks
+  ([the position's mark](WEARABLES_FEATURES.md#compass-button-and-map-orientation), for both platforms). The surfaces and the ways of a route are one colored
   bar each, as on watchOS.
 - W3.4 done: the guidance. `Guide` sends each position to the core's `Guidance` on the router's thread: the position
   [on the route](WEARABLES_FEATURES.md#position-on-the-route), the [wrong way](WEARABLES_FEATURES.md#wrong-way),
@@ -317,9 +317,8 @@ How every step goes:
   [back to start](WEARABLES_FEATURES.md#back-to-start) the way done (`WayDone`, the core's `WorkoutRouteFilter`) or by
   the shortest route; the arrival tells the way measured. Tracks of the phone come with W5, a workout's way
   (`WayPreviewCard`) with W4.
-- After W3.7, as the user asked: the next turn is told in full only shortly before it (60 m on foot, 150 m by bicycle,
-  400 m by car: some half a minute) and for 8 s with the voice; farther `TurnSign` has its sign and distance between
-  the buttons under the clock, so that the map is seen. Labels and titles never wrap: they run along their line as
+- After W3.7, as the user asked: the next turn is told larger only shortly before it (60 m on foot, 150 m by bicycle:
+  some half a minute) and for 8 s with the voice; since stage H in the side panel, always there. Labels and titles never wrap: they run along their line as
   long as they are seen (`Modifier.marquee()`; Compose's own stops after three rounds).
 
 **W4. Workouts**
@@ -448,8 +447,8 @@ screen came first before W5.2.
   `android.os.Trace` sections for Perfetto.
 - **Position.** `MapModel` (the UI thread) is `MapModel.swift`'s position: the map follows the first position
   unless a camera was kept, the button brings it back gliding (7 screens a second, 0.35-1.5 s) and turns it
-  along the compass and back north up, the arrow takes the course from 0.7 m/s or from the last positions, a dot
-  with the compass's small triangle at its rim otherwise; the position and the turns glide (τ 0.3 s and 0.12 s).
+  along the compass and back north up, on an outing the arrow takes the GPS's course or that of the last
+  positions, a dot with the arrow's tip by the compass otherwise; the position and the turns glide (τ 0.3 s and 0.12 s).
   Positions come from the fused provider of Play services (the watch's GPS, or the phone's for watches without
   one), the platform's GPS without Play services; the compass from the rotation vector. What runs follows the core's
   `GetPowerPlan` (through JNI): ten meters every 10 m on the map, nothing with the wrist down (Always On through
@@ -458,7 +457,10 @@ screen came first before W5.2.
 - **Input.** Dragging moves the map, a double tap toggles two zooms (16 and 13), the crown or bezel zooms by a quarter level per
   step with a tick every half level. A tap drops the pin; a long tap shows a green ring filling around the
   finger for a second, then selects (as `LongPress` on watchOS: the platform's 0.4 s long press is off). The map screen has no swipe-to-dismiss, which panning screens may
-  leave off (WO-V3); the app is left with the watch's button.
+  leave off (WO-V3); the app is left with the watch's button. Every other screen is closed by a swipe to the right: from
+  Wear OS 6 on it is the system's gesture, which the window gets only without `windowSwipeToDismiss=false`
+  (`values-v36/styles.xml`) and leaves to a view that scrolls (`MapSurfaceView.canScrollHorizontally`); before,
+  `SwipeDismissableNavHost` takes it itself and the flag stays.
 - **A place.** The labels of the last frame answer a tap (`WearMap::PlaceAt`, as `placeAtPoint`, in the frame's
   pixels), its object's page comes from `wearable::GetPlaceInfo` in one buffer, the hours from the core's
   `GetOpeningHoursStatus` and `GetWeekSchedule`. Type names (`GetLocalizedTypeName`) come from the app's

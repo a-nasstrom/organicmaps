@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/guidance.hpp"
+#include "wearable/look.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -24,8 +26,12 @@ struct View
   uint32_t m_widthPx = 0;
   uint32_t m_heightPx = 0;
   double m_headingDegrees = 0;
-  // Pixels below the middle of the screen where the center is drawn, as while navigating.
-  float m_centerOffsetPx = 0;
+  // Pixels right of and below the middle of the screen where the center is drawn, as while navigating.
+  m2::PointF m_centerOffsetPx{0, 0};
+  // The map leaned back (wearable::Tilt).
+  double m_tiltDegrees = 0;
+  // The frame composed for the screen is this much bigger on each side.
+  uint32_t m_marginPx = 0;
 };
 
 // The watch map of the Wear OS app over wearable::WearableFramework, as MWMWatchMap is on watchOS: the core
@@ -45,6 +51,10 @@ public:
   uint32_t GetTileSizePx() const { return m_framework.GetTileSizePx(); }
   std::string GetSymbolsPng() const;
 
+  // The frame for the screen: its width, height and the offset of the center from its middle.
+  static std::vector<float> GetFrame(View const & view);
+  // Whether its points, two numbers each, are where its tiles are, this far from their edge.
+  static bool IsSeen(View const & view, std::vector<float> const & px, float sparePx);
   // The tile space and the tiles of a frame: anchor x, y, heading in radians, square width, height, then
   // x, y, zoom, minX, minY, maxX, maxY of every tile.
   std::vector<float> GetVisibleTiles(View const & view) const;
@@ -59,7 +69,10 @@ public:
 
   // As MWMWatchMap's settings: each changes what tiles show, so the app renders its tiles again. Returns whether the
   // style changed: its symbols then differ too (the light and the dark ones).
-  bool SetStyle(bool outdoors, bool dark);
+  bool SetStyle(bool outdoors, wearable::View view);
+  // The look of an outing and the user on it (wearable::Outing). Returns whether the labels must be placed again: the
+  // tiles stay.
+  bool SetOuting(wearable::Outing const & outing);
   void SetTrails(bool hiking, bool cycling);
   void SetTerrainVisible(bool visible);
   size_t RegisterTerrain(std::string const & dir);
@@ -98,8 +111,12 @@ public:
   // For the router, which reads the maps on its own thread.
   DataSource & GetDataSource() { return m_framework.GetDataSource(); }
 
-  // The planned route and the approach to its start as latitude and longitude pairs; empty clears them.
-  void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach);
+  // The planned route with its breaks (Guidance::GetBreaks), a trail's or a track's name, and the approach to its
+  // start; empty clears them.
+  void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach,
+                std::vector<wearable::RouteBreak> const & breaks = {}, std::string const & name = {});
+  // The marks dropped on the outing, in their order; empty clears them.
+  void SetOutingMarks(std::vector<m2::PointD> && marks);
   // Meters above the sea from the terrain files, NaN where there are none.
   double GetElevation(double lat, double lon) const;
 
@@ -109,7 +126,7 @@ public:
 
 private:
   void UpdateUserLayer();
-  wearable::Viewport MakeViewport(View const & view) const;
+  static wearable::Frame MakeFrame(View const & view);
   // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
   void UpdateRegions();
 
@@ -117,7 +134,7 @@ private:
   std::map<std::pair<std::string, float>, m2::PointF> m_textSizes;
 
   cpu_render::PlacedOverlays m_placed;
-  wearable::Viewport m_placedViewport;
+  wearable::Frame m_placedFrame;
   double m_placedTime = 0;
   bool m_needsPlacement = true;
   std::vector<wearable::UserLine> m_highlight;

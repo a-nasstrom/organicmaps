@@ -17,11 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,7 +37,6 @@ import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Workout
 import app.organicmaps.wear.route.WorkoutKind
-import kotlin.math.roundToInt
 
 /**
  * Records the way without a route, measured as a workout of the kind chosen (a walk or a ride), as
@@ -59,7 +56,7 @@ internal fun StartWorkoutScreen(onStart: (WorkoutKind) -> Unit) {
                             Modifier
                                 .size(TYPE_BUTTON)
                                 .clip(CircleShape)
-                                .background(START_GREEN)
+                                .background(palette.goodSurface)
                                 .clickable(role = Role.Button) { onStart(kind) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -107,42 +104,6 @@ internal fun MetricChoicesScreen(state: AppState, metric: Metric, onDone: () -> 
     }
 }
 
-/** A workout without a route at the bottom of the map: its time, or that it stands, and way; the heart rate under. */
-@Composable
-internal fun WorkoutBar(state: AppState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val workout = state.navigator.workout
-    // Read for the seconds to pass.
-    rememberSecond()
-    val heartRate = workout.readings.heartRate?.let { "♥ ${it.roundToInt()}" }
-    // A recovered route waits for a position too, though the workout has not lost one (run 2 N5).
-    val waitsForGps = workout.isPositionLost || workout.isPauseProvisional || state.navigator.isWaitingToResume
-    // Why it stands takes the line whole, the distance under it: together "Auto-pause" was cut on the xl too.
-    val stands = waitsForGps || workout.isPaused
-    val distance = PlaceTexts.distance(workout.values.meters).takeIf { stands }
-    val below = listOfNotNull(distance, heartRate).joinToString("  ").ifEmpty { null }
-    BottomLens(onOpen, modifier, below = below, isMain = true) {
-        val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-        if (waitsForGps) {
-            // The line whole, without its sign and smaller if need be: on the small it ran.
-            FittingMarquee(
-                stringResource(R.string.watch_waiting_for_gps),
-                style.copy(textAlign = TextAlign.Center),
-                NO_POSITION_COLOR,
-            )
-        } else {
-            StopSign(workout)
-            Text(
-                if (workout.isPaused) stringResource(pauseTitle(workout)) else WorkoutTexts.elapsed(workout.seconds),
-                style = style,
-                color = Metric.Tone.TIME.color,
-                maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false).marquee(),
-            )
-        }
-        if (!stands) LensDistance(workout.values.meters, ascent = null)
-    }
-}
-
 /** Why the workout stands: no position for a while, told apart from the user's stop; or a stop. */
 @Composable
 internal fun StopSign(workout: Workout) {
@@ -154,27 +115,24 @@ internal fun StopSign(workout: Workout) {
     }
 }
 
-/** The user's pause told apart from the automatic one, as on watchOS. */
-internal fun pauseTitle(workout: Workout): Int =
-    if (workout.pause == Workout.WorkoutPause.BY_USER) R.string.watch_paused else R.string.watch_auto_pause
-
 @Composable
-internal fun NoPositionSign() {
+internal fun NoPositionSign(size: Dp = PAUSE_ICON) {
     Icon(
         painterResource(R.drawable.ic_my_location),
         contentDescription = stringResource(R.string.watch_waiting_for_gps),
-        tint = NO_POSITION_COLOR,
-        modifier = Modifier.size(PAUSE_ICON),
+        tint = palette.accent,
+        modifier = Modifier.size(size),
     )
 }
 
+/** The user's pause told apart from the automatic one, as on watchOS. */
 @Composable
-internal fun PausedSign(isAuto: Boolean = false) {
+internal fun PausedSign(isAuto: Boolean, size: Dp = PAUSE_ICON) {
     Icon(
         painterResource(if (isAuto) R.drawable.ic_pause_auto else R.drawable.ic_pause),
         contentDescription = stringResource(if (isAuto) R.string.watch_auto_pause else R.string.watch_paused),
         tint = Metric.Tone.TIME.color,
-        modifier = Modifier.size(PAUSE_ICON),
+        modifier = Modifier.size(size),
     )
 }
 
@@ -262,7 +220,7 @@ internal fun RecoveryDialog(state: AppState) {
                 onClick = navigator::resumeRecovered,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.continue_button)) },
-                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE_GREEN),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.good),
             )
         }
         item {
@@ -282,7 +240,7 @@ internal fun RecoveryDialog(state: AppState) {
                 onClick = { isAskingDelete = true },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.delete)) },
-                colors = ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED),
+                colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
             )
         }
     }
@@ -308,9 +266,7 @@ private fun DeleteRecoveredDialog(visible: Boolean, onDelete: () -> Unit, onDism
 }
 
 private val PAUSE_ICON = 14.dp
-private val NO_POSITION_COLOR = Color(0xFFFF9F0A)
 private val KIND_ICON = 16.dp
-private val CONTINUE_GREEN = Color(0xFF30D158)
 
 private val TYPE_BUTTON = 52.dp
 private val TYPE_ICON = 26.dp

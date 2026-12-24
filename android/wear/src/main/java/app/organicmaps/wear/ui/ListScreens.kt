@@ -1,15 +1,24 @@
 package app.organicmaps.wear.ui
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -17,8 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
@@ -33,17 +45,28 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.GpsMode
+import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.NamePlacement
 import app.organicmaps.wear.maps.TerrainBlock
+import app.organicmaps.wear.route.BackSetting
+import kotlinx.coroutines.flow.filter
 
 /**
  * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. When
- * [scrollKey] changes to a value, the list scrolls to the row marked by ListRows.scrollTarget.
+ * [scrollKey] changes to a value, the list scrolls to the row marked by ListRows.scrollTarget. [onScroll] is called as
+ * a scroll of it begins; the crown does not scroll it while it is taken by a wheel in it.
  */
 @Composable
-internal fun ListScreen(title: String, scrollKey: Any? = null, content: ListRows.() -> Unit) {
+internal fun ListScreen(
+    title: String,
+    scrollKey: Any? = null,
+    onScroll: () -> Unit = {},
+    isCrownTaken: Boolean = false,
+    content: ListRows.() -> Unit,
+) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     val target = remember { ScrollTarget() }
@@ -53,11 +76,16 @@ internal fun ListScreen(title: String, scrollKey: Any? = null, content: ListRows
         withFrameNanos {}
         target.index?.let { listState.animateScrollToItem(it) }
     }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { onScroll() }
+    }
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
             contentPadding = contentPadding,
             modifier = Modifier.scrolledByGesture(listState),
+            // A list takes the crown before what is in it.
+            rotaryScrollableBehavior = if (isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
         ) {
             val rows = ListRows(this, spec, target)
             rows.row { modifier, transformation ->
@@ -83,25 +111,27 @@ internal class MenuItem(
 internal fun MenuScreen(items: List<MenuItem>) {
     // As the watchOS menu: the app's name, not translated.
     ListScreen(stringResource(R.string.app_name)) {
-        items.forEach { item ->
-            row { modifier, transformation ->
-                FilledTonalButton(
-                    onClick = item.onClick,
-                    modifier = modifier,
-                    transformation = transformation,
-                    icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                    // At a larger text size the long titles first smaller, then running (S15).
-                    label = { FittingMarquee(stringResource(item.title)) },
-                    secondaryLabel = item.subtitle?.let { { Marquee(it) } },
-                    colors =
-                        if (item.isStop) {
-                            ButtonDefaults.filledTonalButtonColors(contentColor = STOP_RED, iconColor = STOP_RED)
-                        } else {
-                            ButtonDefaults.filledTonalButtonColors()
-                        },
-                )
-            }
-        }
+        items.forEach { menuRow(it) }
+    }
+}
+
+internal fun ListRows.menuRow(item: MenuItem) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = item.onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(item.icon), contentDescription = null) },
+            // At a larger text size the long titles first smaller, then running (S15).
+            label = { FittingMarquee(stringResource(item.title)) },
+            secondaryLabel = item.subtitle?.let { { Marquee(it) } },
+            colors =
+                if (item.isStop) {
+                    dangerButtonColors()
+                } else {
+                    ButtonDefaults.filledTonalButtonColors()
+                },
+        )
     }
 }
 
@@ -139,31 +169,45 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
 }
 
 /** The settings chosen on a screen of their own. */
-internal enum class SettingChoice { ROUTE_OPTIONS, GPS_MODE, MAX_HEART_RATE, NAMES, APPEARANCE, UNITS }
+internal enum class SettingChoice {
+    PANEL,
+    APPEARANCE,
+    NAMES,
+    GPS_MODE,
+    MAX_HEART_RATE,
+    ROUTE_OPTIONS,
+    BACK_LEADS,
+    UNITS,
+}
 
 /** Where the settings lead. */
 internal class SettingsLinks(private val open: (SettingChoice) -> Unit) {
     fun to(choice: SettingChoice): () -> Unit = { open(choice) }
 }
 
-/** The settings that apply to the map and the navigation now, in the core's three groups as on watchOS. */
+/** The settings that apply to the map and the navigation now, in the core's four groups as on watchOS. */
 @Composable
 internal fun SettingsScreen(state: AppState, links: SettingsLinks) {
     val texts = SettingsTexts.of(state)
+    val isDebug = LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     ListScreen(stringResource(R.string.settings)) {
         // The same rows in the same order as on watchOS (wearable::screen::GetSettings).
         ScreenLists.settings().forEach { settingsRow(it, state, links, texts) }
+        if (isDebug) tiltRow(state)
     }
 }
 
 /** What the settings' rows show, read where strings can be. */
 @Suppress("LongParameterList")
 private class SettingsTexts(
+    val panel: String,
     val appearance: String,
     val units: String,
     val namePlacement: String,
     val gpsMode: String,
     val maxHeartRate: String,
+    val backSetting: String,
+    val outingScreenTitle: String,
     val mapTitle: String,
     val outingTitle: String,
     val systemTitle: String,
@@ -174,18 +218,14 @@ private class SettingsTexts(
         fun of(state: AppState): SettingsTexts {
             val settings = state.settings
             return SettingsTexts(
-                appearance =
-                    stringResource(
-                        when (settings.appearance) {
-                            Appearance.AUTO -> R.string.auto
-                            Appearance.LIGHT -> R.string.pref_appearance_light
-                            Appearance.DARK -> R.string.pref_appearance_dark
-                        },
-                    ),
+                panel = stringResource(settings.panelForm.title),
+                appearance = settings.appearance.title(),
                 units = stringResource(if (settings.imperialUnits) R.string.miles else R.string.kilometres),
                 namePlacement = stringResource(settings.namePlacement.title),
                 gpsMode = stringResource(settings.gpsMode.title),
                 maxHeartRate = heartRateText(settings.maxHeartRate) ?: stringResource(R.string.auto),
+                backSetting = stringResource(settings.backSetting.title),
+                outingScreenTitle = stringResource(R.string.watch_outing_screen),
                 mapTitle = stringResource(R.string.map),
                 outingTitle = stringResource(R.string.watch_outing),
                 systemTitle = stringResource(R.string.watch_system),
@@ -204,6 +244,11 @@ private fun ListRows.settingsRow(
 ) {
     val settings = state.settings
     when (row) {
+        ScreenLists.SettingsRow.OUTING_SCREEN_GROUP -> section(texts.outingScreenTitle)
+
+        ScreenLists.SettingsRow.PANEL ->
+            choice(R.string.watch_panel, links.to(SettingChoice.PANEL)) { texts.panel }
+
         ScreenLists.SettingsRow.MAP_GROUP -> section(texts.mapTitle)
 
         ScreenLists.SettingsRow.APPEARANCE ->
@@ -255,6 +300,9 @@ private fun ListRows.settingsRow(
         ScreenLists.SettingsRow.ROUTING_OPTIONS ->
             choice(R.string.driving_options_title, links.to(SettingChoice.ROUTE_OPTIONS))
 
+        ScreenLists.SettingsRow.BACK_LEADS ->
+            choice(R.string.watch_back_leads, links.to(SettingChoice.BACK_LEADS)) { texts.backSetting }
+
         ScreenLists.SettingsRow.SYSTEM_GROUP -> section(texts.systemTitle)
 
         ScreenLists.SettingsRow.UNITS ->
@@ -278,6 +326,24 @@ private fun ListRows.healthConnectRow(state: AppState) {
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(HEALTH_CONNECT) },
+        )
+    }
+}
+
+// For trials of the tilted map: each tap goes to the next angle. Not for the users, so not translated.
+private fun ListRows.tiltRow(state: AppState) {
+    val settings = state.settings
+    val degrees = settings.tiltDegrees
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = {
+                val choices = MapSettings.TILT_CHOICES
+                state.change(settings.copy(tiltDegrees = choices[(choices.indexOf(degrees) + 1) % choices.size]))
+            },
+            modifier = modifier,
+            transformation = transformation,
+            label = { Marquee("Tilt (debug)") },
+            secondaryLabel = { Marquee(if (degrees == MapSettings.TILT_AUTO) "Auto" else "$degrees°") },
         )
     }
 }
@@ -333,18 +399,67 @@ internal fun GpsModeScreen(state: AppState, onDone: () -> Unit) {
     }
 }
 
+/** Where the Back card of an outing leads by. */
+@Composable
+internal fun BackLeadsScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_back_leads),
+        options = BackSetting.entries.map { stringResource(it.title) to it },
+        selected = state.settings.backSetting,
+    ) { setting ->
+        state.change(state.settings.copy(backSetting = setting))
+        onDone()
+    }
+}
+
+/** How much of the panel there is over the map during an outing. */
+@Composable
+internal fun PanelFormScreen(state: AppState, onDone: () -> Unit) {
+    ChoiceScreen(
+        title = stringResource(R.string.watch_panel),
+        options = PanelForm.entries.map { stringResource(it.title) to it },
+        selected = state.settings.panelForm,
+    ) { form ->
+        state.change(state.settings.copy(panelForm = form))
+        onDone()
+    }
+}
+
+private val PanelForm.title: Int
+    get() =
+        when (this) {
+            PanelForm.USUAL -> R.string.watch_panel_usual
+            PanelForm.MINIMAL -> R.string.watch_panel_minimal
+        }
+
 /** What the heart rate's zones count from: the watch does not tell the user's age. */
 @Composable
 internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
-    ChoiceScreen(
-        title = stringResource(R.string.watch_max_heart_rate),
-        options =
-            listOf(stringResource(R.string.auto) to 0) +
-                (MIN_HEART_RATE..MAX_HEART_RATE step HEART_RATE_STEP).map { it.toString() to it },
-        selected = state.settings.maxHeartRate,
-    ) { rate ->
-        state.change(state.settings.copy(maxHeartRate = rate))
-        onDone()
+    val selected = state.settings.maxHeartRate
+    val chosen = remember { mutableIntStateOf(selected) }
+    val rates = remember { WearMapNative.nativeMaxHeartRates().toList() }
+    val auto = stringResource(R.string.auto)
+    ScreenScaffold {
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Marquee(
+                stringResource(R.string.watch_max_heart_rate),
+                modifier = Modifier.padding(top = WHEEL_TITLE_TOP).widthIn(max = WHEEL_TITLE_WIDTH),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Wheel(
+                WheelChoice(rates, selected, { heartRateText(it) ?: auto }, onTurn = { chosen.intValue = it }),
+                isActive = true,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { WheelNumber(heartRateText(it) ?: auto, isLarge = true) }
+            EdgeButton(
+                onClick = {
+                    state.change(state.settings.copy(maxHeartRate = chosen.intValue))
+                    onDone()
+                },
+                buttonSize = EdgeButtonSize.ExtraSmall,
+            ) { Text(stringResource(R.string.ok)) }
+        }
     }
 }
 
@@ -365,6 +480,20 @@ internal fun NamePlacementScreen(state: AppState, onDone: () -> Unit) {
     }
 }
 
+@Composable
+internal fun Appearance.title(): String = when (this) {
+    Appearance.AUTO -> stringResource(R.string.auto)
+
+    Appearance.LIGHT -> stringResource(R.string.pref_appearance_light)
+
+    Appearance.DARK -> stringResource(R.string.pref_appearance_dark)
+
+    // Names, the same in every language.
+    Appearance.NEON_BLUE -> "Neon Blue"
+
+    Appearance.ROADSTER -> "Roadster"
+}
+
 private val NamePlacement.title: Int
     get() =
         when (this) {
@@ -375,6 +504,14 @@ private val NamePlacement.title: Int
 
 // "Auto" as on watchOS, where it is the age's; a watch without the age shows no zones.
 private fun heartRateText(rate: Int) = if (rate > 0) rate.toString() else null
+
+private val BackSetting.title: Int
+    get() =
+        when (this) {
+            BackSetting.TRACK -> R.string.watch_back_same_way
+            BackSetting.SHORTEST -> R.string.watch_back_by_route
+            BackSetting.ASK -> R.string.watch_back_ask
+        }
 
 private val GpsMode.title: Int
     get() =
@@ -405,7 +542,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
             if (icon == null) {
                 LocationIcon()
             } else {
-                Icon(painterResource(icon), contentDescription = null, tint = UPDATE_COLOR)
+                Icon(painterResource(icon), contentDescription = null, tint = palette.danger)
             }
         }
         row { modifier, _ ->
@@ -468,9 +605,10 @@ private fun ListRows.choice(label: Int, onClick: () -> Unit, value: (@Composable
     }
 }
 
-// The location arrow in blue, as the note's image on watchOS.
+// The location arrow in the position's color, as the note's image on watchOS.
 @Composable
 private fun LocationIcon() {
+    val color = palette.position
     Canvas(Modifier.size(ICON)) {
         val s = size.width / 2
         val path =
@@ -481,23 +619,18 @@ private fun LocationIcon() {
                 lineTo(s * ARROW_TIP_X, 2 * s)
                 close()
             }
-        drawPath(path, POSITION_BLUE)
+        drawPath(path, color)
     }
 }
 
 private const val HEALTH_CONNECT = "Health Connect"
 private val ICON = 22.dp
-
-// Of anyone from a long retired to a child.
-private const val MIN_HEART_RATE = 120
-private const val MAX_HEART_RATE = 220
-private const val HEART_RATE_STEP = 5
-
-// The red of the phone's badge on the downloader.
-private val UPDATE_COLOR = Color(0xFFFF453A)
 private val CONTINUE = Color(0xFF2E7D32)
-private val POSITION_BLUE = Color(0xFF1E96F0)
 private const val ARROW_BACK_Y = 0.9f
 private const val ARROW_NOTCH_X = 0.95f
 private const val ARROW_NOTCH_Y = 1.05f
 private const val ARROW_TIP_X = 1.1f
+
+// The title clear of the clock, within the circle there.
+private val WHEEL_TITLE_TOP = 26.dp
+private val WHEEL_TITLE_WIDTH = 120.dp

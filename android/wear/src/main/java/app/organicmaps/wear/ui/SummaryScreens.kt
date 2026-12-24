@@ -210,7 +210,7 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: (
             icon = { Icon(painterResource(R.drawable.ic_bookmarks), contentDescription = null) },
             label = { Marquee(stringResource(R.string.save)) },
             secondaryLabel = { Marquee(stringResource(R.string.core_my_places)) },
-            colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = palette.good, contentColor = palette.fillText),
         )
     }
 }
@@ -230,7 +230,7 @@ private fun KeepOrDelete(onKeep: () -> Unit, onDelete: () -> Unit) {
             onClick = onDelete,
             modifier = Modifier.weight(1f),
             label = { Marquee(stringResource(R.string.delete)) },
-            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED),
+            colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
         )
     }
 }
@@ -243,7 +243,7 @@ private fun ListRows.doneRow(onDone: () -> Unit) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
             label = { Marquee(stringResource(R.string.done)) },
-            colors = ButtonDefaults.buttonColors(containerColor = DONE_GREEN, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = palette.good, contentColor = palette.fillText),
         )
     }
 }
@@ -295,7 +295,7 @@ private fun ListRows.deleteRow(onClick: () -> Unit) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
             label = { Marquee(stringResource(R.string.delete)) },
-            colors = ButtonDefaults.filledTonalButtonColors(contentColor = DELETE_RED, iconColor = DELETE_RED),
+            colors = dangerButtonColors(),
         )
     }
 }
@@ -417,15 +417,17 @@ private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType?, u
     val isSpeed = type != RouteType.PEDESTRIAN
     Table(R.string.watch_splits) {
         splits.forEachIndexed { index, split ->
-            val color = if (split.isFastest) FASTEST else Color.White
+            val color = if (split.isFastest) palette.accent else palette.primaryText
             Row {
                 Cell(
                     splitNumber(split, index, unitMeters),
                     Modifier.width(NUMBER_WIDTH),
-                    if (split.isFastest) FASTEST else MUTED,
+                    if (split.isFastest) palette.accent else palette.secondaryText,
                 )
                 Cell(splitPace(split, isSpeed, unitMeters), Modifier.weight(1f), color)
-                split.heartRate?.let { Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate)) }
+                split.heartRate?.let {
+                    Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate, palette.heart))
+                }
             }
         }
     }
@@ -457,7 +459,7 @@ private fun Table(title: Int, rows: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Cell(text: String, modifier: Modifier = Modifier, color: Color = Color.White) {
+private fun Cell(text: String, modifier: Modifier = Modifier, color: Color = palette.primaryText) {
     Text(text, modifier = modifier, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1)
 }
 
@@ -495,9 +497,5 @@ private val THUMBNAIL = 30.dp
 private val ZONE_WIDTH = 52.dp
 private val NUMBER_WIDTH = 34.dp
 private val BAR_HEIGHT = 6.dp
-private val DELETE_RED = Color(0xFFFF453A)
-private val DONE_GREEN = Color(0xFF30D158)
 private val KEEP_OR_DELETE_GAP = 6.dp
 private const val KEEP_OR_DELETE_WIDTH_SHARE = 0.9f
-private val FASTEST = Color(0xFFFF9F0A)
-private val MUTED = Color.White.copy(alpha = 0.7f)

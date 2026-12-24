@@ -4,6 +4,7 @@
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
+#include <functional>
 #include <vector>
 
 namespace wearable::screen
@@ -11,19 +12,19 @@ namespace wearable::screen
 // What the watch screens show over the map while following, and when: one rule for both watches, each screen only
 // draws it (docs/WEARABLES_PLAN_C.md, task 3A).
 
-// The next turn is told in full, in the panel under the clock, from this near on: some half a minute before it at the
-// usual pace (our choice, as Wear OS had it); farther its small sign with the distance, and the map stays seen.
+// The next turn is emphasised in the side panel from this near on: some half a minute before it at the usual pace (our
+// choice, as Wear OS had it); farther its sign and its distance are smaller there.
 double constexpr kCloseTurnWalkMeters = 60;
 double constexpr kCloseTurnBicycleMeters = 150;
-// The voice told the turn ("in 250 m turn left", or the first instruction at the start): the panel stays this long
-// however far the turn is, so that what was heard is seen.
+// The voice told the turn ("in 250 m turn left", or the first instruction at the start): it stays emphasised this
+// long however far the turn is, so that what was heard is seen.
 double constexpr kTurnToldSeconds = 8;
-// A notice of passing (a place ahead came near, the sunset) never takes the panel's place over a turn this near.
+// A notice of passing (a place ahead came near, the sunset) is not told over a turn this near.
 double constexpr kNoticeTurnMeters = 150;
 
 double GetCloseTurnMeters(bool isBicycle);
 
-// The turn panel instead of the turn's small sign. secondsSinceTold is the time since the voice told this turn,
+// The next turn is emphasised in the side panel. secondsSinceTold is the time since the voice told this turn,
 // negative when it did not.
 bool IsTurnPanelDue(double metersToTurn, bool isBicycle, double secondsSinceTold);
 
@@ -89,8 +90,11 @@ struct Camera
 // - With marks (a route's start and finish): as large as the screen allows, smaller only as far as the marks need to
 //   stand clear of the controls, and never smaller than the area within the free area.
 // - Without marks (bookmarks, a track, a trail): all of it within the free area, clear of the controls.
+// - On an outing the map is leaned back around the screen's middle, `getTilt` tells its angle at a zoom
+//   (GetTiltDegrees): what is near comes larger, so the area is as much smaller as it needs to stay whole.
 Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
-                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom);
+                   Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom,
+                   std::function<double(double zoom)> const & getTilt = {});
 
 // How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
 // is, else into the free area's middle.
@@ -110,11 +114,63 @@ double constexpr kDoubleTapOverviewZoom = 13;
 // overview at any zoom: the tap goes in from it, a level nearer at least (a short one is shown at the close zoom).
 double GetDoubleTapZoom(double zoom, bool isRouteWhole);
 
-// The auto zoom of the navigation waits this long after a double tap or a +/- button, as the moved map comes back to
-// the position: else the overview asked for goes with the next position.
+// The auto zoom of the navigation waits this long after any zoom of the user's (the crown, a +/- button, a double tap),
+// as the moved map comes back to the position: else the zoom asked for goes with the next position.
 double constexpr kAutoZoomWaitSeconds = 10;
 
 bool MayAutoZoom(double secondsSinceZoom);
+
+// The followed way's name under the position, shares of the screen's height, the studied screen's: its text's size and
+// its middle from the position's, past the arrow and a gap.
+double constexpr kWayNameFont = 0.05;
+double constexpr kWayNameOffset = 0.12;
+// Of its text's size: the capsule's height and its gap from the screen's edge.
+double constexpr kWayNameHeight = 1.5;
+double constexpr kWayNameGap = 0.2;
+// The capsule this wide always has room on a round screen, a name of about 18 letters.
+double constexpr kWayNameRoom = 9.5;
+
+// From left to right what the map shows whole between the two heights, pixels: beside a panel at the left edge, inside
+// the rim of a round screen. Empty (x above y) when there is nothing.
+m2::PointD GetFreeSpan(m2::PointD const & sizePx, bool isRound, double panelPx, double top, double bottom);
+
+// Whether the name of a place is whole there, by the rule of the way's name: beside the panel, inside the rim, with its
+// gap, and under the clock, which takes the top of the screen. It is hidden rather than cut.
+bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double clockPx, m2::RectD const & capsule);
+
+// Whether the name of a place leaves the position's mark, a circle of radiusPx, alone: the white arrow is lost on a
+// white capsule and cuts the name.
+bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule);
+
+// The followed position is low on the screen (GetFollowedAnchor) on an outing, a navigation or a recording alike, while
+// the map is turned along the way (IsMapTurned): the arrow looks up and more of what is ahead is seen. North up the way
+// may go anywhere: the position is in the middle, seen as far to every side (the owner's rule of 2026-12-24). The lean
+// (GetTiltDegrees) is the same in both.
+bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned);
+
+// Where the position is while the map follows it, as fractions of the screen from its left top corner, one place for
+// both watches. Across, the middle of the map that a panel at the left edge, panelWidth of the screen's width, leaves
+// free. Down, the middle; low (IsPositionLow), kAheadHeight, but on a round screen no lower than leaves the way's name
+// under it whole (kWayNameRoom) beside the panel.
+double constexpr kAheadHeight = 0.75;
+
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow);
+
+// The zoom while an outing goes (a navigation or a recording): close on foot, a level farther by bicycle, up to
+// kGuidedZoomBaseMps; faster, one level less for each doubling of the speed, never below kGuidedZoomMin. The speed is
+// negative while it is not known.
+double constexpr kGuidedZoomWalk = 18;
+double constexpr kGuidedZoomBicycle = 17;
+double constexpr kGuidedZoomMin = 14;
+double constexpr kGuidedZoomBaseMps = 2.5;
+// The auto zoom goes by such steps, not to draw the tiles anew at each change of the speed.
+double constexpr kAutoZoomStep = 0.25;
+
+double GetGuidedZoom(bool isBicycle, double speedMps);
+
+// The zoom the auto zoom sets with a position, from the one shown: that one while the speed is not known, the user
+// zoomed lately (MayAutoZoom) or it is within a step.
+double GetAutoZoom(double zoom, bool isBicycle, double speedMps, double secondsSinceZoom);
 
 // The +/- buttons (a setting, off by default), one over the other, keep this far from the right edge (of the circle, on
 // a round screen) and from every other control.

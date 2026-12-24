@@ -11,6 +11,7 @@
 
 #include "base/buffer_vector.hpp"
 #include "base/logging.hpp"
+#include "base/stl_helpers.hpp"
 
 #include <iostream>
 #include <memory>
@@ -53,6 +54,9 @@ VariantsT FamilyVariants(MapStyle style)
   case MapStyleVehicleDark: return {MapStyleVehicleLight, MapStyleVehicleDark};
   case MapStyleOutdoorsLight:
   case MapStyleOutdoorsDark: return {MapStyleOutdoorsLight, MapStyleOutdoorsDark};
+  // Alone, though they share a file: a view is chosen by hand, and a loaded style takes about 2 MB of a watch.
+  case MapStyleOutdoorsNeonBlue: return {MapStyleOutdoorsNeonBlue};
+  case MapStyleOutdoorsRoadster: return {MapStyleOutdoorsRoadster};
   case MapStyleMerged: return {MapStyleMerged};
   case MapStyleCount: break;
   }
@@ -77,19 +81,43 @@ void LoadFamily(MapStyle style)
     c.SetLoaded(true);
   }
 }
+
+// The trees kept by FreeStyleRules have the keys of the rules, the same at each load: another tree takes them now.
+void LoadFreedRules(MapStyle style)
+{
+  drule::DrulesFormat const fmt = drule::DecodeRules(style);
+  for (MapStyle const variant : FamilyVariants(style))
+  {
+    Classificator c;
+    ReadCommon(c, GetPlatform().GetReader("classificator.txt"), GetPlatform().GetReader("types.txt"));
+    drule::GetRules(variant).LoadFromFormat(fmt, GetStyleReader().GetDrawingRulesVariant(variant), c);
+  }
+}
 }  // namespace
 
 namespace classificator
 {
 bool IsStyleLoaded(MapStyle mapStyle)
 {
-  return classif(mapStyle).IsLoaded();
+  return classif(mapStyle).IsLoaded() && !drule::GetRules(mapStyle).IsEmpty();
 }
 
 void EnsureStyleLoaded(MapStyle mapStyle)
 {
   if (!classif(mapStyle).IsLoaded())
     LoadFamily(mapStyle);
+  else if (drule::GetRules(mapStyle).IsEmpty())
+    LoadFreedRules(mapStyle);
+}
+
+void FreeStyleRules(MapStyle mapStyle)
+{
+  VariantsT const variants = FamilyVariants(mapStyle);
+  for (MapStyle const kept : {GetStyleReader().GetCurrentStyle(), MapStyleOutdoorsLight})
+    if (base::IsExist(variants, kept))
+      return;
+  for (MapStyle const variant : variants)
+    drule::GetRules(variant).Clean();
 }
 
 void Load()

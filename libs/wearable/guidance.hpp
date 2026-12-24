@@ -14,12 +14,12 @@
 
 namespace wearable
 {
-// Guidance along a route with the approach to its start (RouteBuilder::BuildApproach): the approach first,
-// as a route of its own, then the route from its start. The approach is not part of the route: the route's
-// length, time, heights and progress are its own. It ends at the route's start (within 25 m of it), with
-// Notice::RouteStart; a user who reaches the start another way ends it as well, and so does one who joins the
-// route along it (two positions in a row within its matching corridor, going along it): the route then goes on
-// from there (C0-1). On the approach a position within the route's corridor is never off the way (run G2), and
+// Guidance along a route with the approach to its start (RouteBuilder::BuildApproach): the approach first, as a route
+// of its own, then the route from its start. The approach is not part of the route: the route's length, time, heights
+// and progress are its own. It ends at the route's start (within 25 m of it), with Notice::RouteStart; a user who
+// reaches the start another way ends it as well, and so does one who joins the route along it (two positions in a row
+// within its matching corridor, going along it): the route then goes on from there (C0-1). On the approach a position
+// within the route's corridor is never off the way (run G2), nor going the wrong way where the route may be joined, and
 // nothing is told of being off the approach or back on it: the approach is rebuilt quietly. Joined only where the route
 // first passes the user going that way, searching forward from its progress, and never on a way back to its start (the
 // second half of a part of the route that ends there, as a loop's return, or of a route that ends within 300 m of it
@@ -66,6 +66,15 @@ LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const
 LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart,
                               bool isReversed = false);
 
+// A part of a way back whose walked way is not known (WayBack::m_breaks), from and to in meters along the route.
+struct RouteBreak
+{
+  double m_fromMeters = 0;
+  double m_toMeters = 0;
+
+  bool operator==(RouteBreak const &) const = default;
+};
+
 class Guidance
 {
 public:
@@ -97,6 +106,14 @@ public:
   // still the way to the start, rather than taking the user straight to the finish.
   void OnApproachBuilt(routing::RouterResultCode code, std::shared_ptr<routing::Route> approach);
   bool IsOnApproach() const { return m_approach.has_value(); }
+
+  // The breaks of a way back (RouteBuilder::BuildWayBack), in their order. In one the route is only a proposal, as an
+  // approach is: off it nothing is told, nor coming back to it, and a new way over it is asked for (State::m_rebuilds;
+  // RouteBuilder::RebuildWayBack); the turns are told as on the rest of the route.
+  void SetBreaks(std::vector<RouteBreak> breaks) { m_breaks = std::move(breaks); }
+  std::vector<RouteBreak> const & GetBreaks() const { return m_breaks; }
+  // The break the last position is in; none on the walked track.
+  std::optional<size_t> const & GetCurrentBreak() const { return m_currentBreak; }
   routing::Route const * GetApproach() const { return m_approach ? &m_approach->GetRoute() : nullptr; }
   routing::Route const & GetRoute() const { return m_route.GetRoute(); }
   // Of the route, or of the approach while on it.
@@ -111,6 +128,9 @@ public:
   // The user's rests over the moving time (RestRatio::Get) the arrival counts; 0 until set (the ruler).
   void SetRestRatio(double ratio) { m_restRatio = ratio; }
   double GetRestRatio() const { return m_restRatio; }
+  // The way done along the line this one is the rest of, after a kill (WorkoutSession::GetDoneBeforeMeters):
+  // State::m_completion goes on from it.
+  void SetDoneMeters(double meters) { m_doneMeters = meters; }
   // The arrival (State::m_arrivalSeconds) of the last position with the rest ratio set since: while the user stands,
   // no position comes, and the pause under way, set as it grows, is counted second by second. At the next position the
   // same, less the way done: no jump when the user moves off.
@@ -138,21 +158,40 @@ private:
   std::optional<RouteFollower> m_approach;
   // On the approach, the last positions within the route's corridor, the latest last.
   std::deque<m2::PointD> m_nearPositions;
+  // Going against the approach where the route may be joined: told only if it lasts away from there.
+  bool m_isTurnAroundHeld = false;
   // Where the route comes back to its start after leaving it, meters along it.
   std::vector<double> m_startReturns;
   // The route ends within kRoundMeters of its start and is kRoundLengthFactor times longer than that.
   bool m_isRound = false;
 
-  // Where this position, with the last one, joins the route itself while on the approach; `isNear`: the position is
-  // within the route's corridor.
+  // How near the route is to a position on the approach.
+  struct NearRoute
+  {
+    // For a position within the route's corridor.
+    std::optional<double> m_meters;
+    // Of a part of the route that may be joined, not a way back to its start.
+    bool m_isJoinable = false;
+  };
+  // Where this position, with the last ones, joins the route itself while on the approach.
   std::optional<routing::FollowedPolyline::Iter> JoinsRoute(location::GpsInfo const & info, m2::PointD const & position,
-                                                            bool & isNearRoute);
+                                                            NearRoute & near);
   // Whether a point this far along the route is on a way back to its start: the second half of a part that ends back
   // there, or of a route that ends within kRoundMeters of it.
   bool IsWayBackToStart(double alongMeters) const;
 
+  // Finds the break the position is in and keeps quiet about leaving it.
+  void ApplyBreaks(RouteFollower::State & state);
+  std::vector<RouteBreak> m_breaks;
+  std::optional<size_t> m_currentBreak;
+  // Off the route was told since the user left it: only then coming back is.
+  bool m_isOffRouteTold = false;
+  // Off the route since a break: not shown (RouteFollower::State::m_isOffRouteShown).
+  bool m_isOffInBreak = false;
+
   std::optional<PersonalPace> m_pace;
   double m_restRatio = 0;
+  double m_doneMeters = 0;
   // Moving seconds to the finish at the last position, the route after the approach included; 0 once finished, none
   // before the first position.
   std::optional<double> m_toFinishSeconds;

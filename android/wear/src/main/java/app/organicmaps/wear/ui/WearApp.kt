@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
+import app.organicmaps.wear.map.Palette
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 
@@ -36,9 +38,14 @@ import app.organicmaps.wear.route.Navigator
 internal fun WearApp(state: AppState) {
     ScaledToWatch {
         MaterialTheme {
-            CompositionLocalProvider(LocalMainActions provides state.mainActions) { Screens(state) }
-            // Over whatever screen was open: raising the wrist shows it again.
-            state.ambient?.let { AlwaysOnScreen(state.navigator, it) }
+            CompositionLocalProvider(
+                LocalMainActions provides state.mainActions,
+                LocalPalette provides Palette.of(state.view),
+            ) {
+                Screens(state)
+                // Over whatever screen was open: raising the wrist shows it again.
+                state.ambient?.let { AlwaysOnScreen(state.navigator, it) }
+            }
         }
     }
 }
@@ -100,6 +107,11 @@ private fun Screens(state: AppState) {
         LaunchedEffect(state.mapRequests) {
             if (state.mapRequests > 0) navController.popBackStack(Screen.MAP, inclusive = false)
         }
+        // A recording may begin by a button of the watch over any screen (AppSession.recordOrMark): its map is seen.
+        val isRunning = state.navigator.workout.isRunning
+        LaunchedEffect(isRunning) {
+            if (isRunning) navController.popBackStack(Screen.MAP, inclusive = false)
+        }
         val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
         LaunchedEffect(ended) {
             if (ended == null) return@LaunchedEffect
@@ -158,7 +170,6 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
     var isAskingStop by remember { mutableStateOf(false) }
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val navigator = state.navigator
-    val position = state.model.myPosition()
     // The core's entries in its order, the same as on watchOS (wearable::screen::GetMenu): the two ways to start an
     // outing first, what is set up once last.
     val entries =
@@ -166,9 +177,9 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
             isActive = navigator.phase != Navigator.Phase.IDLE || navigator.workout.isRunning,
             hasPhoneRoute = state.phoneRoute.route != null,
             isRecording = navigator.workout.isRunning,
-            hasPosition = position != null,
+            hasPosition = state.model.myPosition() != null,
         )
-    val links = MenuLinks(go, toMap, updateMaps, position) { isAskingStop = true }
+    val links = MenuLinks(go, toMap, updateMaps) { isAskingStop = true }
     MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
     StopDialog(isAskingStop, state.navigator.isRecordingOnly, { isAskingStop = false }) {
         isAskingStop = false
@@ -177,12 +188,27 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
     }
 }
 
+/** The menu's rows wanted during an outing, after its cards. */
+@Composable
+private fun outingMenu(state: AppState, navController: NavHostController): List<MenuItem> {
+    val myPosition = stringResource(R.string.core_my_position)
+    val iAmHere = stringResource(R.string.share_my_position)
+    // The position is no state of Compose's: looked at again as the outing's values come.
+    val hasPosition by remember {
+        derivedStateOf {
+            state.navigator.workout.values
+            state.model.myPosition() != null
+        }
+    }
+    val links = MenuLinks({ screen -> { navController.navigate(screen) } }, toMap = {}, updateMaps = null, askStop = {})
+    return ScreenLists.outingMenu(hasPosition).mapNotNull { menuItem(it, state, links, myPosition, iAmHere) }
+}
+
 /** Where the menu's rows lead. */
 private class MenuLinks(
     val go: (String) -> () -> Unit,
     val toMap: () -> Unit,
     val updateMaps: String?,
-    val position: Pair<Double, Double>?,
     val askStop: () -> Unit,
 )
 
@@ -234,8 +260,9 @@ private fun menuItem(
 
         // As the phone's, through its share sheet.
         ScreenLists.MenuEntry.SHARE_LOCATION ->
-            links.position?.let { (lat, lon) ->
-                MenuItem(R.drawable.ic_share, R.string.share_my_location) { state.share(lat, lon, myPosition, iAmHere) }
+            MenuItem(R.drawable.ic_share, R.string.share_my_location) {
+                // Where the user is by now, not as the list was opened.
+                state.model.myPosition()?.let { (lat, lon) -> state.share(lat, lon, myPosition, iAmHere) }
             }
 
         ScreenLists.MenuEntry.SETTINGS -> MenuItem(
@@ -358,6 +385,7 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
             state,
             onAhead = { navController.navigate(Screen.AHEAD) },
             onField = { navController.navigate(Screen.field(it.ordinal)) },
+            menu = outingMenu(state, navController),
         ) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }
     composable(Screen.START_WORKOUT) {
@@ -529,6 +557,8 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
                         SettingChoice.NAMES -> Screen.NAMES
                         SettingChoice.APPEARANCE -> Screen.APPEARANCE
                         SettingChoice.UNITS -> Screen.UNITS
+                        SettingChoice.BACK_LEADS -> Screen.BACK_LEADS
+                        SettingChoice.PANEL -> Screen.PANEL
                     },
                 )
             },
@@ -538,6 +568,8 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
     composable(Screen.NAMES) { NamePlacementScreen(state) { navController.popBackStack() } }
     composable(Screen.MAX_HEART_RATE) { MaxHeartRateScreen(state) { navController.popBackStack() } }
     composable(Screen.APPEARANCE) { AppearanceScreen(state) { navController.popBackStack() } }
+    composable(Screen.BACK_LEADS) { BackLeadsScreen(state) { navController.popBackStack() } }
+    composable(Screen.PANEL) { PanelFormScreen(state) { navController.popBackStack() } }
     composable(Screen.UNITS) { UnitsScreen(state) { navController.popBackStack() } }
 }
 
@@ -545,12 +577,7 @@ private fun NavGraphBuilder.settingsScreens(state: AppState, navController: NavH
 private fun AppearanceScreen(state: AppState, onDone: () -> Unit) {
     ChoiceScreen(
         title = stringResource(R.string.pref_appearance_title),
-        options =
-            listOf(
-                stringResource(R.string.auto) to Appearance.AUTO,
-                stringResource(R.string.pref_appearance_light) to Appearance.LIGHT,
-                stringResource(R.string.pref_appearance_dark) to Appearance.DARK,
-            ),
+        options = Appearance.entries.map { it.title() to it },
         selected = state.settings.appearance,
     ) { appearance ->
         state.change(state.settings.copy(appearance = appearance))
@@ -615,6 +642,8 @@ private object Screen {
     const val MAX_HEART_RATE = "max_heart_rate"
     const val NAMES = "names"
     const val UNITS = "units"
+    const val BACK_LEADS = "backLeads"
+    const val PANEL = "panel"
 
     /** What is found for a query; a category's is its name with a space. */
     fun searchResults(query: String, isCategory: Boolean) = "search/${Uri.encode(query)}/$isCategory"
