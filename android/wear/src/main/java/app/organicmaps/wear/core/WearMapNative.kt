@@ -704,4 +704,18 @@ internal object WearMapNative {
         controls: FloatArray,
         screen: FloatArray,
     ): FloatArray
+
+    /**
+     * Where the ring of scale is and the side of the room around it, for [nativeScaleRing]: x, y, side in pixels
+     * (wearable::GetScaleRingRoom). [panelWidth] is the share of the width a panel at the left takes; [followed] the
+     * place of the followed position, null once the map is moved: the middle of what is seen of the map then.
+     */
+    @JvmStatic
+    external fun nativeScaleRingRoom(
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelWidth: Double,
+        followed: FloatArray?,
+    ): DoubleArray
 }

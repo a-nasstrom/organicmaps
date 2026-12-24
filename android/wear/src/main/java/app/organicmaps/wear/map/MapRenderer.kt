@@ -50,6 +50,10 @@ internal data class MapScene(
     val isDragging: Boolean = false,
     /** The uptime of the last zoom by hand, which the ring of scale follows; 0 where none is shown. */
     val zoomedByHandAt: Long = 0,
+    /** Where the map keeps the position it follows, x and y in pixels; null once it is moved. */
+    val followedPx: FloatArray? = null,
+    /** What lies over the map: fours of left, top, right, bottom in pixels. */
+    val controls: FloatArray = FloatArray(0),
 )
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
@@ -687,10 +691,8 @@ internal class MapRenderer(
                 isNameWhole(current, it) && positionPainter.isClearOf(position, it)
             }
         }
-        scaleRing.draw(canvas, current, MapSize(widthPx, heightPx, tileSizePx), look.largeFont) { text ->
-            isNameWhole(current, text) && positionPainter.isClearOf(position, text) &&
-                labels.isClearOfWayName(position, text)
-        }
+        val size = MapSize(widthPx, heightPx, tileSizePx, look.largeFont)
+        scaleRing.draw(canvas, current, size, position, labels.wayNameFrame(position))
         current.position?.let { mark ->
             val point = position ?: return@let
             val metersPerPx =
@@ -818,8 +820,6 @@ internal class MapRenderer(
         const val FRAME_MARGIN_DP = 48f
         const val DRAG_FRAME_INTERVAL_S = 1.0 / 15
 
-        // The app's time at the top of the screen (AppScaffold): no name of a place goes under it.
-        const val CLOCK_HEIGHT_DP = 20f
         const val LABELS_DELAY_MS = 200L
         const val MS_PER_S = 1000.0
         const val DEFAULT_BACKGROUND = 0xFFEEEEEE.toInt()
@@ -836,3 +836,6 @@ internal class MapRenderer(
         const val TILE_FIELDS = 7
     }
 }
+
+/** The app's time at the top of the screen (AppScaffold): no name of a place goes under it, nor the ring's text. */
+internal const val CLOCK_HEIGHT_DP = 20f

@@ -831,6 +831,8 @@ internal class MapModel(
                 zoomTarget = zoomTarget,
                 isDragging = isDragging,
                 zoomedByHandAt = ringZoomedAt,
+                followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
+                controls = fit.allControls,
             ),
         )
         onCameraMoved?.invoke()

@@ -1093,4 +1093,20 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   env->SetFloatArrayRegion(array, 0, 2, result);
   return array;
 }
+
+// Where the ring is on the screen and the side of its room (wearable::GetScaleRingRoom); `followed` is null once the
+// map is moved.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRingRoom(
+    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jfloatArray followed)
+{
+  std::optional<m2::PointD> position;
+  if (followed != nullptr)
+  {
+    float xy[2];
+    env->GetFloatArrayRegion(followed, 0, 2, xy);
+    position.emplace(xy[0], xy[1]);
+  }
+  auto const room = wearable::GetScaleRingRoom(m2::PointD(widthPx, heightPx), isRound, panelWidth, position);
+  return ToDoubles(env, {room.m_center.x, room.m_center.y, room.m_sidePx});
+}
 }  // extern "C"

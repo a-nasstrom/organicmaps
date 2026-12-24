@@ -121,6 +121,9 @@ internal class FollowedView(val heading: Double, private val offsetX: Float, pri
         from.centerOffsetYPx + (offsetY - from.centerOffsetYPx) * share.toFloat(),
     )
 
+    /** The center's place on the screen, x and y in pixels. */
+    fun place(widthPx: Int, heightPx: Int) = floatArrayOf(widthPx / 2f + offsetX, heightPx / 2f + offsetY)
+
     companion object {
         /** The position's place as fractions of the screen, the core's (WearMapNative.nativeFollowedAnchor). */
         fun at(heading: Double, anchor: DoubleArray, widthPx: Int, heightPx: Int) = FollowedView(

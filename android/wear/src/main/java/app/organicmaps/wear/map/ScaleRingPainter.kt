@@ -9,16 +9,13 @@ import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import app.organicmaps.wear.core.WearMapNative
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.min
-import kotlin.math.sin
 
 /**
- * The ring of scale around the map's center while the user zooms ("Ring of scale" in docs/WEARABLES_FEATURES.md): it
- * lies on the map, its radius a round distance written on it. Render thread only. While the ring holds it asks for no
- * frames, while it fades for each, and for none once it is gone.
+ * The ring of scale while the user zooms ("Ring of scale" in docs/WEARABLES_FEATURES.md): it lies on the map, its
+ * radius a round distance written on it; its room, line and text's place are the core's (wearable/scale_ring.hpp).
+ * Render thread only. While the ring holds it asks for no frames, while it fades for each, and for none once it is
+ * gone.
  */
 internal class ScaleRingPainter(
     private val density: Float,
@@ -31,12 +28,8 @@ internal class ScaleRingPainter(
     private var lastStep = 0L
     private val tick = Runnable { tick() }
 
-    /** Of the text along the ring, by the angle clockwise from the right. */
-    private class Place(val angle: Double, val isBeside: Boolean)
-
     // The shown ring's meters, 0 for none, as nativeScaleRing takes and gives them.
     private val meters = DoubleArray(1)
-    private var place = PLACES.first()
 
     private var lineColor = Color.Black
     private var edgeColor = Color.White
@@ -46,7 +39,6 @@ internal class ScaleRingPainter(
     private val halo = stroke(0f).apply { textAlign = Paint.Align.CENTER }
     private val metrics = Paint.FontMetrics()
     private val ring = Path()
-    private val label = RectF()
 
     /** Before the first draw, and as the view changes. */
     fun setColors(palette: Palette) {
@@ -86,75 +78,88 @@ internal class ScaleRingPainter(
     }
 
     /**
-     * Around the camera's center: the followed position, else the screen's middle. The text goes below and to the
-     * right, or to the next place along the ring where it [fits] on the screen.
+     * Around the followed position, else around the middle of what is seen of the map. Its text keeps clear of what
+     * lies over the map, of the [position] and of the way's name, [wayName].
      */
-    fun draw(canvas: Canvas, scene: MapScene, size: MapSize, largeFont: Boolean, fits: (RectF) -> Boolean) {
+    fun draw(canvas: Canvas, scene: MapScene, size: MapSize, position: FloatArray?, wayName: RectF?) {
         val alpha = if (zoomedAt == 0L) 0.0 else WearMapNative.nativeRingFaderGet(fader)
         if (alpha == 0.0) {
             meters[0] = 0.0
-            place = PLACES.first()
             return
         }
         val camera = scene.camera
-        val x = size.widthPx / 2f + camera.centerOffsetXPx
-        val y = size.heightPx / 2f + camera.centerOffsetYPx
-        val metersPerPx = WearMapNative.nativeMetersPerPx(camera.lat, camera.zoom, size.tileSizePx)
-        val name = WearMapNative.nativeScaleRing(metersPerPx, seenAround(x, y, scene, size), meters)
-        val radius = meters[0] / metersPerPx
+        val panelWidth = 1.0 - scene.freeWidthPx / size.widthPx
+        val (x, y, side) =
+            WearMapNative.nativeScaleRingRoom(
+                size.widthPx,
+                size.heightPx,
+                scene.isRoundScreen,
+                panelWidth,
+                scene.followedPx,
+            )
+        val center = floatArrayOf(x.toFloat(), y.toFloat())
+        val (lat, lon) = camera.fromScreen(center[0], center[1], size.widthPx, size.heightPx, size.tileSizePx)
+        val metersPerPx = WearMapNative.nativeMetersPerPx(lat, camera.zoom, size.tileSizePx)
+        val name = WearMapNative.nativeScaleRing(metersPerPx, side, meters)
+        val points = toScreen(WearMapNative.nativeScaleRingLine(lat, lon, meters[0], camera.heading), camera, size)
 
         ring.rewind()
-        for (i in 0 until POINTS) {
-            val (px, py) = pointAt(2 * PI * i / POINTS, radius, camera)
-            if (i == 0) ring.moveTo(x + px, y + py) else ring.lineTo(x + px, y + py)
-        }
+        ring.moveTo(points[0], points[1])
+        for (i in 2 until points.size step 2) ring.lineTo(points[i], points[i + 1])
         ring.close()
         line.color = lineColor.faded(alpha)
         edge.color = edgeColor.faded(alpha)
         canvas.drawPath(ring, edge)
         canvas.drawPath(ring, line)
-        drawText(canvas, name, if (largeFont) LARGE_FONT_SCALE else 1f, fits) { angle ->
-            val (px, py) = pointAt(angle, radius, camera)
-            x + px to y + py
-        }
-    }
 
-    // Of the ring on the ground, pixels from the center on the screen, by the angle clockwise from the right.
-    private fun pointAt(angle: Double, radiusPx: Double, camera: MapCamera): Pair<Float, Float> {
-        val (x, y) = camera.tilt.project(radiusPx * cos(angle), radiusPx * sin(angle))
-        return x.toFloat() to y.toFloat()
-    }
-
-    private fun drawText(
-        canvas: Canvas,
-        name: String,
-        scale: Float,
-        fits: (RectF) -> Boolean,
-        at: (Double) -> Pair<Float, Float>,
-    ) {
-        val fontSize = FONT_DP * density * scale
-        text.textSize = fontSize
+        text.textSize = FONT_DP * density * (if (size.isLargeFont) LARGE_FONT_SCALE else 1f)
         text.getFontMetrics(metrics)
-        val halfWidth = text.measureText(name) / 2
-        val halfHeight = (metrics.descent - metrics.ascent) / 2
-        // The text's middle on the ring, or beside it.
-        val middle = { place: Place ->
-            val (x, y) = at(place.angle)
-            val out = if (place.isBeside) 1f else 0f
-            val dx = out * cos(place.angle).toFloat() * (halfWidth + edge.strokeWidth)
-            x + dx to y + out * sin(place.angle).toFloat() * (halfHeight + edge.strokeWidth)
+        val screen =
+            floatArrayOf(
+                size.widthPx.toFloat(),
+                size.heightPx.toFloat(),
+                if (scene.isRoundScreen) 1f else 0f,
+                density,
+            )
+        val (textX, textY) =
+            WearMapNative.nativeScaleRingTextPlace(
+                points,
+                center[0],
+                center[1],
+                text.measureText(name),
+                metrics.descent - metrics.ascent,
+                scene.controls + obstacles(size, center, position, wayName),
+                screen,
+            )
+        drawText(canvas, name, textX, textY)
+    }
+
+    // The latitudes and longitudes in turn to the screen's pixels.
+    private fun toScreen(ground: DoubleArray, camera: MapCamera, size: MapSize): FloatArray {
+        val points = FloatArray(ground.size)
+        for (i in ground.indices step 2) {
+            camera.toScreen(ground[i], ground[i + 1], size.widthPx, size.heightPx, size.tileSizePx).copyInto(points, i)
         }
-        val isWhole = { place: Place ->
-            val (x, y) = middle(place)
-            label.set(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight)
-            fits(label)
+        return points
+    }
+
+    // Besides the controls, as fours of left, top, right, bottom: the clock, the way's name, and the position when the
+    // ring is not around it, where the core keeps off the mark itself.
+    private fun obstacles(size: MapSize, center: FloatArray, position: FloatArray?, wayName: RectF?): FloatArray {
+        var frames = floatArrayOf(0f, 0f, size.widthPx.toFloat(), CLOCK_HEIGHT_DP * density)
+        if (wayName != null) frames += floatArrayOf(wayName.left, wayName.top, wayName.right, wayName.bottom)
+        if (position != null && hypot(position[0] - center[0], position[1] - center[1]) > 1) {
+            val reach = PositionPainter.REACH_DP * density
+            val (x, y) = position
+            frames += floatArrayOf(x - reach, y - reach, x + reach, y + reach)
         }
-        // Where it is while it fits there: it does not jump as the ring grows.
-        if (!isWhole(place)) place = PLACES.firstOrNull(isWhole) ?: PLACES.first()
-        val (x, y) = middle(place)
+        return frames
+    }
+
+    private fun drawText(canvas: Canvas, name: String, x: Float, y: Float) {
         val baseline = y - (metrics.ascent + metrics.descent) / 2
-        halo.textSize = fontSize
-        halo.strokeWidth = fontSize * LabelPainter.HALO_STROKE
+        halo.textSize = text.textSize
+        halo.strokeWidth = text.textSize * LabelPainter.HALO_STROKE
         halo.color = edge.color
         text.color = line.color
         canvas.drawText(name, x, baseline, halo)
@@ -171,7 +176,6 @@ internal class ScaleRingPainter(
 
     private companion object {
         const val TEXT_FLAGS = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG
-        const val POINTS = 48
         const val LINE_DP = 1.5f
         const val EDGE_DP = 3f
         const val FONT_DP = 13f
@@ -180,31 +184,8 @@ internal class ScaleRingPainter(
         const val LARGE_FONT_SCALE = 1.6f
         const val HOLD_TICK_MS = 40L
         const val MS_PER_S = 1000.0
-
-        // Clockwise from the right: below and to the right first, on the ring, then beside one too small to have the
-        // text on it clear of the position; the rest of the ring where the screen's edge is near.
-        val PLACES = places(45.0, 25.0, 65.0, 5.0) + places(-20.0, -45.0, -70.0, 90.0, 115.0, 135.0, -110.0, -135.0)
-
-        fun places(vararg degrees: Double) = listOf(false, true).flatMap { isBeside ->
-            degrees.map { Place(Math.toRadians(it), isBeside) }
-        }
     }
 }
 
-/** The screen's pixels, and the core's tile at zoom 0. */
-internal class MapSize(val widthPx: Int, val heightPx: Int, val tileSizePx: Int)
-
-/**
- * Twice the way from the ring's center, in pixels, to the nearest edge of what is seen of the map, the screen's or the
- * panel's: a ring that fits it is whole, also around a position low on a round screen.
- */
-internal fun seenAround(x: Float, y: Float, scene: MapScene, size: MapSize): Double {
-    val panelPx = if (scene.camera.centerOffsetXPx > 0) size.widthPx - scene.freeWidthPx else 0f
-    val toEdge =
-        if (scene.isRoundScreen) {
-            size.widthPx / 2f - hypot(x - size.widthPx / 2f, y - size.heightPx / 2f)
-        } else {
-            min(min(x, size.widthPx - x), min(y, size.heightPx - y))
-        }
-    return 2.0 * min(toEdge, x - panelPx)
-}
+/** The screen's pixels, the core's tile at zoom 0 and the map's text. */
+internal class MapSize(val widthPx: Int, val heightPx: Int, val tileSizePx: Int, val isLargeFont: Boolean)
