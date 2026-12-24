@@ -791,6 +791,17 @@ UNIT_TEST(WatchBridge_SidePanelIsTheCore)
                wearable::screen::GetArrivalText(1'798'000'000, offset, is24Hours), ());
 }
 
+UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
+{
+  for (bool const hasPosition : {false, true})
+  {
+    std::vector<wearable::screen::MenuEntry> entries;
+    for (NSNumber * entry in [MWMWatchLists outingMenuWithPosition:hasPosition])
+      entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
+    TEST_EQUAL(entries, wearable::screen::GetOutingMenu(hasPosition), ());
+  }
+}
+
 UNIT_TEST(WatchBridge_CardsFollowTheWayBack)
 {
   using wearable::screen::Card;

@@ -502,8 +502,9 @@ History: after step 2 of the plan.
 
 What the user sees: the outing's controls as small cards, two by two, one move from the map: Pause (Continue while
 paused by hand) · Mark · Back · Stop; Lap under them only with laps on. A card that does nothing now is pale and keeps
-its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last the
-Settings: the rest of the menu is for after the outing (the owner's choice of 2026-12-23).
+its place. Stop asks once, as set. After them the metrics (on watchOS a row, "Details", to their pages), and last
+Map Styles and Layers, Share My Location (once there is a position) and the Settings: the rest of the menu is for after
+the outing (the owner's choice of 2026-12-23 and 2026-12-24).
 
 A mark is a place on the outing, "I was here": one press drops it where the user is, also while paused, with a tap, "Mark
 3" for 4 s and a badge on the map at once. It is also saved to My Places, named by its time.
@@ -519,9 +520,9 @@ Rules: the core's, one for both watches.
   words, "Mark 3 waits for GPS", as long as it waits. So does a mark dropped before the first position, after a relaunch
   too. Pressed again meanwhile, it is the same mark. No position in the whole outing: it is dropped with the end.
 - During an outing the app's menu is out of reach, the owner's choice of 2026-12-23: the rest of the app waits for its
-  end. Only the settings are there, one row.
+  end. Only the layers, sharing the position and the settings are there, a row each.
 
-Core: `screen_lists.*` (`GetCards`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
+Core: `screen_lists.*` (`GetCards`, `GetOutingMenu`, `GetPages`: the cards first), `WorkoutSession::DropMark`, `GetMarks` (journaled),
 `GetMarkToTell`, `OnMarkTold`, `GetWaitingMark`, `Notice::Mark`, `UserLayer::SetOutingMarks`.
 
 watchOS: `Cards.swift` (`OutingCards`), first of `NavigationStatsScreen`'s pages; `StopNavigationButton`;
@@ -534,7 +535,7 @@ Wear OS: `Cards.kt` (`OutingCards`), first of `NavigationScreen`'s list; `Workou
 
 Tests: `screen_lists_tests.cpp`, `user_layer_tests.cpp`, `side_panel_tests.cpp`.
 
-Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
+Regression checks: record a walk, a tap on the panel, then a swipe over it: the cards, at their end Layers, Share My Location, Settings; Pause, Continue; Mark, twice: "Mark 1" both times,
 one badge on the map.
 
 ## Back to start

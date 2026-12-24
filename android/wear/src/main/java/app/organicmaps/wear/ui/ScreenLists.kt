@@ -65,6 +65,10 @@ internal object ScreenLists {
     fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
         WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
 
+    /** What of the menu is wanted during an outing, rows after its cards. */
+    fun outingMenu(hasPosition: Boolean): List<MenuEntry> =
+        WearMapNative.nativeOutingMenu(hasPosition).map { MenuEntry.entries[it] }
+
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
 
     /**

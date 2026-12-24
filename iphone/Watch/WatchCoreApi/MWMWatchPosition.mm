@@ -119,6 +119,11 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                                             .m_hasPosition = static_cast<bool>(hasPosition)}));
 }
 
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
+{
+  return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition)));
+}
+
 + (NSArray<NSNumber *> *)settings
 {
   return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));

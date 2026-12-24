@@ -49,6 +49,9 @@ struct MenuState
 
 std::vector<MenuEntry> GetMenu(MenuState const & state);
 
+// The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition);
+
 // The settings in three groups, each group's header a row of its own.
 enum class SettingsRow : uint8_t
 {

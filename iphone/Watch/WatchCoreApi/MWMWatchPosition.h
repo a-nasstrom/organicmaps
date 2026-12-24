@@ -102,6 +102,8 @@ NS_SWIFT_NAME(WatchLists)
                             isRecording:(BOOL)isRecording
                             hasPosition:(BOOL)hasPosition
     NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:));
+/// The entries wanted during an outing, rows after its cards.
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition NS_SWIFT_NAME(outingMenu(hasPosition:));
 + (NSArray<NSNumber *> *)settings;
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
