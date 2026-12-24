@@ -117,19 +117,18 @@ public:
     // error explains the difference, the position itself otherwise.
     m2::PointD m_shownPoint;
     bool m_snapped = false;
-    // The direction the user goes along the route there, degrees clockwise from the north, when snapped: the route's,
-    // the opposite one once the positions go back along it, sooner than m_wrongWay is sure. Negative otherwise.
+    // The direction the user goes along the route there, degrees clockwise from the north, when snapped: the route's
+    // over some meters, not a short piece's across it; the opposite one once the positions go back along it, sooner
+    // than m_wrongWay is sure. Negative otherwise, and until the first meters tell which way that is.
     double m_routeBearing = -1;
   };
 
   RouteFollower(std::shared_ptr<routing::Route> route, routing::VehicleType type);
 
   State Update(location::GpsInfo const & info);
-  // The route is entered here from this fix, partway along it (Guidance's join): matched on from this point.
-  void EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info)
-  {
-    m_route->EnterAt(iter, info);
-  }
+  // The route is entered here from this fix, partway along it (Guidance's join, its way back past a turn), the user
+  // going on along it: matched on from this point.
+  void EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info);
   routing::Route const & GetRoute() const { return *m_route; }
   // Consecutive positions that did not match the route.
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
@@ -151,10 +150,14 @@ private:
   // Going against a track by this course where it turned back on itself just ahead: the point of its way back here.
   std::optional<routing::FollowedPolyline::Iter> GetWayBack(m2::PointD const & position, double course,
                                                             double accuracyMeters) const;
-  // Whether the user goes back along the route, by the last position on it.
-  void UpdateGoingBack(double accuracyMeters);
-  // As EnterAt, at the user's own position on another part of the route: where the user goes along it starts anew.
-  void MoveTo(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info);
+  // The point of the route nearest to the position on it: the matched one, or one just behind, as the matching goes
+  // forward only.
+  routing::FollowedPolyline::Iter GetPointAt(m2::PointD const & position) const;
+  double GetMetersAlong(routing::FollowedPolyline::Iter const & iter) const;
+  // Which way along the route the user goes, by the last position on it, this far along it.
+  void UpdateGoingBack(double alongMeters, double accuracyMeters);
+  // The route's direction there.
+  double GetBearingAt(routing::FollowedPolyline::Iter const & iter) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -200,9 +203,9 @@ private:
   double m_forwardMeters = 0;
   double m_forwardStepMeters = 0;
 
-  // Going back along the route or on; the farthest the user came that way, meters along the route, and the positions
-  // in a row short of it since.
-  bool m_isGoingBack = false;
+  // Going back along the route or on, not known at first; the farthest the user came that way (at first where the user
+  // was), meters along the route, and the positions in a row short of it since.
+  std::optional<bool> m_isGoingBack;
   std::optional<double> m_farthestMeters;
   uint32_t m_returnPositions = 0;
 

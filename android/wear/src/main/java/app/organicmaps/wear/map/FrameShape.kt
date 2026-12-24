@@ -26,8 +26,12 @@ internal class FrameShape private constructor(
         ground.heading == camera.heading && ground.zoom == camera.zoom && composed.tilt == camera.tilt
 
     /** Composed for the same screen and zoom, its tiles still fill the screen with half of its margin to spare. */
-    fun isEnough(camera: MapCamera, widthPx: Int, heightPx: Int, tileSizePx: Int): Boolean {
-        if (screen != widthPx to heightPx || ground.zoom != camera.zoom) return false
+    fun isEnough(camera: MapCamera, widthPx: Int, heightPx: Int, tileSizePx: Int): Boolean =
+        ground.zoom == camera.zoom && fills(camera, widthPx, heightPx, tileSizePx, margin / 2f)
+
+    /** Its tiles are in all the screen where the camera shows it, this far from their edge. */
+    fun fills(camera: MapCamera, widthPx: Int, heightPx: Int, tileSizePx: Int, sparePx: Float): Boolean {
+        if (screen != widthPx to heightPx) return false
         val w = widthPx.toFloat()
         val h = heightPx.toFloat()
         val corners = arrayOf(0f to 0f, w to 0f, 0f to h, w to h)
@@ -44,7 +48,7 @@ internal class FrameShape private constructor(
             composed.tilt.degrees,
             margin,
             points,
-            margin / 2f,
+            sparePx,
         )
     }
 
@@ -96,5 +100,27 @@ internal class FrameShape private constructor(
 
         // nativeFrame: the width, the height, then the center's offset.
         private const val OFFSET_X = 2
+    }
+}
+
+/**
+ * Zoomed out, the last frame would be a small picture in the middle: what is seen stays until the next one has no empty
+ * squares, as MapModel.waitsForFrame on watchOS, but not longer than the map would seem stuck.
+ */
+internal class FrameWait {
+    // When the screen began to wait, null when it does not.
+    private var since: Long? = null
+
+    fun mayWait(nowMs: Long): Boolean = since.let { it == null || nowMs - it < MAX_MS }
+
+    /** Whether the screen waits, told at each picture whether the last frame is too small for it. */
+    fun waits(isTooSmall: Boolean, nowMs: Long): Boolean {
+        since = if (isTooSmall) since ?: nowMs else null
+        return isTooSmall && mayWait(nowMs)
+    }
+
+    private companion object {
+        // MapModel.swift, frameWaitSeconds.
+        const val MAX_MS = 1500L
     }
 }

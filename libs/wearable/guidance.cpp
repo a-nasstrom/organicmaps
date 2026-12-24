@@ -287,7 +287,7 @@ RouteFollower::State Guidance::Update(location::GpsInfo const & info)
   else if (!state.m_metersToRouteShown && !state.m_onRoute && !state.m_isInBreak && !m_isOffInBreak)
     state.m_metersToRouteShown = state.m_distanceToRouteMeters;
   // "0 m" to the route the user stands on told nothing.
-  if (!state.m_isOffRouteShown && state.m_metersToRouteShown && *state.m_metersToRouteShown < kOnTheRouteItselfMeters)
+  if (state.m_metersToRouteShown && *state.m_metersToRouteShown < kOnTheRouteItselfMeters)
     state.m_metersToRouteShown.reset();
   state.m_rebuilds = state.m_offRoute && (state.m_onApproach || state.m_isInBreak || !GetRoute().IsTrack());
   m_toFinishSeconds = 0.0;

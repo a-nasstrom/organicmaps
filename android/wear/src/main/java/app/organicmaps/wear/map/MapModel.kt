@@ -794,7 +794,13 @@ internal class MapModel(
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
         renderer.setScene(
-            scene.copy(isOuting = outing.isOuting, freeWidthPx = freeWidthPx, isRoundScreen = isRoundScreen),
+            scene.copy(
+                isOuting = outing.isOuting,
+                freeWidthPx = freeWidthPx,
+                isRoundScreen = isRoundScreen,
+                zoomTarget = zoomTarget,
+                isDragging = isDragging,
+            ),
         )
         onCameraMoved?.invoke()
     }

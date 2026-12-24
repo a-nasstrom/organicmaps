@@ -138,7 +138,8 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
   10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
   approach the distance is to it, or to the route itself within the corridor where the user joins it. Nearer than 10 m the
-  user is on the route: no sign, unless off it for sure. Not in a break of a way back; against the route the notice alone
+  user is on the route: no sign, off it for sure too, as going back along a route by the roads, which is matched forward
+  only. Not in a break of a way back; against the route the notice alone
   tells it.
 - The followed position is in the middle of the map's part.
 
@@ -277,6 +278,9 @@ Rules:
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
 - By bike: within the route's matching threshold (30 m), as the phone.
+- The route's direction is that of its 20 m around the user, 10 m before and after (our choice): a step of the line to the
+  side, some meters long, or the short piece to the road where a rebuilt route begins turns neither the arrow nor the
+  map across the way and back. Until the first 8 m along a route tell which way the user goes, the course alone.
 - The arrow points along the route when the moving course is within 90° of it; going across it, along the course;
   standing, by the compass.
 - Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
@@ -292,6 +296,7 @@ watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapM
 Wear OS: the same state; the offset kept between results.
 
 Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
+`GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseForwardAgain`,
 `GuidanceSimulation_PathBesideTheRoute` (a path 15 m
 beside the route is never snapped), every simulated walk checks a shift of at most 10 m on foot.
 
@@ -692,8 +697,8 @@ Rules:
   drops any `RenderNode`'s that is not drawn: the next picture with the map composes it at once
   (`MapRenderer.isComposeDue`, `RenderNode.hasDisplayList`).
 - Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
-  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS only: `MWMWatchMap.isFrameWhole`,
-  `MapModel.keepsFrame`, `waitsForFrame`).
+  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS: `MWMWatchMap.isFrameWhole`,
+  `MapModel.keepsFrame`, `waitsForFrame`; Wear OS: `MapRenderer.keepsFrame`, `waitsForFrame`, `FrameWait`).
 - Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
   least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
 - Jumps over 300 m (a position fixed anew) and a screen not bright: the latest at once, a frame composed for

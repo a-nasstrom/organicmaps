@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderNode
@@ -46,6 +45,9 @@ internal data class MapScene(
     /** The screen's width beside the panel, pixels. */
     val freeWidthPx: Float = 0f,
     val isRoundScreen: Boolean = false,
+    /** Where the zoom goes: the camera's own when it stays. */
+    val zoomTarget: Double = camera.zoom,
+    val isDragging: Boolean = false,
 )
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
@@ -132,22 +134,21 @@ internal class MapRenderer(
     // Missing tiles of the last composed frame and their distances to its middle.
     private val pendingTiles = ArrayList<Pair<TileKey, Float>>()
     private val tileRect = RectF()
-    private val fallbackRect = RectF()
-    private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    // Evicted tiles are not recycled: the recorded frame may still draw them. Their pixels go with the last
-    // reference.
-    private val tiles =
-        object : LinkedHashMap<TileKey, Bitmap>(MAX_TILES, LOAD_FACTOR, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TileKey, Bitmap>): Boolean = size > MAX_TILES
-        }
+    private val tiles = TileCache()
 
     // The last composed frame: recorded flat, in the shape for its camera; none before the first.
-    private val frame = RenderNode("MapFrame")
+    private var frame = RenderNode("MapFrame")
     private var shape: FrameShape? = null
     private val frameToScreen = Matrix()
     private var lastCompose = 0L
     private var needsCompose = true
+
+    // Zooming out: the next frame, not shown while it has empty squares, and the picture that stays meanwhile.
+    private var nextFrame = RenderNode("MapFrame")
+    private var keepsFrame = false
+    private val frameWait = FrameWait()
+    private var shownScene: MapScene? = null
 
     private val displayCallback = Choreographer.FrameCallback { display() }
     private val labelsAgain =
@@ -460,8 +461,7 @@ internal class MapRenderer(
             frame.discardDisplayList()
             shape = null
             needsCompose = true
-            tiles.values.forEach { it.recycle() }
-            tiles.clear()
+            tiles.recycle()
         }
     }
 
@@ -472,8 +472,7 @@ internal class MapRenderer(
             frame.discardDisplayList()
             if (map != 0L) WearMapNative.nativeDestroy(map)
             map = 0L
-            tiles.values.forEach { it.recycle() }
-            tiles.clear()
+            tiles.recycle()
             thread.quitSafely()
         }
     }
@@ -544,10 +543,7 @@ internal class MapRenderer(
         val target = surface ?: return
         if (map == 0L || widthPx == 0 || heightPx == 0) return
         val current = scene
-        if (current.drawsMap) {
-            if (setOuting(current)) needsCompose = true
-            if (isComposeDue(current)) composeWhenAllowed(current)
-        }
+        if (current.drawsMap) updateFrame(current)
         val canvas =
             try {
                 target.lockHardwareCanvas()
@@ -556,7 +552,7 @@ internal class MapRenderer(
                 return
             }
         try {
-            if (current.drawsMap) drawScene(canvas, current) else canvas.drawColor(Color.BLACK)
+            if (current.drawsMap) drawScene(canvas, shownScene ?: current) else canvas.drawColor(Color.BLACK)
         } finally {
             target.unlockCanvasAndPost(canvas)
         }
@@ -570,6 +566,12 @@ internal class MapRenderer(
             needsCompose = true
             requestDisplay()
         }
+    }
+
+    private fun updateFrame(current: MapScene) {
+        if (setOuting(current)) needsCompose = true
+        if (isComposeDue(current)) composeWhenAllowed(current)
+        if (!waitsForFrame(current)) shownScene = current
     }
 
     // Whether the labels change with it.
@@ -593,7 +595,7 @@ internal class MapRenderer(
         val interval = maxOf(current.minFrameIntervalSeconds, if (current.isMoving) DRAG_FRAME_INTERVAL_S else 0.0)
         val wait = lastCompose + (interval * MS_PER_S).toLong() - SystemClock.uptimeMillis()
         if (wait <= 0 || shape == null) {
-            compose(current.camera)
+            compose(current)
         } else {
             handler.postDelayed({ requestDisplay() }, wait)
         }
@@ -603,25 +605,47 @@ internal class MapRenderer(
         // A picture without the map, as the black one of a dimmed screen, drops the frame's recording: there is no last
         // frame then, and the next one does not wait.
         if (!frame.hasDisplayList()) shape = null
-        return needsCompose || shape?.isEnough(current.camera, widthPx, heightPx, tileSizePx) != true
+        return needsCompose || shape?.isEnough(frameCamera(current), widthPx, heightPx, tileSizePx) != true
+    }
+
+    // What the next frame is composed for: the camera now, but the zoom's end at once while the last frame is kept, and
+    // on from there.
+    private fun frameCamera(current: MapScene): MapCamera {
+        val isZoomingOut = current.zoomTarget < current.camera.zoom
+        val goesAhead = isZoomingOut && (keepsFrame || shape?.ground?.zoom == current.zoomTarget)
+        return if (goesAhead) current.camera.copy(zoom = current.zoomTarget) else current.camera
+    }
+
+    private fun isZoomedOut(current: MapScene): Boolean =
+        !current.isDragging && shape?.let { current.camera.zoom < it.ground.zoom } == true
+
+    private fun waitsForFrame(current: MapScene): Boolean {
+        val isTooSmall =
+            isZoomedOut(current) && shape?.fills(current.camera, widthPx, heightPx, tileSizePx, 0f) == false
+        return frameWait.waits(isTooSmall, SystemClock.uptimeMillis())
     }
 
     // The tiles of the screen and its margin, recorded once for the camera, and the labels placed for it.
-    private fun compose(camera: MapCamera) {
+    private fun compose(current: MapScene) {
+        val camera = frameCamera(current)
         Trace.beginSection("Frame")
         needsCompose = false
         lastCompose = SystemClock.uptimeMillis()
         val shape = FrameShape.of(camera, widthPx, heightPx, margin)
-        frame.setPosition(0, 0, shape.width, shape.height)
-        val canvas = frame.beginRecording(shape.width, shape.height)
+        nextFrame.setPosition(0, 0, shape.width, shape.height)
+        val canvas = nextFrame.beginRecording(shape.width, shape.height)
         try {
             canvas.drawColor(background)
-            drawTiles(canvas, camera)
-            drawUserFrame(canvas, camera)
+            val isWhole = drawTiles(canvas, camera)
+            keepsFrame = !isWhole && isZoomedOut(current) && frameWait.mayWait(lastCompose)
+            if (!keepsFrame) drawUserFrame(canvas, camera)
         } finally {
-            frame.endRecording()
+            nextFrame.endRecording()
             Trace.endSection()
         }
+        if (!keepsFrame) frame = nextFrame.also { nextFrame = frame }
+        nextFrame.discardDisplayList()
+        if (keepsFrame) return
         Trace.beginSection("Labels")
         val movedLabels = placeLabels(camera)
         Trace.endSection()
@@ -700,8 +724,10 @@ internal class MapRenderer(
         userPainter.draw(canvas, bytes)
     }
 
-    // Tiles go to their north-up square, turned by the heading around the center's point on the frame.
-    private fun drawTiles(canvas: Canvas, camera: MapCamera) {
+    // Tiles go to their north-up square, turned by the heading around the center's point on the frame. Whether they
+    // cover it, if only by the zooms around: no empty squares.
+    private fun drawTiles(canvas: Canvas, camera: MapCamera): Boolean {
+        var isWhole = true
         val space =
             WearMapNative.nativeVisibleTiles(
                 map,
@@ -733,39 +759,17 @@ internal class MapRenderer(
                 space[i + 5].roundToInt().toFloat(),
                 space[i + 6].roundToInt().toFloat(),
             )
-            val bitmap = tiles[key]
-            if (bitmap != null) {
-                canvas.drawBitmap(bitmap, null, tileRect, tilePaint)
-            } else {
+            if (!tiles.draw(canvas, key, tileRect)) {
                 val dx = tileRect.centerX() - cx
                 val dy = tileRect.centerY() - cy
                 pendingTiles.add(key to dx * dx + dy * dy)
-                drawFallback(canvas, key, tileRect)
+                if (!tiles.drawFallback(canvas, key, tileRect)) isWhole = false
             }
             i += TILE_FIELDS
         }
         canvas.restore()
         pendingTiles.sortBy { it.second }
-    }
-
-    // Until a tile is rendered, a coarser cached one stretched over it, as the phone keeps the last zoom's tiles.
-    private fun drawFallback(canvas: Canvas, key: TileKey, rect: RectF) {
-        for (up in 1..MAX_FALLBACK_LEVELS) {
-            if (key.zoom - up < 0) return
-            val parent = TileKey(key.x shr up, key.y shr up, key.zoom - up)
-            val bitmap = tiles[parent] ?: continue
-            val count = 1 shl up
-            val w = rect.width()
-            val h = rect.height()
-            val left = rect.left - (key.x - (parent.x shl up)) * w
-            val top = rect.top - (key.y - (parent.y shl up)) * h
-            canvas.save()
-            canvas.clipRect(rect)
-            fallbackRect.set(left, top, left + w * count, top + h * count)
-            canvas.drawBitmap(bitmap, null, fallbackRect, tilePaint)
-            canvas.restore()
-            return
-        }
+        return isWhole
     }
 
     // Whether they were moved with the map instead of placed for it.
@@ -794,7 +798,7 @@ internal class MapRenderer(
     // The nearest first, for up to a batch's time: a frame after each batch, not after each tile.
     private fun renderPendingTiles() {
         val start = SystemClock.uptimeMillis()
-        val missing = pendingTiles.map { it.first }.filterNot { tiles.containsKey(it) }
+        val missing = pendingTiles.map { it.first }.filterNot { it in tiles }
         pendingTiles.clear()
         for (key in missing) {
             Trace.beginSection("Tile")
@@ -806,16 +810,9 @@ internal class MapRenderer(
         }
     }
 
-    data class TileKey(val x: Int, val y: Int, val zoom: Int)
-
     private companion object {
         const val TAG = "MapRenderer"
         const val DEFAULT_ZOOM = 15.0
-
-        // 512 x 512 tiles of 1 MB each, as on watchOS.
-        const val MAX_TILES = 24
-        const val LOAD_FACTOR = 0.75f
-        const val MAX_FALLBACK_LEVELS = 3
         const val TILES_BATCH_MS = 100L
 
         // MapModel.swift: frames 48 points bigger on each side, at most 15 a second while moving; the labels
