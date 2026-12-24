@@ -516,6 +516,7 @@ internal object WearMapNative {
      * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
      * then the tiles' size.
      */
+    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFitOnScreen(
         bounds: DoubleArray,
@@ -523,6 +524,9 @@ internal object WearMapNative {
         controls: FloatArray,
         freeArea: FloatArray,
         screen: FloatArray,
+        isOuting: Boolean,
+        isBicycle: Boolean,
+        tiltSetting: Double,
     ): DoubleArray
 
     /**
@@ -549,10 +553,6 @@ internal object WearMapNative {
      */
     @JvmStatic
     external fun nativeDoubleTapZoom(zoom: Double, isRouteWhole: Boolean): Double
-
-    /** Whether the way ahead goes up the screen, so that the map may be leaned (wearable::screen::LooksAhead). */
-    @JvmStatic
-    external fun nativeLooksAhead(isOuting: Boolean, isFollowing: Boolean, isMapTurned: Boolean): Boolean
 
     /**
      * Whether a place's name is whole there, in pixels: beside the panel, inside the rim and under the clock; hidden
@@ -587,12 +587,7 @@ internal object WearMapNative {
 
     /** Whether the followed position is low on the screen (wearable::screen::IsPositionLow). */
     @JvmStatic
-    external fun nativeIsPositionLow(
-        isNavigating: Boolean,
-        isRecording: Boolean,
-        isFollowing: Boolean,
-        isMapTurned: Boolean,
-    ): Boolean
+    external fun nativeIsPositionLow(isOuting: Boolean, isFollowing: Boolean): Boolean
 
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
@@ -609,7 +604,7 @@ internal object WearMapNative {
 
     /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */
     @JvmStatic
-    external fun nativeTiltDegrees(looksAhead: Boolean, isBicycle: Boolean, zoom: Double, setting: Double): Double
+    external fun nativeTiltDegrees(isOuting: Boolean, isBicycle: Boolean, zoom: Double, setting: Double): Double
 
     /** The angle shown after the seconds on its way to the target (wearable::StepTilt). */
     @JvmStatic

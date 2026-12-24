@@ -59,9 +59,14 @@ uint32_t constexpr kGoingBackPositions = 2;
 // Along a route by the roads the matching goes forward only: a user going back stays matched to the farthest point,
 // within the matching's distance of it.
 double constexpr kBehindMeters = 50;
-// The route's direction is over this way before and after the user (our choice): a step of the line to the side, some
-// meters long, or a short piece to the road at its start does not turn the arrow and the map across the way and back.
-double constexpr kDirectionMeters = 10;
+// The route's direction is that of the straightest piece of it this long with the user on it, the most centered one of
+// about as straight ones (our choice). So it turns at a corner itself, at once, and goes with a bend; a step of the
+// line to the side, or a short piece to the road at its start, is a corner only when longer than two thirds of this (10
+// m): a shorter one does not turn the arrow and the map across the way and back.
+double constexpr kDirectionMeters = 15;
+double constexpr kDirectionStepMeters = 0.5;
+// The most a piece not centered counts as longer than straight, meters: less than any turn of 25 degrees or more costs.
+double constexpr kDirectionAsideMeters = 0.3;
 // Off the route for sure: positions not matching it for this long, at least this many (a position every 20 m
 // with the saving GPS), as COROS's alert (20 m for 10 s); while moving this far or clearly away (twice the
 // matching distance), as the phone counts only positions that moved, so that drift while standing is not
@@ -421,17 +426,28 @@ void RouteFollower::UpdateGoingBack(double alongMeters, double accuracyMeters)
 double RouteFollower::GetBearingAt(routing::FollowedPolyline::Iter const & iter) const
 {
   auto const & points = m_route->GetPoly().GetPoints();
-  double const length = 2 * kDirectionMeters;
   double const along = GetMetersAlong(iter);
-  // As long at the route's ends.
-  double const from = std::max(std::min(along - kDirectionMeters, m_route->GetTotalDistanceMeters() - length), 0.0);
   double const vertex = GetMetersAlong({points[iter.m_ind], iter.m_ind});
-  auto const begin = GetPointFrom(points, iter.m_ind, from - vertex).m_pt;
-  auto const end = GetPointFrom(points, iter.m_ind, from + length - vertex).m_pt;
-  // Where the line doubles back they meet.
-  if (mercator::DistanceOnEarth(begin, end) < 1)
-    return Bearing(points[iter.m_ind], points[iter.m_ind + 1]);
-  return Bearing(begin, end);
+  double const lastFrom = std::max(m_route->GetTotalDistanceMeters() - kDirectionMeters, 0.0);
+  double best = std::numeric_limits<double>::max();
+  // Where the line doubles back a piece's ends may meet.
+  double bearing = Bearing(points[iter.m_ind], points[iter.m_ind + 1]);
+  // Of two as good the one behind: at a corner itself, as past it straight on, the turn is not made yet.
+  for (double before = kDirectionMeters; before >= 0; before -= kDirectionStepMeters)
+  {
+    double const from = std::clamp(along - before, 0.0, lastFrom);
+    auto const begin = GetPointFrom(points, iter.m_ind, from - vertex).m_pt;
+    auto const end = GetPointFrom(points, iter.m_ind, from + kDirectionMeters - vertex).m_pt;
+    double const straight = mercator::DistanceOnEarth(begin, end);
+    double const aside = 2 * before / kDirectionMeters - 1;
+    double const cost = kDirectionMeters - straight + kDirectionAsideMeters * aside * aside;
+    if (straight >= 1 && cost < best - 1e-3)
+    {
+      best = cost;
+      bearing = Bearing(begin, end);
+    }
+  }
+  return bearing;
 }
 
 void RouteFollower::EnterAt(routing::FollowedPolyline::Iter const & iter, location::GpsInfo const & info)

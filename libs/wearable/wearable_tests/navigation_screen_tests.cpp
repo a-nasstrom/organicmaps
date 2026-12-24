@@ -1,15 +1,19 @@
 #include "testing/testing.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/tilt.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace navigation_screen_tests
 {
 using namespace wearable::screen;
+using wearable::GetTiltDegrees, wearable::kTiltFlatZoom, wearable::MakeTilt, wearable::Tilt;
 using wearable::Viewport;
 using wearable::WearableFramework;
 
@@ -67,9 +71,9 @@ double constexpr kTile = 256;
 
 // As the watches fit: the free area found once for the controls.
 Camera Fit(ms::LatLon const & sw, ms::LatLon const & ne, std::vector<ms::LatLon> const & marks, Screen const & screen,
-           double tileSizePx, double minZoom)
+           double tileSizePx, double minZoom, std::function<double(double)> const & getTilt = {})
 {
-  return FitOnScreen(sw, ne, marks, screen, GetFreeArea(screen), tileSizePx, minZoom);
+  return FitOnScreen(sw, ne, marks, screen, GetFreeArea(screen), tileSizePx, minZoom, getTilt);
 }
 double constexpr kMinZoom = 2;
 
@@ -248,6 +252,41 @@ UNIT_TEST(NavigationScreen_FitAreaClear)
   }
 }
 
+// On an outing the map is leaned back: an area shown is whole and clear of the controls there too.
+UNIT_TEST(NavigationScreen_FitLeaned)
+{
+  auto const getTilt = [](double zoom) { return GetTiltDegrees(true /* isOuting */, true /* isBicycle */, zoom); };
+  ms::LatLon const sw(46.620, 14.290);
+  // From a street's length, all of the tilt, to a map from above.
+  for (double const size : {0.001, 0.004, 0.02, 0.3})
+  {
+    ms::LatLon const ne(sw.m_lat + size, sw.m_lon + size);
+    ms::LatLon const nw(ne.m_lat, sw.m_lon), se(sw.m_lat, ne.m_lon);
+    for (auto const & screen : {WearPreview(), WatchPreview()})
+    {
+      for (auto const & marks : {std::vector<ms::LatLon>{}, {sw, ne}, {nw, se}})
+      {
+        auto const flat = Fit(sw, ne, marks, screen, kTile, kMinZoom);
+        auto const camera = Fit(sw, ne, marks, screen, kTile, kMinZoom, getTilt);
+        Tilt const tilt = MakeTilt(getTilt(camera.m_zoom), screen.m_rect.SizeY());
+        m2::PointD const middle = screen.m_rect.Center();
+        for (auto const & point : {sw, ne, nw, se})
+        {
+          auto const p = middle + tilt.Project(OnScreen(point, camera, screen.m_rect, kTile) - middle);
+          TEST(screen.m_rect.IsPointInside(p), (size, marks.size(), point, p));
+          if (marks.empty() || std::ranges::find(marks, point) != marks.end())
+            TEST(IsClear(p, screen), (size, marks.size(), point, p));
+        }
+        // Not much smaller for it, and as it was where the map is flat.
+        TEST(camera.m_zoom <= flat.m_zoom && camera.m_zoom > flat.m_zoom - 0.8,
+             (size, marks.size(), camera.m_zoom, flat.m_zoom));
+        if (flat.m_zoom <= kTiltFlatZoom)
+          TEST_EQUAL(camera.m_zoom, flat.m_zoom, ());
+      }
+    }
+  }
+}
+
 UNIT_TEST(NavigationScreen_MoveClear)
 {
   Screen const screen = WatchPreview();
@@ -310,60 +349,11 @@ UNIT_TEST(NavigationScreen_AutoZoomWaits)
   TEST(MayAutoZoom(kAutoZoomWaitSeconds), ());
 }
 
-UNIT_TEST(NavigationScreen_LooksAhead)
-{
-  TEST(LooksAhead(true /* isOuting */, true /* isFollowing */, true /* isMapTurned */), ());
-  // A recording is north up unless asked otherwise, a navigation when asked.
-  TEST(!LooksAhead(true, true, false), ());
-  TEST(!LooksAhead(true, false, true), ("moved away"));
-  TEST(!LooksAhead(false, true, true), ("along the compass without an outing"));
-}
-
 UNIT_TEST(NavigationScreen_PositionLow)
 {
-  struct Map
-  {
-    bool m_isNavigating;
-    bool m_isRecording;
-    bool m_isTurned;
-    bool m_isFollowing = true;
-
-    bool IsLow() const { return IsPositionLow(m_isNavigating, m_isRecording, m_isFollowing, m_isTurned); }
-    bool IsLeaned() const { return LooksAhead(m_isNavigating || m_isRecording, m_isFollowing, m_isTurned); }
-  };
-
-  // Along a route, recorded or not, the compass turns the map and leaves the position low; north up the map is flat.
-  for (bool const isRecording : {false, true})
-  {
-    Map map{true /* m_isNavigating */, isRecording, true /* m_isTurned */};
-    TEST(map.IsLow() && map.IsLeaned(), ());
-    map.m_isTurned = false;
-    TEST(map.IsLow() && !map.IsLeaned(), ("the compass pressed"));
-    map.m_isTurned = true;
-    TEST(map.IsLow() && map.IsLeaned(), ("and again"));
-
-    // Moved away by the user and brought back, turned or north up.
-    for (bool const isTurned : {false, true})
-    {
-      map.m_isTurned = isTurned;
-      map.m_isFollowing = false;
-      TEST(!map.IsLow() && !map.IsLeaned(), (isTurned));
-      map.m_isFollowing = true;
-      TEST(map.IsLow(), (isTurned));
-      TEST_EQUAL(map.IsLeaned(), isTurned, ());
-    }
-  }
-
-  // A recording without a route: north up the way ahead may go down the screen.
-  Map recording{false, true, false};
-  TEST(!recording.IsLow() && !recording.IsLeaned(), ());
-  recording.m_isTurned = true;
-  TEST(recording.IsLow() && recording.IsLeaned(), ());
-  recording.m_isFollowing = false;
-  TEST(!recording.IsLow(), ("moved away"));
-
-  // No outing, the map along the compass.
-  TEST(!(Map{false, false, true}.IsLow()), ());
+  TEST(IsPositionLow(true /* isOuting */, true /* isFollowing */), ());
+  TEST(!IsPositionLow(true, false), ("moved away"));
+  TEST(!IsPositionLow(false, true), ("no outing"));
 }
 
 UNIT_TEST(NavigationScreen_FollowedAnchor)

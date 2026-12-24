@@ -71,7 +71,6 @@ internal class MapModel(
     // (wearable::screen::GetGuidedZoom), a level farther by bicycle.
     private var outing = MapOuting()
     private var isBicycle = false
-    private val looksAhead: Boolean get() = WearMapNative.nativeLooksAhead(outing.isOuting, isFollowing, isMapTurned)
     private val isRoundScreen = context.resources.configuration.isScreenRound
 
     // Navigating with the map north up, as asked by the position button; until the next navigation.
@@ -89,6 +88,8 @@ internal class MapModel(
                 override val widthPx get() = this@MapModel.widthPx
                 override val heightPx get() = this@MapModel.heightPx
                 override val isMoving get() = slide != null || isDragging
+
+                override val tiltRule get() = this@MapModel.tiltRule
 
                 override fun camera() = this@MapModel.camera()
 
@@ -132,6 +133,7 @@ internal class MapModel(
 
     private var mapHeading = 0.0
     private val tilt = TiltGlide()
+    private val tiltRule get() = TiltRule(outing.isOuting, isBicycle, settings.tiltDegrees.toDouble())
     private var shownLat: Double? = null
     private var shownLon = 0.0
     private var shownMapHeading = 0.0
@@ -237,19 +239,21 @@ internal class MapModel(
         publish()
     }
 
-    fun drag(dx: Float, dy: Float) {
+    /** The finger moved from a point of the screen to another, in pixels: what was under it stays under it. */
+    fun drag(fromX: Float, fromY: Float, toX: Float, toY: Float) {
         val tileSize = renderer.tileSizePx
         if (tileSize == 0) return
         isDragging = true
         slide = null
         fit.dropAll()
         stopFollowing()
-        val moved = camera().dragged(dx, dy, tileSize)
+        val under = coordinateAt(fromX, fromY) ?: return
+        val moved = camera().showing(under, toX, toY, widthPx, heightPx, tileSize)
         centerOn(moved.lat to moved.lon)
         publish()
     }
 
-    // The user takes the map: it is north up, flat and centered again, what is in the middle staying there.
+    // The user takes the map: it is north up and centered again, what is in the middle staying there.
     private fun stopFollowing() {
         if (!isFollowing) return
         coordinateAt(widthPx / 2f, heightPx / 2f)?.let(::centerOn)
@@ -485,8 +489,9 @@ internal class MapModel(
     fun slideAbove(lat: Double, lon: Double, share: Float) {
         val tileSize = renderer.tileSizePx
         if (tileSize == 0 || heightPx == 0) return slideTo(lat, lon)
-        val center = MapCamera(lat, lon, zoom).fromScreen(0f, heightPx * share, 0, 0, tileSize)
-        slideTo(center[0], center[1])
+        val y = heightPx * (1f / 2 - share)
+        val there = camera().leftNorthUp().showing(lat to lon, widthPx / 2f, y, widthPx, heightPx, tileSize)
+        slideTo(there.lat, there.lon)
     }
 
     fun camera(): MapCamera = navigationView().camera(lat, lon, zoom, tilt.on(heightPx))
@@ -528,10 +533,10 @@ internal class MapModel(
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: beside the panel, low along a route or while the map looks ahead.
+    // The core's place of the position: beside the panel, low on an outing.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val isLow = WearMapNative.nativeIsPositionLow(outing.isGuided, outing.isTracking, isFollowing, isMapTurned)
+        val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing)
         val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
@@ -681,8 +686,6 @@ internal class MapModel(
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
         val isTurned = WearMapNative.nativeIsMapTurned(turn, isMapTurned, bearing(), heading ?: -1.0)
         if (isTurned != isMapTurned) {
-            // The position goes low with the turn, or back.
-            if (outing.isOuting) glideInPlace()
             isMapTurned = isTurned
             onButtonChanged?.invoke()
         }
@@ -779,7 +782,7 @@ internal class MapModel(
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
     private fun publish() {
-        if (tilt.aim(looksAhead, isBicycle, zoomTarget, settings, smoothsMovement())) startAnimating()
+        if (tilt.aim(tiltRule, zoomTarget, smoothsMovement())) startAnimating()
         if (!aimMark()) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)

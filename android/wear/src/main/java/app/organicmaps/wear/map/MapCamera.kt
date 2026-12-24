@@ -60,14 +60,31 @@ internal data class MapCamera(
     }
 
     /**
-     * The camera after the map is dragged by `dx`, `dy` screen pixels: the map follows the finger, the center
-     * moves the other way, as MWMWatchMap.centerByDragging.
+     * The camera after the flat map is dragged by `dx`, `dy` pixels: the center moves the other way, as
+     * MWMWatchMap.centerByDragging.
      */
     fun dragged(dx: Float, dy: Float, tileSizePx: Int): MapCamera {
         val moved =
             copy(centerOffsetXPx = 0f, centerOffsetYPx = 0f, tilt = MapTilt.FLAT).fromScreen(-dx, -dy, 0, 0, tileSizePx)
         return copy(lat = moved[0], lon = moved[1])
     }
+
+    /** The camera that shows the point, its latitude and longitude, at these pixels, however the map is leaned. */
+    @Suppress("LongParameterList")
+    fun showing(
+        point: Pair<Double, Double>,
+        x: Float,
+        y: Float,
+        widthPx: Int,
+        heightPx: Int,
+        tileSizePx: Int,
+    ): MapCamera {
+        val (dx, dy) = tilt.unproject(x - (widthPx / 2.0 + centerOffsetXPx), y - (heightPx / 2.0 + centerOffsetYPx))
+        return copy(lat = point.first, lon = point.second).dragged(dx.toFloat(), dy.toFloat(), tileSizePx)
+    }
+
+    /** Not following the position any more: north up, the center in the screen's middle, leaned as it was. */
+    fun leftNorthUp(): MapCamera = copy(heading = 0.0, centerOffsetXPx = 0f, centerOffsetYPx = 0f)
 
     fun zoomedBy(delta: Double): MapCamera = copy(zoom = (zoom + delta).coerceIn(MIN_ZOOM, MAX_ZOOM))
 

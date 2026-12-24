@@ -126,7 +126,8 @@ public:
   // Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
   // when going across or against it (within a quarter turn). The course lags the route's turns, by two steps of the
   // positions when the GPS gives none: until it is of positions after them, along the route as it went before is along
-  // it still, else two turns close by swing the map there, back and there again. `routeCourse`: the way the user goes
+  // it still, else two turns close by swing the map there, back and there again. Straight on past a turn it is the
+  // course again some meters later, told by the positions, which do not lag. `routeCourse`: the way the user goes
   // along the route (RouteFollower::State::m_routeBearing), negative off it; negative without a course.
   double GetWayCourse(double routeCourse);
   bool IsCourseTrusted() const { return m_isCourseTrusted; }
@@ -138,6 +139,8 @@ private:
   // The course of the positions since then.
   void OnCourse(double course, double speed, double fromSeconds, double seconds);
   bool IsCourseGone(double seconds) const;
+  // The user went straight on where the route turned last.
+  bool IsTurnPassed() const;
 
   HeadingMean m_look;
   HeadingMean m_course;
@@ -175,9 +178,13 @@ private:
   struct RouteCourse
   {
     double m_course = 0;
+    // When the route turned to it, and the position then.
+    double m_fromCourse = 0;
     double m_seconds = 0;
+    Anchor m_from;
   };
   std::vector<RouteCourse> m_routeCourses;
+  Anchor m_lastFix;
   std::optional<Anchor> m_anchor;
   std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;

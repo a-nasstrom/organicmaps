@@ -59,14 +59,14 @@ class MapCameraTest {
         for (degrees in listOf(0.0, 25.0, 30.0)) {
             for (heading in listOf(0.0, 90.0, 180.0)) {
                 val following = MapCamera(42.5, 1.52, 17.0, heading, 61f, 83f, tilt(degrees))
-                // MapModel.stopFollowing, then a place slid to a point of the flat map (MapFit.keepFocusClear).
+                // MapModel.stopFollowing, then a place slid to a point of the map (MapFit.keepFocusClear).
                 val middle = following.fromScreen(192f, 192f, 384, 384, tileSize)
-                val left = MapCamera(middle[0], middle[1], 17.0)
+                val left = following.leftNorthUp().copy(lat = middle[0], lon = middle[1])
                 val seen = following.toScreen(left.lat, left.lon, 384, 384, tileSize)
                 assertEquals(192f, seen[0], 0.5f)
                 assertEquals(192f, seen[1], 0.5f)
                 val place = following.fromScreen(265f, 90f, 384, 384, tileSize)
-                val slid = MapCamera(place[0], place[1], 17.0).dragged(40f, -30f, tileSize)
+                val slid = left.showing(place[0] to place[1], 232f, 162f, 384, 384, tileSize)
                 val shown = slid.toScreen(place[0], place[1], 384, 384, tileSize)
                 assertEquals(232f, shown[0], 0.5f)
                 assertEquals(162f, shown[1], 0.5f)
@@ -102,6 +102,27 @@ class MapCameraTest {
         val point = dragged.toScreen(camera.lat, camera.lon, 384, 384, tileSize)
         assertEquals(192f + 61f + 50f, point[0], EPS_PX)
         assertEquals(192f + 30f - 20f, point[1], EPS_PX)
+    }
+
+    @Test
+    fun theLeanedMapStaysUnderTheFinger() {
+        for (degrees in listOf(0.0, 12.0, 25.0, 30.0)) {
+            for (heading in listOf(0.0, 70.0)) {
+                var camera = MapCamera(42.5, 1.52, 15.0, heading, 0f, 60f, tilt(degrees))
+                var finger = 60f to 300f
+                val under = camera.fromScreen(finger.first, finger.second, 384, 384, tileSize)
+                // Up the screen, where the leaned map is smaller, and across it.
+                repeat(20) {
+                    val from = camera.fromScreen(finger.first, finger.second, 384, 384, tileSize)
+                    finger = finger.first + 12f to finger.second - 13f
+                    camera =
+                        camera.showing(from[0] to from[1], finger.first, finger.second, 384, 384, tileSize)
+                }
+                val shown = camera.toScreen(under[0], under[1], 384, 384, tileSize)
+                assertEquals(finger.first, shown[0], 0.5f)
+                assertEquals(finger.second, shown[1], 0.5f)
+            }
+        }
     }
 
     @Test

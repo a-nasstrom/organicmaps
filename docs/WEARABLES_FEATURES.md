@@ -278,9 +278,12 @@ Rules:
   phone moves a walker onto the route within its 20 m matching, `Route::MatchLocationToRoute`, keeping only
   the walker's direction).
 - By bike: within the route's matching threshold (30 m), as the phone.
-- The route's direction is that of its 20 m around the user, 10 m before and after (our choice): a step of the line to the
-  side, some meters long, or the short piece to the road where a rebuilt route begins turns neither the arrow nor the
-  map across the way and back. Until the first 8 m along a route tell which way the user goes, the course alone.
+- The route's direction is that of the straightest 15 m of it with the user on them, the most centered of about as
+  straight ones (our choice): the arrow and the map turn once, at a corner itself, and go round a bend with it. A piece
+  shorter than 10 m (a step of the line to the side, the piece to the road where a rebuilt route begins) turns neither
+  across the way and back. Until the first 8 m along a route tell which way the user goes, the course alone.
+- Straight on where the route turns: once 8 m (or the fix's error) from where it turned have gone more than 60° off its
+  new way, the course again (our choice), told by the positions: without the GPS's course the last one lags by 30 m.
 - The arrow points along the route when the moving course is within 90° of it; going across it, along the course;
   standing, by the compass.
 - Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
@@ -288,7 +291,8 @@ Rules:
   and before "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
 
-Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing`.
+Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing` (`GetBearingAt`);
+`PositionHeading::GetWayCourse`.
 
 watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapModel.setRouteSnap`,
 `shownCoordinate`, `bearing`.
@@ -296,7 +300,9 @@ watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapM
 Wear OS: the same state; the offset kept between results.
 
 Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
-`GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseForwardAgain`,
+`GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseAtCorners`,
+`GuidanceSimulation_WayCourseRoundABend`, `GuidanceSimulation_WayCoursePastATurn`,
+`GuidanceSimulation_WayCourseForwardAgain`,
 `GuidanceSimulation_PathBesideTheRoute` (a path 15 m
 beside the route is never snapped), every simulated walk checks a shift of at most 10 m on foot.
 
@@ -668,10 +674,8 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749; the glide to north up after step 7.
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
 each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
 position every 20 m, and at the map's turns); the position button brings the map back to the position
-gliding, also its turn and the position's place low on the screen on an outing: along a route
-always, the compass button only turns the map around it; on a recording without a route while the map is turned (north
-up, where the way may go down the screen, it stays in the middle; the core's `IsPositionLow`). North up the map is flat
-(`LooksAhead`). With the wrist down no
+gliding, also its turn and the position's place low on the screen on an outing
+always (the core's `IsPositionLow`), the compass button only turns the map around it. With the wrist down no
 map is drawn (see [Always On](#always-on)); the camera follows the latest position at once, so the map is
 there when the wrist comes up.
 
@@ -1403,7 +1407,7 @@ History: d89e94a, 90ab2c8, fd5f02b.
 
 What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules and
 shows water, shelters, toilets and the user's marks as round badges; streets, house numbers and the rest are not named.
-Under the position is the name of the way being followed. The map leans back while it is turned along the way.
+Under the position is the name of the way being followed. The map leans back all the while.
 
 Rules:
 - On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next badges ahead are
@@ -1414,12 +1418,21 @@ Rules:
 - A saved place is its mark alone, without its name, but within 30 m of the route's destination or a stop.
 - Where the way along a trail or a track has no name, the name of the trail or the track is told, only on it. Roads,
   the phone's route and a recovered line have none.
-- The position is low and the map leans back only once a direction is known.
-- Moved by the user, the map is north up and flat again; what is in the screen's middle stays there. When the outing or
-  its panel ends, the position glides to its other place.
+- The map leans back during the whole outing: turned along the way or north up, standing without a direction yet, moved
+  away from the position too (the owner's rule, 2026-12-24). The nearer, the more: 25° on foot and 30° by bicycle from
+  zoom 16 on, where walks and rides go, then evenly less with each level out (19°/22.5° at 15, 12.5°/15° at 14, 6°/7.5° at
+  13, the double tap's overview), none from 12 out, where 5 km and more are on the screen (our choice). The tilt goes on
+  with the zoom, by no jump. Without an outing the map is flat.
+- It costs at most 12 tiles a frame at the whole zoom levels of a walk and a ride and 17 between them, as before; the flat
+  map turned takes up to 16 and 25.
+- While followed the position is low all the outing, north up on a recording too: leaned back, the map shows more of what
+  is up the screen, and nothing moves as the first direction comes.
+- Moved by the user, the map is north up; what is in the screen's middle stays there, and what is under the finger stays
+  under it. When the outing or its panel ends, the position glides to its other place.
+- An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
-`screen::GetFollowedAnchor`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
+`screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
 `tilt.*`.
 
 watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.

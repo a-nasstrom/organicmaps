@@ -52,13 +52,12 @@ double Tilt::GetScale(double groundY) const
   return 1 / std::max(1 - groundY * std::sin(m_pitch) / m_distancePx, kMinDepth);
 }
 
-double GetTiltDegrees(bool looksAhead, bool isBicycle, double zoom, double setting)
+double GetTiltDegrees(bool isOuting, bool isBicycle, double zoom, double setting)
 {
-  if (!looksAhead || zoom < kTiltMinZoom || setting == 0)
+  if (!isOuting || setting == 0)
     return 0;
-  if (setting < 0)
-    return isBicycle ? kTiltBicycle : kTiltWalk;
-  return std::clamp(setting, kTiltMin, kTiltMax);
+  double const full = setting < 0 ? (isBicycle ? kTiltBicycle : kTiltWalk) : std::clamp(setting, kTiltMin, kTiltMax);
+  return full * std::clamp((zoom - kTiltFlatZoom) / (kTiltFullZoom - kTiltFlatZoom), 0.0, 1.0);
 }
 
 double StepTilt(double shownDegrees, double targetDegrees, double seconds)

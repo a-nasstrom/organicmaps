@@ -67,7 +67,7 @@ internal class MapSurfaceView(
                 override fun onDown(e: MotionEvent): Boolean = true
 
                 override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
-                    model.drag(-distanceX, -distanceY)
+                    model.drag(e2.x + distanceX, e2.y + distanceY, e2.x, e2.y)
                     return true
                 }
 
