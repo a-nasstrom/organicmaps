@@ -23,6 +23,8 @@ set(SRC
   place_info.hpp
   place_search.cpp
   place_search.hpp
+  point_direction.cpp
+  point_direction.hpp
   position_heading.cpp
   position_heading.hpp
   position_mark.cpp

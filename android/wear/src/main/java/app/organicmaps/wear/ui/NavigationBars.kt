@@ -70,7 +70,8 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val events = navigator.workout.events
     TellTheCore(told, state)
     when (told) {
-        PanelNotice.NONE -> Unit
+        // The direction to a point is not drawn here yet.
+        PanelNotice.NONE, PanelNotice.POINT_REACHED -> Unit
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel(modifier)
 

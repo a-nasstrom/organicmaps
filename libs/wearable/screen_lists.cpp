@@ -25,6 +25,8 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
     entries.push_back(MenuEntry::Stop);
   else if (state.m_hasPhoneRoute)
     entries.push_back(MenuEntry::PhoneRoute);
+  if (state.m_hasDirection)
+    entries.push_back(MenuEntry::ClearDirection);
   if (!state.m_isRecording)
     entries.push_back(MenuEntry::Record);
   entries.insert(entries.end(), {MenuEntry::Trails, MenuEntry::Search, MenuEntry::PickPoint, MenuEntry::Bookmarks,
@@ -35,9 +37,12 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   return entries;
 }
 
-std::vector<MenuEntry> GetOutingMenu(bool hasPosition)
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition, bool hasDirection)
 {
-  std::vector<MenuEntry> entries = {MenuEntry::PickPoint, MenuEntry::Layers};
+  std::vector<MenuEntry> entries;
+  if (hasDirection)
+    entries.push_back(MenuEntry::ClearDirection);
+  entries.insert(entries.end(), {MenuEntry::PickPoint, MenuEntry::Layers});
   if (hasPosition)
     entries.push_back(MenuEntry::ShareLocation);
   entries.push_back(MenuEntry::Settings);
@@ -163,6 +168,7 @@ std::string DebugPrint(MenuEntry entry)
   {
   case MenuEntry::Stop: return "Stop";
   case MenuEntry::PhoneRoute: return "PhoneRoute";
+  case MenuEntry::ClearDirection: return "ClearDirection";
   case MenuEntry::Record: return "Record";
   case MenuEntry::Trails: return "Trails";
   case MenuEntry::Search: return "Search";

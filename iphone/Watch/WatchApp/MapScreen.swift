@@ -329,6 +329,9 @@ struct MapScreen: View {
       }
       .allowsHitTesting(false)
     }
+    .onChange(of: bottomBarContent == nil, initial: true) { _, isEmpty in
+      model.isBottomBarEmpty = isEmpty
+    }
     .onChange(of: navigator.recoveredWithoutRoute, initial: true) { _, isWithout in
       guard isWithout, navigator.takeRecoveredWithoutRoute() else { return }
       isTellingRouteNotRestored = true
@@ -828,6 +831,7 @@ private struct MapLayerView: View {
         ProgressView()
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
+      PointDirectionView(direction: model.direction)
       if let position = layer.position {
         MyPositionMark(position: position)
           .position(position.point)

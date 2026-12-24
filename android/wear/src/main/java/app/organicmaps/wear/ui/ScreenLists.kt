@@ -11,6 +11,7 @@ internal object ScreenLists {
     enum class MenuEntry {
         STOP,
         PHONE_ROUTE,
+        CLEAR_DIRECTION,
         RECORD,
         TRAILS,
         SEARCH,
@@ -66,12 +67,18 @@ internal object ScreenLists {
         check(sizes == own) { "The lists' enums differ from the core's: $own, not $sizes" }
     }
 
-    fun menu(isActive: Boolean, hasPhoneRoute: Boolean, isRecording: Boolean, hasPosition: Boolean): List<MenuEntry> =
-        WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition).map { MenuEntry.entries[it] }
+    fun menu(
+        isActive: Boolean,
+        hasPhoneRoute: Boolean,
+        isRecording: Boolean,
+        hasPosition: Boolean,
+        hasDirection: Boolean,
+    ): List<MenuEntry> = WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition, hasDirection)
+        .map { MenuEntry.entries[it] }
 
     /** What of the menu is wanted during an outing, rows after its cards. */
-    fun outingMenu(hasPosition: Boolean): List<MenuEntry> =
-        WearMapNative.nativeOutingMenu(hasPosition).map { MenuEntry.entries[it] }
+    fun outingMenu(hasPosition: Boolean, hasDirection: Boolean): List<MenuEntry> =
+        WearMapNative.nativeOutingMenu(hasPosition, hasDirection).map { MenuEntry.entries[it] }
 
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }
 

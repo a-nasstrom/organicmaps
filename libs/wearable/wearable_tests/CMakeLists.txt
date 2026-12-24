@@ -13,6 +13,7 @@ set(SRC
   pick_point_tests.cpp
   place_info_tests.cpp
   place_search_tests.cpp
+  point_direction_tests.cpp
   position_heading_tests.cpp
   position_mark_tests.cpp
   power_policy_tests.cpp

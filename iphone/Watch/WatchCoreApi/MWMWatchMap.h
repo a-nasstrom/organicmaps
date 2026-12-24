@@ -467,7 +467,44 @@ NS_SWIFT_SENDABLE
 /// `hasTarget`: the mark is on something.
 + (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view
                                        hasTarget:(BOOL)hasTarget NS_SWIFT_NAME(parts(in:hasTarget:));
+/// Of the direction to a point: the mark on the target (wearable::GetDirectionTargetMark).
++ (NSArray<MWMWatchPickMarkPart *> *)directionTargetInView:(MWMWatchView)view NS_SWIFT_NAME(directionTarget(in:));
+/// The one at the map's edge, pointing up, to be turned (wearable::GetDirectionEdgeMark).
++ (NSArray<MWMWatchPickMarkPart *> *)directionEdgeInView:(MWMWatchView)view NS_SWIFT_NAME(directionEdge(in:));
 - (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The middles of what is drawn of the direction to a point, pixels of the screen (wearable::DirectionMarks).
+typedef struct NS_SWIFT_NAME(WatchDirectionMarks)
+{
+  CGPoint target;
+  CGPoint edge;
+  /// Of the edge mark, degrees clockwise from the screen's top.
+  double angle;
+  /// Of the distance.
+  CGPoint text;
+  bool hasTarget;
+  bool hasEdge;
+  bool hasText;
+} MWMWatchDirectionMarks;
+
+@interface MWMWatchMap (PointDirection)
+/// On a screen showing the map as -pointAtCoordinate: tells (wearable::GetDirectionMarks); `position` is the user's,
+/// invalid while not known, `controls` as +freeAreaWithControls:, `panelWidth` the share of the width a panel at the
+/// left takes. Pure.
+- (MWMWatchDirectionMarks)directionMarksTo:(CLLocationCoordinate2D)target
+                                  position:(CLLocationCoordinate2D)position
+                                textSizePx:(CGSize)textSizePx
+                                  controls:(NSArray<NSNumber *> *)controls
+                                pxPerPoint:(double)pxPerPoint
+                                panelWidth:(double)panelWidth
+                                    center:(CLLocationCoordinate2D)center
+                                      zoom:(double)zoom
+                                   heading:(double)heading
+                            centerOffsetPx:(CGPoint)centerOffsetPx
+                                      tilt:(double)tiltDegrees
+                                    sizePx:(CGSize)sizePx
+    NS_SWIFT_NAME(directionMarks(to:position:textSizePx:controls:pxPerPoint:panelWidth:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
 @end
 
 NS_ASSUME_NONNULL_END

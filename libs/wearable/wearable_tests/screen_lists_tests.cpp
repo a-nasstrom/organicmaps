@@ -24,14 +24,26 @@ UNIT_TEST(ScreenLists_Menu)
              (std::vector<MenuEntry>{Stop, Trails, Search, PickPoint, Bookmarks, History, Maps, Layers, Settings}), ());
   // The phone navigates and nothing goes on here: its route on top.
   TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
+
+  // Ended after what goes on, before anything is started.
+  TEST_EQUAL(GetMenu({.m_hasDirection = true}),
+             (std::vector<MenuEntry>{ClearDirection, Record, Trails, Search, PickPoint, Bookmarks, History, Maps,
+                                     Layers, Settings}),
+             ());
+  auto const active = GetMenu({.m_isActive = true, .m_isRecording = true, .m_hasDirection = true});
+  TEST_EQUAL(active[0], Stop, ());
+  TEST_EQUAL(active[1], ClearDirection, ());
 }
 
 UNIT_TEST(ScreenLists_OutingMenu)
 {
   using enum MenuEntry;
-  TEST_EQUAL(GetOutingMenu(true /* hasPosition */),
+  TEST_EQUAL(GetOutingMenu(true /* hasPosition */, false /* hasDirection */),
              (std::vector<MenuEntry>{PickPoint, Layers, ShareLocation, Settings}), ());
-  TEST_EQUAL(GetOutingMenu(false /* hasPosition */), (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
+  TEST_EQUAL(GetOutingMenu(false /* hasPosition */, false /* hasDirection */),
+             (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
+  TEST_EQUAL(GetOutingMenu(true /* hasPosition */, true /* hasDirection */),
+             (std::vector<MenuEntry>{ClearDirection, PickPoint, Layers, ShareLocation, Settings}), ());
 }
 
 UNIT_TEST(ScreenLists_Settings)

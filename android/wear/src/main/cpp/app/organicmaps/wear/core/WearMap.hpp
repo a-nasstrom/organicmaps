@@ -110,6 +110,15 @@ public:
   // The mark's parts, one over another (wearable::GetPickMark): their count, then of each the color, the width, the
   // points' count and the points.
   static std::vector<uint8_t> GetPickMark(wearable::View view, bool hasTarget);
+  // The marks of the direction to a point on the map of this view (WearableFramework::GetDirectionMarks): whether it is
+  // shown (1 or 0), x and y of the target's mark, of the edge's and of the distance, then the edge mark's angle. The
+  // position is none while not known.
+  std::vector<double> GetDirectionMarks(View const & view, ms::LatLon const & target,
+                                        std::optional<ms::LatLon> const & position,
+                                        wearable::screen::Screen const & screen, double panelWidth,
+                                        m2::PointD const & textSize) const;
+  // The parts of the mark at the edge or on the target, as those of GetPickMark.
+  static std::vector<uint8_t> GetDirectionMark(wearable::View view, bool isEdge);
   // What the phone's place page tells about the picked object, see WritePlaceInfo; empty when none.
   std::vector<uint8_t> GetPickedInfo(std::string const & language);
   // A found place's object, for GetPickedInfo.
@@ -136,6 +145,7 @@ public:
 
 private:
   void UpdateUserLayer();
+  static wearable::Viewport MakeViewport(View const & view);
   static wearable::Frame MakeFrame(View const & view);
   // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
   void UpdateRegions();

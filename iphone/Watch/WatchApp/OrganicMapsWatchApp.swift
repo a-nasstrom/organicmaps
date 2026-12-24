@@ -359,6 +359,9 @@ final class AppModel: ObservableObject {
       navigator.distanceFilterMeters = map.distanceFilterMeters
       navigator.isGpsResting = map.isGpsResting
       navigator.update(location)
+      if map.direction.isReached(at: location.coordinate) {
+        tellPointReached()
+      }
     }
     map.onMotion = { [weak self] isStill in
       self?.navigator.motionChanged(isStill: isStill)
@@ -413,12 +416,17 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] isActive in self?.map.setActive(isActive) }
       .store(in: &subscriptions)
+    hasDirection = map.direction.isSet
     // A workout the killed app left: asked about over the map (RecoveryNote).
     navigator.checkRecovery()
     navigator.$phase
       .sink { [weak self] phase in
         if phase != .building {
           self?.plannedTrail = nil
+        }
+        self?.map.hideDirection(phase != .idle)
+        if phase == .navigating {
+          self?.dropDirection()
         }
       }
       .store(in: &subscriptions)
@@ -490,6 +498,7 @@ final class AppModel: ObservableObject {
   func showPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
     isOfferingPhoneRoute = false
+    dropDirection()
     isShowingPhoneRoute = true
     showOnMap(polyline.latLons)
   }
@@ -555,9 +564,9 @@ final class AppModel: ObservableObject {
   }
 
   /// Nothing the user does is dropped for the phone's route: no workout (a free recording keeps the phase idle), no
-  /// route of the watch, no screen or sheet over the map.
+  /// route of the watch, no direction to a point, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
-    navigator.phase == .idle && navigator.activity == nil && navigator.arrival == nil && path.isEmpty &&
+    navigator.phase == .idle && navigator.activity == nil && !hasDirection && navigator.arrival == nil && path.isEmpty &&
       placeDetails == nil && phone.isSendCurrent
   }
 
@@ -902,6 +911,56 @@ final class AppModel: ObservableObject {
                                                           type: type ?? navigator.destination?.type
                                                             ?? navigator.preferredType))
     closePlace()
+  }
+
+  /// The direction to a point is shown (PointDirection).
+  @Published private(set) var hasDirection = false
+  /// The point is reached, for a few seconds.
+  @Published private(set) var isPointReached = false
+  private var pointReachedTask: Task<Void, Never>?
+
+  /// Never together with a route: neither the watch's nor the phone's shown here.
+  var offersDirection: Bool {
+    navigator.phase == .idle && !isShowingPhoneRoute
+  }
+
+  func showDirection(to name: String, latitude: Double, longitude: Double) {
+    closePlace()
+    forgetPointReached()
+    map.setDirection(to: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), name: name)
+    hasDirection = true
+    // From where the user is.
+    map.showMyPosition()
+  }
+
+  /// By the menus, back to the map.
+  func clearDirection() {
+    path.removeAll()
+    dropDirection()
+  }
+
+  private func dropDirection() {
+    guard hasDirection else { return }
+    forgetPointReached()
+    map.setDirection(to: nil)
+    hasDirection = false
+  }
+
+  private func forgetPointReached() {
+    pointReachedTask?.cancel()
+    isPointReached = false
+  }
+
+  /// Told once with one tap; the direction stays until it is cleared.
+  private func tellPointReached() {
+    WKInterfaceDevice.current().play(.success)
+    isPointReached = true
+    pointReachedTask?.cancel()
+    pointReachedTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(6))
+      guard !Task.isCancelled else { return }
+      self?.isPointReached = false
+    }
   }
 
   /// The route is planned on the map, as the phone keeps its map with the planning under it; the route's

@@ -111,7 +111,7 @@ struct ScaleRingView: View {
       if let drawing = ring.drawing {
         drawing.line.stroke(palette.panel.opacity(0.6), lineWidth: 3)
         drawing.line.stroke(palette.primaryText, lineWidth: 1.5)
-        text(drawing.text)
+        HaloText(text: drawing.text, font: ScaleRing.font)
           .position(drawing.textCenter)
       }
     }
@@ -119,12 +119,18 @@ struct ScaleRingView: View {
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
+}
 
-  /// With a halo as the map's labels have, 24 % of the font's size around the glyphs' outline.
-  private func text(_ string: String) -> some View {
-    let text = Text(string).font(Font(ScaleRing.font as CTFont))
-    let reach = ScaleRing.font.pointSize * 0.12
-    return text
+/// With a halo as the map's labels have, 24 % of the font's size around the glyphs' outline.
+struct HaloText: View {
+  @Environment(\.palette) private var palette
+  let text: String
+  let font: UIFont
+
+  var body: some View {
+    let text = Text(text).font(Font(font as CTFont))
+    let reach = font.pointSize * 0.12
+    text
       .foregroundStyle(palette.primaryText)
       .background {
         ForEach(0 ..< 8) { index in

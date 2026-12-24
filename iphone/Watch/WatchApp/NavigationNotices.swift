@@ -31,6 +31,7 @@ extension AppModel {
       (.offRoute, navigationDetails?.distanceToRoute != nil),
       (.routeStart, navigator.isRouteStarted),
       (.stopReached, navigator.reached != nil),
+      (.pointReached, isPointReached),
       (.lap, navigator.lapNotice != nil),
       (.mark, navigator.markNotice != nil),
       (.daylight, navigator.daylightNotice != nil),
@@ -113,6 +114,8 @@ struct NoticePanel: View {
       if let reached = navigator.reached {
         StatusPanel(text: L(reached.rawValue), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
       }
+    case .pointReached:
+      StatusPanel(text: L("watch_point_reached"), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
     case .lap:
       // A lap ended: its number and moving time, a few seconds.
       if let lap = navigator.lapNotice {

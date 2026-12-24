@@ -215,6 +215,66 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativePickMark(view: Int, hasTarget: Boolean): ByteArray
 
+    /** The direction to a point from what [nativeDirectionSave] gave, or empty (wearable::PointDirection). */
+    @JvmStatic
+    external fun nativeDirectionCreate(saved: String): Long
+
+    @JvmStatic
+    external fun nativeDirectionSet(direction: Long, lat: Double, lon: Double, name: String)
+
+    @JvmStatic
+    external fun nativeDirectionClear(direction: Long)
+
+    /** For the next start of the app. */
+    @JvmStatic
+    external fun nativeDirectionSave(direction: Long): String
+
+    /** Latitude and longitude, empty without a target. */
+    @JvmStatic
+    external fun nativeDirectionTarget(direction: Long): DoubleArray
+
+    @JvmStatic
+    external fun nativeDirectionName(direction: Long): String
+
+    /** The user is there now: whether the point is reached, true once for a target. */
+    @JvmStatic
+    external fun nativeDirectionOnPosition(direction: Long, lat: Double, lon: Double): Boolean
+
+    /** In the user's units. */
+    @JvmStatic
+    external fun nativeDirectionDistance(direction: Long, lat: Double, lon: Double): String
+
+    /** The parts of the mark at the edge or on the target, for [app.organicmaps.wear.map.PickMarkPart]. */
+    @JvmStatic
+    external fun nativeDirectionMark(view: Int, isEdge: Boolean): ByteArray
+
+    /**
+     * Where the marks and the distance are on this map (wearable::GetDirectionMarks), for
+     * [app.organicmaps.wear.map.DirectionMarks]. [points]: the target's latitude and longitude, then the position's
+     * once it is known; [controls] and [screen] as in [nativeFreeArea]; [panelWidth]: the share of the width a panel
+     * at the left takes. The text's size in pixels.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeDirectionMarks(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        widthPx: Int,
+        heightPx: Int,
+        headingDegrees: Double,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        points: DoubleArray,
+        controls: FloatArray,
+        screen: FloatArray,
+        panelWidth: Double,
+        textWidth: Float,
+        textHeight: Float,
+    ): DoubleArray
+
     /** While the map moves [nativePick] is asked this often at most, in seconds. */
     @JvmStatic
     external fun nativePickStepSeconds(): Double
@@ -436,11 +496,12 @@ internal object WearMapNative {
         hasPhoneRoute: Boolean,
         isRecording: Boolean,
         hasPosition: Boolean,
+        hasDirection: Boolean,
     ): IntArray
 
     /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
-    external fun nativeOutingMenu(hasPosition: Boolean): IntArray
+    external fun nativeOutingMenu(hasPosition: Boolean, hasDirection: Boolean): IntArray
 
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic

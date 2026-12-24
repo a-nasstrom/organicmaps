@@ -817,11 +817,30 @@ UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
 {
   for (bool const hasPosition : {false, true})
   {
-    std::vector<wearable::screen::MenuEntry> entries;
-    for (NSNumber * entry in [MWMWatchLists outingMenuWithPosition:hasPosition])
-      entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
-    TEST_EQUAL(entries, wearable::screen::GetOutingMenu(hasPosition), ());
+    for (bool const hasDirection : {false, true})
+    {
+      std::vector<wearable::screen::MenuEntry> entries;
+      for (NSNumber * entry in [MWMWatchLists outingMenuWithPosition:hasPosition direction:hasDirection])
+        entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
+      TEST_EQUAL(entries, wearable::screen::GetOutingMenu(hasPosition, hasDirection), ());
+    }
   }
+}
+
+UNIT_TEST(WatchBridge_PointDirection)
+{
+  auto * direction = [[MWMWatchPointDirection alloc] initWithSaved:nil];
+  TEST(!CLLocationCoordinate2DIsValid(direction.target), ());
+  TEST_EQUAL(direction.saved.length, 0, ());
+  [direction setTarget:CLLocationCoordinate2DMake(46.6384, 14.2876) name:@"Хижина"];
+  TEST(![direction onPosition:CLLocationCoordinate2DMake(46.65, 14.2876)], ());
+  TEST([direction onPosition:CLLocationCoordinate2DMake(46.6384, 14.2876)], ());
+  TEST_GREATER([direction distanceFrom:CLLocationCoordinate2DMake(46.65, 14.2876)].length, 0, ());
+  auto * restored = [[MWMWatchPointDirection alloc] initWithSaved:direction.saved];
+  TEST_ALMOST_EQUAL_ABS(restored.target.latitude, 46.6384, 1e-7, ());
+  TEST(![restored onPosition:CLLocationCoordinate2DMake(46.6384, 14.2876)], ("Told before the restart"));
+  [restored clear];
+  TEST(!CLLocationCoordinate2DIsValid(restored.target), ());
 }
 
 UNIT_TEST(WatchBridge_CardsFollowTheWayBack)

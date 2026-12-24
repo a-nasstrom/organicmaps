@@ -24,7 +24,8 @@ struct MenuScreen: View {
     WatchLists.menu(isActive: navigator.phase != .idle || navigator.activity != nil,
                     hasPhoneRoute: phone.routeState.polyline != nil,
                     isRecording: navigator.activity != nil,
-                    hasPosition: app.myLocationShareURL != nil)
+                    hasPosition: app.myLocationShareURL != nil,
+                    hasDirection: app.hasDirection)
       .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
   }
 
@@ -63,6 +64,10 @@ struct MenuScreen: View {
               .foregroundStyle(.secondary)
           }
         }
+      }
+    case .clearDirection:
+      Button(action: app.clearDirection) {
+        MarqueeLabel(L("watch_clear_direction"), systemImage: "line.diagonal.arrow")
       }
     case .record:
       NavigationLink(value: Screen.startWorkout) {

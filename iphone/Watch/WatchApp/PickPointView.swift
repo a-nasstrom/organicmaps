@@ -8,7 +8,7 @@ final class PointPick: ObservableObject {
   @Published var picked: WatchPicked?
 }
 
-/// The mark, the point it tells at the middle of its frame: the core's parts one over another, as Wear OS draws them.
+/// The mark: the core's parts one over another, as Wear OS draws them.
 struct PickMarkView: View {
   private static let side: CGFloat = 40
 
@@ -17,9 +17,21 @@ struct PickMarkView: View {
 
   var body: some View {
     let hasTarget = pick.picked.map { $0.kind != .point } ?? false
+    MarkPartsView(parts: WatchPickMarkPart.parts(in: model.view, hasTarget: hasTarget), side: Self.side)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+}
+
+/// A mark of the core's parts, its point at the middle of the frame.
+struct MarkPartsView: View {
+  let parts: [WatchPickMarkPart]
+  let side: CGFloat
+
+  var body: some View {
     Canvas { context, size in
       context.translateBy(x: size.width / 2, y: size.height / 2)
-      for part in WatchPickMarkPart.parts(in: model.view, hasTarget: hasTarget) {
+      for part in parts {
         let path = Path(part.path), color = GraphicsContext.Shading.color(Color(argb: part.argb))
         if part.width > 0 {
           context.stroke(path, with: color, lineWidth: part.width)
@@ -28,9 +40,7 @@ struct PickMarkView: View {
         }
       }
     }
-    .frame(width: Self.side, height: Self.side)
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
+    .frame(width: side, height: side)
   }
 }
 
