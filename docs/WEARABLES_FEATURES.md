@@ -664,6 +664,9 @@ Rules:
   dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
   the zoom changes, and at rest when the frame is turned or scaled (sharp again, the labels upright).
   Moved only, the frame goes by whole pixels and stays sharp.
+- Wear OS: a picture without the map (the black one of the dimmed screen) drops the frame's recording, as the system
+  drops any `RenderNode`'s that is not drawn: the next picture with the map composes it at once
+  (`MapRenderer.isComposeDue`, `RenderNode.hasDisplayList`).
 - Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
   what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS only: `MWMWatchMap.isFrameWhole`,
   `MapModel.keepsFrame`, `waitsForFrame`).
