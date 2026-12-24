@@ -223,7 +223,8 @@ NS_SWIFT_SENDABLE
            radiusPx:(double)radiusPx NS_SWIFT_NAME(isName(_:clearOf:radiusPx:));
 /// Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 + (BOOL)isPositionLowOnOuting:(BOOL)isOuting
-                    following:(BOOL)isFollowing NS_SWIFT_NAME(isPositionLow(isOuting:isFollowing:));
+                    following:(BOOL)isFollowing
+                       turned:(BOOL)isMapTurned NS_SWIFT_NAME(isPositionLow(isOuting:isFollowing:isMapTurned:));
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
 /// at the left edge, or low (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx

@@ -121,6 +121,10 @@ final class MapModel: NSObject, ObservableObject {
     static let returnScreensPerSecond = 7.0
     static let returnMinSeconds = 0.35
     static let returnMaxSeconds = 1.5
+    static let slideSeconds = 0.35
+    /// The card of a selected place is laid out within this: the map slides once it is known what the card covers, at
+    /// once then, not to the middle and back.
+    static let cardLayoutSeconds = 0.1
     static let appearanceKey = "WatchMapAppearance"
     static let tiltKey = "WatchMapTilt"
     /// How often the automatic appearance checks the sun.
@@ -529,25 +533,14 @@ final class MapModel: NSObject, ObservableObject {
   /// map is leaned.
   func drag(from: CGPoint, to: CGPoint) {
     guard let map, sizePx.width > 0 else { return }
-    stopFollowing()
-    let under = coordinate(atPointPx: CGPoint(x: from.x * scale, y: from.y * scale), map: map, camera: camera)
-    if let pan = pan(of: under, to: CGPoint(x: to.x * scale, y: to.y * scale)) {
-      drag(by: pan)
-    }
-  }
-
-  /// Moves the map by the points of its flat ground.
-  private func drag(by translation: CGSize) {
-    guard let map else { return }
+    stopSlide()
     isDragging = true
+    fitted = nil
+    focus = nil
     stopFollowing()
-    if !isPanning {
-      fitted = nil
-      focus = nil
-    }
     returnToPositionLater()
-    center = map.center(byDragging: center, zoom: zoom, heading: navigationView.heading,
-                        deltaPx: CGPoint(x: translation.width * scale, y: translation.height * scale))
+    let under = coordinate(atPointPx: CGPoint(x: from.x * scale, y: from.y * scale), map: map, camera: camera)
+    center = centerShowing(under, at: CGPoint(x: to.x * scale, y: to.y * scale), map: map)
     cameraDidMove()
   }
 
@@ -574,15 +567,28 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// The zoom the crown turns, set at once.
+  var crownZoom: Double {
+    get { zoom }
+    set {
+      // The crown may tell the zoom it has: not the user's.
+      guard newValue != zoom else { return }
+      userZooms()
+      zoomAnimation?.cancel()
+      zoomAnimation = nil
+      zoom = newValue
+    }
+  }
+
   /// The + button: one level in, smoothly, as the phone's buttons zoom.
   func zoomIn() {
-    zoomedAt = ProcessInfo.processInfo.systemUptime
+    userZooms()
     animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
   }
 
   /// The − button: one level out.
   func zoomOut() {
-    zoomedAt = ProcessInfo.processInfo.systemUptime
+    userZooms()
     animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
   }
 
@@ -590,7 +596,7 @@ final class MapModel: NSObject, ObservableObject {
   /// on Wear OS: in, the tapped point in the middle, as after a drag (navigating, the map comes back by itself); out,
   /// around the position, or to the overview of a route shown and not followed here.
   func doubleTap(at point: CGPoint) {
-    zoomedAt = ProcessInfo.processInfo.systemUptime
+    userZooms()
     let from = zoomAnimation == nil ? zoom : zoomTarget
     let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
     if target > from {
@@ -616,8 +622,12 @@ final class MapModel: NSObject, ObservableObject {
   /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
   private var shownRoute: [(Double, Double)]?
 
-  /// A double tap or a +/- button zoomed: the auto zoom waits.
+  /// When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
   private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
+
+  private func userZooms() {
+    zoomedAt = ProcessInfo.processInfo.systemUptime
+  }
 
   private var zoomAnimation: Task<Void, Never>?
   private var zoomTarget = 0.0
@@ -630,6 +640,7 @@ final class MapModel: NSObject, ObservableObject {
     zoomTarget = target
     let from = zoom
     if centerTarget != nil {
+      stopSlide()
       stopFollowing()
     }
     let fromCenter = center
@@ -658,6 +669,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Back to the position, the map following it: gliding there on a bright screen, as the phone's camera.
   func showMyPosition() {
+    stopSlide()
     fitted = nil
     focus = nil
     let from = camera
@@ -691,6 +703,7 @@ final class MapModel: NSObject, ObservableObject {
       showMyPosition()
       return
     }
+    stopSlide()
     resumedAt = coordinate
     updateOuting()
     returning = nil
@@ -702,6 +715,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Shows the point at a street zoom.
   func show(_ coordinate: CLLocationCoordinate2D) {
+    stopSlide()
     fitted = nil
     isFollowing = false
     center = coordinate
@@ -710,28 +724,45 @@ final class MapModel: NSObject, ObservableObject {
     saveState()
   }
 
-  /// Moves the map by the points of its flat ground smoothly, as a drag would: the last frame follows and new ones come
-  /// at the drag's rate. `progress` gets the eased share moved, for what moves with the map.
-  func animatePan(by translation: CGSize, duration: Double = 0.35, progress: @escaping (Double) -> Void) async {
-    isPanning = true
-    defer { isPanning = false }
-    let start = Date.now
-    var moved = CGSize.zero
-    while !Task.isCancelled {
-      let time = min(Date.now.timeIntervalSince(start) / duration, 1)
-      // Ease out, as the system's animations and the zoom's.
-      let share = 1 - pow(1 - time, 3)
-      let step = CGSize(width: translation.width * share - moved.width,
-                        height: translation.height * share - moved.height)
-      drag(by: step)
-      moved = CGSize(width: moved.width + step.width, height: moved.height + step.height)
-      progress(share)
-      if time >= 1 {
-        break
+  /// The map's one slide: to where its center goes, a new one in place of the one going on. Two at once would add up.
+  private var slide: (end: CLLocationCoordinate2D, task: Task<Void, Never>)?
+
+  /// Slides the map smoothly, as a drag would move it, until its center is there: the last frame follows and new ones
+  /// come at the drag's rate.
+  private func startSlide(to end: CLLocationCoordinate2D, waitsForCard: Bool = false) {
+    stopSlide()
+    returnToPositionLater()
+    let task = Task { [weak self] in
+      if waitsForCard {
+        try? await Task.sleep(for: .seconds(Constants.cardLayoutSeconds))
       }
-      try? await Task.sleep(for: .milliseconds(16))
+      let start = Date.now
+      let from = self?.center ?? end
+      while let self, !Task.isCancelled {
+        let progress = min(Date.now.timeIntervalSince(start) / Constants.slideSeconds, 1)
+        // Ease out, as the system's animations and the zoom's.
+        let share = 1 - pow(1 - progress, 3)
+        isDragging = true
+        center = CLLocationCoordinate2D(latitude: from.latitude + (end.latitude - from.latitude) * share,
+                                        longitude: from.longitude + (end.longitude - from.longitude) * share)
+        cameraDidMove()
+        if progress >= 1 {
+          slide = nil
+          endDrag()
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(16))
+      }
     }
-    endDrag()
+    slide = (end, task)
+  }
+
+  /// The map stays where the slide has brought it: something else moves it now.
+  private func stopSlide() {
+    guard let slide else { return }
+    slide.task.cancel()
+    self.slide = nil
+    isDragging = false
   }
 
   /// Where the point of the map is on the screen now, in points: marks over the map follow its moves.
@@ -759,30 +790,27 @@ final class MapModel: NSObject, ObservableObject {
                    centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt, sizePx: sizePx)
   }
 
-  /// Brings the point to the screen's middle smoothly, as a drag would.
-  func slide(to coordinate: CLLocationCoordinate2D) async {
-    guard sizePx.width > 0 else { return }
+  /// Brings the point to the screen's middle smoothly; the selected one over the card that comes with it.
+  func slide(to coordinate: CLLocationCoordinate2D) {
+    guard let map, sizePx.width > 0 else { return }
     fitted = nil
     stopFollowing()
-    guard let pan = pan(of: coordinate, to: CGPoint(x: sizePx.width / 2, y: sizePx.height / 2)) else { return }
-    await animatePan(by: pan) { _ in }
-    // The card that came meanwhile may cover the middle: only right after the selection.
-    let now = ProcessInfo.processInfo.systemUptime
-    if let focus, MWMWatchMap.followsControls(secondsAfterFit: now - focus.setAt, secondsAfterShown: now - focus.setAt) {
-      keepFocusClear()
-    }
+    startSlide(to: centerShowing(coordinate, at: CGPoint(x: sizePx.width / 2, y: sizePx.height / 2), map: map),
+               waitsForCard: true)
   }
 
-  /// The pan, in points, that brings the point of the map to the one of the screen, in pixels, on the map leaned as it
-  /// is: over its flat ground, as drag(by:) moves it.
-  private func pan(of coordinate: CLLocationCoordinate2D, to pointPx: CGPoint) -> CGSize? {
-    guard let map else { return nil }
+  /// The map's center that brings the point to the one of the screen, in pixels, the map leaned as it is: moved over its
+  /// flat ground.
+  private func centerShowing(_ coordinate: CLLocationCoordinate2D, at pointPx: CGPoint,
+                             map: MWMWatchMap) -> CLLocationCoordinate2D {
+    let camera = camera
     var flat = camera
     flat.tilt = 0
     let from = screenPointPx(of: coordinate, map: map, camera: flat)
     let under = self.coordinate(atPointPx: pointPx, map: map, camera: camera)
     let to = screenPointPx(of: under, map: map, camera: flat)
-    return CGSize(width: (to.x - from.x) / scale, height: (to.y - from.y) / scale)
+    return map.center(byDragging: camera.center, zoom: camera.zoom, heading: camera.heading,
+                      deltaPx: CGPoint(x: to.x - from.x, y: to.y - from.y))
   }
 
   /// The middle of the map's view, in points.
@@ -804,6 +832,7 @@ final class MapModel: NSObject, ObservableObject {
 
   private func show(_ latLons: [(Double, Double)], ends: [Double]) {
     guard !latLons.isEmpty else { return }
+    stopSlide()
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
@@ -862,8 +891,6 @@ final class MapModel: NSObject, ObservableObject {
   private var isFitting = false
   /// The selected place or the pin, until the user moves the map: clear of the controls that come with it.
   private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
-  private var isPanning = false
-  private var focusTask: Task<Void, Never>?
 
   /// Whether a place's name is seen whole there on the screen, in pixels, or hidden: beside the panel and under the
   /// clock, the band of the controls over the whole top; not under the position's mark.
@@ -899,11 +926,12 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   func setFocus(_ coordinate: CLLocationCoordinate2D?) {
+    stopSlide()
     focus = coordinate.map { ($0, ProcessInfo.processInfo.systemUptime) }
     if coordinate != nil {
       fitted = nil
     }
-    keepFocusClear()
+    keepFocusClear(waitsForCard: true)
   }
 
   /// The largest rectangle clear of the controls, in pixels: its search is long, so it is found when the controls or
@@ -935,19 +963,21 @@ final class MapModel: NSObject, ObservableObject {
     frames.flatMap { [$0.minX, $0.minY, $0.maxX, $0.maxY] }.map { NSNumber(value: $0 * scale) }
   }
 
-  /// The focus comes clear of the controls when it is not, the map sliding as a drag would.
-  private func keepFocusClear() {
-    guard let focus, !isPanning, !isDragging, let point = screenPoint(of: focus.coordinate) else { return }
-    let move = MWMWatchMap.move(of: CGPoint(x: point.x * scale, y: point.y * scale), controls: controlsPx,
-                                freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
+  /// The focus comes clear of the controls when it is not, the map sliding as a drag would. While it slides already,
+  /// where it goes is what is to be clear: the card that comes meanwhile turns the slide, not a second one after it.
+  private func keepFocusClear(waitsForCard: Bool = false) {
+    guard let focus, let map, sizePx.width > 0 else { return }
+    var camera = camera
+    if let slide {
+      camera.center = slide.end
+    }
+    let point = screenPointPx(of: focus.coordinate, map: map, camera: camera)
+    let move = MWMWatchMap.move(of: point, controls: controlsPx, freeAreaPx: freeAreaPx, sizePx: sizePx,
+                                pxPerPoint: scale)
     guard move != .zero else { return }
     stopFollowing()
-    guard let pan = pan(of: focus.coordinate, to: CGPoint(x: point.x * scale + move.x, y: point.y * scale + move.y))
-    else { return }
-    focusTask?.cancel()
-    focusTask = Task {
-      await animatePan(by: pan) { _ in }
-    }
+    startSlide(to: centerShowing(focus.coordinate, at: CGPoint(x: point.x + move.x, y: point.y + move.y), map: map),
+               waitsForCard: waitsForCard)
   }
 
   /// The finger is lifted: the frame is drawn for where the map stopped.
@@ -1305,8 +1335,8 @@ final class MapModel: NSObject, ObservableObject {
 
   private var followedView: (heading: Double, centerOffsetPx: CGPoint) {
     guard isFollowing else { return (0, .zero) }
-    // The core's place of the position: beside the panel, low on an outing.
-    let isLow = MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing)
+    // The core's place of the position: beside the panel, on an outing low while the map is turned.
+    let isLow = MWMWatchMap.isPositionLow(isOuting: isOuting, isFollowing: isFollowing, isMapTurned: isMapTurned)
     let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
@@ -1522,6 +1552,10 @@ final class MapModel: NSObject, ObservableObject {
     }
     let isTurned = WatchHeading.isMapTurned(turn, wasTurned: isMapTurned, wayCourse: bearing, look: heading ?? -1)
     if isTurned != isMapTurned {
+      if isOuting {
+        // The position goes low with the turn, or back to the middle.
+        glideInPlace()
+      }
       isMapTurned = isTurned
     }
   }

@@ -223,6 +223,8 @@ struct MapScreen: View {
       .gesture(
         DragGesture(minimumDistance: 2)
           .onChanged { value in
+            // The finger still down after a long tap does not take the map from what it selected.
+            guard !press.hasFired else { return }
             // The finger's moves from where the drag began.
             let start = value.startLocation
             model.drag(from: CGPoint(x: start.x + lastDrag.width, y: start.y + lastDrag.height),
@@ -260,7 +262,7 @@ struct MapScreen: View {
       }
       .focusable()
       .focused($hasCrown)
-      .digitalCrownRotation($model.zoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
+      .digitalCrownRotation($model.crownZoom, from: MWMWatchMap.minZoom, through: MWMWatchMap.maxZoom, by: 0.1,
                             sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
       .onAppear {
         model.setScreenSize(geometry.size)
@@ -869,7 +871,9 @@ final class LongPress: ObservableObject {
   private var task: Task<Void, Never>?
 
   func track(_ value: DragGesture.Value, action: @escaping (CGPoint) -> Void) {
-    guard let start else {
+    // Another start is another touch: the system does not tell the end of one it takes away.
+    guard let start, start == value.startLocation else {
+      cancel()
       begin(at: value.startLocation, action: action)
       return
     }

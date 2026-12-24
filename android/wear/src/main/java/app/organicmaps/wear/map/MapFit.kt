@@ -15,12 +15,12 @@ internal class MapFit(private val host: Host) {
         val widthPx: Int
         val heightPx: Int
 
-        /** A slide or a drag goes on: the focus does not move under it. */
-        val isMoving: Boolean
-
         val tiltRule: TiltRule
 
         fun camera(): MapCamera
+
+        /** The camera where the slide going on ends, the one now without a slide. */
+        fun cameraToBe(): MapCamera
 
         fun place(lat: Double, lon: Double, zoom: Double)
 
@@ -95,11 +95,6 @@ internal class MapFit(private val host: Host) {
     fun layoutChanged(isSizeChanged: Boolean) {
         if (isSizeChanged) updateFreeArea()
         if (isFitPending) fit()
-    }
-
-    /** A slide ended: the card that came meanwhile may cover where it ended, only right after the selection. */
-    fun slideEnded() {
-        if (focus != null && followsControls(focusAt, focusAt)) keepFocusClear()
     }
 
     /**
@@ -206,14 +201,15 @@ internal class MapFit(private val host: Host) {
         return WearMapNative.nativeFollowsControls((now - fitAt) / MS_PER_S, (now - shownAt) / MS_PER_S)
     }
 
-    // The focus comes into the free area when it is not there, the map sliding to it.
+    // The focus comes into the free area when it is not there, the map sliding to it. While it slides already, where it
+    // goes is what is to be clear: the card that comes meanwhile turns the slide, not a second one after it.
     private fun keepFocusClear() {
         val (focusLat, focusLon) = focus ?: return
         val tileSize = host.tileSizePx
         val width = host.widthPx
         val height = host.heightPx
-        if (tileSize == 0 || width == 0 || host.isMoving) return
-        val camera = host.camera()
+        if (tileSize == 0 || width == 0) return
+        val camera = host.cameraToBe()
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
         val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
         if (move[0] == 0f && move[1] == 0f) return

@@ -195,11 +195,7 @@ internal class ZoomAnimation(private val from: Double, val to: Double, private v
 }
 
 /** The map panned to a point, its latitude and longitude, begun at the uptime. */
-internal class Slide(
-    private val from: Pair<Double, Double>,
-    private val to: Pair<Double, Double>,
-    private val start: Long,
-) {
+internal class Slide(private val from: Pair<Double, Double>, val to: Pair<Double, Double>, private val start: Long) {
     /** The center now and whether it is there. */
     fun at(now: Long): Pair<Pair<Double, Double>, Boolean> {
         val share = easedShare(start, now, MILLIS)

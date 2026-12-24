@@ -87,11 +87,14 @@ internal class MapModel(
                 override val tileSizePx get() = renderer.tileSizePx
                 override val widthPx get() = this@MapModel.widthPx
                 override val heightPx get() = this@MapModel.heightPx
-                override val isMoving get() = slide != null || isDragging
-
                 override val tiltRule get() = this@MapModel.tiltRule
 
                 override fun camera() = this@MapModel.camera()
+
+                override fun cameraToBe(): MapCamera {
+                    val (lat, lon) = slide?.to ?: return camera()
+                    return camera().copy(lat = lat, lon = lon)
+                }
 
                 override fun place(lat: Double, lon: Double, zoom: Double) {
                     this@MapModel.lat = lat
@@ -111,7 +114,7 @@ internal class MapModel(
     private var isDragging = false
     private var lastZoomChange = 0L
 
-    // A double tap or a +/- button zoomed: the auto zoom waits.
+    // When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
     private var zoomedAt = 0L
 
     private var myLocation: Location? = null
@@ -290,6 +293,7 @@ internal class MapModel(
         fit.dropAll()
         zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
         lastZoomChange = SystemClock.uptimeMillis()
+        zoomedAt = lastZoomChange
         publish()
         // When the crown stops, the frame is composed for the zoom it ended at.
         handler.removeCallbacks(settle)
@@ -533,10 +537,10 @@ internal class MapModel(
         return followed.reached(back.from, turn(back.from.heading, followed.heading, back.share).first, back.share)
     }
 
-    // The core's place of the position: beside the panel, low on an outing.
+    // The core's place of the position: beside the panel, on an outing low while the map is turned.
     private fun followedView(): FollowedView {
         if (!isFollowing || widthPx == 0) return FollowedView(0.0, 0f, 0f)
-        val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing)
+        val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing, isMapTurned)
         val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
@@ -658,7 +662,6 @@ internal class MapModel(
         centerOn(center)
         if (!isThere) return false
         slide = null
-        fit.slideEnded()
         return true
     }
 
@@ -686,6 +689,8 @@ internal class MapModel(
         mapHeading = WearMapNative.nativeTurnMap(turn, mapHeading, bearing(), heading ?: -1.0, force)
         val isTurned = WearMapNative.nativeIsMapTurned(turn, isMapTurned, bearing(), heading ?: -1.0)
         if (isTurned != isMapTurned) {
+            // The position goes low with the turn, or back to the middle.
+            if (outing.isOuting) glideInPlace()
             isMapTurned = isTurned
             onButtonChanged?.invoke()
         }

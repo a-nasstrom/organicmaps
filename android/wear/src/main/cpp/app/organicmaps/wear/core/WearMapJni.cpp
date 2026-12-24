@@ -891,9 +891,10 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
 // Whether the followed position is low on the screen (wearable::screen::IsPositionLow).
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsPositionLow(JNIEnv *, jclass,
                                                                                             jboolean isOuting,
-                                                                                            jboolean isFollowing)
+                                                                                            jboolean isFollowing,
+                                                                                            jboolean isMapTurned)
 {
-  return wearable::screen::IsPositionLow(isOuting, isFollowing);
+  return wearable::screen::IsPositionLow(isOuting, isFollowing, isMapTurned);
 }
 
 // The position's place while the map follows it, as fractions of the screen (wearable::screen::GetFollowedAnchor).

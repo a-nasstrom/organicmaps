@@ -348,9 +348,9 @@ bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const
   return position.SquaredLength(nearest) >= radiusPx * radiusPx;
 }
 
-bool IsPositionLow(bool isOuting, bool isFollowing)
+bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned)
 {
-  return isOuting && isFollowing;
+  return isOuting && isFollowing && isMapTurned;
 }
 
 m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow)

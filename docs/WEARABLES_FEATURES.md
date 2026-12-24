@@ -674,8 +674,8 @@ History: 5fd9bd0, d89e94a, 90ab2c8, 28d0749; the glide to north up after step 7.
 What the user sees: on a bright screen the position's arrow, the map following it and the map's turn glide to
 each new position and heading at the screen's rate instead of jumping (most visible with the saving GPS, a
 position every 20 m, and at the map's turns); the position button brings the map back to the position
-gliding, also its turn and the position's place low on the screen on an outing
-always (the core's `IsPositionLow`), the compass button only turns the map around it. With the wrist down no
+gliding, also its turn and the position's place on the screen on an outing:
+low while the map is turned along the way, in the middle north up (the core's `IsPositionLow`). With the wrist down no
 map is drawn (see [Always On](#always-on)); the camera follows the latest position at once, so the map is
 there when the wrist comes up.
 
@@ -1425,10 +1425,16 @@ Rules:
   with the zoom, by no jump. Without an outing the map is flat.
 - It costs at most 12 tiles a frame at the whole zoom levels of a walk and a ride and 17 between them, as before; the flat
   map turned takes up to 16 and 25.
-- While followed the position is low all the outing, north up on a recording too: leaned back, the map shows more of what
-  is up the screen, and nothing moves as the first direction comes.
+- While followed the position is low when the map is turned along the way: the arrow looks up, more of what is ahead is
+  seen. North up it is in the middle of what the panel leaves, seen as far to every side, in a navigation and in a
+  recording alike (the owner's rule, 2026-12-24); so also before the first direction. The compass button's tap glides
+  between the two.
 - Moved by the user, the map is north up; what is in the screen's middle stays there, and what is under the finger stays
   under it. When the outing or its panel ends, the position glides to its other place.
+- Whatever the user zooms by (the crown, a +/- button, a double tap), the auto zoom leaves that zoom for 10 s, then goes on
+  with the next position (`screen::GetAutoZoom`).
+- A place selected slides over its card in one move, on the leaned map too: a card that comes while the map slides turns
+  the slide, no second one follows it (`MapModel.keepFocusClear`, `MapFit` on Wear OS).
 - An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
 Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,

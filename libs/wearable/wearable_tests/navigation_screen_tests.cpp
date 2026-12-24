@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/position_heading.hpp"
 #include "wearable/tilt.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -14,6 +15,7 @@ namespace navigation_screen_tests
 {
 using namespace wearable::screen;
 using wearable::GetTiltDegrees, wearable::kTiltFlatZoom, wearable::MakeTilt, wearable::Tilt;
+using wearable::IsMapTurned, wearable::MapTurn;
 using wearable::Viewport;
 using wearable::WearableFramework;
 
@@ -342,6 +344,25 @@ UNIT_TEST(NavigationScreen_DoubleTapZoom)
   TEST_EQUAL(GetDoubleTapZoom(11, true /* isRouteWhole */), kDoubleTapCloseZoom, ());
 }
 
+// Whatever the user zoomed by, in or out, on the go: the zoom stays with each position until the wait is over.
+UNIT_TEST(NavigationScreen_UserZoomStays)
+{
+  for (bool const isBicycle : {false, true})
+  {
+    double const speed = isBicycle ? 5 : 1.4;
+    for (double const asked : {4.4, 13.0, 17.2, 19.0})
+    {
+      double zoom = asked;
+      for (double seconds = 0.6; seconds < kAutoZoomWaitSeconds; seconds += 1)
+      {
+        zoom = GetAutoZoom(zoom, isBicycle, speed, seconds);
+        TEST_EQUAL(zoom, asked, (isBicycle, seconds));
+      }
+      TEST_EQUAL(GetAutoZoom(zoom, isBicycle, speed, kAutoZoomWaitSeconds), GetGuidedZoom(isBicycle, speed), ());
+    }
+  }
+}
+
 UNIT_TEST(NavigationScreen_AutoZoomWaits)
 {
   TEST(!MayAutoZoom(0), ());
@@ -351,9 +372,37 @@ UNIT_TEST(NavigationScreen_AutoZoomWaits)
 
 UNIT_TEST(NavigationScreen_PositionLow)
 {
-  TEST(IsPositionLow(true /* isOuting */, true /* isFollowing */), ());
-  TEST(!IsPositionLow(true, false), ("moved away"));
-  TEST(!IsPositionLow(false, true), ("no outing"));
+  TEST(IsPositionLow(true /* isOuting */, true /* isFollowing */, true /* isMapTurned */), ());
+  TEST(!IsPositionLow(true, true, false), ("north up"));
+  TEST(!IsPositionLow(true, false, true), ("moved away"));
+  TEST(!IsPositionLow(false, true, true), ("along the compass without an outing"));
+}
+
+// The way each mode turns the map tells the position's place: along the way and along the compass low, north up in the
+// middle of what the panel leaves, in a navigation and in a recording.
+UNIT_TEST(NavigationScreen_AnchorByOrientation)
+{
+  double constexpr kCourse = 170;
+  double constexpr kPanel = 0.32;
+  for (auto const & [size, isRound] : {std::pair{m2::PointD(384, 384), true}, {m2::PointD(422, 514), false}})
+  {
+    auto const anchor = [&](MapTurn turn, double course)
+    {
+      bool const isTurned = IsMapTurned(turn, false /* wasTurned */, course, -1 /* look */);
+      return GetFollowedAnchor(size, isRound, kPanel, IsPositionLow(true, true, isTurned));
+    };
+    auto const middle = GetFollowedAnchor(size, isRound, kPanel, false /* isLow */);
+    TEST_ALMOST_EQUAL_ABS(middle.y, 0.5, 1 / size.y, (size));
+    // A navigation turns the map along the way, a recording along the compass, else the course.
+    for (auto const turn : {MapTurn::AlongWay, MapTurn::AlongCompass})
+    {
+      TEST_GREATER(anchor(turn, kCourse).y, 0.65, (size));
+      TEST_ALMOST_EQUAL_ABS(anchor(turn, kCourse).x, middle.x, 1e-9, (size));
+      // No direction known yet: the map is still north up.
+      TEST_EQUAL(anchor(turn, -1), middle, (size));
+    }
+    TEST_EQUAL(anchor(MapTurn::NorthUp, kCourse), middle, (size));
+  }
 }
 
 UNIT_TEST(NavigationScreen_FollowedAnchor)

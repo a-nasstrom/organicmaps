@@ -114,8 +114,8 @@ double constexpr kDoubleTapOverviewZoom = 13;
 // overview at any zoom: the tap goes in from it, a level nearer at least (a short one is shown at the close zoom).
 double GetDoubleTapZoom(double zoom, bool isRouteWhole);
 
-// The auto zoom of the navigation waits this long after a double tap or a +/- button, as the moved map comes back to
-// the position: else the overview asked for goes with the next position.
+// The auto zoom of the navigation waits this long after any zoom of the user's (the crown, a +/- button, a double tap),
+// as the moved map comes back to the position: else the zoom asked for goes with the next position.
 double constexpr kAutoZoomWaitSeconds = 10;
 
 bool MayAutoZoom(double secondsSinceZoom);
@@ -142,10 +142,11 @@ bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double
 // white capsule and cuts the name.
 bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule);
 
-// The followed position is low on the screen (GetFollowedAnchor) on an outing, a navigation or a recording: the map is
-// leaned back all the while (GetTiltDegrees) and shows more of what is up the screen; the compass only turns the map
-// around the position, also north up, and nothing moves as the first direction comes.
-bool IsPositionLow(bool isOuting, bool isFollowing);
+// The followed position is low on the screen (GetFollowedAnchor) on an outing, a navigation or a recording alike, while
+// the map is turned along the way (IsMapTurned): the arrow looks up and more of what is ahead is seen. North up the way
+// may go anywhere: the position is in the middle, seen as far to every side (the owner's rule of 2026-12-24). The lean
+// (GetTiltDegrees) is the same in both.
+bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned);
 
 // Where the position is while the map follows it, as fractions of the screen from its left top corner, one place for
 // both watches. Across, the middle of the map that a panel at the left edge, panelWidth of the screen's width, leaves
