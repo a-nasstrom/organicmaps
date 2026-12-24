@@ -617,7 +617,8 @@ What the user sees: the position button is a compass needle (red north, white so
 showing where the north is by the watch's compass, whichever way the map is turned.
 - Map moved: a tap brings it back to the position.
 - On the position, not navigating: a tap turns the map with the user (heading up), another back north up. Moving the
-  map ends it. Without an outing it turns along the compass; on a recording along the way, however the watch is held,
+  map ends it: the map stays turned as it was, the next tap brings it back to the position, north up. Without an
+  outing it turns along the compass; on a recording along the way, however the watch is held,
   as navigating (the owner's rule, 2026-12-24; along the compass until then).
 - Navigating: the map turns by the way (the course; standing, the last course is held 8 s, so the wrist's turns do
   not turn the map at each stop; then, and before the first course, the compass; with neither it is north up, the
@@ -625,8 +626,12 @@ showing where the north is by the watch's compass, whichever way the map is turn
   the way.
 - On a map turned so the position's arrow always looks up: by the compass too once the map goes by it. North up it keeps
   the outing's last course.
-- The Compass setting off: no compass at all (the sensor off), the button is the position's arrow, which
-  turns only with the movement.
+- The Compass setting off: no compass at all (the sensor off), the position's arrow turns only with the movement. On an
+  outing the button turns the map along the way and back north up as with the compass on (the owner's decision,
+  2026-12-24; until then it only brought the map back to the position): before the first direction the map stays north
+  up, the position in the middle; standing it stays as it was, and the needle shows the map's north. Without an outing
+  the button only brings the map back to the position (`MayTurnMap`). Switched off on a map the compass turned, the map
+  goes along the way, or north up until the next course; as the outing ends, north up.
 
 Rules:
 - The map's heading changes only by 5° or more (fewer frames). A north up map is not turned by the
@@ -643,12 +648,35 @@ Rules:
   until below 0.5 m/s. Slower or standing, the last trusted course is held 8 s, never a standing GPS's, then it is
   gone; without any position, after 60 s (review 8 P1-3). Without the GPS's course, the course of the last positions:
   two steps in a row the same way (within 45°), each beyond 10 m and both fixes' accuracies, trusted by the GPS's
-  speed when it gives one, never a single jump (review 8 P1-4). Turned back (120° or more off the course), one step is
-  enough, from the turn itself: 10 m beyond both accuracies in at least 4 s, each position within a quarter of the way
-  from where an even walk would be, while moving for sure (`FindTurnBack`); at 1.4 m/s the arrow turns 8 s after the
-  user, it took 28–38 s when the steps began before the turn. A noise of 3–6 m turns it no oftener than before; then,
-  or by a quarter turn off a route, the two steps are waited for. NaN in a reading or a fix is ignored. The power plan's heading filter of 5°
-  is applied by the core on both (watchOS's system does it again before).
+  speed when it gives one, never a single jump (review 8 P1-4). NaN in a reading or a fix is ignored. The power plan's
+  heading filter of 5° is applied by the core on both (watchOS's system does it again before).
+- Those 8 s count from the stop itself, not from the automatic pause some 13 to 23 s later (Wear recheck 4, P3-1). By
+  the GPS's speed below 0.5 m/s; without it by the positions (`PositionHeading::FindStop`, `GetSilentStop`, our
+  choices): their even way over 8 s or more is under a quarter of the speed before, three of its errors added; or, with
+  a distance filter, no position for three times the time one was due in. The automatic pause's own rule is unchanged.
+  With a position each 5 m the course is gone 7 to 10 s after the stop on foot, 8 s by bicycle; 14 to 21 s on foot
+  with one each 10 m (the saving GPS); on noise of 3 m some 21 s on foot, 13 s by bicycle. It was 20 to 23 s on foot with
+  one each 5 m, 28 to 30 s with one each second. On such noise on foot the course is lost on the way for some 8 s once in some 15 minutes,
+  the map then going by the compass; on 1 m never.
+- After that stop only a clear way sets off anew (below), so a jump of the GPS does not turn the arrow back (P2-1:
+  noise of 3 m with a position 11 m off).
+- Turned back without the GPS's course (`PositionHeading::FindNewWay`, our choices): while moving for sure, the positions
+  of the last 30 s are fitted by an even way, a bend and an even way back, and by the way before and standing since then.
+  A turn is 135° or more, as fast as before (0.6 to 1.6 times), 8 m back already, and five times nearer to the
+  positions than standing is. On foot the arrow turns 6 to 8 s after the user, by bicycle 2 s; on noise of 1 m 9 s (13 at
+  most), of 3 m 16 s. Until 2026-12-24 it was told by the ends of the way: standing, with a position each 5 m only,
+  noise of 3 m was taken for a turn, as the stop itself is told some 27 s late on such noise. So a step against the
+  course (more than a quarter turn off it) also waits until it is five times the positions' own noise. Standing a
+  minute on noise that wanders by 3 m the arrow and the map do not turn; by 4 to 6 m at up to 1 stop of 100 on foot (it
+  was 16 to 51).
+- Set off after a stop without the GPS's course: the session tells the moving 15 to 30 m late (the automatic pause's
+  own rule, unchanged), but the way is told before it, by the same fit: at least 4 positions, 0.7 m/s, 10 m already,
+  eight times nearer to the positions than standing. On foot the arrow and the map go along the way some 11 s after the
+  user set off, 12 at most without noise (15 back the way they came), instead of 27; by bicycle 3 to 4 s instead of 7.
+  After any stop of 10 s or more, so also right after the automatic pause, the map does not go back to the compass on
+  the way. The way is kept until the session tells the moving. With a position each 10 m (the saving GPS) it stays 20 s. Standing
+  3 minutes on noise of 3 to 4 m it is taken for a way at up to 1 stop of 100, of 6 m at 6 to 17, most of them where the
+  automatic pause itself ends by such noise.
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
   fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
@@ -680,7 +708,7 @@ Rules:
 
 Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes and its
 glide); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
-(the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `TurnMap` (where the map turns, by 5°); the heading is passed to the
+(the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `MayTurnMap` (the button turns the map), `TurnMap` (where the map turns, by 5°); the heading is passed to the
 renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
@@ -690,7 +718,8 @@ watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `us
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`isHeadingUp`, `updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `PositionMarker.kt`, `PositionHeading.kt`
+`updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `MapTurning.kt` (`isHeadingUp`), `ShownPosition.kt`,
+`PositionMarker.kt`, `PositionHeading.kt`
 (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
 `WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeMapTurn`, `nativeTurnMap`,
 `PositionButton.kt` (the
@@ -704,7 +733,9 @@ Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark
 `PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, the tracker's moving and lost); `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
-sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no compass, the derived course);
+sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no
+compass, the map turned with the Compass setting off, the derived course, standing on the recheck's noise with a jump, the
+course gone soon after the stop and going on after one);
 regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
@@ -1480,11 +1511,15 @@ Rules:
   seen. North up it is in the middle of what the panel leaves, seen as far to every side, in a navigation and in a
   recording alike (the owner's rule, 2026-12-24); so also before the first direction. The compass button's tap glides
   between the two.
-- Moved by the user, the map is north up; what is in the screen's middle stays there, and what is under the finger stays
-  under it. When the outing or its panel ends, the position glides to its other place.
+- Moved by the user, or a place selected on it, the map stays turned as it was, as the phone's (north up until
+  2026-12-24: it turned in one frame, the arrow with it); what is in the screen's middle stays there, and what is under
+  the finger stays under it. An area shown (a route, a track) and a place shown from a list are north up. When the
+  outing or its panel ends, the position glides to its other place.
 - Whatever the user zooms by (the crown, a +/- button, a double tap), the auto zoom leaves that zoom for 10 s, then goes on
-  with the next position (`screen::GetAutoZoom`).
-- A place selected slides over its card in one move, on the leaned map too: a card that comes while the map slides turns
+  with the next position (`screen::GetAutoZoom`). It goes there by the buttons' glide of 0.3 s (`animateZoom`), at once
+  only off a bright screen.
+- A place selected slides over its card in one move, on the leaned and turned map too, the map's center coming from the
+  followed position's place to the screen's middle by the same move: a card that comes while the map slides turns
   the slide, no second one follows it (`MapModel.keepFocusClear`, `MapFit` on Wear OS).
 - An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
@@ -1492,7 +1527,8 @@ Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`
 `screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
 `tilt.*`; `libs/cpu_render/outdoor_places.*` (`IsPass`).
 
-watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `glideInPlace`, `frameCamera`), `MapLabelsView.swift`.
+watchOS: `MapModel.swift` (`updateOuting`, `stopFollowing`, `leftView`, `glideInPlace`, `frameCamera`),
+`MapLabelsView.swift`.
 
 Wear OS: `MapModel.kt`, `MapRenderer.kt`, `FrameShape.kt`, `LabelPainter.kt`.
 

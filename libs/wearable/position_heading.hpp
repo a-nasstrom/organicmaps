@@ -97,13 +97,18 @@ enum class MapTurn
 // the compass.
 MapTurn GetMapTurn(bool isOuting, bool isHeadingUp);
 
+// Whether the position button turns the map. With the Compass setting off only on an outing, where the map goes along
+// the way (the owner's rule, 2026-12-24); without one there is nothing to turn it by.
+bool MayTurnMap(bool isOuting, bool usesCompass);
+
 // The watch's look (the compass) and the user's way (the GPS course, or the course of the last positions when the GPS
 // gives none), each smoothed by its HeadingMean. Moving or standing itself is the workout's (WorkoutSession, else the
 // map's PositionTracker with the same stop), told by SetMoving: while it says moving, the course is trusted from
-// kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, never. Where
-// nothing says, from kCourseTrustedSpeed until below kCourseUntrustedSpeed. Untrusted, the last course is held for
-// kHeldCourseSeconds, then it is gone (no direction for the arrow; the map turns as before a course); without any
-// position, for kCourseLifetimeSeconds (review 8 P1-3).
+// kCourseUntrustedSpeed, so that a slow climb's switchbacks are followed (review 8 P0-1); not moving, only a way set
+// off on for sure, which the session tells some 20 s later (FindNewWay). Where nothing says, from kCourseTrustedSpeed
+// until below kCourseUntrustedSpeed. Untrusted, the last course is held for kHeldCourseSeconds from the stop itself,
+// not the session's (FindStop), then it is gone (no direction for the arrow; the map turns as before a course); without
+// any position, for kCourseLifetimeSeconds (review 8 P1-3).
 class PositionHeading
 {
 public:
@@ -112,6 +117,9 @@ public:
   // The power plan's heading filter (PowerPlan::m_headingFilterDegrees): smaller changes of the compass are not taken,
   // as watchOS's own headingFilter does before they come.
   void SetCompassFilter(double degrees) { m_compassFilterDegrees = degrees; }
+  // The power plan's distance filter in meters: with one a user standing gets no positions. 0 without one, and while
+  // the app rests the GPS itself.
+  void SetDistanceFilter(double meters) { m_distanceFilterMeters = meters; }
   // A reading from the true north; one the system calls invalid or unreliable is not passed.
   void OnCompass(double degrees, double seconds);
   // The compass stopped: an old look would point wrong.
@@ -143,21 +151,33 @@ public:
   bool IsSettled() const { return m_look.IsSettled() && m_course.IsSettled(); }
 
 private:
-  // The course of the positions since then; isTurn when it is a turn for sure.
-  void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isTurn = false);
+  // The course of the positions since then; isNewWay by FindNewWay, also while the session does not say moving yet.
+  void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay = false);
   bool IsCourseGone(double seconds) const;
   struct Anchor;
-  // The position the user turned back at and has walked from to the last one; none while going on.
-  std::optional<Anchor> FindTurnBack() const;
+  // Where the user turned back, or set off from a stop the session still tells: the last positions are of an even way
+  // from there, by much more than of having stood since some time, as noise makes them. None while going on or
+  // standing.
+  std::optional<Anchor> FindNewWay();
+  // The user stands since then, long before the session tells it: the course is held from there. By the last positions,
+  // hardly farther along in kHeldCourseSeconds or more than their noise; by none for twice the time one was due in.
+  std::optional<double> FindStop() const;
+  std::optional<double> GetSilentStop(double seconds) const;
+  void StandSince(double since);
   // The user went straight on where the route turned last.
   bool IsTurnPassed() const;
 
   HeadingMean m_look;
   HeadingMean m_course;
   double m_compassFilterDegrees = 0;
+  double m_distanceFilterMeters = 0;
   std::optional<double> m_lastCompass;
   bool m_isCourseTrusted = false;
   std::optional<bool> m_isMoving;
+  // Told by the positions (FindStop, GetSilentStop), until a new way or the session's next moving.
+  bool m_isStanding = false;
+  // The last trusted course is of a way set off on before the session told the moving.
+  bool m_isSetOff = false;
   bool m_isOuting = false;
   // Since when no trusted course came while slower or standing.
   std::optional<double> m_untrustedSince;
@@ -166,8 +186,8 @@ private:
 
   // The course of the last positions when the GPS gives none (positions from the phone, or ten meters apart): from two
   // steps in a row the same way, each beyond the fixes' accuracies, never from one jump (review 8 P1-4); trusted by
-  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more: there one step
-  // is enough, from the turn itself, walked evenly over several positions while moving for sure (FindTurnBack).
+  // the GPS's speed when it has one. Turned back, the steps begun before the turn took up to 40 m more, and setting off
+  // the session tells the moving 15 to 30 m late: there the way itself is told from standing (FindNewWay).
   struct Anchor
   {
     double m_lat = 0;
@@ -183,6 +203,7 @@ private:
   };
   // The last trusted course as it came, not smoothed, and since when the positions it is of are.
   double m_lastCourse = 0;
+  double m_lastCourseSpeed = 0;
   double m_courseFromSeconds = 0;
   // The route's directions the user went along that the course may still be of, and until when; the last one the
   // latest.
@@ -197,8 +218,9 @@ private:
   std::vector<RouteCourse> m_routeCourses;
   Anchor m_lastFix;
   std::optional<Anchor> m_anchor;
-  // The last positions without the GPS's course, for FindTurnBack.
+  // The last positions without the GPS's course, for FindNewWay, and how far they are off the ways they are of.
   std::vector<Anchor> m_lastFixes;
+  double m_noiseMeters = 0;
   std::optional<Step> m_lastStep;
   double m_fixSpeed = -1;
   double m_fixSeconds = 0;

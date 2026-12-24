@@ -437,6 +437,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingCompassFilter(heading: Long, degrees: Double)
 
+    /** The power plan's distance filter: with one a user standing gets no positions; 0 while the GPS rests. */
+    @JvmStatic
+    external fun nativeHeadingDistanceFilter(heading: Long, meters: Double)
+
     /** A reliable reading of the compass, degrees from the true north. */
     @JvmStatic
     external fun nativeHeadingCompass(heading: Long, degrees: Double, seconds: Double)
@@ -480,6 +484,10 @@ internal object WearMapNative {
      */
     @JvmStatic
     external fun nativeMapTurn(isOuting: Boolean, isHeadingUp: Boolean): Int
+
+    /** The position button turns the map: with the Compass setting off only on an outing (wearable::MayTurnMap). */
+    @JvmStatic
+    external fun nativeMayTurnMap(isOuting: Boolean, usesCompass: Boolean): Boolean
 
     /** The map's heading after a change (wearable::TurnMap): turned only by 5° or more unless forced. */
     @JvmStatic

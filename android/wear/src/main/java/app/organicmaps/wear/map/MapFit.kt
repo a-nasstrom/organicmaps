@@ -214,9 +214,9 @@ internal class MapFit(private val host: Host) {
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
         val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
         if (move[0] == 0f && move[1] == 0f) return
-        // Where it is to be on the map the slide leaves, north up, whatever the map was turned to.
+        // Where it is to be on the map the slide leaves, turned as it is now.
         val slid =
-            camera.leftNorthUp()
+            camera.centered()
                 .showing(focusLat to focusLon, point[0] + move[0], point[1] + move[1], width, height, tileSize)
         host.slideTo(slid.lat, slid.lon)
     }

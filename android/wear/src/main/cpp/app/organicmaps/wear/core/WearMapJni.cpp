@@ -670,6 +670,13 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
   reinterpret_cast<wearable::PositionHeading *>(heading)->SetCompassFilter(degrees);
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingDistanceFilter(JNIEnv *, jclass,
+                                                                                                jlong heading,
+                                                                                                jdouble meters)
+{
+  reinterpret_cast<wearable::PositionHeading *>(heading)->SetDistanceFilter(meters);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCompass(JNIEnv *, jclass,
                                                                                          jlong heading, jdouble degrees,
                                                                                          jdouble seconds)
@@ -732,6 +739,14 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMapTur
                                                                                   jboolean isHeadingUp)
 {
   return static_cast<jint>(wearable::GetMapTurn(isOuting, isHeadingUp));
+}
+
+// Whether the position button turns the map (wearable::MayTurnMap).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayTurnMap(JNIEnv *, jclass,
+                                                                                         jboolean isOuting,
+                                                                                         jboolean usesCompass)
+{
+  return wearable::MayTurnMap(isOuting, usesCompass);
 }
 
 // The map's heading after a change (wearable::TurnMap).

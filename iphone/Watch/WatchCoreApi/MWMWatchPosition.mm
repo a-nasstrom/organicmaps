@@ -357,6 +357,11 @@ static_assert(wearable::kLookColorsCount == 30);
   _heading.SetCompassFilter(degrees);
 }
 
+- (void)setDistanceFilter:(double)meters
+{
+  _heading.SetDistanceFilter(meters);
+}
+
 - (void)addCompass:(double)degrees
 {
   _heading.OnCompass(degrees, Now());
@@ -404,6 +409,11 @@ static_assert(wearable::kLookColorsCount == 30);
 {
   _heading.Advance(Now());
   return _heading.IsSettled();
+}
+
++ (BOOL)mayTurnMapOnOuting:(BOOL)isOuting usesCompass:(BOOL)usesCompass
+{
+  return wearable::MayTurnMap(isOuting, usesCompass);
 }
 
 + (double)turnMapOnOuting:(BOOL)isOuting

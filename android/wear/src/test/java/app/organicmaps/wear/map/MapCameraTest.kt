@@ -1,6 +1,7 @@
 package app.organicmaps.wear.map
 
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.tan
 import org.junit.Assert.assertEquals
@@ -61,7 +62,7 @@ class MapCameraTest {
                 val following = MapCamera(42.5, 1.52, 17.0, heading, 61f, 83f, tilt(degrees))
                 // MapModel.stopFollowing, then a place slid to a point of the map (MapFit.keepFocusClear).
                 val middle = following.fromScreen(192f, 192f, 384, 384, tileSize)
-                val left = following.leftNorthUp().copy(lat = middle[0], lon = middle[1])
+                val left = following.centered().copy(lat = middle[0], lon = middle[1])
                 val seen = following.toScreen(left.lat, left.lon, 384, 384, tileSize)
                 assertEquals(192f, seen[0], 0.5f)
                 assertEquals(192f, seen[1], 0.5f)
@@ -70,6 +71,35 @@ class MapCameraTest {
                 val shown = slid.toScreen(place[0], place[1], 384, 384, tileSize)
                 assertEquals(232f, shown[0], 0.5f)
                 assertEquals(162f, shown[1], 0.5f)
+            }
+        }
+    }
+
+    @Test
+    fun aSlideFromTheFollowingIsOneSmoothMove() {
+        for (degrees in listOf(0.0, 25.0, 30.0)) {
+            for (heading in listOf(0.0, 90.0, 272.0)) {
+                val tilt = tilt(degrees)
+                val following = MapCamera(42.5, 1.52, 17.0, heading, 0f, 83f, tilt)
+                val place = following.fromScreen(265f, 90f, 384, 384, tileSize)
+                // MapModel.slideTo: the place comes to the middle.
+                val end = following.centered().showing(place[0] to place[1], 192f, 192f, 384, 384, tileSize)
+                val view = FollowedView.at(heading, doubleArrayOf(0.5, 0.5 + 83.0 / 384), 384, 384)
+                val slide = Slide(following.lat to following.lon, view, end.lat to end.lon, 0)
+                var last = floatArrayOf(265f, 90f)
+                for (now in 0L..352L step 16) {
+                    val share = slide.share(now)
+                    val (lat, lon) = slide.center(share)
+                    val camera = slide.view.centered(share).camera(lat, lon, 17.0, tilt)
+                    assertEquals(heading, camera.heading, 0.0)
+                    val point = camera.toScreen(place[0], place[1], 384, 384, tileSize)
+                    // Eased out: the first frames go the farthest, never at once.
+                    val step = hypot(point[0] - last[0], point[1] - last[1])
+                    assert(if (now == 0L) step < 0.5f else step < 32f) { "$degrees $heading $now: $step" }
+                    last = point
+                }
+                assertEquals(192f, last[0], 0.5f)
+                assertEquals(192f, last[1], 0.5f)
             }
         }
     }
