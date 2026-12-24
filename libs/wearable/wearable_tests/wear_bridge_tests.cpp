@@ -14,9 +14,9 @@
 
 #include "platform/local_country_file.hpp"
 
-#include "indexer/data_source.hpp"
-
 #include "geometry/mercator.hpp"
+
+#include "indexer/data_source.hpp"
 
 #include "base/file_name_utils.hpp"
 
