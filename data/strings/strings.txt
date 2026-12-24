@@ -50496,6 +50496,27 @@ en = Junction
 ru = Развилка
 uk = Розвилка
 
+[watch_direction]
+comment = Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short.
+tags = android-wear,apple-watch
+en = Direction
+ru = Направление
+uk = Напрямок
+
+[watch_clear_direction]
+comment = Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short.
+tags = android-wear,apple-watch
+en = Clear the direction
+ru = Убрать направление
+uk = Прибрати напрямок
+
+[watch_point_reached]
+comment = Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short.
+tags = android-wear,apple-watch
+en = You are at the point
+ru = Вы у цели
+uk = Ви біля цілі
+
 [watch_outing_screen]
 comment = Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing.
 tags = android-wear,apple-watch
