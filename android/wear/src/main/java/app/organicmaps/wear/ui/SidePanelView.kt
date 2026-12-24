@@ -81,6 +81,8 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
             configuration.screenHeightDp.toFloat(),
             panel.share.toFloat(),
             configuration.isScreenRound,
+            // Over what covers the numbers too.
+            hasTurn = panel.turn != null || panel.metersToRoute != null || areNumbersCovered,
         )
     // The sizes are shares of the screen: neither scaled as a small screen's lists are (WearApp), nor by the system's
     // font size.
@@ -101,12 +103,9 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
         ) {
             val turn = state.shownTurn
             val shownTurn = panel.turn
-            // Over what covers the numbers too.
-            val metersToRoute = panel.metersToRoute
-            val isTop = shownTurn != null || metersToRoute != null || areNumbersCovered
-            TopRow(panel, place, if (isTop) Slot.TOP else Slot.TOP_WITHOUT_TURN)
+            StateRow(panel, place)
             if (turn != null && shownTurn != null) TurnRows(turn, shownTurn, place)
-            metersToRoute?.let { OffRouteRows(it, place) }
+            panel.metersToRoute?.let { OffRouteRows(it, place) }
             if (!areNumbersCovered) {
                 MainRows(state, panel, place)
                 LineRows(state, panel, place)
@@ -119,31 +118,48 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
 /**
  * Where the rows are, from the top down in shares of the screen's height: in the order and the proportions of the
  * reference (docs/wearables_research/screens/popka_side.png), but nearer to the middle, where the circle leaves them
- * room between their gaps ([PanelPlace]), and all at the right. For a text its capitals, not its line.
+ * room between their gaps ([PanelPlace]), and all at the right. For a text its capitals, not its line. Without a turn
+ * (`free`) the large number is in the middle of the screen, where the panel is widest, the rest close around it.
  */
-internal enum class Slot(val top: Float, val bottom: Float) {
-    TOP(0.177f, 0.207f),
-    TOP_WITHOUT_TURN(0.395f, 0.425f),
-    ARROW(0.238f, 0.350f),
-    TURN_DISTANCE(0.381f, 0.424f),
-    MAIN(0.468f, 0.580f),
-    UNIT(0.600f, 0.629f),
-    LINE(0.678f, 0.717f),
+internal enum class Slot(private val withTurn: Span, private val free: Span) {
+    // The heart rate, or in its place why the numbers are not of now.
+    STATE(Span(0.169f, 0.201f), Span(0.353f, 0.400f)),
+    ARROW(Span(0.238f, 0.350f)),
+    TURN_DISTANCE(Span(0.381f, 0.424f)),
+    MAIN(Span(0.468f, 0.580f), Span(0.444f, 0.556f)),
+    UNIT(Span(0.600f, 0.629f), Span(0.576f, 0.605f)),
+    LINE(Span(0.678f, 0.717f), Span(0.643f, 0.682f)),
 
     // Two lines in the place of one.
-    FIRST_OF_TWO(0.667f, 0.701f),
-    SECOND_OF_TWO(0.728f, 0.762f),
-    HANDLE(0.800f, 0.830f),
+    FIRST_OF_TWO(Span(0.667f, 0.701f), Span(0.640f, 0.678f)),
+    SECOND_OF_TWO(Span(0.728f, 0.762f), Span(0.706f, 0.744f)),
+    HANDLE(Span(0.800f, 0.830f)),
+    ;
+
+    constructor(span: Span) : this(span, span)
+
+    fun span(hasTurn: Boolean): Span = if (hasTurn) withTurn else free
+
+    class Span(val top: Float, val bottom: Float)
 }
 
 /** The panel on a screen of the size in dp: the width the circle leaves a row at its height. */
-internal class PanelPlace(val width: Float, val height: Float, val share: Float, val isRound: Boolean) {
+internal class PanelPlace(
+    val width: Float,
+    val height: Float,
+    val share: Float,
+    val isRound: Boolean,
+    val hasTurn: Boolean,
+) {
     /** Of the line at the panel's edge. */
     val line: Float get() = width * LINE_SHARE
+
+    fun span(slot: Slot): Slot.Span = slot.span(hasTurn)
 
     fun left(slot: Slot): Float {
         val gap = width * RIM_GAP
         if (!isRound) return gap
+        val slot = span(slot)
         val far = maxOf(abs(slot.top - HALF), abs(slot.bottom - HALF)) * height
         val radius = width * HALF
         return gap + radius - sqrt((radius * radius - far * far).coerceAtLeast(0f))
@@ -186,11 +202,12 @@ private fun BoxScope.InSlot(
 ) {
     val left = place.left(slot)
     val room = (place.right - left).dp
-    val height = (place.height * (slot.bottom - slot.top)).dp
+    val span = place.span(slot)
+    val height = (place.height * (span.bottom - span.top)).dp
     Box(
         Modifier
             .align(Alignment.TopStart)
-            .absoluteOffset(left.dp, (place.height * slot.top).dp)
+            .absoluteOffset(left.dp, (place.height * span.top).dp)
             .size(room, height)
             .then(modifier),
         contentAlignment = Alignment.CenterEnd,
@@ -203,27 +220,35 @@ private fun BoxScope.Handle(place: PanelPlace) = InSlot(place, Slot.HANDLE) {
     Symbol(R.drawable.ic_expand_less, palette.secondaryText, (place.height * HANDLE_ICON).dp)
 }
 
-// The heart rate, or in its place why the numbers are not of now.
+// The heart rate, or in its place, as heavy, why the numbers are not of now; with neither nothing keeps the place.
 @Composable
-private fun BoxScope.TopRow(panel: SidePanel, place: PanelPlace, slot: Slot) = InSlot(place, slot) { room ->
-    val sign = (place.height * STATE_SIGN).dp
+private fun BoxScope.StateRow(panel: SidePanel, place: PanelPlace) = InSlot(place, Slot.STATE) { room ->
+    val sign = (place.height * if (place.hasTurn) STATE_SIGN else FREE_STATE_SIGN).dp
     when (panel.state) {
         SidePanel.State.CURRENT ->
             panel.heartRate?.let {
                 val text = it.roundToInt().toString()
                 val title = stringResource(Metric.HEART_RATE.title)
-                val size = place.text(HEART_TEXT)
+                val size = place.text(if (place.hasTurn) HEART_TEXT else FREE_HEART_TEXT)
                 val color = panel.heartZone?.let(::zoneColor) ?: palette.heart
                 Box(Modifier.told("$title, $text"), contentAlignment = Alignment.CenterEnd) {
                     NumberWithSign(text, size, palette.primaryText, R.drawable.ic_heart_filled to color, room)
                 }
             }
 
-        SidePanel.State.POSITION_LOST -> Box(Modifier.requiredSize(sign)) { NoPositionSign(sign) }
+        SidePanel.State.POSITION_LOST -> StateSign(sign * ROUND_SIGN, margin = 1f / 24) { NoPositionSign(it) }
 
-        SidePanel.State.PAUSED, SidePanel.State.AUTO_PAUSED ->
-            Box(Modifier.requiredSize(sign)) { PausedSign(panel.state == SidePanel.State.AUTO_PAUSED, sign) }
+        SidePanel.State.PAUSED -> StateSign(sign, margin = 5f / 24, side = 6f / 24) { PausedSign(isAuto = false, it) }
+
+        SidePanel.State.AUTO_PAUSED -> StateSign(sign * ROUND_SIGN, margin = 2f / 24) { PausedSign(isAuto = true, it) }
     }
+}
+
+// As high as given without the icon's own margins, which are of its size: the one at its side is let over the gap.
+@Composable
+private fun StateSign(height: Dp, margin: Float, side: Float = margin, icon: @Composable (Dp) -> Unit) {
+    val size = height / (1 - 2 * margin)
+    Box(Modifier.absoluteOffset(x = size * side).requiredSize(size)) { icon(size) }
 }
 
 // A bare arrow; near, or just told, it and its distance are larger.
@@ -303,7 +328,7 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
             }
         val color = if (isLeftToStart) palette.approach else palette.accent
         InSlot(place, slot, Modifier.told(fieldDescription(state, panel, field))) { room ->
-            val size = place.text(if (isSingle) LINE_TEXT else TWO_LINES_TEXT)
+            val size = place.text(if (isSingle || !place.hasTurn) LINE_TEXT else TWO_LINES_TEXT)
             NumberWithSign(fieldText(state, field), size, color, icon to color, room)
         }
     }
@@ -448,8 +473,10 @@ private const val MS_PER_S = 1000.0
 private const val NARROW_SPACE = '\u202F'
 
 // Of the screen's height, measured as the slots are: the texts by their font's size, the icons with their margins.
-private const val HEART_TEXT = 0.042f
-private const val STATE_SIGN = 0.065f
+private const val HEART_TEXT = 0.045f
+private const val FREE_HEART_TEXT = 0.066f
+private const val STATE_SIGN = 0.060f
+private const val FREE_STATE_SIGN = 0.075f
 private const val HANDLE_ICON = 0.1f
 private const val TURN_ICON = 0.142f
 private const val TURN_ICON_MARGIN = 0.12f
@@ -461,6 +488,9 @@ private const val LINE_TEXT = 0.055f
 private const val TWO_LINES_TEXT = 0.048f
 private const val EMPHASIS = 1.15f
 private const val DISTANCE = "000"
+
+// Of a pause's bars: a round sign as high looks smaller.
+private const val ROUND_SIGN = 1.15f
 
 // The sign beside a number, of the size of its text.
 private const val SIGN_SHARE = 0.92f

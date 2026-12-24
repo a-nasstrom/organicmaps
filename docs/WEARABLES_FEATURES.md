@@ -110,6 +110,10 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - On Wear OS every row ends at the line on the right (the owner's choice of 2026-12-23), 3% of the screen's width from it
   and at least as far from the screen's edge; a sign is on the right of its number, where it stays as the digits change,
   the speed's unit under it.
+- On Wear OS the heart rate and the signs of a pause, an automatic one and a lost position have one place and one weight:
+  another state changes the sign and the number's brightness, nothing moves. With neither a heart rate nor a sign the
+  place is left out. Without a turn the large number is in the middle of the screen, where the round panel is widest, the
+  state right over it and the lines right under it, both larger than beside a turn.
 - On the Apple Watch every row stays in the middle (the owner's choice of the same day), at least 5% of the screen's
   width free on the left, 4% before the line, a sign on the left of its number; the last row is above the corner's curve
   on every size.

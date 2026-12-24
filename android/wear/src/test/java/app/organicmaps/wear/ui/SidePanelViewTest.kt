@@ -19,10 +19,11 @@ class SidePanelViewTest {
 
     @Test
     fun everyRowKeepsItsGaps() {
-        listOf(PanelPlace(192f, 192f, 0.32f, true), PanelPlace(240f, 240f, 0.32f, true)).forEach { round ->
+        (places(192f) + places(240f)).forEach { round ->
             val radius = round.width / 2
             Slot.entries.forEach { slot ->
-                listOf(slot.top, slot.bottom).forEach { y ->
+                val span = round.span(slot)
+                listOf(span.top, span.bottom).forEach { y ->
                     val fromMiddle = (y - 0.5f) * round.height
                     val rim = radius - sqrt(radius * radius - fromMiddle * fromMiddle)
                     assertTrue(slot.name, round.left(slot) - rim > 0.0299f * round.width)
@@ -35,6 +36,9 @@ class SidePanelViewTest {
             assertTrue(round.right - round.left(Slot.MAIN) > 0.235f * round.width)
         }
     }
+
+    private fun places(side: Float) =
+        listOf(true, false).map { PanelPlace(side, side, 0.32f, isRound = true, hasTurn = it) }
 
     // What a screen reader tells beside each number.
     @Test
@@ -62,16 +66,27 @@ class SidePanelViewTest {
     @Test
     fun theSlotsFollowOneAnother() {
         val two = setOf(Slot.FIRST_OF_TWO, Slot.SECOND_OF_TWO)
-        val slots = Slot.entries - Slot.TOP_WITHOUT_TURN
-        (slots - two).zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
-        val withTwo = slots - Slot.LINE
-        withTwo.zipWithNext { upper, lower -> assertTrue("$upper $lower", upper.bottom < lower.top) }
-        assertTrue(Slot.TOP_WITHOUT_TURN.bottom < Slot.MAIN.top)
+        val ofTurn = setOf(Slot.ARROW, Slot.TURN_DISTANCE)
+        listOf(true, false).forEach { hasTurn ->
+            val slots = if (hasTurn) Slot.entries else Slot.entries - ofTurn
+            listOf(slots - two, slots - Slot.LINE).forEach { rows ->
+                rows.zipWithNext { upper, lower ->
+                    assertTrue("$upper $lower", upper.span(hasTurn).bottom < lower.span(hasTurn).top)
+                }
+            }
+        }
+    }
+
+    // Without a turn, where the circle leaves the panel its whole width.
+    @Test
+    fun theLargeNumberIsInTheMiddle() {
+        val main = Slot.MAIN.span(hasTurn = false)
+        assertEquals(0.5f, (main.top + main.bottom) / 2, 0.001f)
     }
 
     @Test
     fun aRectangularScreenLeavesEveryRowTheSame() {
-        val square = PanelPlace(180f, 210f, 0.38f, isRound = false)
+        val square = PanelPlace(180f, 210f, 0.38f, isRound = false, hasTurn = true)
         assertEquals(1, Slot.entries.map { square.left(it) }.distinct().size)
         assertEquals(0.03f * square.width, square.left(Slot.MAIN), 0.01f)
         assertEquals(0.03f * square.width, square.share * square.width - square.line - square.right, 0.01f)
