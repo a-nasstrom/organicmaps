@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One line that runs along when it does not fit, as the watch's Now Playing titles: still at the start for
-/// a moment, then round to the start again. For names, in any language, rather than wrapping into several lines; the
-/// app's own words are in RowText. Still in Always-On; with Reduce Motion it wraps instead.
+/// a moment, then round to the start again. For names and the titles of rows, in any language, rather than wrapping
+/// into several lines; what explains them is in RowText. Still in Always-On; with Reduce Motion it wraps instead.
 struct Marquee<Content: View>: View {
   /// A line too long first shrinks down to this share of its size, then runs: a title of a tile (S15).
   var fitScale: CGFloat = 1
@@ -101,5 +101,26 @@ struct MarqueeLabel: View {
     } icon: {
       Image(systemName: systemImage)
     }
+  }
+}
+
+extension Button where Label == MarqueeText {
+  /// A button of a list, its title in one running line.
+  init(row title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+    self.init(role: role, action: action) { MarqueeText(text: title) }
+  }
+}
+
+extension Picker where Label == MarqueeText {
+  /// A picker of a list, its title in one running line.
+  init(row title: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+    self.init(selection: selection, content: content) { MarqueeText(text: title) }
+  }
+}
+
+extension Toggle where Label == MarqueeText {
+  /// A toggle of a list, its title in one running line.
+  init(row title: String, isOn: Binding<Bool>) {
+    self.init(isOn: isOn) { MarqueeText(text: title) }
   }
 }

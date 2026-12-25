@@ -60,7 +60,7 @@ struct RouteOverviewScreen: View {
         ProgressView()
           .frame(width: 20, height: 20)
         VStack(alignment: .leading, spacing: 1) {
-          RowText(L("watch_waiting_for_gps"))
+          MarqueeText(text: L("watch_waiting_for_gps"))
           Text(L("cancel"))
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -92,8 +92,8 @@ struct RouteOverviewScreen: View {
               app.path.removeAll()
               navigator.start()
             } label: {
-              RowLabel(L("p2p_start"),
-                       systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+              MarqueeLabel(L("p2p_start"),
+                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
                 .frame(maxWidth: .infinity)
             }
             .foregroundStyle(palette.fillText)
@@ -107,7 +107,7 @@ struct RouteOverviewScreen: View {
       if navigator.phase == .preview, navigator.entersAtNearest {
         Section {
           Label {
-            RowText(L("watch_from_nearest_point"))
+            MarqueeText(text: L("watch_from_nearest_point"))
           } icon: {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
               .foregroundStyle(palette.good)
@@ -122,7 +122,7 @@ struct RouteOverviewScreen: View {
           approachRow
           Toggle(isOn: $navigator.includesApproachInWorkout) {
             VStack(alignment: .leading, spacing: 1) {
-              RowText(L("watch_approach_in_workout"))
+              MarqueeText(text: L("watch_approach_in_workout"))
               RowHint(L("watch_approach_in_workout_hint"))
             }
           }
@@ -132,7 +132,7 @@ struct RouteOverviewScreen: View {
       if navigator.phase == .preview, let missing = navigator.missingMaps, !missing.blocksRoute {
         Section {
           Label {
-            RowText(L("watch_maps_missing_along"))
+            MarqueeText(text: L("watch_maps_missing_along"))
           } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
               .foregroundStyle(palette.accent)
@@ -164,7 +164,7 @@ struct RouteOverviewScreen: View {
             // A loop starts and ends at one point: it goes round the other way rather than swap them.
             navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
           } label: {
-            RowLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
+            MarqueeLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
           }
         }
         Button(row: L("cancel"), role: .cancel) {
@@ -186,7 +186,7 @@ struct RouteOverviewScreen: View {
   private var approachRow: some View {
     Label {
       VStack(alignment: .leading, spacing: 1) {
-        RowText(L("watch_to_start"))
+        MarqueeText(text: L("watch_to_start"))
         Text(WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
           + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute)
           .font(.footnote)
@@ -235,7 +235,7 @@ struct RouteOverviewScreen: View {
       }
     case .idle:
       // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
-      RowLabel(L("choose_destination"), systemImage: "map")
+      MarqueeLabel(L("choose_destination"), systemImage: "map")
         .foregroundStyle(.secondary)
     }
   }
@@ -248,7 +248,7 @@ struct RouteOverviewScreen: View {
       if let name = navigator.startPoint?.name {
         MarqueeLabel(name, systemImage: "a.circle.fill")
       } else {
-        RowLabel(L("p2p_your_location"), systemImage: "location.fill")
+        MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
       }
       if navigator.startPoint != nil {
         Spacer(minLength: 0)
@@ -306,7 +306,7 @@ struct RouteOverviewScreen: View {
         // The finish is chosen on the map.
         app.path.removeAll()
       } label: {
-        RowLabel(L("choose_destination"), systemImage: "flag.checkered")
+        MarqueeLabel(L("choose_destination"), systemImage: "flag.checkered")
           .foregroundStyle(.secondary)
       }
     }
@@ -318,7 +318,7 @@ struct RouteOverviewScreen: View {
         app.path.removeAll()
       } label: {
         Label {
-          RowText(L("route_add_destination"))
+          MarqueeText(text: L("route_add_destination"))
         } icon: {
           RouteIcon.addNext.image(size: 20)
         }
@@ -420,7 +420,7 @@ struct MissingMapsSection: View {
               }
             }
           } label: {
-            RowLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
+            MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
           }
           .tint(palette.good)
         }

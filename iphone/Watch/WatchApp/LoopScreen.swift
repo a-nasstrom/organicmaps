@@ -89,7 +89,7 @@ struct LoopScreen: View {
           ProgressView(value: progress)
           Button(row: L("cancel"), role: .cancel) { navigator.cancelLoops() }
         } else {
-          Button(action: find) { RowText(L("watch_loop_find")) }
+          Button(action: find) { MarqueeText(text: L("watch_loop_find")) }
         }
       }
       if let loops {
@@ -156,13 +156,13 @@ struct LoopScreen: View {
     HStack(spacing: 6) {
       if direction < 0 {
         Image(systemName: "circle.dotted")
-        Text(L("watch_direction_any"))
+        MarqueeText(text: L("watch_direction_any"))
       } else {
         Image(systemName: "location.north.fill")
           .rotationEffect(.degrees(Double(direction) * 45))
           // Right to left the turn is mirrored: the east would be on the left.
           .environment(\.layoutDirection, .leftToRight)
-        Text(L("watch_direction_\(Self.directionKeys[direction])"))
+        MarqueeText(text: L("watch_direction_\(Self.directionKeys[direction])"))
       }
     }
   }

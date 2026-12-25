@@ -64,20 +64,20 @@ struct SettingsScreen: View {
     switch row {
     case .panel:
       Picker(row: L("watch_panel"), selection: $panelForm) {
-        Text(L("watch_panel_usual")).tag(WatchPanelForm.usual)
-        Text(L("watch_panel_minimal")).tag(WatchPanelForm.minimal)
+        MarqueeText(text: L("watch_panel_usual")).tag(WatchPanelForm.usual)
+        MarqueeText(text: L("watch_panel_minimal")).tag(WatchPanelForm.minimal)
       }
     case .appearance:
       Picker(row: L("pref_appearance_title"), selection: $model.appearance) {
         ForEach(MapModel.Appearance.allCases, id: \.self) { appearance in
-          Text(appearance.title).tag(appearance)
+          MarqueeText(text: appearance.title).tag(appearance)
         }
       }
     case .startCountdown: Toggle(row: L("watch_start_countdown"), isOn: $startCountdown)
     case .compass:
       Toggle(isOn: $model.usesCompass) {
         VStack(alignment: .leading, spacing: 1) {
-          RowText(L("watch_compass"))
+          MarqueeText(text: L("watch_compass"))
           RowHint(L("watch_compass_hint"))
         }
       }
@@ -86,9 +86,9 @@ struct SettingsScreen: View {
     case .largeLabels: Toggle(row: L("big_font"), isOn: $model.largeFont)
     case .bookmarkNames:
       Picker(row: L("bookmarks_text_placement_title"), selection: $model.namePlacement) {
-        Text(L("show_to_the_right")).tag(WatchNamePlacement.right)
-        Text(L("show_at_the_bottom")).tag(WatchNamePlacement.bottom)
-        Text(L("hide")).tag(WatchNamePlacement.hidden)
+        MarqueeText(text: L("show_to_the_right")).tag(WatchNamePlacement.right)
+        MarqueeText(text: L("show_at_the_bottom")).tag(WatchNamePlacement.bottom)
+        MarqueeText(text: L("hide")).tag(WatchNamePlacement.hidden)
       }
     case .autoPause: Toggle(row: L("watch_auto_pause"), isOn: $autoPause)
     // Each kilometer or mile and by hand; off by default.
@@ -103,13 +103,13 @@ struct SettingsScreen: View {
         gpsMode(.maximum, title: L("watch_gps_maximum"), hint: L("watch_gps_maximum_hint"))
         gpsMode(.saving, title: L("watch_gps_saving"), hint: L("watch_gps_saving_hint"))
       } label: {
-        RowText(L("watch_gps_accuracy"))
+        MarqueeText(text: L("watch_gps_accuracy"))
       }
     case .maxHeartRate:
       // The zones of the heart rate count from it: by the age in Health, or as the user knows it.
       Picker(selection: $workout.maxHeartRateSetting) {
         VStack(alignment: .leading, spacing: 1) {
-          Text(L("auto"))
+          MarqueeText(text: L("auto"))
           RowHint(workout.ageMaxHeartRate.map { String(format: L("watch_by_age"), Int($0.rounded())) }
             ?? L("watch_age_unknown"))
         }
@@ -118,22 +118,22 @@ struct SettingsScreen: View {
           Text("\(beats)").tag(beats)
         }
       } label: {
-        RowText(L("watch_max_heart_rate"))
+        MarqueeText(text: L("watch_max_heart_rate"))
       }
     case .routingOptions:
       NavigationLink(value: Screen.routeOptions) {
-        RowText(L("driving_options_title"))
+        MarqueeText(text: L("driving_options_title"))
       }
     case .backLeads:
       Picker(row: L("watch_back_leads"), selection: $backSetting) {
-        Text(WatchBackMode.track.title).tag(WatchBackSetting.track)
-        Text(WatchBackMode.shortest.title).tag(WatchBackSetting.shortest)
-        Text(L("watch_back_ask")).tag(WatchBackSetting.ask)
+        MarqueeText(text: WatchBackMode.track.title).tag(WatchBackSetting.track)
+        MarqueeText(text: WatchBackMode.shortest.title).tag(WatchBackSetting.shortest)
+        MarqueeText(text: L("watch_back_ask")).tag(WatchBackSetting.ask)
       }
     case .units:
       Picker(row: L("measurement_units"), selection: $model.imperialUnits) {
-        Text(L("kilometres")).tag(false)
-        Text(L("miles")).tag(true)
+        MarqueeText(text: L("kilometres")).tag(false)
+        MarqueeText(text: L("miles")).tag(true)
       }
     case .mobileData: Toggle(row: L("mobile_data"), isOn: $allowsCellular)
     case .version:
@@ -151,7 +151,7 @@ struct SettingsScreen: View {
 
   private func gpsMode(_ mode: WatchGpsMode, title: String, hint: String) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-      Text(title)
+      MarqueeText(text: title)
       RowHint(hint)
     }
     .tag(mode)
