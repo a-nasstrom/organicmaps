@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import android.content.Context
-import android.util.DisplayMetrics
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -38,7 +35,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,7 +77,7 @@ internal class SpeedDialContent(val name: String, val label: Int, val actions: L
 internal fun BoxScope.SpeedDial(content: SpeedDialContent, screen: Dp, isOpen: Boolean, onOpen: (Boolean) -> Unit) {
     val density = watchDensity()
     val diameter = with(LocalDensity.current) { screen.toPx() } / density.density
-    CompositionLocalProvider(LocalDensity provides density) { Dial(content, diameter, isOpen, onOpen) }
+    InDensity(density) { Dial(content, diameter, isOpen, onOpen) }
 }
 
 @Composable
@@ -271,19 +267,6 @@ internal class SpeedDialPlaces(diameter: Float, count: Int) {
         val edge = max(abs(bottom), abs(bottom - LINE * lines))
         return Word(right, bottom, right + sqrt(radius * radius - edge * edge) - WORD_GAP, lines)
     }
-}
-
-/** What of the bottom of the round map the dial's main button takes, in the dp of the screens' own scale. */
-@Composable
-internal fun speedDialHeight(): Dp = TARGET * (watchDensity().density / LocalDensity.current.density)
-
-// The dp of the watch, not of the screens drawn smaller on a small one (ScaledToWatch): a finger is not smaller there.
-// The text is.
-@Composable
-internal fun watchDensity(): Density {
-    val scaled = LocalDensity.current
-    val density = LocalConfiguration.current.densityDpi / DisplayMetrics.DENSITY_DEFAULT.toFloat()
-    return Density(density, scaled.fontScale * scaled.density / density)
 }
 
 // Not nearer to the top: the clock is there.

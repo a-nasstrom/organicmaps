@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -51,7 +53,7 @@ private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: 
             modifier
                 .background(palette.panel.copy(alpha = PANEL_ALPHA), RoundedCornerShape(PANEL_CORNER))
                 .keepTouches()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -71,7 +73,11 @@ private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: 
             style = MaterialTheme.typography.labelSmall,
             color = palette.danger,
             textAlign = TextAlign.Center,
-            modifier = Modifier.clickable(role = Role.Button, onClick = onCancel).padding(6.dp),
+            modifier =
+                Modifier
+                    .clickable(role = Role.Button, onClick = onCancel)
+                    .sizeIn(minWidth = touchTarget(), minHeight = touchTarget())
+                    .wrapContentSize(),
         )
     }
 }
@@ -147,22 +153,22 @@ internal fun RoundButton(
     Box(
         modifier =
             modifier
-                .size(RIM_BUTTON)
-                .overMap()
-                .background(color, CircleShape)
+                .size(touchTarget())
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val face =
-            @Composable {
-                Icon(
-                    painterResource(icon),
-                    contentDescription = stringResource(description),
-                    tint = look.tint ?: palette.primaryText,
-                    modifier = Modifier.size(ICON),
-                )
-            }
-        if (main == null) face() else main.Hint(face)
+        Box(Modifier.size(RIM_BUTTON).overMap().background(color, CircleShape), Alignment.Center) {
+            val face =
+                @Composable {
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = stringResource(description),
+                        tint = look.tint ?: palette.primaryText,
+                        modifier = Modifier.size(ICON),
+                    )
+                }
+            if (main == null) face() else main.Hint(face)
+        }
     }
 }
 

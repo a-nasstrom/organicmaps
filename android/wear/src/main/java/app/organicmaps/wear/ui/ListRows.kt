@@ -25,6 +25,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.LocalTextStyle
@@ -78,6 +79,10 @@ internal class ListRows(
         const val END_SHARE = 0.07f
     }
 }
+
+/** Between the rows: those drawn lower on a small watch are still a finger's 48 dp from one another. */
+@Composable
+internal fun rowSpacing(): Dp = (touchTarget() - ButtonDefaults.Height).coerceAtLeast(4.dp)
 
 /**
  * A line that runs along when it does not fit, as Marquee in the watchOS app: still for a moment, then round to its

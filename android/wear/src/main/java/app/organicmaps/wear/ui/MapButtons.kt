@@ -34,27 +34,33 @@ internal fun MapButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    Box(
+        modifier =
+            modifier
+                .size(touchTarget())
+                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        MapCircle(isDarkMap, content = content)
+    }
+}
+
+/** What of a [MapButton] is drawn. */
+@Composable
+internal fun MapCircle(isDarkMap: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val surface = palette.panel.copy(alpha = if (isDarkMap) DARK_ALPHA else LIGHT_ALPHA)
     val rim = palette.primaryText.copy(alpha = if (isDarkMap) DARK_RIM else LIGHT_RIM)
     Box(
         modifier =
             modifier
-                .size(TARGET)
-                .semantics { contentDescription = description }
-                .clickable(role = Role.Button, onClick = onClick),
+                .size(MAP_CIRCLE)
+                .overMap()
+                .background(surface, CircleShape)
+                .border(1.dp, rim, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(CIRCLE)
-                    .overMap()
-                    .background(surface, CircleShape)
-                    .border(1.dp, rim, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            content()
-        }
+        content()
     }
 }
 
@@ -67,9 +73,13 @@ internal fun MapIconButton(
     onClick: () -> Unit,
 ) {
     MapButton(description, isDarkMap, modifier, onClick) {
-        Icon(icon, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(ICON))
+        MapIcon(icon)
     }
 }
+
+@Composable
+internal fun MapIcon(icon: Painter) =
+    Icon(icon, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(ICON))
 
 /**
  * The position button's face (CompassNeedle): red north and white south in two tones each, pointing where the north
@@ -120,8 +130,7 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
     }
 }
 
-private val TARGET = 48.dp
-private val CIRCLE = 32.dp
+internal val MAP_CIRCLE = 32.dp
 private val ICON = 18.dp
 private val ARROW = 12.dp
 
