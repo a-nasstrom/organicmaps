@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -100,6 +101,24 @@ public:
   // MWMWatchMap.placeAtPoint: found, name, latitude, longitude, distance in pixels, whether it is a map object.
   // The object is kept for GetPickedInfo.
   std::vector<uint8_t> PlaceAt(float x, float y, float radiusPx, float iconRadiusPx);
+  // What the mark in the middle of the map is drawn to while a point is chosen (wearable::WearableFramework::Pick),
+  // over this point of the map at this zoom: kind, name, latitude, longitude, the plate's second line, whether it is a
+  // map object, kept for GetPickedInfo. Once the mark is on what was told last, that stays.
+  std::vector<uint8_t> Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position);
+  // Another choice begins: what was told last is forgotten.
+  void ResetPick() { m_pick = {}; }
+  // The mark's parts, one over another (wearable::GetPickMark): their count, then of each the color, the width, the
+  // points' count and the points.
+  static std::vector<uint8_t> GetPickMark(wearable::View view, bool hasTarget);
+  // The marks of the direction to a point on the map of this view (WearableFramework::GetDirectionMarks): whether it is
+  // shown (1 or 0), x and y of the target's mark, of the edge's and of the distance, then the edge mark's angle. The
+  // position is none while not known.
+  std::vector<double> GetDirectionMarks(View const & view, ms::LatLon const & target,
+                                        std::optional<ms::LatLon> const & position,
+                                        wearable::screen::Screen const & screen, double panelWidth,
+                                        m2::PointD const & textSize) const;
+  // The parts of the mark at the edge or on the target, as those of GetPickMark.
+  static std::vector<uint8_t> GetDirectionMark(wearable::View view, bool isEdge);
   // What the phone's place page tells about the picked object, see WritePlaceInfo; empty when none.
   std::vector<uint8_t> GetPickedInfo(std::string const & language);
   // A found place's object, for GetPickedInfo.
@@ -126,6 +145,7 @@ public:
 
 private:
   void UpdateUserLayer();
+  static wearable::Viewport MakeViewport(View const & view);
   static wearable::Frame MakeFrame(View const & view);
   // The regions of the country maps on the watch, drawn zoomed out and outlined at every zoom (W1.5).
   void UpdateRegions();
@@ -143,6 +163,7 @@ private:
   // The labels were moved with the map instead of placed for it: place them when it stops.
   bool m_hasMovedLabels = false;
   FeatureID m_picked;
+  wearable::PickedPoint m_pick;
   std::unique_ptr<wearable::PlaceSearch> m_search;
   std::string m_language;
 };

@@ -109,16 +109,40 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// The session runs, the workout is not measured yet: on the approach to a route's start.
   private var waitsToCollect = false
 
+  /// Counted down to: the sensors warm up, and the app runs on with the wrist down.
+  private var prepared: HKWorkoutSession?
+
+  /// Before the start: the session `start` goes on with.
+  func prepare(for kind: WatchWorkoutKind) {
+    guard session == nil, prepared == nil, HKHealthStore.isHealthDataAvailable() else { return }
+    prepared = try? makeSession(for: kind)
+    prepared?.prepare()
+  }
+
+  /// No workout began after all, or it took the session over.
+  func endPrepared() {
+    prepared?.end()
+    prepared = nil
+  }
+
+  private func makeSession(for kind: WatchWorkoutKind) throws -> HKWorkoutSession {
+    let configuration = HKWorkoutConfiguration()
+    configuration.activityType = Self.activityType(of: kind)
+    configuration.locationType = .outdoor
+    return try HKWorkoutSession(healthStore: store, configuration: configuration)
+  }
+
   /// With `collecting` false the session only keeps the app running, as on the approach to a route's start:
   /// the workout is measured from `beginCollecting()`.
   func start(for kind: WatchWorkoutKind, collecting: Bool = true) {
     isEndedBySystem = false
     guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
-    let configuration = HKWorkoutConfiguration()
-    configuration.activityType = Self.activityType(of: kind)
-    configuration.locationType = .outdoor
+    if prepared?.workoutConfiguration.activityType != Self.activityType(of: kind) {
+      endPrepared()
+    }
     do {
-      let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
+      let session = try prepared ?? makeSession(for: kind)
+      prepared = nil
       session.delegate = self
       self.session = session
       wantsPaused = false
@@ -571,7 +595,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     hasRecovered = true
     store.recoverActiveWorkoutSession { session, _ in
       Task { @MainActor in
-        guard let session, session !== self.session else { return }
+        guard let session, session !== self.session, session !== self.prepared else { return }
         self.logger.info("Workout session of a killed app without a journal ended")
         self.endUnsaved(session)
       }

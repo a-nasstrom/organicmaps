@@ -11,6 +11,7 @@
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
 #include "wearable/route_rebuild.hpp"
+#include "wearable/start_countdown.hpp"
 #include "wearable/voice_notices.hpp"
 #include "wearable/way_back.hpp"
 #include "wearable/workout_events.hpp"
@@ -318,7 +319,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
   self = [super init];
   if (self)
   {
-    _onRoute = state.m_onRoute;
+    _onRoute = state.m_onRoute || state.m_isWander;
     _offRouteCount = offRouteCount;
     _voiceText = @"";
     _finished = state.m_finished;
@@ -592,9 +593,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     checkpoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
   checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
   std::shared_ptr<routing::Route> route;
-  MWMWatchRouteResult const result =
-      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
-                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route));
+  MWMWatchRouteResult const result = ToResult(
+      type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
+                                     : _builder->Build(ToVehicle(type), std::move(checkpoints), route,
+                                                       wearable::RouteBuilder::kBuildTimeoutSeconds,
+                                                       _guidance ? _guidance->GetOffRouteCourse() : std::nullopt));
   [self keepRoute:std::move(route) type:type];
   return result;
 }
@@ -817,7 +820,8 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     return MWMWatchRouteResultError;
   std::shared_ptr<routing::Route> approach;
   auto const code = _builder->BuildApproach(ToVehicle(_type), mercator::FromLatLon(user.latitude, user.longitude),
-                                            _guidance->GetRoute().GetPoly().GetPoints().front(), approach);
+                                            _guidance->GetRoute().GetPoly().GetPoints().front(), approach,
+                                            _guidance->GetOffRouteCourse());
   _guidance->OnApproachBuilt(code, std::move(approach));
   return ToResult(code);
 }
@@ -1672,6 +1676,33 @@ static_assert(static_cast<NSInteger>(wearable::BackSetting::Ask) == MWMWatchBack
   for (size_t const at : _wayBack.m_breaks)
     [breaks addObject:@(at)];
   return breaks;
+}
+
+@end
+
+static_assert(static_cast<NSInteger>(wearable::start_countdown::Tap::None) == MWMWatchCountdownTapNone);
+static_assert(static_cast<NSInteger>(wearable::start_countdown::Tap::Light) == MWMWatchCountdownTapLight);
+static_assert(static_cast<NSInteger>(wearable::start_countdown::Tap::Strong) == MWMWatchCountdownTapStrong);
+
+@implementation MWMWatchCountdownStep
+
++ (BOOL)isNeededWhenOn:(BOOL)isOn byUser:(BOOL)isByUser outingRunning:(BOOL)isOutingRunning
+{
+  return wearable::start_countdown::IsNeeded(isOn, isByUser, isOutingRunning);
+}
+
+- (instancetype)initWithSeconds:(double)seconds shown:(NSInteger)shown
+{
+  self = [super init];
+  if (self)
+  {
+    auto const step = wearable::start_countdown::GetStep(seconds, static_cast<int>(shown));
+    _number = step.m_number;
+    _ringShare = step.m_ringShare;
+    _tap = static_cast<MWMWatchCountdownTap>(step.m_tap);
+    _nextSeconds = step.m_nextSeconds;
+  }
+  return self;
 }
 
 @end

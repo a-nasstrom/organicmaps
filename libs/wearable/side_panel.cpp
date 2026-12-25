@@ -259,6 +259,7 @@ std::string DebugPrint(Notice notice)
   case Notice::OffRoute: return "OffRoute";
   case Notice::RouteStart: return "RouteStart";
   case Notice::StopReached: return "StopReached";
+  case Notice::PointReached: return "PointReached";
   case Notice::Lap: return "Lap";
   case Notice::Mark: return "Mark";
   case Notice::Daylight: return "Daylight";

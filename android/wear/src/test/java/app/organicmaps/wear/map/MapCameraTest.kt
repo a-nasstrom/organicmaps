@@ -1,10 +1,14 @@
 package app.organicmaps.wear.map
 
+import androidx.compose.ui.geometry.Offset
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.tan
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MapCameraTest {
@@ -89,8 +93,8 @@ class MapCameraTest {
                 var last = floatArrayOf(265f, 90f)
                 for (now in 0L..352L step 16) {
                     val share = slide.share(now)
-                    val (lat, lon) = slide.center(share)
-                    val camera = slide.view.centered(share).camera(lat, lon, 17.0, tilt)
+                    val (lat, lon) = checkNotNull(slide.center(share))
+                    val camera = slide.view.toward(Offset.Zero, share).camera(lat, lon, 17.0, tilt)
                     assertEquals(heading, camera.heading, 0.0)
                     val point = camera.toScreen(place[0], place[1], 384, 384, tileSize)
                     // Eased out: the first frames go the farthest, never at once.
@@ -167,6 +171,27 @@ class MapCameraTest {
         assertEquals(20.0, MapCamera.angleDifference(350.0, 10.0), EPS_DEG)
         assertEquals(-20.0, MapCamera.angleDifference(10.0, 350.0), EPS_DEG)
         assertEquals(-180.0, MapCamera.angleDifference(0.0, 180.0), EPS_DEG)
+    }
+
+    @Test
+    fun aSlideBringsTheCenterToItsPlace() {
+        val view = FollowedView(30.0, 60f, 40f)
+        val mark = Offset(36f, 0f)
+        val half = view.toward(mark, 0.5).camera(46.6, 14.3, 15.0, MapTilt.FLAT)
+        assertEquals(48f, half.centerOffsetXPx, EPS_PX)
+        assertEquals(20f, half.centerOffsetYPx, EPS_PX)
+        assertEquals(30.0, half.heading, 0.0)
+        assertTrue(view.toward(mark, 1.0).isAt(mark))
+        assertFalse(view.isAt(mark))
+    }
+
+    @Test
+    fun aSlideWithoutAPointLeavesTheCenter() {
+        val from = 46.6 to 14.3
+        assertNull(Slide(from, FollowedView.NORTH_UP, to = null, start = 0).center(0.5))
+        val (lat, lon) = checkNotNull(Slide(from, FollowedView.NORTH_UP, 46.8 to 14.1, start = 0).center(0.5))
+        assertEquals(46.7, lat, 1e-9)
+        assertEquals(14.2, lon, 1e-9)
     }
 
     private companion object {

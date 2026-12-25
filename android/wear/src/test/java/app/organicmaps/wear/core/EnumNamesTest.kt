@@ -1,5 +1,6 @@
 package app.organicmaps.wear.core
 
+import app.organicmaps.wear.map.PickedPoint
 import app.organicmaps.wear.map.View
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
@@ -32,6 +33,7 @@ class EnumNamesTest {
                 "Page" to ScreenLists.Page.entries,
                 "PanelForm" to PanelForm.entries,
                 "PanelShow" to PanelShow.entries,
+                "PickedKind" to PickedPoint.Kind.entries,
                 "SettingsRow" to ScreenLists.SettingsRow.entries,
                 "View" to View.entries,
             ).mapValues { (_, entries) -> entries.map { it.name.replace("_", "").lowercase() } }

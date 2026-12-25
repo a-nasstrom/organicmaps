@@ -126,7 +126,7 @@ internal class Navigator(
     private var isRetryingResume = false
 
     init {
-        model.onLocation = { location ->
+        model.locationListeners += { location ->
             if (positionWait.isStillWaiting()) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
             failedResume?.let {
@@ -284,8 +284,13 @@ internal class Navigator(
     private val planningStart: Pair<Double, Double>?
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
 
+    /** 3, 2, 1 before a recording or a navigation the user starts. */
+    val countdown = StartCountdown(app, taps)
+
     /** The guidance begins, from the user: to a start chosen on the map by the approach. */
-    fun start() = start(isByUser = true)
+    fun start() {
+        if (canStart && canLocate(::start)) countdown.run(type, workout.isRunning) { start(isByUser = true) }
+    }
 
     /** The user cancelled the wait of Go, or left the planned route's screen: the next position does not start it. */
     fun cancelWaitingForPosition() = positionWait.end()
@@ -311,13 +316,7 @@ internal class Navigator(
         // the user takes the approach in.
         if (!workout.isRunning) {
             val waitsForRoute = data.approach.distanceMeters > 0 && !includesApproachInWorkout
-            workout.begin(
-                type,
-                isFree = false,
-                waitsForRoute,
-                model.lastLocation,
-                destination?.name.orEmpty(),
-            )
+            workout.begin(type, isFree = false, waitsForRoute, model.lastLocation, destination?.name.orEmpty())
         }
         phase = Phase.NAVIGATING
         onNextStart?.invoke()
@@ -343,11 +342,13 @@ internal class Navigator(
         if (workout.isRunning) return
         if (isMenuChoice) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.code).apply()
         if (!canLocate { startWorkout(kind) }) return
-        cancel()
-        keepType(kind.type)
-        workout.begin(kind.type, isFree = true, waitsForRoute = false, at = model.lastLocation, name = "")
-        updateActive()
-        model.showMyPosition()
+        countdown.run(kind.type, isOutingRunning = false) {
+            cancel()
+            keepType(kind.type)
+            workout.begin(kind.type, isFree = true, waitsForRoute = false, at = model.lastLocation, name = "")
+            updateActive()
+            model.showMyPosition()
+        }
     }
 
     /**
@@ -777,6 +778,7 @@ internal class Navigator(
     /** [onRouterGone] runs once the router no longer reads the map's data, on its thread. */
     fun release(onRouterGone: () -> Unit) {
         // Released only without a workout running, or with one recovered and not answered for yet.
+        countdown.cancel()
         workout.release()
         workout.seaLevel?.close()
         dropRoute()

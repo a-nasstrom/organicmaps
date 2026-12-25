@@ -189,6 +189,8 @@ final class Navigator: ObservableObject {
   private let queue = DispatchQueue(label: "app.organicmaps.watch.route", qos: .userInitiated)
   /// Keeps the guidance running with the screen off.
   let workout = WorkoutSession()
+  /// 3, 2, 1 before a recording or a navigation the user starts.
+  let countdown = StartCountdown()
   /// The spoken instructions.
   let voice = VoiceGuide(language: VoiceGuide.voiceLocale())
   /// Along the GPS positions since the start, as the core's session counts the way.
@@ -1040,7 +1042,17 @@ final class Navigator: ObservableObject {
   }
 
   func start() {
-    start(byUser: true)
+    guard phase == .preview, let destination, destination.type.isNavigable, canLocate() else { return }
+    countdown.run(kind: WatchWorkout.kind(for: destination.type), isOutingRunning: activity != nil) { [weak self] in
+      self?.start(byUser: true)
+    }
+  }
+
+  /// Not without the location access: its note tells how to give it.
+  private func canLocate() -> Bool {
+    guard [.denied, .restricted].contains(CLLocationManager().authorizationStatus) else { return true }
+    AppModel.shared.map.tellLocationOffIfDenied()
+    return false
   }
 
   /// The user cancelled the wait of Go, or left the planned route's screen: the next position does not start it.
@@ -1082,13 +1094,9 @@ final class Navigator: ObservableObject {
 
   /// `byUser`: Go; else a route that starts once built, or the position waited for.
   private func start(byUser: Bool) {
-    guard phase == .preview, let destination, destination.type.isNavigable else { return }
-    // Not without the location access (its note tells how to give it), nor from the last known position of long ago
-    // (the core's bound, run G5): the next position starts it, as on Wear OS.
-    if [.denied, .restricted].contains(CLLocationManager().authorizationStatus) {
-      AppModel.shared.map.tellLocationOffIfDenied()
-      return
-    }
+    guard phase == .preview, let destination, destination.type.isNavigable, canLocate() else { return }
+    // Not from the last known position of long ago (the core's bound, run G5): the next position starts it, as on
+    // Wear OS.
     guard WatchRouter.isPositionFreshForStart(-(lastLocation?.timestamp.timeIntervalSinceNow ?? 1)) else {
       waitForPosition(afterGo: byUser)
       return
@@ -1142,6 +1150,8 @@ final class Navigator: ObservableObject {
 
   private func beginActivity(type: WatchRouteType, waitsForRoute: Bool = false,
                              isFree: Bool = false) {
+    // Also when another one began meanwhile: a route from the phone.
+    defer { countdown.cancel() }
     startDate = .now
     let kind = WatchWorkout.kind(for: type)
     activity = Activity(start: startDate, type: type, kind: kind, isRecording: isFree,

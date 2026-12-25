@@ -65,6 +65,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
+import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.route.Navigator
 import kotlin.math.abs
 import kotlin.math.floor
@@ -98,10 +99,14 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                 .focusable()
                 .swipeUpFromBottom(state, links.route),
     ) {
+        val directionLabel = stringResource(R.string.watch_direction)
         AndroidView(
             factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
             modifier = Modifier.fillMaxSize(),
-            update = { it.isOnTop = isOnTop },
+            update = {
+                it.isOnTop = isOnTop
+                it.contentDescription = state.direction.drawn?.let { drawn -> "$directionLabel ${drawn.distance}" }
+            },
         )
         val density = LocalDensity.current.density
         val isRound = LocalConfiguration.current.isScreenRound
@@ -114,18 +119,29 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
                 panel?.let { OutingPanelView(state, it, links) }
                 state.longPressAt?.let { LongPressRing(it) }
-                MapCards(state, panel?.beside, maxWidth, maxHeight, links)
+                MapCards(state, panel, maxWidth, maxHeight, links)
             }
         }
     }
     // The crown's events go to the focused screen: back on top, the map takes them again (F3). The map stays composed
     // under the screens opened over it, so a first composition's request is not enough.
     LaunchedEffect(isOnTop) { if (isOnTop) focus.requestFocus() }
-    // Back closes the card first; navigating, it leads to what is left and the stop, not out of the app.
+    // Left for a route or the summary: no point is chosen any more.
+    val isLeft = state.navigator.phase == Navigator.Phase.BUILDING || state.navigator.arrival != null
+    LaunchedEffect(isLeft) { if (isLeft) state.model.cancelPicking() }
+    BackFromMap(state, links)
+}
+
+// Leaves the choice of a point or closes the card first; navigating, it leads to what is left and the stop, not out of
+// the app.
+@Composable
+private fun BackFromMap(state: AppState, links: MapLinks) {
+    val picking = state.model.picking
     val isNavigating = state.navigator.workout.isRunning
     val hasTrail = state.trails.preview != null || state.trails.way != null
-    BackHandler(enabled = state.selection != null || hasTrail || isNavigating) {
+    BackHandler(enabled = picking.isActive || state.selection != null || hasTrail || isNavigating) {
         when {
+            picking.isActive -> state.model.cancelPicking()
             state.selection != null -> state.clearSelection()
             hasTrail -> state.trails.show(null)
             else -> links.route()
@@ -133,9 +149,30 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     }
 }
 
-// The cards over the bottom of the map and the planning in its middle: the place, the planned route, a map to download.
+// The cards over the bottom of the map and the planning in its middle.
 @Composable
-private fun BoxScope.MapCards(state: AppState, panel: SidePanel?, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
+private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
+    // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
+    val missingMap = state.missingMap.takeIf { state.navigator.phase == Navigator.Phase.IDLE }
+    TopPanels(state, panel?.beside, maxWidth, maxHeight)
+    if (state.model.picking.isActive) {
+        PickPlate(state, maxWidth * (panel?.share ?: 0.0).toFloat(), maxWidth, maxHeight * CARD_BOTTOM_SHARE)
+    } else {
+        BottomCards(state, missingMap, maxWidth, maxHeight, links)
+    }
+    // The card offers the map here; without it, where to get maps.
+    if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)
+}
+
+// One at a time: the place, the planned route, a map to download.
+@Composable
+private fun BoxScope.BottomCards(
+    state: AppState,
+    missingMap: MissingMap?,
+    maxWidth: Dp,
+    maxHeight: Dp,
+    links: MapLinks,
+) {
     val card =
         Modifier
             .align(Alignment.BottomCenter)
@@ -143,9 +180,6 @@ private fun BoxScope.MapCards(state: AppState, panel: SidePanel?, maxWidth: Dp, 
             .width(maxWidth * CARD_WIDTH_SHARE)
             .overMap()
     val navigator = state.navigator
-    // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
-    val missingMap = state.missingMap.takeIf { navigator.phase == Navigator.Phase.IDLE }
-    TopPanels(state, panel, maxWidth, maxHeight)
     if (state.showsPlaceCard) {
         // Over the place's buttons along the rim, as the watchOS card over its bar.
         PlaceCard(
@@ -175,8 +209,6 @@ private fun BoxScope.MapCards(state: AppState, panel: SidePanel?, maxWidth: Dp, 
     } else if (missingMap != null) {
         MissingMapCard(missingMap, state.maps, onClose = state::declineMissingMap, modifier = card)
     }
-    // The card offers the map here; without it, where to get maps.
-    if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)
 }
 
 @Composable
@@ -263,9 +295,13 @@ internal fun Modifier.overMap(): Modifier = composed {
     Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
 }
 
+// Choosing a point, the finger moves the map from the bottom too.
+private val AppState.isSwipedToCards: Boolean
+    get() = navigator.workout.isRunning && ambient == null && !model.picking.isActive
+
 /** Up from the bottom of the screen, over the map and the panel: the outing's cards; a tap there is still a tap. */
 private fun Modifier.swipeUpFromBottom(state: AppState, onSwipe: () -> Unit) = composed {
-    val isEnabled = state.navigator.workout.isRunning && state.ambient == null
+    val isEnabled = state.isSwipedToCards
     val latest by rememberUpdatedState(onSwipe)
     pointerInput(isEnabled) {
         if (!isEnabled) return@pointerInput
@@ -291,7 +327,11 @@ private fun Modifier.swipeUpFromBottom(state: AppState, onSwipe: () -> Unit) = c
 }
 
 private class MapTouchHandler(private val state: AppState) : MapTouches {
-    override fun onTap(x: Float, y: Float) = state.dropPin(x, y)
+    override fun onTap(x: Float, y: Float) {
+        if (!state.model.picking.isActive) return state.dropPin(x, y)
+        // Under the mark.
+        state.model.coordinateAt(x, y)?.let { (lat, lon) -> state.model.slideTo(lat, lon) }
+    }
 
     override fun onLongPressRing(x: Float, y: Float, shown: Boolean) {
         state.longPressAt = if (shown) Offset(x, y) else null
@@ -300,6 +340,10 @@ private class MapTouchHandler(private val state: AppState) : MapTouches {
     override fun onLongPress(x: Float, y: Float) = state.selectNearest(x, y)
 
     override fun onDoubleTap(x: Float, y: Float) = state.doubleTap(x, y)
+
+    override val isLongTapped: Boolean get() = state.selection?.isLongTapped == true
+
+    override fun onDragFromLongTapped() = state.startPicking()
 }
 
 // The long tap's progress around the finger, in green, as LongPressRing in MapScreen.swift.
@@ -362,7 +406,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     // The buttons' centers at 45 degrees inside the round screen, their small circles clear of the rim.
     val diagonal = (minOf(width, height) / 2 - BUTTON_CIRCLE / 2 - RIM) * COS_45
     // An outing has none, also while another route is looked at; the phone's route has it in the panel.
-    if (onMenu != null && !state.navigator.workout.isRunning) {
+    val isPicking = state.model.picking.isActive
+    if (onMenu != null && !state.navigator.workout.isRunning && !isPicking) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_menu),
             description = stringResource(R.string.menu),
@@ -371,22 +416,37 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
             onClick = onMenu,
         )
     }
-    // "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
+    val right = Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal)
+    if (isPicking) {
+        MapIconButton(
+            icon = painterResource(R.drawable.ic_close),
+            description = stringResource(R.string.close),
+            isDarkMap = state.isDarkMap,
+            modifier = right,
+            onClick = state.model::cancelPicking,
+        )
+    } else {
+        PositionButton(state, right)
+    }
+    ZoomButtons(state)
+}
+
+// "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
+@Composable
+private fun PositionButton(state: AppState, modifier: Modifier) {
     val positionLabel = R.string.core_my_position
     val main =
         if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
     MapButton(
         description = stringResource(positionLabel),
         isDarkMap = state.isDarkMap,
-        modifier =
-            Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal).then(main?.modifier ?: Modifier),
+        modifier = modifier.then(main?.modifier ?: Modifier),
         onClick = state::tapPosition,
     ) {
         val face =
             @Composable { PositionButtonFace(state.north, state.isFollowing && state.isMapTurned, state.isFollowing) }
         if (main == null) face() else main.Hint(face)
     }
-    ZoomButtons(state)
 }
 
 // The +/- buttons, a setting: their 48 dp targets one under the other, placed by the core among the other controls

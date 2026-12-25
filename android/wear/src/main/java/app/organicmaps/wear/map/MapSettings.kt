@@ -51,6 +51,8 @@ internal data class MapSettings(
     val maxHeartRate: Int = 0,
     /** A workout's time stands while the user does. */
     val autoPause: Boolean = true,
+    /** 3, 2, 1 before an outing. */
+    val startCountdown: Boolean = true,
     val laps: Boolean = false,
     /** The workouts are written to the phone's Health Connect. */
     val healthConnect: Boolean = false,
@@ -99,6 +101,7 @@ internal data class MapSettings(
                     GpsMode.entries.firstOrNull { it.name == prefs.getString(KEY_GPS_MODE, null) } ?: defaults.gpsMode,
                 maxHeartRate = prefs.getInt(KEY_MAX_HEART_RATE, defaults.maxHeartRate),
                 autoPause = prefs.getBoolean(KEY_AUTO_PAUSE, defaults.autoPause),
+                startCountdown = prefs.getBoolean(KEY_START_COUNTDOWN, defaults.startCountdown),
                 laps = prefs.getBoolean(KEY_LAPS, defaults.laps),
                 healthConnect = prefs.getBoolean(KEY_HEALTH_CONNECT, defaults.healthConnect),
                 namePlacement =
@@ -133,6 +136,7 @@ internal data class MapSettings(
                 .putString(KEY_GPS_MODE, settings.gpsMode.name)
                 .putInt(KEY_MAX_HEART_RATE, settings.maxHeartRate)
                 .putBoolean(KEY_AUTO_PAUSE, settings.autoPause)
+                .putBoolean(KEY_START_COUNTDOWN, settings.startCountdown)
                 .putBoolean(KEY_LAPS, settings.laps)
                 .putBoolean(KEY_HEALTH_CONNECT, settings.healthConnect)
                 .putString(KEY_NAME_PLACEMENT, settings.namePlacement.name)
@@ -163,6 +167,7 @@ internal data class MapSettings(
         private const val KEY_GPS_MODE = "gpsMode"
         private const val KEY_MAX_HEART_RATE = "maxHeartRate"
         private const val KEY_AUTO_PAUSE = "autoPause"
+        private const val KEY_START_COUNTDOWN = "startCountdown"
         private const val KEY_LAPS = "laps"
         private const val KEY_HEALTH_CONNECT = "healthConnect"
         private const val KEY_NAME_PLACEMENT = "namePlacement"

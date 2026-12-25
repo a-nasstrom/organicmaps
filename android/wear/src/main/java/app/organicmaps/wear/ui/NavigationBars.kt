@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.wear.compose.material3.AlertDialog
@@ -48,6 +49,7 @@ import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
+import app.organicmaps.wear.route.WorkoutEvents
 
 /** Above the cards, which a notice must leave their room: in one line. */
 internal val LocalNoticeOneLine = staticCompositionLocalOf { false }
@@ -84,12 +86,28 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
         PanelNotice.OFF_ROUTE ->
             now?.let { StepPanel(GuidanceStep.OffRoute(it.rejoinMeters, it.rejoinCourse), state.north, modifier) }
 
-        PanelNotice.LAP -> events.lapNotice?.let { (number, times) -> LapPanel(number, times, modifier) }
+        PanelNotice.POINT_REACHED ->
+            StatusPanel(
+                listOf(stringResource(R.string.watch_point_reached)),
+                Sign(R.drawable.ic_check),
+                palette.goodSurface,
+                modifier,
+            )
 
-        PanelNotice.MARK -> events.markNotice?.let { MarkPanel(it, events.waitingMark == it, modifier) }
+        PanelNotice.LAP, PanelNotice.MARK -> EventPanel(told, events, modifier)
 
         PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
             passing?.let { StepPanel(it, state.north, modifier) }
+    }
+}
+
+// A lap that ended or a mark dropped.
+@Composable
+private fun EventPanel(told: PanelNotice, events: WorkoutEvents, modifier: Modifier) {
+    if (told == PanelNotice.LAP) {
+        events.lapNotice?.let { (number, times) -> LapPanel(number, times, modifier) }
+    } else {
+        events.markNotice?.let { MarkPanel(it, events.waitingMark == it, modifier) }
     }
 }
 
@@ -118,6 +136,7 @@ private fun AppState.waitingNotices(
     PanelNotice.POSITION_LOST.takeIf { panel?.isPositionLostTold == true },
     PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
     PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
+    PanelNotice.POINT_REACHED.takeIf { direction.isReached },
     PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
     PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
     when (passing) {
@@ -137,8 +156,10 @@ private fun StepPanel(step: GuidanceStep, north: Float, modifier: Modifier) {
     val course = offRoute?.course?.takeIf { it >= 0 }
     // The distance back apart from the running text, never cut (V-45).
     val text = if (offRoute != null) stringResource(R.string.watch_off_route) else step.text(LocalContext.current)
+    // The sunset's time is on the route's overview too: left out where only the warning fits.
+    val warning = (step as? GuidanceStep.Daylight)?.let { stringResource(it.daylight.light.warning) }
     StatusPanel(
-        text = text,
+        texts = listOfNotNull(text, warning),
         value = offRoute?.let { PlaceTexts.distance(it.meters) },
         sign =
             Sign(
@@ -149,7 +170,7 @@ private fun StepPanel(step: GuidanceStep, north: Float, modifier: Modifier) {
                         else -> step.icon
                     },
                 rotation = course?.let { it.toFloat() + north } ?: 0f,
-            ),
+            ).takeIf { warning == null },
         color = panelColor(step),
         modifier = modifier,
     )
@@ -215,11 +236,11 @@ private fun panelColor(step: GuidanceStep): Color = when (step.tone) {
 // A spinner without an icon; in the text's color without its own; turned by degrees.
 private class Sign(val icon: Int?, val color: Color? = null, val rotation: Float = 0f)
 
-// A state of the navigation instead of the next turn; without a sign where its words need the room. A tap on it is of
-// the notice, not of the map under it, where it dropped a pin.
+// A state of the navigation instead of the next turn: the first of its texts that fits, without a sign where the words
+// need the room. A tap on it is of the notice, not of the map under it, where it dropped a pin.
 @Composable
-private fun StatusPanel(text: String, sign: Sign?, color: Color, modifier: Modifier, value: String? = null) {
-    PanelRow(color, modifier.keepTouches()) {
+private fun StatusPanel(texts: List<String>, sign: Sign?, color: Color, modifier: Modifier, value: String? = null) {
+    PanelRow(color, if (sign == null) WORDS_MARGIN else PANEL_MARGIN, modifier.keepTouches()) {
         if (sign == null) {
             // The words say its meaning.
         } else if (sign.icon == null) {
@@ -232,35 +253,40 @@ private fun StatusPanel(text: String, sign: Sign?, color: Color, modifier: Modif
                 modifier = Modifier.size(STATUS_ICON).rotate(sign.rotation),
             )
         }
-        NoticeText(text, Modifier.weight(1f))
+        NoticeText(texts, Modifier.weight(1f))
         value?.let { Text(it, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
     }
 }
 
 // In two lines where one is short, as beside the panel, read at once: whole words, in a smaller size where they need
-// it; running only when that is not enough.
+// it, the next text where that is not enough; running only when none fits.
 @Composable
-private fun NoticeText(text: String, modifier: Modifier) {
+private fun NoticeText(texts: List<String>, modifier: Modifier) {
     val style = MaterialTheme.typography.labelMedium
     val maxLines = if (LocalNoticeOneLine.current) 1 else 2
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val width = Constraints(maxWidth = constraints.maxWidth)
         val fitting =
-            remember(text, style, width, maxLines) {
-                FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }.firstOrNull {
-                    val measured = measurer.measure(text, it, maxLines = maxLines, constraints = width)
+            remember(texts, style, width, maxLines) {
+                val sizes = FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }
+                texts.flatMap { text -> sizes.map { text to it } }.firstOrNull { (text, size) ->
+                    val measured = measurer.measure(text, size, maxLines = maxLines, constraints = width)
                     // A word wider than the line is broken, which is no overflow.
                     val widestWord = measured.multiParagraph.intrinsics.minIntrinsicWidth
                     !measured.hasVisualOverflow && widestWord <= width.maxWidth
                 }
             }
-        if (fitting != null) Text(text, style = fitting, maxLines = maxLines) else Marquee(text, style = style)
+        if (fitting != null) {
+            Text(fitting.first, style = fitting.second, maxLines = maxLines)
+        } else {
+            Marquee(texts.last(), style = style)
+        }
     }
 }
 
 @Composable
-private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+private fun PanelRow(color: Color, margin: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     val height = if (LocalNoticeOneLine.current) Modifier.height(ONE_LINE_HEIGHT) else Modifier.heightIn(PANEL_HEIGHT)
     val shape = RoundedCornerShape(PANEL_HEIGHT / 2)
     // The dark one melts into a dark map and into the cards.
@@ -271,7 +297,7 @@ private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowS
                 .then(height)
                 .background(color, shape)
                 .then(edge)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .padding(horizontal = margin, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
@@ -282,20 +308,20 @@ private fun PanelRow(color: Color, modifier: Modifier, content: @Composable RowS
 @Composable
 internal fun RouteNotRestoredPanel(modifier: Modifier) {
     val text = stringResource(R.string.watch_route_not_restored)
-    StatusPanel(text, Sign(R.drawable.ic_error), palette.warningSurface, modifier)
+    StatusPanel(listOf(text), Sign(R.drawable.ic_error), palette.warningSurface, modifier)
 }
 
 /** Dark, not of the laps' yellow: Pause is yellow too. */
 @Composable
 private fun LapPanel(number: Int, lap: Lap, modifier: Modifier) {
     val text = stringResource(R.string.watch_lap) + " $number • " + WorkoutTexts.elapsed(lap.seconds)
-    StatusPanel(text, Sign(R.drawable.ic_lap, palette.pause), palette.noticeSurface, modifier)
+    StatusPanel(listOf(text), Sign(R.drawable.ic_lap, palette.pause), palette.noticeSurface, modifier)
 }
 
 /** The mark dropped meanwhile waits for the position too. */
 @Composable
 private fun PositionLostPanel(waitingMark: Int?, modifier: Modifier) = StatusPanel(
-    waitingMark?.let { waitingMarkText(it) } ?: stringResource(R.string.watch_waiting_for_gps),
+    listOf(waitingMark?.let { waitingMarkText(it) } ?: stringResource(R.string.watch_waiting_for_gps)),
     Sign(icon = null).takeIf { waitingMark == null },
     palette.warningSurface,
     modifier,
@@ -304,7 +330,7 @@ private fun PositionLostPanel(waitingMark: Int?, modifier: Modifier) = StatusPan
 /** A mark dropped, or the one already at this spot. */
 @Composable
 private fun MarkPanel(number: Int, isWaiting: Boolean, modifier: Modifier) = StatusPanel(
-    if (isWaiting) waitingMarkText(number) else markName(number),
+    listOf(if (isWaiting) waitingMarkText(number) else markName(number)),
     Sign(R.drawable.ic_mark, palette.accent).takeIf { !isWaiting },
     palette.noticeSurface,
     modifier,
@@ -318,5 +344,7 @@ internal fun markName(number: Int): String = stringResource(R.string.watch_mark)
 
 private val PANEL_HEIGHT = 32.dp
 private val ONE_LINE_HEIGHT = 28.dp
+private val PANEL_MARGIN = 10.dp
+private val WORDS_MARGIN = 6.dp
 private val STATUS_ICON = 18.dp
 private val REROUTING_ICON = 24.dp

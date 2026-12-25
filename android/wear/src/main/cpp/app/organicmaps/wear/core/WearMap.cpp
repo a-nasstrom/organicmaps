@@ -168,6 +168,24 @@ std::vector<uint8_t> WriteUserFrame(wearable::UserFrame const & frame)
   }
   return w.Take();
 }
+
+std::vector<uint8_t> WriteMarkParts(std::vector<wearable::PickMarkPart> const & parts)
+{
+  Writer w;
+  w.I32(static_cast<int32_t>(parts.size()));
+  for (auto const & part : parts)
+  {
+    w.I32(static_cast<int32_t>(part.m_color));
+    w.F32(static_cast<float>(part.m_width));
+    w.I32(static_cast<int32_t>(part.m_line.size()));
+    for (auto const & p : part.m_line)
+    {
+      w.F32(static_cast<float>(p.x));
+      w.F32(static_cast<float>(p.y));
+    }
+  }
+  return w.Take();
+}
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
@@ -230,14 +248,19 @@ std::string WearMap::GetSymbolsPng() const
   return png;
 }
 
-wearable::Frame WearMap::MakeFrame(View const & view)
+wearable::Viewport WearMap::MakeViewport(View const & view)
 {
   wearable::Viewport viewport{mercator::FromLatLon(view.m_lat, view.m_lon),
                               wearable::WearableFramework::ClampZoom(view.m_zoom), view.m_widthPx, view.m_heightPx};
   viewport.m_heading = view.m_headingDegrees * M_PI / 180;
   viewport.m_centerOffsetPx = view.m_centerOffsetPx;
   viewport.m_tilt = wearable::MakeTilt(view.m_tiltDegrees, view.m_heightPx);
-  return wearable::WearableFramework::GetFrame(viewport, view.m_marginPx);
+  return viewport;
+}
+
+wearable::Frame WearMap::MakeFrame(View const & view)
+{
+  return wearable::WearableFramework::GetFrame(MakeViewport(view), view.m_marginPx);
 }
 
 bool WearMap::SetStyle(bool outdoors, wearable::View view)
@@ -474,6 +497,55 @@ std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float ic
   w.F32(distance);
   w.U8(nearest->m_featureId.IsValid() ? 1 : 0);
   return w.Take();
+}
+
+std::vector<uint8_t> WearMap::Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position)
+{
+  m_pick = m_framework.Pick(m_placedFrame, m_placed, mercator::FromLatLon(lat, lon), zoom, m_pick);
+  m_picked = m_pick.m_featureId;
+  std::optional<m2::PointD> user;
+  if (position)
+    user = mercator::FromLatLon(*position);
+  ms::LatLon const latLon = mercator::ToLatLon(m_pick.m_point);
+  Writer w;
+  w.U8(static_cast<uint8_t>(m_pick.m_kind));
+  w.Str(m_pick.m_name);
+  w.F64(latLon.m_lat);
+  w.F64(latLon.m_lon);
+  w.Str(wearable::GetPickDetail(m_pick, user));
+  w.U8(m_pick.m_featureId.IsValid() ? 1 : 0);
+  return w.Take();
+}
+
+std::vector<uint8_t> WearMap::GetPickMark(wearable::View view, bool hasTarget)
+{
+  return WriteMarkParts(wearable::GetPickMark(view, hasTarget));
+}
+
+std::vector<double> WearMap::GetDirectionMarks(View const & view, ms::LatLon const & target,
+                                               std::optional<ms::LatLon> const & position,
+                                               wearable::screen::Screen const & screen, double panelWidth,
+                                               m2::PointD const & textSize) const
+{
+  std::optional<m2::PointD> user;
+  if (position)
+    user = mercator::FromLatLon(*position);
+  auto const marks = m_framework.GetDirectionMarks(MakeViewport(view), mercator::FromLatLon(target), user, screen,
+                                                   panelWidth, textSize);
+  // Told by a flag: -ffast-math makes nothing of a NaN.
+  std::vector<double> values;
+  for (auto const & mark : {marks.m_target, marks.m_edge, marks.m_text})
+  {
+    auto const point = mark.value_or(m2::PointD::Zero());
+    values.insert(values.end(), {mark ? 1.0 : 0.0, point.x, point.y});
+  }
+  values.push_back(marks.m_angle);
+  return values;
+}
+
+std::vector<uint8_t> WearMap::GetDirectionMark(wearable::View view, bool isEdge)
+{
+  return WriteMarkParts(isEdge ? wearable::GetDirectionEdgeMark(view) : wearable::GetDirectionTargetMark(view));
 }
 
 // Title, secondary title, types, cuisines, opening hours, phones, operator, level, wheelchair, internet

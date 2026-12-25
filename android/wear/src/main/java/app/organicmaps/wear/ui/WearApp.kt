@@ -100,6 +100,7 @@ private fun Screens(state: AppState) {
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
         RecoveryDialog(state)
+        if (state.ambient == null) StartCountdownScreen(state.navigator.countdown)
         if (state.ambient == null) RebuildFailureDialog(state.navigator)
         PhoneDialogs(state)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
@@ -178,6 +179,7 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
             hasPhoneRoute = state.phoneRoute.route != null,
             isRecording = navigator.workout.isRunning,
             hasPosition = state.model.myPosition() != null,
+            hasDirection = state.direction.isSet,
         )
     val links = MenuLinks(go, toMap, updateMaps) { isAskingStop = true }
     MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
@@ -200,8 +202,16 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
             state.model.myPosition() != null
         }
     }
-    val links = MenuLinks({ screen -> { navController.navigate(screen) } }, toMap = {}, updateMaps = null, askStop = {})
-    return ScreenLists.outingMenu(hasPosition).mapNotNull { menuItem(it, state, links, myPosition, iAmHere) }
+    val links =
+        MenuLinks(
+            go = { screen -> { navController.navigate(screen) } },
+            toMap = { navController.popBackStack(Screen.MAP, inclusive = false) },
+            updateMaps = null,
+            askStop = {},
+        )
+    return ScreenLists.outingMenu(hasPosition, state.direction.isSet).mapNotNull {
+        menuItem(it, state, links, myPosition, iAmHere)
+    }
 }
 
 /** Where the menu's rows lead. */
@@ -238,6 +248,18 @@ private fun menuItem(
         )
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
+
+        ScreenLists.MenuEntry.PICK_POINT ->
+            MenuItem(R.drawable.ic_pick_point, R.string.watch_pick_point) {
+                state.startPicking()
+                links.toMap()
+            }
+
+        ScreenLists.MenuEntry.CLEAR_DIRECTION ->
+            MenuItem(R.drawable.ic_direction, R.string.watch_clear_direction) {
+                state.direction.clear()
+                links.toMap()
+            }
 
         ScreenLists.MenuEntry.BOOKMARKS ->
             MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))

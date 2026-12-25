@@ -356,6 +356,9 @@
 /* Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! */
 "category_wifi" = "WiFi";
 
+/* Place Page title for long tap */
+"core_placepage_unknown_place" = "Điểm bản đồ";
+
 /* abbreviation for meters */
 "m" = "m";
 
@@ -566,6 +569,21 @@
 /* Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. */
 "watch_outing" = "Chuyến đi";
 
+/* Watch apps: a menu row; choosing a point of the map under a mark that stands in the middle of the screen while the map moves under it. Short. */
+"watch_pick_point" = "Pick a point";
+
+/* Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short. */
+"watch_junction" = "Junction";
+
+/* Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short. */
+"watch_direction" = "Direction";
+
+/* Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. */
+"watch_clear_direction" = "Clear the direction";
+
+/* Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. */
+"watch_point_reached" = "You are at the point";
+
 /* Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. */
 "watch_outing_screen" = "Outing screen";
 
@@ -577,6 +595,9 @@
 
 /* Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. */
 "watch_panel_minimal" = "Minimal";
+
+/* Watch apps settings: a switch of the section watch_outing_screen: 3, 2, 1 over the whole screen before a walk or a ride begins. Short. */
+"watch_start_countdown" = "Countdown before the start";
 
 /* Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. */
 "watch_system" = "Hệ thống";

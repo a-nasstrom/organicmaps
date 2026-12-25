@@ -2,12 +2,13 @@ package app.organicmaps.wear.ui
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -122,8 +123,7 @@ internal fun ListRows.menuRow(item: MenuItem) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-            // At a larger text size the long titles first smaller, then running (S15).
-            label = { FittingMarquee(stringResource(item.title)) },
+            label = { Marquee(stringResource(item.title)) },
             secondaryLabel = item.subtitle?.let { { Marquee(it) } },
             colors =
                 if (item.isStop) {
@@ -254,6 +254,11 @@ private fun ListRows.settingsRow(
         ScreenLists.SettingsRow.APPEARANCE ->
             choice(R.string.pref_appearance_title, links.to(SettingChoice.APPEARANCE)) { texts.appearance }
 
+        ScreenLists.SettingsRow.START_COUNTDOWN ->
+            toggle(R.string.watch_start_countdown, settings.startCountdown) {
+                state.change(settings.copy(startCountdown = it))
+            }
+
         ScreenLists.SettingsRow.COMPASS ->
             toggle(R.string.watch_compass, settings.compass, R.string.watch_compass_hint) {
                 state.change(settings.copy(compass = it))
@@ -349,15 +354,7 @@ private fun ListRows.tiltRow(state: AppState) {
 }
 
 private fun ListRows.versionRow(version: String) {
-    row { modifier, _ ->
-        Text(
-            version,
-            modifier = modifier.marquee(),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-        )
-    }
+    plain { PlainText(version) }
 }
 
 /** One of a few options, as the watchOS app's pickers: a tap chooses it and goes back. */
@@ -378,7 +375,7 @@ internal fun <T> ChoiceScreen(
                     modifier = modifier,
                     transformation = transformation,
                     label = { Marquee(label) },
-                    secondaryLabel = hint(value)?.let { { Marquee(stringResource(it)) } },
+                    secondaryLabel = hint(value)?.let { { RowHint(stringResource(it)) } },
                 )
             }
         }
@@ -441,12 +438,13 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
     val auto = stringResource(R.string.auto)
     ScreenScaffold {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Marquee(
-                stringResource(R.string.watch_max_heart_rate),
-                modifier = Modifier.padding(top = WHEEL_TITLE_TOP).widthIn(max = WHEEL_TITLE_WIDTH),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(Modifier.padding(top = WHEEL_TITLE_TOP).width(WHEEL_TITLE_WIDTH)) {
+                FittingMarquee(
+                    stringResource(R.string.watch_max_heart_rate),
+                    style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Wheel(
                 WheelChoice(rates, selected, { heartRateText(it) ?: auto }, onTurn = { chosen.intValue = it }),
                 isActive = true,
@@ -545,15 +543,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
                 Icon(painterResource(icon), contentDescription = null, tint = palette.danger)
             }
         }
-        row { modifier, _ ->
-            Text(
-                text,
-                modifier = modifier,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        plain { PlainText(text) }
         row { modifier, transformation ->
             Button(
                 onClick = { onAnswer(true) },
@@ -588,7 +578,7 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
             modifier = modifier,
             transformation = transformation,
             label = { Marquee(stringResource(label)) },
-            secondaryLabel = hint?.let { { Marquee(stringResource(it)) } },
+            secondaryLabel = hint?.let { { RowHint(stringResource(it)) } },
         )
     }
 }

@@ -262,6 +262,8 @@
     <string name="core_my_places">Minu kohad</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">WiFi</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">Kaardipunkt</string>
     <!-- abbreviation for meters -->
     <string name="m">m</string>
     <!-- abbreviation for kilometers -->
@@ -384,7 +386,7 @@
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">Päikeseloojanguni</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached shortly before the sunset, within the margin of the estimate's error. Followed by the sunset time. -->
-    <string name="watch_arrival_near_sunset">Saabumine vahetult enne päikeseloojangut</string>
+    <string name="watch_arrival_near_sunset">Saabumine vahetult enne loojangut</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">Saabumine pärast päikeseloojangut</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->

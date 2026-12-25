@@ -240,6 +240,8 @@ enum class Notice : uint8_t
   // The guidance's milestones.
   RouteStart,
   StopReached,
+  // Of the direction to a point (PointDirection::OnPosition).
+  PointReached,
   Lap,
   // A mark dropped: the answer to the user's press.
   Mark,

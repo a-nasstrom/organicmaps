@@ -188,7 +188,95 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativePlaceAt(map: Long, x: Float, y: Float, radiusPx: Float, iconRadiusPx: Float): ByteArray
 
-    /** What the phone's place page tells about the object the last nativePlaceAt found; empty when nothing. */
+    /**
+     * What the mark in the middle of the map is drawn to while a point is chosen, over this point of the map at this
+     * zoom, by the last frame (wearable::WearableFramework::Pick): for [app.organicmaps.wear.map.PickedPoint]. The
+     * user's position is NaN while not known. Once the mark is on what was told last, that stays.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativePick(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        positionLat: Double,
+        positionLon: Double,
+    ): ByteArray
+
+    /** Another choice begins: what [nativePick] told last is forgotten. */
+    @JvmStatic
+    external fun nativeResetPick(map: Long)
+
+    /**
+     * The mark's parts (wearable::GetPickMark), for [app.organicmaps.wear.map.PickMarkPart]; `hasTarget`: the mark is
+     * on something.
+     */
+    @JvmStatic
+    external fun nativePickMark(view: Int, hasTarget: Boolean): ByteArray
+
+    /** The direction to a point from what [nativeDirectionSave] gave, or empty (wearable::PointDirection). */
+    @JvmStatic
+    external fun nativeDirectionCreate(saved: String): Long
+
+    @JvmStatic
+    external fun nativeDirectionSet(direction: Long, lat: Double, lon: Double, name: String)
+
+    @JvmStatic
+    external fun nativeDirectionClear(direction: Long)
+
+    /** For the next start of the app. */
+    @JvmStatic
+    external fun nativeDirectionSave(direction: Long): String
+
+    /** Latitude and longitude, empty without a target. */
+    @JvmStatic
+    external fun nativeDirectionTarget(direction: Long): DoubleArray
+
+    /** The user is there now: whether the point is reached, true once for a target. */
+    @JvmStatic
+    external fun nativeDirectionOnPosition(direction: Long, lat: Double, lon: Double): Boolean
+
+    /** In the user's units. */
+    @JvmStatic
+    external fun nativeDirectionDistance(direction: Long, lat: Double, lon: Double): String
+
+    /** The parts of the mark at the edge or on the target, for [app.organicmaps.wear.map.PickMarkPart]. */
+    @JvmStatic
+    external fun nativeDirectionMark(view: Int, isEdge: Boolean): ByteArray
+
+    /**
+     * Where the marks and the distance are on this map (wearable::GetDirectionMarks), for
+     * [app.organicmaps.wear.map.DirectionMarks]. [points]: the target's latitude and longitude, then the position's
+     * once it is known; [controls] and [screen] as in [nativeFreeArea]; [panelWidth]: the share of the width a panel
+     * at the left takes. The text's size in pixels.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeDirectionMarks(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        widthPx: Int,
+        heightPx: Int,
+        headingDegrees: Double,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        points: DoubleArray,
+        controls: FloatArray,
+        screen: FloatArray,
+        panelWidth: Double,
+        textWidth: Float,
+        textHeight: Float,
+    ): DoubleArray
+
+    /** While the map moves [nativePick] is asked this often at most, in seconds. */
+    @JvmStatic
+    external fun nativePickStepSeconds(): Double
+
+    /** What the phone's place page tells about the object the last nativePlaceAt or [nativePick] found; or empty. */
     @JvmStatic
     external fun nativePickedInfo(map: Long, language: String): ByteArray
 
@@ -405,11 +493,12 @@ internal object WearMapNative {
         hasPhoneRoute: Boolean,
         isRecording: Boolean,
         hasPosition: Boolean,
+        hasDirection: Boolean,
     ): IntArray
 
     /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
-    external fun nativeOutingMenu(hasPosition: Boolean): IntArray
+    external fun nativeOutingMenu(hasPosition: Boolean, hasDirection: Boolean): IntArray
 
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic

@@ -5,6 +5,8 @@
 #include "cpu_render/tile_renderer.hpp"
 
 #include "wearable/map_labels.hpp"
+#include "wearable/pick_point.hpp"
+#include "wearable/point_direction.hpp"
 #include "wearable/tilt.hpp"
 #include "wearable/user_layer.hpp"
 
@@ -141,6 +143,11 @@ public:
   static TileSpace GetTileSpace(Viewport const & viewport);
   m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
+  // The marks of the direction to a point on this map (wearable::GetDirectionMarks), the points in mercator; the
+  // position none while not known.
+  DirectionMarks GetDirectionMarks(Viewport const & viewport, m2::PointD const & target,
+                                   std::optional<m2::PointD> const & position, screen::Screen const & screen,
+                                   double panelWidth, m2::PointD const & textSize) const;
   // Tiles of the tile space of the frame's ground: all of it, at any heading; tilted, only what the screen sees at this
   // one, as the square for any would take twice as many.
   std::vector<VisibleTile> GetVisibleTiles(Frame const & frame) const;
@@ -172,6 +179,11 @@ public:
   // is drawn, the nearest by its object's point, which an icon covers this far around.
   static Tapped GetTapped(Frame const & frame, cpu_render::PlacedOverlays const & placed, m2::PointF const & point,
                           float radiusPx, float iconRadiusPx);
+  // What the mark over this point of the map, on a screen of this zoom, is drawn to (pick_point.hpp): the nearest of
+  // the placed targets, as GetTapped finds them, and the junctions, else the point itself. `last` is what was told
+  // last: once the mark is on its point it stays, though the zoom changed and its icon is hidden.
+  PickedPoint Pick(Frame const & frame, cpu_render::PlacedOverlays const & placed, m2::PointD const & mark, double zoom,
+                   PickedPoint const & last) const;
 
   // Hiking and cycling routes of the map data drawn over their roads. Tiles must be rendered again.
   void SetTrailsVisible(bool hiking, bool cycling);

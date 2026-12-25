@@ -262,6 +262,8 @@
     <string name="core_my_places">Мои Метки</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">WiFi</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">Точка на карте</string>
     <!-- abbreviation for meters -->
     <string name="m">м</string>
     <!-- abbreviation for kilometers -->
@@ -386,7 +388,7 @@
     <!-- Apple Watch app: the workout field of the time left until the sunset where the user is. -->
     <string name="watch_time_to_sunset">До заката</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached shortly before the sunset, within the margin of the estimate's error. Followed by the sunset time. -->
-    <string name="watch_arrival_near_sunset">Прибытие незадолго до заката</string>
+    <string name="watch_arrival_near_sunset">Прибытие перед закатом</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. -->
     <string name="watch_arrival_after_sunset">Прибытие после заката</string>
     <!-- Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. -->
@@ -397,6 +399,16 @@
     <string name="watch_auto_pause">Автопауза</string>
     <!-- Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. -->
     <string name="watch_outing">В пути</string>
+    <!-- Watch apps: a menu row; choosing a point of the map under a mark that stands in the middle of the screen while the map moves under it. Short. -->
+    <string name="watch_pick_point">Выбрать точку</string>
+    <!-- Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short. -->
+    <string name="watch_junction">Развилка</string>
+    <!-- Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short. -->
+    <string name="watch_direction">Направление</string>
+    <!-- Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. -->
+    <string name="watch_clear_direction">Убрать направление</string>
+    <!-- Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. -->
+    <string name="watch_point_reached">Вы у цели</string>
     <!-- Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. -->
     <string name="watch_outing_screen">Экран в пути</string>
     <!-- Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal. -->
@@ -405,6 +417,8 @@
     <string name="watch_panel_usual">Обычная</string>
     <!-- Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. -->
     <string name="watch_panel_minimal">Минимальная</string>
+    <!-- Watch apps settings: a switch of the section watch_outing_screen: 3, 2, 1 over the whole screen before a walk or a ride begins. Short. -->
+    <string name="watch_start_countdown">Отсчёт перед стартом</string>
     <!-- Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. -->
     <string name="watch_system">Система</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->

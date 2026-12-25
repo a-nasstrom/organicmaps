@@ -21,11 +21,15 @@ enum class MenuEntry : uint8_t
   Stop,
   // The phone's route, when the phone navigates and nothing goes on here.
   PhoneRoute,
+  // Of the direction to a point (point_direction.hpp), while one is shown.
+  ClearDirection,
   // A walk or a ride without a route.
   Record,
   // The trails nearby and the round trips.
   Trails,
   Search,
+  // A point of the map under the mark in its middle (pick_point.hpp).
+  PickPoint,
   Bookmarks,
   // The outings done.
   History,
@@ -45,12 +49,14 @@ struct MenuState
   bool m_isRecording = false;
   // A position to share.
   bool m_hasPosition = false;
+  // The direction to a point is shown.
+  bool m_hasDirection = false;
 };
 
 std::vector<MenuEntry> GetMenu(MenuState const & state);
 
 // The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
-std::vector<MenuEntry> GetOutingMenu(bool hasPosition);
+std::vector<MenuEntry> GetOutingMenu(bool hasPosition, bool hasDirection);
 
 // The settings in four groups, each group's header a row of its own.
 enum class SettingsRow : uint8_t
@@ -63,6 +69,8 @@ enum class SettingsRow : uint8_t
   // The +/- buttons, off by default: the double tap and the crown or the bezel zoom.
   ZoomButtons,
   Appearance,
+  // 3, 2, 1 before an outing (start_countdown.hpp), on by default.
+  StartCountdown,
   MapGroup,
   AutoZoom,
   LargeLabels,

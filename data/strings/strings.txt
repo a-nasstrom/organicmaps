@@ -43917,7 +43917,7 @@ zh-Hant = 郵遞區號
 
 [core_placepage_unknown_place]
 comment = Place Page title for long tap
-tags = android-sdk,apple-maps,qt
+tags = android-sdk,android-wear,apple-maps,qt,apple-watch
 en = Map Point
 af = Kaartpunt
 ar = نقطة الخريطة
@@ -50117,7 +50117,7 @@ de = Ankunft kurz vor Sonnenuntergang
 el = Άφιξη λίγο πριν τη δύση
 es = Llegada cerca del atardecer
 es-MX = Llegada cerca del atardecer
-et = Saabumine vahetult enne päikeseloojangut
+et = Saabumine vahetult enne loojangut
 eu = Iritsiera ilunabarretik gertu
 fa = رسیدن نزدیک غروب
 fi = Perillä juuri ennen auringonlaskua
@@ -50127,7 +50127,7 @@ he = הגעה סמוך לשקיעה
 hi = सूर्यास्त के करीब पहुँचना
 hr = Dolazak pred zalazak
 hu = Érkezés napnyugta közelében
-hy = Ժամանում մայրամուտից քիչ առաջ
+hy = Ժամանում մայրամուտին մոտ
 id = Tiba menjelang matahari terbenam
 is = Koma rétt fyrir sólarlag
 it = Arrivo vicino al tramonto
@@ -50147,7 +50147,7 @@ pl = Dotarcie tuż przed zachodem słońca
 pt = Chegada perto do pôr do sol
 pt-BR = Chegada perto do pôr do sol
 ro = Sosire aproape de apus
-ru = Прибытие незадолго до заката
+ru = Прибытие перед закатом
 sk = Príchod tesne pred západom slnka
 sl = Prihod tik pred sončnim zahodom
 sq = Mbërritje afër perëndimit
@@ -50157,7 +50157,7 @@ sw = Kufika karibu na machweo
 te = సూర్యాస్తమయానికి దగ్గరగా చేరిక
 th = ถึงใกล้พระอาทิตย์ตก
 tr = Gün batımına yakın varış
-uk = Прибуття незадовго до заходу
+uk = Прибуття перед заходом
 vi = Đến gần lúc hoàng hôn
 zh-Hans = 临近日落到达
 zh-Hant = 臨近日落到達
@@ -50184,7 +50184,7 @@ es-MX = Llegada tras el atardecer
 et = Saabumine pärast päikeseloojangut
 eu = Iritsiera ilunabarraren ondoren
 fa = رسیدن پس از غروب
-fi = Perillä auringonlaskun jälkeen
+fi = Perillä auringon laskettua
 fr = Arrivée après le coucher du soleil
 gl = Chegada despois do solpor
 he = הגעה אחרי השקיעה
@@ -50482,6 +50482,41 @@ vi = Chuyến đi
 zh-Hans = 外出
 zh-Hant = 外出
 
+[watch_pick_point]
+comment = Watch apps: a menu row; choosing a point of the map under a mark that stands in the middle of the screen while the map moves under it. Short.
+tags = android-wear,apple-watch
+en = Pick a point
+ru = Выбрать точку
+uk = Вибрати точку
+
+[watch_junction]
+comment = Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short.
+tags = android-wear,apple-watch
+en = Junction
+ru = Развилка
+uk = Розвилка
+
+[watch_direction]
+comment = Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short.
+tags = android-wear,apple-watch
+en = Direction
+ru = Направление
+uk = Напрямок
+
+[watch_clear_direction]
+comment = Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short.
+tags = android-wear,apple-watch
+en = Clear the direction
+ru = Убрать направление
+uk = Прибрати напрямок
+
+[watch_point_reached]
+comment = Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short.
+tags = android-wear,apple-watch
+en = You are at the point
+ru = Вы у цели
+uk = Ви біля цілі
+
 [watch_outing_screen]
 comment = Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing.
 tags = android-wear,apple-watch
@@ -50509,6 +50544,13 @@ tags = android-wear,apple-watch
 en = Minimal
 ru = Минимальная
 uk = Мінімальна
+
+[watch_start_countdown]
+comment = Watch apps settings: a switch of the section watch_outing_screen: 3, 2, 1 over the whole screen before a walk or a ride begins. Short.
+tags = android-wear,apple-watch
+en = Countdown before the start
+ru = Отсчёт перед стартом
+uk = Відлік перед стартом
 
 [watch_system]
 comment = Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short.

@@ -1,0 +1,118 @@
+import CoreLocation
+import SwiftUI
+
+/// The direction to a chosen point (wearable/point_direction.hpp): its mark on the map, or one at the edge of what is
+/// seen of it, pointing there, with the distance. Observed apart from the map, as it follows each move of the camera.
+@MainActor
+final class PointDirection: ObservableObject {
+  struct Drawing: Equatable {
+    /// The middles, points of the screen.
+    var target: CGPoint?
+    var edge: CGPoint?
+    /// Of the edge mark, degrees clockwise from the screen's top.
+    var angle = 0.0
+    var text: String
+    var textCenter: CGPoint?
+    var textSize: CGSize
+  }
+
+  static let font = UIFont.systemFont(ofSize: 14, weight: .semibold)
+  private static let key = "WatchPointDirection"
+
+  @Published private(set) var drawing: Drawing?
+
+  /// Kept through a restart of the app, as a recording is.
+  private let core = WatchPointDirection(saved: UserDefaults.standard.string(forKey: PointDirection.key))
+  private var text = ""
+  private var textSize = CGSize.zero
+
+  /// A route is planned: its marks alone are on the map, the direction is back if it is not started.
+  var isHidden = false {
+    didSet {
+      if isHidden {
+        drawing = nil
+      }
+    }
+  }
+
+  var isSet: Bool {
+    CLLocationCoordinate2DIsValid(core.target)
+  }
+
+  func set(_ target: CLLocationCoordinate2D, name: String) {
+    core.set(target, name: name)
+    save()
+  }
+
+  func clear() {
+    core.clear()
+    drawing = nil
+    save()
+  }
+
+  /// Whether the point is reached, true once for a target.
+  func isReached(at position: CLLocationCoordinate2D) -> Bool {
+    guard core.onPosition(position) else { return false }
+    save()
+    return true
+  }
+
+  private func save() {
+    UserDefaults.standard.set(core.saved, forKey: Self.key)
+  }
+
+  /// For the camera. The marks go with the `shown` position, which glides to the last one, `position`; the distance is
+  /// from that. `controls` lie over the map.
+  func update(shown: CLLocationCoordinate2D?, position: CLLocationCoordinate2D?, map: MWMWatchMap, camera: MapCamera,
+              sizePx: CGSize, panelWidth: Double, controls: [NSNumber], scale: CGFloat) {
+    guard isSet, !isHidden else { return }
+    let distance = position.map { core.distance(from: $0) } ?? ""
+    if distance != text {
+      text = distance
+      textSize = NSAttributedString(string: text, attributes: [.font: Self.font]).size()
+    }
+    let marks = map.directionMarks(to: core.target, position: shown ?? kCLLocationCoordinate2DInvalid,
+                                   textSizePx: CGSize(width: textSize.width * scale, height: textSize.height * scale),
+                                   controls: controls, pxPerPoint: scale, panelWidth: panelWidth, center: camera.center,
+                                   zoom: camera.zoom, heading: camera.heading, centerOffsetPx: camera.centerOffsetPx,
+                                   tilt: camera.tilt, sizePx: sizePx)
+    let toPoints = CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)
+    let next = Drawing(target: marks.hasTarget ? marks.target.applying(toPoints) : nil,
+                       edge: marks.hasEdge ? marks.edge.applying(toPoints) : nil, angle: marks.angle, text: text,
+                       textCenter: marks.hasText ? marks.text.applying(toPoints) : nil, textSize: textSize)
+    if next != drawing {
+      drawing = next
+    }
+  }
+}
+
+/// Under the position, over the map and its labels.
+struct PointDirectionView: View {
+  @EnvironmentObject private var model: MapModel
+  @ObservedObject var direction: PointDirection
+
+  var body: some View {
+    if let drawing = direction.drawing {
+      ZStack {
+        if let target = drawing.target {
+          MarkPartsView(parts: WatchPickMarkPart.directionTarget(in: model.view), side: 24)
+            .position(target)
+        }
+        if let edge = drawing.edge {
+          MarkPartsView(parts: WatchPickMarkPart.directionEdge(in: model.view), side: 24)
+            .rotationEffect(.degrees(drawing.angle))
+            .position(edge)
+        }
+        if let center = drawing.textCenter {
+          HaloText(text: drawing.text, font: PointDirection.font)
+            .position(center)
+        }
+      }
+      .allowsHitTesting(false)
+      // One element: the halo's copies of the text are not read.
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(L("watch_direction"))
+      .accessibilityValue(drawing.text)
+    }
+  }
+}

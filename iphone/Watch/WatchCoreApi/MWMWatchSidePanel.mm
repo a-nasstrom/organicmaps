@@ -39,6 +39,7 @@ SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, WrongWay);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, OffRoute);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteStart);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, StopReached);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, PointReached);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Lap);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Mark);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Daylight);

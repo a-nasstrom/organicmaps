@@ -11,9 +11,7 @@ struct OrganicMapsWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootScreen()
-        // Toggles' titles in one running line, as every label of the app.
-        .toggleStyle(MarqueeToggleStyle())
+      RootScreen(countdown: app.navigator.countdown)
         .modifier(MapPalette())
         .environmentObject(app)
         .environmentObject(app.map)
@@ -82,6 +80,8 @@ struct SelectedPlace: Identifiable {
   /// A point of the planned route: the start chosen on the map, a stop or the finish.
   var routePoint: Navigator.Stop?
   var pointKind = Navigator.PointKind.stop
+  /// By a long tap: moving the map then goes on choosing, the mark over the point (AppModel.startPicking).
+  var isLongTapped = false
 }
 
 enum Screen: Hashable {
@@ -258,13 +258,20 @@ final class AppModel: ObservableObject {
   func startRecording(kind: WatchWorkoutKind) {
     guard map.canLocate(retry: { [weak self] in self?.startRecording(kind: kind) }) else { return }
     path.removeAll()
-    navigator.startWorkout(kind: kind)
-    map.showMyPosition()
+    navigator.countdown.run(kind: kind, isOutingRunning: navigator.activity != nil) { [navigator, map] in
+      navigator.startWorkout(kind: kind)
+      map.showMyPosition()
+    }
   }
 
   /// A mark where the user is, a waypoint of the way (the Mark card, the Action button during a workout): the outing's,
   /// told and on the map at once, and a place of My Places named by its time. The same spot again is the same mark.
   func markPlace() {
+    // The Action button's second press before the start: at once.
+    if navigator.countdown.shown != nil {
+      navigator.countdown.skip()
+      return
+    }
     // None yet, at the start or after a relaunch: the outing's mark waits for the first one.
     let place = map.myLocation?.coordinate ?? kCLLocationCoordinate2DInvalid
     let name = Date.now.formatted(date: .abbreviated, time: .shortened)
@@ -350,6 +357,9 @@ final class AppModel: ObservableObject {
       navigator.distanceFilterMeters = map.distanceFilterMeters
       navigator.isGpsResting = map.isGpsResting
       navigator.update(location)
+      if map.direction.isReached(at: location.coordinate) {
+        tellPointReached()
+      }
     }
     map.onMotion = { [weak self] isStill in
       self?.navigator.motionChanged(isStill: isStill)
@@ -389,17 +399,32 @@ final class AppModel: ObservableObject {
       .removeDuplicates()
       .sink { [weak self] snap in self?.map.setRouteSnap(snap) }
       .store(in: &subscriptions)
+    // From the countdown on: the precise positions and the heart rate are there by the start.
+    navigator.countdown.onChanged = { [navigator, map] kind in
+      map.isPositionAwaited = kind != nil || navigator.isWaitingForPosition
+      if let kind {
+        navigator.workout.prepare(for: kind)
+      } else {
+        navigator.workout.endPrepared()
+      }
+    }
     navigator.$activity
-      .map { $0 != nil }
+      .combineLatest(navigator.countdown.$shown)
+      .map { $0 != nil || $1 != nil }
       .removeDuplicates()
       .sink { [weak self] isActive in self?.map.setActive(isActive) }
       .store(in: &subscriptions)
+    hasDirection = map.direction.isSet
     // A workout the killed app left: asked about over the map (RecoveryNote).
     navigator.checkRecovery()
     navigator.$phase
       .sink { [weak self] phase in
         if phase != .building {
           self?.plannedTrail = nil
+        }
+        self?.map.hideDirection(phase != .idle)
+        if phase == .navigating {
+          self?.dropDirection()
         }
       }
       .store(in: &subscriptions)
@@ -471,6 +496,7 @@ final class AppModel: ObservableObject {
   func showPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
     isOfferingPhoneRoute = false
+    dropDirection()
     isShowingPhoneRoute = true
     showOnMap(polyline.latLons)
   }
@@ -536,9 +562,9 @@ final class AppModel: ObservableObject {
   }
 
   /// Nothing the user does is dropped for the phone's route: no workout (a free recording keeps the phase idle), no
-  /// route of the watch, no screen or sheet over the map.
+  /// route of the watch, no direction to a point, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
-    navigator.phase == .idle && navigator.activity == nil && navigator.arrival == nil && path.isEmpty &&
+    navigator.phase == .idle && navigator.activity == nil && !hasDirection && navigator.arrival == nil && path.isEmpty &&
       placeDetails == nil && phone.isSendCurrent
   }
 
@@ -734,18 +760,17 @@ final class AppModel: ObservableObject {
       .filter { map.showsTrails(of: $0.kind) }
     if let place = tap.place, found.first.map({ tap.placeDistanceMeters <= $0.distanceMeters }) ?? true {
       trailPreview = nil
-      selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place)
+      selection = SelectedPlace(name: place.name.isEmpty ? nil : place.name, coordinate: place.coordinate, place: place,
+                                isLongTapped: true)
       map.slide(to: place.coordinate)
       return
     }
     selection = nil
     if found.isEmpty {
       trailPreview = nil
-      if isOnOuting {
-        pin = tap.coordinate
-        selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
-        map.slide(to: tap.coordinate)
-      }
+      pin = tap.coordinate
+      selection = SelectedPlace(name: nil, coordinate: tap.coordinate, isLongTapped: true)
+      map.slide(to: tap.coordinate)
     } else {
       trails = found
       trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
@@ -784,6 +809,32 @@ final class AppModel: ObservableObject {
       pin = tap.coordinate
       selection = SelectedPlace(name: nil, coordinate: tap.coordinate)
     }
+  }
+
+  /// Choosing a point under the mark in the middle of the map; after a long tap, from what it selected.
+  func startPicking() {
+    let start = selection.flatMap { $0.isLongTapped ? $0.coordinate : nil }
+    path.removeAll()
+    trailPreview = nil
+    wayPreview = nil
+    selection = nil
+    map.startPicking(at: start)
+  }
+
+  /// The point under the mark: its card, as of any place.
+  func takePicked() {
+    guard let picked = map.pick.picked else { return }
+    map.finishPicking()
+    // An object keeps its icon with a halo; the rest is told by the pin.
+    pin = picked.kind == .place ? nil : picked.coordinate
+    selection = SelectedPlace(name: picked.kind == .point ? nil : Self.title(of: picked), coordinate: picked.coordinate,
+                              place: picked.place)
+  }
+
+  /// What is under the mark, in words.
+  static func title(of picked: WatchPicked?) -> String {
+    guard let picked, picked.name.isEmpty else { return picked?.name ?? L("core_placepage_unknown_place") }
+    return L(picked.kind == .junction ? "watch_junction" : "core_placepage_unknown_place")
   }
 
   /// The trail shown on the map after a tap on it, as the phone's place page of a route.
@@ -858,6 +909,56 @@ final class AppModel: ObservableObject {
                                                           type: type ?? navigator.destination?.type
                                                             ?? navigator.preferredType))
     closePlace()
+  }
+
+  /// The direction to a point is shown (PointDirection).
+  @Published private(set) var hasDirection = false
+  /// The point is reached, for a few seconds.
+  @Published private(set) var isPointReached = false
+  private var pointReachedTask: Task<Void, Never>?
+
+  /// Never together with a route: neither the watch's nor the phone's shown here.
+  var offersDirection: Bool {
+    navigator.phase == .idle && !isShowingPhoneRoute
+  }
+
+  func showDirection(to name: String, latitude: Double, longitude: Double) {
+    closePlace()
+    forgetPointReached()
+    map.setDirection(to: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), name: name)
+    hasDirection = true
+    // From where the user is.
+    map.showMyPosition()
+  }
+
+  /// By the menus, back to the map.
+  func clearDirection() {
+    path.removeAll()
+    dropDirection()
+  }
+
+  private func dropDirection() {
+    guard hasDirection else { return }
+    forgetPointReached()
+    map.setDirection(to: nil)
+    hasDirection = false
+  }
+
+  private func forgetPointReached() {
+    pointReachedTask?.cancel()
+    isPointReached = false
+  }
+
+  /// Told once with one tap; the direction stays until it is cleared.
+  private func tellPointReached() {
+    WKInterfaceDevice.current().play(.success)
+    isPointReached = true
+    pointReachedTask?.cancel()
+    pointReachedTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(6))
+      guard !Task.isCancelled else { return }
+      self?.isPointReached = false
+    }
   }
 
   /// The route is planned on the map, as the phone keeps its map with the planning under it; the route's

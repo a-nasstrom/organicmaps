@@ -18,10 +18,10 @@ import kotlin.math.sin
 
 /**
  * The place's buttons under its card on the map, as PlaceButtons in the watchOS app, in the phone's order: "Route
- * from", "Save" ("Add stop" when there is a route, and "Add destination" while it is planned), "Route to"; only
- * "Add destination" with the heart while the next points are added; "Remove stop" for a point of the route; only the
- * heart while a route is followed. Along the bottom of the round screen: one in the middle, two at the sides, three
- * at the sides and in the middle, four spread; "Route to" is the main action.
+ * from", "Save" ("Add stop" when there is a route, and "Add destination" while it is planned), the direction there
+ * while no route is planned, "Route to"; only "Add destination" with the heart while the next points are added; "Remove
+ * stop" for a point of the route; only the heart while a route is followed. Along the bottom of the round screen: one
+ * in the middle, two at the sides, three at the sides and in the middle, four spread; "Route to" is the main action.
  */
 @Composable
 internal fun BoxScope.PlaceRimButtons(state: AppState, screen: Dp) {
@@ -94,6 +94,9 @@ private fun placeActions(state: AppState, place: SelectedPlace, title: String): 
             RimAction(R.drawable.ic_route_add_next, R.string.route_add_destination) {
                 route { navigator.appendDestination(title, place.lat, place.lon) }
             }.takeIf { navigator.canAppendDestination },
+            RimAction(R.drawable.ic_direction, R.string.watch_direction) {
+                state.showDirection(place, title)
+            }.takeIf { state.offersDirection },
             RimAction(R.drawable.ic_route_finish, R.string.p2p_to_here, isMain = true, tint = Palette::action) {
                 route { navigator.routeTo(title, place.lat, place.lon) }
             },

@@ -24,12 +24,12 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Cards](#cards), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
+[Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -135,12 +135,11 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the cards. A route being planned without a recording has no panel.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
-- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it, some
-  10 s before that is sure and told; from then on the distance is the notice's, to the point to rejoin. On the
-  approach the distance is to it, or to the route itself within the corridor where the user joins it. Nearer than 10 m the
-  user is on the route: no sign, off it for sure too, as going back along a route by the roads, which is matched forward
-  only. Not in a break of a way back; against the route the notice alone
-  tells it.
+- Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it
+  (not in a wander of the GPS), some 10 s before that is sure and told; from then on the distance is the notice's, to
+  the point to rejoin. On the approach the distance is to it, or to the route itself within the corridor where the user
+  joins it. Nearer than 10 m the user is on the route: no sign, off it for sure too, as going back along a route by the
+  roads, which is matched forward only. Not in a break of a way back; against the route the notice alone tells it.
 - The followed position is in the middle of the map's part.
 
 Core: `side_panel.*` (`GetPanelShow`, `GetSidePanel`, `GetSpeedText`, `GetArrivalText`, `GetNotice`, `TellsMark`), `GetFollowedAnchor`;
@@ -155,11 +154,12 @@ the panel's numbers make way, the turn stays. The menu button is there only with
 its two buttons, in the map's part.
 
 - During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
-  drops one; its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
+  drops one ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
-  not enough; the waiting mark's has no sign there, on Wear OS over the cards neither.
+  not enough; the waiting mark's has no sign there, on Wear OS over the cards neither. So has the finish after the sunset
+  on both watches, told without the sunset's time where only the warning fits.
 - In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the
   texts and the notices keep the language's direction.
 - Back's card has a neutral sign, only Stop has the color of danger; on the light fills (Go, Continue) the signs are
@@ -197,7 +197,8 @@ Rules: the core's, one for both watches.
   is low.
 - The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
 - The section of the outing's screen is the first in the settings, one list for both: the panel, the compass, the zoom
-  buttons, the appearance. The last three were in the map's section before.
+  buttons, the appearance, the [countdown](#countdown-before-the-start). The compass, the zoom buttons and the
+  appearance were in the map's section before.
 
 Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), at the middle of the height, where the
 circle is the widest. While a card lies over the map or a planned route is shown it is raised beside the clock; the
@@ -285,8 +286,8 @@ History: b5c3813.
 
 ## Wrong way
 
-What the user sees: going back along the route, a tap and an orange "Turn around" instead of the next
-turn, until going the route's way again.
+What the user sees: going back along the route, an orange "Turn around" instead of the next turn, until going the
+route's way again; a tap once that is sure.
 
 Rules:
 - The course is the GPS's when moving at 0.7 m/s or more, else from the positions 10 m or more apart.
@@ -296,6 +297,15 @@ Rules:
   10 s).
 - Also off the route within 50 m of it, by its nearest segment: the matching follows the route forward
   only and soon loses a user going back.
+- Shown sooner than told: from 8 m back by the positions (as the arrow turns, see
+  [Position on the route](#position-on-the-route)) with the receiver's own course against the route too (our choice).
+  The old turn, its distance growing, stood there until it was told. Simulated on foot, a position each 5 m: gone 7-10 s
+  after turning around, 18-22 s before; each 10 m 15-22 s, 23-29 s before; by bicycle 2-5 s, 4-8 s before. Without the
+  receiver's speed and course a wander along the route looks the same: shown when told, as before (22-36 s on foot).
+- Not by a wander of the GPS: while the receiver tells that the user stands or goes on, it is neither shown nor told,
+  for 75 s at most. Simulated, up to 40 m along the route and across it for 20-60 s: none of 2880, told in 224 of the
+  1440 standing before.
+- Not where a track itself comes back, some meters before its far end: that is its way back.
 - Told once (`Notice::TurnAround`, haptic `.retry`) until the user goes the right way again.
 - Not on the approach within the corridor of a part of the route that may be joined there: the approach often comes back
   along the trail, and going along the trail itself is no mistake. It is held until the user is away from it.
@@ -308,10 +318,12 @@ Wear OS: the same state.
 
 Tests: `RouteFollower_WrongWay` (by the GPS course and by positions), `RouteFollower_StepsBackAreNotWrongWay`,
 `GuidanceSimulation_WalkingBack`, `GuidanceSimulation_AlongTheTrailAgainstTheApproach`,
-`GuidanceSimulation_TurnAroundHeldAtTheTrail`;
+`GuidanceSimulation_TurnAroundHeldAtTheTrail`, `GuidanceSimulation_TurnedBackTheOldTurnGoes` (with both panels),
+`GuidanceSimulation_WanderIsNotTurningBack`, `GuidanceSimulation_BackBeforeTheFarEndIsNotAgainst`;
 the noisy walks check no false "turn around".
 
-Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions.
+Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions, the tap some 10 s later. The
+emulators' `geo fix` always tells the course 0 (north), their test provider none.
 
 History: step 2 (20 m of way back), 8b91a10, a40cb4f.
 
@@ -336,7 +348,7 @@ Rules:
   standing, by the compass.
 - Back along the route it points back along it once the positions are 8 m (or the fix's error) short of the farthest one,
   two of them in a row (our choice): the way done tells it before the course does, which without the GPS's needs 30 m,
-  and before "Turn around", which needs 20 m to be sure.
+  and before the tap of "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
 
 Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing` (`GetBearingAt`);
@@ -377,10 +389,17 @@ Rules:
 - A recovered navigation is the same kind of course it was (C1): by the roads, built anew from the user through
   its stops left, as a reroute, and rebuilt off it as before the kill; a trail or a track along its line from the
   journaled progress. The followed route keeps which it was (`FollowedRoute`, older files: the line).
-- The new route leaves in no particular direction: the phone gives one by car only
-  (`m_useDirectionForRouteBuilding`), and the watches have no car.
+- Any route starts on the way under the user, the nearest one within 10 m (the GPS's usual error). From a position 8 m
+  beside a path, to a road 20-40 m away, the router led over the ground to the road for a slightly shorter route in
+  41 of 324 starts on foot and 90 of 296 by bicycle (Carinthia, five areas), and from a road to a path in 22 of 240 and
+  9 of 214; now from the way itself. Standing exactly on it, at the start or the finish, there was no such jump.
+- After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
+  longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
+  3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a
+  way back.
 
-Core: `RouteBuilder::Build(type, checkpoints, route)`, `RouteRebuild`, `Guidance`'s quiet start.
+Core: `RouteBuilder::Build(type, checkpoints, route, timeout, course)`, `Guidance::GetOffRouteCourse`, `RouteRebuild`,
+`Guidance`'s quiet start.
 
 watchOS: `Navigator.update` asks `WatchRouteRebuild` and builds on its word, `rebuild(to:from:)`; `MWMWatchRouter`
 feeds `routing::PositionAccumulator`.
@@ -389,7 +408,8 @@ Wear OS: the same, `Guide.update` with `RouterNative.nativeRebuild*`.
 
 Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the route), the noisy walks
 (the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
-the give-up), `FollowedRouteTest.keepsTheCourse`.
+the give-up), `FollowedRouteTest.keepsTheCourse`; on the real map `RouteBuilder_StartsOnTheWayUnderTheUserRealMap`,
+`RouteBuilder_GoesOnAlongTheWayTakenRealMap`.
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
 
@@ -409,10 +429,18 @@ Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off
   saving GPS gives a position every 20 m), while moving 10 m or being clearly away (twice the matching
   distance), as the phone counts only positions that moved (`m_moveAwayCounter`): drift while standing is
   not leaving.
+- A wander of the GPS is not leaving (a forest, a canyon): the receiver measures the speed and the course apart from the
+  position, and when by these, since the last position within 10 m of the line, the user has made less than 0.6 of the
+  way off the route, it is not told. For 75 s at most, as their own error adds up; without a speed and a course, and 80
+  m away on foot or 120 m by bicycle, as before. Nor is the distance to the route shown then, but the next turn as
+  before (`State::m_isWander`). Simulated, 15-40 m for 20-60 s, standing and moving, a filter of 5 and 10 m: of 720
+  outings told in 154 (after 14-56 s, most with a rebuild each 10-20 s) and shown in 340; now in 3 and 4, none of them
+  standing. Leaving for good 40 m aside is told at the same second as before (on foot 26-39 s straight aside, 5 m/s by
+  bicycle 15-18 s).
 - Positions less accurate than 50 m count neither way (OsmAnd's 50 m for routing, Ferrostar's accuracy
   limit).
-- Back on the route within 0.75 of the matching distance for 2 positions in a row (our choice: no flicker at
-  the edge; OsmAnd tells "back on route" within 0.3 of its alert distance).
+- Back on the route at the first position within 0.75 of the matching distance (our choice: no flicker at the edge;
+  OsmAnd tells "back on route" within 0.3 of its alert distance): in the simulated wanders before the GPS is quite back.
 - The alert again after 60 s, then pauses 2.5 times longer (OsmAnd's voice); after a return shorter than a
   minute the pauses go on, they start anew only after a minute on the route. "Back on the route" only after
   an alert of being off it.
@@ -449,7 +477,8 @@ Wear OS: the same state; the arrow turned by the compass.
 Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute` (two alerts, one return,
 the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
 2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
-`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`; the
+`GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`,
+`GuidanceSimulation_GpsWanderIsNotLeaving`, `_LeavingIsToldAsSoon`, `_WanderIsNotForGood`, `_OffRouteCourse`; the
 noisy walks and the real map walk: no alert, the banner never on. What is left: `GuidanceSimulation_LeftOnTheRoute`
 (the route's own), `_LeftBesideTheRoute` (100 m beside: 100 m plus the rest), `_LeftAtTheUsersFlatPace`,
 `_LeftBackOnTheRoute` (the arrival never more than 15 s earlier from a position to the next), `_LeftFarAway`
@@ -883,6 +912,49 @@ References: research notes "Always On в навигаторах" (local); [WEARA
 
 History: after the smooth movement; replaces the dimmed map without labels of the power plan.
 
+## Countdown before the start
+
+What the user sees: Go on a planned route, or a walk or a ride in "Record Track", first shows 3, 2, 1 over the whole
+screen, a large number in a ring that shortens, with a light tap on the wrist for each; at zero a stronger one, and the
+outing begins. A tap on the screen starts it at once; Back, the cross or a swipe to the right leaves without starting,
+the planned route as it was. "Countdown before the start" in the settings (Outing screen), on by default.
+
+Rules: the core's, one for both watches.
+- Three numbers of one second each, as the watches' own workout apps (our choice): the time to lower the arm.
+- Only before an outing the user starts. Not before what goes on or starts by itself: a route taken during an outing, the
+  way back, resuming after a pause, a recovered workout, a route handed over by the phone, a start that waited for GPS.
+- The outing begins at zero: nothing is recorded, and a planned route is not left, before it.
+- The time is of a clock that counts in the watch's sleep. A late timer misses a number rather than makes the countdown
+  longer; an early one does not tap a number again.
+- With the wrist down it goes on: the taps come, the outing begins. The dimmed screen of Wear OS shows no numbers.
+- From its beginning the positions are asked for precisely, and the heart rate is looked for, to have both by zero.
+  Without a position by then the start waits for one as without the countdown ("Waiting for GPS…").
+- The access to the location is asked for before it; Health's as the workout begins.
+- The watch's extra buttons and the Action button, pressed during it, start at once.
+
+Core: `start_countdown.*` (`IsNeeded`, `GetStep`: the number, the ring's share, the tap, the time to the next step),
+`SettingsRow::StartCountdown` (`screen_lists.*`). Bridges: `WatchCountdownStep`; `SessionNative.nativeIsCountdownNeeded`,
+`nativeCountdownStep` (`SessionNative.Countdown`).
+
+Wear OS: `StartCountdown.kt` (the timer, a wake lock while it runs), started by `Navigator.start` and `startWorkout`;
+`AppSession.countdownChanged` turns on the positions, `NavigationService` and the sensors
+(`WorkoutSensors.warmUp`: Health Services' `prepareExerciseAsync`, not while an exercise goes on);
+`StartCountdownScreen.kt`; `TurnTaps.countdown` (40 and 400 ms), whatever the setting of the turns' taps;
+`MapSettings.startCountdown`.
+
+watchOS: `StartCountdown.swift` (the timer and the screen), over any screen by `RootScreen`; started by `Navigator.start`
+and `AppModel.startRecording`, the Action button's too. `WorkoutSession.prepare` prepares the workout session, which
+warms the sensors up and keeps the app running with the wrist down; the start goes on with it. Taps `click` and `start`.
+Kept as "WatchStartCountdown".
+
+Tests: `start_countdown_tests.cpp`, `screen_lists_tests.cpp`.
+
+Regression checks: a recording and a planned route: 3, 2, 1, then the panel, with the heart rate there; a tap at 3 starts;
+Back or a swipe: the map or the plan again, no workout; the wrist lowered at 3: the outing runs when it is raised; the
+setting off: at once; a killed workout's Continue: no countdown.
+
+History: stage J.
+
 ## Ready to go
 
 What the user sees:
@@ -954,13 +1026,15 @@ What the user sees:
   | The route's overview | start |
   | A trail, a way walked, the phone's route | start along it |
   | Navigating, recording | open the outing's cards |
+  | 3, 2, 1 before the start | start at once |
   | Lists, the metrics, the summary | the system's: scroll |
 
 - The Action button of Apple Watch Ultra (Settings → Action Button → Workout → Organic Maps, "Record Track"): a
   press starts a recording of the kind last chosen in the menu's "Record Track" (a walk before any), the map at the
   position; an Action button set to Walking or Cycling before keeps that kind (the system keeps an intent the user
   configured);
-  during any workout of the app (a navigation or a recording) a press drops a mark, as the [Mark card](#cards).
+  during any workout of the app (a navigation or a recording) a press drops a mark, as the [Mark card](#cards). A press
+  during the [countdown](#countdown-before-the-start) starts at once.
 
 Rules:
 - One main action at a time (Apple: one per scene): the map's buttons take it only with no screen over the
@@ -1614,6 +1688,115 @@ the map moved, without an outing, in both units, on the light and the dark map: 
 card: no ring, and none after; turn under the card: no ring. Wear OS, standing with the compass off: `dumpsys
 SurfaceFlinger --latency` of the map's surface tells no new frames after the fade.
 
+## Picking a point
+
+What the user sees: a long press under the finger is not exact. "Pick a point" in the menu, during an outing too, or
+moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves under it by the
+finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The plate at the bottom tells what is under the
+mark (an object, a summit, a junction, else "Map Point") and how far it is from the user. A tap on the plate opens the
+usual card of a place: the route there, the heart, the rest. The cross at the top leaves. On both watches.
+
+Rules:
+- The mark is drawn to what is within 12 points of it on the screen (our choice), whatever the zoom: zoomed in, a point
+  beside it is chosen. While the map moves the plate and the mark's color tell the target already, asked every 0.15 s at
+  most; once the map stands for 0.2 s it slides so that the mark is right on it, with a tap on the wrist.
+- Once on a target the mark stays on it while the zoom changes, until the map is moved by more than a pixel.
+- A place is what a long press would find there, the same search. Without a name it is told by its type.
+- A junction is a point from which the drawn ways lead in three directions or more: a way's bend and the border of two
+  maps, where one road ends and goes on, are none, nor is a bridge over a road. From zoom 14 on: farther out the small
+  ways are not drawn. Told by the names of its ways, two at most, or "Junction".
+- A place wins over a junction unless the junction is nearer by more than 4 points: a guidepost stands at the trails' meeting.
+- The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
+  known.
+- A long press on an empty place gives its point without an outing too; a drag then goes on from it: the point slides
+  under the mark. The finger still down goes on as well, past 24 points, so that its tremble does not. Of a route's
+  point and of a trail a drag only moves the map, as before. A tap in the mode brings what is under the finger under the mark.
+- The map does not come back to the position by itself while a point is picked, navigating either; the panel, its turn and
+  the notices stay. The mode ends with a dimmed screen, another screen, a route being built and the arrival. Opened from
+  the followed position it goes back there; navigating the map comes back in any case.
+- The mark is a thin ring with a dot, the owner's choice of four looks (a pin that rises while the map moves, the corners
+  of a square and a crosshair were the others). Of `Look`'s colors with an edge of the map's opposite, so it is seen on
+  any map; the accent color on a target.
+
+Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetPickDetail`, `GetPickMark` (the mark as
+shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
+`screen::MenuEntry::PickPoint`.
+
+watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,
+`MapModel.startPicking`, `pickMoved`, `cancelPicking`; the bridge `MWMWatchMap.pick(at:zoom:position:)`, `resetPick`,
+`WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
+
+Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the map slides to it), `map/PickPoint.kt`
+(`PickedPoint`, `MapRenderer.pickPoint`), `map/MarkPartsPainter.kt`, `MapModel.startPicking`, `cancelPicking`,
+`finishPicking`, `AppState.startPicking`, `takePicked`, the plate in `ui/PickPointView.kt`; the bridge
+`WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`.
+
+Wear OS differs in this:
+- The mark is drawn by the map's renderer, with the map's frame, not by a view over it.
+- The cross stands in the position button's place. The menu's button is away while a point is picked, so is the hint of
+  a route's point at the bottom; the core finds no room for the +/- buttons between the cross and the plate. Back leaves
+  the mode too, and a swipe up from the bottom moves the map.
+- The mark and the ring of scale have one center, the middle of the seen map (`nativeScaleRingRoom`): the mark is the small
+  ring inside, the ring of scale the wide one with its text, for a moment after a zoom.
+
+Tests: `pick_point_tests.cpp` (`PickPoint_*`), `wear_bridge_tests.cpp` (`WearBridge_Pick*`: each target stays once the
+mark is on it), the menus in `screen_lists_tests.cpp`; Wear OS: `PointPickingTest`, the slides in `MapCameraTest`.
+
+Regression checks: at a trail's fork in Klagenfurt (46.63838, 14.28765), zoom 15.5: a long press beside it, a drag: the mark
+settles on the fork, "Junction"; the crown keeps it there; the plate opens the card at that point. The summit
+Predigtstuhl (46.595, 14.35): its name, its height on the card. Record a track: the same from the workout's menu, the
+distance goes on while walking; navigating, the map stays under the mark for longer than 10 s; dim the screen: the map
+is back at the position.
+
+## Direction to a point
+
+What the user sees: "Direction" (an arrow) on the card of a place, beside the route there: no route, only which way
+the point is and how far in a straight line. The point has its mark on the map, a ring with a dot. While it is out of
+the seen map a small triangle at the edge points to it, the distance beside it. It works with a recording and without
+one, until "Clear the direction" in the menu or in the workout's menu. At the point the watch taps once and tells "You
+are at the point"; the direction stays.
+
+Rules:
+- Never together with guidance: a started route clears the direction, and so does the phone's route once shown. While
+  a route is planned the marks are hidden, and are back if it is not started. The card has no "Direction" then.
+- A route the phone sends while a direction is set does not come up by itself: it is asked about, as during an outing.
+- One target: another place's "Direction" replaces it. It is kept through a restart, with whether it is reached.
+- The mark at the edge is on the line from the position to the point, or from the middle of the seen map when the
+  position is not on it. The seen map is the round or the rectangular screen less the side panel; the marks keep off
+  the buttons, the minimal panel and a card. A point under a button counts as out of the seen map.
+- The distance goes around its mark to the first place clear of the buttons and the position; where a narrow map has
+  no such place it may come nearer to the position.
+- The distance is as elsewhere: rounded, in the user's units. Without a position there is the target's mark only.
+- Reached is within 30 m (our choice), told once for a target. The tap does not depend on the setting of the turns'
+  taps.
+- Nothing of it on a dimmed screen, as of the route's line there.
+- The marks are worked out when the camera or the position moves, never by a timer.
+
+Core: `libs/wearable/point_direction.*`: `PointDirection` (the target, reached, saved as a line of text),
+`GetDirectionMarks` (where the marks and the distance are), `GetDirectionTargetMark`, `GetDirectionEdgeMark` (shapes,
+drawn as they are by both watches, in the colors of the mark of [Picking a point](#picking-a-point));
+`WearableFramework::GetDirectionMarks`; `screen::MenuEntry::ClearDirection`, `Notice::PointReached`.
+
+watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `AppModel.showDirection`,
+`clearDirection`, `offersDirection`, `MapModel.setDirection`, `hideDirection`; the bridge `WatchPointDirection`
+(`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `WatchPickMarkPart.directionTarget`, `directionEdge`
+(`MWMWatchMap.h`).
+
+Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`,
+`offersDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt`
+(the marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text
+changes), `OutingNotice` for `POINT_REACHED`; the bridge `WearMapNative.nativeDirection*`. The clock counts as a
+control.
+
+Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp` (`WearBridge_DirectionIsTheCore`),
+`watch_bridge_tests.mm` (`WatchBridge_PointDirection`), the menus in `screen_lists_tests.cpp`; Wear OS:
+`DirectionStateTest`, the phone's route in `PhoneRouteMemoryTest`.
+
+Regression checks: stand at 46.6237, 14.3073, open Lindwurm's card, "Direction": the map is back at the position, the
+mark or the triangle with the distance shows. Record a walk with a point out of the map: the triangle keeps beside the
+panel, turns with the map, and the distance is not over the arrow. Come within 30 m: one tap, one notice. Restart the
+app: the direction is there. Plan a route: no marks; cancel: they are back; start it: they are gone for good.
+
 ## Bookmark lists
 
 What the user sees: Menu > Bookmarks and Tracks lists the lists on the watch, My places first, each shown on the
@@ -1778,6 +1961,24 @@ Regression checks: record a walk of about 140 m (`simctl location start`): the d
 with Health allowed, the workout in the Fitness app of the paired iPhone with its route on the map.
 
 History: step 1 of the plan.
+
+## Long lines
+
+What the user sees: in the menus, the settings, the search, the route's screens and the lists a row's title and value,
+and the title of a screen or a question, stand in one line. One that does not fit runs along, still for 2 s at its
+start.
+
+Rules:
+- One running line, not two lines: the owner's choice of 2026-12-25, the same on both watches.
+- Wrapped are only sentences: a hint under a row (`RowHint` on Wear OS), a note in a list, the notes before the
+  permissions, the notices beside the [side panel](#the-side-panel), the row of the version; and what is read whole on a
+  place's page, in two lines: its coordinates and whether it is open (`WrappingText`).
+- A found place's distance and "Closed" have a line of their own that does not run.
+- On Wear OS a running line fades out over 6 dp at its ends, and at the rim of a round screen where the rim comes first,
+  rather than being cut there. A line that fits is not faded.
+
+Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
+then running. Tests: `MarqueeFadeTest`.
 
 ## GPS simulator
 

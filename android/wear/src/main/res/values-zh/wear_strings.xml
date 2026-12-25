@@ -262,6 +262,8 @@
     <string name="core_my_places">我的地点</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">无线网络</string>
+    <!-- Place Page title for long tap -->
+    <string name="core_placepage_unknown_place">地图点</string>
     <!-- abbreviation for meters -->
     <string name="m">米</string>
     <!-- abbreviation for kilometers -->

@@ -33,7 +33,6 @@ internal class ListRows(
     private val spec: TransformationSpec,
     private val target: ScrollTarget = ScrollTarget(),
 ) {
-    private var endsPlain = false
     private var count = 0
 
     init {
@@ -46,7 +45,6 @@ internal class ListRows(
     }
 
     fun row(content: @Composable (Modifier, SurfaceTransformation) -> Unit) {
-        endsPlain = false
         count++
         column.item {
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
@@ -55,14 +53,12 @@ internal class ListRows(
 
     /** Text without a surface: it keeps its size, as the watchOS app's list text. */
     fun plain(content: @Composable () -> Unit) {
-        endsPlain = true
         count++
         column.item { content() }
     }
 
-    /** What does not narrow toward the rim must scroll up from it to be seen whole: room under it. */
+    /** Room under the last row: two lines in it, or what does not narrow toward the rim, are cut there. */
     fun end() {
-        if (!endsPlain) return
         column.item {
             Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * END_SHARE).dp))
         }
@@ -77,12 +73,13 @@ internal class ListRows(
  * A line that runs along when it does not fit, as Marquee in the watchOS app: still for a moment, then round to its
  * start again, as long as it is seen. Without this the line would stop after a few rounds, cut.
  */
-internal fun Modifier.marquee() =
+internal fun Modifier.marquee() = marqueeFade {
     basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = PAUSE_MS, initialDelayMillis = PAUSE_MS)
+}
 
 private const val PAUSE_MS = 2000
 
-/** A label in one line running along it rather than cut or wrapped. */
+/** A label, a value or a title in one line running along it rather than cut or wrapped. */
 @Composable
 internal fun Marquee(
     text: String,
@@ -95,7 +92,7 @@ internal fun Marquee(
 
 /**
  * As [Marquee], a line too long first in a smaller size, down to the last of [FIT_SCALES], then running: a title of a
- * tile or a row (S15), as on watchOS.
+ * tile (S15), as on watchOS.
  */
 @Composable
 internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
@@ -117,6 +114,31 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
     )
 }
 
+/** What a choice in a row means: a sentence. */
+@Composable
+internal fun RowHint(text: String) = WrappingText(text, maxLines = HINT_LINES)
+
+/**
+ * What is read whole, a sentence or a place's hours and coordinates: in lines of whole words, in a smaller size where
+ * they need it, running only when none fits. Labels, values and titles run in one line ([Marquee]).
+ */
+@Composable
+internal fun WrappingText(text: String, style: TextStyle = LocalTextStyle.current, maxLines: Int = 2) {
+    var step by remember(text, style) { mutableIntStateOf(0) }
+    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text, style = style)
+    Text(
+        text,
+        style = style.copy(fontSize = style.fontSize * scale),
+        maxLines = maxLines,
+        onTextLayout = {
+            // A word wider than the line is broken, which is no overflow.
+            val widestWord = it.multiParagraph.intrinsics.minIntrinsicWidth
+            if (it.hasVisualOverflow || widestWord > it.layoutInput.constraints.maxWidth) step++
+        },
+    )
+}
+
+private const val HINT_LINES = 4
 internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
 
 @Composable

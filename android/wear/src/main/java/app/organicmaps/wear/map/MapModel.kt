@@ -6,6 +6,7 @@ import android.location.Location
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Choreographer
+import androidx.compose.ui.geometry.Offset
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.NavigationState
 import kotlin.math.abs
@@ -33,13 +34,14 @@ internal class MapModel(
     var onCameraMoved: (() -> Unit)? = null
 
     /** A position came, for the guidance. */
-    var onLocation: ((Location) -> Unit)? = null
+    val locationListeners = ArrayList<(Location) -> Unit>()
 
     var lat = 0.0
         private set
     var lon = 0.0
         private set
-    var zoom = DEFAULT_ZOOM
+    private val zooming = MapZooming()
+    var zoom by zooming::zoom
         private set
 
     var isFollowing = false
@@ -93,8 +95,7 @@ internal class MapModel(
                 }
 
                 override fun place(lat: Double, lon: Double, zoom: Double) {
-                    this@MapModel.lat = lat
-                    this@MapModel.lon = lon
+                    centerOn(lat to lon)
                     this@MapModel.zoom = zoom
                     publish()
                 }
@@ -108,13 +109,6 @@ internal class MapModel(
         )
     private var hasSavedCenter = false
     private var isDragging = false
-    private var lastZoomChange = 0L
-
-    // When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
-    private var zoomedAt = 0L
-
-    // The same for the ring of scale, 0 for none: once hidden it does not come back by itself.
-    private var ringZoomedAt = 0L
     private var isPlaceOpen = false
 
     private var myLocation: Location? = null
@@ -142,7 +136,6 @@ internal class MapModel(
     private var returning: Returning? = null
     private var isAnimating = false
     private var lastStep = 0L
-    private var zoomAnimation: ZoomAnimation? = null
 
     private var power = PowerState()
     private var plan = PowerPlan()
@@ -177,6 +170,40 @@ internal class MapModel(
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private var slide: Slide? = null
+
+    /** A point is told right under the mark, for the wrist. */
+    var onPicked: (() -> Unit)? = null
+
+    /** A point of the map being chosen: the map moves under the mark. */
+    val picking =
+        PointPicking(
+            object : PointPicking.Host {
+                override val now get() = SystemClock.uptimeMillis()
+                override val stepMs by lazy { (WearMapNative.nativePickStepSeconds() * MS_PER_S).toLong() }
+                override val isMapMoving get() = isDragging || slide != null || zooming.isAnimating
+
+                override fun post(action: Runnable, delayMs: Long) {
+                    handler.postDelayed(action, delayMs)
+                }
+
+                override fun cancel(action: Runnable) = handler.removeCallbacks(action)
+
+                override fun ask(onPicked: (PickedPoint?) -> Unit) =
+                    renderer.pickPoint(lat, lon, zoom, shownCoordinate(), onPicked)
+
+                override fun isUnderMark(point: PickedPoint): Boolean {
+                    val (x, y) = camera().toScreen(point.lat, point.lon, widthPx, heightPx, renderer.tileSizePx)
+                    return (Offset(x, y) - restPlace).getDistance() < 1
+                }
+
+                override fun slideUnderMark(point: PickedPoint) {
+                    onPicked?.invoke()
+                    slideTo(point.lat, point.lon)
+                }
+
+                override fun pickedChanged() = publish()
+            },
+        )
 
     /** The pin a tap dropped, latitude and longitude; it moves with the map. */
     var pin: Pair<Double, Double>? = null
@@ -225,8 +252,10 @@ internal class MapModel(
     // The light or dark style by the setting; automatic, dark while the sun is down at the user's place, before the
     // first position over the map's last one: no light map in the night until it comes.
     private fun applyStyle() {
+        val oldView = view
         view = settings.view(myPosition() ?: (lat to lon).takeIf { hasSavedCenter })
         renderer.setLook(settings.look(view))
+        if (oldView != view) onButtonChanged?.invoke()
     }
 
     /** Where the maps are, when nothing was saved and no position came yet. */
@@ -249,10 +278,11 @@ internal class MapModel(
         val tileSize = renderer.tileSizePx
         if (tileSize == 0) return
         isDragging = true
-        slide = null
+        // A point comes under the mark while the finger moves the map on.
+        if (slide?.to != null) slide = null
         fit.dropAll()
         stopFollowing()
-        centerInMiddle()
+        if (slide == null) centerInMiddle()
         val under = coordinateAt(fromX, fromY) ?: return
         val moved = camera().showing(under, toX, toY, widthPx, heightPx, tileSize)
         centerOn(moved.lat to moved.lon)
@@ -271,11 +301,67 @@ internal class MapModel(
         leftView = view
     }
 
-    // The map's center is in the screen's middle again, what is there staying there.
+    private val middle: Offset get() = Offset(widthPx / 2f, heightPx / 2f)
+
+    // Where the center of the map the user took is, x and y in pixels: in the screen's middle, or under the mark while
+    // a point is chosen, so that the crown zooms around it.
+    private val restPlace: Offset
+        get() = if (picking.isActive) PickMark.place(widthPx, heightPx, isRoundScreen, panelWidth) else middle
+
+    // The map's center is in its place again (restPlace), what is there staying there.
     private fun centerInMiddle() {
-        if (leftView.isCentered) return
-        coordinateAt(widthPx / 2f, heightPx / 2f)?.let(::centerOn)
-        leftView = leftView.centered(1.0)
+        val rest = restPlace
+        if (leftView.isAt(rest - middle)) return
+        coordinateAt(rest.x, rest.y)?.let(::centerOn)
+        leftView = leftView.toward(rest - middle, 1.0)
+    }
+
+    /**
+     * The map stays as it is, under the mark; a chosen point, its latitude and longitude, glides under it, also while
+     * the finger moves the map on. As MapModel.startPicking on watchOS.
+     */
+    fun startPicking(at: Pair<Double, Double>? = null) {
+        val tileSize = renderer.tileSizePx
+        if (tileSize == 0 || widthPx == 0 || picking.isActive) return
+        slide = null
+        handler.removeCallbacks(returnToPosition)
+        fit.dropAll()
+        picking.start(returnsToPosition = isFollowing)
+        stopFollowing()
+        renderer.resetPick()
+        renderer.onFrame = picking::refresh
+        if (at == null) {
+            centerInMiddle()
+        } else {
+            val (x, y) = camera().toScreen(at.first, at.second, widthPx, heightPx, tileSize)
+            leftView = leftView.toward(Offset(x, y) - middle, 1.0)
+            slide = Slide(at, leftView, to = null, SystemClock.uptimeMillis())
+            centerOn(at)
+            startAnimating()
+        }
+        publish()
+    }
+
+    /** The choice is over without a point: the map goes back to the position it followed. */
+    fun cancelPicking() {
+        if (!picking.isActive) return
+        finishPicking()
+        if (picking.returnsToPosition) showMyPosition()
+    }
+
+    /** The point is chosen: the map stays there, navigating until it comes back by itself. */
+    fun finishPicking() {
+        endPicking()
+        returnLater()
+        publish()
+    }
+
+    // Also when something else moves the map: it is shown as that asks.
+    private fun endPicking() {
+        if (!picking.isActive) return
+        picking.end()
+        renderer.onFrame = null
+        slide = null
     }
 
     private fun centerOn(point: Pair<Double, Double>) {
@@ -293,30 +379,28 @@ internal class MapModel(
     fun endDrag() {
         isDragging = false
         publish()
+        picking.moved()
         returnLater()
     }
 
     /** While navigating the map comes back, as the phone's after 20 s; sooner on a watch, glanced at. */
     fun returnLater() {
         handler.removeCallbacks(returnToPosition)
-        if (outing.isGuided) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
+        if (outing.isGuided && !picking.isActive) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
 
     /** The crown sets the zoom at once, as the Digital Crown does. */
     fun zoomBy(delta: Double) {
-        zoomAnimation = null
         fit.dropAll()
-        zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
-        lastZoomChange = SystemClock.uptimeMillis()
-        zoomedByHand()
+        zooming.turn(delta)
         publish()
         // When the crown stops, the frame is composed for the zoom it ended at.
         handler.removeCallbacks(settle)
-        handler.postDelayed(settle, ZOOM_SETTLE_MS)
+        handler.postDelayed(settle, MapZooming.SETTLE_MS)
     }
 
     /** The zoom the map goes to: the animation's end while one runs. */
-    val zoomTarget: Double get() = zoomAnimation?.to ?: zoom
+    val zoomTarget: Double get() = zooming.target
 
     /** An area (a route, a track) is shown whole, the map not moved since. */
     val isAreaShown: Boolean get() = fit.isShowing
@@ -329,10 +413,7 @@ internal class MapModel(
     }
 
     /** The user zoomed, by whatever means: the auto zoom waits, the ring of scale is shown. */
-    fun zoomedByHand() {
-        zoomedAt = SystemClock.uptimeMillis()
-        ringZoomedAt = zoomedAt
-    }
+    fun zoomedByHand() = zooming.byHand()
 
     /** The position button: back to the position, then the map with the user and back north up. */
     fun tapPositionButton() {
@@ -388,13 +469,7 @@ internal class MapModel(
 
     /** The last position on the route's line, as the guidance matched it; null off the route. */
     fun setRouteSnap(snap: NavigationState.Snap?) {
-        val location = myLocation
-        routeSnap =
-            if (snap == null || location == null) {
-                null
-            } else {
-                snap.copy(lat = snap.lat - location.latitude, lon = snap.lon - location.longitude)
-            }
+        routeSnap = myLocation?.let { snap?.copy(lat = snap.lat - it.latitude, lon = snap.lon - it.longitude) }
         updateMapHeading()
         moveShown()
     }
@@ -413,6 +488,7 @@ internal class MapModel(
         // Gliding only on a bright screen: dimmed, the latest at once.
         moveShown()
         updatePower()
+        if (!visible) cancelPicking()
     }
 
     /** The map is on the screen, not a list over it. */
@@ -423,6 +499,7 @@ internal class MapModel(
         if (power.isMapShown == isShown) return
         power = power.copy(isMapShown = isShown)
         updatePower()
+        if (!isShown) cancelPicking()
     }
 
     /** The point of the map under a point of the screen, in pixels; null before the map is shown. */
@@ -435,10 +512,6 @@ internal class MapModel(
 
     /** The user's latitude and longitude, null without a position. */
     fun myPosition(): Pair<Double, Double>? = myLocation?.let { it.latitude to it.longitude }
-
-    /** Meters from the user, null without a position. */
-    fun distanceTo(lat: Double, lon: Double): Double? =
-        myLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }
 
     /**
      * A recovered workout goes on: the map follows the position at once, at the last position of its journal until the
@@ -459,6 +532,7 @@ internal class MapModel(
     }
 
     private fun jumpTo(lat: Double, lon: Double, follows: Boolean) {
+        endPicking()
         slide = null
         centerOn(lat to lon)
         zoom = max(zoom, MY_POSITION_ZOOM)
@@ -471,19 +545,15 @@ internal class MapModel(
      * point) clear of the controls over the map, also when they change right after (a route's buttons come with its
      * overview). `latLons` are latitude and longitude pairs.
      */
-    fun showAll(latLons: FloatArray) {
-        if (latLons.size >= 2) showBounds(latLons, ends(latLons))
-    }
+    fun showAll(latLons: FloatArray) = showArea(latLons, ends(latLons))
 
     /**
      * Bookmarks, a track or a trail on the screen, as MapModel.show(latLons) on watchOS: all of it clear of the
      * controls (review 6 P1-8). `latLons` are latitude and longitude pairs.
      */
-    fun showArea(latLons: FloatArray) {
-        if (latLons.size >= 2) showBounds(latLons, DoubleArray(0))
-    }
-
-    private fun showBounds(latLons: FloatArray, ends: DoubleArray) {
+    fun showArea(latLons: FloatArray, ends: DoubleArray = DoubleArray(0)) {
+        if (latLons.size < 2) return
+        endPicking()
         isFollowing = false
         slide = null
         fit.show(latLons, ends)
@@ -529,6 +599,7 @@ internal class MapModel(
 
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
     fun showMyPosition() {
+        endPicking()
         fit.dropAll()
         val from = camera()
         isFollowing = true
@@ -546,8 +617,7 @@ internal class MapModel(
                 return
             }
         }
-        lat = target.first
-        lon = target.second
+        centerOn(target)
         publish()
     }
 
@@ -582,6 +652,8 @@ internal class MapModel(
             if (field == value) return
             glideInPlace()
             field = value
+            // The mark is in the middle of the rest.
+            if (picking.isActive && slide == null) centerInMiddle()
             publish()
         }
 
@@ -631,7 +703,7 @@ internal class MapModel(
         val glided = stepShown(seconds)
         lastStep = now
         // All stepped every frame: the zoom, the slide and the tilt go on together.
-        val zoomedAndSlid = stepZoom(now) and stepSlide(now) and tilt.step(seconds)
+        val zoomedAndSlid = zooming.step(now) and stepSlide(now) and tilt.step(seconds)
         val returned = (returning?.share ?: 1.0) >= 1.0
         val shown = shownPosition.place
         if (isFollowing && shown != null) centerOn(returning?.center(shown.first, shown.second) ?: shown)
@@ -661,28 +733,16 @@ internal class MapModel(
     private fun stepSlide(now: Long): Boolean {
         val current = slide ?: return true
         val share = current.share(now)
-        centerOn(current.center(share))
-        leftView = current.view.centered(share)
+        current.center(share)?.let(::centerOn)
+        leftView = current.view.toward(restPlace - middle, share)
         if (share < 1) return false
         slide = null
         return true
     }
 
     private fun animateZoom(target: Double, isByHand: Boolean = false) {
-        zoomAnimation = ZoomAnimation(zoom, target, SystemClock.uptimeMillis(), isByHand)
+        zooming.animate(target, isByHand)
         startAnimating()
-    }
-
-    // True once the zoom is there.
-    private fun stepZoom(now: Long): Boolean {
-        val animation = zoomAnimation ?: return true
-        val (reached, isThere) = animation.at(now)
-        zoom = reached
-        lastZoomChange = now
-        if (animation.isByHand) zoomedByHand()
-        if (!isThere) return false
-        zoomAnimation = null
-        return true
     }
 
     private fun updateMapHeading(force: Boolean = false) {
@@ -711,28 +771,27 @@ internal class MapModel(
         positionHeading.setMoving(markTracker.isMoving)
         positionHeading.onFix(location)
         updateMapHeading()
-        onLocation?.invoke(location)
+        locationListeners.forEach { it(location) }
         val now = SystemClock.uptimeMillis()
         if (settings.appearance == Appearance.AUTO && (isFirst || now - lastAppearanceCheck > APPEARANCE_CHECK_MS)) {
             lastAppearanceCheck = now
-            val oldView = view
             applyStyle()
-            if (oldView != view) onButtonChanged?.invoke()
         }
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             val speed = positionHeading.speed
             if (outing.isOuting && settings.autoZoom) {
                 val from = zoomTarget
-                val target = WearMapNative.nativeAutoZoom(from, isBicycle, speed, (now - zoomedAt) / MS_PER_S)
+                val target = WearMapNative.nativeAutoZoom(from, isBicycle, speed, zooming.secondsSinceByHand)
                 if (target != from) if (smoothsMovement()) animateZoom(target) else zoom = target
             }
         }
         moveShown()
+        picking.refresh()
     }
 
     // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
-    private fun followsFirst(isFirst: Boolean) = isFirst && !hasSavedCenter && !fit.isShowing
+    private fun followsFirst(isFirst: Boolean) = isFirst && !hasSavedCenter && !fit.isShowing && !picking.isActive
 
     // The session's moving decides whether the course is trusted (review 8 P0-1).
     private fun movingChanged() {
@@ -793,6 +852,7 @@ internal class MapModel(
         if (!aimMark()) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)
+        picking.setCamera(lat, lon, zoom)
         val camera = camera()
         val north = -(heading ?: camera.heading)
         // A degree is not seen on the needle: the button is not redrawn for less.
@@ -800,11 +860,11 @@ internal class MapModel(
             northOnScreen = north
             onButtonChanged?.invoke()
         }
-        val moving = isDragging || isAnimating || SystemClock.uptimeMillis() - lastZoomChange < ZOOM_SETTLE_MS
+        val moving = isDragging || isAnimating || zooming.isSettling
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
         val isMapSeen = plan.drawsMap && power.isVisible && power.isMapShown
-        if (!isMapSeen || isPlaceOpen) ringZoomedAt = 0
+        if (!isMapSeen || isPlaceOpen) zooming.hideRing()
         renderer.setScene(
             scene.copy(
                 isOuting = outing.isOuting,
@@ -812,10 +872,11 @@ internal class MapModel(
                 isRoundScreen = isRoundScreen,
                 zoomTarget = zoomTarget,
                 isDragging = isDragging,
-                zoomedByHandAt = ringZoomedAt,
+                zoomedByHandAt = zooming.ringAt,
                 followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
                 controls = fit.allControls,
                 panelMark = panelMark,
+                pickMark = picking.mark(restPlace),
             ),
         )
         onCameraMoved?.invoke()
@@ -847,15 +908,15 @@ internal class MapModel(
     }
 }
 
+/** Meters from the user, null without a position. */
+internal fun MapModel.distanceTo(lat: Double, lon: Double): Double? =
+    lastLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }
+
 // MapModel.swift, Constants.
-private const val DEFAULT_ZOOM = 15.0
 private const val MY_POSITION_ZOOM = 16.0
 private const val TURN_SMOOTHING_S = 0.12
 private const val GLIDE_DONE_DEGREES = 0.5
 private const val RETURN_DELAY_MS = 10_000L
-
-// Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.
-private const val ZOOM_SETTLE_MS = 2 * 1000L / 15
 private const val MS_PER_S = 1000.0
 private const val FULL_TURN = 360.0
 

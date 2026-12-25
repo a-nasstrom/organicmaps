@@ -21,9 +21,11 @@ import app.organicmaps.wear.map.MapPlace
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.MissingMap
+import app.organicmaps.wear.map.PickedPoint
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.map.View
+import app.organicmaps.wear.map.pickPoint
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.MetricPages
@@ -47,6 +49,8 @@ internal class AppState(
     val phone: PhoneLists,
     /** The phone's route and its navigation. */
     val phoneRoute: PhoneRoute,
+    /** To a point, without a route. */
+    val direction: DirectionState,
     val pages: MetricPages,
     initialSettings: MapSettings,
     val version: String,
@@ -76,7 +80,8 @@ internal class AppState(
     /** Something at the bottom of the map has the main action, not the position button. */
     val hasBottomAction: Boolean
         get() =
-            selection != null || trails.preview != null || trails.way != null || navigator.workout.isRunning ||
+            model.picking.isActive || selection != null || trails.preview != null || trails.way != null ||
+                navigator.workout.isRunning ||
                 navigator.phase != Navigator.Phase.IDLE || showsPhoneRouteBar
 
     /** The app's note before the system asks for the sensors. */
@@ -237,8 +242,8 @@ internal class AppState(
     }
 
     /**
-     * A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap; on
-     * an outing it drops a pin where there is none.
+     * A long tap selects the nearest object within the fingertip and brings it to the middle, as the phone's tap; where
+     * there is none it drops a pin.
      */
     fun selectNearest(x: Float, y: Float) {
         tap(x, y) { lat, lon, place ->
@@ -262,7 +267,7 @@ internal class AppState(
             val nearest = found.firstOrNull()
             if (place != null && (nearest == null || place.distanceShare * radiusMeters <= nearest.distanceMeters)) {
                 trails.show(null)
-                select(place.selected())
+                select(place.selected(isLongTapped = true))
                 // Over its card and buttons at the bottom of the round screen.
                 model.slideAbove(place.lat, place.lon, PLACE_ABOVE_SHARE)
                 return@at
@@ -271,11 +276,9 @@ internal class AppState(
             // While navigating, a trail does not change the route being followed.
             if (nearest == null || !navigator.canChangeRoute) {
                 trails.show(null)
-                if (navigator.isOnOuting) {
-                    model.pin = lat to lon
-                    select(SelectedPlace(name = null, lat = lat, lon = lon))
-                    model.slideAbove(lat, lon, PLACE_ABOVE_SHARE)
-                }
+                model.pin = lat to lon
+                select(SelectedPlace(name = null, lat = lat, lon = lon, isLongTapped = true))
+                model.slideAbove(lat, lon, PLACE_ABOVE_SHARE)
             } else {
                 trails.show(TrailsState.Preview(found, 0, lat to lon))
                 model.slideTo(lat, lon)
@@ -286,6 +289,35 @@ internal class AppState(
     private fun isShown(trail: Trail) = if (trail.kind.isCycling) settings.cyclingTrails else settings.hikingTrails
 
     fun clearSelection() = select(null)
+
+    /** Choosing a point under the mark in the middle of the map; after a long tap, from what it selected. */
+    fun startPicking() {
+        val start = selection?.takeIf { it.isLongTapped }?.let { it.lat to it.lon }
+        trails.show(null)
+        select(null)
+        model.startPicking(start)
+    }
+
+    /** The point under the mark, called so on the plate: its card, as of any place. */
+    fun takePicked(point: PickedPoint, title: String) {
+        model.finishPicking()
+        // The last answer may have been of another object already: its page is read after this one.
+        if (point.isObject) renderer.pickPoint(point.lat, point.lon, model.zoom, position = null) {}
+        // An object keeps its icon with a halo; the rest is told by the pin.
+        model.pin = if (point.kind == PickedPoint.Kind.PLACE) null else point.lat to point.lon
+        val name = title.takeIf { point.kind != PickedPoint.Kind.POINT }
+        select(SelectedPlace(name, point.lat, point.lon, point.isObject))
+    }
+
+    /** Never together with a route: neither the watch's nor the phone's shown here. */
+    val offersDirection: Boolean get() = navigator.phase == Navigator.Phase.IDLE && !isShowingPhoneRoute
+
+    /** Which way the place, called so on its card, is and how far, from where the user is. */
+    fun showDirection(place: SelectedPlace, title: String) {
+        select(null)
+        direction.show(place.lat, place.lon, title)
+        if (model.hasLocationAccess) model.showMyPosition() else needLocation(model::showMyPosition)
+    }
 
     /**
      * The route the user sent from the phone, on the map (AppModel.isShowingPhoneRoute): it arrives shown when the
@@ -300,6 +332,7 @@ internal class AppState(
     fun showPhoneRoute() {
         val route = phoneRoute.route ?: return
         isOfferingPhoneRoute = false
+        direction.clear()
         isShowingPhoneRoute = true
         clearSelection()
         phoneRouteShown()
@@ -398,10 +431,14 @@ internal class AppState(
         phoneRouteChanged()
     }
 
-    // Not over a workout, the watch's own route or a screen over the map, nor after the user hid it.
-    private fun isFreeForPhoneRoute() =
-        showsPhoneRouteAtOnce(navigator.route != null, navigator.workout.isRunning, model.isMapShown) &&
-            !phoneRoute.isHidden
+    // Not over a workout, the watch's own route, a direction to a point or a screen over the map, nor after the user
+    // hid it.
+    private fun isFreeForPhoneRoute() = showsPhoneRouteAtOnce(
+        hasOwnRoute = navigator.route != null,
+        isWorkoutRunning = navigator.workout.isRunning,
+        hasDirection = direction.isSet,
+        isMapShown = model.isMapShown,
+    ) && !phoneRoute.isHidden
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
@@ -593,7 +630,8 @@ internal class AppState(
     private fun routeMark(point: Navigator.Point, color: Int, letter: String) =
         MapMark(point.lat, point.lon, color, letter, MapMark.Shape.DOT, isRoutePoint = true)
 
-    private fun MapPlace.selected() = SelectedPlace(name.ifEmpty { null }, lat, lon, isObject)
+    private fun MapPlace.selected(isLongTapped: Boolean = false) =
+        SelectedPlace(name.ifEmpty { null }, lat, lon, isObject, isLongTapped = isLongTapped)
 
     internal companion object {
         private const val PLACE_ABOVE_SHARE = 0.18f

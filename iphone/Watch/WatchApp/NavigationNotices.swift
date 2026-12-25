@@ -31,6 +31,7 @@ extension AppModel {
       (.offRoute, navigationDetails?.distanceToRoute != nil),
       (.routeStart, navigator.isRouteStarted),
       (.stopReached, navigator.reached != nil),
+      (.pointReached, isPointReached),
       (.lap, navigator.lapNotice != nil),
       (.mark, navigator.markNotice != nil),
       (.daylight, navigator.daylightNotice != nil),
@@ -113,6 +114,8 @@ struct NoticePanel: View {
       if let reached = navigator.reached {
         StatusPanel(text: L(reached.rawValue), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
       }
+    case .pointReached:
+      StatusPanel(text: L("watch_point_reached"), systemImage: "checkmark.circle.fill", color: palette.goodSurface)
     case .lap:
       // A lap ended: its number and moving time, a few seconds.
       if let lap = navigator.lapNotice {
@@ -134,7 +137,8 @@ struct NoticePanel: View {
       // The finish after the sunset, newly: a few seconds.
       if let warning = navigator.daylightNotice {
         StatusPanel(text: warning.text, systemImage: "sun.horizon.fill",
-                    color: warning.isDark ? palette.dangerSurface : palette.warningSurface)
+                    color: warning.isDark ? palette.dangerSurface : palette.warningSurface,
+                    isWrapped: true, shorterText: warning.words)
       }
     case .placeAhead:
       // A place ahead is near, a few seconds.
@@ -167,13 +171,23 @@ struct StatusPanel: View {
   var value: String?
   /// A sentence, too long for one line beside the side panel: in two instead of the sign, whose meaning it says.
   var isWrapped = false
+  /// Where the whole does not fit.
+  var shorterText: String?
+
+  private static let font = UIFont.systemFont(ofSize: 13, weight: .semibold)
+  private static let smallFont = font.withSize(font.pointSize * 0.7)
+  private var texts: [String] { [text, shorterText].compactMap { $0 } }
 
   var body: some View {
     Group {
       if isOneLine {
         HStack(spacing: 6) {
           sign
-          MarqueeText(text: text, fitScale: 0.75)
+          if shorterText == nil {
+            MarqueeText(text: text, fitScale: 0.75)
+          } else {
+            RowText(texts, font: Self.font, lineLimits: [1])
+          }
           number
         }
         .frame(height: 24)
@@ -188,13 +202,8 @@ struct StatusPanel: View {
             Spacer(minLength: 0)
           }
           .frame(height: 28)
-          if isWrapped {
-            Text(text)
-              .lineLimit(2)
-              .minimumScaleFactor(0.7)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .frame(height: 40)
-          } else {
+          // The number stays with the sign; without one a text too long under the sign has both lines.
+          if !isWrapped {
             VStack(alignment: .leading, spacing: 1) {
               HStack(spacing: 6) {
                 sign
@@ -202,12 +211,15 @@ struct StatusPanel: View {
               }
               MarqueeText(text: text, fitScale: 0.7)
             }
+            .frame(idealWidth: value == nil ? RowTextFit.width(of: text, font: Self.smallFont, maxLines: 1) : 0)
             .frame(height: 40)
           }
+          RowText(texts, font: Self.font)
+            .frame(height: 40)
         }
       }
     }
-    .font(.system(size: 13, weight: .semibold))
+    .font(Font(Self.font as CTFont))
     .foregroundStyle(palette.noticeText)
     .padding(.horizontal, isOneLine ? 8 : 5)
     .background(color, in: shape)
@@ -256,12 +268,15 @@ struct DaylightWarning: Equatable {
   let light: WatchArrivalLight
   let sunset: Date?
 
-  var text: String {
-    let words = switch light {
+  var words: String {
+    switch light {
     case .afterDark: L("watch_arrival_after_dark")
     case .nearSunset: L("watch_arrival_near_sunset")
     default: L("watch_arrival_after_sunset")
     }
+  }
+
+  var text: String {
     guard let sunset else { return words }
     return "\(words) · \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
   }
@@ -299,8 +314,7 @@ private struct WaitPanel: View {
   var body: some View {
     VStack(spacing: 8) {
       ProgressView()
-      MarqueeText(text: text, fitScale: 0.8)
-        .font(.headline)
+      RowText(text, style: .headline, alignment: .center)
       if let name, !name.isEmpty {
         Text(name)
           .font(.footnote)

@@ -5,7 +5,9 @@
 #import "WatchCanvas.hpp"
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/pick_point.hpp"
 #include "wearable/place_search.hpp"
+#include "wearable/point_direction.hpp"
 #include "wearable/scale_ring.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -31,6 +33,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace
@@ -252,6 +255,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   cpu_render::PlacedOverlays _placed;
   wearable::Frame _placedFrame;
   double _placedTime;
+  // What the mark of -pickAt: was drawn to last.
+  wearable::PickedPoint _picked;
   // Something drawn changed since the last frame; something that changes the labels did.
   BOOL _needsFrame;
   BOOL _needsPlacement;
@@ -748,6 +753,17 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                    featureId:nearest->m_featureId];
 }
 
+- (wearable::PickedPoint const &)pickUnder:(m2::PointD const &)mark zoom:(double)zoom
+{
+  _picked = _framework->Pick(_placedFrame, _placed, mark, zoom, _picked);
+  return _picked;
+}
+
+- (void)resetPick
+{
+  _picked = {};
+}
+
 - (nullable MWMWatchPlaceInfo *)infoOfPlace:(MWMWatchPlace *)place
 {
   auto const info = wearable::GetPlaceInfo(_framework->GetDataSource(), place->_featureId, _language);
@@ -1120,6 +1136,141 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   return [self initWithRoom:wearable::GetScaleRingRoom(m2::PointD(sizePx.width, sizePx.height), false /* isRound */,
                                                        panelWidth, {})];
+}
+
+@end
+
+#define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Point);
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Place);
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
+#undef SAME_NUMBER
+
+@implementation MWMWatchPicked
+
+- (instancetype)initWithPicked:(wearable::PickedPoint const &)picked detail:(std::string const &)detail
+{
+  self = [super init];
+  if (self)
+  {
+    _kind = static_cast<MWMWatchPickedKind>(picked.m_kind);
+    ms::LatLon const latLon = mercator::ToLatLon(picked.m_point);
+    _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+    _name = @(picked.m_name.c_str());
+    _detail = @(detail.c_str());
+    if (picked.m_kind == wearable::PickedPoint::Kind::Place)
+      _place = [[MWMWatchPlace alloc] initWithName:picked.m_name
+                                          mercator:picked.m_point
+                                        distancePx:0
+                                         featureId:picked.m_featureId];
+  }
+  return self;
+}
+
+@end
+
+@implementation MWMWatchMap (PickPoint)
+
+- (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark zoom:(double)zoom position:(CLLocationCoordinate2D)position
+{
+  auto const & picked = [self pickUnder:mercator::FromLatLon(mark.latitude, mark.longitude) zoom:zoom];
+  std::optional<m2::PointD> user;
+  if (CLLocationCoordinate2DIsValid(position))
+    user = mercator::FromLatLon(position.latitude, position.longitude);
+  return [[MWMWatchPicked alloc] initWithPicked:picked detail:wearable::GetPickDetail(picked, user)];
+}
+
++ (NSTimeInterval)pickStepSeconds
+{
+  return wearable::kPickStepSeconds;
+}
+
+@end
+
+@implementation MWMWatchPickMarkPart
+
+- (instancetype)initWithPart:(wearable::PickMarkPart const &)part
+{
+  self = [super init];
+  if (self)
+  {
+    CGMutablePathRef const path = CGPathCreateMutable();
+    for (size_t i = 0; i < part.m_line.size(); ++i)
+    {
+      auto const & p = part.m_line[i];
+      if (i == 0)
+        CGPathMoveToPoint(path, nullptr, p.x, p.y);
+      else
+        CGPathAddLineToPoint(path, nullptr, p.x, p.y);
+    }
+    CGPathCloseSubpath(path);
+    _path = path;
+    _width = part.m_width;
+    _argb = part.m_color;
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  CGPathRelease(_path);
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)partsOf:(std::vector<wearable::PickMarkPart> const &)mark
+{
+  auto * parts = [NSMutableArray<MWMWatchPickMarkPart *> array];
+  for (auto const & part : mark)
+    [parts addObject:[[MWMWatchPickMarkPart alloc] initWithPart:part]];
+  return parts;
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)partsInView:(MWMWatchView)view hasTarget:(BOOL)hasTarget
+{
+  return [self partsOf:wearable::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget))];
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)directionTargetInView:(MWMWatchView)view
+{
+  return [self partsOf:wearable::GetDirectionTargetMark(static_cast<wearable::View>(view))];
+}
+
++ (NSArray<MWMWatchPickMarkPart *> *)directionEdgeInView:(MWMWatchView)view
+{
+  return [self partsOf:wearable::GetDirectionEdgeMark(static_cast<wearable::View>(view))];
+}
+
+@end
+
+@implementation MWMWatchMap (PointDirection)
+
+- (MWMWatchDirectionMarks)directionMarksTo:(CLLocationCoordinate2D)target
+                                  position:(CLLocationCoordinate2D)position
+                                textSizePx:(CGSize)textSizePx
+                                  controls:(NSArray<NSNumber *> *)controls
+                                pxPerPoint:(double)pxPerPoint
+                                panelWidth:(double)panelWidth
+                                    center:(CLLocationCoordinate2D)center
+                                      zoom:(double)zoom
+                                   heading:(double)heading
+                            centerOffsetPx:(CGPoint)centerOffsetPx
+                                      tilt:(double)tiltDegrees
+                                    sizePx:(CGSize)sizePx
+{
+  std::optional<m2::PointD> user;
+  if (CLLocationCoordinate2DIsValid(position))
+    user = mercator::FromLatLon(position.latitude, position.longitude);
+  auto const marks = self.framework.GetDirectionMarks(
+      MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx),
+      mercator::FromLatLon(target.latitude, target.longitude), user, MakeScreen(controls, sizePx, pxPerPoint),
+      panelWidth, m2::PointD(textSizePx.width, textSizePx.height));
+  auto const toPoint = [](std::optional<m2::PointD> const & p) { return p ? CGPointMake(p->x, p->y) : CGPointZero; };
+  return {.target = toPoint(marks.m_target),
+          .edge = toPoint(marks.m_edge),
+          .angle = marks.m_angle,
+          .text = toPoint(marks.m_text),
+          .hasTarget = marks.m_target.has_value(),
+          .hasEdge = marks.m_edge.has_value(),
+          .hasText = marks.m_text.has_value()};
 }
 
 @end

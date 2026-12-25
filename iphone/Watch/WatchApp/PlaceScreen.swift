@@ -38,7 +38,7 @@ struct PlaceScreen: View {
           withAnimation { showsDetails.toggle() }
         } label: {
           HStack {
-            MarqueeText(text: L("details"))
+            RowText(L("details"))
             Spacer()
             Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
               .font(.footnote)
@@ -59,7 +59,7 @@ struct PlaceScreen: View {
           if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
             let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
             ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
-              MarqueeLabel(L("share"), systemImage: "square.and.arrow.up")
+              RowLabel(L("share"), systemImage: "square.and.arrow.up")
             }
           }
         }
@@ -139,6 +139,11 @@ struct PlaceScreen: View {
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         }
       }
+      if app.offersDirection {
+        actionButton(L("watch_direction"), .direction) {
+          app.showDirection(to: title, latitude: latitude, longitude: longitude)
+        }
+      }
       actionButton(L("p2p_to_here"), .finish, tint: palette.action) {
         app.selection = nil
         app.route(to: title, latitude: latitude, longitude: longitude)
@@ -199,7 +204,7 @@ struct PlaceScreen: View {
           Label(info.wheelchair, systemImage: "figure.roll")
         }
         if let internet = info.hasInternet {
-          MarqueeLabel(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi")
+          RowLabel(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi", style: .footnote)
         }
         if info.hasAtm {
           Label(NSLocalizedString("type.amenity.atm", tableName: "LocalizableTypes", comment: ""),
@@ -554,9 +559,10 @@ private struct CardButtonStyle: ButtonStyle {
 }
 
 /// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
-/// is a route, and "Add destination" while it is planned), "Route to"; only "Add destination" while the next points are added from the route's
-/// overview; "Remove stop" for a point of the route. As the bar spreads them: one in the middle, two at the
-/// sides, three at the sides and in the middle, four evenly; the route's way on (finish, next point) last.
+/// is a route, and "Add destination" while it is planned), the direction there while no route is planned, "Route to";
+/// only "Add destination" while the next points are added from the route's overview; "Remove stop" for a point of the
+/// route. As the bar spreads them: one in the middle, two at the sides, three at the sides and in the middle, four
+/// evenly; the route's way on (finish, next point) last.
 struct PlaceButtons: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
@@ -618,6 +624,14 @@ struct PlaceButtons: View {
             RouteIcon.addNext.image(size: 24)
           }
           .accessibilityLabel(L("route_add_destination"))
+        }
+        if app.offersDirection {
+          Button {
+            app.showDirection(to: title, latitude: latitude, longitude: longitude)
+          } label: {
+            RouteIcon.direction.image(size: 22)
+          }
+          .accessibilityLabel(L("watch_direction"))
         }
         Button {
           app.route(to: title, latitude: latitude, longitude: longitude)
@@ -713,6 +727,8 @@ enum RouteIcon {
   case addPoint
   /// The next point of the route, after its finish: it becomes the finish.
   case addNext
+  /// In a straight line, without a route.
+  case direction
   case remove
   case save
   case saved
@@ -733,6 +749,7 @@ enum RouteIcon {
             .font(.system(size: size * 0.45, weight: .bold))
             .offset(x: size * 0.22, y: size * 0.18)
         }
+    case .direction: Self.symbol("line.diagonal.arrow", size: size * 0.85)
     // Red, as every removal: plainly not another way of the route.
     case .remove: Self.asset("ic_remove_route_point", size: size).modifier(RoleColor(role: \.danger))
     case .save: Self.symbol("heart", size: size * 0.85)

@@ -81,7 +81,7 @@ public:
     Notice m_notice = Notice::None;
     // A stop of the route was just passed: the guidance goes on to the next one.
     bool m_stopReached = false;
-    // On the route but going against it.
+    // On the route but going against it: for the screens, 8 m back; Notice::TurnAround comes once that is sure, 20 m.
     bool m_wrongWay = false;
     // On the approach to the route's start (Guidance): the state is the approach's, m_leftMeters and m_leftSeconds
     // are to the start, m_arrivalSeconds the whole way; the screens say "to the start" on those two (run G7).
@@ -102,6 +102,9 @@ public:
     // one to take; the way back to it once that is sure. On the approach how far that is, or the route itself where it
     // is near. None on it and in a break.
     std::optional<double> m_metersToRouteShown;
+    // Not matched, and not off the route: the GPS wanders, the user's own speed and course keep them on it.
+    // The next turn is still the one to take.
+    bool m_isWander = false;
     // Where it rebuilds: whether the watch has the map there to build from (told by the router, which knows the maps;
     // RouteRebuild starts no later try without it, watchos F14).
     bool m_hasMapHere = true;
@@ -132,6 +135,8 @@ public:
   routing::Route const & GetRoute() const { return *m_route; }
   // Consecutive positions that did not match the route.
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
+  // The direction the user goes off the route for sure, degrees clockwise from the north; none on it or not known.
+  std::optional<double> GetOffRouteCourse() const;
 
 private:
   Notice GetNotice(routing::turns::TurnItem const & turn, double distanceMeters, double speedMps);
@@ -158,6 +163,10 @@ private:
   void UpdateGoingBack(double alongMeters, double accuracyMeters);
   // The route's direction there.
   double GetBearingAt(routing::FollowedPolyline::Iter const & iter) const;
+  // Where the user is by the receiver's own speed and course since the last position at the route's line.
+  void UpdateReckoned(location::GpsInfo const & info, m2::PointD const & position);
+  // The user's own speed and course keep them at the route, this far from it by the positions: these wander.
+  bool IsWander(double now, double distanceToRouteMeters) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
   void UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state);
 
@@ -179,6 +188,17 @@ private:
     uint32_t m_positions = 0;
   };
   std::optional<OffRouteRun> m_offRouteRun;
+  // From the last position at the route's line, moved on by the speeds and the courses since; none without them.
+  struct Reckoned
+  {
+    m2::PointD m_point;
+    // Seconds moving since then: standing adds no error.
+    double m_movingSeconds = 0;
+    // At the last position, meters a second to the east and to the north.
+    double m_time = 0;
+    m2::PointD m_velocity;
+  };
+  std::optional<Reckoned> m_reckoned;
   bool m_offRouteConfirmed = false;
   // Whether the alert of this time off the route was given; positions in a row back on the route; since when
   // the user is back on it (the alerts go on by their pauses after short returns).
@@ -195,8 +215,11 @@ private:
   // taken from.
   uint32_t m_wrongWayCount = 0;
   std::optional<m2::PointD> m_wrongWayStart;
+  double m_wrongWayStartTime = 0;
   bool m_turnAroundGiven = false;
   std::optional<m2::PointD> m_courseAnchor;
+  // The last one known; negative before.
+  double m_lastCourse = -1;
   // The next turn when the line doubles back there, and how near it the user has come.
   std::optional<std::pair<uint32_t, double>> m_turnBack;
   // Meters along the route of the last position not going against it, and from the one before to it.
@@ -208,6 +231,8 @@ private:
   std::optional<bool> m_isGoingBack;
   std::optional<double> m_farthestMeters;
   uint32_t m_returnPositions = 0;
+  // Going back by the receiver's own course too, where it gives one.
+  bool m_isTurnedBack = false;
 
   // The turn notices were given for.
   uint32_t m_noticeTurn = std::numeric_limits<uint32_t>::max();

@@ -1,0 +1,160 @@
+#include "wearable/pick_point.hpp"
+
+#include "wearable/map_labels.hpp"
+
+#include "indexer/data_source.hpp"
+#include "indexer/feature.hpp"
+#include "indexer/feature_data.hpp"
+#include "indexer/scales.hpp"
+
+#include "platform/distance.hpp"
+#include "platform/measurement_utils.hpp"
+
+#include "coding/point_coding.hpp"
+
+#include "geometry/mercator.hpp"
+#include "geometry/rect2d.hpp"
+
+#include "base/assert.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <utility>
+
+namespace wearable
+{
+namespace
+{
+// Of the names of a junction's ways, as many are told.
+size_t constexpr kMaxJunctionNames = 2;
+
+// The mark's sizes, in points: large enough to be seen around a finger's trace, with the point itself free.
+double constexpr kPickLineWidth = 2;
+double constexpr kPickHaloWidth = 1.5;
+double constexpr kPickDotRadius = 2;
+double constexpr kPickRingRadius = 13;
+int constexpr kPickCirclePoints = 32;
+}  // namespace
+
+std::string DebugPrint(PickedPoint::Kind kind)
+{
+  switch (kind)
+  {
+  case PickedPoint::Kind::Point: return "Point";
+  case PickedPoint::Kind::Place: return "Place";
+  case PickedPoint::Kind::Junction: return "Junction";
+  }
+  UNREACHABLE();
+}
+
+std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways, m2::PointD const & point,
+                                               double radius)
+{
+  struct Node
+  {
+    m2::PointD m_point;
+    // The next points of the ways from here, each once: a road at the border is in both maps.
+    std::vector<m2::PointD> m_next;
+    std::vector<std::string> m_names;
+  };
+  auto const isSame = [](m2::PointD const & l, m2::PointD const & r) { return l.EqualDxDy(r, kMwmPointAccuracy); };
+
+  std::vector<Node> nodes;
+  for (auto const & way : ways)
+  {
+    auto const & line = way.m_points;
+    for (size_t i = 0; i < line.size(); ++i)
+    {
+      if (line[i].Length(point) > radius)
+        continue;
+      auto node = std::ranges::find_if(nodes, [&](Node const & n) { return isSame(n.m_point, line[i]); });
+      if (node == nodes.end())
+        node = nodes.insert(nodes.end(), {line[i], {}, {}});
+      auto const addNext = [&](m2::PointD const & next)
+      {
+        if (!isSame(next, node->m_point) &&
+            std::ranges::none_of(node->m_next, [&](m2::PointD const & p) { return isSame(p, next); }))
+          node->m_next.push_back(next);
+      };
+      if (i > 0)
+        addNext(line[i - 1]);
+      if (i + 1 < line.size())
+        addNext(line[i + 1]);
+      if (!way.m_name.empty() && std::ranges::find(node->m_names, way.m_name) == node->m_names.end())
+        node->m_names.push_back(way.m_name);
+    }
+  }
+
+  std::erase_if(nodes, [](Node const & node) { return node.m_next.size() < 3; });
+  auto const nearest =
+      std::ranges::min_element(nodes, {}, [&](Node const & node) { return node.m_point.SquaredLength(point); });
+  if (nearest == nodes.end())
+    return {};
+  PickJunction junction{nearest->m_point, {}};
+  for (size_t i = 0; i < std::min(nearest->m_names.size(), kMaxJunctionNames); ++i)
+    junction.m_name += (i == 0 ? "" : " / ") + nearest->m_names[i];
+  return junction;
+}
+
+std::optional<PickJunction> FindJunction(DataSource & dataSource, m2::PointD const & point, double radius, double zoom,
+                                         int8_t lang)
+{
+  if (zoom < kPickJunctionMinZoom)
+    return {};
+  std::vector<PickWay> ways;
+  dataSource.ForEachInRect(
+      [&](FeatureType & feature)
+  {
+    if (feature.GetGeomType() != feature::GeomType::Line || !IsNamedWay(feature::TypesHolder(feature)))
+      return;
+    PickWay way;
+    feature.ForEachPoint([&](m2::PointD const & p) { way.m_points.push_back(p); }, FeatureType::BEST_GEOMETRY);
+    way.m_name = GetWayName(feature, lang);
+    ways.push_back(std::move(way));
+  }, m2::RectD(point.x - radius, point.y - radius, point.x + radius, point.y + radius),
+      std::min(static_cast<int>(std::lround(zoom)), scales::GetUpperScale()));
+  return GetNearestJunction(ways, point, radius);
+}
+
+std::string GetPickDetail(PickedPoint const & picked, std::optional<m2::PointD> const & position)
+{
+  if (position)
+    return platform::Distance::CreateFormatted(mercator::DistanceOnEarth(*position, picked.m_point)).ToString();
+  ms::LatLon const latLon = mercator::ToLatLon(picked.m_point);
+  return measurement_utils::FormatLatLon(latLon.m_lat, latLon.m_lon, true /* withComma */, 5);
+}
+
+PickMarkColors GetPickMarkColors(View view, bool hasTarget)
+{
+  Look const & colors = GetLook(view);
+  // Dark on the light map, light on the others, with an edge of the opposite.
+  bool const isLight = view == View::Light;
+  return {.m_ink = hasTarget ? colors.m_accent
+                 : isLight   ? colors.m_capsuleText
+                             : colors.m_primaryText,
+          .m_edge = isLight ? colors.m_capsule : colors.m_panel};
+}
+
+std::vector<m2::PointD> MakePickCircle(double radius)
+{
+  std::vector<m2::PointD> points;
+  points.reserve(kPickCirclePoints);
+  for (int i = 0; i < kPickCirclePoints; ++i)
+  {
+    double const angle = 2 * std::numbers::pi * i / kPickCirclePoints;
+    points.emplace_back(radius * std::cos(angle), radius * std::sin(angle));
+  }
+  return points;
+}
+
+std::vector<PickMarkPart> GetPickMark(View view, bool hasTarget)
+{
+  auto const [ink, edge] = GetPickMarkColors(view, hasTarget);
+  auto const ring = MakePickCircle(kPickRingRadius);
+  return {{ring, kPickLineWidth + 2 * kPickHaloWidth, edge},
+          {ring, kPickLineWidth, ink},
+          {MakePickCircle(kPickDotRadius + kPickHaloWidth), 0, edge},
+          {MakePickCircle(kPickDotRadius), 0, ink}};
+}
+}  // namespace wearable

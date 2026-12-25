@@ -26,9 +26,11 @@ typedef struct NS_SWIFT_NAME(WatchPositionMark)
 typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
   MWMWatchMenuEntryStop,
   MWMWatchMenuEntryPhoneRoute,
+  MWMWatchMenuEntryClearDirection,
   MWMWatchMenuEntryRecord,
   MWMWatchMenuEntryTrails,
   MWMWatchMenuEntrySearch,
+  MWMWatchMenuEntryPickPoint,
   MWMWatchMenuEntryBookmarks,
   MWMWatchMenuEntryHistory,
   MWMWatchMenuEntryMaps,
@@ -44,6 +46,7 @@ typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowCompass,
   MWMWatchSettingsRowZoomButtons,
   MWMWatchSettingsRowAppearance,
+  MWMWatchSettingsRowStartCountdown,
   MWMWatchSettingsRowMapGroup,
   MWMWatchSettingsRowAutoZoom,
   MWMWatchSettingsRowLargeLabels,
@@ -103,9 +106,11 @@ NS_SWIFT_NAME(WatchLists)
                           hasPhoneRoute:(BOOL)hasPhoneRoute
                             isRecording:(BOOL)isRecording
                             hasPosition:(BOOL)hasPosition
-    NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:));
+                           hasDirection:(BOOL)hasDirection
+    NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:hasDirection:));
 /// The entries wanted during an outing, rows after its cards.
-+ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition NS_SWIFT_NAME(outingMenu(hasPosition:));
++ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
+                                      direction:(BOOL)hasDirection NS_SWIFT_NAME(outingMenu(hasPosition:hasDirection:));
 + (NSArray<NSNumber *> *)settings;
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout
@@ -290,6 +295,25 @@ NS_SWIFT_NAME(WatchHeading)
                   wayCourse:(double)wayCourse
                        look:(double)look NS_SWIFT_NAME(isMapTurned(isOuting:isHeadingUp:wasTurned:wayCourse:look:));
 
+@end
+
+/// The direction to a chosen point, as on Wear OS (wearable::PointDirection): with a recording or without one, never
+/// together with a guided route.
+NS_SWIFT_NAME(WatchPointDirection)
+@interface MWMWatchPointDirection : NSObject
+/// From what `saved` was before the app's restart; without a target when nil.
+- (instancetype)initWithSaved:(nullable NSString *)saved NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+- (void)setTarget:(CLLocationCoordinate2D)target name:(NSString *)name NS_SWIFT_NAME(set(_:name:));
+- (void)clear;
+/// Invalid without one.
+@property(nonatomic, readonly) CLLocationCoordinate2D target;
+/// To be kept after a change and once the point is reached; empty without a target.
+@property(nonatomic, readonly) NSString * saved;
+/// Whether the point is reached: true once for a target. It stays until it is cleared.
+- (BOOL)onPosition:(CLLocationCoordinate2D)position NS_SWIFT_NAME(onPosition(_:));
+/// In the units set; empty without a target.
+- (NSString *)distanceFrom:(CLLocationCoordinate2D)position NS_SWIFT_NAME(distance(from:));
 @end
 
 NS_ASSUME_NONNULL_END

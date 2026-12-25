@@ -1,0 +1,69 @@
+package app.organicmaps.wear.map
+
+import android.os.SystemClock
+
+/** The map's zoom: the animation to another, and when it changed last, by the user's hand too. */
+internal class MapZooming {
+    var zoom = DEFAULT_ZOOM
+
+    private var animation: ZoomAnimation? = null
+    private var changedAt = 0L
+
+    // When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
+    private var byHandAt = 0L
+
+    /** The same for the ring of scale, 0 for none: once hidden it does not come back by itself. */
+    var ringAt = 0L
+        private set
+
+    val isAnimating: Boolean get() = animation != null
+
+    /** The zoom the map goes to: the animation's end while one runs. */
+    val target: Double get() = animation?.to ?: zoom
+
+    /** Until the frame is composed for the zoom it ended at. */
+    val isSettling: Boolean get() = SystemClock.uptimeMillis() - changedAt < SETTLE_MS
+
+    val secondsSinceByHand: Double get() = (SystemClock.uptimeMillis() - byHandAt) / MS_PER_S
+
+    /** The auto zoom waits, the ring of scale is shown. */
+    fun byHand() {
+        byHandAt = SystemClock.uptimeMillis()
+        ringAt = byHandAt
+    }
+
+    fun hideRing() {
+        ringAt = 0
+    }
+
+    /** By the crown: at once. */
+    fun turn(delta: Double) {
+        animation = null
+        zoom = (zoom + delta).coerceIn(MapCamera.MIN_ZOOM, MapCamera.MAX_ZOOM)
+        changedAt = SystemClock.uptimeMillis()
+        byHand()
+    }
+
+    fun animate(target: Double, isByHand: Boolean) {
+        animation = ZoomAnimation(zoom, target, SystemClock.uptimeMillis(), isByHand)
+    }
+
+    /** True once the zoom is there. */
+    fun step(now: Long): Boolean {
+        val current = animation ?: return true
+        val (reached, isThere) = current.at(now)
+        zoom = reached
+        changedAt = now
+        if (current.isByHand) byHand()
+        if (!isThere) return false
+        animation = null
+        return true
+    }
+
+    companion object {
+        // Frames composed while dragging come at most every 1/15 s; the zoom settles after two of them.
+        const val SETTLE_MS = 2 * 1000L / 15
+        private const val DEFAULT_ZOOM = 15.0
+        private const val MS_PER_S = 1000.0
+    }
+}

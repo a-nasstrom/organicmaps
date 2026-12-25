@@ -224,12 +224,12 @@ private fun KeepOrDelete(onKeep: () -> Unit, onDelete: () -> Unit) {
         FilledTonalButton(
             onClick = onKeep,
             modifier = Modifier.weight(1f),
-            label = { Marquee(stringResource(R.string.watch_keep)) },
+            label = { FittingMarquee(stringResource(R.string.watch_keep)) },
         )
         FilledTonalButton(
             onClick = onDelete,
             modifier = Modifier.weight(1f),
-            label = { Marquee(stringResource(R.string.delete)) },
+            label = { FittingMarquee(stringResource(R.string.delete)) },
             colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
         )
     }

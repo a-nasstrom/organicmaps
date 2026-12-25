@@ -10,8 +10,10 @@ set(SRC
   map_labels_tests.cpp
   maps_catalog_tests.cpp
   navigation_screen_tests.cpp
+  pick_point_tests.cpp
   place_info_tests.cpp
   place_search_tests.cpp
+  point_direction_tests.cpp
   position_heading_tests.cpp
   position_mark_tests.cpp
   power_policy_tests.cpp
@@ -28,6 +30,7 @@ set(SRC
   side_panel_cases.cpp
   side_panel_cases.hpp
   side_panel_tests.cpp
+  start_countdown_tests.cpp
   gps_simulator.cpp
   gps_simulator.hpp
   guidance_simulation_tests.cpp

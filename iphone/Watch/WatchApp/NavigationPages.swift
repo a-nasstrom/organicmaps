@@ -99,8 +99,7 @@ struct NavigationStatsScreen: View {
         }
       }
       if index == 0, !isLuminanceReduced {
-        MarqueeText(text: L("watch_metrics_hint"))
-          .font(.system(size: 11))
+        RowText([L("watch_metrics_hint")], font: .systemFont(ofSize: 11), alignment: .center)
           .foregroundStyle(.secondary)
       }
     }
@@ -164,12 +163,20 @@ struct NavigationStatsScreen: View {
 
   /// The core's choice and order, the same as on Wear OS (wearable::screen::GetOutingMenu).
   private var menuEntries: [WatchMenuEntry] {
-    WatchLists.outingMenu(hasPosition: app.myLocationShareURL != nil)
+    WatchLists.outingMenu(hasPosition: app.myLocationShareURL != nil, hasDirection: app.hasDirection)
       .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
   }
 
   @ViewBuilder private func menuRow(_ entry: WatchMenuEntry) -> some View {
     switch entry {
+    case .clearDirection:
+      Button(action: app.clearDirection) {
+        row("watch_clear_direction", "line.diagonal.arrow")
+      }
+    case .pickPoint:
+      Button(action: app.startPicking) {
+        row("watch_pick_point", "mappin.and.ellipse")
+      }
     case .layers:
       NavigationLink(value: Screen.layers) {
         row("layers_title", "square.3.layers.3d")
@@ -191,7 +198,7 @@ struct NavigationStatsScreen: View {
 
   /// A row under the cards, of their surface.
   private func row(_ title: String, _ image: String) -> some View {
-    MarqueeLabel(L(title), systemImage: image)
+    RowLabel(L(title), systemImage: image)
       .foregroundStyle(palette.primaryText)
       .padding(.horizontal, 10)
       .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -203,7 +210,7 @@ struct NavigationStatsScreen: View {
   @ViewBuilder private var healthAccess: some View {
     if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
       Button(action: workout.askHealth) {
-        MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
+        RowLabel(L("watch_health_allow"), systemImage: "heart.fill")
       }
       .tint(palette.heart)
     }
@@ -350,7 +357,7 @@ private struct MetricChoices: View {
       Button {
         onPick(metric)
       } label: {
-        MarqueeText(text: metric.title)
+        RowText(metric.title)
       }
     }
     .navigationTitle(L("watch_show_here"))

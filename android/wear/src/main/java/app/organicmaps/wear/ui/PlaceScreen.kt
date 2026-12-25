@@ -51,6 +51,7 @@ import app.organicmaps.wear.core.WearStrings
 import app.organicmaps.wear.map.OpeningHours
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
+import app.organicmaps.wear.map.distanceTo
 import java.util.Calendar
 
 /**
@@ -114,7 +115,7 @@ private fun ListRows.details(context: Context, place: SelectedPlace, info: Place
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_coordinates), contentDescription = null) },
-            label = { Marquee(formats.getOrElse(format) { "" }, style = MaterialTheme.typography.bodySmall) },
+            label = { WrappingText(formats.getOrElse(format) { "" }, MaterialTheme.typography.bodySmall) },
         )
     }
 }
@@ -182,6 +183,12 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, o
         if (navigator.canAppendDestination) {
             ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination) {
                 route { navigator.appendDestination(title, place.lat, place.lon) }
+            }
+        }
+        if (state.offersDirection) {
+            ActionButton(R.drawable.ic_direction, R.string.watch_direction) {
+                state.showDirection(place, title)
+                onRoute()
             }
         }
         val routeTo = { route { navigator.routeTo(title, place.lat, place.lon) } }
@@ -269,13 +276,10 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
         }
         if (info != null && info.openingHours.isNotEmpty()) {
             PlaceTexts.status(context, info.openingHours, System.currentTimeMillis())?.let { status ->
-                Text(
+                val color = if (status.isOpen) palette.good else palette.danger
+                WrappingText(
                     status.state + (status.details?.let { SEPARATOR + it } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (status.isOpen) palette.good else palette.danger,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.marquee(),
+                    MaterialTheme.typography.bodySmall.copy(color = color, textAlign = TextAlign.Center),
                 )
             }
         }

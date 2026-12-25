@@ -79,6 +79,14 @@ double constexpr kOffRouteMovedMeters = 10;
 // choice: 80 m on foot, 120 m by bicycle).
 double constexpr kFarOffThresholdFactor = 4;
 double constexpr kFarOffAccuracyFactor = 3;
+// The positions wander in a forest or between buildings, the receiver's speed and course, measured apart from them,
+// do not: when less than this share of the way off the route is the user's own by these, the user has not left it. Told
+// by them for this long since the last position this near the line: longer, their own error adds up (our choices).
+double constexpr kReckonedShare = 0.6;
+double constexpr kReckonedSeconds = 75;
+double constexpr kReckonedFromMeters = 10;
+// Slower than this the user stands, and there is no course.
+double constexpr kStandingSpeedMps = 0.3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
 // routing and Ferrostar's accuracy limit.
 double constexpr kMaxOffRouteAccuracyMeters = 50;
@@ -233,6 +241,11 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
       if (pass < total - kEndPassedMeters)
         m_loopFinishMeters = (pass + total) / 2;
   }
+}
+
+std::optional<double> RouteFollower::GetOffRouteCourse() const
+{
+  return m_offRouteConfirmed && m_lastCourse >= 0 ? std::optional(m_lastCourse) : std::nullopt;
 }
 
 double RouteFollower::GetLeadMeters(double speedMps) const
@@ -454,9 +467,42 @@ void RouteFollower::EnterAt(routing::FollowedPolyline::Iter const & iter, locati
 {
   m_wrongWayCount = 0;
   m_wrongWayStart.reset();
+  m_isTurnedBack = false;
   m_isGoingBack = false;
   m_farthestMeters.reset();
   m_route->EnterAt(iter, info);
+}
+
+void RouteFollower::UpdateReckoned(location::GpsInfo const & info, m2::PointD const & position)
+{
+  bool const isStanding = info.HasSpeed() && info.m_speed < kStandingSpeedMps;
+  if (!isStanding && !(info.HasSpeed() && info.HasBearing()))
+  {
+    m_reckoned.reset();
+    return;
+  }
+  double const now = info.m_timestamp;
+  double const course = info.m_bearing * M_PI / 180;
+  m2::PointD const velocity =
+      isStanding ? m2::PointD::Zero() : m2::PointD(std::sin(course), std::cos(course)) * info.m_speed;
+  if (GetDistanceToRoute(position) <= kReckonedFromMeters)
+    m_reckoned = Reckoned{position, 0, now, velocity};
+  if (!m_reckoned)
+    return;
+  double const unit = mercator::MetersToMercator(1) / std::cos(info.m_latitude * M_PI / 180);
+  double const seconds = now - m_reckoned->m_time;
+  m_reckoned->m_point += (m_reckoned->m_velocity + velocity) * (seconds / 2 * unit);
+  if (!isStanding)
+    m_reckoned->m_movingSeconds += seconds;
+  m_reckoned->m_time = now;
+  m_reckoned->m_velocity = velocity;
+}
+
+bool RouteFollower::IsWander(double now, double distanceToRouteMeters) const
+{
+  return m_reckoned && m_reckoned->m_movingSeconds <= kReckonedSeconds &&
+         now - m_offRouteRun->m_startTime <= kReckonedSeconds &&
+         GetDistanceToRoute(m_reckoned->m_point) < kReckonedShare * distanceToRouteMeters;
 }
 
 void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD const & position, State & state)
@@ -496,7 +542,8 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
       m_backOnRoutePositions = 0;
       bool const isFarOff = state.m_distanceToRouteMeters >= kFarOffThresholdFactor * m_matchingThresholdMeters &&
                             state.m_distanceToRouteMeters >= kFarOffAccuracyFactor * info.m_horizontalAccuracy;
-      if (!m_offRouteConfirmed && ((lasted && moved) || isFarOff))
+      bool const isWander = IsWander(now, state.m_distanceToRouteMeters);
+      if (!m_offRouteConfirmed && ((lasted && moved && !isWander) || isFarOff))
       {
         m_offRouteConfirmed = true;
         if (!m_backOnRouteTime || now - *m_backOnRouteTime >= kOffRouteRepeatSeconds)
@@ -505,6 +552,7 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
           m_offRouteRepeatSeconds = kOffRouteRepeatSeconds;
         }
       }
+      state.m_isWander = isWander && !m_offRouteConfirmed;
     }
   }
   state.m_offRoute = m_offRouteConfirmed;
@@ -535,6 +583,8 @@ void RouteFollower::UpdateOffRoute(location::GpsInfo const & info, m2::PointD co
 
 RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 {
+  m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
+  UpdateReckoned(info, position);
   // As RoutingSession: an uncertain fix must not move along a track, whose matching relies on order.
   if (m_route->IsTrack() && info.m_horizontalAccuracy > m_matchingThresholdMeters)
   {
@@ -544,7 +594,6 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   }
 
   State state;
-  m2::PointD const position = mercator::FromLatLon(info.m_latitude, info.m_longitude);
   state.m_onRoute = m_route->MoveIterator(info);
   // As RoutingSession::PassCheckpoints: the position is matched within the part up to the next stop; the
   // stop is reached also when the user comes to it from another side.
@@ -648,11 +697,24 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   // Going against the route, as on a way back taken by mistake: on it or still near it, as the matching
   // follows the route forward only and soon loses a user going back.
   double const course = GetCourse(info, position);
+  if (course >= 0)
+    m_lastCourse = course;
+  bool isWander = false;
   if (segment && *segment + 1 < points.size())
   {
+    double const routeCourse = Bearing(points[*segment], points[*segment + 1]);
+    bool const isStanding = info.HasSpeed() && info.m_speed < kStandingSpeedMps;
+    bool const hasOwnCourse = !isStanding && info.HasSpeed() && info.HasBearing();
+    // The positions go back, the user by the receiver's own speed and course does not.
+    isWander = isStanding || (hasOwnCourse && AngleBetween(info.m_bearing, routeCourse) <= kWrongWayDegrees);
+    // By the positions alone a wander along the route looks the same: without the receiver's course, once sure only.
+    if (!m_isGoingBack.value_or(false))
+      m_isTurnedBack = false;
+    else if (hasOwnCourse)  // Not where a track itself comes back: its way back is entered below once that is sure.
+      m_isTurnedBack = !isWander && !GetWayBack(position, info.m_bearing, info.m_horizontalAccuracy);
     if (course >= 0)
     {
-      bool const against = AngleBetween(course, Bearing(points[*segment], points[*segment + 1])) > kWrongWayDegrees;
+      bool const against = AngleBetween(course, routeCourse) > kWrongWayDegrees;
       m_wrongWayCount = against ? m_wrongWayCount + 1 : 0;
       // Gone back as far as "turn around" takes: a few steps back before the turn are not its passing.
       if (m_wrongWayCount >= kTurnedBackPositions && state.m_onRoute && m_wrongWayStart &&
@@ -666,17 +728,20 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
       }
       if (!against)
       {
+        m_isTurnedBack = false;
         m_turnAroundGiven = false;
         m_wrongWayStart.reset();
       }
       else if (!m_wrongWayStart)
       {
         m_wrongWayStart = position;
+        m_wrongWayStartTime = info.m_timestamp;
       }
     }
   }
   else
   {
+    m_isTurnedBack = false;
     m_wrongWayCount = 0;
     m_turnAroundGiven = false;
     m_wrongWayStart.reset();
@@ -687,8 +752,10 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     m_forwardStepMeters = std::max(along - m_forwardMeters, 0.0);
     m_forwardMeters = along;
   }
-  state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
-                     mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters;
+  bool const isWrongWaySure = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
+                              mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters &&
+                              (!isWander || info.m_timestamp - m_wrongWayStartTime > kReckonedSeconds);
+  state.m_wrongWay = isWrongWaySure || m_isTurnedBack;
 
   // Off the route the next turn is one the user is not heading to. Off it for sure, the alerts of it. Back on
   // it, that is told; a turn's first notice, due since, waits for the next position, the turn's own does not.
@@ -701,7 +768,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     else if (turnNotice != Notice::None)
       state.m_notice = turnNotice;
   }
-  if (state.m_wrongWay && !m_turnAroundGiven)
+  if (isWrongWaySure && !m_turnAroundGiven)
   {
     m_turnAroundGiven = true;
     state.m_notice = Notice::TurnAround;

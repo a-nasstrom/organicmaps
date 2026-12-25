@@ -3,6 +3,7 @@
 
 #include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
+#include "wearable/point_direction.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/power_policy.hpp"
@@ -74,6 +75,11 @@ wear::WearMap & Map(jlong handle)
   return *reinterpret_cast<wear::WearMap *>(handle);
 }
 
+wearable::PointDirection & Direction(jlong direction)
+{
+  return *reinterpret_cast<wearable::PointDirection *>(direction);
+}
+
 wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint height, jdouble heading,
                     jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jint marginPx)
 {
@@ -86,6 +92,21 @@ wear::View MakeView(jdouble lat, jdouble lon, jdouble zoom, jint width, jint hei
           {centerOffsetXPx, centerOffsetYPx},
           tiltDegrees,
           static_cast<uint32_t>(marginPx)};
+}
+
+wearable::screen::Screen MakeScreen(JNIEnv * env, jfloatArray controls, jfloatArray screenArray)
+{
+  std::vector<float> values(env->GetArrayLength(controls));
+  env->GetFloatArrayRegion(controls, 0, static_cast<jsize>(values.size()), values.data());
+  float screen[4];
+  env->GetFloatArrayRegion(screenArray, 0, 4, screen);
+  wearable::screen::Screen result{m2::RectD(0, 0, screen[0], screen[1]), screen[2] != 0, {}, screen[3]};
+  for (size_t i = 0; i + 3 < values.size(); i += 4)
+  {
+    result.m_controls.emplace_back(values[i], values[i + 1], std::max(values[i], values[i + 2]),
+                                   std::max(values[i + 1], values[i + 3]));
+  }
+  return result;
 }
 
 // Measures with the Paint that draws the labels (WearMapNative.TextMeasurer), on the render thread that
@@ -331,6 +352,116 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
 {
   std::vector<uint8_t> const bytes = Map(handle).PlaceAt(x, y, radiusPx, iconRadiusPx);
   return ToBytes(env, bytes.data(), bytes.size());
+}
+
+// The position is NaN while not known.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePick(JNIEnv * env, jclass, jlong handle,
+                                                                                     jdouble lat, jdouble lon,
+                                                                                     jdouble zoom, jdouble positionLat,
+                                                                                     jdouble positionLon)
+{
+  std::optional<ms::LatLon> position;
+  if (!std::isnan(positionLat))
+    position.emplace(positionLat, positionLon);
+  std::vector<uint8_t> const bytes = Map(handle).Pick(lat, lon, zoom, position);
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeResetPick(JNIEnv *, jclass, jlong handle)
+{
+  Map(handle).ResetPick();
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickMark(JNIEnv * env, jclass,
+                                                                                         jint view, jboolean hasTarget)
+{
+  std::vector<uint8_t> const bytes =
+      wear::WearMap::GetPickMark(static_cast<wearable::View>(view), static_cast<bool>(hasTarget));
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+// The direction to a point (wearable::PointDirection), from what was saved; never freed.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionCreate(JNIEnv * env, jclass,
+                                                                                           jstring saved)
+{
+  return reinterpret_cast<jlong>(new wearable::PointDirection(wearable::PointDirection::Restore(ToString(env, saved))));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionSet(JNIEnv * env, jclass,
+                                                                                       jlong direction, jdouble lat,
+                                                                                       jdouble lon, jstring name)
+{
+  Direction(direction).Set({lat, lon}, ToString(env, name));
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionClear(JNIEnv *, jclass,
+                                                                                         jlong direction)
+{
+  Direction(direction).Clear();
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionSave(JNIEnv * env, jclass,
+                                                                                           jlong direction)
+{
+  return env->NewStringUTF(Direction(direction).Save().c_str());
+}
+
+// Latitude and longitude, empty without a target.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionTarget(JNIEnv * env, jclass,
+                                                                                                  jlong direction)
+{
+  auto const & target = Direction(direction).GetTarget();
+  if (!target)
+    return ToDoubles(env, {});
+  return ToDoubles(env, {target->m_point.m_lat, target->m_point.m_lon});
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionOnPosition(JNIEnv *, jclass,
+                                                                                                  jlong direction,
+                                                                                                  jdouble lat,
+                                                                                                  jdouble lon)
+{
+  return Direction(direction).OnPosition({lat, lon});
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionDistance(JNIEnv * env, jclass,
+                                                                                               jlong direction,
+                                                                                               jdouble lat, jdouble lon)
+{
+  return env->NewStringUTF(Direction(direction).GetDistance({lat, lon}).c_str());
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionMark(JNIEnv * env, jclass,
+                                                                                              jint view,
+                                                                                              jboolean isEdge)
+{
+  std::vector<uint8_t> const bytes =
+      wear::WearMap::GetDirectionMark(static_cast<wearable::View>(view), static_cast<bool>(isEdge));
+  return ToBytes(env, bytes.data(), bytes.size());
+}
+
+// `points`: the target's latitude and longitude, then the position's once it is known.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionMarks(
+    JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
+    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jdoubleArray points,
+    jfloatArray controls, jfloatArray screen, jdouble panelWidth, jfloat textWidth, jfloat textHeight)
+{
+  double p[4];
+  bool const hasPosition = env->GetArrayLength(points) == 4;
+  env->GetDoubleArrayRegion(points, 0, hasPosition ? 4 : 2, p);
+  std::optional<ms::LatLon> position;
+  if (hasPosition)
+    position.emplace(p[2], p[3]);
+  return ToDoubles(env, Map(handle).GetDirectionMarks(MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx,
+                                                               centerOffsetYPx, tiltDegrees, 0 /* marginPx */),
+                                                      {p[0], p[1]}, position, MakeScreen(env, controls, screen),
+                                                      panelWidth, m2::PointD(textWidth, textHeight)));
+}
+
+// wearable::kPickStepSeconds.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickStepSeconds(JNIEnv *, jclass)
+{
+  return wearable::kPickStepSeconds;
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePickedInfo(JNIEnv * env, jclass,
@@ -590,18 +721,22 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
 
 // What both watch apps list and in which order (wearable/screen_lists.hpp): numbers of the core's enums.
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMenu(
-    JNIEnv * env, jclass, jboolean isActive, jboolean hasPhoneRoute, jboolean isRecording, jboolean hasPosition)
+    JNIEnv * env, jclass, jboolean isActive, jboolean hasPhoneRoute, jboolean isRecording, jboolean hasPosition,
+    jboolean hasDirection)
 {
   return ToIntArray(env, wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
                                                     .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
                                                     .m_isRecording = static_cast<bool>(isRecording),
-                                                    .m_hasPosition = static_cast<bool>(hasPosition)}));
+                                                    .m_hasPosition = static_cast<bool>(hasPosition),
+                                                    .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingMenu(JNIEnv * env, jclass,
-                                                                                          jboolean hasPosition)
+                                                                                          jboolean hasPosition,
+                                                                                          jboolean hasDirection)
 {
-  return ToIntArray(env, wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition)));
+  return ToIntArray(env,
+                    wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition), static_cast<bool>(hasDirection)));
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSettings(JNIEnv * env, jclass)
@@ -798,21 +933,6 @@ namespace
 {
 // The screen less the controls over the map: the controls as fours of left, top, right, bottom in pixels; the screen
 // as its width, height, round (1) or not and pixels per dp.
-wearable::screen::Screen MakeScreen(JNIEnv * env, jfloatArray controls, jfloatArray screenArray)
-{
-  std::vector<float> values(env->GetArrayLength(controls));
-  env->GetFloatArrayRegion(controls, 0, static_cast<jsize>(values.size()), values.data());
-  float screen[4];
-  env->GetFloatArrayRegion(screenArray, 0, 4, screen);
-  wearable::screen::Screen result{m2::RectD(0, 0, screen[0], screen[1]), screen[2] != 0, {}, screen[3]};
-  for (size_t i = 0; i + 3 < values.size(); i += 4)
-  {
-    result.m_controls.emplace_back(values[i], values[i + 1], std::max(values[i], values[i + 2]),
-                                   std::max(values[i + 1], values[i + 3]));
-  }
-  return result;
-}
-
 m2::RectD ToRect(JNIEnv * env, jfloatArray rect)
 {
   float v[4];
