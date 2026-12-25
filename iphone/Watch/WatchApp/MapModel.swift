@@ -106,6 +106,7 @@ final class MapModel: NSObject, ObservableObject {
     static let positionReach: CGFloat = 12
     static let autoZoomKey = "WatchAutoZoom"
     static let zoomButtonsKey = "WatchZoomButtons"
+    static let noPlacePx = CGPoint(x: -1e6, y: -1e6)
     static let compassKey = "WatchCompass"
     static let gpsModeKey = "WatchGpsMode"
     /// On a bright screen the position, the map's turn and the arrow glide to their new values rather than jump:
@@ -279,7 +280,7 @@ final class MapModel: NSObject, ObservableObject {
     didSet { UserDefaults.standard.set(autoZoom, forKey: Constants.autoZoomKey) }
   }
 
-  /// The +/- buttons over the map: off, the double tap and the crown zoom.
+  /// The zoom button over the map, which opens the + and the -: off, the double tap and the crown zoom.
   @Published var showsZoomButtons: Bool {
     didSet {
       UserDefaults.standard.set(showsZoomButtons, forKey: Constants.zoomButtonsKey)
@@ -287,12 +288,28 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// The +/- buttons' size together, one over the other, in points.
-  static let zoomButtonsSize = CGSize(width: 32, height: 70)
+  /// Where the zoom button, its + and its - are, in points: among the other controls (wearable::screen::GetZoomDial);
+  /// nil while off or with no room for them.
+  @Published private(set) var zoomDial: SpeedDialPlaces?
 
-  /// Where the +/- buttons go, in points: among the other controls (wearable::screen::GetZoomButtonsFrame); nil
-  /// while off or with no room between the others.
-  @Published private(set) var zoomButtonsFrame: CGRect?
+  /// The + and the - are open: they stay so while the map is zoomed.
+  @Published var isZoomDialOpen = false {
+    didSet {
+      if isZoomDialOpen != oldValue {
+        updateFreeArea()
+      }
+    }
+  }
+
+  /// Where the position is while the map follows it beside a panel, in pixels: the zoom button keeps off it and stays
+  /// where it was while the map is moved. Off the screen without a panel.
+  private var ownPlacePx = Constants.noPlacePx {
+    didSet {
+      if ownPlacePx != oldValue {
+        updateFreeArea()
+      }
+    }
+  }
 
   /// The positions' accuracy for navigation and recording.
   @Published var gpsMode: WatchGpsMode {
@@ -1286,29 +1303,55 @@ final class MapModel: NSObject, ObservableObject {
 
   private func updateFreeArea() {
     guard sizePx.width > 0 else { return }
-    var buttons: CGRect?
-    if showsZoomButtons {
-      let size = Self.zoomButtonsSize
-      let px = MWMWatchMap.zoomButtonsFrame(controls: pixels(of: controlFrames), sizePx: sizePx, pxPerPoint: scale,
-                                            pairSizePx: CGSize(width: size.width * scale, height: size.height * scale))
-      buttons = px.isNull ? nil : CGRect(x: px.minX / scale, y: px.minY / scale, width: size.width,
-                                         height: size.height)
+    let dial = findZoomDial()
+    if dial != zoomDial {
+      zoomDial = dial
     }
-    if buttons != zoomButtonsFrame {
-      zoomButtonsFrame = buttons
+    if dial == nil, isZoomDialOpen {
+      // Something came in their place. The rest again, by its change.
+      isZoomDialOpen = false
+      return
     }
     freeAreaPx = MWMWatchMap.freeArea(controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
   }
 
-  /// The controls' frames in pixels, four numbers each: left, top, right, bottom; the +/- buttons among them.
+  /// Under "my position", which is in the bar at the top.
+  private func findZoomDial() -> SpeedDialPlaces? {
+    guard showsZoomButtons, let bar = controlFrames.filter({ $0.minY <= 0 && $0.width * scale >= sizePx.width })
+      .map(\.maxY).max()
+    else { return nil }
+    let target = SpeedDialPlaces.step
+    let beside = CGPoint(x: sizePx.width - target / 2 * scale, y: (bar - target / 2) * scale)
+    let dial = MWMWatchMap.zoomDial(controls: pixels(of: seenControls), sizePx: sizePx, pxPerPoint: scale,
+                                    besidePx: beside, targetPx: target * scale, circlePx: MapCircleStyle.size * scale,
+                                    ownPlacePx: ownPlacePx)
+    guard dial.hasRoom else { return nil }
+    let place = { [scale] (button: WatchRoundButton) in
+      SpeedDialPlaces.Place(center: CGPoint(x: button.target.x / scale, y: button.target.y / scale), hasWord: false,
+                            shift: (button.circle.x - button.target.x) / scale)
+    }
+    return SpeedDialPlaces(main: place(dial.main), actions: [place(dial.zoomIn), place(dial.zoomOut)])
+  }
+
+  /// What is drawn of the zoom button, with its + and - while they are open.
+  private var zoomFrames: [CGRect] {
+    guard let zoomDial else { return [] }
+    let size = MapCircleStyle.size
+    return ([zoomDial.main] + (isZoomDialOpen ? zoomDial.actions : [])).map {
+      CGRect(x: $0.center.x + $0.shift - size / 2, y: $0.center.y - size / 2, width: size, height: size)
+    }
+  }
+
+  /// The controls' frames in pixels, four numbers each: left, top, right, bottom; the zoom button among them.
   private var controlsPx: [NSNumber] {
-    pixels(of: controlFrames + (zoomButtonsFrame.map { [$0] } ?? []))
+    pixels(of: controlFrames + zoomFrames)
   }
 
   /// No buttons are at the bottom: the map is seen in the band of their bar, which is among the controls.
   var isBottomBarEmpty = false {
     didSet {
       if isBottomBarEmpty != oldValue {
+        updateFreeArea()
         updateLayer()
       }
     }
@@ -1316,10 +1359,14 @@ final class MapModel: NSObject, ObservableObject {
 
   /// What the marks of the direction to a point keep off.
   private var directionControlsPx: [NSNumber] {
-    guard isBottomBarEmpty else { return controlsPx }
+    pixels(of: seenControls + zoomFrames)
+  }
+
+  /// Without the band of an empty bar at the bottom.
+  private var seenControls: [CGRect] {
+    guard isBottomBarEmpty else { return controlFrames }
     let screen = CGSize(width: sizePx.width / scale, height: sizePx.height / scale)
-    let frames = controlFrames.filter { $0.minY <= 0 || $0.maxY < screen.height || $0.width < screen.width }
-    return pixels(of: frames + (zoomButtonsFrame.map { [$0] } ?? []))
+    return controlFrames.filter { $0.minY <= 0 || $0.maxY < screen.height || $0.width < screen.width }
   }
 
   private func pixels(of frames: [CGRect]) -> [NSNumber] {
@@ -2223,6 +2270,11 @@ final class MapModel: NSObject, ObservableObject {
                      camera: camera, sizePx: sizePx, panelWidth: panelWidth, controls: directionControlsPx,
                      wayName: ownWayNameFrame(), scale: scale)
     placeWayName()
+    if isFollowing {
+      let offset = followedView.centerOffsetPx
+      ownPlacePx = panelWidth > 0 ? CGPoint(x: sizePx.width / 2 + offset.x, y: sizePx.height / 2 + offset.y)
+        : Constants.noPlacePx
+    }
     updateScaleRing(camera, map: map)
     // A degree is not seen on the needle: the model's views are not redrawn for less.
     let north = -(heading ?? camera.heading)

@@ -566,16 +566,21 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CGRectMake(free.minX(), free.minY(), free.SizeX(), free.SizeY());
 }
 
-+ (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
-                                sizePx:(CGSize)sizePx
-                            pxPerPoint:(double)pxPerPoint
-                            pairSizePx:(CGSize)pairSizePx
++ (MWMWatchZoomDial)zoomDialWithControls:(NSArray<NSNumber *> *)controls
+                                  sizePx:(CGSize)sizePx
+                              pxPerPoint:(double)pxPerPoint
+                                besidePx:(CGPoint)besidePx
+                                targetPx:(double)targetPx
+                                circlePx:(double)circlePx
+                              ownPlacePx:(CGPoint)ownPlacePx
 {
-  auto const frame = wearable::screen::GetZoomButtonsFrame(MakeScreen(controls, sizePx, pxPerPoint),
-                                                           {pairSizePx.width, pairSizePx.height});
-  if (frame.IsEmptyInterior())
-    return CGRectNull;
-  return CGRectMake(frame.minX(), frame.minY(), frame.SizeX(), frame.SizeY());
+  auto const dial = wearable::screen::GetZoomDial(MakeScreen(controls, sizePx, pxPerPoint), {besidePx.x, besidePx.y},
+                                                  targetPx, circlePx, m2::PointD(ownPlacePx.x, ownPlacePx.y));
+  if (!dial)
+    return {};
+  auto const button = [](wearable::screen::RoundButton const & b) -> MWMWatchRoundButton
+  { return {{b.m_target.x, b.m_target.y}, {b.m_circle.x, b.m_circle.y}}; };
+  return {button(dial->m_main), button(dial->m_in), button(dial->m_out), true};
 }
 
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest

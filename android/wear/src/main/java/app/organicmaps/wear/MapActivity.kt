@@ -148,6 +148,7 @@ class MapActivity : ComponentActivity() {
         session.model.setScreen(visible = false, alwaysOn = false)
         // Opened for one action at once: back later, the map is looked at first.
         session.state.openPlaceDial(false)
+        session.state.openZoomDial(false)
         super.onStop()
     }
 
