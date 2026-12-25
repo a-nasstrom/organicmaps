@@ -20,6 +20,7 @@
 #include "base/sunrise_sunset.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <ctime>
 #include <optional>
@@ -354,10 +355,11 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
-// The position is NaN while not known. `stops`: the latitude and the longitude of each in turn.
+// The position is NaN while not known. `stops`: the latitude and the longitude of each in turn. `direction`: those of
+// the point the direction to which is shown, empty without one.
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePick(
     JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jdouble positionLat,
-    jdouble positionLon, jdoubleArray stops, jobjectArray stopNames)
+    jdouble positionLon, jdoubleArray stops, jobjectArray stopNames, jdoubleArray direction, jstring directionName)
 {
   std::optional<ms::LatLon> position;
   if (!std::isnan(positionLat))
@@ -371,7 +373,14 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
     pickStops.push_back({mercator::FromLatLon(points[2 * i], points[2 * i + 1]), ToString(env, name)});
     env->DeleteLocalRef(name);
   }
-  std::vector<uint8_t> const bytes = Map(handle).Pick(lat, lon, zoom, position, pickStops);
+  std::optional<wearable::PointDirection::Target> target;
+  if (env->GetArrayLength(direction) != 0)
+  {
+    std::array<double, 2> point;
+    env->GetDoubleArrayRegion(direction, 0, point.size(), point.data());
+    target = {{point[0], point[1]}, ToString(env, directionName)};
+  }
+  std::vector<uint8_t> const bytes = Map(handle).Pick(lat, lon, zoom, position, pickStops, target);
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
@@ -447,6 +456,30 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   if (!target)
     return ToDoubles(env, {});
   return ToDoubles(env, {target->m_point.m_lat, target->m_point.m_lon});
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionName(JNIEnv * env, jclass,
+                                                                                           jlong direction)
+{
+  auto const & target = Direction(direction).GetTarget();
+  return env->NewStringUTF(target ? target->m_name.c_str() : "");
+}
+
+// `marks`: of the target's mark and of the one at the edge in turn, whether it is shown, x, y.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsOnDirectionMark(JNIEnv * env, jclass,
+                                                                                                jdoubleArray marks,
+                                                                                                jfloat x, jfloat y,
+                                                                                                jfloat radiusPx)
+{
+  std::array<double, 6> values;
+  CHECK_EQUAL(env->GetArrayLength(marks), static_cast<jsize>(values.size()), ());
+  env->GetDoubleArrayRegion(marks, 0, values.size(), values.data());
+  wearable::DirectionMarks shown;
+  if (values[0] != 0)
+    shown.m_target = {values[1], values[2]};
+  if (values[3] != 0)
+    shown.m_edge = {values[4], values[5]};
+  return wearable::IsOnDirectionMark(shown, {x, y}, radiusPx);
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionOnPosition(JNIEnv *, jclass,
@@ -781,7 +814,7 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeO
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceActions(
     JNIEnv * env, jclass, jint phase, jboolean isRecording, jboolean isAlongTrack, jboolean isAddingDestinations,
-    jboolean isRoutePoint, jboolean hasPhoneRoute, jboolean isMarked)
+    jboolean isRoutePoint, jboolean isDirectionTarget, jboolean hasPhoneRoute, jboolean isMarked)
 {
   return ToIntArray(
       env, wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
@@ -789,6 +822,7 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeP
                                               .m_isAlongTrack = static_cast<bool>(isAlongTrack),
                                               .m_isAddingDestinations = static_cast<bool>(isAddingDestinations),
                                               .m_isRoutePoint = static_cast<bool>(isRoutePoint),
+                                              .m_isDirectionTarget = static_cast<bool>(isDirectionTarget),
                                               .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
                                               .m_isMarked = static_cast<bool>(isMarked)}));
 }

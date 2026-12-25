@@ -278,6 +278,7 @@ a tap beside the buttons fold it.
 | A track or a trail planned | Route to, Add to marks |
 | Navigating | Add to marks |
 | A point of the route (planned: any; navigating: a stop) | Remove stop; Delete for the start and the finish |
+| The point the direction to which is shown, taken by its mark | Clear the direction |
 
 Rules:
 - "Route to" without a start goes from the user at once. While no position is known "Waiting for GPS…" stands over the
@@ -292,8 +293,8 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
   fourth.
 - Icons only, an action's word beside it the first three times it is shown: "Route from" and "Direction" are both arrows,
   and the words lie over the point. The one beside the main button has no room for a word. VoiceOver reads them always.
-- A single action is the main button itself: a route's point has the bin there, navigating the heart. Double Tap opens
-  the dial, then does "Route to"; never a removal.
+- A single action is the main button itself: a point of the route and the direction's have the bin there, navigating the
+  heart. Double Tap opens the dial, then does "Route to"; never a removal.
 - While it is open the card is not seen but keeps its place, or the map would slide, and the bar at the top is hidden:
   even empty it takes the taps over the upper button.
 - The main button is 17.5 % of the screen's width from its edges: nearer, the round corners of the Ultra and of 46 mm
@@ -1783,6 +1784,8 @@ Rules:
 - A stop of the route goes before the rest within the 12 points, its letter is drawn over them: the plate tells its name,
   the card has the bin to take it out, navigating too ([Stops while navigating](#stops-while-navigating)). One passed
   meanwhile is not told any more. Not along a track or a trail.
+- The point the direction to which is shown goes the same way: its name, or "Direction" for one without, and the bin on
+  the card ([Direction to a point](#direction-to-a-point)).
 - The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
   known.
 - A long press on an empty place gives its point, without an outing only; a drag then goes on from it: the point slides
@@ -1801,7 +1804,8 @@ Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetNe
 
 watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,
 `MapModel.startPicking`, `pickMoved`, `pickStops`, `cancelPicking`; the bridge
-`MWMWatchMap.pick(at:zoom:position:stops:)`, `resetPick`, `WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
+`MWMWatchMap.pick(at:zoom:position:stops:direction:)`, `resetPick`, `WatchPicked`, `WatchPickMarkPart`
+(`MWMWatchMap.h`).
 
 Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the map slides to it), `map/PickPoint.kt`
 (`PickedPoint`, `MapRenderer.pickPoint`), `map/MarkPartsPainter.kt`, `MapModel.startPicking`, `cancelPicking`,
@@ -1830,8 +1834,9 @@ is back at the position.
 What the user sees: "Direction" (an arrow) on the card of a place, beside the route there: no route, only which way
 the point is and how far in a straight line. The point has its mark on the map, a ring with a dot. While it is out of
 the seen map a small triangle at the edge points to it, the distance beside it. It works with a recording and without
-one, until "Clear the direction" in the menu or in the workout's menu. At the point the watch taps once and tells "You
-are at the point"; the direction stays.
+one, until "Clear the direction" in the menu, in the workout's menu or on the point's card. A tap or a long press on the
+mark opens that card: the name or the coordinates, the distance and the red bin. At the point the watch taps once and
+tells "You are at the point"; the direction stays.
 
 Rules:
 - Never together with guidance: a started route clears the direction, and so does the phone's route once shown. While
@@ -1842,6 +1847,12 @@ Rules:
   position is not on it, is not known or has no room for the mark on that way (it is near the edge or before a button).
   The seen map is the round or the rectangular screen less the side panel; the marks keep off the buttons, the minimal
   panel, a card and the position. A point under a button counts as out of the seen map.
+- The mark is taken before what is under it, within a fingertip (22 points, as a point of the route). So is the one at
+  the edge: the map does not go to the point then, it may be far away.
+- During an outing a tap on the map opens no card: the way there is "Pick a point" in the menu, the mark beside the
+  point settles on it.
+- The card has no pin: the point has its mark. Its distance is the map's, by the same formula. Cleared from the menu
+  meanwhile, it is the card of a usual place.
 - The distance goes around its mark to the first place clear of the buttons, the position and the way's name; where a
   narrow map has no such place it may come nearer to the position.
 - The way's name gives way to the marks and the distance (Wear OS): it goes to the other side of the position, and is
@@ -1853,19 +1864,20 @@ Rules:
 - The marks are worked out when the camera or the position moves, never by a timer.
 
 Core: `libs/wearable/point_direction.*`: `PointDirection` (the target, reached, saved as a line of text),
-`GetDirectionMarks` (where the marks and the distance are), `GetDirectionTargetMark`, `GetDirectionEdgeMark` (shapes,
-drawn as they are by both watches, in the colors of the mark of [Picking a point](#picking-a-point));
-`WearableFramework::GetDirectionMarks`; `screen::MenuEntry::ClearDirection`, `Notice::PointReached`.
+`GetDirectionMarks` (where the marks and the distance are), `IsOnDirectionMark` (a tap), `GetDirectionTargetMark`,
+`GetDirectionEdgeMark` (shapes, drawn as they are by both watches, in the colors of the mark of [Picking a
+point](#picking-a-point)); `WearableFramework::GetDirectionMarks`, `Pick` with the direction;
+`screen::MenuEntry::ClearDirection`, `screen::PlaceAction::ClearDirection`, `Notice::PointReached`.
 
 watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `AppModel.showDirection`,
-`clearDirection`, `MapModel.setDirection`, `hideDirection`; the bridge `WatchPointDirection`
-(`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `WatchPickMarkPart.directionTarget`, `directionEdge`
-(`MWMWatchMap.h`).
+`selectDirection`, `clearDirection`, `MapModel.setDirection`, `hideDirection`, `isOnDirectionMark`; the bridge
+`WatchPointDirection` (`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `isTap(_:on:radius:)`,
+`WatchPickMarkPart.directionTarget`, `directionEdge` (`MWMWatchMap.h`).
 
-Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`,
-`offersDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt`
-(the marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text
-changes), `LabelPainter.placeWayName` (the name gives way), `OutingNotice` for `POINT_REACHED`; the bridge
+Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`, `offersDirection`,
+`selectDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt` (the
+marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text changes),
+`LabelPainter.placeWayName` (the name gives way), `OutingNotice` for `POINT_REACHED`; the bridge
 `WearMapNative.nativeDirection*`. The clock counts as a control.
 
 Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp` (`WearBridge_DirectionIsTheCore`),
@@ -1875,7 +1887,10 @@ Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp`
 Regression checks: stand at 46.6237, 14.3073, open Lindwurm's card, "Direction": the map is back at the position, the
 mark or the triangle with the distance shows. Record a walk with a point out of the map: the triangle keeps beside the
 panel, turns with the map, and the distance is not over the arrow. Come within 30 m: one tap, one notice. Restart the
-app: the direction is there. Plan a route: no marks; cancel: they are back; start it: they are gone for good.
+app: the direction is there. Tap the mark, then the triangle, with and without a name: the card with the bin, the map
+stays for the triangle; the bin clears it. Record a walk: a tap opens nothing, "Pick a point" beside the mark gives the
+same card. A tap 30 points from the mark finds the place there, as ever. Plan a route: no marks; cancel: they are back;
+start it: they are gone for good.
 
 ## Bookmark lists
 

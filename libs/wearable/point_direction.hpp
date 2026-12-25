@@ -87,6 +87,10 @@ struct DirectionMarks
 // before a control. So the two meet where the target comes in.
 DirectionMarks GetDirectionMarks(DirectionScene const & scene);
 
+// A tap there takes the direction, before what is under the finger: the target's mark or the one at the edge is within
+// the fingertip's radius. All in pixels of the screen.
+bool IsOnDirectionMark(DirectionMarks const & marks, m2::PointD const & tap, double radius);
+
 // The marks' parts, drawn as those of the picked point's: a small ring with a large dot on the target; the edge mark a
 // triangle pointing up, to be turned.
 std::vector<PickMarkPart> GetDirectionTargetMark(View view);

@@ -6,8 +6,11 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import app.organicmaps.wear.core.WearMapNative
 
-/** The point whose direction the map shows, and how far it is; no [distance] while the position is not known. */
-internal data class MapDirection(val lat: Double, val lon: Double, val distance: String)
+/**
+ * The point whose direction the map shows, and how far it is; no [distance] while the position is not known. Its [name]
+ * may be empty.
+ */
+internal data class MapDirection(val lat: Double, val lon: Double, val name: String, val distance: String)
 
 /**
  * The direction to a point ("Direction to a point" in docs/WEARABLES_FEATURES.md): its mark on the map, or one at the
@@ -16,11 +19,13 @@ internal data class MapDirection(val lat: Double, val lon: Double, val distance:
  */
 internal class DirectionPainter(private val density: Float, private val requestDisplay: () -> Unit) {
     @Volatile
-    private var shown: MapDirection? = null
+    var shown: MapDirection? = null
+        private set
     private val mark = MarkPartsPainter(density, WearMapNative::nativeDirectionMark)
     private val text = HaloText(FONT_DP * density, Typeface.create(Typeface.DEFAULT, FONT_WEIGHT, false))
 
-    // Of the frame being drawn.
+    // Of the frame being drawn. Set on the render thread.
+    @Volatile
     private var placed: Pair<MapDirection, DirectionMarks>? = null
 
     /** Of the distance in the frame being drawn, null without one: the other texts keep off it. Render thread. */
@@ -35,6 +40,9 @@ internal class DirectionPainter(private val density: Float, private val requestD
             return marks.map { (x, y) -> RectF(x - reach, y - reach, x + reach, y + reach) } + listOfNotNull(textFrame)
         }
 
+    /** As drawn last; null for none. From any thread. */
+    val marks: DirectionMarks? get() = placed?.second
+
     /** Null for none. From any thread. */
     fun show(direction: MapDirection?) {
         shown = direction
@@ -43,9 +51,12 @@ internal class DirectionPainter(private val density: Float, private val requestD
 
     /** For the frame to be drawn, before what keeps off the distance; it keeps off [wayName]. Render thread. */
     fun prepare(scene: MapScene, size: MapSize, map: Long, wayName: RectF?) {
-        placed = null
-        textFrame = null
-        val direction = shown ?: return
+        val direction = shown
+        if (direction == null) {
+            placed = null
+            textFrame = null
+            return
+        }
         text.setLarge(size.isLargeFont)
         val width = text.width(direction.distance)
         val name = wayName?.run { floatArrayOf(left, top, right, bottom) } ?: floatArrayOf()

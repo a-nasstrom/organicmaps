@@ -500,9 +500,10 @@ std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float ic
 }
 
 std::vector<uint8_t> WearMap::Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position,
-                                   std::vector<wearable::PickStop> const & stops)
+                                   std::vector<wearable::PickStop> const & stops,
+                                   std::optional<wearable::PointDirection::Target> const & direction)
 {
-  m_pick = m_framework.Pick(m_placedFrame, m_placed, mercator::FromLatLon(lat, lon), zoom, m_pick, stops);
+  m_pick = m_framework.Pick(m_placedFrame, m_placed, mercator::FromLatLon(lat, lon), zoom, m_pick, stops, direction);
   m_picked = m_pick.m_featureId;
   std::optional<m2::PointD> user;
   if (position)

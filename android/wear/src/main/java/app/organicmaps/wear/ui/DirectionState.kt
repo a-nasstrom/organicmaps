@@ -79,7 +79,7 @@ internal class DirectionState(private val point: DirectionTarget, private val ho
         val next =
             target?.let { (lat, lon) ->
                 val distance = host.position?.let { point.distance(it.first, it.second) }
-                MapDirection(lat, lon, distance.orEmpty())
+                MapDirection(lat, lon, point.name, distance.orEmpty())
             }
         if (next == drawn) return
         drawn = next

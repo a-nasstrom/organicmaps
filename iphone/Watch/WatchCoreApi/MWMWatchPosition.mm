@@ -63,6 +63,7 @@ SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddStop);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddDestination);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemovePoint);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, Direction);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ClearDirection);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddToMarks);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemoveFromMarks);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
@@ -149,6 +150,7 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                                   alongTrack:(BOOL)isAlongTrack
                           addingDestinations:(BOOL)isAddingDestinations
                                   routePoint:(BOOL)isRoutePoint
+                             directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
                                       marked:(BOOL)isMarked
 {
@@ -157,6 +159,7 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                                                     .m_isAlongTrack = static_cast<bool>(isAlongTrack),
                                                     .m_isAddingDestinations = static_cast<bool>(isAddingDestinations),
                                                     .m_isRoutePoint = static_cast<bool>(isRoutePoint),
+                                                    .m_isDirectionTarget = static_cast<bool>(isDirectionTarget),
                                                     .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
                                                     .m_isMarked = static_cast<bool>(isMarked)}));
 }
@@ -514,6 +517,12 @@ static_assert(wearable::kLookColorsCount == 30);
   auto const & target = _direction.GetTarget();
   return target ? CLLocationCoordinate2DMake(target->m_point.m_lat, target->m_point.m_lon)
                 : kCLLocationCoordinate2DInvalid;
+}
+
+- (NSString *)name
+{
+  auto const & target = _direction.GetTarget();
+  return target ? @(target->m_name.c_str()) : @"";
 }
 
 - (NSString *)saved

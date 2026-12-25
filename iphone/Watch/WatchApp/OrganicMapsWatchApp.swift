@@ -80,11 +80,18 @@ struct SelectedPlace: Identifiable {
   /// A point of the planned route: the start chosen on the map, a stop or the finish.
   var routePoint: Navigator.Stop?
   var pointKind = Navigator.PointKind.stop
+  /// The point the direction to which is shown, by its mark: to clear it.
+  var isDirection = false
   /// By a long tap: moving the map then goes on choosing, the mark over the point (AppModel.startPicking).
   var isLongTapped = false
 }
 
 extension SelectedPlace {
+  /// On the map already: the selection needs no other, the card shows it too.
+  var hasMark: Bool {
+    routePoint != nil || isDirection
+  }
+
   init(_ point: (stop: Navigator.Stop, kind: Navigator.PointKind)) {
     self.init(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop, pointKind: point.kind)
   }
@@ -148,10 +155,11 @@ final class AppModel: ObservableObject {
   /// from or to it right there, its details by a tap on the card.
   @Published var selection: SelectedPlace? {
     didSet {
-      // The pin over the map's center marks the point instead.
-      map.setSelection(selection?.routePoint == nil && pin == nil ? selection?.coordinate : nil)
-      // Clear of its card and buttons, which come with it (C3).
-      map.setFocus(selection?.coordinate)
+      // The pin over the map's center marks the point instead, or its own mark.
+      map.setSelection(pin != nil || selection?.hasMark == true ? nil : selection?.coordinate)
+      // Clear of its card and buttons, which come with it (C3); the map does not go to a far point of the direction.
+      let isFar = selection?.isDirection == true && !map.direction.isTargetSeen
+      map.setFocus(isFar ? nil : selection?.coordinate)
       if selection == nil {
         pin = nil
         isPlaceDialOpen = false
@@ -748,7 +756,15 @@ final class AppModel: ObservableObject {
   /// the selection is cleared.
   /// What is chosen comes to the screen's middle smoothly.
   func select(atScreenPoint point: CGPoint) async {
-    guard mayMapTapOpenCard, let tap = await map.tap(atScreenPoint: point) else { return }
+    guard mayMapTapOpenCard else { return }
+    if map.isOnDirectionMark(point), let target = map.direction.shown {
+      selectDirection(to: target)
+      if map.direction.isTargetSeen {
+        map.slide(to: target.coordinate)
+      }
+      return
+    }
+    guard let tap = await map.tap(atScreenPoint: point) else { return }
     pin = nil
     shownLines = nil
     // A point of the route being planned, as the phone selects its route marks: to remove it.
@@ -796,7 +812,12 @@ final class AppModel: ObservableObject {
   /// on the point otherwise. Any point can be chosen so, on a street or between the trails; another tap
   /// moves the pin.
   func dropPin(atScreenPoint point: CGPoint) async {
-    guard mayMapTapOpenCard, let tap = await map.tap(atScreenPoint: point) else { return }
+    guard mayMapTapOpenCard else { return }
+    if map.isOnDirectionMark(point), let target = map.direction.shown {
+      selectDirection(to: target)
+      return
+    }
+    guard let tap = await map.tap(atScreenPoint: point) else { return }
     // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
     let onObjectShare = 0.35
     let place = tap.place.flatMap { tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare ? $0 : nil }
@@ -817,6 +838,15 @@ final class AppModel: ObservableObject {
     }
   }
 
+  /// The card of the point the direction to which is shown, to clear it.
+  private func selectDirection(to target: WatchMapBookmark) {
+    pin = nil
+    shownLines = nil
+    trailPreview = nil
+    selection = SelectedPlace(name: target.name.isEmpty ? nil : target.name, coordinate: target.coordinate,
+                              isDirection: true)
+  }
+
   /// Choosing a point under the mark in the middle of the map; after a long tap, from what it selected.
   func startPicking() {
     let start = selection.flatMap { $0.isLongTapped ? $0.coordinate : nil }
@@ -827,7 +857,8 @@ final class AppModel: ObservableObject {
     map.startPicking(at: start)
   }
 
-  /// The point under the mark: its card, as of any place; of a stop of the route, to take it out.
+  /// The point under the mark: its card, as of any place; of a stop of the route, to take it out; of the direction's
+  /// point, to clear it.
   func takePicked() {
     guard let picked = map.pick.picked else { return }
     map.finishPicking()
@@ -836,6 +867,10 @@ final class AppModel: ObservableObject {
        let point = navigator.routePoint(near: picked.coordinate, radiusMeters: 1), point.kind == .stop {
       pin = nil
       selection = SelectedPlace(point)
+      return
+    }
+    if picked.kind == .direction, let target = map.direction.shown {
+      selectDirection(to: target)
       return
     }
     // An object keeps its icon with a halo; the rest is told by the pin.
@@ -847,7 +882,11 @@ final class AppModel: ObservableObject {
   /// What is under the mark, in words.
   static func title(of picked: WatchPicked?) -> String {
     guard let picked, picked.name.isEmpty else { return picked?.name ?? L("core_placepage_unknown_place") }
-    return L(picked.kind == .junction ? "watch_junction" : "core_placepage_unknown_place")
+    switch picked.kind {
+    case .junction: return L("watch_junction")
+    case .direction: return L("watch_direction")
+    default: return L("core_placepage_unknown_place")
+    }
   }
 
   /// The trail shown on the map after a tap on it, as the phone's place page of a route.
@@ -930,6 +969,7 @@ final class AppModel: ObservableObject {
   @Published private(set) var isPointReached = false
   private var pointReachedTask: Task<Void, Never>?
 
+  /// The name is empty for a point told by its coordinates.
   func showDirection(to name: String, latitude: Double, longitude: Double) {
     closePlace()
     forgetPointReached()
@@ -939,7 +979,7 @@ final class AppModel: ObservableObject {
     map.showMyPosition()
   }
 
-  /// By the menus, back to the map.
+  /// By the menus or by its point's card, back to the map.
   func clearDirection() {
     path.removeAll()
     dropDirection()

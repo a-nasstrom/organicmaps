@@ -32,6 +32,8 @@ struct PickedPoint
     Junction,
     // A stop of the route: its card takes it out.
     Stop,
+    // The point the direction to which is shown (point_direction.hpp): its card clears the direction.
+    Direction,
   };
 
   bool HasTarget() const { return m_kind != Kind::Point; }
@@ -39,8 +41,8 @@ struct PickedPoint
   Kind m_kind = Kind::Point;
   // Mercator: the target's own point, not the mark's.
   m2::PointD m_point;
-  // The stop's name; the place's name or its type; the names of the junction's ways, "Main Street / Mill Lane". May be
-  // empty: the apps have the words for a junction and a point without a name.
+  // The stop's or the direction's name; the place's name or its type; the names of the junction's ways, "Main Street /
+  // Mill Lane". May be empty: the apps have the words for a junction and a point without a name.
   std::string m_name;
   // Of a map object only.
   FeatureID m_featureId;

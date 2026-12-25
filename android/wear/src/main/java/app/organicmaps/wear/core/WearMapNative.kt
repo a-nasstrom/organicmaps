@@ -192,7 +192,8 @@ internal object WearMapNative {
      * What the mark in the middle of the map is drawn to while a point is chosen, over this point of the map at this
      * zoom, by the last frame (wearable::WearableFramework::Pick): for [app.organicmaps.wear.map.PickedPoint]. The
      * user's position is NaN while not known. Once the mark is on what was told last, that stays. [stops]: of the
-     * route that may be taken out, the latitude and the longitude of each in turn.
+     * route that may be taken out, the latitude and the longitude of each in turn; [direction]: those of the point the
+     * direction to which is shown, empty without one.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -205,6 +206,8 @@ internal object WearMapNative {
         positionLon: Double,
         stops: DoubleArray,
         stopNames: Array<String>,
+        direction: DoubleArray,
+        directionName: String,
     ): ByteArray
 
     /** A stop may be taken out of the route, to skip it while the route is followed (wearable::MayRemoveStop). */
@@ -246,6 +249,17 @@ internal object WearMapNative {
     /** Latitude and longitude, empty without a target. */
     @JvmStatic
     external fun nativeDirectionTarget(direction: Long): DoubleArray
+
+    /** Empty without a target, or when it was set so. */
+    @JvmStatic
+    external fun nativeDirectionName(direction: Long): String
+
+    /**
+     * A tap there takes the direction (wearable::IsOnDirectionMark). [marks]: of the target's mark and of the one at
+     * the edge in turn, whether it is shown, x, y; all in pixels of the screen.
+     */
+    @JvmStatic
+    external fun nativeIsOnDirectionMark(marks: DoubleArray, x: Float, y: Float, radiusPx: Float): Boolean
 
     /** The user is there now: whether the point is reached, true once for a target. */
     @JvmStatic
@@ -525,6 +539,7 @@ internal object WearMapNative {
         isAlongTrack: Boolean,
         isAddingDestinations: Boolean,
         isRoutePoint: Boolean,
+        isDirectionTarget: Boolean,
         hasPhoneRoute: Boolean,
         isMarked: Boolean,
     ): IntArray

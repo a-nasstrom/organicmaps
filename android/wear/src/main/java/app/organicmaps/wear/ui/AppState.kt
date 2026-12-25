@@ -234,7 +234,7 @@ internal class AppState(
      * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin).
      */
     fun dropPin(x: Float, y: Float) {
-        if (!mayMapTapOpenCard) return
+        if (!mayMapTapOpenCard || selectDirection(x, y)) return
         tap(x, y) { lat, lon, nearest ->
             val place = nearest?.takeIf { it.distanceShare <= ON_OBJECT_SHARE }
             trails.show(null)
@@ -255,7 +255,7 @@ internal class AppState(
      */
     fun selectNearest(x: Float, y: Float) {
         // It may have begun while the finger was held.
-        if (!mayMapTapOpenCard) return
+        if (!mayMapTapOpenCard || selectDirection(x, y)) return
         tap(x, y) { lat, lon, place ->
             // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
             if (model.zoom < COUNTRY_MAPS_ZOOM) {
@@ -308,7 +308,10 @@ internal class AppState(
         model.startPicking(start)
     }
 
-    /** The point under the mark, called so on the plate: its card, as of any place; of a stop, to take it out. */
+    /**
+     * The point under the mark, called so on the plate: its card, as of any place; of a stop, to take it out; of the
+     * direction's point, to clear it.
+     */
     fun takePicked(point: PickedPoint, title: String) {
         model.finishPicking()
         if (point.kind == PickedPoint.Kind.STOP && navigator.canRemoveStop) {
@@ -316,6 +319,7 @@ internal class AppState(
             val stop = navigator.routePoint(point.lat, point.lon, ON_STOP_M)
             if (stop?.second == Navigator.PointKind.STOP) return selectRoutePoint(stop)
         }
+        if (point.kind == PickedPoint.Kind.DIRECTION && selectDirection()) return
         // The last answer may have been of another object already: its page is read after this one.
         if (point.isObject) renderer.pickPoint(point.lat, point.lon, model.zoom, position = null) {}
         // An object keeps its icon with a halo; the rest is told by the pin.
@@ -327,7 +331,7 @@ internal class AppState(
     /** Never together with a route: neither the watch's nor the phone's shown here. */
     val offersDirection: Boolean get() = navigator.phase == Navigator.Phase.IDLE && !isShowingPhoneRoute
 
-    /** Which way the place, called so on its card, is and how far, from where the user is. */
+    /** Which way the place, called so on its card or by its coordinates, is and how far, from where the user is. */
     fun showDirection(place: SelectedPlace, title: String) {
         select(null)
         direction.show(place.lat, place.lon, title)
@@ -522,6 +526,19 @@ internal class AppState(
         } ?: -1.0
     }
 
+    // The direction's mark under the finger, at the edge of the map too, before what it is over.
+    private fun selectDirection(x: Float, y: Float) =
+        renderer.direction.marks?.isTapped(x, y, fingertipPx) == true && selectDirection()
+
+    // The card of the point the direction to which is shown, to clear it; false once there is none.
+    private fun selectDirection(): Boolean {
+        val point = direction.drawn ?: return false
+        trails.show(null)
+        model.pin = null
+        select(SelectedPlace(point.name.ifEmpty { null }, point.lat, point.lon, isDirection = true))
+        return true
+    }
+
     // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.
     private fun selectRoutePoint(x: Float, y: Float, lat: Double, lon: Double): Boolean {
         selectRoutePoint(navigator.routePoint(lat, lon, radiusMeters(x, y, lat, lon)) ?: return false)
@@ -608,7 +625,7 @@ internal class AppState(
             }
         renderer.setTracks(shown.flatMap { list -> list.tracks.map { it.parts to it.color } })
         val place = selection
-        if (place != null && model.pin == null && place.routePoint == null) {
+        if (place != null && model.pin == null && !place.hasMark) {
             marks.add(MapMark(place.lat, place.lon, SELECTION_COLOR, "", MapMark.Shape.HALO))
         }
         // The route's points as the phone's: the stops lettered in their order, a chosen start "A", a finish waiting
@@ -628,7 +645,8 @@ internal class AppState(
         selectionElevation = null
         if (place == null) model.pin = null
         // Clear of its card and buttons, which come with it (C3).
-        model.setFocus(place?.let { it.lat to it.lon })
+        val isFar = place?.isDirection == true && renderer.direction.marks?.target == null
+        model.setFocus(place?.let { it.lat to it.lon }, isFar)
         updateMarks()
         if (place == null) return
         if (place.isObject) {

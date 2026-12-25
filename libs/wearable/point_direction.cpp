@@ -273,6 +273,12 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
   return atTarget();
 }
 
+bool IsOnDirectionMark(DirectionMarks const & marks, m2::PointD const & tap, double radius)
+{
+  auto const isNear = [&](std::optional<m2::PointD> const & mark) { return mark && mark->Length(tap) <= radius; };
+  return isNear(marks.m_target) || isNear(marks.m_edge);
+}
+
 std::vector<PickMarkPart> GetDirectionTargetMark(View view)
 {
   auto const [ink, edge] = GetPickMarkColors(view, true /* hasTarget */);

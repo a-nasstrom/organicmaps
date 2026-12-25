@@ -39,6 +39,31 @@ final class PointDirection: ObservableObject {
     CLLocationCoordinate2DIsValid(core.target)
   }
 
+  /// On the map, to be tapped or picked there: its name may be empty.
+  var shown: WatchMapBookmark? {
+    isSet && !isHidden ? WatchMapBookmark(coordinate: core.target, argb: 0, name: core.name) : nil
+  }
+
+  /// Not only pointed to from the map's edge.
+  var isTargetSeen: Bool {
+    drawing?.target != nil
+  }
+
+  /// Points of the screen, on the target's mark or on the one at the edge.
+  func isTapped(at point: CGPoint, radius: CGFloat) -> Bool {
+    guard let drawing else { return false }
+    var marks = WatchDirectionMarks()
+    if let target = drawing.target {
+      marks.target = target
+      marks.hasTarget = true
+    }
+    if let edge = drawing.edge {
+      marks.edge = edge
+      marks.hasEdge = true
+    }
+    return MWMWatchMap.isTap(point, on: marks, radius: radius)
+  }
+
   func set(_ target: CLLocationCoordinate2D, name: String) {
     core.set(target, name: name)
     save()
@@ -57,6 +82,10 @@ final class PointDirection: ObservableObject {
     return true
   }
 
+  func distance(from position: CLLocationCoordinate2D) -> String {
+    core.distance(from: position)
+  }
+
   private func save() {
     UserDefaults.standard.set(core.saved, forKey: Self.key)
   }
@@ -66,7 +95,7 @@ final class PointDirection: ObservableObject {
   func update(shown: CLLocationCoordinate2D?, position: CLLocationCoordinate2D?, map: MWMWatchMap, camera: MapCamera,
               sizePx: CGSize, panelWidth: Double, controls: [NSNumber], scale: CGFloat) {
     guard isSet, !isHidden else { return }
-    let distance = position.map { core.distance(from: $0) } ?? ""
+    let distance = position.map(distance(from:)) ?? ""
     if distance != text {
       text = distance
       textSize = NSAttributedString(string: text, attributes: [.font: Self.font]).size()

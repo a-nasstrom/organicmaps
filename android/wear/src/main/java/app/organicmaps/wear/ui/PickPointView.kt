@@ -82,6 +82,7 @@ internal fun BoxScope.PickPlate(state: AppState, panelWidth: Dp, screenWidth: Dp
 private fun pickedTitle(picked: PickedPoint?): String = when {
     picked != null && picked.name.isNotEmpty() -> picked.name
     picked?.kind == PickedPoint.Kind.JUNCTION -> stringResource(R.string.watch_junction)
+    picked?.kind == PickedPoint.Kind.DIRECTION -> stringResource(R.string.watch_direction)
     else -> stringResource(R.string.core_placepage_unknown_place)
 }
 

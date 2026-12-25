@@ -1,6 +1,7 @@
 package app.organicmaps.wear.ui
 
 import android.text.format.Formatter
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -30,7 +35,11 @@ import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.map.MarkPartsPainter
 import app.organicmaps.wear.map.MissingMap
+import app.organicmaps.wear.map.SelectedPlace
+import app.organicmaps.wear.map.View
 import app.organicmaps.wear.map.distanceTo
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
@@ -46,7 +55,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
     val facts =
         listOfNotNull(
             state.selectionElevation?.let(PlaceTexts::altitude),
-            state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
+            state.distanceText(place),
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
     BottomCard(
@@ -60,7 +69,23 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             val index = place.routePoint?.let(state.navigator.stops::indexOf) ?: -1
             PointMark(kind, if (index >= 0) state.navigator.letter(index) else "")
         }
+        if (place.isDirection) DirectionMark(state.model.view)
         Box(Modifier.weight(1f)) { Subtitle(facts) }
+    }
+}
+
+/** From the user; the direction's as on the map: another formula may round it to another number beside it. */
+internal fun AppState.distanceText(place: SelectedPlace): String? =
+    direction.drawn?.distance?.takeIf { place.isDirection && it.isNotEmpty() }
+        ?: model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance)
+
+// The mark of the direction's point, as on the map.
+@Composable
+private fun DirectionMark(view: View) {
+    val density = LocalDensity.current.density
+    val painter = remember(density) { MarkPartsPainter(density, WearMapNative::nativeDirectionMark) }
+    Canvas(Modifier.size(MARK)) {
+        drawIntoCanvas { painter.draw(it.nativeCanvas, view, kind = false, center.x to center.y) }
     }
 }
 
