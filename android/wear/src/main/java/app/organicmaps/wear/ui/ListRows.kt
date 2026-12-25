@@ -17,17 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import app.organicmaps.wear.R
 
 /**
  * The rows of a list. Each row shrinks and narrows toward the round screen's top and bottom edges, as the system's
@@ -158,6 +163,20 @@ internal fun IconSlot(width: Dp = ROW_ICON, content: @Composable BoxScope.() -> 
 }
 
 private val ROW_ICON = 24.dp
+
+/** The red bin with its words, as every removal; [iconWidth] as the other rows' of the list. */
+internal fun ListRows.deleteRow(label: Int = R.string.delete, iconWidth: Dp = ROW_ICON, onClick: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { IconSlot(iconWidth) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) } },
+            label = { Marquee(stringResource(label)) },
+            colors = removalButtonColors(),
+        )
+    }
+}
 
 /** Where a list scrolls to, marked while its rows are listed. */
 internal class ScrollTarget {

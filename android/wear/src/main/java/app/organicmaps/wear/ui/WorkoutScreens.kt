@@ -231,7 +231,7 @@ internal fun RecoveryDialog(state: AppState) {
                 onClick = { isAskingDelete = true },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.delete)) },
-                colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
+                colors = removalButtonColors(),
             )
         }
     }

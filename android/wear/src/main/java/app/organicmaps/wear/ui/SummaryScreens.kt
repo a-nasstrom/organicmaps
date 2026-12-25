@@ -226,7 +226,7 @@ private fun KeepOrDelete(onKeep: () -> Unit, onDelete: () -> Unit) {
             onClick = onDelete,
             modifier = Modifier.weight(1f),
             label = { FittingMarquee(stringResource(R.string.delete)) },
-            colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
+            colors = removalButtonColors(),
         )
     }
 }
@@ -281,19 +281,6 @@ private fun Hint(text: Int) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
     )
-}
-
-private fun ListRows.deleteRow(onClick: () -> Unit) {
-    row { modifier, transformation ->
-        FilledTonalButton(
-            onClick = onClick,
-            modifier = modifier,
-            transformation = transformation,
-            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.delete)) },
-            colors = dangerButtonColors(),
-        )
-    }
 }
 
 // What is not known is left out, rather than dashes.
@@ -422,7 +409,7 @@ private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType?, u
                 )
                 Cell(splitPace(split, isSpeed, unitMeters), Modifier.weight(1f), color)
                 split.heartRate?.let {
-                    Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate, palette.heart))
+                    Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate, palette.heartFilled))
                 }
             }
         }

@@ -137,18 +137,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
         if (list.tracks.isNotEmpty()) section(tracksTitle)
         trackRows(list.tracks) { links.track(id, it) }
         if (id != Library.MY_PLACES_ID) {
-            row { modifier, transformation ->
-                FilledTonalButton(
-                    onClick = { isDeleting = true },
-                    modifier = modifier,
-                    transformation = transformation,
-                    icon = {
-                        IconSlot(THUMBNAIL) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) }
-                    },
-                    label = { Marquee(stringResource(R.string.delete_list)) },
-                    colors = dangerButtonColors(),
-                )
-            }
+            deleteRow(R.string.delete_list, THUMBNAIL) { isDeleting = true }
         }
     }
     // A whole list by one tap: asked first.
@@ -296,20 +285,6 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
         isDeleting = false
         onBack()
         library.removeTrack(id, index)
-    }
-}
-
-// As the watchOS lists' swipe to delete: one bookmark or track, asked first.
-private fun ListRows.deleteRow(onClick: () -> Unit) {
-    row { modifier, transformation ->
-        FilledTonalButton(
-            onClick = onClick,
-            modifier = modifier,
-            transformation = transformation,
-            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.delete)) },
-            colors = dangerButtonColors(),
-        )
     }
 }
 
