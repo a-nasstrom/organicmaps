@@ -147,6 +147,13 @@ extension LabelStyle where Self == RowLabelStyle {
   static var row: RowLabelStyle { RowLabelStyle() }
 }
 
+extension View {
+  /// A list's row of buttons without a card of its own: as wide as the cards over and under it.
+  func buttonsRow() -> some View {
+    listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+  }
+}
+
 extension Button where Label == MarqueeText {
   /// A button of a list, its title in one running line.
   init(row title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {

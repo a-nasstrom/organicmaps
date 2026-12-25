@@ -48,7 +48,9 @@ struct QuestionScreen<Answers: View>: View {
         .ignoresSafeArea(edges: .bottom)
     }
     .toolbar(.hidden, for: .navigationBar)
-    .presentationBackground(palette.panel)
+    // Not the sheet's own background: that stays with what the sheet shows after the answer. Past the margins a sheet
+    // gives to what it shows.
+    .background { palette.panel.padding(-40).ignoresSafeArea() }
     .interactiveDismissDisabled()
   }
 }

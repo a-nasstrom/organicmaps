@@ -1035,7 +1035,7 @@ struct BookmarkScreen: View {
               library.setVisible(true, collection: collectionId)
               app.route(to: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude, type: type)
             }
-            .listRowBackground(Color.clear)
+            .buttonsRow()
           }
         }
       }
@@ -1081,7 +1081,7 @@ struct TrackScreen: View {
               library.setVisible(true, collection: collectionId)
               app.follow(track, type: type)
             }
-            .listRowBackground(Color.clear)
+            .buttonsRow()
           }
         }
         Button(row: L("search_show_on_map")) {
@@ -1353,7 +1353,7 @@ struct TrailScreen: View {
           RouteTypeButtons(first: trail.kind.routeType) { type in
             app.follow(trail, type: type)
           }
-          .listRowBackground(Color.clear)
+          .buttonsRow()
         }
         if let elevation {
           Section {

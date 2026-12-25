@@ -156,7 +156,8 @@ its two buttons, in the map's part.
 - During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
   the menu only ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel
-  (`PlaceCard.isBesidePanel`). While a route is planned the taps work, also with a recording going on. Wear OS: to do.
+  (`PlaceCard.isBesidePanel`), at the screen's bottom; on the Apple Watch four buttons are there in two rows of two
+  (`ButtonRows`), as on a place's page on 40 mm. While a route is planned the taps work, also with a recording going on. Wear OS: to do.
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
