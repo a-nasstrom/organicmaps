@@ -34,7 +34,7 @@ internal class MapModel(
     var onCameraMoved: (() -> Unit)? = null
 
     /** A position came, for the guidance. */
-    var onLocation: ((Location) -> Unit)? = null
+    val locationListeners = ArrayList<(Location) -> Unit>()
 
     var lat = 0.0
         private set
@@ -771,7 +771,7 @@ internal class MapModel(
         positionHeading.setMoving(markTracker.isMoving)
         positionHeading.onFix(location)
         updateMapHeading()
-        onLocation?.invoke(location)
+        locationListeners.forEach { it(location) }
         val now = SystemClock.uptimeMillis()
         if (settings.appearance == Appearance.AUTO && (isFirst || now - lastAppearanceCheck > APPEARANCE_CHECK_MS)) {
             lastAppearanceCheck = now

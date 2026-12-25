@@ -61,12 +61,20 @@ class PhoneRouteMemoryTest {
 
     @Test
     fun aBusyWatchIsAskedFirst() {
-        assertTrue(showsPhoneRouteAtOnce(hasOwnRoute = false, isWorkoutRunning = false, isMapShown = true))
-        assertFalse(showsPhoneRouteAtOnce(hasOwnRoute = true, isWorkoutRunning = false, isMapShown = true))
+        assertTrue(showsAtOnce())
+        assertFalse(showsAtOnce(hasOwnRoute = true))
         // A free recording: no route, but a workout.
-        assertFalse(showsPhoneRouteAtOnce(hasOwnRoute = false, isWorkoutRunning = true, isMapShown = true))
-        assertFalse(showsPhoneRouteAtOnce(hasOwnRoute = false, isWorkoutRunning = false, isMapShown = false))
+        assertFalse(showsAtOnce(isWorkoutRunning = true))
+        assertFalse(showsAtOnce(hasDirection = true))
+        assertFalse(showsAtOnce(isMapShown = false))
     }
+
+    private fun showsAtOnce(
+        hasOwnRoute: Boolean = false,
+        isWorkoutRunning: Boolean = false,
+        hasDirection: Boolean = false,
+        isMapShown: Boolean = true,
+    ) = showsPhoneRouteAtOnce(hasOwnRoute, isWorkoutRunning, hasDirection, isMapShown)
 
     private companion object {
         const val SENT = 1_734_700_000_000L

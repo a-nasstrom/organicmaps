@@ -9,9 +9,11 @@ import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.LocationSource
+import app.organicmaps.wear.map.MapDirection
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
+import app.organicmaps.wear.map.PointDirection
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.AheadKind
 import app.organicmaps.wear.route.MetricPages
@@ -24,6 +26,7 @@ import app.organicmaps.wear.route.Workout
 import app.organicmaps.wear.route.WorkoutHistory
 import app.organicmaps.wear.route.WorkoutSensors
 import app.organicmaps.wear.ui.AppState
+import app.organicmaps.wear.ui.DirectionState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.TrailsState
 import java.io.File
@@ -98,6 +101,7 @@ internal class AppSession private constructor(private val app: Context, platform
                 allowsMobileData = { state.settings.mobileData },
                 onChanged = { hasMaps -> state.mapsChanged(hasMaps) },
             )
+        val direction = directionState()
         val library =
             Library(
                 File(app.filesDir, BOOKMARKS_DIR),
@@ -115,6 +119,7 @@ internal class AppSession private constructor(private val app: Context, platform
                 library = library,
                 phone = phoneLists,
                 phoneRoute = phoneRoute,
+                direction = direction,
                 pages = MetricPages(app),
                 initialSettings = settings,
                 version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
@@ -124,6 +129,7 @@ internal class AppSession private constructor(private val app: Context, platform
                     MapSettings.save(app, changed)
                     if (!changed.voice) voice.silence()
                     model.applySettings(changed)
+                    updateDirection()
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
             )
@@ -143,7 +149,9 @@ internal class AppSession private constructor(private val app: Context, platform
         model.onCameraMoved = state::cameraMoved
         phoneRoute.onChanged = state::phoneRouteChanged
         phoneRoute.onArrived = state::phoneRouteArrived
+        model.locationListeners += { direction.onPosition(it.latitude, it.longitude) }
         navigator.onPointsChanged = {
+            direction.routeChanged(navigator.phase)
             state.phoneRouteChanged()
             state.updateMarks()
             state.trails.routeChanged()
@@ -180,11 +188,36 @@ internal class AppSession private constructor(private val app: Context, platform
                 state.cameraMoved()
             }
         }
+        updateDirection()
         state.updateMarks()
         maps.refresh()
         // A workout the killed app left: asked about once the screen shows (RecoveryDialog).
         navigator.checkRecovery()
     }
+
+    private fun directionState(): DirectionState {
+        val main = Handler(Looper.getMainLooper())
+        return DirectionState(
+            PointDirection(app.getSharedPreferences(DIRECTION, Context.MODE_PRIVATE)),
+            object : DirectionState.Host {
+                // The core tells no distances before it is set up, with the map.
+                override val position get() = model.myPosition().takeIf { renderer.tileSizePx != 0 }
+
+                override fun draw(direction: MapDirection?) = renderer.direction.show(direction)
+
+                override fun tapReached() = taps.told()
+
+                override fun post(action: Runnable, delayMs: Long) {
+                    main.postDelayed(action, delayMs)
+                }
+
+                override fun cancel(action: Runnable) = main.removeCallbacks(action)
+            },
+        )
+    }
+
+    // Once the renderer's thread set up the core or gave it the new units.
+    private fun updateDirection() = renderer.ask<Unit>({ state.direction.update() }) { null }
 
     // The precise positions and the heart rate are there by the start, with the wrist down too.
     private fun countdownChanged(type: RouteType?) {
@@ -273,6 +306,7 @@ internal class AppSession private constructor(private val app: Context, platform
     companion object {
         private const val BOOKMARKS_DIR = "bookmarks"
         private const val LISTS = "lists"
+        private const val DIRECTION = "direction"
         private const val WORKOUTS_DIR = "workouts"
         private const val HEALTH_HOLD_DIR = "health_hold"
 

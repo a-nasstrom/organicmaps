@@ -233,9 +233,6 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeDirectionTarget(direction: Long): DoubleArray
 
-    @JvmStatic
-    external fun nativeDirectionName(direction: Long): String
-
     /** The user is there now: whether the point is reached, true once for a target. */
     @JvmStatic
     external fun nativeDirectionOnPosition(direction: Long, lat: Double, lon: Double): Boolean

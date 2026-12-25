@@ -1,5 +1,6 @@
 package app.organicmaps.wear.map
 
+import androidx.compose.ui.geometry.Offset
 import app.organicmaps.wear.core.WearMapNative
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -81,6 +82,18 @@ internal class PickMarkPart(
                     points = FloatArray(2 * buffer.int) { buffer.float },
                 )
             }
+        }
+    }
+}
+
+/** Where the mark of the point being chosen stands, in pixels, and whether it is on something. */
+internal class PickMark(val x: Float, val y: Float, val hasTarget: Boolean) {
+    companion object {
+        /** In the middle of what is seen of the map, as the ring of scale's: x and y in pixels. */
+        fun place(widthPx: Int, heightPx: Int, isRound: Boolean, panelWidth: Double): Offset {
+            val (x, y) =
+                WearMapNative.nativeScaleRingRoom(widthPx, heightPx, isRound, panelWidth, followed = null)
+            return Offset(x.toFloat(), y.toFloat())
         }
     }
 }

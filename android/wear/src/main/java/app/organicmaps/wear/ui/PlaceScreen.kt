@@ -185,6 +185,12 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, o
                 route { navigator.appendDestination(title, place.lat, place.lon) }
             }
         }
+        if (state.offersDirection) {
+            ActionButton(R.drawable.ic_direction, R.string.watch_direction) {
+                state.showDirection(place, title)
+                onRoute()
+            }
+        }
         val routeTo = { route { navigator.routeTo(title, place.lat, place.lon) } }
         val main = rememberMainAction(R.string.p2p_to_here, routeTo)
         ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, palette.action, main, routeTo)

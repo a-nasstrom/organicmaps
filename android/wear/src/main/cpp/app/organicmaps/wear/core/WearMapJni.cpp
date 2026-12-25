@@ -416,13 +416,6 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   return ToDoubles(env, {target->m_point.m_lat, target->m_point.m_lon});
 }
 
-JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionName(JNIEnv * env, jclass,
-                                                                                           jlong direction)
-{
-  auto const & target = Direction(direction).GetTarget();
-  return env->NewStringUTF(target ? target->m_name.c_str() : "");
-}
-
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionOnPosition(JNIEnv *, jclass,
                                                                                                   jlong direction,
                                                                                                   jdouble lat,
