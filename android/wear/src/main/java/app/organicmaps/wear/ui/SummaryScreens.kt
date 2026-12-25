@@ -177,13 +177,7 @@ private fun DeleteDialog(visible: Boolean, onDismiss: () -> Unit, onDelete: () -
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(R.string.placepage_delete_track_confirmation_alert_message),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-        },
+        title = { QuestionText(stringResource(R.string.placepage_delete_track_confirmation_alert_message)) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )

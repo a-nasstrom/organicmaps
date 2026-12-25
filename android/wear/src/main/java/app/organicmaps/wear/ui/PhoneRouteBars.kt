@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
@@ -97,7 +98,10 @@ private fun PhoneLostDialog(state: AppState, name: String) {
                 phoneRoute.answerLostPhone()
                 state.followPhoneRoute(name)
             }) {
-                Text(stringResource(R.string.watch_go_on_with_watch))
+                WrappingText(
+                    stringResource(R.string.watch_go_on_with_watch),
+                    LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+                )
             }
         },
     ) {
@@ -156,7 +160,7 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
         onDismissRequest = state::declinePhoneRoute,
         title = { Text(stringResource(R.string.watch_route_from_phone), textAlign = TextAlign.Center) },
         text = route?.let {
-            { Text(phoneRouteSummary(it.destination, PlaceTexts.distance(it.meters)), textAlign = TextAlign.Center) }
+            { Marquee(phoneRouteSummary(it.destination, PlaceTexts.distance(it.meters))) }
         },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = state::acceptPhoneRoute) {
