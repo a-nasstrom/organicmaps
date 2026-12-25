@@ -417,6 +417,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeFormatDistance(meters: Double): String
 
+    /** How far a place is from the user, one number wherever it is told (wearable::FormatDistance). */
+    @JvmStatic
+    external fun nativeDistanceBetween(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): String
+
     @JvmStatic
     external fun nativeFormatAltitude(meters: Double): String
 

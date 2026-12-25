@@ -165,6 +165,9 @@ NS_SWIFT_SENDABLE
 + (void)setImperialUnits:(BOOL)imperial;
 /// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
 + (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
+/// How far a place is from the user, one number wherever it is told (wearable::FormatDistance).
++ (NSString *)formattedDistanceFrom:(CLLocationCoordinate2D)from
+                                 to:(CLLocationCoordinate2D)to NS_SWIFT_NAME(formattedDistance(from:to:));
 
 /// The map of the view, of the default or the outdoors style, as the phone's map styles.
 - (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view NS_SWIFT_NAME(setStyle(outdoors:view:));
@@ -503,10 +506,11 @@ typedef struct NS_SWIFT_NAME(WatchDirectionMarks)
 @interface MWMWatchMap (PointDirection)
 /// On a screen showing the map as -pointAtCoordinate: tells (wearable::GetDirectionMarks); `position` is the user's,
 /// invalid while not known, `controls` as +freeAreaWithControls:, `panelWidth` the share of the width a panel at the
-/// left takes. Pure.
+/// left takes, `wayName` the frame of the followed way's name, null without one. Pure.
 - (MWMWatchDirectionMarks)directionMarksTo:(CLLocationCoordinate2D)target
                                   position:(CLLocationCoordinate2D)position
                                 textSizePx:(CGSize)textSizePx
+                                   wayName:(CGRect)wayNamePx
                                   controls:(NSArray<NSNumber *> *)controls
                                 pxPerPoint:(double)pxPerPoint
                                 panelWidth:(double)panelWidth
@@ -516,7 +520,7 @@ typedef struct NS_SWIFT_NAME(WatchDirectionMarks)
                             centerOffsetPx:(CGPoint)centerOffsetPx
                                       tilt:(double)tiltDegrees
                                     sizePx:(CGSize)sizePx
-    NS_SWIFT_NAME(directionMarks(to:position:textSizePx:controls:pxPerPoint:panelWidth:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+    NS_SWIFT_NAME(directionMarks(to:position:textSizePx:wayName:controls:pxPerPoint:panelWidth:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
 /// A tap there takes the direction: a mark is within the radius (wearable::IsOnDirectionMark).
 + (BOOL)isTap:(CGPoint)tap
     onDirectionMarks:(MWMWatchDirectionMarks)marks

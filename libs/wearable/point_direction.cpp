@@ -2,8 +2,6 @@
 
 #include "wearable/scale_ring.hpp"
 
-#include "platform/distance.hpp"
-
 #include "geometry/distance_on_sphere.hpp"
 #include "geometry/rect2d.hpp"
 
@@ -152,9 +150,7 @@ bool PointDirection::OnPosition(ms::LatLon const & position)
 
 std::string PointDirection::GetDistance(ms::LatLon const & position) const
 {
-  if (!m_target)
-    return {};
-  return platform::Distance::CreateFormatted(ms::DistanceOnEarth(position, m_target->m_point)).ToString();
+  return m_target ? FormatDistance(position, m_target->m_point) : std::string();
 }
 
 std::string PointDirection::Save() const

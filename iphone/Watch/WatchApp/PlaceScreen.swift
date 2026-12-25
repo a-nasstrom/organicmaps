@@ -83,12 +83,14 @@ struct PlaceScreen: View {
           .font(.footnote)
       }
       // In one line as the phone's subtitle, to keep the buttons in sight.
-      let facts = [info.flatMap { $0.types.isEmpty ? nil : $0.types }, distance,
-                   elevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) }].compactMap { $0 }
-      if !facts.isEmpty {
-        MarqueeText(text: facts.joined(separator: " • "))
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+      DistanceReader(user: model.user, place: place.coordinate) { distance in
+        let facts = [info.flatMap { $0.types.isEmpty ? nil : $0.types }, distance,
+                     elevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) }].compactMap { $0 }
+        if !facts.isEmpty {
+          MarqueeText(text: facts.joined(separator: " • "))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
       }
       if let info, !info.openingHours.isEmpty {
         OpeningHoursStatusLine(openingHours: info.openingHours)
@@ -121,10 +123,6 @@ struct PlaceScreen: View {
   /// The object's own height, the terrain's as on its card otherwise.
   private var elevation: Double? {
     info?.elevation?.doubleValue ?? (app.selection?.id == place.id ? app.selectionElevation : nil)
-  }
-
-  private var distance: String? {
-    model.distanceText(to: place)
   }
 
   /// The rows of the phone's place page that a watch can use: no links to open in a browser.
@@ -414,28 +412,18 @@ struct PlaceCard: View {
               MarkPartsView(parts: WatchPickMarkPart.directionTarget(in: model.view), side: 24)
             }
             VStack(alignment: .leading, spacing: 0) {
-              if app.isSelectionUnnamed {
-                // The coordinates read at a glance, on two lines where one is short, rather than running.
-                ViewThatFits(in: .horizontal) {
-                  Text(app.selectionTitle)
-                    .lineLimit(1)
-                  Text(app.selectionTitle.replacingOccurrences(of: ", ", with: ",\n"))
-                    // Lower beside the panel, for the point to be seen over the card on 40 mm; narrower beside a mark.
-                    .font((isBesidePanel || place.hasMark ? Font.system(size: 11) : .footnote)
-                      .weight(.semibold).monospacedDigit())
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+              // A long name and the coordinates run along their line: a second one makes the card too high.
+              MarqueeText(text: app.selectionTitle)
+                .font(.footnote.weight(.semibold))
+              DistanceReader(user: model.user, place: place.coordinate) { distance in
+                // As the phone's preview: the height above the sea and the distance from the user.
+                let facts = [app.selectionElevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) },
+                             distance].compactMap { $0 }
+                if !facts.isEmpty {
+                  Marquee(fitScale: 0.7) { Text(facts.joined(separator: " · ")) }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.footnote.weight(.semibold).monospacedDigit())
-              } else {
-                // A long name runs along its line, rather than cut.
-                MarqueeText(text: app.selectionTitle)
-                  .font(.footnote.weight(.semibold))
-              }
-              if let facts {
-                Marquee(fitScale: 0.7) { Text(facts) }
-                  .font(.caption2)
-                  .foregroundStyle(.secondary)
               }
             }
             Spacer(minLength: 0)
@@ -462,31 +450,16 @@ struct PlaceCard: View {
         .background(place.pointKind == .start ? Color.blue : Color.orange, in: Circle())
     }
   }
-
-  /// As the phone's preview: the height above the sea and the distance from the user.
-  private var facts: String? {
-    guard let place = app.selection else { return nil }
-    var facts = [String]()
-    if let elevation = app.selectionElevation {
-      facts.append("▲ " + Measurement.altitude(Int(elevation.rounded())))
-    }
-    if let distance = model.distanceText(to: place) {
-      facts.append(distance)
-    }
-    return facts.isEmpty ? nil : facts.joined(separator: " · ")
-  }
 }
 
-private extension MapModel {
-  /// From the user; the direction's as on the map: another formula may round it to another number beside it.
-  func distanceText(to place: SelectedPlace) -> String? {
-    guard let location = myLocation else { return nil }
-    if place.isDirection, direction.isSet {
-      return direction.distance(from: location.coordinate)
-    }
-    let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
-                                                    longitude: place.coordinate.longitude))
-    return WatchDistance(value: meters, unit: .meters).formatted
+/// Tells its content how far a place is as the user goes; nil while the position is not known.
+struct DistanceReader<Content: View>: View {
+  @ObservedObject var user: UserPosition
+  let place: CLLocationCoordinate2D
+  @ViewBuilder let content: (String?) -> Content
+
+  var body: some View {
+    content(user.coordinate.map { MWMWatchMap.formattedDistance(from: $0, to: place) })
   }
 }
 

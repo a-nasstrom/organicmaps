@@ -129,11 +129,11 @@ struct SearchResultsScreen: View {
       }
       // As the phone's results: closed in red; open or unknown hours tell nothing.
       HStack(spacing: 6) {
-        if let location = model.myLocation {
-          let meters = location.distance(from: CLLocation(latitude: found.coordinate.latitude,
-                                                          longitude: found.coordinate.longitude))
-          Label(WatchDistance(value: meters, unit: .meters).formatted, systemImage: "location")
-            .foregroundStyle(.secondary)
+        DistanceReader(user: model.user, place: found.coordinate) { distance in
+          if let distance {
+            Label(distance, systemImage: "location")
+              .foregroundStyle(.secondary)
+          }
         }
         if found.isClosed {
           Text(L("closed"))

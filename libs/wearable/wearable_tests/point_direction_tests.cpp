@@ -99,6 +99,32 @@ UNIT_TEST(PointDirection_Distance)
   WearableFramework::SetImperialUnits(units == measurement_utils::Units::Imperial);
 }
 
+// A place's card, the plate of a picked point and the direction's mark tell one number, whatever the way and the units.
+UNIT_TEST(PointDirection_OneDistanceEverywhere)
+{
+  auto const units = measurement_utils::GetMeasurementUnits();
+  PointDirection direction;
+  direction.Set(kTarget, "");
+  PickedPoint picked;
+  picked.m_point = mercator::FromLatLon(kTarget);
+  for (bool const isImperial : {false, true})
+  {
+    WearableFramework::SetImperialUnits(isImperial);
+    for (int degrees = 0; degrees < 360; degrees += 15)
+    {
+      for (double const far : {0.0001, 0.0009, 0.0014, 0.0123, 0.4})
+      {
+        double const angle = math::DegToRad(static_cast<double>(degrees));
+        ms::LatLon const user(kTarget.m_lat + far * std::cos(angle), kTarget.m_lon + far * std::sin(angle));
+        auto const text = FormatDistance(user, kTarget);
+        TEST_EQUAL(direction.GetDistance(user), text, (degrees, far));
+        TEST_EQUAL(GetPickDetail(picked, mercator::FromLatLon(user)), text, (degrees, far));
+      }
+    }
+  }
+  WearableFramework::SetImperialUnits(units == measurement_utils::Units::Imperial);
+}
+
 UNIT_TEST(PointDirection_SurvivesRestart)
 {
   TEST_EQUAL(PointDirection().Save(), "", ());

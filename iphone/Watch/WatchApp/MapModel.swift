@@ -77,6 +77,13 @@ final class MapLayer: ObservableObject {
   @Published fileprivate(set) var frame: Frame?
   @Published fileprivate(set) var placement = Placement()
   @Published fileprivate(set) var position: Position?
+  /// Where the name of the way being followed is, points of the screen; nil while it has no place.
+  @Published fileprivate(set) var wayNameFrame: CGRect?
+}
+
+/// The position as drawn, apart from the model: only the distances are read again with each one.
+final class UserPosition: ObservableObject {
+  @Published fileprivate(set) var coordinate: CLLocationCoordinate2D?
 }
 
 /// Map state of the watch app. Frames are drawn on a serial queue; at most one job runs at a time and
@@ -360,7 +367,12 @@ final class MapModel: NSObject, ObservableObject {
   private var pickSettling: Task<Void, Never>?
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
-  private(set) var myLocation: CLLocation?
+  private(set) var myLocation: CLLocation? {
+    didSet { user.coordinate = shownCoordinate }
+  }
+
+  /// For the distances from the user.
+  let user = UserPosition()
   private var collectionTracks = [WatchMapTrack]()
   private var collectionBookmarks = [WatchMapBookmark]()
   private var highlightedTrail = [WatchMapTrack]()
@@ -866,6 +878,42 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// The way's name gave way to the direction's marks.
+  private var isWayNameMoved = false
+
+  /// The core's place for the way's name by the position, or the same on its other side, points of the screen.
+  private func ownWayNameFrame(isOtherSide: Bool = false) -> CGRect? {
+    guard let mark = layer.position?.point, let name = layer.frame?.labels.wayName else { return nil }
+    let size = CGSize(width: name.sizePx.width / scale, height: name.sizePx.height / scale)
+    let down = (isOtherSide ? -name.centerPx.y : name.centerPx.y) / scale
+    return CGRect(x: mark.x + name.centerPx.x / scale - size.width / 2, y: mark.y + down - size.height / 2,
+                  width: size.width, height: size.height)
+  }
+
+  /// The way's name gives way to the direction's marks and distance: to the other side of the position, where it is
+  /// whole, or it is not shown. It comes back once its own place is free with room to spare, not to jump there and back.
+  /// As LabelPainter.placeWayName on Wear OS.
+  private func placeWayName() {
+    var frame = ownWayNameFrame()
+    if let own = frame {
+      let taken = direction.frames
+      let spare = isWayNameMoved ? own.height / 2 : 0
+      isWayNameMoved = taken.contains { $0.insetBy(dx: -spare, dy: -spare).intersects(own) }
+      if isWayNameMoved {
+        frame = ownWayNameFrame(isOtherSide: true).flatMap { other in
+          let toPixels = CGAffineTransform(scaleX: scale, y: scale)
+          let isFree = isNameWhole(other.applying(toPixels)) && !taken.contains { $0.intersects(other) }
+          return isFree ? other : nil
+        }
+      }
+    } else {
+      isWayNameMoved = false
+    }
+    if frame != layer.wayNameFrame {
+      layer.wayNameFrame = frame
+    }
+  }
+
   /// Around the followed position, once the map is moved around the middle of what is seen of it.
   private func updateScaleRing(_ camera: MapCamera, map: MWMWatchMap) {
     guard scaleRing.isShown else { return }
@@ -884,17 +932,12 @@ final class MapModel: NSObject, ObservableObject {
         controls += pixels(of: [CGRect(x: mark.x - reach, y: mark.y - reach, width: 2 * reach, height: 2 * reach)])
       }
     }
-    if let drawing = direction.drawing, let text = drawing.textCenter {
-      let size = drawing.textSize
-      controls += pixels(of: [CGRect(x: text.x - size.width / 2, y: text.y - size.height / 2, width: size.width,
-                                     height: size.height)])
+    if let text = direction.textFrame {
+      controls += pixels(of: [text])
     }
-    if let mark = layer.position?.point, let name = layer.frame?.labels.wayName {
-      // The way's name stays under the position: the ring's text keeps off it as off a control.
-      let center = CGPoint(x: mark.x * scale + name.centerPx.x, y: mark.y * scale + name.centerPx.y)
-      let size = CGSize(width: name.image.width, height: name.image.height)
-      controls += [center.x - size.width / 2, center.y - size.height / 2,
-                   center.x + size.width / 2, center.y + size.height / 2].map { NSNumber(value: $0) }
+    if let name = layer.wayNameFrame {
+      // The way's name stays by the position: the ring's text keeps off it as off a control.
+      controls += pixels(of: [name])
     }
     scaleRing.update(around: center, map: map, camera: camera, sizePx: sizePx, sidePx: room.sidePx,
                      controls: controls, scale: scale)
@@ -1727,7 +1770,9 @@ final class MapModel: NSObject, ObservableObject {
   /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
   @Published private var mapHeading = 0.0
   /// The arrow on the route's line while navigating, from the last position the guidance matched.
-  private var routeSnap: Navigator.RouteSnap?
+  private var routeSnap: Navigator.RouteSnap? {
+    didSet { user.coordinate = shownCoordinate }
+  }
 
   func setRouteSnap(_ snap: Navigator.RouteSnap?) {
     routeSnap = snap
@@ -2176,7 +2221,8 @@ final class MapModel: NSObject, ObservableObject {
     }
     direction.update(shown: position == nil ? nil : shownPosition ?? shownCoordinate, position: shownCoordinate, map: map,
                      camera: camera, sizePx: sizePx, panelWidth: panelWidth, controls: directionControlsPx,
-                     scale: scale)
+                     wayName: ownWayNameFrame(), scale: scale)
+    placeWayName()
     updateScaleRing(camera, map: map)
     // A degree is not seen on the needle: the model's views are not redrawn for less.
     let north = -(heading ?? camera.heading)

@@ -12,6 +12,7 @@
 
 #include "coding/point_coding.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 #include "geometry/rect2d.hpp"
 
@@ -153,11 +154,16 @@ std::optional<PickJunction> FindJunction(DataSource & dataSource, m2::PointD con
   return GetNearestJunction(ways, point, radius);
 }
 
+std::string FormatDistance(ms::LatLon const & from, ms::LatLon const & to)
+{
+  return platform::Distance::CreateFormatted(ms::DistanceOnEarth(from, to)).ToString();
+}
+
 std::string GetPickDetail(PickedPoint const & picked, std::optional<m2::PointD> const & position)
 {
-  if (position)
-    return platform::Distance::CreateFormatted(mercator::DistanceOnEarth(*position, picked.m_point)).ToString();
   ms::LatLon const latLon = mercator::ToLatLon(picked.m_point);
+  if (position)
+    return FormatDistance(mercator::ToLatLon(*position), latLon);
   return measurement_utils::FormatLatLon(latLon.m_lat, latLon.m_lon, true /* withComma */, 5);
 }
 

@@ -4,6 +4,7 @@
 
 #include "indexer/feature_decl.hpp"
 
+#include "geometry/latlon.hpp"
 #include "geometry/point2d.hpp"
 
 #include <cstddef>
@@ -97,6 +98,11 @@ std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways
 // Of the ways drawn at the zoom.
 std::optional<PickJunction> FindJunction(DataSource & dataSource, m2::PointD const & point, double radius, double zoom,
                                          int8_t lang);
+
+// How far a place is from the user, in a straight line and in the units set: the same on its card, in the search
+// results, on the plate and beside the direction's mark. The systems' own formulas are of the ellipsoid, not of the
+// sphere: they rounded one distance to two numbers.
+std::string FormatDistance(ms::LatLon const & from, ms::LatLon const & to);
 
 // The second line of the plate: how far the point is from the user, or its coordinates while the position is not known.
 std::string GetPickDetail(PickedPoint const & picked, std::optional<m2::PointD> const & position);
