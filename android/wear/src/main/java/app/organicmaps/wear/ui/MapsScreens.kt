@@ -267,12 +267,12 @@ private fun localMapText(status: MapRow, tap: RowTap, size: String, outdated: St
     }
 }
 
-// The icon of a map's row by the core's state of it; none for a map stored and current.
+// The icon of a map's row by the core's state of it.
 private fun localMapIcon(
     status: MapRow,
     download: MapDownloads.State?,
     failure: FailedDownload?,
-): (@Composable BoxScope.() -> Unit)? = when (status) {
+): @Composable BoxScope.() -> Unit = when (status) {
     MapRow.DAMAGED, MapRow.DAMAGED_UNKNOWN -> {
         { Icon(painterResource(R.drawable.ic_error), contentDescription = null, tint = palette.danger) }
     }
@@ -285,7 +285,9 @@ private fun localMapIcon(
         { StatusIcon(download, isStored = false, failure = failure, cancels = true) }
     }
 
-    MapRow.STORED -> null
+    MapRow.STORED -> {
+        { StatusIcon(download = null, isStored = true) }
+    }
 }
 
 /**
@@ -517,7 +519,13 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, shownSize: L
             secondaryLabel = {
                 Marquee(if (node.isMap && download != null) statusText(context, download, failure) else size)
             },
-            icon = if (node.isMap) ({ StatusIcon(download, isStored, isOutdated, failure, cancels = true) }) else null,
+            icon = {
+                if (node.isMap) {
+                    StatusIcon(download, isStored, isOutdated, failure, cancels = true)
+                } else {
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+                }
+            },
         )
     }
 }

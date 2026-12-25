@@ -56,7 +56,7 @@ internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) 
                 onClick = onLoop,
                 modifier = modifier,
                 transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) },
+                icon = { IconSlot(THUMBNAIL) { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) } },
                 label = { Marquee(stringResource(R.string.watch_loop_title)) },
             )
         }
@@ -87,7 +87,9 @@ private fun ListRows.trailRow(trails: TrailsState, trail: Trail, onTrail: (Trail
             transformation = transformation,
             icon = {
                 if (shape == null) {
-                    Icon(painterResource(trail.kind.icon), contentDescription = null, tint = trailColor(trail))
+                    IconSlot(THUMBNAIL) {
+                        Icon(painterResource(trail.kind.icon), contentDescription = null, tint = trailColor(trail))
+                    }
                 } else {
                     Outline(shape.lines, trailColor(trail), Modifier.size(THUMBNAIL))
                 }

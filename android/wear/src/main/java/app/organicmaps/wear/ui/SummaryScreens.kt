@@ -73,7 +73,9 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
                         if (summary.track.isShown) {
                             Outline(listOf(summary.track.latLons), summary.type.color, Modifier.size(THUMBNAIL))
                         } else {
-                            Icon(painterResource(summary.type.workoutIcon), contentDescription = null)
+                            IconSlot(THUMBNAIL) {
+                                Icon(painterResource(summary.type.workoutIcon), contentDescription = null)
+                            }
                         }
                     },
                     label = { Marquee(name.ifEmpty { stringResource(R.string.watch_workout) }) },

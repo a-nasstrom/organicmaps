@@ -104,6 +104,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
                 onClick = navigator::cancel,
                 modifier = modifier,
                 transformation = transformation,
+                icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
                 label = { Marquee(stringResource(R.string.cancel)) },
                 colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
             )
@@ -683,7 +684,7 @@ private const val PREFER_PAVED = 2
 private val TYPE_HEIGHT = 48.dp
 private val TYPE_ICON = 20.dp
 private val SPINNER = 24.dp
-private val LETTER = 22.dp
+private val LETTER = 24.dp
 private val GRADE_DOT = 8.dp
 private val CHART_HEIGHT = 64.dp
 private val LINE_WIDTH = 2.dp

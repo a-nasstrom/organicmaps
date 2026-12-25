@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,6 +55,7 @@ import app.organicmaps.wear.map.OpeningHours
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.map.distanceTo
+import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 import java.util.Calendar
 
 /**
@@ -132,23 +136,35 @@ internal fun ListRows.shareRow(onShare: () -> Unit) {
     }
 }
 
-/** The actions of the map's dial (PlaceDial) as icons only, as large as they fit; each goes back to the map. */
+/**
+ * The actions of the map's dial (PlaceDial) as icons only; each goes back to the map. In two rows where one is not wide
+ * enough for the buttons: they are as large for a finger on a small watch.
+ */
 @Composable
 private fun PlaceActions(state: AppState, place: SelectedPlace, onRoute: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-    ) {
-        for (action in state.placeActions) {
-            val look = action.look(place.pointKind)
-            val perform = {
-                state.perform(action)
-                if (!action.isMark) onRoute()
+    val actions = state.placeActions
+    val width = ACTION_BUTTON * actions.size + ACTION_GAP * (actions.size - 1)
+    val isOneRow = width <= (LocalConfiguration.current.screenWidthDp * ACTIONS_WIDTH_SHARE).dp
+    CompositionLocalProvider(LocalDensity provides watchDensity()) {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(ACTION_GAP), Alignment.CenterHorizontally) {
+            for (row in actions.chunked(if (isOneRow) actions.size else (actions.size + 1) / 2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(ACTION_GAP)) {
+                    for (action in row) PlaceActionButton(state, action, place, onRoute)
+                }
             }
-            val main = if (action.isMain) rememberMainAction(look.label, perform) else null
-            ActionButton(look.icon, look.label, look.tint, main, perform)
         }
     }
+}
+
+@Composable
+private fun PlaceActionButton(state: AppState, action: PlaceAction, place: SelectedPlace, onRoute: () -> Unit) {
+    val look = action.look(place.pointKind)
+    val perform = {
+        state.perform(action)
+        if (!action.isMark) onRoute()
+    }
+    val main = if (action.isMain) rememberMainAction(look.label, perform) else null
+    ActionButton(look.icon, look.label, look.tint, main, perform)
 }
 
 @Composable
@@ -239,12 +255,8 @@ private fun ListRows.openingHours(hours: String) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = HEADER_PADDING, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painterResource(R.drawable.ic_operating_hours),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+            PropertyIcon(R.drawable.ic_operating_hours)
+            Spacer(Modifier.width(ICON_SPACING))
             Column {
                 if (status != null) {
                     Marquee(status.state, color = if (status.isOpen) palette.good else palette.danger)
@@ -314,9 +326,7 @@ private fun ListRows.property(icon: Int, text: String, onClick: (() -> Unit)? = 
                 onClick = onClick,
                 modifier = modifier,
                 transformation = transformation,
-                icon = {
-                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(PROPERTY_ICON))
-                },
+                icon = { PropertyIcon(icon) },
                 label = { Marquee(text, style = MaterialTheme.typography.bodySmall) },
             )
         }
@@ -327,11 +337,16 @@ private fun ListRows.property(icon: Int, text: String, onClick: (() -> Unit)? = 
             modifier = Modifier.fillMaxWidth().padding(horizontal = HEADER_PADDING, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(PROPERTY_ICON))
-            Spacer(Modifier.width(8.dp))
-            Text(text, style = MaterialTheme.typography.bodySmall)
+            PropertyIcon(icon)
+            Spacer(Modifier.width(ICON_SPACING))
+            Marquee(text, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun PropertyIcon(icon: Int) {
+    IconSlot { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(PROPERTY_ICON)) }
 }
 
 private fun ListRows.descriptions(info: PlaceInfo) {
@@ -374,10 +389,17 @@ internal const val SEPARATOR = " • "
 private const val WIKIPEDIA = "Wikipedia"
 private const val COLLAPSED_LINES = 5
 private val ACTION_ICON = 24.dp
-private val ACTION_BUTTON = 44.dp
+private val ACTION_BUTTON = 48.dp
+private val ACTION_GAP = 4.dp
+
+// Of the round screen's width, what a row under the name has.
+private const val ACTIONS_WIDTH_SHARE = 0.86f
 
 // The watchOS app's blue of "Route to".
 private val PROPERTY_ICON = 20.dp
+
+// Of a button (ButtonDefaults).
+private val ICON_SPACING = 6.dp
 
 // As the buttons' content, so that text rows line up with them.
 private val HEADER_PADDING = 14.dp
