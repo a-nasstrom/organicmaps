@@ -78,7 +78,7 @@ internal fun BookmarksScreen(state: AppState, links: BookmarkLinks) {
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
-                label = { RowLabel(stringResource(R.string.bookmarks_import)) },
+                label = { Marquee(stringResource(R.string.bookmarks_import)) },
             )
         }
     }
@@ -137,7 +137,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-                    label = { RowLabel(stringResource(R.string.delete_list)) },
+                    label = { Marquee(stringResource(R.string.delete_list)) },
                     colors = dangerButtonColors(),
                 )
             }
@@ -147,7 +147,7 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
     AlertDialog(
         visible = isDeleting,
         onDismissRequest = { isDeleting = false },
-        title = { ListTitle(list.name, MaterialTheme.typography.titleSmall) },
+        title = { Marquee(list.name, style = MaterialTheme.typography.titleSmall) },
         text = { Text(stringResource(R.string.delete_list), textAlign = TextAlign.Center) },
         confirmButton = {
             AlertDialogDefaults.ConfirmButton(onClick = {
@@ -214,7 +214,7 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
                     modifier = modifier,
                     transformation = transformation,
                     icon = { Icon(painterResource(R.drawable.ic_route_add_stop), contentDescription = null) },
-                    label = { RowLabel(stringResource(R.string.placepage_add_stop)) },
+                    label = { Marquee(stringResource(R.string.placepage_add_stop)) },
                 )
             }
         }
@@ -297,7 +297,7 @@ private fun ListRows.deleteRow(onClick: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-            label = { RowLabel(stringResource(R.string.delete)) },
+            label = { Marquee(stringResource(R.string.delete)) },
             colors = dangerButtonColors(),
         )
     }
@@ -308,7 +308,7 @@ private fun DeleteDialog(visible: Boolean, name: String, onDismiss: () -> Unit, 
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        title = { ListTitle(name.ifEmpty { "–" }, MaterialTheme.typography.titleSmall) },
+        title = { Marquee(name.ifEmpty { "–" }, style = MaterialTheme.typography.titleSmall) },
         text = { Text(stringResource(R.string.delete), textAlign = TextAlign.Center) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
@@ -321,7 +321,7 @@ private fun ListRows.showOnMapRow(onClick: () -> Unit) {
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { RowLabel(stringResource(R.string.search_show_on_map)) },
+            label = { Marquee(stringResource(R.string.search_show_on_map)) },
         )
     }
 }
@@ -421,7 +421,7 @@ internal fun ListRows.awayRows(onRetry: () -> Unit) {
             onClick = onRetry,
             modifier = modifier,
             transformation = transformation,
-            label = { RowLabel(stringResource(R.string.downloader_retry)) },
+            label = { Marquee(stringResource(R.string.downloader_retry)) },
         )
     }
 }

@@ -138,7 +138,7 @@ private fun ListRows.search(state: AppState, unit: Double) {
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                label = { RowLabel(stringResource(R.string.watch_loop_find)) },
+                label = { Marquee(stringResource(R.string.watch_loop_find)) },
             )
         }
         return
@@ -154,7 +154,7 @@ private fun ListRows.search(state: AppState, unit: Double) {
             onClick = trails::cancelLoops,
             modifier = modifier,
             transformation = transformation,
-            label = { RowLabel(stringResource(R.string.cancel)) },
+            label = { Marquee(stringResource(R.string.cancel)) },
         )
     }
 }
