@@ -555,7 +555,7 @@
 "watch_arrival_near_sunset" = "Perillä juuri ennen auringonlaskua";
 
 /* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after the sunset, still in the dusk. Followed by the sunset time. */
-"watch_arrival_after_sunset" = "Perillä auringonlaskun jälkeen";
+"watch_arrival_after_sunset" = "Perillä auringon laskettua";
 
 /* Apple Watch app: a warning on the route overview and over the map while navigating: at the user's pace the finish will be reached after dark, after the end of civil dusk. Followed by the sunset time. */
 "watch_arrival_after_dark" = "Perillä pimeällä";
