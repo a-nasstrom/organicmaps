@@ -380,39 +380,28 @@ private struct ExpandableText: View {
   }
 }
 
-/// The place selected on the map in a card over it, as the phone's place page preview: what it is, its
-/// height and how far it is; a tap opens its details, the cross closes it. What can be done with it is in a list
-/// (PlaceActionsButton).
+/// The place selected on the map in a capsule over it, as the phone's place page preview: what it is, its height and
+/// how far it is; a tap opens its details, the cross at the screen's top closes it. What can be done with it is in the
+/// dial at the capsule's end (PlaceDial).
 struct PlaceCard: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
-  /// Of an outing, in the map's part: too narrow for the system's bar and for a cross beside the text, both are a row of
-  /// buttons in the card.
+  /// Of an outing, in the map's part: too narrow for the dial beside the text, it is under it.
   let isBesidePanel: Bool
 
+  /// Around the dial's button, 5 points from it.
+  static let height: CGFloat = 50
+
   var body: some View {
-    VStack(spacing: 4) {
-      info
-      if isBesidePanel {
-        ButtonRows(spacing: 4, minWidth: 30, height: 32, heightInTwoRows: 27) {
-          Button {
-            app.selection = nil
-          } label: {
-            Image(systemName: "xmark")
-          }
-          .accessibilityLabel(L("close"))
-          PlaceActionsButton(isInCard: true)
-        }
-        .font(.footnote.weight(.semibold))
-        .buttonStyle(CardButtonStyle())
-        .padding(.horizontal, 4)
-      }
-    }
-    .padding(.vertical, 4)
-    // Denser than the other cards: a label of the map, black on white, showed through its small second line.
-    .background(palette.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
+    info
+      .padding(.leading, isBesidePanel ? 10 : 16)
+      .padding(.trailing, isBesidePanel ? 6 : Self.height)
+      .padding(.vertical, 5)
+      .frame(minHeight: isBesidePanel ? 0 : Self.height)
+      // Opaque: a label of the map showed through its small second line.
+      .background(palette.panel, in: RoundedRectangle(cornerRadius: isBesidePanel ? 14 : Self.height / 2))
   }
 
   @ViewBuilder private var info: some View {
@@ -454,21 +443,7 @@ struct PlaceCard: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        if !isBesidePanel {
-          Button {
-            app.selection = nil
-          } label: {
-            Image(systemName: "xmark")
-              .font(.footnote.weight(.semibold))
-              .frame(width: 28, height: 28)
-              .background(palette.primaryText.opacity(0.15), in: Circle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(L("close"))
-        }
       }
-      .padding(.leading, 8)
-      .padding(.trailing, 4)
     }
   }
 
@@ -543,67 +518,23 @@ struct ButtonRows: Layout {
   }
 }
 
-/// A round button of the card beside the panel; they share its rows.
-private struct CardButtonStyle: ButtonStyle {
-  @Environment(\.palette) private var palette
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(palette.primaryText.opacity(configuration.isPressed ? 0.3 : 0.15), in: Capsule())
-      .contentShape(Capsule())
-  }
-}
-
-/// Under the card, or in it during an outing: what can be done with the place (PlaceActionsScreen).
-struct PlaceActionsButton: View {
-  @EnvironmentObject private var app: AppModel
-  /// Of an outing: in the card, no bar.
-  var isInCard = false
-
-  var body: some View {
-    Button {
-      app.isShowingPlaceActions = true
-    } label: {
-      if isInCard {
-        Image(systemName: "ellipsis")
-      } else {
-        Label(L("watch_place_actions"), systemImage: "ellipsis")
-          .labelStyle(.titleAndIcon)
-      }
-    }
-    .accessibilityLabel(L("watch_place_actions"))
-    .mainAction(app.path.isEmpty)
-  }
-}
-
-/// What can be done with the selected place now, the core's rows in its order, the same as on Wear OS
+/// What can be done with the selected place now, the core's actions in its order, the same as on Wear OS
 /// (wearable::screen::GetPlaceActions): each acts at once, back to the map.
-struct PlaceActionsScreen: View {
+struct PlaceDial: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   /// The state they follow.
   @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
-    NavigationStack {
-      List(app.placeActions, id: \.self) { action in
-        Button {
-          app.perform(action)
-          app.closePlace()
-        } label: {
-          Label {
-            MarqueeText(text: action.title(ofRoutePoint: app.selection?.pointKind))
-          } icon: {
-            action.icon.image(size: 22)
-              .foregroundStyle(action.isMain ? palette.action : .primary)
-          }
-          .labelStyle(.row)
-        }
-        .mainAction(action.isMain)
+    SpeedDial(name: "place", label: L("watch_place_actions"), actions: app.placeActions.map { action in
+      SpeedDialAction(id: action.rawValue, icon: AnyView(action.icon.image(size: 22)),
+                      label: action.title(ofRoutePoint: app.selection?.pointKind),
+                      color: action.isMain ? palette.action : palette.primaryText, isMain: action.isMain) {
+        app.perform(action)
+        app.closePlace()
       }
-      .screenTitle(app.selectionTitle)
-    }
+    }, isOpen: $app.isPlaceDialOpen, isMain: app.path.isEmpty)
   }
 }
 

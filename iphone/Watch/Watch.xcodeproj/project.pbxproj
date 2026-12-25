@@ -10,6 +10,7 @@
 		3D2AB85A34C7A52392F26972 /* map_matching.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 627456B501BE32EE1E5169AF /* map_matching.cpp */; };
 		6A0955D375B126329B3DBCA4 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5529337994FB70C9A25E0861 /* InfoPlist.strings */; };
 		D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8586CD391E78D74677C79AA4 /* Marquee.swift */; };
+		D5D1A15EED0000000000A001 /* SpeedDial.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D1A15EED0000000000A002 /* SpeedDial.swift */; };
 		546F9CF355D30A86A0748A34 /* route_composition.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */; };
 		8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 50E01111E1A673F9EF144003 /* workout_analysis.cpp */; };
 		91C2493B4A3F2D80A7412E34 /* route_ahead.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A4CC0ACB7F713CA8CE761C01 /* route_ahead.cpp */; };
@@ -568,6 +569,7 @@
 		B95BC94CC5B0C1DB4FE4A670 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = LocalizedStrings/uk.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		98ECD3D36B824DC2F7DC3209 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = LocalizedStrings/vi.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		8586CD391E78D74677C79AA4 /* Marquee.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marquee.swift; sourceTree = "<group>"; };
+		D5D1A15EED0000000000A002 /* SpeedDial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedDial.swift; sourceTree = "<group>"; };
 		5A5A8F4135E9D0E9DD007244 /* route_composition.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = route_composition.hpp; path = ../../libs/wearable/route_composition.hpp; sourceTree = "<group>"; };
 		31EE402CCCFF1CAC7433DB67 /* route_composition.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = route_composition.cpp; path = ../../libs/wearable/route_composition.cpp; sourceTree = "<group>"; };
 		4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_analysis.hpp; path = ../../libs/wearable/workout_analysis.hpp; sourceTree = "<group>"; };
@@ -1006,6 +1008,7 @@
 				34D0BA308FC975B1ACFA7F06 /* WatchPalette.swift */,
 				CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */,
 				8586CD391E78D74677C79AA4 /* Marquee.swift */,
+				D5D1A15EED0000000000A002 /* SpeedDial.swift */,
 				C864B67ECC16931A6941EB37 /* LoopScreen.swift */,
 				7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */,
 				5B5FC158DA4043DF899B4A9D /* VoiceGuide.swift */,
@@ -1836,6 +1839,7 @@
 				96B9411F1907B4657CE2284C /* WatchPalette.swift in Sources */,
 				7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */,
 				D208EC4462B38CC38520EAA9 /* Marquee.swift in Sources */,
+				D5D1A15EED0000000000A001 /* SpeedDial.swift in Sources */,
 				3277A6E330185BE1474C66DA /* LoopScreen.swift in Sources */,
 				26894CF087A933A2DFF721C5 /* WatchIntents.swift in Sources */,
 				2A5775FA1C856CB95C5859AC /* VoiceGuide.swift in Sources */,

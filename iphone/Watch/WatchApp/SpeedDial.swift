@@ -1,0 +1,219 @@
+import SwiftUI
+
+/// One button of a SpeedDial.
+struct SpeedDialAction: Identifiable {
+  let id: Int
+  let icon: AnyView
+  let label: String
+  /// Of the icon; an icon with colors of its own keeps them.
+  var color = Color.white
+  var isEnabled = true
+  /// Double Tap runs it while the dial is open.
+  var isMain = false
+  let perform: () -> Void
+}
+
+/// One round button over the map which opens others out of itself: each acts at once and folds the dial, so do the main
+/// button, a cross then, and a tap beside them. A single action needs no opening: the main button is it.
+/// It fills the screen, the taps outside its buttons go through while it is folded. The buttons are icons only, for the
+/// map under them; an action's word is beside it the first times it is shown.
+struct SpeedDial: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// The actions shown with their words since the dial was opened.
+  @State private var worded = Set<Int>()
+  /// Of this dial: what words were seen is kept under it.
+  let name: String
+  let label: String
+  let actions: [SpeedDialAction]
+  @Binding var isOpen: Bool
+  /// Whether Double Tap is the dial's.
+  var isMain = true
+
+  var body: some View {
+    GeometryReader { geometry in
+      let places = SpeedDialPlaces(size: geometry.size, count: actions.count)
+      ZStack {
+        if isOpen {
+          palette.panel.opacity(0.3)
+            .contentShape(Rectangle())
+            .onTapGesture { isOpen = false }
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
+        GlassGroup {
+          ZStack {
+            if isOpen {
+              ForEach(Array(zip(actions, places.actions)), id: \.0.id) { action, place in
+                button(action, at: place, from: places.main)
+              }
+            }
+            mainButton
+              .position(places.main)
+          }
+        }
+      }
+      .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.2), value: isOpen)
+    }
+    .ignoresSafeArea()
+    .onChange(of: isOpen, initial: true) { _, isOpen in
+      if isOpen {
+        chooseWords()
+      }
+    }
+    .accessibilityAddTraits(isOpen ? .isModal : [])
+    .accessibilityAction(.escape) { isOpen = false }
+  }
+
+  @ViewBuilder private var mainButton: some View {
+    if actions.count == 1, let action = actions.first {
+      round(action)
+        .overMap()
+        // At once: not a removal by Double Tap.
+        .mainAction(isMain && action.isMain)
+    } else {
+      Button { isOpen.toggle() } label: {
+        Image(systemName: isOpen ? "xmark" : "ellipsis")
+          .font(.system(size: 18, weight: .bold))
+          .contentTransition(.symbolEffect(.replace))
+          .foregroundStyle(.white)
+      }
+      .buttonStyle(RoundButtonStyle(tint: palette.action))
+      .accessibilityLabel(isOpen ? L("close") : label)
+      .overMap()
+      .mainAction(isMain && !isOpen)
+    }
+  }
+
+  private func round(_ action: SpeedDialAction) -> some View {
+    Button {
+      isOpen = false
+      action.perform()
+    } label: {
+      // A picture: the glass makes the colors of symbols pale.
+      action.icon.foregroundStyle(action.color)
+        .padding(4)
+        .drawingGroup()
+    }
+    .buttonStyle(RoundButtonStyle())
+    .disabled(!action.isEnabled)
+    .accessibilityLabel(action.label)
+  }
+
+  private func button(_ action: SpeedDialAction, at place: SpeedDialPlaces.Place, from main: CGPoint) -> some View {
+    round(action)
+      .mainAction(isMain && action.isMain)
+      .overlay {
+        if place.hasWord, worded.contains(action.id) {
+          let width = place.center.x - SpeedDialPlaces.step / 2 - 5
+          word(action)
+            .frame(width: width, alignment: .trailing)
+            .offset(x: -(SpeedDialPlaces.step + width) / 2)
+        }
+      }
+      .position(place.center)
+      .transition(reduceMotion ? .opacity
+        : .offset(x: main.x - place.center.x, y: main.y - place.center.y).combined(with: .opacity))
+  }
+
+  private func word(_ action: SpeedDialAction) -> some View {
+    Text(action.label)
+      .font(.footnote.weight(.semibold))
+      .foregroundStyle(palette.primaryText)
+      .lineLimit(2)
+      .multilineTextAlignment(.trailing)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 7)
+      .padding(.vertical, 3)
+      .background(palette.panel.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
+      .onTapGesture {
+        guard action.isEnabled else { return }
+        isOpen = false
+        action.perform()
+      }
+      .accessibilityHidden(true)
+  }
+
+  /// Counted for each action: another state brings new ones.
+  private func chooseWords() {
+    worded = Set(actions.map(\.id).filter { id in
+      let key = "SpeedDial.\(name).\(id)"
+      let count = UserDefaults.standard.integer(forKey: key)
+      guard count < Self.wordedOpenings else { return false }
+      UserDefaults.standard.set(count + 1, forKey: key)
+      return true
+    })
+  }
+
+  private static let wordedOpenings = 3
+}
+
+/// Where the buttons are, in the screen's points: a column over the main button; what does not fit under the screen's top
+/// is beside it (the fourth on 40 mm).
+struct SpeedDialPlaces {
+  struct Place {
+    let center: CGPoint
+    /// There is room for its word: not beside the main button.
+    let hasWord: Bool
+  }
+
+  /// What a finger needs.
+  static let step: CGFloat = 44
+  /// From the main button's middle to the screen's edges: clear of its round corners, which grow with the screen (the
+  /// system tells no radius). The place's capsule around the button is clear of them too.
+  static func inset(width: CGFloat) -> CGFloat { (width * 0.175).rounded() }
+
+  let main: CGPoint
+  let actions: [Place]
+
+  init(size: CGSize, count: Int) {
+    let step = Self.step, inset = Self.inset(width: size.width)
+    let main = CGPoint(x: size.width - inset, y: size.height - inset)
+    self.main = main
+    let rows = min(count, Int((main.y - step / 2) / step))
+    actions = (0 ..< count).map { index in
+      index < rows
+        ? Place(center: CGPoint(x: main.x, y: main.y - step * CGFloat(rows - index)), hasWord: true)
+        : Place(center: CGPoint(x: main.x - step * CGFloat(index - rows + 1), y: main.y), hasWord: false)
+    }
+  }
+}
+
+/// The system's glass where it has it (watchOS 26), a plain dark disc before. Dense: over the light map the icons were
+/// pale on a clearer one, the blue flag's contrast 2.3 of the 3 it needs.
+struct RoundButtonStyle: ButtonStyle {
+  @Environment(\.palette) private var palette
+  @Environment(\.isEnabled) private var isEnabled
+  var tint: Color?
+
+  func makeBody(configuration: Configuration) -> some View {
+    let label = configuration.label
+      .opacity(isEnabled ? 1 : 0.4)
+      .frame(width: 40, height: 40)
+    Group {
+      if #available(watchOS 26.0, *) {
+        label.glassEffect(.regular.tint(tint ?? palette.panel.opacity(0.85)).interactive(isEnabled), in: .circle)
+      } else {
+        label
+          .background(tint ?? palette.panel, in: Circle())
+          .overlay(Circle().stroke(palette.primaryText.opacity(0.3), lineWidth: 1))
+          .opacity(configuration.isPressed ? 0.6 : 1)
+      }
+    }
+    .frame(width: SpeedDialPlaces.step, height: SpeedDialPlaces.step)
+    .contentShape(Rectangle())
+  }
+}
+
+/// Glass is drawn once for all the buttons, and they part as drops do.
+private struct GlassGroup<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    if #available(watchOS 26.0, *) {
+      GlassEffectContainer(spacing: 4) { content }
+    } else {
+      content
+    }
+  }
+}
