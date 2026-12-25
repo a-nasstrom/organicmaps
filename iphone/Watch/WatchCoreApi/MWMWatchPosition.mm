@@ -318,6 +318,11 @@ static_assert(wearable::kLookColorsCount == 30);
   return wearable::screen::MayNoticeOverTurn(metersToTurn);
 }
 
++ (BOOL)mayMapTapOpenCardOnOuting:(BOOL)isOnOuting
+{
+  return wearable::screen::MayMapTapOpenCard(isOnOuting);
+}
+
 @end
 
 @implementation MWMWatchPositionMarker

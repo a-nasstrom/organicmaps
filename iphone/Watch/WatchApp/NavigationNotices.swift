@@ -7,6 +7,11 @@ extension AppModel {
     navigator.phase == .navigating || (navigator.phase == .idle && navigator.activity != nil)
   }
 
+  /// The core's rule: during an outing a point is chosen from the menu only.
+  var mayMapTapOpenCard: Bool {
+    WatchPosition.mayMapTapOpenCard(isOnOuting: isOnOuting)
+  }
+
   /// Of the route on the watch, or of the phone's navigation.
   var navigationDetails: WatchNavigationDetails? {
     if showsPhoneRoute {

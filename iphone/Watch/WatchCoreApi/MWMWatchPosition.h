@@ -224,6 +224,9 @@ NS_SWIFT_NAME(WatchPosition)
 /// A notice of passing may take the panel's place: the next turn is far, or none (a negative distance).
 + (BOOL)mayNoticeOverTurn:(double)metersToTurn NS_SWIFT_NAME(mayNoticeOverTurn(_:));
 
+/// A tap or a long tap on the map may open a card: not during an outing (wearable::screen::MayMapTapOpenCard).
++ (BOOL)mayMapTapOpenCardOnOuting:(BOOL)isOnOuting NS_SWIFT_NAME(mayMapTapOpenCard(isOnOuting:));
+
 @end
 
 /// Which mark is at the position and its glide to the latest one, as on Wear OS (wearable::PositionMarker): on an

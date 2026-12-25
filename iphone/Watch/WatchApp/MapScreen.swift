@@ -283,8 +283,8 @@ struct MapScreen: View {
       .simultaneousGesture(
         DragGesture(minimumDistance: 0)
           .onChanged { value in
-            // The mark chooses while it is there.
-            guard !model.isPicking else { return }
+            // The mark chooses while it is there. During an outing a hold selects nothing: no ring either.
+            guard !model.isPicking, app.mayMapTapOpenCard else { return }
             press.track(value) { location in Task { await app.select(atScreenPoint: location) } }
           }
           .onEnded { _ in press.end() }
