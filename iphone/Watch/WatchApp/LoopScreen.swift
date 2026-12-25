@@ -47,7 +47,7 @@ struct LoopScreen: View {
           typeButton(.pedestrian, "figure.walk")
           typeButton(.bicycle, "bicycle")
         }
-        .listRowBackground(Color.clear)
+        .buttonsRow()
       }
       Section(L("length")) {
         // Another wheel for each way of travel: SwiftUI crashes when the list of a turning one is replaced.

@@ -73,8 +73,8 @@ struct RouteOverviewScreen: View {
     List {
       Section {
         TypePicker(selected: navigator.destination?.type ?? navigator.preferredType) { navigator.setType($0) }
+          .buttonsRow()
       }
-      .listRowBackground(Color.clear)
       Section {
         summary
       }

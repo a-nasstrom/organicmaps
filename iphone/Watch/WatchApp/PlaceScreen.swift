@@ -31,8 +31,8 @@ struct PlaceScreen: View {
       }
       Section {
         actions
+          .buttonsRow()
       }
-      .listRowBackground(Color.clear)
       Section {
         Button {
           withAnimation { showsDetails.toggle() }
@@ -65,6 +65,8 @@ struct PlaceScreen: View {
         }
       }
     }
+    // As between the buttons: all four in sight on 40 mm.
+    .listSectionSpacing(6)
     .task(id: place.id) {
       if let object = place.place {
         info = await model.info(of: object)
@@ -107,7 +109,7 @@ struct PlaceScreen: View {
     }
     // Adding the next points of the route: the place is a favorite or the next point, nothing else.
     if isAppending {
-      return AnyView(HStack(spacing: 4) {
+      return AnyView(actionRows {
         save
         actionButton(L("route_add_destination"), .addNext, tint: palette.action) {
           app.selection = nil
@@ -117,9 +119,9 @@ struct PlaceScreen: View {
     }
     // A place does not change the route being followed.
     if !navigator.canChangeRoute {
-      return AnyView(save)
+      return AnyView(actionRows { save })
     }
-    return AnyView(HStack(spacing: 4) {
+    return AnyView(actionRows {
       actionButton(L("p2p_from_here"), .start) {
         app.selection = nil
         app.route(from: title, latitude: latitude, longitude: longitude)
@@ -155,14 +157,18 @@ struct PlaceScreen: View {
     navigator.isAppending && navigator.canAppendDestination && place.routePoint == nil
   }
 
+  /// As wide as the cards; four are in two rows on 40 mm, where one row leaves each less than a finger needs.
+  private func actionRows(@ViewBuilder _ buttons: () -> some View) -> some View {
+    ButtonRows(spacing: 6, minWidth: 38, height: 46, heightInTwoRows: 44) { buttons() }
+  }
+
   private func actionButton(_ title: String, _ icon: RouteIcon, tint: Color = .primary,
                             action: @escaping () -> Void) -> some View {
     // Icons only, as large as they fit: the captions made them small.
     Button(action: action) {
       icon.image(size: 28)
         .foregroundStyle(tint)
-        .padding(.horizontal, 2)
-        .frame(maxWidth: .infinity, minHeight: 46)
+        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
         .background(palette.primaryText.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
     .buttonStyle(.plain)
@@ -790,7 +796,7 @@ enum RouteIcon {
             .font(.system(size: size * 0.45, weight: .bold))
             .offset(x: size * 0.22, y: size * 0.18)
         }
-    case .direction: Self.symbol("line.diagonal.arrow", size: size * 0.85)
+    case .direction: Self.symbol("line.diagonal.arrow", size: size)
     // Red, as every removal: plainly not another way of the route.
     case .remove: Self.asset("ic_remove_route_point", size: size).modifier(RoleColor(role: \.danger))
     case .save: Self.symbol("heart", size: size * 0.85)
