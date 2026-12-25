@@ -922,7 +922,8 @@ History: after the smooth movement; replaces the dimmed map without labels of th
 
 What the user sees: Go on a planned route, or a walk or a ride in "Record Track", first shows 3, 2, 1 over the whole
 screen, a large number in a ring that shortens, with a light tap on the wrist for each; at zero a stronger one, and the
-outing begins. A tap on the screen starts it at once; Back, the cross or a swipe to the right leaves without starting,
+outing begins. On the Apple Watch the ring shortens evenly and each number grows in as the one before fades (without the
+growth when the system reduces motion); Wear OS: to do. A tap on the screen starts it at once; Back, the cross or a swipe to the right leaves without starting,
 the planned route as it was. "Countdown before the start" in the settings (Outing screen), on by default.
 
 Rules: the core's, one for both watches.
