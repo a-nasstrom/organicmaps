@@ -44,6 +44,7 @@
 		26894CF087A933A2DFF721C5 /* WatchIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */; };
 		2A5775FA1C856CB95C5859AC /* VoiceGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5FC158DA4043DF899B4A9D /* VoiceGuide.swift */; };
 		C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */ = {isa = PBXBuildFile; fileRef = EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */; };
+		51C4901A9000000000000011 /* categories_brands.txt in Resources */ = {isa = PBXBuildFile; fileRef = 51C4901A9000000000000012 /* categories_brands.txt */; };
 		35FA8D4E27BAC2FDFFFFE7CF /* editor.config in Resources */ = {isa = PBXBuildFile; fileRef = 9C3095298B7C7667DDC51785 /* editor.config */; };
 		FC00E7D354D939F4B1760C9C /* libpugixml.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AA98448B679FA12BDE3C632A /* libpugixml.a */; };
 		81A161DF52CBDDB2A861BCB2 /* libopen_location_code.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E7DBFF984C3565D12E804B00 /* libopen_location_code.a */; };
@@ -627,6 +628,7 @@
 		7833AB6A14A7E9C2A2393CEA /* WatchIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchIntents.swift; sourceTree = "<group>"; };
 		5B5FC158DA4043DF899B4A9D /* VoiceGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGuide.swift; sourceTree = "<group>"; };
 		EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = categories_cuisines.txt; path = ../../data/categories_cuisines.txt; sourceTree = "<group>"; };
+		51C4901A9000000000000012 /* categories_brands.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = categories_brands.txt; path = ../../data/categories_brands.txt; sourceTree = "<group>"; };
 		9C3095298B7C7667DDC51785 /* editor.config */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = editor.config; path = ../../data/editor.config; sourceTree = "<group>"; };
 		02F830C67B5B56F4C4EE01D0 /* pugixml.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = pugixml.xcodeproj; path = ../../xcode/pugixml/pugixml.xcodeproj; sourceTree = "<group>"; };
 		1E964EE258B2AFEC8DDD67A0 /* open_location_code.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = open_location_code.xcodeproj; path = ../../xcode/open_location_code/open_location_code.xcodeproj; sourceTree = "<group>"; };
@@ -1168,6 +1170,7 @@
 				7283DDBD0059181DF6D12AEA /* countries.json */,
 				461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */,
 				EC9D34F0C70204B7DFCE96C7 /* categories_cuisines.txt */,
+				51C4901A9000000000000012 /* categories_brands.txt */,
 				9C3095298B7C7667DDC51785 /* editor.config */,
 				0FF7CCB919849D699CAE2575 /* categories.txt */,
 				9E70058868EA8F7E55268968 /* twm_grid.json */,
@@ -1776,6 +1779,7 @@
 				455866E14F841C0BE0D0AE61 /* countries.json in Resources */,
 				B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */,
 				C661E255A3C706525DFDEEC9 /* categories_cuisines.txt in Resources */,
+				51C4901A9000000000000011 /* categories_brands.txt in Resources */,
 				35FA8D4E27BAC2FDFFFFE7CF /* editor.config in Resources */,
 				F9EACA34B4BC395422A4BB8F /* categories.txt in Resources */,
 				5596C32902900584DF3ACFB2 /* Images.xcassets in Resources */,
