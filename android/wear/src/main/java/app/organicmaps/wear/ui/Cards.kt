@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -116,23 +115,21 @@ internal fun QuestionText(text: String) {
 @Composable
 internal fun BackDialog(choices: List<BackChoice>, onDismiss: () -> Unit, onBack: (BackChoice) -> Unit) {
     val tellsHow = choices.distinctBy { it.isByTrack }.size > 1
-    AlertDialog(
-        visible = choices.isNotEmpty(),
-        onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(R.string.watch_back), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        },
-    ) {
-        items(choices.size) { index ->
-            val choice = choices[index]
-            val target = if (choice.mark == 0) R.string.watch_back_to_the_start else R.string.watch_back_to_mark
-            val how = if (choice.isByTrack) R.string.watch_back_same_way else R.string.watch_back_by_route
-            FilledTonalButton(
-                onClick = { onBack(choice) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Marquee(stringResource(target)) },
-                secondaryLabel = if (tellsHow) ({ Marquee(stringResource(how)) }) else null,
-            )
+    ScaledDialog(choices.isNotEmpty(), onDismiss) {
+        ListScreen(stringResource(R.string.watch_back)) {
+            choices.forEach { choice ->
+                val target = if (choice.mark == 0) R.string.watch_back_to_the_start else R.string.watch_back_to_mark
+                val how = if (choice.isByTrack) R.string.watch_back_same_way else R.string.watch_back_by_route
+                row { modifier, transformation ->
+                    FilledTonalButton(
+                        onClick = { onBack(choice) },
+                        modifier = modifier,
+                        transformation = transformation,
+                        label = { Marquee(stringResource(target)) },
+                        secondaryLabel = if (tellsHow) ({ Marquee(stringResource(how)) }) else null,
+                    )
+                }
+            }
         }
     }
 }

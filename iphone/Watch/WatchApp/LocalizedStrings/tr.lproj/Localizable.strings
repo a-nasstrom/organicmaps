@@ -623,11 +623,11 @@
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "Turlar";
 
-/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
-"watch_workout_interrupted" = "Uygulama kapandığında antrenman durdu. Devam edilsin mi, olduğu gibi kaydedilsin mi, yoksa silinsin mi?";
+/* Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "Uygulama kapandığında antrenman durdu.";
 
-/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
-"watch_navigation_interrupted" = "Uygulama kapandığında navigasyon durdu. Devam edilsin mi, olduğu gibi kaydedilsin mi, yoksa silinsin mi?";
+/* Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "Uygulama kapandığında navigasyon durdu.";
 
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Silinsin mi? Bu işlem geri alınamaz.";
@@ -833,8 +833,8 @@
 /* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
 "watch_loop_title" = "Dairesel rota";
 
-/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
-"watch_loop_find" = "Rota bul";
+/* The watches: a button that looks for round trips of the chosen length and difficulty; one short word. */
+"watch_loop_find" = "Bul";
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "Burada bu uzunlukta dairesel rota yok. Başka bir uzunluk veya başlangıç noktası deneyin.";

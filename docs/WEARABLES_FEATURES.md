@@ -330,6 +330,11 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   rim the same on any screen, on a round one they get as much smaller as the circle asks for, with the system's reduced
   motion too. What has no surface of a row's (tiles, charts, tables, the minus and the plus of the loop) does so line by
   line. A square screen has the system's own.
+- The one main answer of a screen or a question is the button along the lower arc (`Answers.kt`), over the list and
+  seen at once: Start of a route's overview, Find of the round trip, Retry of what comes from the phone, Continue of
+  the permission notes and of an interrupted workout. Its word is short and never runs: smaller or in two lines where
+  a language has it longer. The other answers are the rows above it. A question of yes or no has the system's two
+  buttons. All questions are drawn in the scale of the screens around them.
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.
@@ -1590,7 +1595,7 @@ What the user sees: Menu → Routes → Round trip: the way of travel, the lengt
 the crown, as only numbers are (the owner's choice of 2026-12-23). The difficulty is a stepper, on Wear OS the
 direction too:
 0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
-rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find routes" gives up to 3 loops from the
+rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find" gives up to 3 loops from the
 user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
 (where it goes from the user at a glance), its real length and climbing. A tap opens it as any route.
 

@@ -20,9 +20,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -172,13 +169,7 @@ private fun ListRows.elevationChart(state: AppState) {
 @Composable
 internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
     val title = if (isRecording) R.string.watch_stop_recording_question else R.string.watch_stop_navigation_question
-    AlertDialog(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        title = { QuestionText(stringResource(title)) },
-        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onStop) },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
-    )
+    ConfirmDialog(visible, stringResource(title), onDismiss, onConfirm = onStop)
 }
 
 // The heart rate so far; drawn anew when a sample comes.

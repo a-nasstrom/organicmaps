@@ -16,8 +16,6 @@
     <string name="later">나중에</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">검색하기</string>
-    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
-    <string name="try_again">다시 시도</string>
     <string name="close">닫기</string>
     <string name="download">다운로드</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -407,10 +405,10 @@
     <string name="watch_lap">랩</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">랩</string>
-    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
-    <string name="watch_workout_interrupted">앱이 닫히면서 운동이 멈췄습니다. 계속하거나, 그대로 저장하거나, 삭제할까요?</string>
-    <!-- Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
-    <string name="watch_navigation_interrupted">앱이 닫히면서 내비게이션이 멈췄습니다. 계속하거나, 그대로 저장하거나, 삭제할까요?</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">앱이 닫히면서 운동이 멈췄습니다.</string>
+    <!-- Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
+    <string name="watch_navigation_interrupted">앱이 닫히면서 내비게이션이 멈췄습니다.</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">삭제할까요? 되돌릴 수 없습니다.</string>
     <!-- Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
@@ -463,8 +461,6 @@
     <string name="watch_calories">칼로리</string>
     <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
     <string name="watch_phone_not_connected">휴대전화가 연결되지 않았습니다.</string>
-    <!-- Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. -->
-    <string name="watch_go_on_with_watch">워치로 계속</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">내비게이션을 중지할까요?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
@@ -535,8 +531,8 @@
     <string name="watch_start_point">출발지</string>
     <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
     <string name="watch_loop_title">순환 경로</string>
-    <!-- Apple Watch app: a button that looks for round trips of the chosen length and difficulty. -->
-    <string name="watch_loop_find">경로 찾기</string>
+    <!-- The watches: a button that looks for round trips of the chosen length and difficulty; one short word. -->
+    <string name="watch_loop_find">찾기</string>
     <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
     <string name="watch_loop_not_found">이 길이의 순환 경로가 여기에는 없습니다. 다른 길이나 출발지를 선택해 보세요.</string>
     <!-- Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). -->

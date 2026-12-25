@@ -28,9 +28,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
@@ -142,20 +139,11 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
         }
     }
     // A whole list by one tap: asked first.
-    AlertDialog(
-        visible = isDeleting,
-        onDismissRequest = { isDeleting = false },
-        title = { Marquee(list.name, style = MaterialTheme.typography.titleSmall) },
-        text = { Text(stringResource(R.string.delete_list), textAlign = TextAlign.Center) },
-        confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = {
-                isDeleting = false
-                links.map()
-                library.remove(id)
-            })
-        },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { isDeleting = false }) },
-    )
+    ConfirmDialog(isDeleting, stringResource(R.string.delete_list), { isDeleting = false }, list.name) {
+        isDeleting = false
+        links.map()
+        library.remove(id)
+    }
 }
 
 private fun ListRows.bookmarkRows(bookmarks: List<Bookmark>, onOpen: (Int) -> Unit) {
@@ -291,14 +279,7 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
 
 @Composable
 private fun DeleteDialog(visible: Boolean, name: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        title = { Marquee(name.ifEmpty { "–" }, style = MaterialTheme.typography.titleSmall) },
-        text = { Text(stringResource(R.string.delete), textAlign = TextAlign.Center) },
-        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
-    )
+    ConfirmDialog(visible, stringResource(R.string.delete), onDismiss, name.ifEmpty { "–" }, onDelete)
 }
 
 private fun ListRows.showOnMapRow(onClick: () -> Unit) {
@@ -348,7 +329,8 @@ internal fun PhoneBookmarksScreen(state: AppState) {
         state.phone.lists { found -> if (found == null) isAway = true else lists = found }
     }
     LaunchedEffect(Unit) { load() }
-    ListScreen(stringResource(R.string.bookmarks_import)) {
+    val retry: (@Composable () -> Unit)? = if (isAway) ({ MainAnswer(R.string.downloader_retry, load) }) else null
+    ListScreen(stringResource(R.string.bookmarks_import), answer = retry) {
         val found = lists
         when {
             found != null -> found.forEach { list ->
@@ -361,7 +343,7 @@ internal fun PhoneBookmarksScreen(state: AppState) {
                 }
             }
 
-            isAway -> awayRows(load)
+            isAway -> awayRow()
 
             else -> plain { Progress() }
         }
@@ -389,8 +371,8 @@ private fun ListRows.phoneRow(list: WearBookmarkList, isStored: Boolean, isAsked
     }
 }
 
-// The phone is away: what to do, and trying again.
-internal fun ListRows.awayRows(onRetry: () -> Unit) {
+// The phone is away: what to do.
+internal fun ListRows.awayRow() {
     plain {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(R.drawable.ic_phone), contentDescription = null)
@@ -401,14 +383,6 @@ internal fun ListRows.awayRows(onRetry: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-    }
-    row { modifier, transformation ->
-        FilledTonalButton(
-            onClick = onRetry,
-            modifier = modifier,
-            transformation = transformation,
-            label = { Marquee(stringResource(R.string.downloader_retry)) },
-        )
     }
 }
 
