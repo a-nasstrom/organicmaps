@@ -263,10 +263,12 @@ History: b5c3813 (banner), d865822 (by distance), a3795a9 (stops).
 
 ## What to do with a place
 
-What the user sees: the card of a place over the map has its name and two buttons: close and Actions. Actions opens a
-plain list; each row acts at once and closes back to the map, nothing is confirmed (the owner's decision, 2026-12-25).
+What the user sees: the card of a place over the map has its name and two buttons: close and, in the screen's corner, one
+round button, the dial. It opens the actions out of itself, round buttons in a column over it, the map stays in sight;
+each acts at once and folds the dial, nothing is confirmed (the owner's decision, 2026-12-25). The main button, a cross
+then, and a tap beside the buttons fold it.
 
-| State | Rows, in order |
+| State | Actions, in order |
 |---|---|
 | No route, a start chosen or not | Route to, Route from, Direction, Add to marks |
 | A free walk or ride | Route to, Direction, Add to marks |
@@ -284,9 +286,19 @@ Rules:
 - "Add stop" goes where it lengthens the way least in straight lines, not always before the finish; from a bookmark too.
 - A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
 
+The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, nothing of a place in it):
+- Buttons of 44 pt. What does not fit over the main button is beside it: on 40 mm the fourth.
+- Icons only, an action's word beside it the first three times it is shown: "Route from" and "Direction" are both arrows,
+  and the words lie over the point. The one beside the main button has no room for a word. VoiceOver reads them always.
+- A single action is the main button itself: a route's point has the bin there, navigating the heart. Double Tap opens
+  the dial, then does "Route to"; never a removal.
+- While it is open the card is not seen but keeps its place, or the map would slide, and the bar at the top is hidden:
+  even empty it takes the taps over the upper button.
+- The system's glass from watchOS 26, plain dark discs on 10 and 11. Moves for 0.3 s only, with Reduce Motion it fades.
+
 Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex` (`pick_point.hpp`).
 
-watchOS: `PlaceScreen.swift` (`PlaceActionsButton`, `PlaceActionsScreen`, `AppModel.placeActions`, `perform`; the place's
+watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; the place's
 own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
 `waitingDestination`, `RoutePointHint`; the bridge `WatchLists.placeActions`, `index(ofStop:...)`.
 
@@ -1097,7 +1109,7 @@ button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 
 watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartWorkoutIntent`,
 `MarkPlaceIntent`, `View.mainAction`), `AppModel.shared`, `startRecording`, `markPlace`,
-`Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `PlaceActionsButton`,
+`Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `SpeedDial`,
 `RoutePreview`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
 the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_place`
 (cycling: `button_layer_cycling`).

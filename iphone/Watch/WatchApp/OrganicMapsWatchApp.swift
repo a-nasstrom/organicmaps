@@ -154,7 +154,7 @@ final class AppModel: ObservableObject {
       map.setFocus(selection?.coordinate)
       if selection == nil {
         pin = nil
-        isShowingPlaceActions = false
+        isPlaceDialOpen = false
       }
       selectionInfo = nil
       selectionElevation = nil
@@ -181,10 +181,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var selectionElevation: Double?
   /// The selected place with its details, over the map.
   @Published var placeDetails: SelectedPlace?
-  /// What can be done with the selected place, over the map (PlaceActionsScreen).
-  @Published var isShowingPlaceActions = false
-  /// Its details or its actions cover the map.
-  var isPlaceOpen: Bool { placeDetails != nil || isShowingPlaceActions }
+  /// What can be done with the selected place is shown over the map (PlaceDial).
+  @Published var isPlaceDialOpen = false
 
   /// Named by its coordinates only.
   var isSelectionUnnamed: Bool {
@@ -580,7 +578,7 @@ final class AppModel: ObservableObject {
   /// route of the watch, no direction to a point, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
     navigator.phase == .idle && navigator.activity == nil && !hasDirection && navigator.arrival == nil && path.isEmpty &&
-      !isPlaceOpen && phone.isSendCurrent
+      placeDetails == nil && !isPlaceDialOpen && phone.isSendCurrent
   }
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
@@ -976,7 +974,7 @@ final class AppModel: ObservableObject {
   func closePlace() {
     selection = nil
     placeDetails = nil
-    isShowingPlaceActions = false
+    isPlaceDialOpen = false
     path.removeAll()
   }
 

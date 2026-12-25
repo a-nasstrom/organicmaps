@@ -166,12 +166,12 @@ struct RootScreen: View {
       }
     }
     .onChange(of: isLuminanceReduced) { updateScreen() }
-    .onChange(of: app.path.isEmpty && !app.isPlaceOpen, initial: true) { _, isShown in
+    .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
     // The planned route's map and overview left for another screen: its Go does not start behind it. A recovered or
     // handed over route waits on.
-    .onChange(of: [nil, .routeOverview].contains(app.path.last) && !app.isPlaceOpen) { _, isOnPlan in
+    .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in
       if !isOnPlan, navigator.isWaitingAfterGo {
         navigator.cancelWaitingForPosition()
       }
@@ -357,7 +357,7 @@ struct MapScreen: View {
     }
     .overlay {
       // The +/- buttons, a setting: placed by the core among the other controls (their frames are the screen's).
-      if let frame = model.zoomButtonsFrame, !isLuminanceReduced {
+      if let frame = model.zoomButtonsFrame, !isLuminanceReduced, !app.isPlaceDialOpen {
         GeometryReader { geometry in
           let origin = geometry.frame(in: .global).origin
           VStack(spacing: 6) {
@@ -416,7 +416,7 @@ struct MapScreen: View {
       .padding(.horizontal, 4)
       .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
-    .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && !app.isPlaceOpen)
+    .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && app.placeDetails == nil)
     .environment(\.layoutDirection, .leftToRight)
     .overlay {
       if navigator.phase == .building {
@@ -434,8 +434,11 @@ struct MapScreen: View {
                 .environment(\.layoutDirection, layoutDirection)
                 .padding(isRightToLeft ? .trailing : .leading, panelWidth)
             }
-          } else if app.selection != nil, navigator.phase != .building {
+          } else if showsPlaceCard {
+            // Kept under the open dial: without its frame the map would slide.
             PlaceCard(isBesidePanel: isPlaceBesidePanel)
+              .opacity(app.isPlaceDialOpen ? 0 : 1)
+              .accessibilityHidden(app.isPlaceDialOpen)
               .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
           } else if app.trailPreview != nil, navigator.phase == .idle {
             TrailPreviewCard()
@@ -448,9 +451,14 @@ struct MapScreen: View {
         .overMap()
         // Apart from the buttons under it.
         .padding(.horizontal, 6)
-        // Without them at the screen's bottom, clear of its round corners: the safe area is taller for the system's bar.
-        .padding(.bottom, bottomBarContent == nil ? -geometry.safeAreaInsets.bottom * 0.7 : 6)
+        .padding(.bottom, cardBottom(safeArea: geometry.safeAreaInsets.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+      }
+    }
+    .overlay {
+      if showsPlaceCard, !model.isPicking, !isLuminanceReduced {
+        PlaceDial()
+          .environment(\.layoutDirection, layoutDirection)
       }
     }
     // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
@@ -477,6 +485,8 @@ struct MapScreen: View {
                            offersSaving: navigator.recording?.id == summary.id,
                            asksAboutShort: !app.isRecoverySaved)
     }
+    // The dial's buttons come up to the clock: even an empty bar takes the taps over them.
+    .toolbar(app.isPlaceDialOpen ? .hidden : .visible, for: .navigationBar)
     .toolbar {
       // The menu and the position together at the top; with the panel no menu button, but its place is kept: without it
       // the system moves the clock from the middle to over the panel.
@@ -523,9 +533,6 @@ struct MapScreen: View {
     .sheet(item: $app.placeDetails) { place in
       PlaceScreen(place: place)
     }
-    .sheet(isPresented: $app.isShowingPlaceActions) {
-      PlaceActionsScreen()
-    }
     // Instead of the route that needs them: the maps to download, the route built when they are there.
     .sheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
                                 set: {
@@ -543,15 +550,24 @@ struct MapScreen: View {
     }
   }
 
+  /// Under a card: over the dial's main button, or without anything there, clear of the screen's round corners: the safe
+  /// area is taller for the system's bar.
+  private func cardBottom(safeArea: CGFloat) -> CGFloat {
+    if showsPlaceCard, !model.isPicking {
+      // Its cross is beside the main button then.
+      return SpeedDialPlaces.margin + (isPlaceBesidePanel ? 0 : SpeedDialPlaces.step + 3) - safeArea
+    }
+    return bottomBarContent == nil ? -safeArea * 0.7 : 6
+  }
+
   /// What the bar at the bottom holds; nothing on the plain map, where no bar is laid out.
   private enum BottomBar {
-    case place, building, preview, trail, way, phoneRoute
+    case building, preview, trail, way, phoneRoute
   }
 
   private var bottomBarContent: BottomBar? {
     switch navigator.phase {
-    case _ where model.isPicking || isPlaceBesidePanel: nil
-    case _ where app.selection != nil && navigator.phase != .building: .place
+    case _ where model.isPicking || showsPlaceCard: nil
     case .building: .building
     case .preview: .preview
     case .idle where app.trailPreview != nil: .trail
@@ -564,10 +580,6 @@ struct MapScreen: View {
 
   @ViewBuilder private func bottomBar(_ content: BottomBar) -> some View {
     switch content {
-    case .place:
-      Spacer()
-      PlaceActionsButton()
-      Spacer()
     case .building:
       ProgressView()
       Spacer()
@@ -658,6 +670,11 @@ struct MapScreen: View {
   /// A card or the buttons of a route being planned lie over the panel's lower part.
   private var isPanelLowerCovered: Bool {
     app.panelShow(hasCard: showsBottomCard && !isPlaceBesidePanel) == .numbersCovered
+  }
+
+  /// The place has no bar: its dial is there.
+  private var showsPlaceCard: Bool {
+    app.selection != nil && navigator.phase != .building
   }
 
   /// A place looked at during an outing: its card, with its buttons, keeps to the map's part.
