@@ -5,6 +5,7 @@
 #include "geometry/rect2d.hpp"
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace wearable::screen
@@ -186,4 +187,31 @@ double constexpr kZoomButtonsGapPoints = 4;
 // there is no such place. The platforms add it to the controls then, so that a route's start or a selected place keeps
 // clear of the buttons too.
 m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx);
+
+// One of the round buttons over the map: a finger's target and what is drawn in it, nearer to the screen's edge.
+struct RoundButton
+{
+  m2::PointD m_target;
+  m2::PointD m_circle;
+};
+
+// The zoom button (a setting, off by default) and the + and the - it opens out of itself.
+struct ZoomDial
+{
+  RoundButton m_main;
+  RoundButton m_in;
+  RoundButton m_out;
+};
+
+// The user's own mark, an arrow or a dot, is within this of the position.
+double constexpr kOwnMarkPoints = 12;
+
+// Where the zoom button and its + and - are, among the other controls (screen's); none while there is no room for all
+// three: the button is not shown then, and folds if it is open (a card, an outing's notice). It is next to "my
+// position", whose target's middle is `beside`: along the rim of a round screen, under it on another, each next target
+// touching the one before. The - that does not fit there (a low screen, a button at the bottom, the own position) is
+// beside the +, else beside the button. `position` is where the user's own mark stays while the map follows it, beside
+// the side panel: what is drawn keeps off it.
+std::optional<ZoomDial> GetZoomDial(Screen const & others, m2::PointD const & beside, double targetPx, double circlePx,
+                                    std::optional<m2::PointD> const & position);
 }  // namespace wearable::screen

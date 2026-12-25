@@ -1056,18 +1056,30 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   return array;
 }
 
-// The frame of the +/- buttons among the other controls (wearable::screen::GetZoomButtonsFrame): left, top, right,
-// bottom in pixels; all zero when they do not fit.
-JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeZoomButtonsFrame(
-    JNIEnv * env, jclass, jfloatArray controls, jfloatArray screen, jfloat pairWidth, jfloat pairHeight)
+// The zoom button, its + and its - (wearable::screen::GetZoomDial): the middles of the target and of what is drawn in
+// it for each, x and y in pixels; null when there is no room.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeZoomDial(
+    JNIEnv * env, jclass, jfloatArray controls, jfloatArray screen, jfloatArray request, jfloatArray ownPlace)
 {
-  auto frame = wearable::screen::GetZoomButtonsFrame(MakeScreen(env, controls, screen), {pairWidth, pairHeight});
-  if (frame.IsEmptyInterior())
-    frame = m2::RectD(0, 0, 0, 0);
-  float const result[] = {static_cast<float>(frame.minX()), static_cast<float>(frame.minY()),
-                          static_cast<float>(frame.maxX()), static_cast<float>(frame.maxY())};
-  jfloatArray array = env->NewFloatArray(4);
-  env->SetFloatArrayRegion(array, 0, 4, result);
+  float asked[4];
+  env->GetFloatArrayRegion(request, 0, 4, asked);
+  std::optional<m2::PointD> own;
+  if (ownPlace)
+  {
+    float place[2];
+    env->GetFloatArrayRegion(ownPlace, 0, 2, place);
+    own.emplace(place[0], place[1]);
+  }
+  auto const dial =
+      wearable::screen::GetZoomDial(MakeScreen(env, controls, screen), {asked[0], asked[1]}, asked[2], asked[3], own);
+  if (!dial)
+    return nullptr;
+  std::vector<float> result;
+  for (auto const * button : {&dial->m_main, &dial->m_in, &dial->m_out})
+    for (auto const * p : {&button->m_target, &button->m_circle})
+      result.insert(result.end(), {static_cast<float>(p->x), static_cast<float>(p->y)});
+  jfloatArray array = env->NewFloatArray(static_cast<jsize>(result.size()));
+  env->SetFloatArrayRegion(array, 0, static_cast<jsize>(result.size()), result.data());
   return array;
 }
 

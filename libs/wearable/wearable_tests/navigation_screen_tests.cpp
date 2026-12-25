@@ -7,6 +7,8 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/math.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -553,5 +555,113 @@ UNIT_TEST(NavigationScreen_ZoomButtonsFrame)
   watch = WatchPreview();
   watch.m_controls.push_back(m2::RectD(8, 111, 154, 150));
   TEST(GetZoomButtonsFrame(watch, watchPair).IsEmptyInterior(), ());
+}
+
+namespace
+{
+// "My position" on a round watch of so many dp, as Wear OS lays it on the rim.
+m2::PointD BesideOnRim(double size, double target)
+{
+  double const reach = (size - target) / 2;
+  double const step = 2 * std::asin(target / 2 / reach);
+  double const angle = std::min(math::pi4, math::pi2 - 1.5 * step);
+  return {size / 2 + reach * std::sin(angle), size / 2 - reach * std::cos(angle)};
+}
+
+// The targets are whole on the screen and share nothing with each other nor with "my position".
+void TestTargets(Screen const & screen, m2::PointD const & beside, ZoomDial const & dial, double target)
+{
+  m2::PointD const all[] = {beside, dial.m_main.m_target, dial.m_in.m_target, dial.m_out.m_target};
+  double const radius = screen.m_rect.SizeX() / 2;
+  for (size_t i = 0; i < std::size(all); ++i)
+  {
+    if (screen.m_isRound)
+      TEST_LESS_OR_EQUAL(all[i].Length(screen.m_rect.Center()) + target / 2, radius + 0.01, (i));
+    else
+      TEST(m2::Inflate(screen.m_rect, 1.0, 1.0)
+               .IsRectInside(m2::Inflate(m2::RectD(all[i], all[i]), target / 2, target / 2)),
+           (i));
+    for (size_t j = i + 1; j < std::size(all); ++j)
+      TEST_GREATER_OR_EQUAL(all[i].Length(all[j]), target - 0.01, (i, j));
+  }
+}
+}  // namespace
+
+UNIT_TEST(NavigationScreen_ZoomDialOnRim)
+{
+  double constexpr kTarget = 48;
+  for (double const size : {192.0, 204.0, 213.0, 225.0, 240.0})
+  {
+    // What is drawn is smaller on a small watch.
+    double const scale = std::min(1.0, size / 227);
+    Screen screen{m2::RectD(0, 0, size, size), true /* isRound */, {}, scale};
+    auto const beside = BesideOnRim(size, kTarget);
+    auto const find = [&](std::optional<m2::PointD> const & position)
+    { return GetZoomDial(screen, beside, kTarget, 32 * scale, position); };
+    auto const dial = find({});
+    TEST(dial, (size));
+    TestTargets(screen, beside, *dial, kTarget);
+    // Down the right rim, one after another.
+    TEST_LESS(beside.y, dial->m_main.m_target.y, (size));
+    TEST_LESS(dial->m_main.m_target.y, dial->m_in.m_target.y, (size));
+    TEST_LESS(dial->m_in.m_target.y, dial->m_out.m_target.y, (size));
+
+    // An outing's arrow beside the panel, low or not, is not covered: the same places.
+    for (bool const isLow : {false, true})
+    {
+      auto const anchor = GetFollowedAnchor({size, size}, true, 0.32, isLow);
+      m2::PointD const position(anchor.x * size, anchor.y * size);
+      auto const beneath = find(position);
+      TEST(beneath, (size, isLow));
+      TEST_ALMOST_EQUAL_ABS(beneath->m_out.m_target, dial->m_out.m_target, 0.01, (size, isLow));
+      for (auto const * b : {&beneath->m_main, &beneath->m_in, &beneath->m_out})
+        TEST_GREATER(b->m_circle.Length(position), (16 + kOwnMarkPoints) * scale, (size, isLow));
+    }
+
+    // A notice under the clock takes the button's place, a card that of the +.
+    screen.m_controls = {m2::RectD(0.36 * size, 0.28 * size, 0.93 * size, 0.45 * size)};
+    TEST(!find({}), (size));
+    screen.m_controls = {m2::RectD(0.15 * size, 0.55 * size, 0.85 * size, 0.75 * size)};
+    TEST(!find({}), (size));
+    // A button at the bottom right, that of the - only: it goes beside.
+    screen.m_controls = {m2::Inflate(m2::RectD(dial->m_out.m_circle, dial->m_out.m_circle), 10.0, 10.0)};
+    auto const aside = find({});
+    TEST(aside, (size));
+    TestTargets(screen, beside, *aside, kTarget);
+  }
+}
+
+UNIT_TEST(NavigationScreen_ZoomDialUnderPosition)
+{
+  // The Apple Watches from 40 to 49 mm, "my position" in the bar at the top; a square Wear OS one, too low for four.
+  struct Watch
+  {
+    double m_width, m_height, m_besideY, m_target;
+  };
+  for (auto const & w : {Watch{162, 197, 24, 44}, {176, 215, 26, 44}, {205, 251, 40, 44}, {180, 180, 24, 48}})
+  {
+    Screen const screen{m2::RectD(0, 0, w.m_width, w.m_height), false /* isRound */, {}, 1};
+    m2::PointD const beside(w.m_width - w.m_target / 2, w.m_besideY);
+    for (int form = 0; form < 3; ++form)
+    {
+      std::optional<m2::PointD> position;
+      if (form > 0)
+      {
+        auto const anchor = GetFollowedAnchor({w.m_width, w.m_height}, false, 0.38, form == 2 /* isLow */);
+        position = {anchor.x * w.m_width, anchor.y * w.m_height};
+      }
+      auto const dial = GetZoomDial(screen, beside, w.m_target, 28, position);
+      TEST(dial, (w.m_width, form));
+      TestTargets(screen, beside, *dial, w.m_target);
+      TEST_ALMOST_EQUAL_ABS(dial->m_main.m_target.x, beside.x, 0.01, ());
+      TEST_ALMOST_EQUAL_ABS(dial->m_in.m_target.x, beside.x, 0.01, ());
+      if (w.m_height > 180)
+        TEST_ALMOST_EQUAL_ABS(dial->m_out.m_target.x, beside.x, 0.01, ());
+      else
+        TEST_LESS(dial->m_out.m_target.x, beside.x, ());
+      if (position)
+        TEST_GREATER_OR_EQUAL(position->Length(dial->m_out.m_circle), 14 + kOwnMarkPoints, (w.m_width, form));
+    }
+  }
 }
 }  // namespace navigation_screen_tests

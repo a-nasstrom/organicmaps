@@ -83,7 +83,9 @@ internal class MapModel(
 
     private var widthPx = 0
     private var heightPx = 0
-    private val fit =
+
+    /** The room the controls leave, with the zoom button among them. */
+    internal val fit =
         MapFit(
             object : MapFit.Host {
                 override val tileSizePx get() = renderer.tileSizePx
@@ -106,7 +108,7 @@ internal class MapModel(
 
                 override fun slideTo(lat: Double, lon: Double) = this@MapModel.slideTo(lat, lon)
 
-                override fun zoomButtonsMoved() {
+                override fun zoomDialMoved() {
                     onButtonChanged?.invoke()
                 }
             },
@@ -570,12 +572,6 @@ internal class MapModel(
      */
     fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) = fit.setControls(frames, pxPerDp, isRound)
 
-    /** The +/- buttons on, the pair's width and height in pixels, or off (null): placed among the controls. */
-    fun setZoomButtons(pairPx: Pair<Float, Float>?) = fit.setZoomButtons(pairPx)
-
-    /** Where the +/- buttons go: left, top, right, bottom in pixels; all zero while off or with no room for them. */
-    val zoomButtons: FloatArray get() = fit.zoomButtons
-
     /**
      * The selected place or the pin, until the user moves the map: clear of the controls that come with it. The map
      * does not go to one that [isFar].
@@ -860,6 +856,8 @@ internal class MapModel(
         if (!aimMark()) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)
+        // The zoom button stays where it was while the map is moved.
+        if (isFollowing) fit.ownPlace = followedView().place(widthPx, heightPx).takeIf { panelWidth > 0 }
         picking.setCamera(lat, lon, zoom)
         val camera = camera()
         val north = -(heading ?: camera.heading)

@@ -22,7 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -64,8 +68,33 @@ internal class SpeedDialAction(
     val perform: () -> Unit,
 )
 
-/** A dial of [actions]: what words of it were seen is kept under its [name], [label] tells it to a screen reader. */
-internal class SpeedDialContent(val name: String, val label: Int, val actions: List<SpeedDialAction>)
+/**
+ * A dial of [actions]: what words of it were seen is kept under its [name], [label] tells it to a screen reader; [look]
+ * is null for the usual one.
+ */
+internal class SpeedDialContent(
+    val name: String,
+    val label: Int,
+    val actions: List<SpeedDialAction>,
+    val look: DialLook? = null,
+)
+
+/**
+ * [opener] is the main button's icon while the dial is folded, [disc] what is drawn of a button. A dial that
+ * [staysOpen] folds by its main button only: its actions are done again and again, and the map beside them is neither
+ * dimmed nor covered, a finger moves it as usual. It has no words and no gesture of a main action.
+ */
+internal class DialLook(
+    val opener: Int,
+    val disc: Dp,
+    val icon: Dp,
+    val colors: DiscColors,
+    val target: Shape = RectangleShape,
+    val staysOpen: Boolean = false,
+)
+
+/** [main] is the surface of the main button. */
+internal class DiscColors(val surface: Color, val edge: Color, val main: Color = surface)
 
 /**
  * One round button at the bottom of the map which opens others out of itself along the rim, as SpeedDial in the watchOS
@@ -77,53 +106,81 @@ internal class SpeedDialContent(val name: String, val label: Int, val actions: L
 internal fun BoxScope.SpeedDial(content: SpeedDialContent, screen: Dp, isOpen: Boolean, onOpen: (Boolean) -> Unit) {
     val density = watchDensity()
     val diameter = with(LocalDensity.current) { screen.toPx() } / density.density
-    InDensity(density) { Dial(content, diameter, isOpen, onOpen) }
+    val places = remember(diameter, content.actions.size) { SpeedDialPlaces(diameter, content.actions.size) }
+    InDensity(density) { Dial(content, places, isOpen, onOpen) }
 }
 
+/** At the [places], in the watch's own dp. */
 @Composable
-private fun BoxScope.Dial(content: SpeedDialContent, diameter: Float, isOpen: Boolean, onOpen: (Boolean) -> Unit) {
+internal fun BoxScope.Dial(content: SpeedDialContent, places: DialPlaces, isOpen: Boolean, onOpen: (Boolean) -> Unit) {
     val actions = content.actions
-    val places = remember(diameter, actions.size) { SpeedDialPlaces(diameter, actions.size) }
+    val look = content.look ?: usualLook()
     val reducesMotion = LocalReduceMotion.current
     val millis = if (reducesMotion) FADE_MS else OPEN_MS
     val progress =
         animateFloatAsState(if (isOpen) 1f else 0f, tween(millis, easing = FastOutSlowInEasing), label = "dial")
     if (isOpen || progress.value > 0) {
-        // Under the buttons: the map is dimmed, and a tap there folds the dial.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = progress.value }
-                .background(palette.panel.copy(alpha = SCRIM_ALPHA))
-                .pointerInput(Unit) { detectTapGestures { onOpen(false) } },
-        )
-        val context = LocalContext.current
         val motion = remember(places, reducesMotion) { DialMotion(places.main, progress, isStill = reducesMotion) }
-        val hasWords = remember { showsWords(context, content.name, actions) }
-        actions.zip(places.actions).forEach { (action, place) ->
-            DialAction(action, place, motion, hasWords) {
-                onOpen(false)
-                action.perform()
-            }
-        }
+        if (!look.staysOpen) Scrim(progress) { onOpen(false) }
+        DialActions(content, look, places, motion) { if (!look.staysOpen) onOpen(false) }
     }
     val single = actions.singleOrNull()
     if (single != null) {
         // At once: not a removal by the gesture.
         val main = if (single.isMain) rememberMainAction(single.label, single.perform) else null
-        Disc(single.look(), at(places.main).overMap(), main, single.perform)
+        Disc(single.face(look, places.main), look, at(places.main).overMap(), main, single.perform)
     } else {
-        val main = if (isOpen) null else rememberMainAction(content.label) { onOpen(true) }
-        val look =
-            DiscLook(
-                if (isOpen) R.drawable.ic_close else R.drawable.ic_more,
+        val main = if (isOpen || look.staysOpen) null else rememberMainAction(content.label) { onOpen(true) }
+        val face =
+            DiscFace(
+                if (isOpen) R.drawable.ic_close else look.opener,
                 if (isOpen) R.string.close else content.label,
                 tint = palette.primaryText,
-                surface = palette.action,
+                surface = look.colors.main,
+                shift = places.main.shift,
             )
-        Disc(look, at(places.main).overMap(), main) { onOpen(!isOpen) }
+        Disc(face, look, at(places.main).overMap(), main) { onOpen(!isOpen) }
     }
 }
+
+@Composable
+private fun BoxScope.DialActions(
+    content: SpeedDialContent,
+    look: DialLook,
+    places: DialPlaces,
+    motion: DialMotion,
+    onAction: () -> Unit,
+) {
+    val context = LocalContext.current
+    val hasWords = remember { !look.staysOpen && showsWords(context, content.name, content.actions) }
+    content.actions.zip(places.actions).forEach { (action, place) ->
+        val perform = {
+            onAction()
+            action.perform()
+        }
+        val main = if (action.isMain) rememberMainAction(action.label, perform) else null
+        Disc(action.face(look, place), look, at(place).then(motion.to(place)), main, perform)
+        place.word?.takeIf { hasWords }?.let { DialWord(action, it, motion.to(place), perform) }
+    }
+}
+
+@Composable
+private fun usualLook() = DialLook(
+    opener = R.drawable.ic_more,
+    disc = DISC,
+    icon = ICON,
+    colors = DiscColors(palette.panel, palette.primaryText.copy(alpha = EDGE_ALPHA), main = palette.action),
+)
+
+// Under the buttons: the map is dimmed, and a tap there folds the dial.
+@Composable
+private fun Scrim(progress: State<Float>, onTap: () -> Unit) = Box(
+    Modifier
+        .fillMaxSize()
+        .graphicsLayer { alpha = progress.value }
+        .background(palette.panel.copy(alpha = SCRIM_ALPHA))
+        .pointerInput(Unit) { detectTapGestures { onTap() } },
+)
 
 // Placed from the middle of the screen, as the dial's places are.
 private fun BoxScope.at(place: SpeedDialPlaces.Place) = Modifier.align(Alignment.Center).offset(place.x.dp, place.y.dp)
@@ -142,22 +199,18 @@ private class DialMotion(
 }
 
 @Composable
-private fun BoxScope.DialAction(
+private fun BoxScope.DialWord(
     action: SpeedDialAction,
-    place: SpeedDialPlaces.Place,
-    motion: DialMotion,
-    hasWord: Boolean,
+    word: SpeedDialPlaces.Word,
+    motion: Modifier,
     onClick: () -> Unit,
 ) {
-    val main = if (action.isMain) rememberMainAction(action.label, onClick) else null
-    Disc(action.look(), at(place).then(motion.to(place)), main, onClick)
-    val word = place.word?.takeIf { hasWord } ?: return
     Box(
         Modifier
             .align(Alignment.Center)
             .offset((word.right - word.width / 2).dp, (word.bottom - TARGET.value / 2).dp)
             .size(word.width.dp, TARGET)
-            .then(motion.to(place)),
+            .then(motion),
         contentAlignment = Alignment.BottomEnd,
     ) {
         Text(
@@ -178,19 +231,26 @@ private fun BoxScope.DialAction(
     }
 }
 
-private class DiscLook(val icon: Int, val label: Int, val tint: Color, val surface: Color)
+private class DiscFace(
+    val icon: Int,
+    val label: Int,
+    val tint: Color,
+    val surface: Color,
+    val shift: DpOffset = DpOffset.Zero,
+)
 
-@Composable
-private fun SpeedDialAction.look() = DiscLook(icon, label, tint, palette.panel)
+private fun SpeedDialAction.face(look: DialLook, place: SpeedDialPlaces.Place) =
+    DiscFace(icon, label, tint, look.colors.surface, place.shift)
 
-// Opaque over the map, in the middle of what a finger needs.
+// In what a finger needs.
 @Composable
-private fun Disc(look: DiscLook, modifier: Modifier, main: MainAction?, onClick: () -> Unit) {
-    val description = stringResource(look.label)
+private fun Disc(face: DiscFace, look: DialLook, modifier: Modifier, main: MainAction?, onClick: () -> Unit) {
+    val description = stringResource(face.label)
     Box(
         modifier =
             modifier
                 .size(TARGET)
+                .clip(look.target)
                 .then(main?.modifier ?: Modifier)
                 .semantics { contentDescription = description }
                 .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
@@ -198,21 +258,22 @@ private fun Disc(look: DiscLook, modifier: Modifier, main: MainAction?, onClick:
     ) {
         Box(
             Modifier
-                .size(DISC)
-                .background(look.surface, CircleShape)
-                .border(1.dp, palette.primaryText.copy(alpha = EDGE_ALPHA), CircleShape),
+                .offset(face.shift.x, face.shift.y)
+                .size(look.disc)
+                .background(face.surface, CircleShape)
+                .border(1.dp, look.colors.edge, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            val face =
+            val icon =
                 @Composable {
                     Icon(
-                        painterResource(look.icon),
+                        painterResource(face.icon),
                         contentDescription = null,
-                        tint = look.tint,
-                        modifier = Modifier.size(ICON),
+                        tint = face.tint,
+                        modifier = Modifier.size(look.icon),
                     )
                 }
-            if (main == null) face() else main.Hint(face)
+            if (main == null) icon() else main.Hint(icon)
         }
     }
 }
@@ -227,13 +288,28 @@ private fun showsWords(context: Context, name: String, actions: List<SpeedDialAc
     return true
 }
 
+/** Where the buttons of a dial are, in dp from the middle of the screen. */
+internal interface DialPlaces {
+    val main: SpeedDialPlaces.Place
+    val actions: List<SpeedDialPlaces.Place>
+}
+
 /**
  * Where the buttons of a [SpeedDial] are, in dp from the middle of a round screen [diameter] wide: the main one at the
  * bottom, the actions from it up along the right rim, the first at the top. What would come to the clock goes to the
  * other side of the main button (the fourth on 192 dp). Each is [TARGET] wide, whole inside the circle.
  */
-internal class SpeedDialPlaces(diameter: Float, count: Int) {
-    class Place(val x: Float, val y: Float, val word: Word? = null)
+internal class SpeedDialPlaces(diameter: Float, count: Int) : DialPlaces {
+    /** What is drawn may be off the target's middle. */
+    class Place(
+        val x: Float,
+        val y: Float,
+        val word: Word? = null,
+        private val shiftX: Float = 0f,
+        private val shiftY: Float = 0f,
+    ) {
+        val shift get() = DpOffset(shiftX.dp, shiftY.dp)
+    }
 
     /** The room for an action's word, from the rim to its button; it grows up from [bottom]. */
     class Word(val right: Float, val bottom: Float, val width: Float, val lines: Int)
@@ -244,8 +320,8 @@ internal class SpeedDialPlaces(diameter: Float, count: Int) {
     // The next target touches the one before it.
     private val step = 2 * asin(TARGET.value / 2 / center)
 
-    val main = Place(0f, center)
-    val actions: List<Place>
+    override val main = Place(0f, center)
+    override val actions: List<Place>
 
     init {
         val beside = min(count, (MAX_ANGLE / step).toInt())
