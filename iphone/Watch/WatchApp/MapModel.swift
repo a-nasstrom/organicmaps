@@ -765,10 +765,12 @@ final class MapModel: NSObject, ObservableObject {
     guard isPicking else { return }
     pickedAt = ProcessInfo.processInfo.systemUptime
     let mark = center, zoom = zoom, core = core, stops = pickStops()
+    let direction = direction.shown
     let position = shownCoordinate ?? kCLLocationCoordinate2DInvalid
     let picked = await withCheckedContinuation { continuation in
       queue.async {
-        continuation.resume(returning: core.map?.pick(at: mark, zoom: zoom, position: position, stops: stops))
+        continuation.resume(returning: core.map?.pick(at: mark, zoom: zoom, position: position, stops: stops,
+                                                      direction: direction))
       }
     }
     guard isPicking, let picked else { return }
@@ -1438,11 +1440,18 @@ final class MapModel: NSObject, ObservableObject {
     var placeDistanceMeters = 0.0
   }
 
+  private static let fingertip: CGFloat = 22
+
+  /// A tap there is on the direction's mark: on its point, or at the edge of the map.
+  func isOnDirectionMark(_ point: CGPoint) -> Bool {
+    direction.isTapped(at: point, radius: Self.fingertip)
+  }
+
   func tap(atScreenPoint point: CGPoint) async -> Tap? {
     guard let map, sizePx.width > 0 else { return nil }
     let camera = camera, core = core
     // A fingertip around the point: lines are thin on a watch.
-    let radiusPx = 22 * scale
+    let radiusPx = Self.fingertip * scale
     let pointPx = CGPoint(x: point.x * scale, y: point.y * scale)
     let coordinate = coordinate(atPointPx: pointPx, map: map, camera: camera)
     // On the map leaned back it is longer ahead than across.

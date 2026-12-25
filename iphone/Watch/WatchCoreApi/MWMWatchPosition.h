@@ -138,9 +138,10 @@ NS_SWIFT_NAME(WatchLists)
                                   alongTrack:(BOOL)isAlongTrack
                           addingDestinations:(BOOL)isAddingDestinations
                                   routePoint:(BOOL)isRoutePoint
+                             directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
                                       marked:(BOOL)isMarked
-    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:isAddingDestinations:isRoutePoint:hasPhoneRoute:isMarked:));
+    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:isAddingDestinations:isRoutePoint:isDirectionTarget:hasPhoneRoute:isMarked:));
 /// Where a new stop goes among those of a planned route (wearable::GetStopIndex).
 + (NSInteger)indexOfStop:(CLLocation *)stop
                    among:(NSArray<CLLocation *> *)stops
@@ -346,6 +347,8 @@ NS_SWIFT_NAME(WatchPointDirection)
 - (void)clear;
 /// Invalid without one.
 @property(nonatomic, readonly) CLLocationCoordinate2D target;
+/// Empty without one, or when it was set so.
+@property(nonatomic, readonly) NSString * name;
 /// To be kept after a change and once the point is reached; empty without a target.
 @property(nonatomic, readonly) NSString * saved;
 /// Whether the point is reached: true once for a target. It stays until it is cleared.

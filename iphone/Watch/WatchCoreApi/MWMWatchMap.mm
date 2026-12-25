@@ -756,8 +756,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 - (wearable::PickedPoint const &)pickUnder:(m2::PointD const &)mark
                                       zoom:(double)zoom
                                      stops:(std::vector<wearable::PickStop> const &)stops
+                                 direction:(std::optional<wearable::PointDirection::Target> const &)direction
 {
-  _picked = _framework->Pick(_placedFrame, _placed, mark, zoom, _picked, stops);
+  _picked = _framework->Pick(_placedFrame, _placed, mark, zoom, _picked, stops, direction);
   return _picked;
 }
 
@@ -1179,13 +1180,20 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Direction);
                       zoom:(double)zoom
                   position:(CLLocationCoordinate2D)position
                      stops:(NSArray<MWMWatchMapBookmark *> *)stops
+                 direction:(MWMWatchMapBookmark *)direction
 {
   std::vector<wearable::PickStop> routeStops;
   routeStops.reserve(stops.count);
   for (MWMWatchMapBookmark * stop in stops)
     routeStops.push_back(
         {mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude), stop.name.UTF8String});
-  auto const & picked = [self pickUnder:mercator::FromLatLon(mark.latitude, mark.longitude) zoom:zoom stops:routeStops];
+  std::optional<wearable::PointDirection::Target> target;
+  if (direction)
+    target = {{direction.coordinate.latitude, direction.coordinate.longitude}, direction.name.UTF8String};
+  auto const & picked = [self pickUnder:mercator::FromLatLon(mark.latitude, mark.longitude)
+                                   zoom:zoom
+                                  stops:routeStops
+                              direction:target];
   std::optional<m2::PointD> user;
   if (CLLocationCoordinate2DIsValid(position))
     user = mercator::FromLatLon(position.latitude, position.longitude);
@@ -1288,6 +1296,16 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Direction);
           .hasTarget = marks.m_target.has_value(),
           .hasEdge = marks.m_edge.has_value(),
           .hasText = marks.m_text.has_value()};
+}
+
++ (BOOL)isTap:(CGPoint)tap onDirectionMarks:(MWMWatchDirectionMarks)marks radius:(double)radius
+{
+  wearable::DirectionMarks shown;
+  if (marks.hasTarget)
+    shown.m_target = {marks.target.x, marks.target.y};
+  if (marks.hasEdge)
+    shown.m_edge = {marks.edge.x, marks.edge.y};
+  return wearable::IsOnDirectionMark(shown, {tap.x, tap.y}, radius);
 }
 
 @end

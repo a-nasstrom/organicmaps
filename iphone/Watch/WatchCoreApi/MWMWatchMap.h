@@ -449,11 +449,14 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchMap (PickPoint)
 /// What is under the mark over this point of the map at this zoom, by the last frame
 /// (wearable::WearableFramework::Pick). `position` is the user's, invalid while not known. Once the mark is on what was
-/// told last, that stays. `stops` are those of the route that may be taken out, with their names (+mayRemoveStop...).
+/// told last, that stays. `stops` are those of the route that may be taken out, with their names (+mayRemoveStop...),
+/// `direction` the point the direction to which is shown.
 - (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark
                       zoom:(double)zoom
                   position:(CLLocationCoordinate2D)position
-                     stops:(NSArray<MWMWatchMapBookmark *> *)stops NS_SWIFT_NAME(pick(at:zoom:position:stops:));
+                     stops:(NSArray<MWMWatchMapBookmark *> *)stops
+                 direction:(nullable MWMWatchMapBookmark *)direction
+    NS_SWIFT_NAME(pick(at:zoom:position:stops:direction:));
 /// A stop may be taken out of the route, to skip it while the route is followed (wearable::MayRemoveStop).
 + (BOOL)mayRemoveStopOfPlanned:(BOOL)isPlanned
                       followed:(BOOL)isFollowed
@@ -514,6 +517,10 @@ typedef struct NS_SWIFT_NAME(WatchDirectionMarks)
                                       tilt:(double)tiltDegrees
                                     sizePx:(CGSize)sizePx
     NS_SWIFT_NAME(directionMarks(to:position:textSizePx:controls:pxPerPoint:panelWidth:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+/// A tap there takes the direction: a mark is within the radius (wearable::IsOnDirectionMark).
++ (BOOL)isTap:(CGPoint)tap
+    onDirectionMarks:(MWMWatchDirectionMarks)marks
+              radius:(double)radius NS_SWIFT_NAME(isTap(_:on:radius:));
 @end
 
 NS_ASSUME_NONNULL_END

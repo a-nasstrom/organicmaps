@@ -831,7 +831,7 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
 {
   using wearable::screen::OutingPhase;
   // Every flag alone and none, in every phase.
-  for (int flag = -1; flag < 6; ++flag)
+  for (int flag = -1; flag < 7; ++flag)
   {
     for (auto const phase : {OutingPhase::Idle, OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})
     {
@@ -841,6 +841,7 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
                                                         alongTrack:flag == 1
                                                 addingDestinations:flag == 2
                                                         routePoint:flag == 3
+                                                   directionTarget:flag == 6
                                                         phoneRoute:flag == 4
                                                             marked:flag == 5])
         actions.push_back(static_cast<wearable::screen::PlaceAction>(action.intValue));
@@ -850,6 +851,7 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
                                                     .m_isAlongTrack = flag == 1,
                                                     .m_isAddingDestinations = flag == 2,
                                                     .m_isRoutePoint = flag == 3,
+                                                    .m_isDirectionTarget = flag == 6,
                                                     .m_hasPhoneRoute = flag == 4,
                                                     .m_isMarked = flag == 5}),
                  (flag));
@@ -871,7 +873,9 @@ UNIT_TEST(WatchBridge_PointDirection)
   auto * direction = [[MWMWatchPointDirection alloc] initWithSaved:nil];
   TEST(!CLLocationCoordinate2DIsValid(direction.target), ());
   TEST_EQUAL(direction.saved.length, 0, ());
+  TEST_EQUAL(direction.name.length, 0, ());
   [direction setTarget:CLLocationCoordinate2DMake(46.6384, 14.2876) name:@"Хижина"];
+  TEST([direction.name isEqualToString:@"Хижина"], ());
   TEST(![direction onPosition:CLLocationCoordinate2DMake(46.65, 14.2876)], ());
   TEST([direction onPosition:CLLocationCoordinate2DMake(46.6384, 14.2876)], ());
   TEST_GREATER([direction distanceFrom:CLLocationCoordinate2DMake(46.65, 14.2876)].length, 0, ());
