@@ -897,14 +897,13 @@ PickedPoint WearableFramework::Pick(Frame const & frame, cpu_render::PlacedOverl
     picked.m_kind = PickedPoint::Kind::Place;
     picked.m_point = FromScreen(ground, target->m_anchor);
     picked.m_featureId = target->m_featureId;
-    picked.m_name = target->m_name;
-    if (picked.m_name.empty())
-    {
-      if (last.m_featureId == target->m_featureId)
-        picked.m_name = last.m_name;
-      else if (auto const info = GetPlaceInfo(*m_dataSource, target->m_featureId, m_params.m_lang))
-        picked.m_name = info->m_title;
-    }
+    // Not by its label on the map, which of a house is its number.
+    if (!target->m_featureId.IsValid())
+      picked.m_name = target->m_name;
+    else if (last.m_featureId == target->m_featureId)
+      picked.m_name = last.m_name;
+    else
+      picked.m_name = GetPlaceTitle(*m_dataSource, target->m_featureId, m_params.m_lang);
   }
 
   auto const junction = FindJunction(*m_dataSource, mark, radiusPx * unitsPerPx, zoom,

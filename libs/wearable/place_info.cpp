@@ -4,8 +4,11 @@
 
 #include "editor/ui2oh.hpp"
 
+#include "search/reverse_geocoder.hpp"
+
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/map_object.hpp"
 
 #include "platform/localization.hpp"
@@ -39,6 +42,45 @@ std::string GetOsmDescription(osm::MapObject const & object, int8_t lang)
   if (description.empty())
     description = descriptions.GetFirstString();
   return std::string(description);
+}
+
+feature::NameParamsOut GetNames(StringUtf8Multilang const & names, FeatureID const & id, int8_t lang)
+{
+  feature::NameParamsOut out;
+  feature::GetPreferredNames({names, id.m_mwmId.GetInfo()->GetRegionData(), lang, true /* allowTranslit */}, out);
+  return out;
+}
+
+// "Main Street, 7" of a house, as the search calls it, or its number alone when the street is not known. Empty for the
+// rest: a café without a name is told by its type, though it has a number too.
+std::string GetHouseAddress(DataSource const & dataSource, FeatureType & feature, int8_t lang)
+{
+  feature::TypesHolder types(feature);
+  types.SortBySpec();
+  if (!ftypes::IsAddressChecker::Instance()(types.GetBestType()))
+    return {};
+  search::ReverseGeocoder::Address address;
+  if (!search::ReverseGeocoder(dataSource).GetExactAddress(feature, address, true /* placeAsStreet */))
+    return feature.GetHouseNumber();
+  auto const street = GetNames(address.m_street.m_multilangName, feature.GetID(), lang);
+  return address.FormatStreetHN(std::string(street.GetPrimary()));
+}
+
+struct Title
+{
+  std::string m_primary;
+  std::string m_secondary;
+  bool m_isType = false;
+};
+
+Title GetTitle(DataSource const & dataSource, FeatureType & feature, PlaceObject const & object, int8_t lang)
+{
+  auto const names = GetNames(object.GetNameMultilang().ToBuffer(), feature.GetID(), lang);
+  if (auto const name = names.GetPrimary(); !name.empty())
+    return {std::string(name), std::string(names.secondary)};
+  if (auto address = GetHouseAddress(dataSource, feature, lang); !address.empty())
+    return {std::move(address), {}};
+  return {object.GetLocalizedType(), {}, true /* m_isType */};
 }
 
 int ToMinutes(osmoh::Time const & time)
@@ -94,17 +136,10 @@ std::optional<PlaceInfo> GetPlaceInfo(DataSource const & dataSource, FeatureID c
   PlaceInfo info;
 
   auto const deviceLang = StringUtf8Multilang::GetLangIndex(lang);
-  auto const & regionData = id.m_mwmId.GetInfo()->GetRegionData();
-  feature::NameParamsOut names;
-  feature::GetPreferredNames({object.GetNameMultilang().ToBuffer(), regionData, deviceLang, true /* allowTranslit */},
-                             names);
-  info.m_title = names.GetPrimary();
-  bool const hasName = !info.m_title.empty();
-  if (hasName)
-    info.m_secondaryTitle = names.secondary;
-  else
-    info.m_title = object.GetLocalizedType();
-  info.m_types = object.GetLocalizedAllTypes(hasName /* withMainType */);
+  auto title = GetTitle(dataSource, *feature, object, deviceLang);
+  info.m_title = std::move(title.m_primary);
+  info.m_secondaryTitle = std::move(title.m_secondary);
+  info.m_types = object.GetLocalizedAllTypes(!title.m_isType /* withMainType */);
   info.m_cuisines = object.FormatCuisines();
 
   using feature::Metadata;
@@ -121,8 +156,23 @@ std::optional<PlaceInfo> GetPlaceInfo(DataSource const & dataSource, FeatureID c
 
   info.m_description = GetOsmDescription(object, deviceLang);
   descriptions::Loader loader(dataSource);
-  info.m_wikiDescription = loader.GetWikiDescription(id, feature::GetDescriptionLangPriority(regionData, deviceLang));
+  info.m_wikiDescription = loader.GetWikiDescription(
+      id, feature::GetDescriptionLangPriority(id.m_mwmId.GetInfo()->GetRegionData(), deviceLang));
   return info;
+}
+
+std::string GetPlaceTitle(DataSource const & dataSource, FeatureID const & id, std::string const & lang)
+{
+  std::string title;
+  if (!id.IsValid() || !id.m_mwmId.IsAlive())
+    return title;
+  dataSource.ReadFeature([&](FeatureType & feature)
+  {
+    PlaceObject object;
+    object.SetFromFeatureType(feature);
+    title = GetTitle(dataSource, feature, object, StringUtf8Multilang::GetLangIndex(lang)).m_primary;
+  }, id);
+  return title;
 }
 
 std::vector<std::string> FormatCoordinates(ms::LatLon const & latLon)
