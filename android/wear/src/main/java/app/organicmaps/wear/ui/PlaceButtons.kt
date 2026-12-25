@@ -89,7 +89,7 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
     val white = palette.primaryText
     return when (this) {
         PlaceAction.ROUTE_TO ->
-            PlaceActionLook(R.drawable.ic_route_finish, R.string.p2p_to_here, palette.action)
+            PlaceActionLook(R.drawable.ic_route_finish, R.string.p2p_to_here, palette.flagTo)
 
         PlaceAction.ROUTE_FROM -> PlaceActionLook(R.drawable.ic_route_start, R.string.p2p_from_here, white)
 
@@ -97,20 +97,20 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
             PlaceActionLook(R.drawable.ic_route_add_stop, R.string.placepage_add_stop, white)
 
         PlaceAction.ADD_DESTINATION ->
-            PlaceActionLook(R.drawable.ic_route_add_next, R.string.route_add_destination, palette.action)
+            PlaceActionLook(R.drawable.ic_route_add_next, R.string.route_add_destination, palette.flagTo)
 
         PlaceAction.REMOVE_POINT -> {
             val isStop = pointKind == Navigator.PointKind.STOP
             val label = if (isStop) R.string.placepage_remove_stop else R.string.delete
-            PlaceActionLook(R.drawable.ic_route_remove, label, palette.danger)
+            PlaceActionLook(R.drawable.ic_route_remove, label, palette.bin)
         }
 
         PlaceAction.DIRECTION -> PlaceActionLook(R.drawable.ic_direction, R.string.watch_direction, white)
 
         PlaceAction.ADD_TO_MARKS ->
-            PlaceActionLook(R.drawable.ic_heart, R.string.watch_add_to_marks, white)
+            PlaceActionLook(R.drawable.ic_heart, R.string.watch_add_to_marks, palette.heartOutline)
 
         PlaceAction.REMOVE_FROM_MARKS ->
-            PlaceActionLook(R.drawable.ic_heart_filled, R.string.watch_remove_from_marks, palette.heart)
+            PlaceActionLook(R.drawable.ic_heart_filled, R.string.watch_remove_from_marks, palette.heartFilled)
     }
 }

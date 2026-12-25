@@ -2054,6 +2054,10 @@ Rules:
 - On Wear OS a running line fades out over 6 dp at its ends, and at the rim of a round screen where the rim comes first,
   rather than being cut there. A line that fits is not faded.
 - On Wear OS the icons of a list have one width, and its captions begin on one line (`IconSlot` in `ListRows.kt`).
+- The flag, the bin and the heart have one color by what they tell on every screen, as on watchOS: the flag that leads
+  to a place is of the action, the flag of the finish is of the text (green among the places ahead, as each kind has its
+  color there, and warm in the side panel's line), a removal is red, a saved place's heart is filled and red, the outline
+  is of the text. On Wear OS they are named in `LocalPalette.kt`.
 
 Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
 then running. Tests: `MarqueeFadeTest`.

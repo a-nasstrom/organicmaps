@@ -96,7 +96,7 @@ internal fun HeartRateChart(samples: List<Sample>, average: Double?, maximum: Do
             average?.let { stringResource(R.string.watch_average) + " ${it.roundToInt()}" },
             maximum?.let { stringResource(R.string.watch_maximum) + " ${it.roundToInt()}" },
         )
-    val plain = palette.heart
+    val plain = palette.heartFilled
     ChartCard(R.string.watch_heart_rate, plain, told.joinToString(SEPARATOR)) {
         drawChart(points, HEART_PADDING, level = average) { heartColor(it, maxHeartRate, plain) }
     }
