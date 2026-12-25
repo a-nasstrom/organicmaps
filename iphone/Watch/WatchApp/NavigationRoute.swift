@@ -220,6 +220,8 @@ struct RouteOverviewScreen: View {
           Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
             .foregroundStyle(.secondary)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         // The arrival after the approach too, with the user's rests; "+1" on the next day.
         let arrival = Date.now.addingTimeInterval(navigator.arrivalSeconds)
         Text(arrival, style: .time) + Text(Navigator.arrivalDayMark(arrival: arrival, now: .now))
@@ -230,6 +232,8 @@ struct RouteOverviewScreen: View {
           Label(warning.text, systemImage: "sun.horizon.fill")
             .font(.footnote)
             .foregroundStyle(warning.isDark ? palette.danger : palette.accent)
+            // Lines of whole words, as RowText.
+            .typesettingLanguage(.init(languageCode: .english))
         }
       }
     case .idle:
@@ -522,43 +526,42 @@ struct CompositionView: View {
       .frame(height: 8)
       // Off the card's edge, as the charts.
       .padding(.vertical, 4)
-      ForEach(parts) { part in
-        // The numbers under a name that needs the line.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 4) {
-            sign(part)
-            Text(part.name)
-              .lineLimit(1)
-            Spacer(minLength: 0)
-            numbers(part, total: total)
-          }
-          VStack(alignment: .trailing, spacing: 0) {
-            HStack(spacing: 4) {
-              sign(part)
-              RowText(part.name, style: .caption2)
-            }
-            numbers(part, total: total)
-          }
-        }
-        .font(.caption2)
+      // One line each: the lengths too where every name has room beside them, else the shares alone.
+      ViewThatFits(in: .horizontal) {
+        rows(total: total, withLength: true)
+        rows(total: total, withLength: false)
       }
     }
   }
 
-  private func sign(_ part: RoutePart) -> some View {
-    Circle()
-      .fill(part.color)
-      .frame(width: 8, height: 8)
-  }
-
-  private func numbers(_ part: RoutePart, total: Double) -> some View {
-    HStack(spacing: 4) {
-      Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
-      Text(WatchDistance(value: part.meters, unit: .meters).formatted)
-        .foregroundStyle(.secondary)
-        .frame(minWidth: 44, alignment: .trailing)
+  private func rows(total: Double, withLength: Bool) -> some View {
+    VStack(spacing: 6) {
+      ForEach(parts) { part in
+        HStack(spacing: 4) {
+          Circle()
+            .fill(part.color)
+            .frame(width: 8, height: 8)
+          if withLength {
+            Text(part.name)
+              .lineLimit(1)
+            Spacer(minLength: 0)
+          } else {
+            // Runs where even so it does not fit.
+            MarqueeText(text: part.name)
+          }
+          Group {
+            Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
+            if withLength {
+              Text(WatchDistance(value: part.meters, unit: .meters).formatted)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 44, alignment: .trailing)
+            }
+          }
+          .monospacedDigit()
+          .fixedSize()
+        }
+      }
     }
-    .monospacedDigit()
-    .fixedSize()
+    .font(.caption2)
   }
 }
