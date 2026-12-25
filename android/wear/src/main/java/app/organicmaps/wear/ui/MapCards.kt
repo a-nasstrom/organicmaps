@@ -58,7 +58,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
     BottomCard(
-        CardTitle(title, isCoordinates = state.isSelectionUnnamed),
+        title,
         onClose = null,
         modifier = modifier,
         onOpen = onOpen,
@@ -118,7 +118,7 @@ internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Uni
     // What the download brings: the world maps and the terrain with the first map too (the core's).
     val size = Formatter.formatShortFileSize(LocalContext.current, rememberShownSize(maps, map.id, map.sizeBytes))
     val offered = download == null || download == MapDownloads.State.Failed
-    BottomCard(CardTitle(map.name), onClose = onClose, modifier = modifier) {
+    BottomCard(map.name, onClose = onClose, modifier = modifier) {
         Box(Modifier.weight(1f)) {
             when (download) {
                 is MapDownloads.State.Downloading -> Progress(download.progress)
@@ -158,7 +158,7 @@ internal fun RoutePointHint(
             else -> R.string.choose_destination
         }
     BottomCard(
-        CardTitle(stringResource(title)),
+        stringResource(title),
         onClose = navigator::stopAsking,
         modifier = modifier,
     ) {
@@ -212,7 +212,7 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
 // than cut; under it what it tells, its actions and the cross, unless that is elsewhere.
 @Composable
 private fun BottomCard(
-    title: CardTitle,
+    title: String,
     onClose: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
@@ -253,30 +253,17 @@ private fun BottomCard(
 // A touch on a panel over the map stays there, rather than reach the map under it.
 internal fun Modifier.keepTouches() = pointerInput(Unit) {}
 
-// A long name runs along its line, rather than cut; coordinates read at a glance on two lines, at font scale 1.3 too.
+// A long name and coordinates run along their line, rather than cut: a second one makes the card too high.
 @Composable
-private fun Title(title: CardTitle) {
-    val text = title.text
-    if (title.isCoordinates) {
-        Text(
-            text.replace(", ", ",\n"),
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 2,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-        return
-    }
+private fun Title(title: String) {
     Text(
-        text,
+        title,
         // The watchOS footnote, 13 points.
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         modifier = Modifier.padding(end = 8.dp).marquee(),
     )
 }
-
-/** A card's title; coordinates are read at a glance on two lines. */
-private class CardTitle(val text: String, val isCoordinates: Boolean = false)
 
 @Composable
 private fun Subtitle(text: String) {

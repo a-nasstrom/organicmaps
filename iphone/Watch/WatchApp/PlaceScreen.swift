@@ -412,24 +412,9 @@ struct PlaceCard: View {
               MarkPartsView(parts: WatchPickMarkPart.directionTarget(in: model.view), side: 24)
             }
             VStack(alignment: .leading, spacing: 0) {
-              if app.isSelectionUnnamed {
-                // The coordinates read at a glance, on two lines where one is short, rather than running.
-                ViewThatFits(in: .horizontal) {
-                  Text(app.selectionTitle)
-                    .lineLimit(1)
-                  Text(app.selectionTitle.replacingOccurrences(of: ", ", with: ",\n"))
-                    // Lower beside the panel, for the point to be seen over the card on 40 mm; narrower beside a mark.
-                    .font((isBesidePanel || place.hasMark ? Font.system(size: 11) : .footnote)
-                      .weight(.semibold).monospacedDigit())
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                }
-                .font(.footnote.weight(.semibold).monospacedDigit())
-              } else {
-                // A long name runs along its line, rather than cut.
-                MarqueeText(text: app.selectionTitle)
-                  .font(.footnote.weight(.semibold))
-              }
+              // A long name and the coordinates run along their line: a second one makes the card too high.
+              MarqueeText(text: app.selectionTitle)
+                .font(.footnote.weight(.semibold))
               DistanceReader(user: model.user, place: place.coordinate) { distance in
                 // As the phone's preview: the height above the sea and the distance from the user.
                 let facts = [app.selectionElevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) },
