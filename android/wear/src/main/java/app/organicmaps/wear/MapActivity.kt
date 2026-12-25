@@ -146,6 +146,8 @@ class MapActivity : ComponentActivity() {
     override fun onStop() {
         session.phoneRoute.pause()
         session.model.setScreen(visible = false, alwaysOn = false)
+        // Opened for one action at once: back later, the map is looked at first.
+        session.state.openPlaceDial(false)
         super.onStop()
     }
 

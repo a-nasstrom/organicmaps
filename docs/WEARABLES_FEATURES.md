@@ -318,6 +318,7 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.
+- It folds when the screen dims and when the app is left.
 
 Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `WatchBridge_PlaceActionsAreTheCore`,
 `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
