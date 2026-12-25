@@ -39,6 +39,26 @@ typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
   MWMWatchMenuEntrySettings,
 } NS_SWIFT_NAME(WatchMenuEntry);
 
+/// What goes on on the map (wearable::screen::OutingPhase).
+typedef NS_ENUM(NSInteger, MWMWatchOutingPhase) {
+  MWMWatchOutingPhaseIdle,
+  MWMWatchOutingPhaseBuilding,
+  MWMWatchOutingPhasePreview,
+  MWMWatchOutingPhaseNavigating,
+} NS_SWIFT_NAME(WatchOutingPhase);
+
+/// The actions with a place (wearable::screen::PlaceAction), in the core's order.
+typedef NS_ENUM(NSInteger, MWMWatchPlaceAction) {
+  MWMWatchPlaceActionRouteTo,
+  MWMWatchPlaceActionRouteFrom,
+  MWMWatchPlaceActionAddStop,
+  MWMWatchPlaceActionAddDestination,
+  MWMWatchPlaceActionRemovePoint,
+  MWMWatchPlaceActionDirection,
+  MWMWatchPlaceActionAddToMarks,
+  MWMWatchPlaceActionRemoveFromMarks,
+} NS_SWIFT_NAME(WatchPlaceAction);
+
 /// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
 typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowOutingScreenGroup,
@@ -111,6 +131,20 @@ NS_SWIFT_NAME(WatchLists)
 /// The entries wanted during an outing, rows after its cards.
 + (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
                                       direction:(BOOL)hasDirection NS_SWIFT_NAME(outingMenu(hasPosition:hasDirection:));
+/// What can be done with the place chosen on the map, each at once (wearable::screen::GetPlaceActions).
++ (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
+                                   recording:(BOOL)isRecording
+                                  alongTrack:(BOOL)isAlongTrack
+                          addingDestinations:(BOOL)isAddingDestinations
+                                  routePoint:(BOOL)isRoutePoint
+                                  phoneRoute:(BOOL)hasPhoneRoute
+                                      marked:(BOOL)isMarked
+    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:isAddingDestinations:isRoutePoint:hasPhoneRoute:isMarked:));
+/// Where a new stop goes among those of a planned route (wearable::GetStopIndex).
++ (NSInteger)indexOfStop:(CLLocation *)stop
+                   among:(NSArray<CLLocation *> *)stops
+                    from:(CLLocation *)start
+                      to:(CLLocation *)finish NS_SWIFT_NAME(index(ofStop:among:from:to:));
 + (NSArray<NSNumber *> *)settings;
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout

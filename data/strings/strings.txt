@@ -50503,6 +50503,27 @@ en = Direction
 ru = Направление
 uk = Напрямок
 
+[watch_place_actions]
+comment = Watch apps: the button on a place's card over the map; opens the list of what can be done with the place: a route there or from there, the direction, adding it to the marks. Short.
+tags = android-wear,apple-watch
+en = Actions
+ru = Действия
+uk = Дії
+
+[watch_add_to_marks]
+comment = Watch apps: a row in the list of a place's actions (see watch_place_actions): saves the place to the user's marks at once. Not "Save": it would read as a confirmation. Short.
+tags = android-wear,apple-watch
+en = Add to marks
+ru = В метки
+uk = До міток
+
+[watch_remove_from_marks]
+comment = Watch apps: instead of watch_add_to_marks for a place saved before. Short.
+tags = android-wear,apple-watch
+en = Remove from marks
+ru = Убрать из меток
+uk = Прибрати з міток
+
 [watch_clear_direction]
 comment = Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short.
 tags = android-wear,apple-watch

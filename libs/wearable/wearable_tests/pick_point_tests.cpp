@@ -92,6 +92,20 @@ UNIT_TEST(PickPoint_StopsToRemove)
   TEST(!GetNearestStop(stops, point, 0.0004), ());
 }
 
+UNIT_TEST(PickPoint_StopGoesWhereTheWayGrowsLeast)
+{
+  auto const at = [](double x, double y) { return m2::PointD(27.5 + x * 0.01, 64.2 + y * 0.01); };
+  m2::PointD const start = at(0, 0), finish = at(3, 0);
+  TEST_EQUAL(GetStopIndex(start, {}, finish, at(5, 5)), 0, ());
+  std::vector<m2::PointD> const stops = {at(1, 0), at(2, 0)};
+  TEST_EQUAL(GetStopIndex(start, stops, finish, at(0.5, 0.2)), 0, ());
+  TEST_EQUAL(GetStopIndex(start, stops, finish, at(1.5, 0.2)), 1, ());
+  TEST_EQUAL(GetStopIndex(start, stops, finish, at(2.5, -0.2)), 2, ());
+  TEST_EQUAL(GetStopIndex(start, stops, finish, at(4, 0)), 2, ("Beyond the finish"));
+  // A round trip: by its sides, not by the nearest point.
+  TEST_EQUAL(GetStopIndex(start, {at(2, 0), at(2, 2), at(0, 2)}, start, at(-0.2, 1)), 3, ());
+}
+
 UNIT_TEST(PickPoint_Detail)
 {
   auto const units = measurement_utils::GetMeasurementUnits();

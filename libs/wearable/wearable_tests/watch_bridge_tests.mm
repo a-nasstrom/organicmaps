@@ -827,6 +827,45 @@ UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
   }
 }
 
+UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
+{
+  using wearable::screen::OutingPhase;
+  // Every flag alone and none, in every phase.
+  for (int flag = -1; flag < 6; ++flag)
+  {
+    for (auto const phase : {OutingPhase::Idle, OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})
+    {
+      std::vector<wearable::screen::PlaceAction> actions;
+      for (NSNumber * action in [MWMWatchLists placeActionsInPhase:static_cast<MWMWatchOutingPhase>(phase)
+                                                         recording:flag == 0
+                                                        alongTrack:flag == 1
+                                                addingDestinations:flag == 2
+                                                        routePoint:flag == 3
+                                                        phoneRoute:flag == 4
+                                                            marked:flag == 5])
+        actions.push_back(static_cast<wearable::screen::PlaceAction>(action.intValue));
+      TEST_EQUAL(actions,
+                 wearable::screen::GetPlaceActions({.m_phase = phase,
+                                                    .m_isRecording = flag == 0,
+                                                    .m_isAlongTrack = flag == 1,
+                                                    .m_isAddingDestinations = flag == 2,
+                                                    .m_isRoutePoint = flag == 3,
+                                                    .m_hasPhoneRoute = flag == 4,
+                                                    .m_isMarked = flag == 5}),
+                 (flag));
+    }
+  }
+}
+
+UNIT_TEST(WatchBridge_StopIndexIsTheCore)
+{
+  auto const at = [](double lon) { return [[CLLocation alloc] initWithLatitude:46.62 longitude:lon]; };
+  NSArray<CLLocation *> * stops = @[at(14.31), at(14.32)];
+  TEST_EQUAL([MWMWatchLists indexOfStop:at(14.305) among:stops from:at(14.30) to:at(14.33)], 0, ());
+  TEST_EQUAL([MWMWatchLists indexOfStop:at(14.315) among:stops from:at(14.30) to:at(14.33)], 1, ());
+  TEST_EQUAL([MWMWatchLists indexOfStop:at(14.325) among:stops from:at(14.30) to:at(14.33)], 2, ());
+}
+
 UNIT_TEST(WatchBridge_PointDirection)
 {
   auto * direction = [[MWMWatchPointDirection alloc] initWithSaved:nil];

@@ -4,13 +4,17 @@
 
 #include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
+#include "wearable/pick_point.hpp"
 #include "wearable/point_direction.hpp"
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 #include "wearable/screen_lists.hpp"
 
+#include "geometry/mercator.hpp"
+
 #include <algorithm>
 #include <optional>
+#include <vector>
 
 namespace
 {
@@ -53,6 +57,14 @@ SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Maps);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Layers);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ShareLocation);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Settings);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RouteTo);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RouteFrom);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddStop);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddDestination);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemovePoint);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, Direction);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddToMarks);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemoveFromMarks);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StartCountdown);
@@ -130,6 +142,37 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 + (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition direction:(BOOL)hasDirection
 {
   return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition), static_cast<bool>(hasDirection)));
+}
+
++ (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
+                                   recording:(BOOL)isRecording
+                                  alongTrack:(BOOL)isAlongTrack
+                          addingDestinations:(BOOL)isAddingDestinations
+                                  routePoint:(BOOL)isRoutePoint
+                                  phoneRoute:(BOOL)hasPhoneRoute
+                                      marked:(BOOL)isMarked
+{
+  return Numbers(wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
+                                                    .m_isRecording = static_cast<bool>(isRecording),
+                                                    .m_isAlongTrack = static_cast<bool>(isAlongTrack),
+                                                    .m_isAddingDestinations = static_cast<bool>(isAddingDestinations),
+                                                    .m_isRoutePoint = static_cast<bool>(isRoutePoint),
+                                                    .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                                    .m_isMarked = static_cast<bool>(isMarked)}));
+}
+
++ (NSInteger)indexOfStop:(CLLocation *)stop
+                   among:(NSArray<CLLocation *> *)stops
+                    from:(CLLocation *)start
+                      to:(CLLocation *)finish
+{
+  auto const point = [](CLLocation * location)
+  { return mercator::FromLatLon(location.coordinate.latitude, location.coordinate.longitude); };
+  std::vector<m2::PointD> points;
+  points.reserve(stops.count);
+  for (CLLocation * other in stops)
+    points.push_back(point(other));
+  return static_cast<NSInteger>(wearable::GetStopIndex(point(start), points, point(finish), point(stop)));
 }
 
 + (NSArray<NSNumber *> *)settings

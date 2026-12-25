@@ -88,7 +88,8 @@ final class Navigator: ObservableObject {
   @Published private(set) var stops: [Stop] = []
   /// Where the planned route starts when not at the user's position, as the phone's "Route from".
   @Published private(set) var startPoint: Stop?
-  /// The finish chosen while no start is known: the route is built once the start is chosen.
+  /// The finish chosen while the user's position is not known: the route is built from the first one, or from a start
+  /// chosen meanwhile.
   @Published private(set) var waitingDestination: Destination?
   @Published private(set) var route: WatchPolyline?
   /// The approach from the user to the route's start when it is far (over 60 m), guided before the route and
@@ -196,7 +197,7 @@ final class Navigator: ObservableObject {
   /// Along the GPS positions since the start, as the core's session counts the way.
   @Published private(set) var traveledMeters = 0.0
   private var router: WatchRouter?
-  private var isFollowingTrack = false
+  private(set) var isFollowingTrack = false
   /// When the route is built anew from where the user is: the core's pauses and give-up (wearable::RouteRebuild).
   private let rebuildPolicy = WatchRouteRebuild()
   private var isUpdating = false
@@ -373,10 +374,17 @@ final class Navigator: ObservableObject {
     return index < letters.count ? String(letters[index]) : "\(index + 2)"
   }
 
-  /// The stop goes after the others, before the finish, as the phone's "Add stop".
+  /// The stop goes into the middle of the way, where it lengthens it least: the core's rule.
   func addStop(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAddStop, let destination else { return }
-    build(to: destination, from: planningStart, stops: stops + [Stop(name: name, coordinate: coordinate)])
+    var added = stops
+    let location = { (point: CLLocationCoordinate2D) in CLLocation(latitude: point.latitude, longitude: point.longitude) }
+    let index = planningStart.map {
+      WatchLists.index(ofStop: location(coordinate), among: stops.map { location($0.coordinate) }, from: $0,
+                       to: location(destination.coordinate))
+    }
+    added.insert(Stop(name: name, coordinate: coordinate), at: index ?? stops.count)
+    build(to: destination, from: planningStart, stops: added)
   }
 
   /// Planning, or navigating, to skip one: the core's rule.
@@ -411,12 +419,11 @@ final class Navigator: ObservableObject {
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
     guard canChangeRoute else { return }
-    // Without the user's position the finish waits for a start chosen on the map, as the phone asks.
+    // From the user at once; without a position yet, once it is known.
     guard planningStart != nil else {
       waitingDestination = destination
       return
     }
-    waitingDestination = nil
     build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
   }
 
@@ -465,7 +472,6 @@ final class Navigator: ObservableObject {
     guard phase != .navigating else { return }
     startPoint = point
     if destination == nil, let waitingDestination {
-      self.waitingDestination = nil
       build(to: waitingDestination, from: planningStart)
       return
     }
@@ -637,6 +643,7 @@ final class Navigator: ObservableObject {
       return
     }
     dropRoute()
+    waitingDestination = nil
     missingMaps = nil
     self.destination = destination
     isFollowingTrack = isTrack
@@ -1916,6 +1923,9 @@ final class Navigator: ObservableObject {
     lastLocation = location
     if isStillWaitingForPosition {
       start(byUser: false)
+    }
+    if let waitingDestination, phase == .idle, router != nil {
+      build(to: waitingDestination, from: location)
     }
     if phase == .navigating, activity?.waitsForRoute == true {
       keepApproachPosition(location)

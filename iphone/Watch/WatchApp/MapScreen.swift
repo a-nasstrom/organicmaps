@@ -166,12 +166,12 @@ struct RootScreen: View {
       }
     }
     .onChange(of: isLuminanceReduced) { updateScreen() }
-    .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
+    .onChange(of: app.path.isEmpty && !app.isPlaceOpen, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
     // The planned route's map and overview left for another screen: its Go does not start behind it. A recovered or
     // handed over route waits on.
-    .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in
+    .onChange(of: [nil, .routeOverview].contains(app.path.last) && !app.isPlaceOpen) { _, isOnPlan in
       if !isOnPlan, navigator.isWaitingAfterGo {
         navigator.cancelWaitingForPosition()
       }
@@ -416,7 +416,7 @@ struct MapScreen: View {
       .padding(.horizontal, 4)
       .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
-    .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && app.placeDetails == nil)
+    .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && !app.isPlaceOpen)
     .environment(\.layoutDirection, .leftToRight)
     .overlay {
       if navigator.phase == .building {
@@ -523,6 +523,9 @@ struct MapScreen: View {
     .sheet(item: $app.placeDetails) { place in
       PlaceScreen(place: place)
     }
+    .sheet(isPresented: $app.isShowingPlaceActions) {
+      PlaceActionsScreen()
+    }
     // Instead of the route that needs them: the maps to download, the route built when they are there.
     .sheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
                                 set: {
@@ -562,7 +565,9 @@ struct MapScreen: View {
   @ViewBuilder private func bottomBar(_ content: BottomBar) -> some View {
     switch content {
     case .place:
-      PlaceButtons()
+      Spacer()
+      PlaceActionsButton()
+      Spacer()
     case .building:
       ProgressView()
       Spacer()

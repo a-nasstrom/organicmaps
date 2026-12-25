@@ -6,6 +6,7 @@
 
 #include "geometry/point2d.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -65,6 +66,11 @@ struct PickStop
 bool MayRemoveStop(bool isRoutePlanned, bool isRouteFollowed, bool isAlongTrack);
 // The nearest one within the radius, mercator.
 std::optional<PickStop> GetNearestStop(std::vector<PickStop> const & stops, m2::PointD const & point, double radius);
+
+// Where a new stop goes among those of a planned route, 0 for before them all: between the two points of the way it
+// lengthens least, in straight lines.
+size_t GetStopIndex(m2::PointD const & start, std::vector<m2::PointD> const & stops, m2::PointD const & finish,
+                    m2::PointD const & stop);
 
 // While the map moves, what is under the mark is looked for this often at most.
 double constexpr kPickStepSeconds = 0.15;
