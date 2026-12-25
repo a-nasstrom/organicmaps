@@ -113,36 +113,22 @@ struct SidePanel: View {
 
   /// The heart rate, or why the numbers are not of now.
   @ViewBuilder private var top: some View {
-    switch panel.state {
-    case .positionLost:
-      stateSign("location.slash.fill", palette.accent, "watch_waiting_for_gps")
-    case .paused:
-      stateSign("pause.fill", palette.pause, "watch_paused")
-    case .autoPaused:
-      stateSign("pause.circle", palette.pause, "watch_auto_pause")
-    default:
-      if let heartRate = panel.heartRate?.doubleValue {
-        HStack(spacing: 2 * scale) {
-          Image(systemName: "heart.fill")
-            .font(.system(size: 9 * scale))
-            .foregroundStyle(panel.heartZone.map { HeartRateZones.color(ofZone: $0.intValue) } ?? palette.heart)
-          Text("\(Int(heartRate.rounded()))")
-            .font(digits(13, .semibold))
-            .foregroundStyle(palette.primaryText)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(L("watch_heart_rate")) \(Int(heartRate.rounded()))")
-      } else {
-        Color.clear
+    if panel.state != .current {
+      OutingStateSign(state: panel.state, size: 14 * scale)
+    } else if let heartRate = panel.heartRate?.doubleValue {
+      HStack(spacing: 2 * scale) {
+        Image(systemName: "heart.fill")
+          .font(.system(size: 9 * scale))
+          .foregroundStyle(panel.heartZone.map { HeartRateZones.color(ofZone: $0.intValue) } ?? palette.heart)
+        Text("\(Int(heartRate.rounded()))")
+          .font(digits(13, .semibold))
+          .foregroundStyle(palette.primaryText)
       }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(L("watch_heart_rate")) \(Int(heartRate.rounded()))")
+    } else {
+      Color.clear
     }
-  }
-
-  private func stateSign(_ image: String, _ color: Color, _ key: String) -> some View {
-    Image(systemName: image)
-      .font(.system(size: 14 * scale, weight: .bold))
-      .foregroundStyle(color)
-      .accessibilityLabel(L(key))
   }
 
   /// Near, or just told, the arrow and its distance are larger and at full strength; the place they take is one, so
@@ -277,6 +263,29 @@ extension View {
           onOpen()
         }
       })
+  }
+}
+
+/// Why the outing's numbers are not of now: no position, or the workout stands. Nothing when they are.
+struct OutingStateSign: View {
+  @Environment(\.palette) private var palette
+  let state: WatchOutingState
+  let size: CGFloat
+
+  var body: some View {
+    switch state {
+    case .positionLost: sign("location.slash.fill", palette.accent, "watch_waiting_for_gps")
+    case .paused: sign("pause.fill", palette.pause, "watch_paused")
+    case .autoPaused: sign("pause.circle", palette.pause, "watch_auto_pause")
+    default: EmptyView()
+    }
+  }
+
+  private func sign(_ image: String, _ color: Color, _ key: String) -> some View {
+    Image(systemName: image)
+      .font(.system(size: size, weight: .bold))
+      .foregroundStyle(color)
+      .accessibilityLabel(L(key))
   }
 }
 

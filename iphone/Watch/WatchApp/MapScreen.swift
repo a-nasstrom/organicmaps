@@ -472,7 +472,7 @@ struct MapScreen: View {
     }
     .overlay {
       if isLuminanceReduced {
-        AlwaysOnScreen(details: app.navigationDetails)
+        AlwaysOnScreen(details: app.navigationDetails, state: app.sidePanel?.state ?? .current)
           .ignoresSafeArea()
       }
     }

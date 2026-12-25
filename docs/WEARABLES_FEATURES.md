@@ -948,6 +948,8 @@ dimmed) no map and no workout metrics, only what to do next, light text on black
   compass is off with the wrist down); below, what is left in minutes and its distance ("To the start" on
   the approach);
 - recording without a route, the minutes and the distance so far.
+While the workout stands, its minutes stand too, and the panel's sign above them, or above what is left, tells why:
+the user's pause, the auto-pause or no position (navigating, the lost position is told in the turn's place).
 The guidance, its taps, the off-route rules and the rerouting work as on the bright screen. Raising the wrist
 shows the map at the position with the details; a tap only wakes the screen.
 

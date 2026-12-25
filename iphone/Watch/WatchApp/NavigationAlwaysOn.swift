@@ -2,12 +2,14 @@ import SwiftUI
 
 /// With the wrist down (Always On) no map is drawn: it would light many pixels and cost frames for a glance.
 /// Only what to do next, light text on black: the next turn or the navigation's state, by the same guidance as
-/// the bright screen, and what is left in minutes; recording, the minutes and the distance. Raising the wrist
-/// shows the map and the details.
+/// the bright screen, and what is left in minutes; recording, the minutes and the distance; above them, why the
+/// workout stands, as in the panel. Raising the wrist shows the map and the details.
 struct AlwaysOnScreen: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var navigator: Navigator
   let details: WatchNavigationDetails?
+  /// The panel's.
+  let state: WatchOutingState
 
   var body: some View {
     // The dimmed screen is drawn only on its timeline's dates, not on each change of the data.
@@ -102,7 +104,12 @@ struct AlwaysOnScreen: View {
   /// Navigating, what is left: minutes and distance (to the start on the approach); recording, the minutes and
   /// the distance so far. Minutes only: nothing changes each second.
   private func summary(now: Date) -> some View {
-    Group {
+    // The sign above, not beside: a long way left takes the whole width of a small watch.
+    VStack(spacing: 4) {
+      // Navigating, the lost position is told in the turn's place.
+      if state != .current, navigator.phase != .navigating || !navigator.isPositionLost {
+        OutingStateSign(state: state, size: 20)
+      }
       if navigator.phase == .navigating, let details {
         HStack(spacing: 6) {
           if details.toStart == true {
@@ -119,9 +126,9 @@ struct AlwaysOnScreen: View {
               .foregroundStyle(.secondary)
           }
         }
-      } else if let start = navigator.startTime {
+      } else if navigator.startTime != nil {
         HStack(spacing: 8) {
-          Text(Duration.seconds(max(now.timeIntervalSince(start), 0)).formattedForRoute)
+          Text(Duration.seconds(navigator.elapsedSeconds(at: now)).formattedForRoute)
             .foregroundStyle(palette.pause)
           Text(WatchDistance(value: navigator.traveledDistance, unit: .meters).formatted)
             .foregroundStyle(.secondary)
