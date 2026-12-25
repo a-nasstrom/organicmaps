@@ -245,7 +245,7 @@ internal val Metric.Tone.color: Color
             Metric.Tone.TIME -> palette.pause
             Metric.Tone.DISTANCE -> palette.good
             Metric.Tone.SPEED -> Color(0xFF64D2FF)
-            Metric.Tone.HEART -> palette.heart
+            Metric.Tone.HEART -> palette.heartFilled
             Metric.Tone.HEIGHT -> palette.accent
             Metric.Tone.ENERGY -> Color(0xFFFF6482)
         }

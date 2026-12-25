@@ -212,7 +212,7 @@ private fun BoxScope.StateRow(panel: SidePanel, place: PanelPlace) = InSlot(plac
                 val text = it.roundToInt().toString()
                 val title = stringResource(Metric.HEART_RATE.title)
                 val size = place.text(HEART_TEXT)
-                val color = panel.heartZone?.let(::zoneColor) ?: palette.heart
+                val color = panel.heartZone?.let(::zoneColor) ?: palette.heartFilled
                 val heart = RowSign(R.drawable.ic_heart_filled, color, HEART_SHARE)
                 Box(Modifier.told("$title, $text"), contentAlignment = Alignment.CenterEnd) {
                     NumberWithSign(text, size, palette.primaryText, heart, room)

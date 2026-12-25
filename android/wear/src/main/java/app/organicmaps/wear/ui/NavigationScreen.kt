@@ -200,7 +200,7 @@ private fun ListRows.sensorsRow(state: AppState) {
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_heart_filled), contentDescription = null) },
             label = { Marquee(stringResource(R.string.watch_health_access_title)) },
-            colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.heart),
+            colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.heartFilled),
         )
     }
 }

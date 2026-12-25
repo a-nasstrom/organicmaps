@@ -540,7 +540,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
             if (icon == null) {
                 LocationIcon()
             } else {
-                Icon(painterResource(icon), contentDescription = null, tint = palette.danger)
+                Icon(painterResource(icon), contentDescription = null, tint = palette.heartFilled)
             }
         }
         plain { PlainText(text) }

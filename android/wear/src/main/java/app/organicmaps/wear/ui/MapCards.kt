@@ -67,7 +67,12 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
 @Composable
 private fun PointMark(kind: Navigator.PointKind, letter: String) {
     if (kind == Navigator.PointKind.FINISH) {
-        Icon(painterResource(R.drawable.ic_route_finish), contentDescription = null, modifier = Modifier.size(MARK))
+        Icon(
+            painterResource(R.drawable.ic_route_finish),
+            contentDescription = null,
+            tint = palette.flagOfFinish,
+            modifier = Modifier.size(MARK),
+        )
         return
     }
     val isStart = kind == Navigator.PointKind.START
@@ -142,7 +147,7 @@ internal fun RoutePointHint(
             Icon(
                 painterResource(if (asksStart && !waits) R.drawable.ic_route_start else R.drawable.ic_route_finish),
                 contentDescription = null,
-                tint = palette.primaryText,
+                tint = palette.flagOfFinish,
                 modifier = Modifier.size(CARD_ICON),
             )
         }

@@ -106,7 +106,7 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
                 label = { Marquee(stringResource(R.string.cancel)) },
-                colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
+                colors = dangerButtonColors(),
             )
         }
     }
@@ -124,7 +124,7 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = {
-                Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = palette.action)
+                Icon(painterResource(R.drawable.ic_route_add_next), contentDescription = null, tint = palette.flagTo)
             },
             label = { Marquee(stringResource(R.string.route_add_destination)) },
         )
@@ -418,7 +418,7 @@ private fun ListRows.points(
             onClick = { if (finish == null) onChooseFinish() else onChoose(finish to Navigator.PointKind.FINISH) },
             modifier = modifier,
             transformation = transformation,
-            icon = { Icon(painterResource(R.drawable.ic_route_finish), contentDescription = null) },
+            icon = { Icon(painterResource(R.drawable.ic_route_finish), null, tint = palette.flagOfFinish) },
             label = { PointLabel(finish?.name, R.string.choose_destination) },
         )
     }
@@ -450,7 +450,7 @@ private fun PointDialog(
         onDismissRequest = onDismiss,
         title = { Marquee(point?.name.orEmpty()) },
         edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = {
+            AlertDialogDefaults.EdgeButton(colors = removalButtonColors(), onClick = {
                 when (kind) {
                     Navigator.PointKind.START -> navigator.setStart(null)
                     Navigator.PointKind.STOP -> point?.let(navigator::removeStop)
