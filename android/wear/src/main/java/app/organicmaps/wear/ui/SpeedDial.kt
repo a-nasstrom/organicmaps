@@ -280,7 +280,7 @@ internal fun speedDialHeight(): Dp = TARGET * (watchDensity().density / LocalDen
 // The dp of the watch, not of the screens drawn smaller on a small one (ScaledToWatch): a finger is not smaller there.
 // The text is.
 @Composable
-private fun watchDensity(): Density {
+internal fun watchDensity(): Density {
     val scaled = LocalDensity.current
     val density = LocalConfiguration.current.densityDpi / DisplayMetrics.DENSITY_DEFAULT.toFloat()
     return Density(density, scaled.fontScale * scaled.density / density)

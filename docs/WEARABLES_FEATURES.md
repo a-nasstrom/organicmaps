@@ -316,6 +316,7 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   the first at the top; what would come to the clock is at the left of the main button (on 192 dp the fourth).
 - Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
   is not. All are whole inside the circle.
+- The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one.
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.
@@ -2052,6 +2053,7 @@ Rules:
 - A found place's distance and "Closed" have a line of their own that does not run.
 - On Wear OS a running line fades out over 6 dp at its ends, and at the rim of a round screen where the rim comes first,
   rather than being cut there. A line that fits is not faded.
+- On Wear OS the icons of a list have one width, and its captions begin on one line (`IconSlot` in `ListRows.kt`).
 
 Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
 then running. Tests: `MarqueeFadeTest`.
