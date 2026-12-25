@@ -526,13 +526,14 @@ std::vector<uint8_t> WearMap::GetPickMark(wearable::View view, bool hasTarget)
 std::vector<double> WearMap::GetDirectionMarks(View const & view, ms::LatLon const & target,
                                                std::optional<ms::LatLon> const & position,
                                                wearable::screen::Screen const & screen, double panelWidth,
-                                               m2::PointD const & textSize) const
+                                               m2::PointD const & textSize,
+                                               std::optional<m2::RectD> const & wayName) const
 {
   std::optional<m2::PointD> user;
   if (position)
     user = mercator::FromLatLon(*position);
   auto const marks = m_framework.GetDirectionMarks(MakeViewport(view), mercator::FromLatLon(target), user, screen,
-                                                   panelWidth, textSize);
+                                                   panelWidth, textSize, wayName);
   // Told by a flag: -ffast-math makes nothing of a NaN.
   std::vector<double> values;
   for (auto const & mark : {marks.m_target, marks.m_edge, marks.m_text})

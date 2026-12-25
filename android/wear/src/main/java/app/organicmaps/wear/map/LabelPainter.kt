@@ -47,6 +47,10 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     private var badges = emptyList<Badge>()
     private var wayName: Capsule? = null
 
+    // Of the frame being drawn.
+    private var wayNamePlace: RectF? = null
+    private var isWayNameMoved = false
+
     private val text =
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val halo =
@@ -106,10 +110,33 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
         }
     }
 
-    /** The name of the way being followed, by the user's position on the screen. */
-    fun drawWayName(canvas: Canvas, x: Float, y: Float) {
-        wayName?.let { drawCapsule(canvas, it, x + it.label.center.x, y + it.label.center.y) }
+    /** The name of the way being followed, where [placeWayName] put it. */
+    fun drawWayName(canvas: Canvas) {
+        val frame = wayNamePlace ?: return
+        wayName?.let { drawCapsule(canvas, it, frame.centerX(), frame.centerY()) }
     }
+
+    /**
+     * The name of the way being followed gives way to [taken]: to the other side of the [position], where it
+     * [isWhole], or it is not shown. It comes back once its own place is free with room to spare, not to jump there and
+     * back.
+     */
+    fun placeWayName(position: FloatArray?, taken: List<RectF>, isWhole: (RectF) -> Boolean): RectF? {
+        val own = wayNameFrame(position)
+        val spare = if (isWayNameMoved && own != null) own.height() / 2 else 0f
+        isWayNameMoved = own != null && taken.any { it.meets(own, spare) }
+        wayNamePlace = if (isWayNameMoved) {
+            wayNameFrame(position, isOtherSide = true)?.takeIf { other ->
+                isWhole(other) && taken.none { it.meets(other, 0f) }
+            }
+        } else {
+            own
+        }
+        return wayNamePlace
+    }
+
+    private fun RectF.meets(other: RectF, spare: Float) = left < other.right + spare && other.left < right + spare &&
+        top < other.bottom + spare && other.top < bottom + spare
 
     private fun place(frameToScreen: Matrix, center: PointF) {
         point[0] = center.x
@@ -197,11 +224,12 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
         color = buffer.int,
     )
 
-    /** Where [drawWayName] draws the name by the position, in screen pixels; null without one. */
-    fun wayNameFrame(position: FloatArray?): RectF? {
+    /** The core's place for the name by the position, in screen pixels; null without one. */
+    fun wayNameFrame(position: FloatArray?, isOtherSide: Boolean = false): RectF? {
         val name = wayName ?: return null
         if (position == null) return null
-        setCentered(position[0] + name.label.center.x, position[1] + name.label.center.y, name.width, name.height)
+        val down = if (isOtherSide) -name.label.center.y else name.label.center.y
+        setCentered(position[0] + name.label.center.x, position[1] + down, name.width, name.height)
         return RectF(dst)
     }
 

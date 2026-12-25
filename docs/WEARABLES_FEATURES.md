@@ -1839,10 +1839,13 @@ Rules:
 - A route the phone sends while a direction is set does not come up by itself: it is asked about, as during an outing.
 - One target: another place's "Direction" replaces it. It is kept through a restart, with whether it is reached.
 - The mark at the edge is on the line from the position to the point, or from the middle of the seen map when the
-  position is not on it or not known. The seen map is the round or the rectangular screen less the side panel; the marks keep off
-  the buttons, the minimal panel and a card. A point under a button counts as out of the seen map.
-- The distance goes around its mark to the first place clear of the buttons and the position; where a narrow map has
-  no such place it may come nearer to the position.
+  position is not on it, is not known or has no room for the mark on that way (it is near the edge or before a button).
+  The seen map is the round or the rectangular screen less the side panel; the marks keep off the buttons, the minimal
+  panel, a card and the position. A point under a button counts as out of the seen map.
+- The distance goes around its mark to the first place clear of the buttons, the position and the way's name; where a
+  narrow map has no such place it may come nearer to the position.
+- The way's name gives way to the marks and the distance (Wear OS): it goes to the other side of the position, and is
+  not shown where it is not whole there. It comes back once its place is free with room to spare, not to jump.
 - The distance is as elsewhere: rounded, in the user's units. Without a position the marks have none.
 - Reached is within 30 m (our choice), told once for a target. The tap does not depend on the setting of the turns'
   taps.
@@ -1862,8 +1865,8 @@ watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `A
 Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`,
 `offersDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt`
 (the marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text
-changes), `OutingNotice` for `POINT_REACHED`; the bridge `WearMapNative.nativeDirection*`. The clock counts as a
-control.
+changes), `LabelPainter.placeWayName` (the name gives way), `OutingNotice` for `POINT_REACHED`; the bridge
+`WearMapNative.nativeDirection*`. The clock counts as a control.
 
 Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp` (`WearBridge_DirectionIsTheCore`),
 `watch_bridge_tests.mm` (`WatchBridge_PointDirection`), the menus in `screen_lists_tests.cpp`; Wear OS:

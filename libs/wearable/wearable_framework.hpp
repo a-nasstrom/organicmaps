@@ -144,10 +144,11 @@ public:
   m2::PointF ToScreen(Viewport const & viewport, m2::PointD const & mercator) const;
   m2::PointD FromScreen(Viewport const & viewport, m2::PointF const & px) const;
   // The marks of the direction to a point on this map (wearable::GetDirectionMarks), the points in mercator; the
-  // position none while not known.
+  // position none while not known. `wayName`: the capsule with the way's name as it is on the screen.
   DirectionMarks GetDirectionMarks(Viewport const & viewport, m2::PointD const & target,
                                    std::optional<m2::PointD> const & position, screen::Screen const & screen,
-                                   double panelWidth, m2::PointD const & textSize) const;
+                                   double panelWidth, m2::PointD const & textSize,
+                                   std::optional<m2::RectD> const & wayName = {}) const;
   // Tiles of the tile space of the frame's ground: all of it, at any heading; tilted, only what the screen sees at this
   // one, as the square for any would take twice as many.
   std::vector<VisibleTile> GetVisibleTiles(Frame const & frame) const;

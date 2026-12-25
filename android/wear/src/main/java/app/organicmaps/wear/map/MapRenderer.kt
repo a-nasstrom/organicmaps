@@ -716,15 +716,15 @@ internal class MapRenderer(
             }
         }
         val size = MapSize(widthPx, heightPx, tileSizePx, look.largeFont)
-        direction.prepare(current, size, map)
-        val texts = listOfNotNull(labels.wayNameFrame(position), direction.textFrame)
-        scaleRing.draw(canvas, current, size, position, texts)
+        direction.prepare(current, size, map, labels.wayNameFrame(position))
+        val wayName = labels.placeWayName(position, direction.frames) { isNameWhole(current, it) }
+        scaleRing.draw(canvas, current, size, position, listOfNotNull(wayName, direction.textFrame))
         direction.draw(canvas, look.view)
         current.position?.let { mark ->
             val point = position ?: return@let
             val metersPerPx =
                 EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
-            labels.drawWayName(canvas, point[0], point[1])
+            labels.drawWayName(canvas)
             positionPainter.draw(canvas, mark, point[0], point[1], (mark.accuracyMeters / metersPerPx).toFloat())
         }
         current.pin?.let { (lat, lon) ->

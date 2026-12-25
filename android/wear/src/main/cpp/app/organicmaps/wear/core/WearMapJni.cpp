@@ -473,11 +473,12 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
-// `points`: the target's latitude and longitude, then the position's once it is known.
+// `points`: the target's latitude and longitude, then the position's once it is known. `text`: its width and height,
+// then the frame of the way's name when there is one.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDirectionMarks(
     JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
     jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jdoubleArray points,
-    jfloatArray controls, jfloatArray screen, jdouble panelWidth, jfloat textWidth, jfloat textHeight)
+    jfloatArray controls, jfloatArray screen, jdouble panelWidth, jfloatArray text)
 {
   double p[4];
   bool const hasPosition = env->GetArrayLength(points) == 4;
@@ -485,10 +486,16 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   std::optional<ms::LatLon> position;
   if (hasPosition)
     position.emplace(p[2], p[3]);
+  float t[6];
+  bool const hasName = env->GetArrayLength(text) == 6;
+  env->GetFloatArrayRegion(text, 0, hasName ? 6 : 2, t);
+  std::optional<m2::RectD> wayName;
+  if (hasName)
+    wayName.emplace(t[2], t[3], t[4], t[5]);
   return ToDoubles(env, Map(handle).GetDirectionMarks(MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx,
                                                                centerOffsetYPx, tiltDegrees, 0 /* marginPx */),
                                                       {p[0], p[1]}, position, MakeScreen(env, controls, screen),
-                                                      panelWidth, m2::PointD(textWidth, textHeight)));
+                                                      panelWidth, m2::PointD(t[0], t[1]), wayName));
 }
 
 // wearable::kPickStepSeconds.

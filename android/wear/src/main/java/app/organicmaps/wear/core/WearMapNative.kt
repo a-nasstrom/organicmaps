@@ -263,7 +263,7 @@ internal object WearMapNative {
      * Where the marks and the distance are on this map (wearable::GetDirectionMarks), for
      * [app.organicmaps.wear.map.DirectionMarks]. [points]: the target's latitude and longitude, then the position's
      * once it is known; [controls] and [screen] as in [nativeFreeArea]; [panelWidth]: the share of the width a panel
-     * at the left takes. The text's size in pixels.
+     * at the left takes; [text]: its width and height, then the frame of the way's name when there is one, pixels.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -282,8 +282,7 @@ internal object WearMapNative {
         controls: FloatArray,
         screen: FloatArray,
         panelWidth: Double,
-        textWidth: Float,
-        textHeight: Float,
+        text: FloatArray,
     ): DoubleArray
 
     /** While the map moves [nativePick] is asked this often at most, in seconds. */

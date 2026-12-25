@@ -1561,12 +1561,13 @@ UNIT_TEST(WearBridge_DirectionIsTheCore)
   {
     for (auto const & position : {std::optional(user), std::optional<ms::LatLon>()})
     {
-      auto const values = map.GetDirectionMarks(view, target, position, screen, 0.3, textSize);
+      m2::RectD const wayName(180, 230, 330, 270);
+      auto const values = map.GetDirectionMarks(view, target, position, screen, 0.3, textSize, wayName);
       std::optional<m2::PointD> point;
       if (position)
         point = mercator::FromLatLon(*position);
       auto const marks =
-          framework.GetDirectionMarks(viewport, mercator::FromLatLon(target), point, screen, 0.3, textSize);
+          framework.GetDirectionMarks(viewport, mercator::FromLatLon(target), point, screen, 0.3, textSize, wayName);
       TEST_EQUAL(values.size(), 10, ());
       auto const test = [&](size_t at, std::optional<m2::PointD> const & mark)
       {
