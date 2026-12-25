@@ -405,6 +405,12 @@
     <string name="watch_junction">Розвилка</string>
     <!-- Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short. -->
     <string name="watch_direction">Напрямок</string>
+    <!-- Watch apps: the button on a place's card over the map; opens the list of what can be done with the place: a route there or from there, the direction, adding it to the marks. Short. -->
+    <string name="watch_place_actions">Дії</string>
+    <!-- Watch apps: a row in the list of a place's actions (see watch_place_actions): saves the place to the user's marks at once. Not "Save": it would read as a confirmation. Short. -->
+    <string name="watch_add_to_marks">До міток</string>
+    <!-- Watch apps: instead of watch_add_to_marks for a place saved before. Short. -->
+    <string name="watch_remove_from_marks">Прибрати з міток</string>
     <!-- Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. -->
     <string name="watch_clear_direction">Прибрати напрямок</string>
     <!-- Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. -->
