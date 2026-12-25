@@ -194,19 +194,21 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
   { return IsClearOfControls(scene.m_screen, MakeBox(mark, {2 * inset, 2 * inset})); };
 
   m2::PointD const target = scene.m_center + scene.m_tilt.Project(scene.m_target);
-  // Where it is seen.
-  std::optional<m2::PointD> position;
+  // Where it is seen; `arrow` if only a part of its mark is.
+  std::optional<m2::PointD> position, arrow;
   if (scene.m_position)
   {
-    position = scene.m_center + scene.m_tilt.Project(*scene.m_position);
-    if (!seen.Has(*position, inset))
-      position.reset();
+    m2::PointD const place = scene.m_center + scene.m_tilt.Project(*scene.m_position);
+    if (seen.Has(place, inset))
+      position = place;
+    if (seen.Has(place, -kDirectionPositionReach * scale))
+      arrow = place;
   }
   auto const getText = [&](m2::PointD const & mark, m2::PointD const & side) -> std::optional<m2::PointD>
   {
     if (!scene.m_position)
       return {};
-    return GetTextPlace(scene, seen, mark, side, position);
+    return GetTextPlace(scene, seen, mark, side, arrow);
   };
   auto const atTarget = [&]
   {
@@ -220,40 +222,53 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
     return atTarget();
 
   m2::PointD const size(scene.m_screen.m_rect.SizeX(), scene.m_screen.m_rect.SizeY());
-  m2::PointD const from =
-      position ? *position : GetScaleRingRoom(size, scene.m_screen.m_isRound, scene.m_panelWidth, {}).m_center;
-  // A line on the ground is one on the leaned map too, but the target may be behind the camera: by a point near `from`.
-  m2::PointD const ground = scene.m_tilt.Unproject(from - scene.m_center);
-  m2::PointD const way = scene.m_target - ground;
-  double const wayPx = way.Length();
-  if (wayPx < 1)
-    return atTarget();
-  m2::PointD const to = (scene.m_center + scene.m_tilt.Project(ground + way / wayPx) - from).Normalize();
-
-  // The last place in the seen map, and not beyond a target under a control.
-  double last = 0;
-  double out = size.x + size.y;
-  while (out - last > 0.1)
+  double const positionRoom = (kDirectionPositionReach + kDirectionMarkReach) * scale;
+  // On the way to the target from there: before the controls on it and off the position; or, where there is no such
+  // place, at the edge if it `mayCover` them.
+  auto const getEdge = [&](m2::PointD const & from, bool mayCover) -> std::optional<DirectionMarks>
   {
-    double const middle = (last + out) / 2;
-    (seen.Has(from + to * middle, inset) ? last : out) = middle;
-  }
-  if (isTargetIn)
-    last = std::min(last, (target - from).Length());
-  // Before a control on the way there.
-  double const nearest = position ? (kDirectionPositionReach + kDirectionMarkReach) * scale : 0;
-  double clear = last;
-  while (clear > nearest && !isClear(from + to * clear))
-    clear -= scale;
-  if (clear <= nearest)
-  {
+    // A line on the ground is one on the leaned map too, but the target may be behind the camera: by a point near.
+    m2::PointD const ground = scene.m_tilt.Unproject(from - scene.m_center);
+    m2::PointD const way = scene.m_target - ground;
+    double const wayPx = way.Length();
+    if (wayPx < 1)
+      return {};
+    m2::PointD const to = (scene.m_center + scene.m_tilt.Project(ground + way / wayPx) - from).Normalize();
+    // The last place in the seen map, and not beyond a target under a control.
+    double last = 0;
+    double out = size.x + size.y;
+    while (out - last > 0.1)
+    {
+      double const middle = (last + out) / 2;
+      (seen.Has(from + to * middle, inset) ? last : out) = middle;
+    }
     if (isTargetIn)
-      return atTarget();
-    clear = last;
-  }
-  m2::PointD const mark = from + to * clear;
-  double const angle = math::RadToDeg(std::atan2(to.x, -to.y));
-  return {.m_target = {}, .m_edge = mark, .m_angle = angle < 0 ? angle + 360 : angle, .m_text = getText(mark, -to)};
+      last = std::min(last, (target - from).Length());
+    double clear = last;
+    while (clear > 0 && !(isClear(from + to * clear) && (!arrow || arrow->Length(from + to * clear) > positionRoom)))
+      clear -= scale;
+    if (clear <= 0)
+    {
+      if (!mayCover)
+        return {};
+      clear = last;
+    }
+    m2::PointD const mark = from + to * clear;
+    double const angle = math::RadToDeg(std::atan2(to.x, -to.y));
+    return DirectionMarks{
+        .m_target = {}, .m_edge = mark, .m_angle = angle < 0 ? angle + 360 : angle, .m_text = getText(mark, -to)};
+  };
+
+  m2::PointD const middle = GetScaleRingRoom(size, scene.m_screen.m_isRound, scene.m_panelWidth, {}).m_center;
+  if (position)
+    if (auto const marks = getEdge(*position, false /* mayCover */))
+      return *marks;
+  if (auto const marks = getEdge(middle, false /* mayCover */))
+    return *marks;
+  if (!isTargetIn)
+    if (auto const marks = getEdge(position.value_or(middle), true /* mayCover */))
+      return *marks;
+  return atTarget();
 }
 
 std::vector<PickMarkPart> GetDirectionTargetMark(View view)

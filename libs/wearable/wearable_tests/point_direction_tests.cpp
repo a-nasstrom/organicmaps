@@ -269,6 +269,47 @@ UNIT_TEST(PointDirection_ClearOfControls)
   TEST_ALMOST_EQUAL_ABS(marks.m_edge->x, 162 - kInset, 0.2, ());
 }
 
+// The position near the edge the target is beyond, or near a button on the way there: from the middle of what is seen,
+// off the position, which is there too, off the clock and the button.
+UNIT_TEST(PointDirection_NoRoomFromPosition)
+{
+  auto const test = [](Screen const & screen, double panelWidth, m2::PointD const & position, m2::PointD const & way)
+  {
+    auto scene = MakeScene(screen, panelWidth, position + way * 5000);
+    scene.m_position = position;
+    auto const marks = GetDirectionMarks(scene);
+    TEST(marks.m_edge && marks.m_text && !marks.m_target, (position, way));
+    auto const place = scene.m_center + position;
+    TEST(screen::IsNameClearOf(place, 12, GetBox(*marks.m_edge, {19, 19})), (position, way, *marks.m_edge));
+    TEST(screen::IsNameClearOf(place, 12, GetBox(*marks.m_text, kText)), (position, way, *marks.m_text));
+    for (auto const & control : screen.m_controls)
+    {
+      TEST(!control.IsIntersect(GetBox(*marks.m_edge, {19, 19})), (position, way, control));
+      TEST(!control.IsIntersect(GetBox(*marks.m_text, kText)), (position, way, control));
+    }
+    // Almost the same way: the target is far.
+    TEST_LESS(std::abs(std::remainder(marks.m_angle - math::RadToDeg(std::atan2(way.x, -way.y)), 360)), 2, (position));
+  };
+  for (bool const isRound : {false, true})
+  {
+    for (double const panelWidth : {0.0, 0.33})
+    {
+      auto screen = MakeScreen(isRound);
+      double const width = screen.m_rect.SizeX();
+      screen.m_controls = {{0, 0, width, 20}, {width - 60, 24, width - 20, 64}};
+      double const right = (1 - panelWidth) / 2 * width;
+      double const top = -screen.m_rect.SizeY() / 2;
+      for (double const y : {24, 30, 36})
+        test(screen, panelWidth, {0, top + y}, {0, -1});
+      test(screen, panelWidth, {right - 14, 0}, {1, 0});
+      test(screen, panelWidth, {14 - right, 0}, {-1, 0});
+      // Half of the arrow is seen.
+      test(screen, panelWidth, {right - 4, 0}, {1, 0});
+      test(screen, panelWidth, {right - 80, top + 40}, {1, 0});
+    }
+  }
+}
+
 // The low position of a turned map beside the panel (SE 40 mm, pixels): the distance is not over the user's arrow.
 UNIT_TEST(PointDirection_BesideThePanel)
 {
@@ -310,7 +351,7 @@ UNIT_TEST(PointDirection_OnTheMap)
           auto const target =
               position + m2::PointD(std::sin(math::DegToRad(azimuth)), std::cos(math::DegToRad(azimuth))) *
                              mercator::MetersToMercator(meters / std::cos(math::DegToRad(kTarget.m_lat)));
-          auto const marks = framework.GetDirectionMarks(viewport, target, position, screen, 0.3, {80, 32});
+          auto const marks = framework.GetDirectionMarks(viewport, target, position, screen, 0.2, {80, 32});
           auto const place = m2::PointD(framework.ToScreen(viewport, target));
           if (marks.m_target)
           {
