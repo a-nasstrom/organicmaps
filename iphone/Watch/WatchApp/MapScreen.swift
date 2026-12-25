@@ -181,6 +181,10 @@ struct RootScreen: View {
   private func updateScreen() {
     let isShown = scenePhase != .background
     app.map.setScreen(isVisible: isShown && !isLuminanceReduced, isAlwaysOn: isShown && isLuminanceReduced)
+    // Opened for one action at once: back later, the map is looked at first.
+    if !isShown || isLuminanceReduced {
+      app.isPlaceDialOpen = false
+    }
   }
 }
 

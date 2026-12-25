@@ -301,6 +301,7 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
 - The system's glass from watchOS 26, plain dark discs on 10 and 11. The glass is dense: on a clearer one, over the
   light map, the blue flag had a contrast of 2.3 of the 3 an icon needs, now 4.8. The capsule is opaque.
 - Moves for 0.3 s only, with Reduce Motion it fades.
+- It folds when the screen dims and when the app is left.
 
 Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex` (`pick_point.hpp`).
 
@@ -318,7 +319,6 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.
-- It folds when the screen dims and when the app is left.
 
 Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `WatchBridge_PlaceActionsAreTheCore`,
 `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
