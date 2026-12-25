@@ -623,11 +623,11 @@
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "फेऱ्या";
 
-/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
-"watch_workout_interrupted" = "अ‍ॅप बंद झाल्यावर व्यायाम थांबला. तो सुरू ठेवायचा, आहे तसा जतन करायचा की हटवायचा?";
+/* Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "अ‍ॅप बंद झाल्यावर व्यायाम थांबला.";
 
-/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
-"watch_navigation_interrupted" = "अ‍ॅप बंद झाल्यावर नेव्हिगेशन थांबले. ते सुरू ठेवायचे, आहे तसे जतन करायचे की हटवायचे?";
+/* Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "अ‍ॅप बंद झाल्यावर नेव्हिगेशन थांबले.";
 
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "हटवायचे? हे पूर्ववत करता येणार नाही.";
@@ -833,8 +833,8 @@
 /* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
 "watch_loop_title" = "वर्तुळाकार मार्ग";
 
-/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
-"watch_loop_find" = "मार्ग शोधा";
+/* The watches: a button that looks for round trips of the chosen length and difficulty; one short word. */
+"watch_loop_find" = "शोधा";
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "इथे या लांबीचा वर्तुळाकार मार्ग नाही. दुसरी लांबी किंवा प्रारंभ स्थान वापरून पहा.";

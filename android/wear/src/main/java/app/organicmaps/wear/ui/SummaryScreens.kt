@@ -28,8 +28,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
@@ -176,12 +174,11 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
 // Asked once before a workout is deleted, wherever its Delete is.
 @Composable
 private fun DeleteDialog(visible: Boolean, onDismiss: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        title = { QuestionText(stringResource(R.string.placepage_delete_track_confirmation_alert_message)) },
-        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
+    ConfirmDialog(
+        visible,
+        stringResource(R.string.placepage_delete_track_confirmation_alert_message),
+        onDismiss,
+        onConfirm = onDelete,
     )
 }
 

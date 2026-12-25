@@ -623,11 +623,11 @@
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "Giri";
 
-/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
-"watch_workout_interrupted" = "L'allenamento si è interrotto alla chiusura dell'app. Continuarlo, salvarlo così com'era o eliminarlo?";
+/* Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "L'allenamento si è interrotto alla chiusura dell'app.";
 
-/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
-"watch_navigation_interrupted" = "La navigazione si è interrotta alla chiusura dell'app. Continuarla, salvarla così com'era o eliminarla?";
+/* Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "La navigazione si è interrotta alla chiusura dell'app.";
 
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Eliminarlo? L'operazione non può essere annullata.";
@@ -833,8 +833,8 @@
 /* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
 "watch_loop_title" = "Percorso ad anello";
 
-/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
-"watch_loop_find" = "Trova percorsi";
+/* The watches: a button that looks for round trips of the chosen length and difficulty; one short word. */
+"watch_loop_find" = "Trova";
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "Nessun percorso ad anello di questa lunghezza qui. Prova un'altra lunghezza o partenza.";

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -23,12 +24,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.Text
@@ -163,19 +164,17 @@ internal fun BoxScope.WayPreviewBar(state: AppState, screen: Dp, onOpen: () -> U
 @Composable
 internal fun BackAtStartDialog(navigator: Navigator) {
     val workout = navigator.workout
-    AlertDialog(
-        visible = workout.isBackAtStart,
-        onDismissRequest = { workout.isBackAtStart = false },
-        title = { QuestionText(stringResource(R.string.watch_back_at_start)) },
-        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = navigator::stop) },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = { workout.isBackAtStart = false }) },
+    ConfirmDialog(
+        workout.isBackAtStart,
+        stringResource(R.string.watch_back_at_start),
+        { workout.isBackAtStart = false },
+        onConfirm = navigator::stop,
     )
 }
 
 /**
  * A workout the killed app left: going on with it, saving it as it was or deleting it (owner's choice 5: always asked).
- * A navigation is called so, as the journal tells. In the same order as on watchOS: Continue first and prominent,
- * Delete last and red, away from it.
+ * A navigation is called so, as the journal tells. Continue is the main answer, Delete is red and asks once more.
  */
 @Composable
 internal fun RecoveryDialog(state: AppState) {
@@ -190,65 +189,45 @@ internal fun RecoveryDialog(state: AppState) {
         },
         onDismiss = { isAskingDelete = false },
     )
-    AlertDialog(
+    val isNavigation = recovered?.isNavigation == true
+    val question = if (isNavigation) R.string.watch_navigation_interrupted else R.string.watch_workout_interrupted
+    val colors = ButtonDefaults.buttonColors(containerColor = palette.good)
+    AnswerDialog(
         visible = recovered != null && !isAskingDelete,
+        question = { QuestionText(stringResource(question)) },
         // Only an answer ends it: the workout stays paused until then.
-        onDismissRequest = {},
-        title = {
-            QuestionText(
-                stringResource(
-                    if (recovered?.isNavigation == true) {
-                        R.string.watch_navigation_interrupted
-                    } else {
-                        R.string.watch_workout_interrupted
-                    },
-                ),
-            )
-        },
+        onDismiss = {},
+        answer = { MainAnswer(R.string.continue_button, navigator::resumeRecovered, colors = colors) },
     ) {
-        item {
-            Button(
-                onClick = navigator::resumeRecovered,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.continue_button)) },
-                colors = ButtonDefaults.buttonColors(containerColor = palette.good),
-            )
-        }
-        item {
-            FilledTonalButton(
-                onClick = {
+        // Beside each other: all the answers are seen at once.
+        plain {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HalfAnswer(R.string.save, ButtonDefaults.filledTonalButtonColors(), Modifier.weight(1f)) {
                     // Kept by the user's choice: its summary does not ask again whether to keep a short one.
                     state.isRecoverySaved = true
                     navigator.saveRecovered()
                     if (navigator.arrival == null) state.isRecoverySaved = false
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.save)) },
-            )
+                }
+                HalfAnswer(R.string.delete, removalButtonColors(), Modifier.weight(1f)) { isAskingDelete = true }
+            }
         }
-        item {
-            FilledTonalButton(
-                onClick = { isAskingDelete = true },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.delete)) },
-                colors = removalButtonColors(),
-            )
-        }
+    }
+}
+
+@Composable
+private fun HalfAnswer(label: Int, colors: ButtonColors, modifier: Modifier, onClick: () -> Unit) {
+    FilledTonalButton(onClick, modifier, colors = colors, contentPadding = HALF_PADDING) {
+        FittingMarquee(stringResource(label), LocalTextStyle.current.copy(textAlign = TextAlign.Center))
     }
 }
 
 // Deleting a recovered workout cannot be undone: asked once more, as on watchOS.
 @Composable
 private fun DeleteRecoveredDialog(visible: Boolean, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        visible = visible,
-        onDismissRequest = onDismiss,
-        title = { QuestionText(stringResource(R.string.watch_delete_interrupted_question)) },
-        confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
-    )
+    ConfirmDialog(visible, stringResource(R.string.watch_delete_interrupted_question), onDismiss, onConfirm = onDelete)
 }
 
+private val HALF_PADDING = PaddingValues(horizontal = 10.dp)
 private val PAUSE_ICON = 14.dp
 private val KIND_ICON = 16.dp
 

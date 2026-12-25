@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -26,10 +28,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
@@ -40,11 +40,8 @@ import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.Appearance
@@ -56,46 +53,66 @@ import app.organicmaps.wear.route.BackSetting
 import kotlinx.coroutines.flow.filter
 
 /**
- * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too. When
- * [scrollKey] changes to a value, the list scrolls to the row marked by ListRows.scrollTarget. [onScroll] is called as
- * a scroll of it begins; the crown does not scroll it while it is taken by a wheel in it.
+ * How a list scrolls by itself. When [key] changes to a value, to the row marked by ListRows.scrollTarget. [onScroll]
+ * is called as a scroll of it begins; the crown does not scroll it while it is taken by a wheel in it.
+ */
+internal class ListScroll(val key: Any? = null, val isCrownTaken: Boolean = false, val onScroll: () -> Unit = {})
+
+/**
+ * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too; the main
+ * [answer] over them if there is one.
  */
 @Composable
 internal fun ListScreen(
     title: String,
-    scrollKey: Any? = null,
-    onScroll: () -> Unit = {},
-    isCrownTaken: Boolean = false,
+    scroll: ListScroll = ListScroll(),
+    answer: (@Composable () -> Unit)? = null,
+    content: ListRows.() -> Unit,
+) {
+    ListLayout(scroll, answer) {
+        row { modifier, transformation ->
+            ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
+        }
+        content()
+    }
+}
+
+/** The rows of a [ListScreen] or, lower at the round top, of a question, over the main [answer] if there is one. */
+@Composable
+internal fun ListLayout(
+    scroll: ListScroll = ListScroll(),
+    answer: (@Composable () -> Unit)? = null,
+    isQuestion: Boolean = false,
     content: ListRows.() -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberRowSpec()
     val target = remember { ScrollTarget() }
-    LaunchedEffect(scrollKey) {
-        if (scrollKey == null) return@LaunchedEffect
+    LaunchedEffect(scroll.key) {
+        if (scroll.key == null) return@LaunchedEffect
         // After the rows of the new value are laid out.
         withFrameNanos {}
         target.index?.let { listState.animateScrollToItem(it) }
     }
+    val latest by rememberUpdatedState(scroll)
     LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { onScroll() }
+        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { latest.onScroll() }
     }
-    ScreenScaffold(scrollState = listState, contentPadding = listPadding()) { contentPadding ->
+    val padding = listPadding(top = if (isQuestion) QUESTION_TOP else null, bottom = answer?.let { ANSWER_ROOM })
+    ScreenScaffold(scrollState = listState, contentPadding = padding) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
             contentPadding = contentPadding,
             modifier = Modifier.scrolledByGesture(listState),
             verticalArrangement = Arrangement.spacedBy(rowSpacing()),
             // A list takes the crown before what is in it.
-            rotaryScrollableBehavior = if (isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
+            rotaryScrollableBehavior = if (scroll.isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
         ) {
             val rows = ListRows(this, spec, target)
-            rows.row { modifier, transformation ->
-                ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
-            }
             rows.content()
-            rows.end()
+            if (answer == null) rows.end()
         }
+        if (answer != null) AnswerPlace(listState, answer)
     }
 }
 
@@ -534,9 +551,9 @@ private val GpsMode.hint: Int
  */
 @Composable
 internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, onAnswer: (Boolean) -> Unit) {
-    val continueLabel = stringResource(R.string.continue_button)
     val laterLabel = stringResource(R.string.later)
-    ListScreen(title) {
+    val colors = ButtonDefaults.buttonColors(containerColor = CONTINUE, contentColor = Color.White)
+    ListScreen(title, answer = { MainAnswer(R.string.continue_button, { onAnswer(true) }, colors = colors) }) {
         row { _, _ ->
             if (icon == null) {
                 LocationIcon()
@@ -545,15 +562,6 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
             }
         }
         plain { PlainText(text) }
-        row { modifier, transformation ->
-            Button(
-                onClick = { onAnswer(true) },
-                modifier = modifier,
-                transformation = transformation,
-                colors = ButtonDefaults.buttonColors(containerColor = CONTINUE, contentColor = Color.White),
-                label = { Marquee(continueLabel) },
-            )
-        }
         row { modifier, transformation ->
             FilledTonalButton(
                 onClick = { onAnswer(false) },
@@ -616,6 +624,7 @@ private fun LocationIcon() {
 
 private const val HEALTH_CONNECT = "Health Connect"
 private val ICON = 22.dp
+private const val QUESTION_TOP = 0.17f
 private val CONTINUE = Color(0xFF2E7D32)
 private const val ARROW_BACK_Y = 0.9f
 private const val ARROW_NOTCH_X = 0.95f

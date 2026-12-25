@@ -36,8 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
@@ -75,11 +73,9 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         if (!isPlanning && navigator.startPoint == null) onClose()
     }
     val missingTitle = stringResource(R.string.watch_maps_missing_along)
-    ListScreen(navigator.destination?.name ?: stringResource(R.string.p2p_from_here)) {
+    ListScreen(overviewTitle(navigator), answer = startAnswer(navigator)) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
-        // Right under the time and the length: what may be chosen before it follows, one swipe away.
-        startOrWait(navigator)
         nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
@@ -131,50 +127,43 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
     }
 }
 
-// While the route is built anew (from the trail's start) the button stays, not usable: gone, it brought Cancel under
-// the finger.
-private fun ListRows.startOrWait(navigator: Navigator) {
+// Where the route goes; what Go waits for while it does, seen above the button.
+@Composable
+private fun overviewTitle(navigator: Navigator): String {
+    if (navigator.canStart && navigator.isWaitingForPosition) return stringResource(R.string.watch_waiting_for_gps)
+    return navigator.destination?.name ?: stringResource(R.string.p2p_from_here)
+}
+
+// None where nothing can start.
+private fun startAnswer(navigator: Navigator): (@Composable () -> Unit)? {
     val isBuilding = navigator.phase == Navigator.Phase.BUILDING && navigator.type.isNavigable
+    return if (navigator.canStart || isBuilding) ({ StartAnswer(navigator) }) else null
+}
+
+// The main action, green as on the phone. While the route is built anew (from the trail's start) it stays, not usable;
+// pressed without a recent position it is the wait, a tap cancels it.
+@Composable
+private fun StartAnswer(navigator: Navigator) {
     if (navigator.canStart && navigator.isWaitingForPosition) {
-        positionWait(navigator)
-    } else if (navigator.canStart || isBuilding) {
-        startButton(navigator)
-    }
-}
-
-// The main action, green as on the phone.
-private fun ListRows.startButton(navigator: Navigator) {
-    row { modifier, transformation ->
-        val main = rememberMainAction(R.string.p2p_start, navigator::start)
-        FilledTonalButton(
-            onClick = navigator::start,
-            enabled = navigator.canStart,
-            modifier = modifier.then(main.modifier),
-            transformation = transformation,
-            icon = { main.Hint { Icon(painterResource(navigator.type.icon), contentDescription = null) } },
-            label = { Marquee(stringResource(R.string.p2p_start)) },
-            colors =
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = palette.goodSurface,
-                    contentColor = palette.noticeText,
-                    iconColor = palette.noticeText,
-                ),
+        MainAnswer(
+            R.string.cancel,
+            navigator::cancelWaitingForPosition,
+            colors = ButtonDefaults.filledTonalButtonColors(),
+            state = AnswerState.WAITING,
         )
+        return
     }
-}
-
-// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
-private fun ListRows.positionWait(navigator: Navigator) {
-    row { modifier, transformation ->
-        FilledTonalButton(
-            onClick = navigator::cancelWaitingForPosition,
-            modifier = modifier,
-            transformation = transformation,
-            icon = { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) },
-            label = { Marquee(stringResource(R.string.watch_waiting_for_gps)) },
-            secondaryLabel = { Marquee(stringResource(R.string.cancel)) },
-        )
-    }
+    MainAnswer(
+        R.string.p2p_start,
+        navigator::start,
+        colors =
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = palette.goodSurface,
+                contentColor = palette.noticeText,
+            ),
+        main = rememberMainAction(R.string.p2p_start, navigator::start),
+        state = if (navigator.canStart) AnswerState.READY else AnswerState.DISABLED,
+    )
 }
 
 // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3), as on
@@ -445,12 +434,12 @@ private fun PointDialog(
     onDismiss: () -> Unit,
 ) {
     val (point, kind) = choosing ?: (null to null)
-    AlertDialog(
+    AnswerDialog(
         visible = choosing != null,
-        onDismissRequest = onDismiss,
-        title = { Marquee(point?.name.orEmpty()) },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(colors = removalButtonColors(), onClick = {
+        question = { Marquee(point?.name.orEmpty()) },
+        onDismiss = onDismiss,
+        answer = {
+            MainAnswer(R.string.delete, {
                 when (kind) {
                     Navigator.PointKind.START -> navigator.setStart(null)
                     Navigator.PointKind.STOP -> point?.let(navigator::removeStop)
@@ -458,33 +447,17 @@ private fun PointDialog(
                     null -> Unit
                 }
                 onDismiss()
-            }) {
-                // As in the dial over the map: the start and the finish are no stops.
-                val isStop = kind == Navigator.PointKind.STOP
-                Marquee(stringResource(if (isStop) R.string.placepage_remove_stop else R.string.delete))
-            }
+            }, colors = removalButtonColors())
         },
     ) {
         if (kind == Navigator.PointKind.STOP && point != null) {
-            item {
-                FilledTonalButton(
-                    onClick = {
-                        navigator.moveStop(point, -1)
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Marquee(stringResource(R.string.watch_stop_earlier)) },
-                )
+            answerRow(R.string.watch_stop_earlier) {
+                navigator.moveStop(point, -1)
+                onDismiss()
             }
-            item {
-                FilledTonalButton(
-                    onClick = {
-                        navigator.moveStop(point, 1)
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Marquee(stringResource(R.string.watch_stop_later)) },
-                )
+            answerRow(R.string.watch_stop_later) {
+                navigator.moveStop(point, 1)
+                onDismiss()
             }
         }
     }
