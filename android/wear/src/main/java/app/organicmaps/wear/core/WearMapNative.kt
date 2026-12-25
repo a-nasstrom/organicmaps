@@ -666,16 +666,18 @@ internal object WearMapNative {
     external fun nativeFreeArea(controls: FloatArray, screen: FloatArray): FloatArray
 
     /**
-     * The frame of the +/- buttons, the pair [pairWidth] by [pairHeight] pixels, among the other [controls]
-     * (wearable::screen::GetZoomButtonsFrame): left, top, right, bottom; all zero when they do not fit.
+     * The zoom button, its + and its - among the other [controls] (wearable::screen::GetZoomDial): the middles of each
+     * target and of what is drawn in it, x and y in pixels; null when there is no room. [request]: the middle of the
+     * target of "my position", x and y, then what a target and what is drawn in it are wide. [ownPlace]: where the
+     * user's own mark is beside the panel, null without one.
      */
     @JvmStatic
-    external fun nativeZoomButtonsFrame(
+    external fun nativeZoomDial(
         controls: FloatArray,
         screen: FloatArray,
-        pairWidth: Float,
-        pairHeight: Float,
-    ): FloatArray
+        request: FloatArray,
+        ownPlace: FloatArray?,
+    ): FloatArray?
 
     /**
      * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude

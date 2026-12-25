@@ -109,9 +109,18 @@ internal class AppState(
     /** The controls over the map are more or less see-through by it. */
     val isDarkMap: Boolean get() = view != View.LIGHT
 
-    /** Where the +/- buttons go, in pixels (left, top, right, bottom); all zero while off or with no room for them. */
-    var zoomButtons by mutableStateOf(FloatArray(4))
+    /** Where the zoom button and its + and - are (MapFit.zoomDial); null while off or with no room for them. */
+    var zoomDial by mutableStateOf<FloatArray?>(null)
         private set
+
+    /** The + and the - are open: they stay so while the map is zoomed. */
+    var isZoomDialOpen by mutableStateOf(false)
+        private set
+
+    fun openZoomDial(isOpen: Boolean) {
+        isZoomDialOpen = isOpen && zoomDial != null
+        model.fit.isZoomDialOpen = isZoomDialOpen
+    }
 
     /** The recovery question was answered with Save: the summary after it does not ask about a short workout again. */
     var isRecoverySaved = false
@@ -226,7 +235,9 @@ internal class AppState(
         isFollowing = model.isFollowing
         isMapTurned = model.isMapTurned
         view = model.view
-        zoomButtons = model.zoomButtons
+        zoomDial = model.fit.zoomDial
+        // Something came in their place.
+        if (isZoomDialOpen && zoomDial == null) openZoomDial(false)
     }
 
     /**

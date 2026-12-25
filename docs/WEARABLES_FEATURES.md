@@ -324,8 +324,7 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   is not. All are whole inside the circle.
 - The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one.
 - So have the round buttons over the map, the buttons of the cards and the rows of the lists (`TouchTargets.kt`): what
-  is drawn may be smaller than its target. On 192 dp the target of the plus is 40 dp high: there is no more room
-  between "my position" and the minus.
+  is drawn may be smaller than its target.
 - The rows of the lists keep inside the circle at their height (`RoundLists.kt`): the system narrows them toward the
   rim the same on any screen, on a round one they get as much smaller as the circle asks for, with the system's reduced
   motion too. What has no surface of a row's (tiles, charts, tables, the minus and the plus of the loop) does so line by
@@ -1720,6 +1719,37 @@ Tests: `map_labels_tests.cpp`, `tilt_tests.cpp`, `user_layer_tests.cpp` (`UserLa
 `navigation_screen_tests.cpp` (`NavigationScreen_NameIsWholeOrHidden`), `wearable_framework_tests.cpp`
 (`WearableFramework_Outing`, `_SelectedPlaceStays`, `_LeaveFollowing`, `_TilesOnWholePixels`), `MapCameraTest.kt`.
 
+## Zoom button
+
+What the user sees: the setting "Zoom buttons" (off by default) puts one round button next to "my position", with a plus
+and a minus on it. A tap opens the + and the - out of it, by the motion of the [place's dial](#what-to-do-with-a-place). They stay
+open while the map is zoomed and moved by the finger; the button, a cross then, folds them. The owner's choice
+(2026-12-25): the + and the - alone stood too far apart along the rim.
+
+Rules:
+- The button is there only while there is room for it, the + and the - among the other controls (a card, a route's
+  buttons, an outing's notice): else it is not shown, and folds if it is open. Beside the side panel what is drawn keeps
+  off the user's own mark, low or in the middle.
+- They follow "my position" down the edge, each target touching the one before. A - that does not fit there (a low
+  square screen, a button at the bottom) is beside the +, else beside the button.
+- They fold too when a card or the place's dial opens, a route is planned or begins, a point is picked, another screen
+  opens over the map, the screen dims and the app is left. A tap on the map does what it always does.
+- The map beside them is not dimmed, and they have no words nor a gesture of a main action.
+
+Core: `screen::GetZoomDial` (`navigation_screen.*`).
+
+Apple Watch: `MapScreen.zoomDial`, `SpeedDial` with a `StayingDial`, `MapCircleStyle` (`SpeedDial.swift`),
+`MapModel.zoomDial`, `isZoomDialOpen`; `MWMWatchMap.zoomDial`. The three are in a column at the right edge, the first
+right under the bar of "my position".
+
+Wear OS: `ZoomDial.kt`, a dial that stays open (`DialLook.staysOpen` in `SpeedDial.kt`), `MapFit.setZoomDial`,
+`WearMapNative.nativeZoomDial`. The menu and "my position" lie along the round rim (`TopPlaces.kt`), 45 degrees from
+12 o'clock or nearer to it where the watch is small, so that three more targets of 48 dp fit after the position; in the
+corners of a square watch. The system's back folds the zoom button first.
+
+Tests: `navigation_screen_tests.cpp` (`NavigationScreen_ZoomDial*`: every size, the targets whole and apart, the arrow
+free beside the panel, a notice, a card), `TopPlacesTest.kt`.
+
 ## Ring of scale
 
 What the user sees: while the zoom is changed by hand (the crown or the bezel, a +/- button, a double tap), a thin ring
@@ -1779,8 +1809,8 @@ panel, around a low position (`ScaleRing_Room*`), the fader's times.
 
 Regression checks: turn the crown while a track is recorded, north up and with the map turned (the position low), with
 the map moved, without an outing, in both units, on the light and the dark map: the ring is whole around the position
-(the middle of the seen map once moved), its text whole, off the way's name and the +/- buttons. Zoom, then dim the screen or open a place's
-card: no ring, and none after; turn under the card: no ring. Wear OS, standing with the compass off: `dumpsys
+(the middle of the seen map once moved), its text whole, off the way's name and the zoom button with its + and -. Zoom, then
+dim the screen or open a place's card: no ring, and none after; turn under the card: no ring. Wear OS, standing with the compass off: `dumpsys
 SurfaceFlinger --latency` of the map's surface tells no new frames after the fade.
 
 ## Picking a point
@@ -1838,7 +1868,7 @@ Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the m
 Wear OS differs in this:
 - The mark is drawn by the map's renderer, with the map's frame, not by a view over it.
 - The cross stands in the position button's place. The menu's button is away while a point is picked, so is the hint of
-  a route's point at the bottom; the core finds no room for the +/- buttons between the cross and the plate. Back leaves
+  a route's point at the bottom; the core finds no room for the zoom button between the cross and the plate. Back leaves
   the mode too, and a swipe up from the bottom moves the map.
 - The mark and the ring of scale have one center, the middle of the seen map (`nativeScaleRingRoom`): the mark is the small
   ring inside, the ring of scale the wide one with its text, for a moment after a zoom.

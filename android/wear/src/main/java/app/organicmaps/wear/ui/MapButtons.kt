@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -19,45 +20,47 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 
 /**
  * A button over the map, as the watchOS app's: a small dark circle in the middle of a 48 dp target (Wear app quality,
- * WO-V2), darker on the light map, outlined brighter on the dark one (MapScreen.swift, zoomButton).
+ * WO-V2) or nearer to the screen's edge in it ([MapPlace]), darker on the light map, outlined brighter on the dark one.
  */
 @Composable
 internal fun MapButton(
     description: String,
     isDarkMap: Boolean,
-    modifier: Modifier = Modifier,
+    place: MapPlace,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier =
-            modifier
+            place.modifier
                 .size(touchTarget())
                 .semantics { contentDescription = description }
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        MapCircle(isDarkMap, content = content)
+        MapCircle(isDarkMap, Modifier.offset(place.shift.x, place.shift.y), content)
     }
 }
+
+/** Where a button over the map is, [shift] from its target's middle to that of what is drawn. */
+internal class MapPlace(val modifier: Modifier, val shift: DpOffset)
 
 /** What of a [MapButton] is drawn. */
 @Composable
 internal fun MapCircle(isDarkMap: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val surface = palette.panel.copy(alpha = if (isDarkMap) DARK_ALPHA else LIGHT_ALPHA)
-    val rim = palette.primaryText.copy(alpha = if (isDarkMap) DARK_RIM else LIGHT_RIM)
     Box(
         modifier =
             modifier
                 .size(MAP_CIRCLE)
                 .overMap()
-                .background(surface, CircleShape)
-                .border(1.dp, rim, CircleShape),
+                .background(mapCircleSurface(isDarkMap), CircleShape)
+                .border(1.dp, mapCircleRim(isDarkMap), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -65,21 +68,28 @@ internal fun MapCircle(isDarkMap: Boolean, modifier: Modifier = Modifier, conten
 }
 
 @Composable
+internal fun mapCircleSurface(isDarkMap: Boolean) =
+    palette.panel.copy(alpha = if (isDarkMap) DARK_ALPHA else LIGHT_ALPHA)
+
+@Composable
+internal fun mapCircleRim(isDarkMap: Boolean) = palette.primaryText.copy(alpha = if (isDarkMap) DARK_RIM else LIGHT_RIM)
+
+@Composable
 internal fun MapIconButton(
     icon: Painter,
     description: String,
     isDarkMap: Boolean,
-    modifier: Modifier = Modifier,
+    place: MapPlace,
     onClick: () -> Unit,
 ) {
-    MapButton(description, isDarkMap, modifier, onClick) {
+    MapButton(description, isDarkMap, place, onClick) {
         MapIcon(icon)
     }
 }
 
 @Composable
 internal fun MapIcon(icon: Painter) =
-    Icon(icon, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(ICON))
+    Icon(icon, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(MAP_ICON))
 
 /**
  * The position button's face (CompassNeedle): red north and white south in two tones each, pointing where the north
@@ -131,7 +141,7 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
 }
 
 internal val MAP_CIRCLE = 32.dp
-private val ICON = 18.dp
+internal val MAP_ICON = 18.dp
 private val ARROW = 12.dp
 
 // CompassNeedle's shape, smaller: the button sits over the map.

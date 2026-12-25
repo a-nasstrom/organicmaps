@@ -284,41 +284,56 @@ m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::Rec
   return (Area(freeArea) > 0 ? freeArea.Center() : allowed.Center()) - point;
 }
 
-m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx)
+std::optional<ZoomDial> GetZoomDial(Screen const & others, m2::PointD const & beside, double targetPx, double circlePx,
+                                    std::optional<m2::PointD> const & position)
 {
   m2::RectD const & r = others.m_rect;
   m2::PointD const middle = r.Center();
-  double const radius = std::min(r.SizeX(), r.SizeY()) / 2;
   double const gap = kZoomButtonsGapPoints * others.m_pxPerPoint;
+  // From the screen's edge to the middle of a target, and of what is drawn in it.
+  double const targetInset = targetPx / 2;
+  double const circleInset = circlePx / 2 + gap;
 
-  auto const isClear = [&](m2::RectD const & frame)
+  // The nth after "my position".
+  auto const next = [&](int n) -> RoundButton
   {
-    if (frame.minY() < r.minY() || frame.maxY() > r.maxY())
+    if (!others.m_isRound)
+    {
+      m2::PointD const target(beside.x, beside.y + n * targetPx);
+      return {target, {r.maxX() - circleInset, target.y}};
+    }
+    double const radius = std::min(r.SizeX(), r.SizeY()) / 2;
+    double const step = 2 * std::asin(targetPx / 2 / (radius - targetInset));
+    // Clockwise from 12 o'clock.
+    double const angle = std::atan2(beside.x - middle.x, middle.y - beside.y) + n * step;
+    m2::PointD const outward(std::sin(angle), -std::cos(angle));
+    return {middle + outward * (radius - targetInset), middle + outward * (radius - circleInset)};
+  };
+  auto const leftOf = [&](RoundButton const & button) -> RoundButton
+  {
+    m2::PointD const shift(-targetPx, 0);
+    return {button.m_target + shift, button.m_circle + shift};
+  };
+  auto const hasRoom = [&](RoundButton const & button)
+  {
+    m2::PointD const half(targetPx / 2, targetPx / 2);
+    // Pixels are rounded.
+    if (!m2::Inflate(r, 1.0, 1.0).IsRectInside(m2::RectD(button.m_target - half, button.m_target + half)))
       return false;
+    double const reach = circlePx / 2;
+    if (position && position->Length(button.m_circle) < reach + kOwnMarkPoints * others.m_pxPerPoint)
+      return false;
+    m2::RectD const circle(button.m_circle - m2::PointD(reach, reach), button.m_circle + m2::PointD(reach, reach));
     return std::none_of(others.m_controls.begin(), others.m_controls.end(), [&](m2::RectD const & control)
-    { return Area(control) > 0 && Overlaps(m2::Inflate(control, gap, gap), frame); });
+    { return Area(control) > 0 && Overlaps(m2::Inflate(control, gap, gap), circle); });
   };
 
-  // From the middle of the height up and down, a pixel at a time.
-  for (double shift = 0; shift <= r.SizeY() / 2; ++shift)
-  {
-    for (double const y : {middle.y - shift, middle.y + shift})
-    {
-      double right = r.maxX();
-      if (others.m_isRound)
-      {
-        double const dy = std::abs(y - middle.y) + sizePx.y / 2;
-        right = middle.x + std::sqrt(std::max(radius * radius - dy * dy, 0.0));
-      }
-      // Near the top and the bottom the circle's edge is over the middle of the map: no place for them.
-      if (right < middle.x + r.SizeX() / 4)
-        continue;
-      right -= gap;
-      m2::RectD const frame(right - sizePx.x, y - sizePx.y / 2, right, y + sizePx.y / 2);
-      if (isClear(frame))
-        return frame;
-    }
-  }
+  RoundButton const main = next(1), in = next(2);
+  if (!hasRoom(main) || !hasRoom(in))
+    return {};
+  for (auto const & out : {next(3), leftOf(in), leftOf(main)})
+    if (hasRoom(out))
+      return ZoomDial{main, in, out};
   return {};
 }
 

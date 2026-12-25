@@ -8,7 +8,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -45,6 +46,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -58,11 +60,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,8 +80,8 @@ import kotlinx.coroutines.delay
 
 /**
  * The map with its buttons, as the watchOS app's MapScreen: the menu at the top left (during an outing the panel in its
- * place opens the outing's cards, as a swipe up from the bottom does), the position at the top right, the +/- buttons
- * on the right when the setting asks for them (placed among the other controls), a shade under the clock. The crown or
+ * place opens the outing's cards, as a swipe up from the bottom does), the position at the top right, the zoom
+ * button after it when the setting asks for it ([ZoomDial]), a shade under the clock. The crown or
  * the bezel zooms with a tick at every half level; a double tap toggles two zooms.
  */
 @Composable
@@ -130,7 +131,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     }
     // The crown's events go to the focused screen: back on top, the map takes them again (F3). The map stays composed
     // under the screens opened over it, so a first composition's request is not enough.
-    LaunchedEffect(isOnTop) { if (isOnTop) focus.requestFocus() }
+    LaunchedEffect(isOnTop) { if (isOnTop) focus.requestFocus() else state.openZoomDial(false) }
     // Left for a route or the summary: no point is chosen any more.
     val isLeft = state.navigator.phase == Navigator.Phase.BUILDING || state.navigator.arrival != null
     LaunchedEffect(isLeft) { if (isLeft) state.model.cancelPicking() }
@@ -144,10 +145,12 @@ private fun BackFromMap(state: AppState, links: MapLinks) {
     val picking = state.model.picking
     val isNavigating = state.navigator.workout.isRunning
     val hasTrail = state.trails.preview != null || state.trails.way != null
-    BackHandler(enabled = picking.isActive || state.selection != null || hasTrail || isNavigating) {
+    val hasOwn = picking.isActive || state.isZoomDialOpen || state.selection != null || hasTrail
+    BackHandler(enabled = hasOwn || isNavigating) {
         when {
             picking.isActive -> state.model.cancelPicking()
             state.isPlaceDialOpen -> state.openPlaceDial(false)
+            state.isZoomDialOpen -> state.openZoomDial(false)
             state.selection != null -> state.clearSelection()
             hasTrail -> state.trails.show(null)
             else -> links.route()
@@ -414,8 +417,7 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     )
     // The dial's own buttons reach there.
     if (state.isPlaceDialOpen) return
-    // The buttons' centers at 45 degrees inside the round screen, their small circles clear of the rim.
-    val diagonal = (minOf(width, height) / 2 - BUTTON_CIRCLE / 2 - RIM) * COS_45
+    val top = rememberTopPlaces(width, height)
     // An outing has none, also while another route is looked at; the phone's route has it in the panel.
     val isPicking = state.model.picking.isActive
     if (onMenu != null && !state.navigator.workout.isRunning && !isPicking) {
@@ -423,35 +425,35 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
             icon = painterResource(R.drawable.ic_menu),
             description = stringResource(R.string.menu),
             isDarkMap = state.isDarkMap,
-            modifier = Modifier.centeredAt(width / 2 - diagonal, height / 2 - diagonal),
+            place = placeAt(top.left, top.leftShift),
             onClick = onMenu,
         )
     }
-    val right = Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal)
+    val right = placeAt(top.right, top.rightShift)
     if (isPicking || state.showsPlaceCard) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_close),
             description = stringResource(R.string.close),
             isDarkMap = state.isDarkMap,
-            modifier = right,
+            place = right,
             onClick = if (isPicking) state.model::cancelPicking else state::clearSelection,
         )
     } else {
         PositionButton(state, right)
     }
-    ZoomButtons(state)
+    ZoomDial(state, top)
 }
 
 // "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
 @Composable
-private fun PositionButton(state: AppState, modifier: Modifier) {
+private fun PositionButton(state: AppState, place: MapPlace) {
     val positionLabel = R.string.core_my_position
     val main =
         if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
     MapButton(
         description = stringResource(positionLabel),
         isDarkMap = state.isDarkMap,
-        modifier = modifier.then(main?.modifier ?: Modifier),
+        place = MapPlace(place.modifier.then(main?.modifier ?: Modifier), place.shift),
         onClick = state::tapPosition,
     ) {
         val face =
@@ -460,64 +462,13 @@ private fun PositionButton(state: AppState, modifier: Modifier) {
     }
 }
 
-// The +/- buttons, a setting: one under the other, placed by the core among the other controls
-// (wearable::screen::GetZoomButtonsFrame); none while off or with no room between the others.
-@Composable
-private fun ZoomButtons(state: AppState) {
-    val isOn = state.settings.zoomButtons
-    val density = LocalDensity.current
-    DisposableEffect(isOn, density) {
-        state.model.setZoomButtons(with(density) { if (isOn) ZOOM_CELL.toPx() to (ZOOM_CELL * 2).toPx() else null })
-        onDispose { state.model.setZoomButtons(null) }
-    }
-    val frame = state.zoomButtons
-    if (!isOn || frame[2] <= frame[0]) return
-    // Not among the controls by their own frames: their place is one (MapFit).
-    CompositionLocalProvider(LocalMapControls provides null) {
-        ZoomButtonPair(state, IntOffset(frame[0].roundToInt(), frame[1].roundToInt()))
-    }
-}
-
-// The core leaves the gap between what is drawn, and the target of the button above comes lower: that of the plus
-// starts under it and goes down to the minus's circle, that of the minus goes on from there.
-@Composable
-private fun ZoomButtonPair(state: AppState, at: IntOffset) {
-    val target = touchTarget()
-    val top = (target - MAP_CIRCLE) / 2 - ZOOM_BUTTONS_GAP
-    val middle = minOf(top + target, ZOOM_CELL + (ZOOM_CELL - MAP_CIRCLE) / 2)
-    Box(Modifier.offset { at }) {
-        ZoomButton(state, isIn = true, top, middle - top)
-        ZoomButton(state, isIn = false, middle, target)
-    }
-}
-
-// Its target from the top of the pair down, its circle in the middle of its cell there.
-@Composable
-private fun ZoomButton(state: AppState, isIn: Boolean, top: Dp, height: Dp) {
-    val description = stringResource(if (isIn) R.string.zoom_in else R.string.zoom_out)
-    val circle = (if (isIn) 0.dp else ZOOM_CELL) + (ZOOM_CELL - MAP_CIRCLE) / 2
-    Box(
-        modifier =
-            Modifier
-                .offset((ZOOM_CELL - touchTarget()) / 2, top)
-                .size(touchTarget(), height)
-                .semantics { contentDescription = description }
-                .clickable(role = Role.Button, onClick = if (isIn) state.model::zoomIn else state.model::zoomOut),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        MapCircle(state.isDarkMap, Modifier.offset(y = circle - top)) {
-            MapIcon(painterResource(if (isIn) R.drawable.ic_plus else R.drawable.ic_minus))
-        }
-    }
-}
-
 // A MapButton with its center at the point.
 @Composable
-private fun Modifier.centeredAt(x: Dp, y: Dp) = offset(x - touchTarget() / 2, y - touchTarget() / 2)
+private fun placeAt(at: DpOffset, shift: DpOffset): MapPlace {
+    val target = if (LocalConfiguration.current.isScreenRound) CircleShape else RectangleShape
+    return MapPlace(Modifier.offset(at.x - touchTarget() / 2, at.y - touchTarget() / 2).clip(target), shift)
+}
 
-// wearable::screen::kZoomButtonsGapPoints.
-private val ZOOM_BUTTONS_GAP = 4.dp
-private val ZOOM_CELL = 48.dp
 private val RING_SIZE = 58.dp
 private val RING_WIDTH = 5.dp
 
@@ -542,10 +493,7 @@ private const val NOTICE_LEFT_SHARE = 0.07f
 private const val NOTICE_RIGHT_SHARE = 0.93f
 private val NOTICE_GAP = 4.dp
 private const val HINT_SIDE_SHARE = 0.12f
-private val BUTTON_CIRCLE = 32.dp
-private val RIM = 4.dp
 private val SHADE_HEIGHT = 64.dp
-private const val COS_45 = 0.7071f
 private const val ZOOM_PER_ROTARY_STEP = 0.25f
 private const val TICK_ZOOM = 0.5
 

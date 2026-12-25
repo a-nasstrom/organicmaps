@@ -13,6 +13,16 @@ struct SpeedDialAction: Identifiable {
   let perform: () -> Void
 }
 
+/// Of a dial that stays open: its main button only folds it, the actions are done again and again, and the map beside
+/// them is neither dimmed nor covered, a finger moves it as usual. It has no words, and its buttons are as the others
+/// over the map.
+struct StayingDial {
+  /// The main button's symbol while the dial is folded.
+  let opener: String
+  let places: SpeedDialPlaces
+  let isDarkMap: Bool
+}
+
 /// One round button over the map which opens others out of itself: each acts at once and folds the dial, so do the main
 /// button, a cross then, and a tap beside them. A single action needs no opening: the main button is it.
 /// It fills the screen, the taps outside its buttons go through while it is folded. The buttons are icons only, for the
@@ -29,12 +39,14 @@ struct SpeedDial: View {
   @Binding var isOpen: Bool
   /// Whether Double Tap is the dial's.
   var isMain = true
+  /// Nil: folded by an action and by a tap beside, at the screen's corner.
+  var staying: StayingDial?
 
   var body: some View {
     GeometryReader { geometry in
-      let places = SpeedDialPlaces(size: geometry.size, count: actions.count)
+      let places = staying?.places ?? SpeedDialPlaces(size: geometry.size, count: actions.count)
       ZStack {
-        if isOpen {
+        if isOpen, staying == nil {
           palette.panel.opacity(0.3)
             .contentShape(Rectangle())
             .onTapGesture { isOpen = false }
@@ -45,11 +57,11 @@ struct SpeedDial: View {
           ZStack {
             if isOpen {
               ForEach(Array(zip(actions, places.actions)), id: \.0.id) { action, place in
-                button(action, at: place, from: places.main)
+                button(action, at: place, from: places.main.center)
               }
             }
-            mainButton
-              .position(places.main)
+            mainButton(at: places.main)
+              .position(places.main.center)
           }
         }
       }
@@ -57,37 +69,44 @@ struct SpeedDial: View {
     }
     .ignoresSafeArea()
     .onChange(of: isOpen, initial: true) { _, isOpen in
-      if isOpen {
+      if isOpen, staying == nil {
         chooseWords()
       }
     }
-    .accessibilityAddTraits(isOpen ? .isModal : [])
+    .accessibilityAddTraits(isOpen && staying == nil ? .isModal : [])
     .accessibilityAction(.escape) { isOpen = false }
   }
 
-  @ViewBuilder private var mainButton: some View {
+  @ViewBuilder private func mainButton(at place: SpeedDialPlaces.Place) -> some View {
     if actions.count == 1, let action = actions.first {
-      round(action)
+      round(action, at: place)
         .overMap()
         // At once: not a removal by Double Tap.
         .mainAction(isMain && action.isMain)
     } else {
-      Button { isOpen.toggle() } label: {
-        Image(systemName: isOpen ? "xmark" : "ellipsis")
-          .font(.system(size: 18, weight: .bold))
+      let button = Button { isOpen.toggle() } label: {
+        Image(systemName: isOpen ? "xmark" : staying?.opener ?? "ellipsis")
+          .font(.system(size: staying == nil ? 18 : 16, weight: staying == nil ? .bold : .semibold))
           .contentTransition(.symbolEffect(.replace))
-          .foregroundStyle(.white)
+          .foregroundStyle(staying == nil ? .white : palette.primaryText)
       }
-      .buttonStyle(RoundButtonStyle(tint: palette.action))
       .accessibilityLabel(isOpen ? L("close") : label)
-      .overMap()
-      .mainAction(isMain && !isOpen)
+      if let staying {
+        // Placed among the controls by the core.
+        button.buttonStyle(MapCircleStyle(isDarkMap: staying.isDarkMap, shift: place.shift))
+      } else {
+        button.buttonStyle(RoundButtonStyle(tint: palette.action))
+          .overMap()
+          .mainAction(isMain && !isOpen)
+      }
     }
   }
 
-  private func round(_ action: SpeedDialAction) -> some View {
-    Button {
-      isOpen = false
+  private func round(_ action: SpeedDialAction, at place: SpeedDialPlaces.Place) -> some View {
+    let button = Button {
+      if staying == nil {
+        isOpen = false
+      }
       action.perform()
     } label: {
       // A picture: the glass makes the colors of symbols pale.
@@ -95,13 +114,19 @@ struct SpeedDial: View {
         .padding(4)
         .drawingGroup()
     }
-    .buttonStyle(RoundButtonStyle())
+    return Group {
+      if let staying {
+        button.buttonStyle(MapCircleStyle(isDarkMap: staying.isDarkMap, shift: place.shift))
+      } else {
+        button.buttonStyle(RoundButtonStyle())
+      }
+    }
     .disabled(!action.isEnabled)
     .accessibilityLabel(action.label)
   }
 
   private func button(_ action: SpeedDialAction, at place: SpeedDialPlaces.Place, from main: CGPoint) -> some View {
-    round(action)
+    round(action, at: place)
       .mainAction(isMain && action.isMain)
       .overlay {
         if place.hasWord, worded.contains(action.id) {
@@ -150,11 +175,13 @@ struct SpeedDial: View {
 
 /// Where the buttons are, in the screen's points: a column over the main button; what does not fit under the screen's top
 /// is beside it (the fourth on 40 mm).
-struct SpeedDialPlaces {
-  struct Place {
+struct SpeedDialPlaces: Equatable {
+  struct Place: Equatable {
     let center: CGPoint
     /// There is room for its word: not beside the main button.
     let hasWord: Bool
+    /// To the right from the target's middle to that of what is drawn.
+    var shift: CGFloat = 0
   }
 
   /// What a finger needs.
@@ -163,13 +190,18 @@ struct SpeedDialPlaces {
   /// system tells no radius). The place's capsule around the button is clear of them too.
   static func inset(width: CGFloat) -> CGFloat { (width * 0.175).rounded() }
 
-  let main: CGPoint
+  let main: Place
   let actions: [Place]
+
+  init(main: Place, actions: [Place]) {
+    self.main = main
+    self.actions = actions
+  }
 
   init(size: CGSize, count: Int) {
     let step = Self.step, inset = Self.inset(width: size.width)
     let main = CGPoint(x: size.width - inset, y: size.height - inset)
-    self.main = main
+    self.main = Place(center: main, hasWord: false)
     let rows = min(count, Int((main.y - step / 2) / step))
     actions = (0 ..< count).map { index in
       index < rows
@@ -202,6 +234,27 @@ struct RoundButtonStyle: ButtonStyle {
     }
     .frame(width: SpeedDialPlaces.step, height: SpeedDialPlaces.step)
     .contentShape(Rectangle())
+  }
+}
+
+/// A small circle the map is seen through, darker on the light map, outlined brighter on the dark one; `shift` moves it
+/// in its target.
+struct MapCircleStyle: ButtonStyle {
+  static let size: CGFloat = 32
+
+  @Environment(\.palette) private var palette
+  let isDarkMap: Bool
+  var shift: CGFloat = 0
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .frame(width: Self.size, height: Self.size)
+      .background(palette.panel.opacity(isDarkMap ? 0.5 : 0.65), in: Circle())
+      .overlay(Circle().stroke(palette.primaryText.opacity(isDarkMap ? 0.35 : 0.2), lineWidth: 1))
+      .opacity(configuration.isPressed ? 0.6 : 1)
+      .offset(x: shift)
+      .frame(width: SpeedDialPlaces.step, height: SpeedDialPlaces.step)
+      .contentShape(Rectangle())
   }
 }
 

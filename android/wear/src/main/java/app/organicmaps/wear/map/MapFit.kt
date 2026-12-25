@@ -26,19 +26,38 @@ internal class MapFit(private val host: Host) {
 
         fun slideTo(lat: Double, lon: Double)
 
-        /** The +/- buttons' frame changed ([zoomButtons]). */
-        fun zoomButtonsMoved()
+        /** The zoom button's place changed ([zoomDial]). */
+        fun zoomDialMoved()
     }
 
-    // The controls but the +/- buttons, which come among them (wearable::screen::GetZoomButtonsFrame).
+    // The controls but the zoom button, which comes among them (wearable::screen::GetZoomDial).
     private var controls = FloatArray(0)
-    private var zoomPairPx: Pair<Float, Float>? = null
+    private var zoomRequest: FloatArray? = null
 
-    /** The +/- buttons' frame: left, top, right, bottom in pixels; all zero while they are off or find no room. */
-    var zoomButtons = FloatArray(FREE_AREA_SIZE)
+    /**
+     * The zoom button, its + and its -: the middles of each target and of what is drawn in it, x and y in pixels; null
+     * while they are off or find no room.
+     */
+    var zoomDial: FloatArray? = null
         private set
 
-    // The controls with the +/- buttons: what the marks keep clear of.
+    /** The + and the - are shown too. */
+    var isZoomDialOpen = false
+        set(value) {
+            if (field == value) return
+            field = value
+            updateFreeArea()
+        }
+
+    /** Where the position is on the screen while the map follows it beside a panel, in pixels; null without a panel. */
+    var ownPlace: FloatArray? = null
+        set(value) {
+            if (field contentEquals value) return
+            field = value
+            updateFreeArea()
+        }
+
+    // The controls with the zoom button: what the marks keep clear of.
     var allControls = FloatArray(0)
         private set
     private var freeArea = FloatArray(FREE_AREA_SIZE)
@@ -142,10 +161,13 @@ internal class MapFit(private val host: Host) {
         controlsChanged()
     }
 
-    /** The +/- buttons on, the pair's width and height in pixels, or off (null). */
-    fun setZoomButtons(pairPx: Pair<Float, Float>?) {
-        if (pairPx == zoomPairPx) return
-        zoomPairPx = pairPx
+    /**
+     * The zoom button on: the middle of the target of "my position", x and y, then what a target and what is drawn in
+     * it are wide, all in pixels; or off (null).
+     */
+    fun setZoomDial(request: FloatArray?) {
+        if (request contentEquals zoomRequest) return
+        zoomRequest = request
         updateFreeArea()
         if (hasControls) controlsChanged()
     }
@@ -182,18 +204,28 @@ internal class MapFit(private val host: Host) {
 
     // The search of the free area is long: done when the controls or the screen change, not at each fit.
     private fun updateFreeArea() {
-        val pair = zoomPairPx
-        val buttons =
-            if (pair == null || host.widthPx == 0) {
-                FloatArray(FREE_AREA_SIZE)
+        val request = zoomRequest
+        val dial =
+            if (request == null || host.widthPx == 0) {
+                null
             } else {
-                WearMapNative.nativeZoomButtonsFrame(controls, screen(), pair.first, pair.second)
+                WearMapNative.nativeZoomDial(controls, screen(), request, ownPlace)
             }
-        allControls = if (buttons[2] > buttons[0]) controls + buttons else controls
+        allControls = controls
+        if (request != null && dial != null) {
+            val reach = request.last() / 2
+            // The button alone, or all three.
+            val shown = if (isZoomDialOpen) dial.size else ZOOM_PLACE_SIZE
+            for (at in 0 until shown step ZOOM_PLACE_SIZE) {
+                val x = dial[at + 2]
+                val y = dial[at + 3]
+                allControls += floatArrayOf(x - reach, y - reach, x + reach, y + reach)
+            }
+        }
         if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(allControls, screen())
-        if (!buttons.contentEquals(zoomButtons)) {
-            zoomButtons = buttons
-            host.zoomButtonsMoved()
+        if (!(dial contentEquals zoomDial)) {
+            zoomDial = dial
+            host.zoomDialMoved()
         }
     }
 
@@ -223,6 +255,7 @@ internal class MapFit(private val host: Host) {
 
     private companion object {
         const val FREE_AREA_SIZE = 4
+        const val ZOOM_PLACE_SIZE = 4
         const val MS_PER_S = 1000.0
     }
 }
