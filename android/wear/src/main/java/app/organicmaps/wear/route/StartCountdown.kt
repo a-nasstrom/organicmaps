@@ -15,8 +15,8 @@ import app.organicmaps.wear.core.SessionNative
  * with the wrist down too. As StartCountdown in the watchOS app. Main thread.
  */
 internal class StartCountdown(context: Context, private val taps: TurnTaps) {
-    /** A number and how much of the ring there is around it. */
-    data class Shown(val number: Int, val ringShare: Float)
+    /** A number, how much of the ring there is around it as it comes and the seconds until the next one. */
+    data class Shown(val number: Int, val ringShare: Float, val nextSeconds: Double)
 
     /** Over the whole screen, null without a countdown. */
     var shown by mutableStateOf<Shown?>(null)
@@ -75,8 +75,9 @@ internal class StartCountdown(context: Context, private val taps: TurnTaps) {
         taps.countdown(values[SessionNative.Countdown.TAP].toInt())
         val number = values[SessionNative.Countdown.NUMBER].toInt()
         if (number > 0) {
-            shown = Shown(number, values[SessionNative.Countdown.RING_SHARE].toFloat())
-            handler.postDelayed(step, (values[SessionNative.Countdown.NEXT_SECONDS] * MS_PER_S).toLong() + 1)
+            val nextSeconds = values[SessionNative.Countdown.NEXT_SECONDS]
+            shown = Shown(number, values[SessionNative.Countdown.RING_SHARE].toFloat(), nextSeconds)
+            handler.postDelayed(step, (nextSeconds * MS_PER_S).toLong() + 1)
             return
         }
         // First the outing, which goes on with the service, the positions and the sensors.
