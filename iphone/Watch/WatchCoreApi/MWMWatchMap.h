@@ -503,10 +503,11 @@ typedef struct NS_SWIFT_NAME(WatchDirectionMarks)
 @interface MWMWatchMap (PointDirection)
 /// On a screen showing the map as -pointAtCoordinate: tells (wearable::GetDirectionMarks); `position` is the user's,
 /// invalid while not known, `controls` as +freeAreaWithControls:, `panelWidth` the share of the width a panel at the
-/// left takes. Pure.
+/// left takes, `wayName` the frame of the followed way's name, null without one. Pure.
 - (MWMWatchDirectionMarks)directionMarksTo:(CLLocationCoordinate2D)target
                                   position:(CLLocationCoordinate2D)position
                                 textSizePx:(CGSize)textSizePx
+                                   wayName:(CGRect)wayNamePx
                                   controls:(NSArray<NSNumber *> *)controls
                                 pxPerPoint:(double)pxPerPoint
                                 panelWidth:(double)panelWidth
@@ -516,7 +517,7 @@ typedef struct NS_SWIFT_NAME(WatchDirectionMarks)
                             centerOffsetPx:(CGPoint)centerOffsetPx
                                       tilt:(double)tiltDegrees
                                     sizePx:(CGSize)sizePx
-    NS_SWIFT_NAME(directionMarks(to:position:textSizePx:controls:pxPerPoint:panelWidth:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+    NS_SWIFT_NAME(directionMarks(to:position:textSizePx:wayName:controls:pxPerPoint:panelWidth:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
 /// A tap there takes the direction: a mark is within the radius (wearable::IsOnDirectionMark).
 + (BOOL)isTap:(CGPoint)tap
     onDirectionMarks:(MWMWatchDirectionMarks)marks

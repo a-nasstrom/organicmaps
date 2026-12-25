@@ -1271,6 +1271,7 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Direction);
 - (MWMWatchDirectionMarks)directionMarksTo:(CLLocationCoordinate2D)target
                                   position:(CLLocationCoordinate2D)position
                                 textSizePx:(CGSize)textSizePx
+                                   wayName:(CGRect)wayNamePx
                                   controls:(NSArray<NSNumber *> *)controls
                                 pxPerPoint:(double)pxPerPoint
                                 panelWidth:(double)panelWidth
@@ -1287,7 +1288,8 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Direction);
   auto const marks = self.framework.GetDirectionMarks(
       MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx),
       mercator::FromLatLon(target.latitude, target.longitude), user, MakeScreen(controls, sizePx, pxPerPoint),
-      panelWidth, m2::PointD(textSizePx.width, textSizePx.height));
+      panelWidth, m2::PointD(textSizePx.width, textSizePx.height),
+      CGRectIsNull(wayNamePx) ? std::nullopt : std::optional(ToRect(wayNamePx)));
   auto const toPoint = [](std::optional<m2::PointD> const & p) { return p ? CGPointMake(p->x, p->y) : CGPointZero; };
   return {.target = toPoint(marks.m_target),
           .edge = toPoint(marks.m_edge),

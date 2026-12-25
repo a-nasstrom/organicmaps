@@ -1855,8 +1855,8 @@ Rules:
   meanwhile, it is the card of a usual place.
 - The distance goes around its mark to the first place clear of the buttons, the position and the way's name; where a
   narrow map has no such place it may come nearer to the position.
-- The way's name gives way to the marks and the distance (Wear OS): it goes to the other side of the position, and is
-  not shown where it is not whole there. It comes back once its place is free with room to spare, not to jump.
+- The way's name gives way to the marks and the distance: it goes to the other side of the position, and is not shown
+  where it is not whole there. It comes back once its place is free with room to spare, not to jump.
 - The distance is as elsewhere: rounded, in the user's units. Without a position the marks have none.
 - Reached is within 30 m (our choice), told once for a target. The tap does not depend on the setting of the turns'
   taps.
@@ -1870,9 +1870,9 @@ point](#picking-a-point)); `WearableFramework::GetDirectionMarks`, `Pick` with t
 `screen::MenuEntry::ClearDirection`, `screen::PlaceAction::ClearDirection`, `Notice::PointReached`.
 
 watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `AppModel.showDirection`,
-`selectDirection`, `clearDirection`, `MapModel.setDirection`, `hideDirection`, `isOnDirectionMark`; the bridge
-`WatchPointDirection` (`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `isTap(_:on:radius:)`,
-`WatchPickMarkPart.directionTarget`, `directionEdge` (`MWMWatchMap.h`).
+`selectDirection`, `clearDirection`, `MapModel.setDirection`, `hideDirection`, `isOnDirectionMark`, `placeWayName` (the
+name gives way); the bridge `WatchPointDirection` (`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`,
+`isTap(_:on:radius:)`, `WatchPickMarkPart.directionTarget`, `directionEdge` (`MWMWatchMap.h`).
 
 Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`, `offersDirection`,
 `selectDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt` (the

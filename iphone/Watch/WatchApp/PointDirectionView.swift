@@ -44,6 +44,22 @@ final class PointDirection: ObservableObject {
     isSet && !isHidden ? WatchMapBookmark(coordinate: core.target, argb: 0, name: core.name) : nil
   }
 
+  /// Of the marks and the distance, points of the screen.
+  var frames: [CGRect] {
+    guard let drawing else { return [] }
+    // kDirectionMarkReach in wearable/point_direction.cpp.
+    let reach: CGFloat = 10
+    let marks = [drawing.target, drawing.edge].compactMap { $0 }
+      .map { CGRect(origin: $0, size: .zero).insetBy(dx: -reach, dy: -reach) }
+    return marks + [textFrame].compactMap { $0 }
+  }
+
+  var textFrame: CGRect? {
+    guard let drawing, let center = drawing.textCenter else { return nil }
+    let size = drawing.textSize
+    return CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+  }
+
   /// Not only pointed to from the map's edge.
   var isTargetSeen: Bool {
     drawing?.target != nil
@@ -91,9 +107,9 @@ final class PointDirection: ObservableObject {
   }
 
   /// For the camera. The marks go with the `shown` position, which glides to the last one, `position`; the distance is
-  /// from that. `controls` lie over the map.
+  /// from that. `controls` lie over the map; the distance keeps off `wayName`, points of the screen.
   func update(shown: CLLocationCoordinate2D?, position: CLLocationCoordinate2D?, map: MWMWatchMap, camera: MapCamera,
-              sizePx: CGSize, panelWidth: Double, controls: [NSNumber], scale: CGFloat) {
+              sizePx: CGSize, panelWidth: Double, controls: [NSNumber], wayName: CGRect?, scale: CGFloat) {
     guard isSet, !isHidden else { return }
     let distance = position.map(distance(from:)) ?? ""
     if distance != text {
@@ -102,6 +118,7 @@ final class PointDirection: ObservableObject {
     }
     let marks = map.directionMarks(to: core.target, position: shown ?? kCLLocationCoordinate2DInvalid,
                                    textSizePx: CGSize(width: textSize.width * scale, height: textSize.height * scale),
+                                   wayName: wayName?.applying(CGAffineTransform(scaleX: scale, y: scale)) ?? .null,
                                    controls: controls, pxPerPoint: scale, panelWidth: panelWidth, center: camera.center,
                                    zoom: camera.zoom, heading: camera.heading, centerOffsetPx: camera.centerOffsetPx,
                                    tilt: camera.tilt, sizePx: sizePx)
