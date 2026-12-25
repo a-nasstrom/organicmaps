@@ -109,11 +109,9 @@ private struct WaysBack: View {
           onPick(choice)
         } label: {
           VStack(alignment: .leading, spacing: 1) {
-            MarqueeText(text: choice.targetName, fitScale: 0.8)
+            RowText(choice.targetName)
             if tellsHow {
-              MarqueeText(text: choice.mode.title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+              RowHint(choice.mode.title)
             }
           }
         }

@@ -30,7 +30,7 @@ struct SearchScreen: View {
         ForEach(WatchSearch.categoryKeys, id: \.self) { key in
           // As the phone: the category's name and a space is its query.
           NavigationLink(value: Screen.searchResults(L(key) + " ", isCategory: true)) {
-            MarqueeLabel(L(key), systemImage: Self.symbol(of: key))
+            RowLabel(L(key), systemImage: Self.symbol(of: key))
           }
         }
       }

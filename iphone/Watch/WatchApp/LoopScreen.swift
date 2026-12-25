@@ -79,7 +79,7 @@ struct LoopScreen: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
       }
-      Picker(marquee: L("watch_loop_direction"), selection: $direction) {
+      Picker(row: L("watch_loop_direction"), selection: $direction) {
         ForEach(-1 ... 7, id: \.self) { direction in
           directionLabel(direction).tag(direction)
         }
@@ -87,9 +87,9 @@ struct LoopScreen: View {
       Section {
         if let progress {
           ProgressView(value: progress)
-          Button(marquee: L("cancel"), role: .cancel) { navigator.cancelLoops() }
+          Button(row: L("cancel"), role: .cancel) { navigator.cancelLoops() }
         } else {
-          Button(action: find) { MarqueeText(text: L("watch_loop_find"), fitScale: 0.75) }
+          Button(action: find) { RowText(L("watch_loop_find")) }
         }
       }
       if let loops {

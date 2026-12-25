@@ -69,6 +69,7 @@
 		5CA1E8196000000000000011 /* ScaleRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CA1E8196000000000000012 /* ScaleRingView.swift */; };
 		51C4901A7000000000000011 /* PickPointView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A7000000000000012 /* PickPointView.swift */; };
 		51C4901A8000000000000011 /* PointDirectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A8000000000000012 /* PointDirectionView.swift */; };
+		51C4901A8000000000000021 /* RowText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A8000000000000022 /* RowText.swift */; };
 		314A15A0E100000000000011 /* MinimalPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 314A15A0E100000000000012 /* MinimalPanelView.swift */; };
 		5C0D32100000000000000011 /* StartCountdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32100000000000000012 /* StartCountdown.swift */; };
 		15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C2CB333F82FE11198E3180 /* NavigationControls.swift */; };
@@ -654,6 +655,7 @@
 		5CA1E8196000000000000012 /* ScaleRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleRingView.swift; sourceTree = "<group>"; };
 		51C4901A7000000000000012 /* PickPointView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickPointView.swift; sourceTree = "<group>"; };
 		51C4901A8000000000000012 /* PointDirectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointDirectionView.swift; sourceTree = "<group>"; };
+		51C4901A8000000000000022 /* RowText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowText.swift; sourceTree = "<group>"; };
 		314A15A0E100000000000012 /* MinimalPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimalPanelView.swift; sourceTree = "<group>"; };
 		5C0D32100000000000000012 /* StartCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartCountdown.swift; sourceTree = "<group>"; };
 		84C2CB333F82FE11198E3180 /* NavigationControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControls.swift; sourceTree = "<group>"; };
@@ -984,6 +986,7 @@
 				5CA1E8196000000000000012 /* ScaleRingView.swift */,
 				51C4901A7000000000000012 /* PickPointView.swift */,
 				51C4901A8000000000000012 /* PointDirectionView.swift */,
+				51C4901A8000000000000022 /* RowText.swift */,
 				314A15A0E100000000000012 /* MinimalPanelView.swift */,
 				5C0D32100000000000000012 /* StartCountdown.swift */,
 				84C2CB333F82FE11198E3180 /* NavigationControls.swift */,
@@ -1809,6 +1812,7 @@
 				5CA1E8196000000000000011 /* ScaleRingView.swift in Sources */,
 				51C4901A7000000000000011 /* PickPointView.swift in Sources */,
 				51C4901A8000000000000011 /* PointDirectionView.swift in Sources */,
+				51C4901A8000000000000021 /* RowText.swift in Sources */,
 				314A15A0E100000000000011 /* MinimalPanelView.swift in Sources */,
 				5C0D32100000000000000011 /* StartCountdown.swift in Sources */,
 				15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */,
