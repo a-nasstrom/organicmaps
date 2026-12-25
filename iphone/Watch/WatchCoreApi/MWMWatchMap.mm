@@ -529,6 +529,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return @(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
++ (NSString *)formattedDistanceFrom:(CLLocationCoordinate2D)from to:(CLLocationCoordinate2D)to
+{
+  return @(wearable::FormatDistance({from.latitude, from.longitude}, {to.latitude, to.longitude}).c_str());
+}
+
 - (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view
 {
   MapStyle const style = wearable::GetMapStyle(static_cast<wearable::View>(view), outdoors);

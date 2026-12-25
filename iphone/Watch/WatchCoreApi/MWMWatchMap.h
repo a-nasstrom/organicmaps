@@ -165,6 +165,9 @@ NS_SWIFT_SENDABLE
 + (void)setImperialUnits:(BOOL)imperial;
 /// A distance in the units set, as the core writes it (platform::Distance), the same as on Wear OS: 990 m, 1 km.
 + (NSString *)formattedDistance:(double)meters NS_SWIFT_NAME(formattedDistance(_:));
+/// How far a place is from the user, one number wherever it is told (wearable::FormatDistance).
++ (NSString *)formattedDistanceFrom:(CLLocationCoordinate2D)from
+                                 to:(CLLocationCoordinate2D)to NS_SWIFT_NAME(formattedDistance(from:to:));
 
 /// The map of the view, of the default or the outdoors style, as the phone's map styles.
 - (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view NS_SWIFT_NAME(setStyle(outdoors:view:));

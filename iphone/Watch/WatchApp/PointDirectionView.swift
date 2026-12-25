@@ -98,10 +98,6 @@ final class PointDirection: ObservableObject {
     return true
   }
 
-  func distance(from position: CLLocationCoordinate2D) -> String {
-    core.distance(from: position)
-  }
-
   private func save() {
     UserDefaults.standard.set(core.saved, forKey: Self.key)
   }
@@ -111,7 +107,7 @@ final class PointDirection: ObservableObject {
   func update(shown: CLLocationCoordinate2D?, position: CLLocationCoordinate2D?, map: MWMWatchMap, camera: MapCamera,
               sizePx: CGSize, panelWidth: Double, controls: [NSNumber], wayName: CGRect?, scale: CGFloat) {
     guard isSet, !isHidden else { return }
-    let distance = position.map(distance(from:)) ?? ""
+    let distance = position.map { core.distance(from: $0) } ?? ""
     if distance != text {
       text = distance
       textSize = NSAttributedString(string: text, attributes: [.font: Self.font]).size()

@@ -287,6 +287,9 @@ Rules:
 - "Route from" with a finish chosen builds the route again from there, a start chosen before is replaced.
 - "Add stop" goes where it lengthens the way least in straight lines, not always before the finish; from a bookmark too.
 - A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
+- How far the place is comes from one formula, the core's: the same number on the card, on the place's page, in the
+  search results, on the plate of a picked point and beside the direction's mark (the systems' own rounded one distance
+  to 300 and to 310 ft). It goes with the position while the card is open.
 
 The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, nothing of a place in it):
 - Buttons of 44 pt (the discs 40), on 40 mm too. What does not fit over the main button is beside it: on 40 mm the
@@ -304,15 +307,17 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
 - Moves for 0.3 s only, with Reduce Motion it fades.
 - It folds when the screen dims and when the app is left.
 
-Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex` (`pick_point.hpp`).
+Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex`, `FormatDistance` (`pick_point.hpp`).
 
 watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; the place's
 own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
-`waitingDestination`, `RoutePointHint`; the bridge `WatchLists.placeActions`, `index(ofStop:...)`.
+`waitingDestination`, `RoutePointHint`, `DistanceReader`, `UserPosition`; the bridge `WatchLists.placeActions`,
+`index(ofStop:...)`, `MWMWatchMap.formattedDistance(from:to:)`.
 
 Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTest`), `PlaceButtons.kt` (`PlaceDial`,
 `placeActions`, `perform`; the place's own page has the same as icons), `Navigator.addStop`, `waitingDestination`,
-`RoutePointHint`; `WearMapNative.nativePlaceActions`, `nativeStopIndex`. The dial there differs by the round screen:
+`RoutePointHint`, `MapModel.distanceText`; `WearMapNative.nativePlaceActions`, `nativeStopIndex`,
+`nativeDistanceBetween`. The dial there differs by the round screen:
 - The main button is at the bottom in the middle, under the place's card, the actions go from it up along the right rim,
   the first at the top; what would come to the clock is at the left of the main button (on 192 dp the fourth).
 - Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
@@ -322,8 +327,8 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.
 
-Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `WatchBridge_PlaceActionsAreTheCore`,
-`WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
+Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `PointDirection_OneDistanceEverywhere`,
+`WatchBridge_PlaceActionsAreTheCore`, `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
 
 Regression checks: every state of the table; two stops, the second nearer to the start: it is B; "Route to" before the
 first position.
@@ -1851,8 +1856,7 @@ Rules:
   the edge: the map does not go to the point then, it may be far away.
 - During an outing a tap on the map opens no card: the way there is "Pick a point" in the menu, the mark beside the
   point settles on it.
-- The card has no pin: the point has its mark. Its distance is the map's, by the same formula. Cleared from the menu
-  meanwhile, it is the card of a usual place.
+- The card has no pin: the point has its mark. Cleared from the menu meanwhile, it is the card of a usual place.
 - The distance goes around its mark to the first place clear of the buttons, the position and the way's name; where a
   narrow map has no such place it may come nearer to the position.
 - The way's name gives way to the marks and the distance: it goes to the other side of the position, and is not shown

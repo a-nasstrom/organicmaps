@@ -667,6 +667,12 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFor
   return env->NewStringUTF(platform::Distance::CreateFormatted(meters).ToString().c_str());
 }
 
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDistanceBetween(
+    JNIEnv * env, jclass, jdouble fromLat, jdouble fromLon, jdouble toLat, jdouble toLon)
+{
+  return env->NewStringUTF(wearable::FormatDistance({fromLat, fromLon}, {toLat, toLon}).c_str());
+}
+
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFormatAltitude(JNIEnv * env, jclass,
                                                                                             jdouble meters)
 {

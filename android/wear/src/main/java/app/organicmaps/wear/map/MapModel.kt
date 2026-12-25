@@ -6,6 +6,9 @@ import android.location.Location
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Choreographer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.NavigationState
@@ -112,7 +115,8 @@ internal class MapModel(
     private var isDragging = false
     private var isPlaceOpen = false
 
-    private var myLocation: Location? = null
+    // A state: the distances on the screens go with it.
+    private var myLocation by mutableStateOf<Location?>(null)
 
     /** A position or a saved camera placed the map: before, its default spot is not worth keeping (F11). */
     val isCameraPlaced: Boolean get() = hasSavedCenter || myLocation != null
@@ -627,7 +631,7 @@ internal class MapModel(
 
     // The latitude and longitude of the arrow: the position, moved onto the route as the guidance last did until it
     // matches the next one, not to jump between them.
-    private fun shownCoordinate(): Pair<Double, Double>? = myLocation?.let {
+    internal fun shownCoordinate(): Pair<Double, Double>? = myLocation?.let {
         (it.latitude + (routeSnap?.lat ?: 0.0)) to (it.longitude + (routeSnap?.lon ?: 0.0))
     }
 
@@ -912,9 +916,9 @@ internal class MapModel(
     }
 }
 
-/** Meters from the user, null without a position. */
-internal fun MapModel.distanceTo(lat: Double, lon: Double): Double? =
-    lastLocation?.let { metersBetween(it.latitude, it.longitude, lat, lon) }
+/** How far a place is from the user as drawn, null without a position. */
+internal fun MapModel.distanceText(lat: Double, lon: Double): String? =
+    shownCoordinate()?.let { WearMapNative.nativeDistanceBetween(it.first, it.second, lat, lon) }
 
 // MapModel.swift, Constants.
 private const val MY_POSITION_ZOOM = 16.0

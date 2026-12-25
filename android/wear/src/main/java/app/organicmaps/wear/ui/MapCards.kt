@@ -38,9 +38,8 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MarkPartsPainter
 import app.organicmaps.wear.map.MissingMap
-import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.map.View
-import app.organicmaps.wear.map.distanceTo
+import app.organicmaps.wear.map.distanceText
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
 
@@ -55,7 +54,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
     val facts =
         listOfNotNull(
             state.selectionElevation?.let(PlaceTexts::altitude),
-            state.distanceText(place),
+            state.model.distanceText(place.lat, place.lon),
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
     BottomCard(
@@ -73,11 +72,6 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
         Box(Modifier.weight(1f)) { Subtitle(facts) }
     }
 }
-
-/** From the user; the direction's as on the map: another formula may round it to another number beside it. */
-internal fun AppState.distanceText(place: SelectedPlace): String? =
-    direction.drawn?.distance?.takeIf { place.isDirection && it.isNotEmpty() }
-        ?: model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance)
 
 // The mark of the direction's point, as on the map.
 @Composable

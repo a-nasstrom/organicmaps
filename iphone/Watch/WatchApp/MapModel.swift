@@ -81,6 +81,11 @@ final class MapLayer: ObservableObject {
   @Published fileprivate(set) var wayNameFrame: CGRect?
 }
 
+/// The position as drawn, apart from the model: only the distances are read again with each one.
+final class UserPosition: ObservableObject {
+  @Published fileprivate(set) var coordinate: CLLocationCoordinate2D?
+}
+
 /// Map state of the watch app. Frames are drawn on a serial queue; at most one job runs at a time and
 /// tiles missing in a frame are rendered one by one, each followed by a new frame.
 @MainActor
@@ -362,7 +367,12 @@ final class MapModel: NSObject, ObservableObject {
   private var pickSettling: Task<Void, Never>?
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
-  private(set) var myLocation: CLLocation?
+  private(set) var myLocation: CLLocation? {
+    didSet { user.coordinate = shownCoordinate }
+  }
+
+  /// For the distances from the user.
+  let user = UserPosition()
   private var collectionTracks = [WatchMapTrack]()
   private var collectionBookmarks = [WatchMapBookmark]()
   private var highlightedTrail = [WatchMapTrack]()
@@ -1760,7 +1770,9 @@ final class MapModel: NSObject, ObservableObject {
   /// The heading of the map while navigating or along the compass; changes of a few degrees are not drawn.
   @Published private var mapHeading = 0.0
   /// The arrow on the route's line while navigating, from the last position the guidance matched.
-  private var routeSnap: Navigator.RouteSnap?
+  private var routeSnap: Navigator.RouteSnap? {
+    didSet { user.coordinate = shownCoordinate }
+  }
 
   func setRouteSnap(_ snap: Navigator.RouteSnap?) {
     routeSnap = snap
