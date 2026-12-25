@@ -83,3 +83,40 @@ struct AnswerButton: View {
     .tint(kind == .main ? palette.good : palette.cardSurface)
   }
 }
+
+extension View {
+  /// A row whose deletion by a swipe cannot be undone: asked once, as by the button of its page.
+  func deletedBySwipe(asking question: String, answer: String = L("delete"),
+                      delete: @escaping () -> Void) -> some View {
+    modifier(DeletionBySwipe(question: question, answer: answer, delete: delete))
+  }
+}
+
+private struct DeletionBySwipe: ViewModifier {
+  let question: String
+  let answer: String
+  let delete: () -> Void
+  @State private var isAsking = false
+
+  func body(content: Content) -> some View {
+    content
+      .swipeActions { DeleteSwipeButton { isAsking = true } }
+      .confirmationDialog(question, isPresented: $isAsking, titleVisibility: .visible) {
+        Button(answer, role: .destructive, action: delete)
+        Button(L("cancel"), role: .cancel) {}
+      }
+  }
+}
+
+/// Behind a row. Not of the destructive role: the list would take the row away before the answer.
+struct DeleteSwipeButton: View {
+  @Environment(\.palette) private var palette
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Label(L("delete"), systemImage: "trash")
+    }
+    .tint(palette.danger)
+  }
+}

@@ -255,13 +255,6 @@ struct MapsScreen: View {
         ForEach(library.countryMaps) { map in
           LocalMapRow(map: map, name: map.name == map.id ? names[map.id] ?? map.name : map.name,
                       known: !checkedMaps.contains(map.id) ? .notYet : knownMaps.contains(map.id) ? .yes : .no)
-            .swipeActions {
-              Button(role: .destructive) {
-                app.deleteMap(map)
-              } label: {
-                Label(L("delete"), systemImage: "trash")
-              }
-            }
         }
       }
       Section {
@@ -351,8 +344,10 @@ private struct LocalMapRow: View {
         }
       }
     }
-    .confirmationDialog(name, isPresented: $isDeleting) {
+    .swipeActions { DeleteSwipeButton { isDeleting = true } }
+    .confirmationDialog(name, isPresented: $isDeleting, titleVisibility: .visible) {
       Button(L("delete"), role: .destructive) { app.deleteMap(map) }
+      Button(L("cancel"), role: .cancel) {}
     } message: {
       if isDamaged {
         Text(L("watch_map_damaged"))
@@ -846,14 +841,9 @@ struct BookmarksScreen: View {
             library.setAllVisible(allHidden)
           }
           ForEach(library.collections) { collection in
-            // The swipe and its button are enough, as the phone's swipe: not asked again.
             row(collection)
-              .swipeActions {
-                Button(role: .destructive) {
-                  library.remove(collection: collection.id)
-                } label: {
-                  Label(L("delete"), systemImage: "trash")
-                }
+              .deletedBySwipe(asking: collection.bookmarks.name, answer: L("delete_list")) {
+                library.remove(collection: collection.id)
               }
           }
         }
@@ -933,13 +923,8 @@ struct CollectionScreen: View {
                 }
                 .labelStyle(.row)
               }
-              .swipeActions {
-                Button(role: .destructive) {
-                  library.removeBookmark(at: index, collection: id)
-                } label: {
-                  Label(L("delete"), systemImage: "trash")
-                }
-              }
+              // One mark is easy to set again: not asked.
+              .swipeActions { DeleteSwipeButton { library.removeBookmark(at: index, collection: id) } }
             }
           }
         }
@@ -952,13 +937,7 @@ struct CollectionScreen: View {
                   MarqueeText(text: track.name)
                 }
               }
-              .swipeActions {
-                Button(role: .destructive) {
-                  library.removeTrack(at: index, collection: id)
-                } label: {
-                  Label(L("delete"), systemImage: "trash")
-                }
-              }
+              .deletedBySwipe(asking: track.name) { library.removeTrack(at: index, collection: id) }
             }
           }
         }

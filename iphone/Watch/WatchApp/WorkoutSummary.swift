@@ -284,13 +284,7 @@ struct NavigationsScreen: View {
           NavigationLink(value: Screen.navigation(summary.id)) {
             NavigationRow(summary: summary)
           }
-          .swipeActions {
-            Button(role: .destructive) {
-              navigator.delete(summary)
-            } label: {
-              Label(L("delete"), systemImage: "trash")
-            }
-          }
+          .deletedBySwipe(asking: L("placepage_delete_track_confirmation_alert_message")) { navigator.delete(summary) }
         }
       } else {
         ProgressView()
