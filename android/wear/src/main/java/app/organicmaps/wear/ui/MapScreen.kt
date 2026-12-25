@@ -8,13 +8,13 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,14 +58,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
-import app.organicmaps.wear.map.ControlFrames
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.map.MissingMap
@@ -274,38 +276,30 @@ internal suspend fun tellOnce(isSet: () -> Boolean, take: () -> Boolean, millis:
 /**
  * The frames of what lies over the map, as Compose lays them out, in the screen's pixels: the route's overview and a
  * selected point keep clear of them (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right,
- * bottom; and what of them the +/- buttons keep clear of, their targets where those are larger than what is drawn.
+ * bottom.
  */
-internal class MapControls(private val onChange: (ControlFrames) -> Unit) {
-    private val frames = mutableMapOf<Any, Pair<Rect, Rect>>()
+internal class MapControls(private val onChange: (FloatArray) -> Unit) {
+    private val frames = mutableMapOf<Any, Rect>()
 
-    fun put(key: Any, frame: Rect, target: Rect = frame) {
-        if (frames.put(key, frame to target) != frame to target) tell()
+    fun put(key: Any, frame: Rect) {
+        if (frames.put(key, frame) != frame) tell()
     }
 
     fun remove(key: Any) {
         if (frames.remove(key) != null) tell()
     }
 
-    private fun tell() =
-        onChange(ControlFrames(sides(frames.values.map { it.first }), sides(frames.values.map { it.second })))
-
-    private fun sides(rects: List<Rect>) = rects.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray()
+    private fun tell() = onChange(frames.values.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray())
 }
 
 internal val LocalMapControls = staticCompositionLocalOf<MapControls?> { null }
 
-/** Lies over the map: what must stay seen keeps clear of it; the +/- buttons, of its target [margin] wider too. */
-internal fun Modifier.overMap(margin: Dp = 0.dp): Modifier = composed {
+/** Lies over the map: what must stay seen keeps clear of it. */
+internal fun Modifier.overMap(): Modifier = composed {
     val controls = LocalMapControls.current ?: return@composed Modifier
     val key = remember { Any() }
     DisposableEffect(controls) { onDispose { controls.remove(key) } }
-    // The core keeps the gap from any control.
-    val wider = with(LocalDensity.current) { (margin - ZOOM_BUTTONS_GAP).coerceAtLeast(0.dp).toPx() }
-    Modifier.onGloballyPositioned {
-        val frame = it.boundsInRoot()
-        controls.put(key, frame, frame.inflate(wider))
-    }
+    Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
 }
 
 // Choosing a point, the finger moves the map from the bottom too.
@@ -466,15 +460,14 @@ private fun PositionButton(state: AppState, modifier: Modifier) {
     }
 }
 
-// The +/- buttons, a setting: their 48 dp targets one under the other, placed by the core among the other controls
+// The +/- buttons, a setting: one under the other, placed by the core among the other controls
 // (wearable::screen::GetZoomButtonsFrame); none while off or with no room between the others.
 @Composable
 private fun ZoomButtons(state: AppState) {
     val isOn = state.settings.zoomButtons
     val density = LocalDensity.current
-    val target = touchTarget()
-    DisposableEffect(isOn, density, target) {
-        state.model.setZoomButtons(with(density) { if (isOn) target.toPx() to (target * 2).toPx() else null })
+    DisposableEffect(isOn, density) {
+        state.model.setZoomButtons(with(density) { if (isOn) ZOOM_CELL.toPx() to (ZOOM_CELL * 2).toPx() else null })
         onDispose { state.model.setZoomButtons(null) }
     }
     val frame = state.zoomButtons
@@ -485,21 +478,36 @@ private fun ZoomButtons(state: AppState) {
     }
 }
 
+// The core leaves the gap between what is drawn, and the target of the button above comes lower: that of the plus
+// starts under it and goes down to the minus's circle, that of the minus goes on from there.
 @Composable
 private fun ZoomButtonPair(state: AppState, at: IntOffset) {
-    Column(Modifier.offset { at }) {
-        MapIconButton(
-            painterResource(R.drawable.ic_plus),
-            stringResource(R.string.zoom_in),
-            state.isDarkMap,
-            onClick = state.model::zoomIn,
-        )
-        MapIconButton(
-            painterResource(R.drawable.ic_minus),
-            stringResource(R.string.zoom_out),
-            state.isDarkMap,
-            onClick = state.model::zoomOut,
-        )
+    val target = touchTarget()
+    val top = (target - MAP_CIRCLE) / 2 - ZOOM_BUTTONS_GAP
+    val middle = minOf(top + target, ZOOM_CELL + (ZOOM_CELL - MAP_CIRCLE) / 2)
+    Box(Modifier.offset { at }) {
+        ZoomButton(state, isIn = true, top, middle - top)
+        ZoomButton(state, isIn = false, middle, target)
+    }
+}
+
+// Its target from the top of the pair down, its circle in the middle of its cell there.
+@Composable
+private fun ZoomButton(state: AppState, isIn: Boolean, top: Dp, height: Dp) {
+    val description = stringResource(if (isIn) R.string.zoom_in else R.string.zoom_out)
+    val circle = (if (isIn) 0.dp else ZOOM_CELL) + (ZOOM_CELL - MAP_CIRCLE) / 2
+    Box(
+        modifier =
+            Modifier
+                .offset((ZOOM_CELL - touchTarget()) / 2, top)
+                .size(touchTarget(), height)
+                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClick = if (isIn) state.model::zoomIn else state.model::zoomOut),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        MapCircle(state.isDarkMap, Modifier.offset(y = circle - top)) {
+            MapIcon(painterResource(if (isIn) R.drawable.ic_plus else R.drawable.ic_minus))
+        }
     }
 }
 
@@ -509,6 +517,7 @@ private fun Modifier.centeredAt(x: Dp, y: Dp) = offset(x - touchTarget() / 2, y 
 
 // wearable::screen::kZoomButtonsGapPoints.
 private val ZOOM_BUTTONS_GAP = 4.dp
+private val ZOOM_CELL = 48.dp
 private val RING_SIZE = 58.dp
 private val RING_WIDTH = 5.dp
 
