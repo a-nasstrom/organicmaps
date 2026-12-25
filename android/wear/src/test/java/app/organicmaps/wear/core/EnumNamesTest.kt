@@ -34,6 +34,7 @@ class EnumNamesTest {
                 "PanelForm" to PanelForm.entries,
                 "PanelShow" to PanelShow.entries,
                 "PickedKind" to PickedPoint.Kind.entries,
+                "PlaceAction" to ScreenLists.PlaceAction.entries,
                 "SettingsRow" to ScreenLists.SettingsRow.entries,
                 "View" to View.entries,
             ).mapValues { (_, entries) -> entries.map { it.name.replace("_", "").lowercase() } }

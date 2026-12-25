@@ -24,6 +24,18 @@ internal object ScreenLists {
         SETTINGS,
     }
 
+    /** What can be done with the place chosen on the map (wearable::screen::PlaceAction). */
+    enum class PlaceAction {
+        ROUTE_TO,
+        ROUTE_FROM,
+        ADD_STOP,
+        ADD_DESTINATION,
+        REMOVE_POINT,
+        DIRECTION,
+        ADD_TO_MARKS,
+        REMOVE_FROM_MARKS,
+    }
+
     enum class SettingsRow {
         OUTING_SCREEN_GROUP,
         PANEL,

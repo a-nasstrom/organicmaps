@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/side_panel.hpp"
 #include "wearable/way_back.hpp"
 
 #include <cstddef>
@@ -57,6 +58,43 @@ std::vector<MenuEntry> GetMenu(MenuState const & state);
 
 // The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
 std::vector<MenuEntry> GetOutingMenu(bool hasPosition, bool hasDirection);
+
+// What can be done with the place chosen on the map, the rows of one list: each acts at once and closes it.
+enum class PlaceAction : uint8_t
+{
+  // The place is the route's finish: from the start chosen, from the user without one. A planned route's finish moves.
+  RouteTo,
+  // The route's start; a planned one is built again from it.
+  RouteFrom,
+  // On the planned route's way, where it lengthens it least (GetStopIndex).
+  AddStop,
+  // The next destination, after the finish.
+  AddDestination,
+  // The place is a point of the route: it is taken out.
+  RemovePoint,
+  // Where it lies in a straight line (point_direction.hpp).
+  Direction,
+  AddToMarks,
+  RemoveFromMarks,
+};
+
+struct PlaceState
+{
+  OutingPhase m_phase = OutingPhase::Idle;
+  // A workout runs, with a route or without.
+  bool m_isRecording = false;
+  // The route goes along a track or a trail: it has no points of its own to change.
+  bool m_isAlongTrack = false;
+  // The next destinations are added one after another, from the route's overview.
+  bool m_isAddingDestinations = false;
+  // The place is the route's start, stop or finish.
+  bool m_isRoutePoint = false;
+  // The phone's route is shown: no direction beside it.
+  bool m_hasPhoneRoute = false;
+  bool m_isMarked = false;
+};
+
+std::vector<PlaceAction> GetPlaceActions(PlaceState const & state);
 
 // The settings in four groups, each group's header a row of its own.
 enum class SettingsRow : uint8_t
@@ -178,6 +216,7 @@ int GetLoopLength(bool isBicycle, int length);
 std::vector<int> GetMaxHeartRates();
 
 std::string DebugPrint(MenuEntry entry);
+std::string DebugPrint(PlaceAction action);
 std::string DebugPrint(SettingsRow row);
 std::string DebugPrint(Card card);
 std::string DebugPrint(CardItem const & item);

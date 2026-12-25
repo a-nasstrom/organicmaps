@@ -34,8 +34,9 @@ UNIT_TEST(EnumNames_FixtureIsTheCore)
                             Names("OutingState", OutingState::AutoPaused) + Names("Page", Page::HeartRate) +
                             Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::NumbersCovered) +
 
-                            Names("PickedKind", PickedPoint::Kind::Stop) + Names("SettingsRow", SettingsRow::Version) +
-                            Names("View", View::Roadster);
+                            Names("PickedKind", PickedPoint::Kind::Stop) +
+                            Names("PlaceAction", PlaceAction::RemoveFromMarks) +
+                            Names("SettingsRow", SettingsRow::Version) + Names("View", View::Roadster);
   // Its last entry is the count's neighbour: one added is not left out here.
   TEST_EQUAL(static_cast<int>(Metric::RemainingAscent) + 1, static_cast<int>(Metric::Count), ());
   TEST_EQUAL(static_cast<int>(View::Roadster) + 1, static_cast<int>(View::Count), ());

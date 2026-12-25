@@ -5,14 +5,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// What goes on on the map (wearable::screen::OutingPhase).
-typedef NS_ENUM(NSInteger, MWMWatchOutingPhase) {
-  MWMWatchOutingPhaseIdle,
-  MWMWatchOutingPhaseBuilding,
-  MWMWatchOutingPhasePreview,
-  MWMWatchOutingPhaseNavigating,
-} NS_SWIFT_NAME(WatchOutingPhase);
-
 /// Whether the panel is beside the map (wearable::screen::PanelShow).
 typedef NS_ENUM(NSInteger, MWMWatchPanelShow) {
   MWMWatchPanelShowHidden,

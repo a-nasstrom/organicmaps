@@ -359,18 +359,25 @@ private extension WatchMetric {
 }
 
 @MainActor
-extension AppModel {
-  /// Whether the panel is beside the map, the core's choice; `hasCard`: a card of what is looked at lies over it.
-  func panelShow(hasCard: Bool) -> WatchPanelShow {
-    let phase: WatchOutingPhase = switch navigator.phase {
+extension Navigator {
+  /// As the core calls it.
+  var outingPhase: WatchOutingPhase {
+    switch phase {
     case .idle: .idle
     case .building: .building
     case .preview: .preview
     case .navigating: .navigating
     }
-    return WatchSidePanel.show(phase: phase, isStartingAtOnce: navigator.isStartingAtOnce,
-                               isRecording: navigator.activity != nil,
-                               isPhoneGuiding: isShowingPhoneRoute && phone.details != nil, hasCard: hasCard)
+  }
+}
+
+@MainActor
+extension AppModel {
+  /// Whether the panel is beside the map, the core's choice; `hasCard`: a card of what is looked at lies over it.
+  func panelShow(hasCard: Bool) -> WatchPanelShow {
+    WatchSidePanel.show(phase: navigator.outingPhase, isStartingAtOnce: navigator.isStartingAtOnce,
+                        isRecording: navigator.activity != nil,
+                        isPhoneGuiding: isShowingPhoneRoute && phone.details != nil, hasCard: hasCard)
   }
 
   /// Of the outing now: a recording or a route followed, on the watch or by the iPhone; nil without one.
