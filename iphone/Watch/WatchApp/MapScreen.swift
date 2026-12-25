@@ -422,29 +422,33 @@ struct MapScreen: View {
         PositionWaitPanel()
       }
     }
-    .overlay(alignment: .bottom) {
-      Group {
-        if model.isPicking {
-          if !isLuminanceReduced {
-            PickPlate(pick: model.pick, isBesidePanel: panelWidth > 0)
-              .environment(\.layoutDirection, layoutDirection)
-              .padding(isRightToLeft ? .trailing : .leading, panelWidth)
+    .overlay {
+      GeometryReader { geometry in
+        Group {
+          if model.isPicking {
+            if !isLuminanceReduced {
+              PickPlate(pick: model.pick, isBesidePanel: panelWidth > 0)
+                .environment(\.layoutDirection, layoutDirection)
+                .padding(isRightToLeft ? .trailing : .leading, panelWidth)
+            }
+          } else if app.selection != nil, navigator.phase != .building {
+            PlaceCard(isBesidePanel: isPlaceBesidePanel)
+              .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
+          } else if app.trailPreview != nil, navigator.phase == .idle {
+            TrailPreviewCard()
+          } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
+            WayPreviewCard()
+          } else if let node = app.missingMap, app.selection == nil {
+            MissingMapCard(node: node)
           }
-        } else if app.selection != nil, navigator.phase != .building {
-          PlaceCard(isBesidePanel: isPlaceBesidePanel)
-            .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
-        } else if app.trailPreview != nil, navigator.phase == .idle {
-          TrailPreviewCard()
-        } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
-          WayPreviewCard()
-        } else if let node = app.missingMap, app.selection == nil {
-          MissingMapCard(node: node)
         }
+        .overMap()
+        // Apart from the buttons under it.
+        .padding(.horizontal, 6)
+        // Without them at the screen's bottom, clear of its round corners: the safe area is taller for the system's bar.
+        .padding(.bottom, bottomBarContent == nil ? -geometry.safeAreaInsets.bottom * 0.7 : 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
       }
-      .overMap()
-      // Apart from the buttons under it.
-      .padding(.horizontal, 6)
-      .padding(.bottom, 6)
     }
     // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
     .onPreferenceChange(MapControlFrames.self) { frames in

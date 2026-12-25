@@ -1071,6 +1071,8 @@ final class MapModel: NSObject, ObservableObject {
     startSlide(to: centerShowing(coordinate, at: CGPoint(x: sizePx.width / 2, y: sizePx.height / 2), map: map,
                                  camera: slidCamera),
                waitsForCard: true)
+    // The card may be laid out already.
+    keepFocusClear(waitsForCard: true)
   }
 
   /// Brings what is under a point of the screen, in points, under the mark.
