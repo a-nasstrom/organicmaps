@@ -44,8 +44,22 @@ std::string DebugPrint(PickedPoint::Kind kind)
   case PickedPoint::Kind::Point: return "Point";
   case PickedPoint::Kind::Place: return "Place";
   case PickedPoint::Kind::Junction: return "Junction";
+  case PickedPoint::Kind::Stop: return "Stop";
   }
   UNREACHABLE();
+}
+
+bool MayRemoveStop(bool isRoutePlanned, bool isRouteFollowed, bool isAlongTrack)
+{
+  return (isRoutePlanned || isRouteFollowed) && !isAlongTrack;
+}
+
+std::optional<PickStop> GetNearestStop(std::vector<PickStop> const & stops, m2::PointD const & point, double radius)
+{
+  auto const nearest = std::ranges::min_element(stops, {}, [&](PickStop const & s) { return s.m_point.Length(point); });
+  if (nearest == stops.end() || nearest->m_point.Length(point) > radius)
+    return {};
+  return *nearest;
 }
 
 std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways, m2::PointD const & point,

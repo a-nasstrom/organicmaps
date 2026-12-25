@@ -424,6 +424,8 @@ typedef NS_ENUM(NSInteger, MWMWatchPickedKind) {
   MWMWatchPickedKindPoint,
   MWMWatchPickedKindPlace,
   MWMWatchPickedKindJunction,
+  /// Of the route, to take it out.
+  MWMWatchPickedKindStop,
 } NS_SWIFT_NAME(WatchPickedKind);
 
 /// What is under the mark while a point of the map is chosen.
@@ -445,10 +447,15 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchMap (PickPoint)
 /// What is under the mark over this point of the map at this zoom, by the last frame
 /// (wearable::WearableFramework::Pick). `position` is the user's, invalid while not known. Once the mark is on what was
-/// told last, that stays.
+/// told last, that stays. `stops` are those of the route that may be taken out, with their names (+mayRemoveStop...).
 - (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark
                       zoom:(double)zoom
-                  position:(CLLocationCoordinate2D)position NS_SWIFT_NAME(pick(at:zoom:position:));
+                  position:(CLLocationCoordinate2D)position
+                     stops:(NSArray<MWMWatchMapBookmark *> *)stops NS_SWIFT_NAME(pick(at:zoom:position:stops:));
+/// A stop may be taken out of the route, to skip it while the route is followed (wearable::MayRemoveStop).
++ (BOOL)mayRemoveStopOfPlanned:(BOOL)isPlanned
+                      followed:(BOOL)isFollowed
+                    alongTrack:(BOOL)isAlongTrack NS_SWIFT_NAME(mayRemoveStop(isPlanned:isFollowed:isAlongTrack:));
 /// Another choice begins: what was told last is forgotten.
 - (void)resetPick;
 /// While the map moves -pickAt: is asked this often at most.

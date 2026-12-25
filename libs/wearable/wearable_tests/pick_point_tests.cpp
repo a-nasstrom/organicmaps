@@ -77,6 +77,21 @@ UNIT_TEST(PickPoint_NearestJunction)
   TEST_EQUAL(GetNearestJunction(ways, second - m2::PointD(0.0001, 0), kRadius)->m_name, "Main / Second", ());
 }
 
+UNIT_TEST(PickPoint_StopsToRemove)
+{
+  TEST(MayRemoveStop(true /* isRoutePlanned */, false, false /* isAlongTrack */), ());
+  TEST(MayRemoveStop(false, true /* isRouteFollowed */, false), ("To skip it"));
+  TEST(!MayRemoveStop(true, false, true), ());
+  TEST(!MayRemoveStop(false, true, true), ());
+  TEST(!MayRemoveStop(false, false, false), ("No route"));
+
+  m2::PointD const point(27.5, 64.2);
+  std::vector<PickStop> const stops = {{point + m2::PointD(0.0008, 0), "Far"}, {point + m2::PointD(0, 0.0005), "Near"}};
+  TEST(!GetNearestStop({}, point, kRadius), ());
+  TEST_EQUAL(GetNearestStop(stops, point, kRadius)->m_name, "Near", ());
+  TEST(!GetNearestStop(stops, point, 0.0004), ());
+}
+
 UNIT_TEST(PickPoint_Detail)
 {
   auto const units = measurement_utils::GetMeasurementUnits();
@@ -194,5 +209,21 @@ UNIT_TEST(PickPoint_OnTheMap)
   auto const px = framework.ToScreen(frame.m_ground, junction->m_point);
   auto const away = framework.Pick(frame, {}, at(px + m2::PointF(0, 2 * radius)), kZoom, *junction);
   TEST(away.m_point != junction->m_point, ());
+
+  // A stop goes before what it stands on, held or not, within the radius only.
+  std::vector<PickStop> const stops = {{junction->m_point, "Mill"}};
+  auto const pickStop = [&](float shift, PickedPoint const & last)
+  { return framework.Pick(frame, placed, at(px + m2::PointF(0, shift)), kZoom, last, stops); };
+  for (auto const & last : {PickedPoint(), *junction})
+  {
+    auto const stop = pickStop(radius - 1, last);
+    TEST_EQUAL(stop.m_kind, Kind::Stop, ());
+    TEST_EQUAL(stop.m_name, "Mill", ());
+    TEST_EQUAL(stop.m_point, junction->m_point, ());
+  }
+  TEST_EQUAL(pickStop(0, *junction).m_kind, Kind::Stop, ());
+  TEST(pickStop(radius + 1, {}).m_kind != Kind::Stop, ());
+  // Passed or taken out meanwhile it is not told any more.
+  TEST_EQUAL(framework.Pick(frame, placed, junction->m_point, kZoom, pickStop(0, {})).m_kind, Kind::Junction, ());
 }
 }  // namespace pick_point_tests

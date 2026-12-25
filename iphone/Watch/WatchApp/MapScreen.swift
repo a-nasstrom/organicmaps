@@ -114,8 +114,11 @@ struct RootScreen: View {
                  text: L("watch_location_access_text"), answer: model.answerLocation)
     }
     .sheet(isPresented: $model.isTellingLocationOff) {
-      AccessNote(image: "location.slash.fill", color: palette.accent, title: L("watch_location_off_title"),
-                 text: L("watch_location_off_text")) { _ in model.isTellingLocationOff = false }
+      // Nothing to choose: told once.
+      QuestionScreen(image: "location.slash.fill", color: palette.accent, title: L("watch_location_off_title"),
+                     text: L("watch_location_off_text")) {
+        AnswerButton(title: L("ok"), kind: .main) { model.isTellingLocationOff = false }
+      }
     }
     // Left for another screen or a route: no point is chosen any more.
     .onChange(of: !app.path.isEmpty || navigator.phase == .building || navigator.arrival != nil) { _, isLeft in
@@ -1060,55 +1063,23 @@ struct CompassNeedle: View {
 /// asked). A navigation is called so, as the journal tells. In the same order as on Wear OS: Continue first and
 /// prominent, Delete last and red, away from it.
 private struct RecoveryNote: View {
-  @Environment(\.palette) private var palette
   @ObservedObject var navigator: Navigator
   let onSave: () -> Void
   @State private var isAskingDelete = false
 
-  /// Into the gap under the clock: the next button shows that there is more below.
-  private static let raise: CGFloat = 12
-
   var body: some View {
-    // Cut under the clock, where the text never scrolls (watchos-2 N4), but not above the bottom edge: Continue is
-    // whole on the smallest watch. No bar and so no close button, which would leave the question unanswered.
-    ScrollView {
-      content
-        .padding(.top, -Self.raise)
+    QuestionScreen(text: L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted"
+        : "watch_workout_interrupted")) {
+      AnswerButton(title: L("continue_button"), kind: .main) { navigator.continueRecovered() }
+      AnswerButton(title: L("save"), action: onSave)
+      // It cannot be undone: asked once more, as on Wear OS.
+      AnswerButton(title: L("delete"), kind: .destructive) { isAskingDelete = true }
     }
-    .mask {
-      Rectangle()
-        .padding(.top, -Self.raise)
-        .ignoresSafeArea(edges: .bottom)
-    }
-    .toolbar(.hidden, for: .navigationBar)
     .confirmationDialog(L("watch_delete_interrupted_question"), isPresented: $isAskingDelete,
                         titleVisibility: .visible) {
       Button(L("delete"), role: .destructive) { navigator.deleteRecovered() }
       Button(L("cancel"), role: .cancel) {}
     }
-    .interactiveDismissDisabled()
-  }
-
-  private var content: some View {
-    VStack(spacing: 8) {
-      Text(L(navigator.recovered?.isNavigation == true ? "watch_navigation_interrupted" : "watch_workout_interrupted"))
-        .font(.footnote)
-        .multilineTextAlignment(.center)
-      Button { navigator.continueRecovered() } label: { answer(L("continue_button")).foregroundStyle(palette.fillText) }
-        .buttonStyle(.borderedProminent)
-        .tint(palette.good)
-      Button(action: onSave) { answer(L("save")) }
-      // It cannot be undone: asked once more, as on Wear OS.
-      Button(role: .destructive) { isAskingDelete = true } label: { answer(L("delete")) }
-        .foregroundStyle(palette.danger)
-    }
-  }
-
-  private func answer(_ title: String) -> some View {
-    Text(title)
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-      .frame(maxWidth: .infinity)
   }
 }
 

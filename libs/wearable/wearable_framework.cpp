@@ -864,19 +864,25 @@ WearableFramework::Tapped WearableFramework::GetTapped(Frame const & frame, cpu_
 }
 
 PickedPoint WearableFramework::Pick(Frame const & frame, cpu_render::PlacedOverlays const & placed,
-                                    m2::PointD const & mark, double zoom, PickedPoint const & last) const
+                                    m2::PointD const & mark, double zoom, PickedPoint const & last,
+                                    std::vector<PickStop> const & stops) const
 {
   Viewport const & ground = frame.m_ground;
   m2::PointF const point = ToScreen(ground, mark);
   // The frame's pixels in one of the screen, and in a point of it.
   double const framePx = std::exp2(ground.m_zoom - zoom);
   double const framePoint = framePx * m_params.m_visualScale;
-  if (last.HasTarget() && ToScreen(ground, last.m_point).Length(point) <= framePx)
+  auto const radiusPx = static_cast<float>(kPickSnapPoints * framePoint);
+  double const unitsPerPx = FromScreen(ground, {0, 0}).Length(FromScreen(ground, {1, 0}));
+  if (auto const stop = GetNearestStop(stops, mark, radiusPx * unitsPerPx))
+    return {PickedPoint::Kind::Stop, stop->m_point, stop->m_name, {}};
+  // A stop is held by its place in `stops` only: it may be passed meanwhile.
+  if (last.HasTarget() && last.m_kind != PickedPoint::Kind::Stop &&
+      ToScreen(ground, last.m_point).Length(point) <= framePx)
     return last;
 
   PickedPoint picked;
   picked.m_point = mark;
-  auto const radiusPx = static_cast<float>(kPickSnapPoints * framePoint);
   double placePx = std::numeric_limits<double>::infinity();
   if (auto const [target, distancePx] = GetTapped(frame, placed, point, radiusPx, 0 /* iconRadiusPx */);
       target && distancePx <= radiusPx)
@@ -895,7 +901,6 @@ PickedPoint WearableFramework::Pick(Frame const & frame, cpu_render::PlacedOverl
     }
   }
 
-  double const unitsPerPx = FromScreen(ground, {0, 0}).Length(FromScreen(ground, {1, 0}));
   auto const junction = FindJunction(*m_dataSource, mark, radiusPx * unitsPerPx, zoom,
                                      StringUtf8Multilang::GetLangIndex(m_params.m_lang));
   if (junction && junction->m_point.Length(mark) / unitsPerPx + kPickPlaceAdvantagePoints * framePoint < placePx)

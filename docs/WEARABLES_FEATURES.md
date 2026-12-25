@@ -265,26 +265,27 @@ History: b5c3813 (banner), d865822 (by distance), a3795a9 (stops).
 
 What the user sees: while navigating, places on the map or in the lists do not change the route (no
 "Route from", "Add stop", "Route to", no route to a bookmark or along a track); their card offers only
-saving. On Wear OS a tap on a stop's letter offers to remove it (a red bin), to skip it; the route is rebuilt from
-the position through the other stops and the guidance goes on. On Apple Watch the map's taps open no card during an
-outing (since 2026-12-25), so there is no way to skip a stop there for now.
+saving. To skip a stop it is chosen with [Pick a point](#picking-a-point): its card offers to remove it (a red bin); the
+route is rebuilt from the position through the other stops and the guidance goes on. On Wear OS, until it follows, by a
+tap on the stop's letter.
 
 Rules: to change the route otherwise, stop the navigation and plan again (the user's decision,
 December 2026). Other navigators skip a stop the same way by hand (Google Maps "Remove next stop",
 Garmin "Skip", Kurviger "Skip waypoints"); none skips automatically reliably.
 
-Core: none beyond `RouteBuilder::Build` with the remaining checkpoints.
+Core: `MayRemoveStop` (`pick_point.hpp`: a route by the roads, planned or followed); `RouteBuilder::Build` with the
+remaining checkpoints.
 
-watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `removeStop`, `routePoint(near:)`;
+watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveStop`, `removeStop`, `routePoint(near:)`;
 `PlaceScreen.PlaceButtons` (save only while navigating, the bin for a route point, a lone button
 centered); `ListScreens` (no "Route to" or "Follow" while navigating).
 
 Wear OS: the same rules in its screens.
 
-Tests: none in the core (UI rules); regression checks only.
+Tests: `PickPoint_StopsToRemove`; the rest are regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
-heart. Wear OS: tap a stop: the bin, removing it rebuilds the route and the navigation goes on.
+heart; pick a stop: the bin, removing it rebuilds the route and the navigation goes on.
 
 History: b5c3813.
 
@@ -1377,7 +1378,8 @@ What the user sees: walking or riding, the workout pauses while the user stands 
 the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
 time, the pace and the splits are the moving ones. With Laps on in the settings (off by default: a hiking
 tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand with
-its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
+its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is
+offered to be deleted: on its summary, on the Apple Watch on a screen of its own before it. A recording without a
 route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
 by default.
 
@@ -1710,6 +1712,9 @@ Rules:
   maps, where one road ends and goes on, are none, nor is a bridge over a road. From zoom 14 on: farther out the small
   ways are not drawn. Told by the names of its ways, two at most, or "Junction".
 - A place wins over a junction unless the junction is nearer by more than 4 points: a guidepost stands at the trails' meeting.
+- A stop of the route goes before the rest within the 12 points, its letter is drawn over them: the plate tells its name,
+  the card has the bin to take it out, navigating too ([Stops while navigating](#stops-while-navigating)). One passed
+  meanwhile is not told any more. Not along a track or a trail. Wear OS: to do.
 - The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
   known.
 - A long press on an empty place gives its point, without an outing only; a drag then goes on from it: the point slides
@@ -1722,13 +1727,13 @@ Rules:
   of a square and a crosshair were the others). Of `Look`'s colors with an edge of the map's opposite, so it is seen on
   any map; the accent color on a target.
 
-Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetPickDetail`, `GetPickMark` (the mark as
-shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
+Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetNearestStop`, `GetPickDetail`,
+`GetPickMark` (the mark as shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
 `screen::MenuEntry::PickPoint`.
 
 watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,
-`MapModel.startPicking`, `pickMoved`, `cancelPicking`; the bridge `MWMWatchMap.pick(at:zoom:position:)`, `resetPick`,
-`WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
+`MapModel.startPicking`, `pickMoved`, `pickStops`, `cancelPicking`; the bridge
+`MWMWatchMap.pick(at:zoom:position:stops:)`, `resetPick`, `WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
 
 Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the map slides to it), `map/PickPoint.kt`
 (`PickedPoint`, `MapRenderer.pickPoint`), `map/MarkPartsPainter.kt`, `MapModel.startPicking`, `cancelPicking`,

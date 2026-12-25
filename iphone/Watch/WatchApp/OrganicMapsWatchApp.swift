@@ -84,6 +84,12 @@ struct SelectedPlace: Identifiable {
   var isLongTapped = false
 }
 
+extension SelectedPlace {
+  init(_ point: (stop: Navigator.Stop, kind: Navigator.PointKind)) {
+    self.init(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop, pointKind: point.kind)
+  }
+}
+
 enum Screen: Hashable {
   case menu
   case maps
@@ -434,6 +440,10 @@ final class AppModel: ObservableObject {
         self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate, finish: finish?.coordinate)
       }
       .store(in: &subscriptions)
+    map.pickStops = { [navigator] in
+      guard navigator.canRemoveStop else { return [] }
+      return navigator.stops.map { WatchMapBookmark(coordinate: $0.coordinate, argb: 0, name: $0.name) }
+    }
     // A route built on the watch is shown instead of the phone's. The map moves to a route when it is
     // new, not back to the phone's one when the route of the watch ends.
     var lastPolyline: WatchPolyline?
@@ -741,8 +751,7 @@ final class AppModel: ObservableObject {
     // A point of the route being planned, as the phone selects its route marks: to remove it.
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
       trailPreview = nil
-      selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
-                                pointKind: point.kind)
+      selection = SelectedPlace(point)
       map.slide(to: point.stop.coordinate)
       return
     }
@@ -792,8 +801,7 @@ final class AppModel: ObservableObject {
     trailPreview = nil
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
       pin = nil
-      selection = SelectedPlace(name: point.stop.name, coordinate: point.stop.coordinate, routePoint: point.stop,
-                                pointKind: point.kind)
+      selection = SelectedPlace(point)
       return
     }
     if let place {
@@ -816,10 +824,17 @@ final class AppModel: ObservableObject {
     map.startPicking(at: start)
   }
 
-  /// The point under the mark: its card, as of any place.
+  /// The point under the mark: its card, as of any place; of a stop of the route, to take it out.
   func takePicked() {
     guard let picked = map.pick.picked else { return }
     map.finishPicking()
+    // Not one passed since it was told.
+    if picked.kind == .stop, navigator.canRemoveStop,
+       let point = navigator.routePoint(near: picked.coordinate, radiusMeters: 1), point.kind == .stop {
+      pin = nil
+      selection = SelectedPlace(point)
+      return
+    }
     // An object keeps its icon with a halo; the rest is told by the pin.
     pin = picked.kind == .place ? nil : picked.coordinate
     selection = SelectedPlace(name: picked.kind == .point ? nil : Self.title(of: picked), coordinate: picked.coordinate,

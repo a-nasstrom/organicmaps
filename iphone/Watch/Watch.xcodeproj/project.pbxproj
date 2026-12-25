@@ -70,6 +70,7 @@
 		5CA1E8196000000000000011 /* ScaleRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CA1E8196000000000000012 /* ScaleRingView.swift */; };
 		51C4901A7000000000000011 /* PickPointView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A7000000000000012 /* PickPointView.swift */; };
 		51C4901A8000000000000011 /* PointDirectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A8000000000000012 /* PointDirectionView.swift */; };
+		51C4901C0000000000000021 /* QuestionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901C0000000000000022 /* QuestionScreen.swift */; };
 		51C4901A8000000000000021 /* RowText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A8000000000000022 /* RowText.swift */; };
 		51C4901B0000000000000021 /* ScreenTitle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901B0000000000000022 /* ScreenTitle.swift */; };
 		314A15A0E100000000000011 /* MinimalPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 314A15A0E100000000000012 /* MinimalPanelView.swift */; };
@@ -658,6 +659,7 @@
 		5CA1E8196000000000000012 /* ScaleRingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleRingView.swift; sourceTree = "<group>"; };
 		51C4901A7000000000000012 /* PickPointView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickPointView.swift; sourceTree = "<group>"; };
 		51C4901A8000000000000012 /* PointDirectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointDirectionView.swift; sourceTree = "<group>"; };
+		51C4901C0000000000000022 /* QuestionScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionScreen.swift; sourceTree = "<group>"; };
 		51C4901A8000000000000022 /* RowText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowText.swift; sourceTree = "<group>"; };
 		51C4901B0000000000000022 /* ScreenTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenTitle.swift; sourceTree = "<group>"; };
 		314A15A0E100000000000012 /* MinimalPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimalPanelView.swift; sourceTree = "<group>"; };
@@ -990,6 +992,7 @@
 				5CA1E8196000000000000012 /* ScaleRingView.swift */,
 				51C4901A7000000000000012 /* PickPointView.swift */,
 				51C4901A8000000000000012 /* PointDirectionView.swift */,
+				51C4901C0000000000000022 /* QuestionScreen.swift */,
 				51C4901A8000000000000022 /* RowText.swift */,
 				51C4901B0000000000000022 /* ScreenTitle.swift */,
 				314A15A0E100000000000012 /* MinimalPanelView.swift */,
@@ -1819,6 +1822,7 @@
 				5CA1E8196000000000000011 /* ScaleRingView.swift in Sources */,
 				51C4901A7000000000000011 /* PickPointView.swift in Sources */,
 				51C4901A8000000000000011 /* PointDirectionView.swift in Sources */,
+				51C4901C0000000000000021 /* QuestionScreen.swift in Sources */,
 				51C4901A8000000000000021 /* RowText.swift in Sources */,
 				51C4901B0000000000000021 /* ScreenTitle.swift in Sources */,
 				314A15A0E100000000000011 /* MinimalPanelView.swift in Sources */,

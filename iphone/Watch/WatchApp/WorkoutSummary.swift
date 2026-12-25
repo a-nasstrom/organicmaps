@@ -405,28 +405,32 @@ struct WorkoutSummaryScreen: View {
   }
 
   var body: some View {
+    Group {
+      if isJustEnded, asksAboutShort, !isShortKept, summary.isShort {
+        // Too short to keep: asked before its summary; Delete asks once more, as on Wear OS.
+        QuestionScreen(text: L("watch_short_workout")) {
+          AnswerButton(title: L("watch_keep")) { isShortKept = true }
+          AnswerButton(title: L("delete"), kind: .destructive) { isDeleting = true }
+        }
+      } else {
+        details
+      }
+    }
+    .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting,
+                        titleVisibility: .visible) {
+      Button(L("delete"), role: .destructive, action: delete)
+      Button(L("cancel"), role: .cancel) {}
+    }
+  }
+
+  private var details: some View {
     // The pace on foot only: an old drive is told by its speed too.
     let isPedestrian = summary.type == .pedestrian
     let unitMeters = MapModel.isImperial ? 1609.344 : 1000
     // The zones need the age, as the watch's own workouts do.
     let maxHeartRate = workout.maxHeartRate ?? 0
     let analysis = summary.analysis(unitMeters: unitMeters, maxHeartRate: maxHeartRate)
-    List {
-      // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on Wear OS.
-      if isJustEnded, asksAboutShort, !isShortKept, summary.isShort {
-        Section {
-          Text(L("watch_short_workout"))
-            .font(.footnote)
-          HStack {
-            Button(L("watch_keep")) { isShortKept = true }
-              .buttonStyle(.bordered)
-            Button(L("delete"), role: .destructive) { isDeleting = true }
-              .buttonStyle(.bordered)
-          }
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-        }
-      }
+    return List {
       Section {
         VStack(alignment: .leading, spacing: 4) {
           // The words before their symbol: it goes where both have no room.
@@ -566,9 +570,6 @@ struct WorkoutSummaryScreen: View {
         }
       }
       ending
-    }
-    .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting) {
-      Button(L("delete"), role: .destructive, action: delete)
     }
     .task(id: summary.id) {
       name = await model.outingName(summary.name, start: summary.track.latLons.first)
