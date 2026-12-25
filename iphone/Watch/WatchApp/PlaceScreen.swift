@@ -610,7 +610,6 @@ private struct CardButtonStyle: ButtonStyle {
 /// route. As the bar spreads them: one in the middle, two at the sides, three at the sides and in the middle, four
 /// evenly; the route's way on (finish, next point) last.
 struct PlaceButtons: View {
-  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var library: WatchLibrary
@@ -629,7 +628,7 @@ struct PlaceButtons: View {
           app.appendDestination(name: title, latitude: latitude, longitude: longitude)
         } label: {
           RouteIcon.addNext.image(size: 24)
-            .foregroundStyle(palette.action)
+            .modifier(RoleColor(role: \.action))
         }
         .accessibilityLabel(L("route_add_destination"))
       } else if place.routePoint != nil {
@@ -685,7 +684,7 @@ struct PlaceButtons: View {
         } label: {
           // The buttons are alike, their icons colored: the finish's flag in blue.
           RouteIcon.finish.image(size: 24)
-            .foregroundStyle(palette.action)
+            .modifier(RoleColor(role: \.action))
         }
         .accessibilityLabel(L("p2p_to_here"))
         .mainAction(app.path.isEmpty)
@@ -817,12 +816,20 @@ enum RouteIcon {
   }
 }
 
-/// For the icons, which are not views themselves.
+/// For the icons, which are not views themselves. Drawn as a picture: the glass of the system's bar makes the colors of
+/// symbols pale, the blue as the sky and the red pink.
 private struct RoleColor: ViewModifier {
+  /// What an icon draws out of its frame, as a flag's plus: a picture ends with the frame.
+  private static let margin: CGFloat = 6
+
   let role: WatchPalette.Role
   @Environment(\.palette) private var palette
 
   func body(content: Content) -> some View {
-    content.foregroundStyle(palette[dynamicMember: role])
+    content
+      .foregroundStyle(palette[dynamicMember: role])
+      .padding(Self.margin)
+      .drawingGroup()
+      .padding(-Self.margin)
   }
 }
