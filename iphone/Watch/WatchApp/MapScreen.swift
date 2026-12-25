@@ -437,6 +437,7 @@ struct MapScreen: View {
           } else if showsPlaceCard {
             // Kept under the open dial: without its frame the map would slide.
             PlaceCard(isBesidePanel: isPlaceBesidePanel)
+              .padding(.horizontal, isPlaceBesidePanel ? 0 : placeInset - 6)
               .opacity(app.isPlaceDialOpen ? 0 : 1)
               .accessibilityHidden(app.isPlaceDialOpen)
               .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
@@ -517,6 +518,13 @@ struct MapScreen: View {
               Image(systemName: "xmark")
             }
             .accessibilityLabel(L("close"))
+          } else if showsPlaceCard {
+            Button {
+              app.selection = nil
+            } label: {
+              Image(systemName: "xmark")
+            }
+            .accessibilityLabel(L("close"))
           } else {
             locationButton
           }
@@ -550,12 +558,16 @@ struct MapScreen: View {
     }
   }
 
-  /// Under a card: over the dial's main button, or without anything there, clear of the screen's round corners: the safe
-  /// area is taller for the system's bar.
+  /// From the capsule of a place to the screen's edges.
+  private var placeInset: CGFloat {
+    SpeedDialPlaces.inset(width: WKInterfaceDevice.current().screenBounds.width) - PlaceCard.height / 2
+  }
+
+  /// Under a card: around the dial's main button or over it, or without anything there, clear of the screen's round
+  /// corners: the safe area is taller for the system's bar.
   private func cardBottom(safeArea: CGFloat) -> CGFloat {
     if showsPlaceCard, !model.isPicking {
-      // Its cross is beside the main button then.
-      return SpeedDialPlaces.margin + (isPlaceBesidePanel ? 0 : SpeedDialPlaces.step + 3) - safeArea
+      return placeInset + (isPlaceBesidePanel ? PlaceCard.height : 0) - safeArea
     }
     return bottomBarContent == nil ? -safeArea * 0.7 : 6
   }

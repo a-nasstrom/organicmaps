@@ -380,35 +380,28 @@ private struct ExpandableText: View {
   }
 }
 
-/// The place selected on the map in a card over it, as the phone's place page preview: what it is, its
-/// height and how far it is; a tap opens its details, the cross closes it. What can be done with it is in the dial under
-/// it (PlaceDial).
+/// The place selected on the map in a capsule over it, as the phone's place page preview: what it is, its height and
+/// how far it is; a tap opens its details, the cross at the screen's top closes it. What can be done with it is in the
+/// dial at the capsule's end (PlaceDial).
 struct PlaceCard: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
-  /// Of an outing, in the map's part: too narrow for a cross beside the text, it is beside the dial.
+  /// Of an outing, in the map's part: too narrow for the dial beside the text, it is under it.
   let isBesidePanel: Bool
 
+  /// Around the dial's button, 5 points from it.
+  static let height: CGFloat = 50
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 3) {
-      info
-        .padding(.vertical, 4)
-        // Denser than the other cards: a label of the map, black on white, showed through its small second line.
-        .background(palette.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
-      if isBesidePanel {
-        Button {
-          app.selection = nil
-        } label: {
-          Image(systemName: "xmark")
-            .font(.system(size: 18, weight: .bold))
-            .foregroundStyle(palette.primaryText)
-        }
-        .buttonStyle(RoundButtonStyle())
-        .accessibilityLabel(L("close"))
-      }
-    }
+    info
+      .padding(.leading, isBesidePanel ? 10 : 16)
+      .padding(.trailing, isBesidePanel ? 6 : Self.height)
+      .padding(.vertical, 5)
+      .frame(minHeight: isBesidePanel ? 0 : Self.height)
+      // Opaque: a label of the map showed through its small second line.
+      .background(palette.panel, in: RoundedRectangle(cornerRadius: isBesidePanel ? 14 : Self.height / 2))
   }
 
   @ViewBuilder private var info: some View {
@@ -450,21 +443,7 @@ struct PlaceCard: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        if !isBesidePanel {
-          Button {
-            app.selection = nil
-          } label: {
-            Image(systemName: "xmark")
-              .font(.footnote.weight(.semibold))
-              .frame(width: 28, height: 28)
-              .background(palette.primaryText.opacity(0.15), in: Circle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(L("close"))
-        }
       }
-      .padding(.leading, 8)
-      .padding(.trailing, 4)
     }
   }
 

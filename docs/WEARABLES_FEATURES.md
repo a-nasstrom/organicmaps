@@ -263,10 +263,11 @@ History: b5c3813 (banner), d865822 (by distance), a3795a9 (stops).
 
 ## What to do with a place
 
-What the user sees: the card of a place over the map has its name and two buttons: close and, in the screen's corner, one
-round button, the dial. It opens the actions out of itself, round buttons in a column over it, the map stays in sight;
-each acts at once and folds the dial, nothing is confirmed (the owner's decision, 2026-12-25). The main button, a cross
-then, and a tap beside the buttons fold it.
+What the user sees: a capsule at the bottom of the map has the place's name, its distance and, at its end, one round
+button, the dial; the cross that closes the place is at the screen's top, instead of "My position", as while a point is
+picked. The dial opens the actions out of itself, round buttons in a column over it, the map stays in sight; each acts
+at once and folds the dial, nothing is confirmed (the owner's decision, 2026-12-25). The main button, a cross then, and
+a tap beside the buttons fold it.
 
 | State | Actions, in order |
 |---|---|
@@ -287,14 +288,19 @@ Rules:
 - A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
 
 The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, nothing of a place in it):
-- Buttons of 44 pt. What does not fit over the main button is beside it: on 40 mm the fourth.
+- Buttons of 44 pt (the discs 40), on 40 mm too. What does not fit over the main button is beside it: on 40 mm the
+  fourth.
 - Icons only, an action's word beside it the first three times it is shown: "Route from" and "Direction" are both arrows,
   and the words lie over the point. The one beside the main button has no room for a word. VoiceOver reads them always.
 - A single action is the main button itself: a route's point has the bin there, navigating the heart. Double Tap opens
   the dial, then does "Route to"; never a removal.
 - While it is open the card is not seen but keeps its place, or the map would slide, and the bar at the top is hidden:
   even empty it takes the taps over the upper button.
-- The system's glass from watchOS 26, plain dark discs on 10 and 11. Moves for 0.3 s only, with Reduce Motion it fades.
+- The main button is 17.5 % of the screen's width from its edges: nearer, the round corners of the Ultra and of 46 mm
+  cut it (measured by the cases' masks of the eight sizes, 40 to 49 mm).
+- The system's glass from watchOS 26, plain dark discs on 10 and 11. The glass is dense: on a clearer one, over the
+  light map, the blue flag had a contrast of 2.3 of the 3 an icon needs, now 4.8. The capsule is opaque.
+- Moves for 0.3 s only, with Reduce Motion it fades.
 
 Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex` (`pick_point.hpp`).
 

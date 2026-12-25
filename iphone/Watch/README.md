@@ -20,8 +20,8 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     another tap moves it. A long tap selects what the phone's tap does, the nearest object, a trail or
     a point of the route, and slides it to the middle of the screen; a green ring fills around the
     finger for its second, and it runs once the ring is full, held or not. A card over the map, as the phone's place page preview, shows its name,
-    its height above the sea (its own, or the terrain's) and its distance, with its cross and one round button in the corner
-    (`SpeedDial.swift`), which opens what can be done now as round buttons over the map, each at once ("Route to", "Route from", "Add stop", the direction, the marks; the core's
+    its height above the sea (its own, or the terrain's) and its distance, in a capsule with one round button at its end
+    (`SpeedDial.swift`), the cross at the screen's top closes it; the button opens what can be done now as round buttons over the map, each at once ("Route to", "Route from", "Add stop", the direction, the marks; the core's
     choice, docs/WEARABLES_FEATURES.md "What to do with a place"). A place of the marks is on the map as a pink disc with
     a white heart, the phone's bookmarks as discs in their color with a white dot, as Google's places. "Add destination"
     under the route's points asks for the next points on the map or by the search, each added after the finish. The route's points are

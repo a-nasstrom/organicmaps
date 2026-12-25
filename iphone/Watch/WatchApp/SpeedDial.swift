@@ -105,7 +105,7 @@ struct SpeedDial: View {
       .mainAction(isMain && action.isMain)
       .overlay {
         if place.hasWord, worded.contains(action.id) {
-          let width = place.center.x - SpeedDialPlaces.step / 2 - SpeedDialPlaces.margin
+          let width = place.center.x - SpeedDialPlaces.step / 2 - 5
           word(action)
             .frame(width: width, alignment: .trailing)
             .offset(x: -(SpeedDialPlaces.step + width) / 2)
@@ -159,14 +159,15 @@ struct SpeedDialPlaces {
 
   /// What a finger needs.
   static let step: CGFloat = 44
-  /// Of the outer buttons to the screen's edge: clear of its round corners.
-  static let margin: CGFloat = 5
+  /// From the main button's middle to the screen's edges: clear of its round corners, which grow with the screen (the
+  /// system tells no radius). The place's capsule around the button is clear of them too.
+  static func inset(width: CGFloat) -> CGFloat { (width * 0.175).rounded() }
 
   let main: CGPoint
   let actions: [Place]
 
   init(size: CGSize, count: Int) {
-    let step = Self.step, inset = Self.margin + step / 2
+    let step = Self.step, inset = Self.inset(width: size.width)
     let main = CGPoint(x: size.width - inset, y: size.height - inset)
     self.main = main
     let rows = min(count, Int((main.y - step / 2) / step))
@@ -178,7 +179,8 @@ struct SpeedDialPlaces {
   }
 }
 
-/// The system's glass where it has it (watchOS 26), a plain dark disc before.
+/// The system's glass where it has it (watchOS 26), a plain dark disc before. Dense: over the light map the icons were
+/// pale on a clearer one, the blue flag's contrast 2.3 of the 3 it needs.
 struct RoundButtonStyle: ButtonStyle {
   @Environment(\.palette) private var palette
   @Environment(\.isEnabled) private var isEnabled
@@ -190,10 +192,10 @@ struct RoundButtonStyle: ButtonStyle {
       .frame(width: 40, height: 40)
     Group {
       if #available(watchOS 26.0, *) {
-        label.glassEffect(.regular.tint(tint ?? palette.panel.opacity(0.5)).interactive(isEnabled), in: .circle)
+        label.glassEffect(.regular.tint(tint ?? palette.panel.opacity(0.85)).interactive(isEnabled), in: .circle)
       } else {
         label
-          .background(tint ?? palette.panel.opacity(0.75), in: Circle())
+          .background(tint ?? palette.panel, in: Circle())
           .overlay(Circle().stroke(palette.primaryText.opacity(0.3), lineWidth: 1))
           .opacity(configuration.isPressed ? 0.6 : 1)
       }
