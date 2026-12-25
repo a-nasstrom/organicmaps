@@ -132,11 +132,16 @@ internal data class SelectedPlace(
     /** A point of the planned route: its card offers to remove it. */
     val routePoint: Navigator.Point? = null,
     val pointKind: Navigator.PointKind? = null,
+    /** The point the direction to which is shown, by its mark: its card offers to clear it. */
+    val isDirection: Boolean = false,
     /** By a long tap: moving the map then goes on choosing, the mark over the point (AppState.startPicking). */
     val isLongTapped: Boolean = false,
     /** Tells one selection from the next of the same place, so that late answers about the old one are dropped. */
     val id: Long = nextId++,
 ) {
+    /** On the map already: the selection needs no other. */
+    val hasMark: Boolean get() = routePoint != null || isDirection
+
     private companion object {
         var nextId = 0L
     }

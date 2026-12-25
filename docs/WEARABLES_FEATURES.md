@@ -1874,10 +1874,10 @@ watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `A
 `WatchPointDirection` (`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `isTap(_:on:radius:)`,
 `WatchPickMarkPart.directionTarget`, `directionEdge` (`MWMWatchMap.h`).
 
-Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`,
-`offersDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt`
-(the marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text
-changes), `LabelPainter.placeWayName` (the name gives way), `OutingNotice` for `POINT_REACHED`; the bridge
+Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`, `offersDirection`,
+`selectDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt` (the
+marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text changes),
+`LabelPainter.placeWayName` (the name gives way), `OutingNotice` for `POINT_REACHED`; the bridge
 `WearMapNative.nativeDirection*`. The clock counts as a control.
 
 Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp` (`WearBridge_DirectionIsTheCore`),

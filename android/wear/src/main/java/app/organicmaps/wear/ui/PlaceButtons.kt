@@ -48,6 +48,7 @@ internal val AppState.placeActions: List<PlaceAction>
             isAlongTrack = navigator.isFollowingTrack,
             isAddingDestinations = navigator.isAppending,
             isRoutePoint = place.routePoint != null,
+            isDirectionTarget = place.isDirection && direction.isSet,
             hasPhoneRoute = isShowingPhoneRoute,
             isMarked = isSaved(place),
         )
@@ -73,7 +74,7 @@ internal fun AppState.perform(action: PlaceAction) {
 
         PlaceAction.REMOVE_POINT -> removeSelectedRoutePoint()
 
-        PlaceAction.DIRECTION -> showDirection(place, title)
+        PlaceAction.DIRECTION -> showDirection(place, if (isSelectionUnnamed) "" else title)
 
         PlaceAction.CLEAR_DIRECTION -> {
             clearSelection()

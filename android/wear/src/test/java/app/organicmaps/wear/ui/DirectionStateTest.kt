@@ -12,11 +12,13 @@ import org.junit.Test
 class DirectionStateTest {
     // The core's point: reached once at its latitude, so many degrees away.
     private class FakePoint(override var target: Pair<Double, Double>? = null) : DirectionTarget {
+        override var name = ""
         var unit = "m"
         private var isTold = false
 
         override fun set(lat: Double, lon: Double, name: String) {
             target = lat to lon
+            this.name = name
             isTold = false
         }
 
@@ -70,9 +72,9 @@ class DirectionStateTest {
     fun theDistanceComesWithThePosition() {
         direction.show(3.0, LON, "Hut")
         assertTrue(direction.isSet)
-        assertEquals(MapDirection(3.0, LON, ""), host.drawings.last())
+        assertEquals(MapDirection(3.0, LON, "Hut", ""), host.drawings.last())
         goTo(1.0)
-        assertEquals(MapDirection(3.0, LON, "2.0 m"), host.drawings.last())
+        assertEquals(MapDirection(3.0, LON, "Hut", "2.0 m"), host.drawings.last())
     }
 
     @Test

@@ -106,7 +106,8 @@ public:
   // map object, kept for GetPickedInfo. Once the mark is on what was told last, that stays. `stops`: those of the
   // route that may be taken out.
   std::vector<uint8_t> Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position,
-                            std::vector<wearable::PickStop> const & stops = {});
+                            std::vector<wearable::PickStop> const & stops = {},
+                            std::optional<wearable::PointDirection::Target> const & direction = {});
   // Another choice begins: what was told last is forgotten.
   void ResetPick() { m_pick = {}; }
   // The mark's parts, one over another (wearable::GetPickMark): their count, then of each the color, the width, the

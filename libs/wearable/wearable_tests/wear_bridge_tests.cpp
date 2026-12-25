@@ -1524,6 +1524,12 @@ UNIT_TEST(WearBridge_PickIsTheCore)
   TEST_ALMOST_EQUAL_ABS(stop.Get<double>(), view.m_lat, 1e-9, ());
   TEST_NOT_EQUAL(Bytes(map.Pick(view.m_lat, view.m_lon, view.m_zoom, user)).Get<uint8_t>(),
                  static_cast<uint8_t>(wearable::PickedPoint::Kind::Stop), ());
+
+  // So does the point of a direction.
+  Bytes direction(map.Pick(view.m_lat + 1e-6, view.m_lon, view.m_zoom, user, {},
+                           wearable::PointDirection::Target{{view.m_lat, view.m_lon}, "Hut"}));
+  TEST_EQUAL(direction.Get<uint8_t>(), static_cast<uint8_t>(wearable::PickedPoint::Kind::Direction), ());
+  TEST_EQUAL(direction.GetString(), "Hut", ());
 }
 
 UNIT_TEST(WearBridge_PickMarkIsTheCore)

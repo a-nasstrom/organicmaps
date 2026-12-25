@@ -102,6 +102,7 @@ internal object ScreenLists {
         isAlongTrack: Boolean,
         isAddingDestinations: Boolean,
         isRoutePoint: Boolean,
+        isDirectionTarget: Boolean,
         hasPhoneRoute: Boolean,
         isMarked: Boolean,
     ): List<PlaceAction> = WearMapNative.nativePlaceActions(
@@ -110,6 +111,7 @@ internal object ScreenLists {
         isAlongTrack,
         isAddingDestinations,
         isRoutePoint,
+        isDirectionTarget,
         hasPhoneRoute,
         isMarked,
     ).map { PlaceAction.entries[it] }
