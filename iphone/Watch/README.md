@@ -47,7 +47,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     or older terrain, marked by a dot in the settings) and import of bookmarks and tracks (the lists of the iPhone, where GPX and KML
     files are opened).
   - Settings in the core's three groups (`wearable/screen_lists.hpp`), as on Wear OS: Map (appearance:
-    light, dark, automatic by the sun; the compass; auto zoom; the +/- buttons, off by default, as a
+    light, dark, automatic by the sun; the compass; auto zoom; the zoom button, off by default, as a
     double tap toggles a close and an overview zoom; larger labels; where bookmark names go), Outing
     (auto-pause, laps, confirming a stop, taps before turns, voice instructions, the GPS accuracy of
     navigation and recording: automatic, maximum, battery saving, see docs/WEARABLES.md; the maximum

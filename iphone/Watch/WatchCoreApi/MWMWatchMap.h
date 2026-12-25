@@ -23,6 +23,22 @@ typedef struct NS_SWIFT_NAME(WatchCamera)
   double zoom;
 } MWMWatchCamera;
 
+/// A round button over the map: the middles of a finger's target and of what is drawn in it.
+typedef struct NS_SWIFT_NAME(WatchRoundButton)
+{
+  CGPoint target;
+  CGPoint circle;
+} MWMWatchRoundButton;
+
+/// The zoom button and what it opens (wearable::screen::ZoomDial); without room for them it is not shown.
+typedef struct NS_SWIFT_NAME(WatchZoomDial)
+{
+  MWMWatchRoundButton main;
+  MWMWatchRoundButton zoomIn;
+  MWMWatchRoundButton zoomOut;
+  bool hasRoom;
+} MWMWatchZoomDial;
+
 /// A track to draw: interleaved latitude and longitude 32-bit floats.
 NS_SWIFT_NAME(WatchMapTrack)
 NS_SWIFT_SENDABLE
@@ -181,13 +197,17 @@ NS_SWIFT_SENDABLE
                         sizePx:(CGSize)sizePx
                     pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(freeArea(controls:sizePx:pxPerPoint:));
 
-/// The frame of the +/- buttons, `pairSizePx` the two's, among the other controls: at the right edge, nearest the
-/// middle of the height; null when there is no place clear of the others (wearable::screen::GetZoomButtonsFrame).
-+ (CGRect)zoomButtonsFrameWithControls:(NSArray<NSNumber *> *)controls
-                                sizePx:(CGSize)sizePx
-                            pxPerPoint:(double)pxPerPoint
-                            pairSizePx:(CGSize)pairSizePx
-    NS_SWIFT_NAME(zoomButtonsFrame(controls:sizePx:pxPerPoint:pairSizePx:));
+/// The zoom button, its + and its - among the other controls (wearable::screen::GetZoomDial), in pixels: next to "my
+/// position", whose target's middle is `besidePx`. `ownPlacePx` is where the user's own mark is beside the panel, off
+/// the screen without one.
++ (MWMWatchZoomDial)zoomDialWithControls:(NSArray<NSNumber *> *)controls
+                                  sizePx:(CGSize)sizePx
+                              pxPerPoint:(double)pxPerPoint
+                                besidePx:(CGPoint)besidePx
+                                targetPx:(double)targetPx
+                                circlePx:(double)circlePx
+                              ownPlacePx:(CGPoint)ownPlacePx
+    NS_SWIFT_NAME(zoomDial(controls:sizePx:pxPerPoint:besidePx:targetPx:circlePx:ownPlacePx:));
 
 /// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`: the marks (a route's
 /// start and finish, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area

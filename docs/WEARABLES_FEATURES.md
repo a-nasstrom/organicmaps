@@ -1738,6 +1738,10 @@ Rules:
 
 Core: `screen::GetZoomDial` (`navigation_screen.*`).
 
+Apple Watch: `MapScreen.zoomDial`, `SpeedDial` with a `StayingDial`, `MapCircleStyle` (`SpeedDial.swift`),
+`MapModel.zoomDial`, `isZoomDialOpen`; `MWMWatchMap.zoomDial`. The three are in a column at the right edge, the first
+right under the bar of "my position".
+
 Wear OS: `ZoomDial.kt`, a dial that stays open (`DialLook.staysOpen` in `SpeedDial.kt`), `MapFit.setZoomDial`,
 `WearMapNative.nativeZoomDial`. The menu and "my position" lie along the round rim (`TopPlaces.kt`), 45 degrees from
 12 o'clock or nearer to it where the watch is small, so that three more targets of 48 dp fit after the position; in the

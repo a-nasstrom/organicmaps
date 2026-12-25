@@ -184,6 +184,7 @@ struct RootScreen: View {
     // Opened for one action at once: back later, the map is looked at first.
     if !isShown || isLuminanceReduced {
       app.isPlaceDialOpen = false
+      app.map.isZoomDialOpen = false
     }
   }
 }
@@ -360,17 +361,15 @@ struct MapScreen: View {
       }
     }
     .overlay {
-      // The +/- buttons, a setting: placed by the core among the other controls (their frames are the screen's).
-      if let frame = model.zoomButtonsFrame, !isLuminanceReduced, !app.isPlaceDialOpen {
-        GeometryReader { geometry in
-          let origin = geometry.frame(in: .global).origin
-          VStack(spacing: 6) {
-            zoomButton("plus", label: L("zoom_in"), action: model.zoomIn)
-            zoomButton("minus", label: L("zoom_out"), action: model.zoomOut)
-          }
-          .position(x: frame.midX - origin.x, y: frame.midY - origin.y)
-        }
+      if let places = model.zoomDial, !isLuminanceReduced, !app.isPlaceDialOpen {
+        zoomDial(at: places)
       }
+    }
+    // Another card, route, place or screen over the map: folded.
+    .onChange(of: [showsBottomCard, app.isPlaceDialOpen, model.isPicking, navigator.phase == .building,
+                   navigator.phase == .preview, navigator.phase == .navigating, navigator.activity != nil,
+                   app.path.isEmpty, app.placeDetails != nil]) {
+      model.isZoomDialOpen = false
     }
     .overlay(alignment: .topLeading) {
       if let minimalPanel, let minimalFrame, !isLuminanceReduced {
@@ -620,19 +619,20 @@ struct MapScreen: View {
     }
   }
 
-  private func zoomButton(_ image: String, label: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: image)
-        .font(.system(size: 17, weight: .semibold))
-        .foregroundStyle(palette.primaryText)
-        .frame(width: 32, height: 32)
-        // Darker on the light map, outlined brighter on the dark one.
-        .background(palette.panel.opacity(model.isDarkMap ? 0.5 : 0.65), in: Circle())
-        .overlay(Circle().stroke(palette.primaryText.opacity(model.isDarkMap ? 0.35 : 0.2), lineWidth: 1))
+  /// The zoom button, a setting: the + and the - it opens stay while the map is zoomed and moved. The core places them
+  /// among the other controls, in the screen's points.
+  private func zoomDial(at places: SpeedDialPlaces) -> some View {
+    let action = { (id: Int, image: String, label: String, perform: @escaping () -> Void) in
+      let icon = Image(systemName: image).font(.system(size: 17, weight: .semibold))
+      // Not the symbol's name, which VoiceOver reads as "Add".
+      return SpeedDialAction(id: id, icon: AnyView(icon), label: label, color: palette.primaryText, perform: perform)
     }
-    .buttonStyle(.plain)
-    // Not the symbol's name, which VoiceOver reads as "Add".
-    .accessibilityLabel(label)
+    return SpeedDial(name: "zoom", label: L("pref_zoom_title"),
+                     actions: [action(0, "plus", L("zoom_in"), model.zoomIn),
+                               action(1, "minus", L("zoom_out"), model.zoomOut)],
+                     isOpen: $model.isZoomDialOpen, isMain: false,
+                     staying: StayingDial(opener: "plus.forwardslash.minus", places: places,
+                                          isDarkMap: model.isDarkMap))
   }
 
   /// The outing's cards; the rest of the app is for after it (the owner's choice). The phone's route has none here: the

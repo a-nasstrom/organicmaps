@@ -178,15 +178,8 @@ double GetGuidedZoom(bool isBicycle, double speedMps);
 // zoomed lately (MayAutoZoom) or it is within a step.
 double GetAutoZoom(double zoom, bool isBicycle, double speedMps, double secondsSinceZoom);
 
-// The +/- buttons (a setting, off by default), one over the other, keep this far from the right edge (of the circle, on
-// a round screen) and from every other control.
+// The zoom button and its + and - keep this far from the screen's edge and from every other control.
 double constexpr kZoomButtonsGapPoints = 4;
-
-// The frame of the +/- buttons, sizePx the pair's, among the other controls (screen's): at the right edge, as near the
-// middle of the height as is clear of them all (the turn's panel or sign, a card and its close button); empty when
-// there is no such place. The platforms add it to the controls then, so that a route's start or a selected place keeps
-// clear of the buttons too.
-m2::RectD GetZoomButtonsFrame(Screen const & others, m2::PointD const & sizePx);
 
 // One of the round buttons over the map: a finger's target and what is drawn in it, nearer to the screen's edge.
 struct RoundButton
