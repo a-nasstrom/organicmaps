@@ -467,6 +467,7 @@ void RouteFollower::EnterAt(routing::FollowedPolyline::Iter const & iter, locati
 {
   m_wrongWayCount = 0;
   m_wrongWayStart.reset();
+  m_isTurnedBack = false;
   m_isGoingBack = false;
   m_farthestMeters.reset();
   m_route->EnterAt(iter, info);
@@ -698,11 +699,22 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   double const course = GetCourse(info, position);
   if (course >= 0)
     m_lastCourse = course;
+  bool isWander = false;
   if (segment && *segment + 1 < points.size())
   {
+    double const routeCourse = Bearing(points[*segment], points[*segment + 1]);
+    bool const isStanding = info.HasSpeed() && info.m_speed < kStandingSpeedMps;
+    bool const hasOwnCourse = !isStanding && info.HasSpeed() && info.HasBearing();
+    // The positions go back, the user by the receiver's own speed and course does not.
+    isWander = isStanding || (hasOwnCourse && AngleBetween(info.m_bearing, routeCourse) <= kWrongWayDegrees);
+    // By the positions alone a wander along the route looks the same: without the receiver's course, once sure only.
+    if (!m_isGoingBack.value_or(false))
+      m_isTurnedBack = false;
+    else if (hasOwnCourse)  // Not where a track itself comes back: its way back is entered below once that is sure.
+      m_isTurnedBack = !isWander && !GetWayBack(position, info.m_bearing, info.m_horizontalAccuracy);
     if (course >= 0)
     {
-      bool const against = AngleBetween(course, Bearing(points[*segment], points[*segment + 1])) > kWrongWayDegrees;
+      bool const against = AngleBetween(course, routeCourse) > kWrongWayDegrees;
       m_wrongWayCount = against ? m_wrongWayCount + 1 : 0;
       // Gone back as far as "turn around" takes: a few steps back before the turn are not its passing.
       if (m_wrongWayCount >= kTurnedBackPositions && state.m_onRoute && m_wrongWayStart &&
@@ -716,17 +728,20 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
       }
       if (!against)
       {
+        m_isTurnedBack = false;
         m_turnAroundGiven = false;
         m_wrongWayStart.reset();
       }
       else if (!m_wrongWayStart)
       {
         m_wrongWayStart = position;
+        m_wrongWayStartTime = info.m_timestamp;
       }
     }
   }
   else
   {
+    m_isTurnedBack = false;
     m_wrongWayCount = 0;
     m_turnAroundGiven = false;
     m_wrongWayStart.reset();
@@ -737,8 +752,10 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     m_forwardStepMeters = std::max(along - m_forwardMeters, 0.0);
     m_forwardMeters = along;
   }
-  state.m_wrongWay = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
-                     mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters;
+  bool const isWrongWaySure = m_wrongWayCount >= kWrongWayPositions && m_wrongWayStart &&
+                              mercator::DistanceOnEarth(*m_wrongWayStart, position) >= kWrongWayMeters &&
+                              (!isWander || info.m_timestamp - m_wrongWayStartTime > kReckonedSeconds);
+  state.m_wrongWay = isWrongWaySure || m_isTurnedBack;
 
   // Off the route the next turn is one the user is not heading to. Off it for sure, the alerts of it. Back on
   // it, that is told; a turn's first notice, due since, waits for the next position, the turn's own does not.
@@ -751,7 +768,7 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     else if (turnNotice != Notice::None)
       state.m_notice = turnNotice;
   }
-  if (state.m_wrongWay && !m_turnAroundGiven)
+  if (isWrongWaySure && !m_turnAroundGiven)
   {
     m_turnAroundGiven = true;
     state.m_notice = Notice::TurnAround;

@@ -246,18 +246,18 @@ UNIT_TEST(RouteFollower_WrongWay)
   auto const route = MakeRoute();
   route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
   RouteFollower follower(route, VehicleType::Pedestrian);
-  // North along the first stretch, then back south: told once, after three fixes going back and 20 m of way
-  // back (the fixes are some 6.5 m apart: at the fifth one).
+  // North along the first stretch, then back south: shown 8 m back from the farthest fix (the fixes are some 6.5 m
+  // apart), told once, after three fixes going back and 20 m of way back (at the fifth one).
   for (double y : {0.2, 0.5, 0.8})
     TEST(!follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 0)).m_wrongWay, ());
-  m2::PointD const back = kStart + m2::PointD(0, kStep * 0.7);
+  m2::PointD const farthest = kStart + m2::PointD(0, kStep * 0.8);
   std::vector<RouteFollower::Notice> notices;
   for (double y : {0.7, 0.6, 0.5, 0.4, 0.3})
   {
     m2::PointD const point = kStart + m2::PointD(0, kStep * y);
     auto const state = follower.Update(Moving(point, 180));
     notices.push_back(state.m_notice);
-    TEST_EQUAL(state.m_wrongWay, notices.size() >= 3 && mercator::DistanceOnEarth(back, point) >= 20, (y));
+    TEST_EQUAL(state.m_wrongWay, mercator::DistanceOnEarth(farthest, point) >= 8, (y));
   }
   TEST_EQUAL(std::count(notices.begin(), notices.end(), RouteFollower::Notice::TurnAround), 1, (notices));
   TEST_EQUAL(notices[4], RouteFollower::Notice::TurnAround, ());
@@ -275,14 +275,14 @@ UNIT_TEST(RouteFollower_WrongWay)
 
 UNIT_TEST(RouteFollower_StepsBackAreNotWrongWay)
 {
-  // With a position each second, a few steps back (to look at something) are not a way back.
+  // With a position each second, a few steps back (to look at something) are not a way back: 7 m.
   auto const route = MakeRoute();
   route->SetRoutingSettings(GetRoutingSettings(VehicleType::Pedestrian));
   RouteFollower follower(route, VehicleType::Pedestrian);
   for (double y : {0.2, 0.3, 0.4})
     follower.Update(Moving(kStart + m2::PointD(0, kStep * y), 0));
   double const stepY = kStep * 1.4 / mercator::DistanceOnEarth(kStart, kStart + m2::PointD(0, kStep));
-  for (int i = 1; i <= 6; ++i)
+  for (int i = 1; i <= 5; ++i)
   {
     auto const state = follower.Update(Moving(kStart + m2::PointD(0, kStep * 0.4 - stepY * i), 180));
     TEST(!state.m_wrongWay, (i));
