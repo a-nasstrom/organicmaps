@@ -69,7 +69,7 @@ internal fun SearchScreen(state: AppState, history: SearchHistory, onSearch: (St
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                label = { RowLabel(searchLabel) },
+                label = { Marquee(searchLabel) },
             )
         }
         if (history.queries.isNotEmpty()) {
@@ -87,7 +87,7 @@ internal fun SearchScreen(state: AppState, history: SearchHistory, onSearch: (St
                     icon = {
                         Image(painterResource(category.icon), contentDescription = null, modifier = Modifier.size(ICON))
                     },
-                    label = { RowLabel(category.name) },
+                    label = { Marquee(category.name) },
                 )
             }
         }

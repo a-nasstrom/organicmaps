@@ -118,8 +118,8 @@ internal fun BackDialog(choices: List<BackChoice>, onDismiss: () -> Unit, onBack
             FilledTonalButton(
                 onClick = { onBack(choice) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { RowLabel(stringResource(target)) },
-                secondaryLabel = if (tellsHow) ({ RowLabel(stringResource(how)) }) else null,
+                label = { Marquee(stringResource(target)) },
+                secondaryLabel = if (tellsHow) ({ Marquee(stringResource(how)) }) else null,
             )
         }
     }

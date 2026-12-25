@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.LocalTextStyle
@@ -74,12 +73,13 @@ internal class ListRows(
  * A line that runs along when it does not fit, as Marquee in the watchOS app: still for a moment, then round to its
  * start again, as long as it is seen. Without this the line would stop after a few rounds, cut.
  */
-internal fun Modifier.marquee() =
+internal fun Modifier.marquee() = marqueeFade {
     basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = PAUSE_MS, initialDelayMillis = PAUSE_MS)
+}
 
 private const val PAUSE_MS = 2000
 
-/** A label in one line running along it rather than cut or wrapped. */
+/** A label, a value or a title in one line running along it rather than cut or wrapped. */
 @Composable
 internal fun Marquee(
     text: String,
@@ -92,7 +92,7 @@ internal fun Marquee(
 
 /**
  * As [Marquee], a line too long first in a smaller size, down to the last of [FIT_SCALES], then running: a title of a
- * tile or a row (S15), as on watchOS.
+ * tile (S15), as on watchOS.
  */
 @Composable
 internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
@@ -115,17 +115,18 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
 }
 
 /**
- * A label of a row in the app's own words, read at once: in up to two lines of whole words, in a smaller size where
- * they need it, running only when none fits. Names of the user's things and of places run in one line ([Marquee]).
+ * What a choice in a row means, a sentence: the one text of a row that wraps, in lines of whole words, in a smaller
+ * size where they need it. Labels, values and titles run in one line ([Marquee]).
  */
 @Composable
-internal fun RowLabel(text: String, style: TextStyle = LocalTextStyle.current, maxLines: Int = 2) {
+internal fun RowHint(text: String) {
+    val style = LocalTextStyle.current
     var step by remember(text, style) { mutableIntStateOf(0) }
-    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text, style = style)
+    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text)
     Text(
         text,
         style = style.copy(fontSize = style.fontSize * scale),
-        maxLines = maxLines,
+        maxLines = HINT_LINES,
         onTextLayout = {
             // A word wider than the line is broken, which is no overflow.
             val widestWord = it.multiParagraph.intrinsics.minIntrinsicWidth
@@ -133,15 +134,6 @@ internal fun RowLabel(text: String, style: TextStyle = LocalTextStyle.current, m
         },
     )
 }
-
-/** What a choice in a row means: a sentence. */
-@Composable
-internal fun RowHint(text: String) = RowLabel(text, maxLines = HINT_LINES)
-
-/** The title of a list or a question, centered as the top of a round screen is narrow; a long name runs. */
-@Composable
-internal fun ListTitle(text: String, style: TextStyle = LocalTextStyle.current) =
-    RowLabel(text, style.copy(textAlign = TextAlign.Center))
 
 private const val HINT_LINES = 4
 internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
