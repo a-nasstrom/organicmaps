@@ -114,19 +114,22 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
     )
 }
 
+/** What a choice in a row means: a sentence. */
+@Composable
+internal fun RowHint(text: String) = WrappingText(text, maxLines = HINT_LINES)
+
 /**
- * What a choice in a row means, a sentence: the one text of a row that wraps, in lines of whole words, in a smaller
- * size where they need it. Labels, values and titles run in one line ([Marquee]).
+ * What is read whole, a sentence or a place's hours and coordinates: in lines of whole words, in a smaller size where
+ * they need it, running only when none fits. Labels, values and titles run in one line ([Marquee]).
  */
 @Composable
-internal fun RowHint(text: String) {
-    val style = LocalTextStyle.current
+internal fun WrappingText(text: String, style: TextStyle = LocalTextStyle.current, maxLines: Int = 2) {
     var step by remember(text, style) { mutableIntStateOf(0) }
-    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text)
+    val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text, style = style)
     Text(
         text,
         style = style.copy(fontSize = style.fontSize * scale),
-        maxLines = HINT_LINES,
+        maxLines = maxLines,
         onTextLayout = {
             // A word wider than the line is broken, which is no overflow.
             val widestWord = it.multiParagraph.intrinsics.minIntrinsicWidth
