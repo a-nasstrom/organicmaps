@@ -7,6 +7,7 @@ import SwiftUI
 /// details, its descriptions, its coordinates and sharing it.
 struct PlaceScreen: View {
   @Environment(\.palette) private var palette
+  @Environment(\.defaultMinListRowHeight) private var rowHeight
   let place: SelectedPlace
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
@@ -159,7 +160,7 @@ struct PlaceScreen: View {
 
   /// As wide as the cards; four are in two rows on 40 mm, where one row leaves each less than a finger needs.
   private func actionRows(@ViewBuilder _ buttons: () -> some View) -> some View {
-    ButtonRows(spacing: 6, minWidth: 38, height: 46, heightInTwoRows: 44) { buttons() }
+    ButtonRows(spacing: 6, minWidth: 38, height: max(rowHeight, 46), heightInTwoRows: rowHeight) { buttons() }
   }
 
   private func actionButton(_ title: String, _ icon: RouteIcon, tint: Color = .primary,
@@ -168,10 +169,12 @@ struct PlaceScreen: View {
     Button(action: action) {
       icon.image(size: 28)
         .foregroundStyle(tint)
-        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
-        .background(palette.primaryText.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .buttonStyle(.plain)
+    // The system's: its corners are the list's cards', larger on the larger watches.
+    .buttonStyle(.bordered)
+    .buttonBorderShape(.roundedRectangle)
+    .tint(palette.primaryText.opacity(0.4))
     .accessibilityLabel(title)
   }
 
@@ -570,13 +573,14 @@ struct ButtonRows: Layout {
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
     let width = proposal.width ?? CGFloat(subviews.count) * (minWidth + spacing) - spacing
-    return CGSize(width: width,
-                  height: isOneRow(subviews.count, in: width) ? height : 2 * heightInTwoRows + spacing)
+    let isOneRow = isOneRow(subviews.count, in: width), height = rowHeight(of: subviews, isOneRow: isOneRow)
+    return CGSize(width: width, height: isOneRow ? height : 2 * height + spacing)
   }
 
   func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
     let isOneRow = isOneRow(subviews.count, in: bounds.width)
-    let columns = isOneRow ? subviews.count : (subviews.count + 1) / 2, height = isOneRow ? height : heightInTwoRows
+    let columns = isOneRow ? subviews.count : (subviews.count + 1) / 2
+    let height = rowHeight(of: subviews, isOneRow: isOneRow)
     for (index, subview) in subviews.enumerated() {
       // The second row of an odd number is of fewer, wider ones.
       let inRow = min(subviews.count - index / columns * columns, columns)
@@ -584,6 +588,13 @@ struct ButtonRows: Layout {
       subview.place(at: CGPoint(x: bounds.minX + CGFloat(index % columns) * (width + spacing),
                                 y: bounds.minY + CGFloat(index / columns) * (height + spacing)),
                     proposal: ProposedViewSize(width: width, height: height))
+    }
+  }
+
+  /// The system's buttons may need a little more than asked, 45 on 40 mm.
+  private func rowHeight(of subviews: Subviews, isOneRow: Bool) -> CGFloat {
+    subviews.reduce(isOneRow ? height : heightInTwoRows) {
+      max($0, $1.sizeThatFits(ProposedViewSize(width: minWidth, height: 0)).height)
     }
   }
 

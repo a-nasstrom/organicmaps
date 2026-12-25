@@ -7,6 +7,7 @@ import SwiftUI
 /// controls' cards are first.
 struct NavigationStatsScreen: View {
   @Environment(\.palette) var palette
+  @Environment(\.defaultMinListRowHeight) private var rowHeight
   @EnvironmentObject var app: AppModel
   @EnvironmentObject var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
@@ -196,12 +197,13 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  /// A row under the cards, of their surface and margins. No color: red is Stop's here.
+  /// A row under the cards, of their surface; as high and with the margins of a list's, which are larger on the larger
+  /// watches. No color: red is Stop's here.
   private func row(_ title: String, _ image: String) -> some View {
     MarqueeLabel(L(title), systemImage: image)
       .foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 8)
-      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      .scenePadding(.horizontal)
+      .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
       .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
       .contentShape(RoundedRectangle(cornerRadius: 14))
   }
