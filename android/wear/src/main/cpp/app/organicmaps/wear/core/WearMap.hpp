@@ -103,8 +103,10 @@ public:
   std::vector<uint8_t> PlaceAt(float x, float y, float radiusPx, float iconRadiusPx);
   // What the mark in the middle of the map is drawn to while a point is chosen (wearable::WearableFramework::Pick),
   // over this point of the map at this zoom: kind, name, latitude, longitude, the plate's second line, whether it is a
-  // map object, kept for GetPickedInfo. Once the mark is on what was told last, that stays.
-  std::vector<uint8_t> Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position);
+  // map object, kept for GetPickedInfo. Once the mark is on what was told last, that stays. `stops`: those of the
+  // route that may be taken out.
+  std::vector<uint8_t> Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position,
+                            std::vector<wearable::PickStop> const & stops = {});
   // Another choice begins: what was told last is forgotten.
   void ResetPick() { m_pick = {}; }
   // The mark's parts, one over another (wearable::GetPickMark): their count, then of each the color, the width, the

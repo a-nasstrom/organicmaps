@@ -191,7 +191,8 @@ internal object WearMapNative {
     /**
      * What the mark in the middle of the map is drawn to while a point is chosen, over this point of the map at this
      * zoom, by the last frame (wearable::WearableFramework::Pick): for [app.organicmaps.wear.map.PickedPoint]. The
-     * user's position is NaN while not known. Once the mark is on what was told last, that stays.
+     * user's position is NaN while not known. Once the mark is on what was told last, that stays. [stops]: of the
+     * route that may be taken out, the latitude and the longitude of each in turn.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -202,7 +203,13 @@ internal object WearMapNative {
         zoom: Double,
         positionLat: Double,
         positionLon: Double,
+        stops: DoubleArray,
+        stopNames: Array<String>,
     ): ByteArray
+
+    /** A stop may be taken out of the route, to skip it while the route is followed (wearable::MayRemoveStop). */
+    @JvmStatic
+    external fun nativeMayRemoveStop(isRoutePlanned: Boolean, isRouteFollowed: Boolean, isAlongTrack: Boolean): Boolean
 
     /** Another choice begins: what [nativePick] told last is forgotten. */
     @JvmStatic
@@ -600,6 +607,10 @@ internal object WearMapNative {
     /** Near the next turn: the dimmed screen is drawn anew at each position (wearable::screen::IsTurnNear). */
     @JvmStatic
     external fun nativeIsTurnNear(metersToTurn: Double): Boolean
+
+    /** A tap or a long tap on the map may open a card: not during an outing (wearable::screen::MayMapTapOpenCard). */
+    @JvmStatic
+    external fun nativeMayMapTapOpenCard(isOnOuting: Boolean): Boolean
 
     /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
     @JvmStatic
