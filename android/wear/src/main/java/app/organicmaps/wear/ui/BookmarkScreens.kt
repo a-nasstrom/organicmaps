@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonDefaults
@@ -195,7 +196,12 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
     val bookmark: Bookmark = library.find(id)?.collection?.bookmarks?.getOrNull(index) ?: return
     val navigator = state.navigator
     val toTitle = stringResource(R.string.p2p_to_here)
-    var isDeleting by remember { mutableStateOf(false) }
+    // One mark is easy to set again: not asked. A second tap as the page leaves would take the next mark.
+    val delete =
+        dropUnlessResumed {
+            onBack()
+            library.removeBookmark(id, index)
+        }
     ListScreen(bookmark.name.ifEmpty { "–" }) {
         showOnMapRow {
             library.setVisible(id, true)
@@ -228,12 +234,7 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
                 }
             }
         }
-        deleteRow { isDeleting = true }
-    }
-    DeleteDialog(isDeleting, bookmark.name, { isDeleting = false }) {
-        isDeleting = false
-        onBack()
-        library.removeBookmark(id, index)
+        deleteRow(onClick = delete)
     }
 }
 

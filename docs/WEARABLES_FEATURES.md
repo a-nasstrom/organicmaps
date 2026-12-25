@@ -1912,6 +1912,9 @@ bicycle from its nearer end. The phone's list menu has "Send to watch". The name
 under them, to their right or nowhere, as the phone's setting. Sharing the position (Menu) or a place (its details)
 opens the phone's share sheet with the phone's link.
 
+Deleting, the same on both watches: what cannot be brought back (a workout with its Health data, a downloaded map, a
+list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once.
+
 Rules: a list sent again replaces the one of its name, which the phone keeps unique, and keeps its place and
 visibility (`WatchLibrary` matches by name too); the watch's own list, My places, has a fixed id
 (0x4F4D_5741_5443_4800, as watchOS) and is named in the language of the day. Tracks come simplified to 1 m (the
