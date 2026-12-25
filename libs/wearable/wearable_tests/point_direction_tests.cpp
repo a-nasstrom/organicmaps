@@ -310,6 +310,28 @@ UNIT_TEST(PointDirection_NoRoomFromPosition)
   }
 }
 
+// The distance is beside the way's name while it has room there, and the mark is where it is without the name.
+UNIT_TEST(PointDirection_ClearOfTheWayName)
+{
+  int over = 0;
+  for (int degrees = 0; degrees < 360; degrees += 5)
+  {
+    auto scene = MakeScene(MakeScreen(true), 0, GetWay(degrees) * 5000);
+    scene.m_center.y = 144;
+    auto const without = GetDirectionMarks(scene);
+    scene.m_wayName = GetBox(scene.m_center + m2::PointD(0, 23), {60, 14});
+    auto const marks = GetDirectionMarks(scene);
+    TEST_EQUAL(*marks.m_edge, *without.m_edge, (degrees));
+    if (!scene.m_wayName->IsIntersect(GetBox(*marks.m_text, kText)))
+      continue;
+    // Only with the target behind; it is where it would be without the name, which gives way.
+    ++over;
+    TEST_LESS(std::abs(degrees - 180), 55, ());
+    TEST_EQUAL(*marks.m_text, *without.m_text, (degrees));
+  }
+  TEST_GREATER(over, 0, ());
+}
+
 // The low position of a turned map beside the panel (SE 40 mm, pixels): the distance is not over the user's arrow.
 UNIT_TEST(PointDirection_BesideThePanel)
 {

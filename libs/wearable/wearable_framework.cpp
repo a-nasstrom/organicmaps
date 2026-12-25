@@ -586,7 +586,8 @@ m2::PointD WearableFramework::FromScreen(Viewport const & viewport, m2::PointF c
 DirectionMarks WearableFramework::GetDirectionMarks(Viewport const & viewport, m2::PointD const & target,
                                                     std::optional<m2::PointD> const & position,
                                                     screen::Screen const & screen, double panelWidth,
-                                                    m2::PointD const & textSize) const
+                                                    m2::PointD const & textSize,
+                                                    std::optional<m2::RectD> const & wayName) const
 {
   double const k = GetPxPerUnit(GetTileSizePx(), viewport.m_zoom);
   auto const toGround = [&](m2::PointD const & point)
@@ -598,7 +599,8 @@ DirectionMarks WearableFramework::GetDirectionMarks(Viewport const & viewport, m
                        .m_tilt = viewport.m_tilt,
                        .m_screen = screen,
                        .m_panelWidth = panelWidth,
-                       .m_textSize = textSize};
+                       .m_textSize = textSize,
+                       .m_wayName = wayName};
   if (position)
     scene.m_position = toGround(*position);
   return wearable::GetDirectionMarks(scene);

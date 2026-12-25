@@ -27,20 +27,29 @@ internal class DirectionPainter(private val density: Float, private val requestD
     var textFrame: RectF? = null
         private set
 
+    /** Of the marks and the distance in the frame being drawn. Render thread. */
+    val frames: List<RectF>
+        get() {
+            val reach = MARK_REACH_DP * density
+            val marks = placed?.second?.let { listOfNotNull(it.target, it.edge) }.orEmpty()
+            return marks.map { (x, y) -> RectF(x - reach, y - reach, x + reach, y + reach) } + listOfNotNull(textFrame)
+        }
+
     /** Null for none. From any thread. */
     fun show(direction: MapDirection?) {
         shown = direction
         requestDisplay()
     }
 
-    /** For the frame to be drawn, before what keeps off the distance. Render thread. */
-    fun prepare(scene: MapScene, size: MapSize, map: Long) {
+    /** For the frame to be drawn, before what keeps off the distance; it keeps off [wayName]. Render thread. */
+    fun prepare(scene: MapScene, size: MapSize, map: Long, wayName: RectF?) {
         placed = null
         textFrame = null
         val direction = shown ?: return
         text.setLarge(size.isLargeFont)
         val width = text.width(direction.distance)
-        val marks = place(direction, scene, size, map, width)
+        val name = wayName?.run { floatArrayOf(left, top, right, bottom) } ?: floatArrayOf()
+        val marks = place(direction, scene, size, map, floatArrayOf(width, text.height) + name)
         placed = direction to marks
         textFrame =
             marks.text?.let { (x, y) ->
@@ -65,7 +74,7 @@ internal class DirectionPainter(private val density: Float, private val requestD
         scene: MapScene,
         size: MapSize,
         map: Long,
-        textWidth: Float,
+        texts: FloatArray,
     ): DirectionMarks {
         val camera = scene.camera
         // From the arrow as drawn, which glides to the position the distance is from.
@@ -95,8 +104,7 @@ internal class DirectionPainter(private val density: Float, private val requestD
                 scene.controls + clock,
                 screen,
                 panelWidth = 1.0 - scene.freeWidthPx / size.widthPx,
-                textWidth,
-                text.height,
+                texts,
             ),
         )
     }
@@ -105,5 +113,8 @@ internal class DirectionPainter(private val density: Float, private val requestD
         // PointDirection.font on watchOS.
         const val FONT_DP = 14f
         const val FONT_WEIGHT = 600
+
+        // kDirectionMarkReach in wearable/point_direction.cpp.
+        const val MARK_REACH_DP = 10f
     }
 }

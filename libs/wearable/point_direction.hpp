@@ -66,6 +66,8 @@ struct DirectionScene
   double m_panelWidth = 0;
   // Of the distance as drawn, pixels.
   m2::PointD m_textSize;
+  // The capsule with the followed way's name, screen pixels: the distance is over it only where it has no other place.
+  std::optional<m2::RectD> m_wayName;
 };
 
 // Pixels of the screen, the middles of what is drawn.

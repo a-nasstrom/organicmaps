@@ -105,7 +105,7 @@ m2::PointD GetTextPlace(DirectionScene const & scene, SeenMap const & seen, m2::
         std::abs(to.x) * reach.y > std::abs(to.y) * reach.x ? reach.x / std::abs(to.x) : reach.y / std::abs(to.y);
     return mark + to * x;
   };
-  auto const find = [&](double positionReach) -> std::optional<m2::PointD>
+  auto const find = [&](double positionReach, bool clearsName) -> std::optional<m2::PointD>
   {
     // Turned less first, to either side.
     for (int i = 0; i <= 72; ++i)
@@ -113,16 +113,18 @@ m2::PointD GetTextPlace(DirectionScene const & scene, SeenMap const & seen, m2::
       auto const place = getPlace((i % 2 == 0 ? 5 : -5) * ((i + 1) / 2));
       auto const box = MakeBox(place, scene.m_textSize);
       if (seen.HasWhole(box, gap) && IsClearOfControls(scene.m_screen, box) &&
-          (!position || screen::IsNameClearOf(*position, positionReach * scale, box)))
+          (!position || screen::IsNameClearOf(*position, positionReach * scale, box)) &&
+          !(clearsName && scene.m_wayName && scene.m_wayName->IsIntersect(box)))
       {
         return place;
       }
     }
     return {};
   };
-  for (double const reach : kDirectionPositionReaches)
-    if (auto const place = find(reach))
-      return *place;
+  for (bool const clearsName : {true, false})
+    for (double const reach : kDirectionPositionReaches)
+      if (auto const place = find(reach, clearsName))
+        return *place;
   return getPlace(0);
 }
 
