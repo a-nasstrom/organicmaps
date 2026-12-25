@@ -166,13 +166,7 @@ internal fun BackAtStartDialog(navigator: Navigator) {
     AlertDialog(
         visible = workout.isBackAtStart,
         onDismissRequest = { workout.isBackAtStart = false },
-        title = {
-            Text(
-                stringResource(R.string.watch_back_at_start),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-        },
+        title = { QuestionText(stringResource(R.string.watch_back_at_start)) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = navigator::stop) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = { workout.isBackAtStart = false }) },
     )
@@ -201,7 +195,7 @@ internal fun RecoveryDialog(state: AppState) {
         // Only an answer ends it: the workout stays paused until then.
         onDismissRequest = {},
         title = {
-            Text(
+            QuestionText(
                 stringResource(
                     if (recovered?.isNavigation == true) {
                         R.string.watch_navigation_interrupted
@@ -209,9 +203,6 @@ internal fun RecoveryDialog(state: AppState) {
                         R.string.watch_workout_interrupted
                     },
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                maxLines = Int.MAX_VALUE,
             )
         },
     ) {
@@ -252,14 +243,7 @@ private fun DeleteRecoveredDialog(visible: Boolean, onDelete: () -> Unit, onDism
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(R.string.watch_delete_interrupted_question),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                maxLines = Int.MAX_VALUE,
-            )
-        },
+        title = { QuestionText(stringResource(R.string.watch_delete_interrupted_question)) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onDelete) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )

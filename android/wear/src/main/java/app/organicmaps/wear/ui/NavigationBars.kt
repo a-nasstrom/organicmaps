@@ -41,6 +41,7 @@ import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
@@ -204,18 +205,18 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
         visible = guide.couldNotRebuild && !isTold,
         onDismissRequest = { isTold = true },
         title = {
-            Text(
+            QuestionText(
                 stringResource(
                     if (guide.isNoMapToRebuild) R.string.watch_no_map_to_rebuild else R.string.watch_could_not_rebuild,
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                maxLines = Int.MAX_VALUE,
             )
         },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = guide::retryRebuild) {
-                Text(stringResource(R.string.try_again))
+                WrappingText(
+                    stringResource(R.string.try_again),
+                    LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+                )
             }
         },
     )

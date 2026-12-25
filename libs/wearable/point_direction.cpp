@@ -194,17 +194,25 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
   { return IsClearOfControls(scene.m_screen, MakeBox(mark, {2 * inset, 2 * inset})); };
 
   m2::PointD const target = scene.m_center + scene.m_tilt.Project(scene.m_target);
-  if (!scene.m_position)
-    return {.m_target = target, .m_edge = {}, .m_text = {}};
-
-  m2::PointD const position = scene.m_center + scene.m_tilt.Project(*scene.m_position);
-  bool const isPositionSeen = seen.Has(position, inset);
-  auto const seenPosition = isPositionSeen ? std::optional(position) : std::nullopt;
+  // Where it is seen.
+  std::optional<m2::PointD> position;
+  if (scene.m_position)
+  {
+    position = scene.m_center + scene.m_tilt.Project(*scene.m_position);
+    if (!seen.Has(*position, inset))
+      position.reset();
+  }
+  auto const getText = [&](m2::PointD const & mark, m2::PointD const & side) -> std::optional<m2::PointD>
+  {
+    if (!scene.m_position)
+      return {};
+    return GetTextPlace(scene, seen, mark, side, position);
+  };
   auto const atTarget = [&]
   {
     DirectionMarks marks;
     marks.m_target = target;
-    marks.m_text = GetTextPlace(scene, seen, target, {0, 1}, seenPosition);
+    marks.m_text = getText(target, {0, 1});
     return marks;
   };
   bool const isTargetIn = seen.Has(target, inset);
@@ -213,7 +221,7 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
 
   m2::PointD const size(scene.m_screen.m_rect.SizeX(), scene.m_screen.m_rect.SizeY());
   m2::PointD const from =
-      isPositionSeen ? position : GetScaleRingRoom(size, scene.m_screen.m_isRound, scene.m_panelWidth, {}).m_center;
+      position ? *position : GetScaleRingRoom(size, scene.m_screen.m_isRound, scene.m_panelWidth, {}).m_center;
   // A line on the ground is one on the leaned map too, but the target may be behind the camera: by a point near `from`.
   m2::PointD const ground = scene.m_tilt.Unproject(from - scene.m_center);
   m2::PointD const way = scene.m_target - ground;
@@ -233,7 +241,7 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
   if (isTargetIn)
     last = std::min(last, (target - from).Length());
   // Before a control on the way there.
-  double const nearest = isPositionSeen ? (kDirectionPositionReach + kDirectionMarkReach) * scale : 0;
+  double const nearest = position ? (kDirectionPositionReach + kDirectionMarkReach) * scale : 0;
   double clear = last;
   while (clear > nearest && !isClear(from + to * clear))
     clear -= scale;
@@ -245,10 +253,7 @@ DirectionMarks GetDirectionMarks(DirectionScene const & scene)
   }
   m2::PointD const mark = from + to * clear;
   double const angle = math::RadToDeg(std::atan2(to.x, -to.y));
-  return {.m_target = {},
-          .m_edge = mark,
-          .m_angle = angle < 0 ? angle + 360 : angle,
-          .m_text = GetTextPlace(scene, seen, mark, -to, seenPosition)};
+  return {.m_target = {}, .m_edge = mark, .m_angle = angle < 0 ? angle + 360 : angle, .m_text = getText(mark, -to)};
 }
 
 std::vector<PickMarkPart> GetDirectionTargetMark(View view)

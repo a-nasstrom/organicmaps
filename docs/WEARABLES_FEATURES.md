@@ -1838,11 +1838,11 @@ Rules:
 - A route the phone sends while a direction is set does not come up by itself: it is asked about, as during an outing.
 - One target: another place's "Direction" replaces it. It is kept through a restart, with whether it is reached.
 - The mark at the edge is on the line from the position to the point, or from the middle of the seen map when the
-  position is not on it. The seen map is the round or the rectangular screen less the side panel; the marks keep off
+  position is not on it or not known. The seen map is the round or the rectangular screen less the side panel; the marks keep off
   the buttons, the minimal panel and a card. A point under a button counts as out of the seen map.
 - The distance goes around its mark to the first place clear of the buttons and the position; where a narrow map has
   no such place it may come nearer to the position.
-- The distance is as elsewhere: rounded, in the user's units. Without a position there is the target's mark only.
+- The distance is as elsewhere: rounded, in the user's units. Without a position the marks have none.
 - Reached is within 30 m (our choice), told once for a target. The tap does not depend on the setting of the turns'
   taps.
 - Nothing of it on a dimmed screen, as of the route's line there.

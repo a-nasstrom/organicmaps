@@ -550,14 +550,7 @@ private fun MessageDialog(message: Int?, onDismiss: () -> Unit) {
     AlertDialog(
         visible = message != null,
         onDismissRequest = onDismiss,
-        title = {
-            // The whole of the reason: a title has three lines by default.
-            Text(
-                message?.let { stringResource(it) }.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = Int.MAX_VALUE,
-            )
-        },
+        title = { QuestionText(message?.let { stringResource(it) }.orEmpty()) },
         edgeButton = {
             AlertDialogDefaults.EdgeButton(onClick = onDismiss) {
                 Text(stringResource(R.string.ok))
