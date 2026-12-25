@@ -88,7 +88,7 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
 
         PanelNotice.POINT_REACHED ->
             StatusPanel(
-                stringResource(R.string.watch_point_reached),
+                listOf(stringResource(R.string.watch_point_reached)),
                 Sign(R.drawable.ic_check),
                 palette.goodSurface,
                 modifier,
