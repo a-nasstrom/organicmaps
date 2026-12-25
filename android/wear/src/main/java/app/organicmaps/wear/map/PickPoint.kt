@@ -2,6 +2,7 @@ package app.organicmaps.wear.map
 
 import androidx.compose.ui.geometry.Offset
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.route.Navigator
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -23,7 +24,7 @@ internal data class PickedPoint(
         PLACE,
         JUNCTION,
 
-        /** Of the route; not asked for yet: [WearMapNative.nativePick] gives the core no stops. */
+        /** Of the route, that may be taken out. */
         STOP,
     }
 
@@ -46,19 +47,23 @@ internal data class PickedPoint(
 }
 
 /**
- * What the mark over this point of the map is drawn to by the last frame, at the camera's `zoom`; null before one. The
- * answer comes on the main thread.
+ * What the mark over this point of the map is drawn to by the last frame, at the camera's `zoom`, or to one of the
+ * route's `stops`; null before one. The answer comes on the main thread.
  */
+@Suppress("LongParameterList")
 internal fun MapRenderer.pickPoint(
     lat: Double,
     lon: Double,
     zoom: Double,
     position: Pair<Double, Double>?,
+    stops: List<Navigator.Point> = emptyList(),
     onResult: (PickedPoint?) -> Unit,
 ) = ask(onResult) { map ->
     val (positionLat, positionLon) = position ?: (Double.NaN to Double.NaN)
     if (hasFrame) {
-        PickedPoint.read(WearMapNative.nativePick(map, lat, lon, zoom, positionLat, positionLon))
+        val points = stops.flatMap { listOf(it.lat, it.lon) }.toDoubleArray()
+        val names = stops.map { it.name }.toTypedArray()
+        PickedPoint.read(WearMapNative.nativePick(map, lat, lon, zoom, positionLat, positionLon, points, names))
     } else {
         null
     }

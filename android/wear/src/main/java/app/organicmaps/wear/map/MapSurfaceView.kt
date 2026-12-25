@@ -12,13 +12,16 @@ import kotlin.math.hypot
 
 /** What the fingers do on the map besides dragging it: points in pixels of the map. */
 internal interface MapTouches {
-    /** A tap drops a pin; on an outing it only selects an object. */
+    /** A tap or a long tap may open a card: not on an outing. */
+    val mayOpenCard: Boolean
+
+    /** A tap drops a pin. */
     fun onTap(x: Float, y: Float)
 
     /** The ring of a long tap shows there, or goes. */
     fun onLongPressRing(x: Float, y: Float, shown: Boolean)
 
-    /** The long tap's ring is full: it selects the nearest object, on an outing any point. */
+    /** The long tap's ring is full: it selects the nearest object. */
     fun onLongPress(x: Float, y: Float)
 
     /** A double tap toggles two zooms. */
@@ -117,8 +120,8 @@ internal class MapSurfaceView(
                 pressX = event.x
                 pressY = event.y
                 hasFired = false
-                // The mark chooses while it is there.
-                if (model.picking.isActive) return
+                // The mark chooses while it is there. On an outing a hold selects nothing: no ring either.
+                if (model.picking.isActive || !touches.mayOpenCard) return
                 isPressing = true
                 postDelayed(showRing, RING_DELAY_MS)
                 postDelayed(fire, LONG_PRESS_MS)

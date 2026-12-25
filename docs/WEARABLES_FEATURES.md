@@ -157,7 +157,7 @@ its two buttons, in the map's part.
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
   the menu only ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel
   (`PlaceCard.isBesidePanel`), at the screen's bottom; on the Apple Watch four buttons are there in two rows of two
-  (`ButtonRows`), as on a place's page on 40 mm. While a route is planned the taps work, also with a recording going on. Wear OS: to do.
+  (`ButtonRows`), as on a place's page on 40 mm. While a route is planned the taps work, also with a recording going on.
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
@@ -267,8 +267,7 @@ History: b5c3813 (banner), d865822 (by distance), a3795a9 (stops).
 What the user sees: while navigating, places on the map or in the lists do not change the route (no
 "Route from", "Add stop", "Route to", no route to a bookmark or along a track); their card offers only
 saving. To skip a stop it is chosen with [Pick a point](#picking-a-point): its card offers to remove it (a red bin); the
-route is rebuilt from the position through the other stops and the guidance goes on. On Wear OS, until it follows, by a
-tap on the stop's letter.
+route is rebuilt from the position through the other stops and the guidance goes on.
 
 Rules: to change the route otherwise, stop the navigation and plan again (the user's decision,
 December 2026). Other navigators skip a stop the same way by hand (Google Maps "Remove next stop",
@@ -281,9 +280,10 @@ watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveSto
 `PlaceScreen.PlaceButtons` (save only while navigating, the bin for a route point, a lone button
 centered); `ListScreens` (no "Route to" or "Follow" while navigating).
 
-Wear OS: the same rules in its screens.
+Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`, `PointPicking.stops`,
+`AppState.takePicked`.
 
-Tests: `PickPoint_StopsToRemove`; the rest are regression checks.
+Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; the rest are regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
 heart; pick a stop: the bin, removing it rebuilds the route and the navigation goes on.
@@ -1716,7 +1716,7 @@ Rules:
 - A place wins over a junction unless the junction is nearer by more than 4 points: a guidepost stands at the trails' meeting.
 - A stop of the route goes before the rest within the 12 points, its letter is drawn over them: the plate tells its name,
   the card has the bin to take it out, navigating too ([Stops while navigating](#stops-while-navigating)). One passed
-  meanwhile is not told any more. Not along a track or a trail. Wear OS: to do.
+  meanwhile is not told any more. Not along a track or a trail.
 - The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
   known.
 - A long press on an empty place gives its point, without an outing only; a drag then goes on from it: the point slides

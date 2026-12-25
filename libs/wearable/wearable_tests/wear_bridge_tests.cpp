@@ -1514,6 +1514,16 @@ UNIT_TEST(WearBridge_PickIsTheCore)
     }
   }
   TEST(std::ranges::all_of(kinds, [](size_t count) { return count > 0; }), (kinds));
+
+  // A stop of the route goes before what is there; once it is passed, that is told again.
+  std::vector<wearable::PickStop> const stops = {{mercator::FromLatLon(view.m_lat, view.m_lon), "Stop"}};
+  map.ResetPick();
+  Bytes stop(map.Pick(view.m_lat + 1e-6, view.m_lon, view.m_zoom, user, stops));
+  TEST_EQUAL(stop.Get<uint8_t>(), static_cast<uint8_t>(wearable::PickedPoint::Kind::Stop), ());
+  TEST_EQUAL(stop.GetString(), "Stop", ());
+  TEST_ALMOST_EQUAL_ABS(stop.Get<double>(), view.m_lat, 1e-9, ());
+  TEST_NOT_EQUAL(Bytes(map.Pick(view.m_lat, view.m_lon, view.m_zoom, user)).Get<uint8_t>(),
+                 static_cast<uint8_t>(wearable::PickedPoint::Kind::Stop), ());
 }
 
 UNIT_TEST(WearBridge_PickMarkIsTheCore)

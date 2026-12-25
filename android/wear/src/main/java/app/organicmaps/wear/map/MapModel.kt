@@ -9,6 +9,7 @@ import android.view.Choreographer
 import androidx.compose.ui.geometry.Offset
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.NavigationState
+import app.organicmaps.wear.route.Navigator
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.log2
@@ -188,8 +189,8 @@ internal class MapModel(
 
                 override fun cancel(action: Runnable) = handler.removeCallbacks(action)
 
-                override fun ask(onPicked: (PickedPoint?) -> Unit) =
-                    renderer.pickPoint(lat, lon, zoom, shownCoordinate(), onPicked)
+                override fun ask(stops: List<Navigator.Point>, onPicked: (PickedPoint?) -> Unit) =
+                    renderer.pickPoint(lat, lon, zoom, shownCoordinate(), stops, onPicked)
 
                 override fun isUnderMark(point: PickedPoint): Boolean {
                     val (x, y) = camera().toScreen(point.lat, point.lon, widthPx, heightPx, renderer.tileSizePx)

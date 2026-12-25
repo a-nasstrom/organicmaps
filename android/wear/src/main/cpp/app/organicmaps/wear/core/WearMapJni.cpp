@@ -354,17 +354,34 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
-// The position is NaN while not known.
-JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePick(JNIEnv * env, jclass, jlong handle,
-                                                                                     jdouble lat, jdouble lon,
-                                                                                     jdouble zoom, jdouble positionLat,
-                                                                                     jdouble positionLon)
+// The position is NaN while not known. `stops`: the latitude and the longitude of each in turn.
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePick(
+    JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jdouble positionLat,
+    jdouble positionLon, jdoubleArray stops, jobjectArray stopNames)
 {
   std::optional<ms::LatLon> position;
   if (!std::isnan(positionLat))
     position.emplace(positionLat, positionLon);
-  std::vector<uint8_t> const bytes = Map(handle).Pick(lat, lon, zoom, position);
+  std::vector<double> points(env->GetArrayLength(stops));
+  env->GetDoubleArrayRegion(stops, 0, static_cast<jsize>(points.size()), points.data());
+  std::vector<wearable::PickStop> pickStops;
+  for (jsize i = 0; i < env->GetArrayLength(stopNames); ++i)
+  {
+    auto const name = static_cast<jstring>(env->GetObjectArrayElement(stopNames, i));
+    pickStops.push_back({mercator::FromLatLon(points[2 * i], points[2 * i + 1]), ToString(env, name)});
+    env->DeleteLocalRef(name);
+  }
+  std::vector<uint8_t> const bytes = Map(handle).Pick(lat, lon, zoom, position, pickStops);
   return ToBytes(env, bytes.data(), bytes.size());
+}
+
+// wearable::MayRemoveStop.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayRemoveStop(JNIEnv *, jclass,
+                                                                                            jboolean isRoutePlanned,
+                                                                                            jboolean isRouteFollowed,
+                                                                                            jboolean isAlongTrack)
+{
+  return wearable::MayRemoveStop(isRoutePlanned, isRouteFollowed, isAlongTrack);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeResetPick(JNIEnv *, jclass, jlong handle)
@@ -921,6 +938,13 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
                                                                                          jdouble metersToTurn)
 {
   return wearable::screen::IsTurnNear(metersToTurn);
+}
+
+// A tap or a long tap on the map may open a card (wearable::screen::MayMapTapOpenCard).
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayMapTapOpenCard(JNIEnv *, jclass,
+                                                                                                jboolean isOnOuting)
+{
+  return wearable::screen::MayMapTapOpenCard(isOnOuting);
 }
 
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,

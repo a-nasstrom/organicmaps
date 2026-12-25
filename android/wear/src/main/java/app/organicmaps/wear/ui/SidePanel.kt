@@ -111,6 +111,10 @@ internal val AppState.panelShow: PanelShow
 internal val Navigator.isOnOuting: Boolean
     get() = isOnOuting(phase, workout.isRunning)
 
+/** The core's rule: during an outing a point is chosen from the menu only. */
+internal val AppState.mayMapTapOpenCard: Boolean
+    get() = WearMapNative.nativeMayMapTapOpenCard(navigator.isOnOuting)
+
 internal fun isOnOuting(phase: Navigator.Phase, isRecording: Boolean): Boolean =
     phase == Navigator.Phase.NAVIGATING || (phase == Navigator.Phase.IDLE && isRecording)
 
