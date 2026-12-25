@@ -179,7 +179,7 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
             hasPhoneRoute = state.phoneRoute.route != null,
             isRecording = navigator.workout.isRunning,
             hasPosition = state.model.myPosition() != null,
-            hasDirection = false,
+            hasDirection = state.direction.isSet,
         )
     val links = MenuLinks(go, toMap, updateMaps) { isAskingStop = true }
     MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
@@ -209,7 +209,7 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
             updateMaps = null,
             askStop = {},
         )
-    return ScreenLists.outingMenu(hasPosition, hasDirection = false).mapNotNull {
+    return ScreenLists.outingMenu(hasPosition, state.direction.isSet).mapNotNull {
         menuItem(it, state, links, myPosition, iAmHere)
     }
 }
@@ -255,8 +255,11 @@ private fun menuItem(
                 links.toMap()
             }
 
-        // Not drawn here yet.
-        ScreenLists.MenuEntry.CLEAR_DIRECTION -> null
+        ScreenLists.MenuEntry.CLEAR_DIRECTION ->
+            MenuItem(R.drawable.ic_direction, R.string.watch_clear_direction) {
+                state.direction.clear()
+                links.toMap()
+            }
 
         ScreenLists.MenuEntry.BOOKMARKS ->
             MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))

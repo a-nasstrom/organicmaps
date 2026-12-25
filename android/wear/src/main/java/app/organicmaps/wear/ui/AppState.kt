@@ -49,6 +49,8 @@ internal class AppState(
     val phone: PhoneLists,
     /** The phone's route and its navigation. */
     val phoneRoute: PhoneRoute,
+    /** To a point, without a route. */
+    val direction: DirectionState,
     val pages: MetricPages,
     initialSettings: MapSettings,
     val version: String,
@@ -307,6 +309,16 @@ internal class AppState(
         select(SelectedPlace(name, point.lat, point.lon, point.isObject))
     }
 
+    /** Never together with a route: neither the watch's nor the phone's shown here. */
+    val offersDirection: Boolean get() = navigator.phase == Navigator.Phase.IDLE && !isShowingPhoneRoute
+
+    /** Which way the place, called so on its card, is and how far, from where the user is. */
+    fun showDirection(place: SelectedPlace, title: String) {
+        select(null)
+        direction.show(place.lat, place.lon, title)
+        if (model.hasLocationAccess) model.showMyPosition() else needLocation(model::showMyPosition)
+    }
+
     /**
      * The route the user sent from the phone, on the map (AppModel.isShowingPhoneRoute): it arrives shown when the
      * watch is free, asked about otherwise (isOfferingPhoneRoute); taken from the menu too. Opening the app shows it
@@ -320,6 +332,7 @@ internal class AppState(
     fun showPhoneRoute() {
         val route = phoneRoute.route ?: return
         isOfferingPhoneRoute = false
+        direction.clear()
         isShowingPhoneRoute = true
         clearSelection()
         phoneRouteShown()
@@ -418,10 +431,14 @@ internal class AppState(
         phoneRouteChanged()
     }
 
-    // Not over a workout, the watch's own route or a screen over the map, nor after the user hid it.
-    private fun isFreeForPhoneRoute() =
-        showsPhoneRouteAtOnce(navigator.route != null, navigator.workout.isRunning, model.isMapShown) &&
-            !phoneRoute.isHidden
+    // Not over a workout, the watch's own route, a direction to a point or a screen over the map, nor after the user
+    // hid it.
+    private fun isFreeForPhoneRoute() = showsPhoneRouteAtOnce(
+        hasOwnRoute = navigator.route != null,
+        isWorkoutRunning = navigator.workout.isRunning,
+        hasDirection = direction.isSet,
+        isMapShown = model.isMapShown,
+    ) && !phoneRoute.isHidden
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {

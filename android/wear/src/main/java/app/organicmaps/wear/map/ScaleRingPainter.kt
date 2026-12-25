@@ -35,9 +35,7 @@ internal class ScaleRingPainter(
     private var edgeColor = Color.White
     private val line = stroke(LINE_DP * density)
     private val edge = stroke(EDGE_DP * density)
-    private val text = Paint(TEXT_FLAGS).apply { textAlign = Paint.Align.CENTER }
-    private val halo = stroke(0f).apply { textAlign = Paint.Align.CENTER }
-    private val metrics = Paint.FontMetrics()
+    private val text = HaloText(FONT_DP * density)
     private val ring = Path()
 
     /** Before the first draw, and as the view changes. */
@@ -79,9 +77,9 @@ internal class ScaleRingPainter(
 
     /**
      * Around the followed position, else around the middle of what is seen of the map. Its text keeps clear of what
-     * lies over the map, of the [position] and of the way's name, [wayName].
+     * lies over the map, of the [position] and of the other [texts].
      */
-    fun draw(canvas: Canvas, scene: MapScene, size: MapSize, position: FloatArray?, wayName: RectF?) {
+    fun draw(canvas: Canvas, scene: MapScene, size: MapSize, position: FloatArray?, texts: List<RectF>) {
         val alpha = if (zoomedAt == 0L) 0.0 else WearMapNative.nativeRingFaderGet(fader)
         if (alpha == 0.0) {
             meters[0] = 0.0
@@ -112,8 +110,7 @@ internal class ScaleRingPainter(
         canvas.drawPath(ring, edge)
         canvas.drawPath(ring, line)
 
-        text.textSize = FONT_DP * density * (if (size.isLargeFont) LARGE_FONT_SCALE else 1f)
-        text.getFontMetrics(metrics)
+        text.setLarge(size.isLargeFont)
         val screen =
             floatArrayOf(
                 size.widthPx.toFloat(),
@@ -126,12 +123,13 @@ internal class ScaleRingPainter(
                 points,
                 center[0],
                 center[1],
-                text.measureText(name),
-                metrics.descent - metrics.ascent,
-                scene.controls + obstacles(size, center, position, wayName),
+                text.width(name),
+                text.height,
+                scene.controls + obstacles(size, center, position, texts),
                 screen,
             )
-        drawText(canvas, name, textX, textY)
+        text.setColors(line.color, edge.color)
+        text.draw(canvas, name, textX, textY)
     }
 
     // The latitudes and longitudes in turn to the screen's pixels.
@@ -143,11 +141,11 @@ internal class ScaleRingPainter(
         return points
     }
 
-    // Besides the controls, as fours of left, top, right, bottom: the clock, the way's name, and the position when the
+    // Besides the controls, as fours of left, top, right, bottom: the clock, the other texts, and the position when the
     // ring is not around it, where the core keeps off the mark itself.
-    private fun obstacles(size: MapSize, center: FloatArray, position: FloatArray?, wayName: RectF?): FloatArray {
+    private fun obstacles(size: MapSize, center: FloatArray, position: FloatArray?, texts: List<RectF>): FloatArray {
         var frames = floatArrayOf(0f, 0f, size.widthPx.toFloat(), CLOCK_HEIGHT_DP * density)
-        if (wayName != null) frames += floatArrayOf(wayName.left, wayName.top, wayName.right, wayName.bottom)
+        for (text in texts) frames += floatArrayOf(text.left, text.top, text.right, text.bottom)
         if (position != null && hypot(position[0] - center[0], position[1] - center[1]) > 1) {
             val reach = PositionPainter.REACH_DP * density
             val (x, y) = position
@@ -156,32 +154,18 @@ internal class ScaleRingPainter(
         return frames
     }
 
-    private fun drawText(canvas: Canvas, name: String, x: Float, y: Float) {
-        val baseline = y - (metrics.ascent + metrics.descent) / 2
-        halo.textSize = text.textSize
-        halo.strokeWidth = text.textSize * LabelPainter.HALO_STROKE
-        halo.color = edge.color
-        text.color = line.color
-        canvas.drawText(name, x, baseline, halo)
-        canvas.drawText(name, x, baseline, text)
-    }
-
     private fun Color.faded(share: Double): Int = copy(alpha = alpha * share.toFloat()).toArgb()
 
-    private fun stroke(width: Float) = Paint(TEXT_FLAGS).apply {
+    private fun stroke(width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND
         strokeWidth = width
     }
 
     private companion object {
-        const val TEXT_FLAGS = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG
         const val LINE_DP = 1.5f
         const val EDGE_DP = 3f
         const val FONT_DP = 13f
-
-        // wearable's kLargeFontScale.
-        const val LARGE_FONT_SCALE = 1.6f
         const val HOLD_TICK_MS = 40L
         const val MS_PER_S = 1000.0
     }

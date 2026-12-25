@@ -48,6 +48,7 @@ import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Turn
+import app.organicmaps.wear.route.WorkoutEvents
 
 /** Above the cards, which a notice must leave their room: in one line. */
 internal val LocalNoticeOneLine = staticCompositionLocalOf { false }
@@ -70,8 +71,7 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val events = navigator.workout.events
     TellTheCore(told, state)
     when (told) {
-        // The direction to a point is not drawn here yet.
-        PanelNotice.NONE, PanelNotice.POINT_REACHED -> Unit
+        PanelNotice.NONE -> Unit
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel(modifier)
 
@@ -85,12 +85,28 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
         PanelNotice.OFF_ROUTE ->
             now?.let { StepPanel(GuidanceStep.OffRoute(it.rejoinMeters, it.rejoinCourse), state.north, modifier) }
 
-        PanelNotice.LAP -> events.lapNotice?.let { (number, times) -> LapPanel(number, times, modifier) }
+        PanelNotice.POINT_REACHED ->
+            StatusPanel(
+                stringResource(R.string.watch_point_reached),
+                Sign(R.drawable.ic_check),
+                palette.goodSurface,
+                modifier,
+            )
 
-        PanelNotice.MARK -> events.markNotice?.let { MarkPanel(it, events.waitingMark == it, modifier) }
+        PanelNotice.LAP, PanelNotice.MARK -> EventPanel(told, events, modifier)
 
         PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
             passing?.let { StepPanel(it, state.north, modifier) }
+    }
+}
+
+// A lap that ended or a mark dropped.
+@Composable
+private fun EventPanel(told: PanelNotice, events: WorkoutEvents, modifier: Modifier) {
+    if (told == PanelNotice.LAP) {
+        events.lapNotice?.let { (number, times) -> LapPanel(number, times, modifier) }
+    } else {
+        events.markNotice?.let { MarkPanel(it, events.waitingMark == it, modifier) }
     }
 }
 
@@ -119,6 +135,7 @@ private fun AppState.waitingNotices(
     PanelNotice.POSITION_LOST.takeIf { panel?.isPositionLostTold == true },
     PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
     PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
+    PanelNotice.POINT_REACHED.takeIf { direction.isReached },
     PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
     PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
     when (passing) {

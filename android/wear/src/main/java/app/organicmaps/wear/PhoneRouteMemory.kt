@@ -14,10 +14,14 @@ internal fun phoneRouteKey(mode: WearNavigationMode?, navigationId: Long): Long?
 
 /**
  * Whether a route the phone sent may be shown at once: only when the watch neither guides its own route nor records a
- * workout and nothing is over the map; otherwise the user is asked first.
+ * workout nor shows the direction to a point, and nothing is over the map; otherwise the user is asked first.
  */
-internal fun showsPhoneRouteAtOnce(hasOwnRoute: Boolean, isWorkoutRunning: Boolean, isMapShown: Boolean): Boolean =
-    !hasOwnRoute && !isWorkoutRunning && isMapShown
+internal fun showsPhoneRouteAtOnce(
+    hasOwnRoute: Boolean,
+    isWorkoutRunning: Boolean,
+    hasDirection: Boolean,
+    isMapShown: Boolean,
+): Boolean = !hasOwnRoute && !isWorkoutRunning && !hasDirection && isMapShown
 
 /**
  * The routes the phone sent, as the watch took them, kept across launches: the one taken in last (an arrival is taken

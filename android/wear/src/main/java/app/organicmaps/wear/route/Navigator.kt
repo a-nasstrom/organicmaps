@@ -126,7 +126,7 @@ internal class Navigator(
     private var isRetryingResume = false
 
     init {
-        model.onLocation = { location ->
+        model.locationListeners += { location ->
             if (positionWait.isStillWaiting()) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
             failedResume?.let {

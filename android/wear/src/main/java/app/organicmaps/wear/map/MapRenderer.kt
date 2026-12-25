@@ -146,8 +146,9 @@ internal class MapRenderer(
     private val positionPainter = PositionPainter(density)
     private val userPainter = UserPainter()
     private val pinPainter = PinPainter(pin, density)
-    private val pickMarkPainter = PickMarkPainter(density)
+    private val pickMarkPainter = MarkPartsPainter(density, WearMapNative::nativePickMark)
     private val scaleRing = ScaleRingPainter(density, handler, ::requestDisplay)
+    val direction = DirectionPainter(density, ::requestDisplay)
     private val main = Handler(Looper.getMainLooper())
 
     /** Told of each frame composed, on the main thread; set there. */
@@ -715,7 +716,10 @@ internal class MapRenderer(
             }
         }
         val size = MapSize(widthPx, heightPx, tileSizePx, look.largeFont)
-        scaleRing.draw(canvas, current, size, position, labels.wayNameFrame(position))
+        direction.prepare(current, size, map)
+        val texts = listOfNotNull(labels.wayNameFrame(position), direction.textFrame)
+        scaleRing.draw(canvas, current, size, position, texts)
+        direction.draw(canvas, look.view)
         current.position?.let { mark ->
             val point = position ?: return@let
             val metersPerPx =
@@ -727,7 +731,7 @@ internal class MapRenderer(
             val point = camera.toScreen(lat, lon, widthPx, heightPx, tileSizePx)
             pinPainter.draw(canvas, point[0], point[1])
         }
-        current.pickMark?.let { pickMarkPainter.draw(canvas, it, look.view) }
+        current.pickMark?.let { pickMarkPainter.draw(canvas, look.view, it.hasTarget, it.x to it.y) }
     }
 
     private fun drawUserFrame(canvas: Canvas, camera: MapCamera) {

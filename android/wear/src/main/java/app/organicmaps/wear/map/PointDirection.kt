@@ -1,33 +1,58 @@
 package app.organicmaps.wear.map
 
+import android.content.SharedPreferences
 import app.organicmaps.wear.core.WearMapNative
 
 /**
  * The direction to a chosen point, with a recording or without one, never together with a guided route
- * (wearable::PointDirection): [saved] is what [save] gave before the restart, or empty.
+ * (wearable::PointDirection): kept in [prefs] through a restart of the app, as a recording is.
  */
-internal class PointDirection(saved: String) {
-    private val direction = WearMapNative.nativeDirectionCreate(saved)
+internal class PointDirection(private val prefs: SharedPreferences) : DirectionTarget {
+    private val direction = WearMapNative.nativeDirectionCreate(prefs.getString(KEY, null).orEmpty())
 
-    /** Latitude and longitude, null without one. */
-    val target: Pair<Double, Double>?
+    override val target: Pair<Double, Double>?
         get() = WearMapNative.nativeDirectionTarget(direction).takeIf { it.isNotEmpty() }?.let { it[0] to it[1] }
 
-    /** May be empty. */
-    val name: String get() = WearMapNative.nativeDirectionName(direction)
+    override fun set(lat: Double, lon: Double, name: String) {
+        WearMapNative.nativeDirectionSet(direction, lat, lon, name)
+        save()
+    }
 
-    fun set(lat: Double, lon: Double, name: String) = WearMapNative.nativeDirectionSet(direction, lat, lon, name)
+    override fun clear() {
+        WearMapNative.nativeDirectionClear(direction)
+        save()
+    }
 
-    fun clear() = WearMapNative.nativeDirectionClear(direction)
+    override fun isReached(lat: Double, lon: Double): Boolean {
+        val isReached = WearMapNative.nativeDirectionOnPosition(direction, lat, lon)
+        if (isReached) save()
+        return isReached
+    }
 
-    /** To be kept after [set], [clear] and once the point is reached. */
-    fun save(): String = WearMapNative.nativeDirectionSave(direction)
+    override fun distance(lat: Double, lon: Double): String = WearMapNative.nativeDirectionDistance(direction, lat, lon)
 
-    /** Whether the point is reached: true once for a target, to tell it with one tap. It stays until it is cleared. */
-    fun onPosition(lat: Double, lon: Double): Boolean = WearMapNative.nativeDirectionOnPosition(direction, lat, lon)
+    private fun save() = prefs.edit().putString(KEY, WearMapNative.nativeDirectionSave(direction)).apply()
+
+    private companion object {
+        const val KEY = "saved"
+    }
+}
+
+/** The point as the screens know it (ui/DirectionState.kt). */
+internal interface DirectionTarget {
+    /** Latitude and longitude, null without one. */
+    val target: Pair<Double, Double>?
+
+    /** The [name] may be empty. */
+    fun set(lat: Double, lon: Double, name: String)
+
+    fun clear()
+
+    /** The user is there now: true once for a target, which stays until it is cleared. */
+    fun isReached(lat: Double, lon: Double): Boolean
 
     /** From the position, in the user's units. */
-    fun distance(lat: Double, lon: Double): String = WearMapNative.nativeDirectionDistance(direction, lat, lon)
+    fun distance(lat: Double, lon: Double): String
 }
 
 /** The middles of what is drawn, pixels of the screen; null for what is not shown (wearable::DirectionMarks). */

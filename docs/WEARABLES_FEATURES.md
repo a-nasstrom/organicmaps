@@ -1715,7 +1715,7 @@ watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPic
 `WatchPicked`, `WatchPickMarkPart` (`MWMWatchMap.h`).
 
 Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the map slides to it), `map/PickPoint.kt`
-(`PickedPoint`, `MapRenderer.pickPoint`), `map/PickMarkPainter.kt`, `MapModel.startPicking`, `cancelPicking`,
+(`PickedPoint`, `MapRenderer.pickPoint`), `map/MarkPartsPainter.kt`, `MapModel.startPicking`, `cancelPicking`,
 `finishPicking`, `AppState.startPicking`, `takePicked`, the plate in `ui/PickPointView.kt`; the bridge
 `WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`.
 
@@ -1742,7 +1742,7 @@ What the user sees: "Direction" (an arrow) on the card of a place, beside the ro
 the point is and how far in a straight line. The point has its mark on the map, a ring with a dot. While it is out of
 the seen map a small triangle at the edge points to it, the distance beside it. It works with a recording and without
 one, until "Clear the direction" in the menu or in the workout's menu. At the point the watch taps once and tells "You
-are at the point"; the direction stays. On watchOS; the bridge of Wear OS is there, its screen is not drawn yet.
+are at the point"; the direction stays.
 
 Rules:
 - Never together with guidance: a started route clears the direction, and so does the phone's route once shown. While
@@ -1770,12 +1770,15 @@ watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `A
 (`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `WatchPickMarkPart.directionTarget`, `directionEdge`
 (`MWMWatchMap.h`).
 
-Wear OS, the bridge only: `WearMapNative.nativeDirection*`, read by `PointDirection` and `DirectionMarks`
-(`map/PointDirection.kt`); `ScreenLists.menu` and `outingMenu` take `hasDirection`, the row is left out in
-`WearApp.menuItem`; the notice `POINT_REACHED` shows nothing.
+Wear OS: `ui/DirectionState.kt` (set, cleared, hidden, reached; held by `AppState`: `showDirection`,
+`offersDirection`), `map/PointDirection.kt` (the core's target, kept in the preferences), `map/DirectionPainter.kt`
+(the marks, placed as the renderer draws the map: a frame is asked for only when the target or the distance as text
+changes), `OutingNotice` for `POINT_REACHED`; the bridge `WearMapNative.nativeDirection*`. The clock counts as a
+control.
 
 Tests: `point_direction_tests.cpp` (`PointDirection_*`), `wear_bridge_tests.cpp` (`WearBridge_DirectionIsTheCore`),
-`watch_bridge_tests.mm` (`WatchBridge_PointDirection`), the menus in `screen_lists_tests.cpp`.
+`watch_bridge_tests.mm` (`WatchBridge_PointDirection`), the menus in `screen_lists_tests.cpp`; Wear OS:
+`DirectionStateTest`, the phone's route in `PhoneRouteMemoryTest`.
 
 Regression checks: stand at 46.6237, 14.3073, open Lindwurm's card, "Direction": the map is back at the position, the
 mark or the triangle with the distance shows. Record a walk with a point out of the map: the triangle keeps beside the

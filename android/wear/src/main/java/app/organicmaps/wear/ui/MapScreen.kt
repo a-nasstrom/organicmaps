@@ -99,10 +99,14 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                 .focusable()
                 .swipeUpFromBottom(state, links.route),
     ) {
+        val directionLabel = stringResource(R.string.watch_direction)
         AndroidView(
             factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
             modifier = Modifier.fillMaxSize(),
-            update = { it.isOnTop = isOnTop },
+            update = {
+                it.isOnTop = isOnTop
+                it.contentDescription = state.direction.drawn?.let { drawn -> "$directionLabel ${drawn.distance}" }
+            },
         )
         val density = LocalDensity.current.density
         val isRound = LocalConfiguration.current.isScreenRound
