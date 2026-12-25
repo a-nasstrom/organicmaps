@@ -460,7 +460,8 @@ struct PlaceCard: View {
       }
     }
     .padding(.vertical, 4)
-    .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    // Denser than the other cards: a label of the map, black on white, showed through its small second line.
+    .background(palette.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
   }
 
   @ViewBuilder private var info: some View {
