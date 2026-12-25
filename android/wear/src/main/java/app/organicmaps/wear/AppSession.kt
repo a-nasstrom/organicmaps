@@ -25,6 +25,7 @@ import app.organicmaps.wear.route.VoiceGuide
 import app.organicmaps.wear.route.Workout
 import app.organicmaps.wear.route.WorkoutHistory
 import app.organicmaps.wear.route.WorkoutSensors
+import app.organicmaps.wear.route.canRemoveStop
 import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.DirectionState
 import app.organicmaps.wear.ui.MapsState
@@ -147,6 +148,7 @@ internal class AppSession private constructor(private val app: Context, platform
         state.library.onChanged = state::updateMarks
         model.onButtonChanged = state::refresh
         model.onCameraMoved = state::cameraMoved
+        model.picking.stops = { if (navigator.canRemoveStop) navigator.stops else emptyList() }
         phoneRoute.onChanged = state::phoneRouteChanged
         phoneRoute.onArrived = state::phoneRouteArrived
         model.locationListeners += { direction.onPosition(it.latitude, it.longitude) }

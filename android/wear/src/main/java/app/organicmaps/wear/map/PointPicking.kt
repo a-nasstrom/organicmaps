@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.route.Navigator
 
 /**
  * A point of the map being chosen: the mark stands in the middle of what is seen, the map moves under it ("Picking a
@@ -26,8 +27,8 @@ internal class PointPicking(private val host: Host) {
 
         fun cancel(action: Runnable)
 
-        /** What is under the mark now; null while no map is drawn. Always answers, later. */
-        fun ask(onPicked: (PickedPoint?) -> Unit)
+        /** What is under the mark now, one of these stops too; null while no map is drawn. Always answers, later. */
+        fun ask(stops: List<Navigator.Point>, onPicked: (PickedPoint?) -> Unit)
 
         fun isUnderMark(point: PickedPoint): Boolean
 
@@ -37,6 +38,9 @@ internal class PointPicking(private val host: Host) {
         /** Another thing under the mark: it is drawn anew. */
         fun pickedChanged()
     }
+
+    /** The route's that may be taken out. Asked for each time: they are passed on the way. */
+    var stops: () -> List<Navigator.Point> = { emptyList() }
 
     var isActive by mutableStateOf(false)
         private set
@@ -129,7 +133,7 @@ internal class PointPicking(private val host: Host) {
     private fun ask(onAnswer: (PickedPoint?) -> Unit) {
         val choice = choices
         askedAt = host.now
-        host.ask { point ->
+        host.ask(stops()) { point ->
             if (choice != choices) return@ask
             if (point != null && point != picked) {
                 picked = point

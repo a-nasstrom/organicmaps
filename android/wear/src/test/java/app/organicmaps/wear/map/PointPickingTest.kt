@@ -1,5 +1,6 @@
 package app.organicmaps.wear.map
 
+import app.organicmaps.wear.route.Navigator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,6 +18,7 @@ class PointPickingTest {
         var holdsAnswers = false
         val held = mutableListOf<() -> Unit>()
         val askedAt = mutableListOf<Long>()
+        var askedStops = emptyList<Navigator.Point>()
         val slidTo = mutableListOf<PickedPoint>()
         var changes = 0
         private val posted = mutableListOf<Pair<Long, Runnable>>()
@@ -31,8 +33,9 @@ class PointPickingTest {
             posted.removeAll { it.second === action }
         }
 
-        override fun ask(onPicked: (PickedPoint?) -> Unit) {
+        override fun ask(stops: List<Navigator.Point>, onPicked: (PickedPoint?) -> Unit) {
             askedAt += now
+            askedStops = stops
             val answer = under
             if (holdsAnswers) held += { onPicked(answer) } else onPicked(answer)
         }
@@ -132,6 +135,19 @@ class PointPickingTest {
         picking.setCamera(46.7, 14.3, 15.0)
         map.held.forEach { it() }
         assertTrue(map.slidTo.isEmpty())
+    }
+
+    @Test
+    fun aStopPassedMeanwhileIsNotAskedFor() {
+        var stops = listOf(Navigator.Point("Hut", 46.6, 14.3))
+        picking.stops = { stops }
+        start()
+        map.run(1000)
+        assertEquals(stops, map.askedStops)
+        stops = emptyList()
+        picking.refresh()
+        map.run(1000)
+        assertTrue(map.askedStops.isEmpty())
     }
 
     @Test

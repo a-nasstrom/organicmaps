@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.core.SessionNative
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.library.Bookmark
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
@@ -708,7 +709,7 @@ internal class Navigator(
     }
 
     fun removeStop(stop: Point) {
-        val finish = destination ?: return
+        val finish = destination?.takeIf { canRemoveStop } ?: return
         build(finish, stops.filter { it.id != stop.id })
     }
 
@@ -889,6 +890,15 @@ internal class Navigator(
         phase = Phase.IDLE
     }
 }
+
+/** Planning, or navigating, to skip one: the core's rule. */
+internal val Navigator.canRemoveStop: Boolean
+    get() =
+        WearMapNative.nativeMayRemoveStop(
+            isRoutePlanned = phase == Navigator.Phase.PREVIEW,
+            isRouteFollowed = phase == Navigator.Phase.NAVIGATING,
+            isAlongTrack = isFollowingTrack,
+        )
 
 /** The route's point nearest to a point of the map within the radius: to remove it, as the phone's marks. */
 internal fun Navigator.routePoint(

@@ -499,9 +499,10 @@ std::vector<uint8_t> WearMap::PlaceAt(float x, float y, float radiusPx, float ic
   return w.Take();
 }
 
-std::vector<uint8_t> WearMap::Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position)
+std::vector<uint8_t> WearMap::Pick(double lat, double lon, double zoom, std::optional<ms::LatLon> const & position,
+                                   std::vector<wearable::PickStop> const & stops)
 {
-  m_pick = m_framework.Pick(m_placedFrame, m_placed, mercator::FromLatLon(lat, lon), zoom, m_pick);
+  m_pick = m_framework.Pick(m_placedFrame, m_placed, mercator::FromLatLon(lat, lon), zoom, m_pick, stops);
   m_picked = m_pick.m_featureId;
   std::optional<m2::PointD> user;
   if (position)

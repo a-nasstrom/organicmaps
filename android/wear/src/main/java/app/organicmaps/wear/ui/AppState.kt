@@ -32,6 +32,7 @@ import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
+import app.organicmaps.wear.route.canRemoveStop
 import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
@@ -222,13 +223,12 @@ internal class AppState(
 
     /**
      * A tap drops a pin right there, the map staying as it is: on the object when the finger is right on its icon or
-     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin). A tap by
-     * the way on an empty place of an outing's map would cover it with a card: only a long one there.
+     * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin).
      */
     fun dropPin(x: Float, y: Float) {
+        if (!mayMapTapOpenCard) return
         tap(x, y) { lat, lon, nearest ->
             val place = nearest?.takeIf { it.distanceShare <= ON_OBJECT_SHARE }
-            if (place == null && navigator.isOnOuting) return@tap
             trails.show(null)
             if (selectRoutePoint(x, y, lat, lon)) return@tap
             if (place != null) {
@@ -246,6 +246,8 @@ internal class AppState(
      * there is none it drops a pin.
      */
     fun selectNearest(x: Float, y: Float) {
+        // It may have begun while the finger was held.
+        if (!mayMapTapOpenCard) return
         tap(x, y) { lat, lon, place ->
             // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
             if (model.zoom < COUNTRY_MAPS_ZOOM) {
@@ -298,9 +300,14 @@ internal class AppState(
         model.startPicking(start)
     }
 
-    /** The point under the mark, called so on the plate: its card, as of any place. */
+    /** The point under the mark, called so on the plate: its card, as of any place; of a stop, to take it out. */
     fun takePicked(point: PickedPoint, title: String) {
         model.finishPicking()
+        if (point.kind == PickedPoint.Kind.STOP && navigator.canRemoveStop) {
+            // Not one passed since it was told.
+            val stop = navigator.routePoint(point.lat, point.lon, ON_STOP_M)
+            if (stop?.second == Navigator.PointKind.STOP) return selectRoutePoint(stop)
+        }
         // The last answer may have been of another object already: its page is read after this one.
         if (point.isObject) renderer.pickPoint(point.lat, point.lon, model.zoom, position = null) {}
         // An object keeps its icon with a halo; the rest is told by the pin.
@@ -509,10 +516,14 @@ internal class AppState(
 
     // A point of the planned route under the finger, before any object: to remove it, as the phone's route marks.
     private fun selectRoutePoint(x: Float, y: Float, lat: Double, lon: Double): Boolean {
-        val (point, kind) = navigator.routePoint(lat, lon, radiusMeters(x, y, lat, lon)) ?: return false
+        selectRoutePoint(navigator.routePoint(lat, lon, radiusMeters(x, y, lat, lon)) ?: return false)
+        return true
+    }
+
+    private fun selectRoutePoint(found: Pair<Navigator.Point, Navigator.PointKind>) {
+        val (point, kind) = found
         model.pin = null
         select(SelectedPlace(point.name, point.lat, point.lon, routePoint = point, pointKind = kind))
-        return true
     }
 
     /** A found place on the map with its card, as AppModel.show: from there the route from or to it (W3.2). */
@@ -638,6 +649,9 @@ internal class AppState(
 
         // On the icon, not within the fingertip a long tap allows (the watchOS app's choice: about the icon's half).
         const val ON_OBJECT_SHARE = 0.35
+
+        // The core tells a picked stop's own place.
+        const val ON_STOP_M = 1.0
         const val COUNTRY_MAPS_ZOOM = 10.0
         const val MISSING_MAP_DELAY_MS = 400L
 

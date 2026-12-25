@@ -327,6 +327,8 @@ private fun Modifier.swipeUpFromBottom(state: AppState, onSwipe: () -> Unit) = c
 }
 
 private class MapTouchHandler(private val state: AppState) : MapTouches {
+    override val mayOpenCard: Boolean get() = state.mayMapTapOpenCard
+
     override fun onTap(x: Float, y: Float) {
         if (!state.model.picking.isActive) return state.dropPin(x, y)
         // Under the mark.
