@@ -120,6 +120,14 @@ internal class AppState(
     var selection by mutableStateOf<SelectedPlace?>(null)
         private set
 
+    /** The dial of what can be done with it is open: the other controls over the map are not shown. */
+    var isPlaceDialOpen by mutableStateOf(false)
+        private set
+
+    fun openPlaceDial(isOpen: Boolean) {
+        isPlaceDialOpen = isOpen && selection != null
+    }
+
     /** Nil while loading, and for a point without an object of the map. */
     var selectionInfo by mutableStateOf<PlaceInfo?>(null)
         private set
@@ -615,6 +623,7 @@ internal class AppState(
 
     private fun select(place: SelectedPlace?) {
         selection = place
+        isPlaceDialOpen = false
         selectionInfo = null
         selectionElevation = null
         if (place == null) model.pin = null

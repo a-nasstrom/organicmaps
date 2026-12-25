@@ -130,6 +130,7 @@ internal class Navigator(
         model.locationListeners += { location ->
             if (positionWait.isStillWaiting()) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
+            waitingDestination?.takeIf { phase == Phase.IDLE }?.let { build(it, emptyList()) }
             failedResume?.let {
                 if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
                     failedResume = null
@@ -682,22 +683,20 @@ internal class Navigator(
         val waiting = waitingDestination
         val current = destination
         when {
-            current == null && waiting != null -> {
-                waitingDestination = null
-                build(waiting, emptyList())
-            }
-
+            current == null && waiting != null -> build(waiting, emptyList())
             current != null && phase != Phase.IDLE && !isFollowingTrack -> build(current, stops)
-
             else -> onPointsChanged?.invoke()
         }
     }
 
-    /** A stop before the finish. */
+    /** The stop goes into the middle of the way, where it lengthens it least: the core's rule. */
     fun addStop(name: String, lat: Double, lon: Double) {
         val finish = destination ?: return
         if (!canAddStop) return
-        build(finish, stops + Point(name, lat, lon))
+        val start = planningStart ?: return
+        val way = listOf(start) + stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
+        val index = WearMapNative.nativeStopIndex(way.flatMap { it.toList() }.toDoubleArray(), lat, lon)
+        build(finish, stops.toMutableList().apply { add(index, Point(name, lat, lon)) })
     }
 
     /** The place becomes the finish, the old finish the last stop, as the phone's "Add destination". */
@@ -795,6 +794,7 @@ internal class Navigator(
         retryBuild = { build(finish, via, by) }
         val wasNavigating = phase == Phase.NAVIGATING
         dropRoute()
+        waitingDestination = null
         startsWhenBuilt = wasNavigating
         destination = finish
         stops = via

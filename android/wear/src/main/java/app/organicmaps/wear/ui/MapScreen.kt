@@ -37,6 +37,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -142,6 +144,7 @@ private fun BackFromMap(state: AppState, links: MapLinks) {
     BackHandler(enabled = picking.isActive || state.selection != null || hasTrail || isNavigating) {
         when {
             picking.isActive -> state.model.cancelPicking()
+            state.isPlaceDialOpen -> state.openPlaceDial(false)
             state.selection != null -> state.clearSelection()
             hasTrail -> state.trails.show(null)
             else -> links.route()
@@ -181,22 +184,23 @@ private fun BoxScope.BottomCards(
             .overMap()
     val navigator = state.navigator
     if (state.showsPlaceCard) {
-        // Over the place's buttons along the rim, as the watchOS card over its bar.
+        // Over the dial's main button. Kept under the open dial: without its frame the map would slide.
         PlaceCard(
             state,
             onOpen = links.place,
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = placeCardBottom(state, minOf(maxWidth, maxHeight)))
+                    .padding(bottom = speedDialHeight() + CARD_GAP)
                     .width(maxWidth * CARD_WIDTH_SHARE)
-                    .overMap(),
+                    .overMap()
+                    .then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
         )
-        PlaceRimButtons(state, minOf(maxWidth, maxHeight))
+        PlaceDial(state, minOf(maxWidth, maxHeight))
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
         TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
     } else if (navigator.wantedPoint != null) {
-        RoutePointHint(navigator, onSearch = links.search, modifier = card)
+        RoutePointHint(navigator, state.model.hasLocationAccess, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
         RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.route)
     } else if (navigator.workout.isRunning || navigator.phase == Navigator.Phase.NAVIGATING) {
@@ -405,6 +409,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
                 ),
             ),
     )
+    // The dial's own buttons reach there.
+    if (state.isPlaceDialOpen) return
     // The buttons' centers at 45 degrees inside the round screen, their small circles clear of the rim.
     val diagonal = (minOf(width, height) / 2 - BUTTON_CIRCLE / 2 - RIM) * COS_45
     // An outing has none, also while another route is looked at; the phone's route has it in the panel.
@@ -419,13 +425,13 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         )
     }
     val right = Modifier.centeredAt(width / 2 + diagonal, height / 2 - diagonal)
-    if (isPicking) {
+    if (isPicking || state.showsPlaceCard) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_close),
             description = stringResource(R.string.close),
             isDarkMap = state.isDarkMap,
             modifier = right,
-            onClick = state.model::cancelPicking,
+            onClick = if (isPicking) state.model::cancelPicking else state::clearSelection,
         )
     } else {
         PositionButton(state, right)
@@ -503,6 +509,7 @@ private const val QUARTER_TURN = 90f
 // that wide, 15 % above the bottom with the card's two lines.
 private const val CARD_WIDTH_SHARE = 0.70f
 private const val CARD_BOTTOM_SHARE = 0.15f
+private val CARD_GAP = 2.dp
 
 // A notice right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f

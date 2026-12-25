@@ -37,7 +37,8 @@ import app.organicmaps.wear.route.Navigator
 
 /**
  * The place selected on the map in a card over it, as the phone's place page preview (PlaceCard in the watchOS app):
- * what it is called, its height and how far it is; a tap opens its page, the cross closes it.
+ * what it is called, its height and how far it is; a tap opens its page, the cross at the map's top right closes it.
+ * What can be done with it is in the dial under it (PlaceDial).
  */
 @Composable
 internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -50,7 +51,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
     val title = state.selectionTitle
     BottomCard(
         CardTitle(title, isCoordinates = state.isSelectionUnnamed),
-        onClose = state::clearSelection,
+        onClose = null,
         modifier = modifier,
         onOpen = onOpen,
     ) {
@@ -114,25 +115,38 @@ internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Uni
 /**
  * While one end of the route is chosen, the other is asked for, and the next point while they are added from the
  * route's overview (RoutePointHint in the watchOS app). The point is chosen on the map or found by the search; the
- * cross ends it.
+ * cross ends it. A finish chosen first is not asked about: its route starts at the user, once the position is known;
+ * without the location access none will come, only a start on the map helps.
  */
 @Composable
-internal fun RoutePointHint(navigator: Navigator, onSearch: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RoutePointHint(
+    navigator: Navigator,
+    hasLocationAccess: Boolean,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val asksStart = navigator.wantedPoint == Navigator.PointKind.START
+    val waits = asksStart && hasLocationAccess
+    val title =
+        when {
+            waits -> R.string.watch_waiting_for_gps
+            asksStart -> R.string.choose_start_location
+            else -> R.string.choose_destination
+        }
     BottomCard(
-        CardTitle(stringResource(if (asksStart) R.string.choose_start_location else R.string.choose_destination)),
+        CardTitle(stringResource(title)),
         onClose = navigator::stopAsking,
         modifier = modifier,
     ) {
         Box(Modifier.weight(1f)) {
             Icon(
-                painterResource(if (asksStart) R.drawable.ic_route_start else R.drawable.ic_route_finish),
+                painterResource(if (asksStart && !waits) R.drawable.ic_route_start else R.drawable.ic_route_finish),
                 contentDescription = null,
                 tint = palette.primaryText,
                 modifier = Modifier.size(CARD_ICON),
             )
         }
-        CardButton(R.drawable.ic_search, stringResource(R.string.search), palette.primaryText, onSearch)
+        if (!waits) CardButton(R.drawable.ic_search, stringResource(R.string.search), palette.primaryText, onSearch)
     }
 }
 
@@ -171,11 +185,11 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 // A card over the bottom of the map, for the round screen: the title across its width, running along its line rather
-// than cut; under it what it tells, its actions and the cross.
+// than cut; under it what it tells, its actions and the cross, unless that is elsewhere.
 @Composable
 private fun BottomCard(
     title: CardTitle,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
     details: @Composable RowScope.() -> Unit,
@@ -187,11 +201,12 @@ private fun BottomCard(
             modifier
                 .background(palette.panel.copy(alpha = MAP_CARD_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
                 .then(open)
-                .padding(start = 12.dp, end = 4.dp, top = 6.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = if (onClose == null) 6.dp else 0.dp),
     ) {
         Title(title)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             details()
+            if (onClose == null) return@Row
             Box(
                 modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClose),
                 contentAlignment = Alignment.Center,
