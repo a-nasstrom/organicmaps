@@ -985,9 +985,11 @@ History: after the smooth movement; replaces the dimmed map without labels of th
 
 What the user sees: Go on a planned route, or a walk or a ride in "Record Track", first shows 3, 2, 1 over the whole
 screen, a large number in a ring that shortens, with a light tap on the wrist for each; at zero a stronger one, and the
-outing begins. On the Apple Watch the ring shortens evenly and each number grows in as the one before fades (without the
-growth when the system reduces motion); Wear OS: to do. A tap on the screen starts it at once; Back, the cross or a swipe to the right leaves without starting,
-the planned route as it was. "Countdown before the start" in the settings (Outing screen), on by default.
+outing begins. The ring shortens evenly, and each number grows in out of its half in 0.3 s as the one before goes the
+same way back. When the system reduces motion, the numbers fade without the growth on Apple Watch; on Wear OS, there with
+the animations removed too, the numbers and the ring just change. A tap on the screen starts it at once; Back, the cross
+or a swipe to the right leaves without starting, the planned route as it was. "Countdown before the start" in the
+settings (Outing screen), on by default.
 
 Rules: the core's, one for both watches.
 - Three numbers of one second each, as the watches' own workout apps (our choice): the time to lower the arm.
