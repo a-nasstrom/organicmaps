@@ -81,7 +81,7 @@ struct DirectionMarks
 
 // The target's mark where it is seen: on the map beside the panel, clear of the screen's rim and of the controls.
 // Elsewhere the edge mark, as far as the map is seen on the way to it from the position, or from the middle of the seen
-// map once the position is not there. So the two meet where the target comes in. Without a position the target's only.
+// map once the position is not there or not known. So the two meet where the target comes in.
 DirectionMarks GetDirectionMarks(DirectionScene const & scene);
 
 // The marks' parts, drawn as those of the picked point's: a small ring with a large dot on the target; the edge mark a
