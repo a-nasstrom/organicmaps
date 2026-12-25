@@ -379,8 +379,14 @@ final class Navigator: ObservableObject {
     build(to: destination, from: planningStart, stops: stops + [Stop(name: name, coordinate: coordinate)])
   }
 
+  /// Planning, or navigating, to skip one: the core's rule.
+  var canRemoveStop: Bool {
+    MWMWatchMap.mayRemoveStop(isPlanned: phase == .preview, isFollowed: phase == .navigating,
+                              isAlongTrack: isFollowingTrack)
+  }
+
   func removeStop(_ stop: Stop) {
-    guard phase == .preview || phase == .navigating, !isFollowingTrack, let destination else { return }
+    guard canRemoveStop, let destination else { return }
     build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
   }
 

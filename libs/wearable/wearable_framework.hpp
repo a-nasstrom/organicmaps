@@ -181,9 +181,10 @@ public:
                           float radiusPx, float iconRadiusPx);
   // What the mark over this point of the map, on a screen of this zoom, is drawn to (pick_point.hpp): the nearest of
   // the placed targets, as GetTapped finds them, and the junctions, else the point itself. `last` is what was told
-  // last: once the mark is on its point it stays, though the zoom changed and its icon is hidden.
+  // last: once the mark is on its point it stays, though the zoom changed and its icon is hidden. Of `stops` (those
+  // MayRemoveStop allows) one within the radius goes before the rest: its letter is drawn over them.
   PickedPoint Pick(Frame const & frame, cpu_render::PlacedOverlays const & placed, m2::PointD const & mark, double zoom,
-                   PickedPoint const & last) const;
+                   PickedPoint const & last, std::vector<PickStop> const & stops = {}) const;
 
   // Hiking and cycling routes of the map data drawn over their roads. Tiles must be rendered again.
   void SetTrailsVisible(bool hiking, bool cycling);

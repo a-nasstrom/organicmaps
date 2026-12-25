@@ -29,6 +29,8 @@ struct PickedPoint
     Place,
     // Where ways part or meet.
     Junction,
+    // A stop of the route: its card takes it out.
+    Stop,
   };
 
   bool HasTarget() const { return m_kind != Kind::Point; }
@@ -36,8 +38,8 @@ struct PickedPoint
   Kind m_kind = Kind::Point;
   // Mercator: the target's own point, not the mark's.
   m2::PointD m_point;
-  // The place's name or its type; the names of the junction's ways, "Main Street / Mill Lane". May be empty: the apps
-  // have the words for a junction and a point without a name.
+  // The stop's name; the place's name or its type; the names of the junction's ways, "Main Street / Mill Lane". May be
+  // empty: the apps have the words for a junction and a point without a name.
   std::string m_name;
   // Of a map object only.
   FeatureID m_featureId;
@@ -52,6 +54,18 @@ double constexpr kPickSnapPoints = 12;
 double constexpr kPickPlaceAdvantagePoints = 4;
 // Farther out the small ways are not drawn: a junction would be one not seen.
 double constexpr kPickJunctionMinZoom = 14;
+// A stop of the route that may be taken out: planned, or skipped while it is followed. Along a track or a trail the way
+// does not go by its stops.
+struct PickStop
+{
+  m2::PointD m_point;
+  std::string m_name;
+};
+
+bool MayRemoveStop(bool isRoutePlanned, bool isRouteFollowed, bool isAlongTrack);
+// The nearest one within the radius, mercator.
+std::optional<PickStop> GetNearestStop(std::vector<PickStop> const & stops, m2::PointD const & point, double radius);
+
 // While the map moves, what is under the mark is looked for this often at most.
 double constexpr kPickStepSeconds = 0.15;
 

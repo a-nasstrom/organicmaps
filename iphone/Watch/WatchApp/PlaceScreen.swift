@@ -625,12 +625,13 @@ struct PlaceButtons: View {
         }
         .accessibilityLabel(L("route_add_destination"))
       } else if place.routePoint != nil {
-        Spacer()
+        // In the middle of the bar; the card's rows spread their buttons themselves.
+        if !isInCard { Spacer() }
         Button(role: .destructive, action: app.removeSelectedRoutePoint) {
           RouteIcon.remove.image(size: 22)
         }
         .accessibilityLabel(L("placepage_remove_stop"))
-        Spacer()
+        if !isInCard { Spacer() }
       } else if !navigator.canChangeRoute {
         // A place does not change the route being followed: it can only be saved.
         saveButton(title: title, latitude: latitude, longitude: longitude)
