@@ -445,7 +445,7 @@ struct PlaceCard: View {
     VStack(spacing: 4) {
       info
       if isBesidePanel {
-        HStack(spacing: 4) {
+        ButtonRows(spacing: 4, minWidth: 30, height: 32, heightInTwoRows: 27) {
           Button {
             app.selection = nil
           } label: {
@@ -460,7 +460,8 @@ struct PlaceCard: View {
       }
     }
     .padding(.vertical, 4)
-    .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+    // Denser than the other cards: a label of the map, black on white, showed through its small second line.
+    .background(palette.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
   }
 
   @ViewBuilder private var info: some View {
@@ -475,11 +476,17 @@ struct PlaceCard: View {
             }
             VStack(alignment: .leading, spacing: 0) {
               if app.isSelectionUnnamed {
-                // The coordinates read at a glance, on two lines rather than running.
-                Text(app.selectionTitle.replacingOccurrences(of: ", ", with: ",\n"))
-                  .font(.footnote.weight(.semibold).monospacedDigit())
-                  .lineLimit(2)
-                  .minimumScaleFactor(0.8)
+                // The coordinates read at a glance, on two lines where one is short, rather than running.
+                ViewThatFits(in: .horizontal) {
+                  Text(app.selectionTitle)
+                    .lineLimit(1)
+                  Text(app.selectionTitle.replacingOccurrences(of: ", ", with: ",\n"))
+                    // Lower beside the panel, for the point to be seen over the card on 40 mm.
+                    .font((isBesidePanel ? Font.system(size: 11) : .footnote).weight(.semibold).monospacedDigit())
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                }
+                .font(.footnote.weight(.semibold).monospacedDigit())
               } else {
                 // A long name runs along its line, rather than cut.
                 MarqueeText(text: app.selectionTitle)
@@ -546,13 +553,44 @@ struct PlaceCard: View {
   }
 }
 
-/// A round button of the card beside the panel; they share its row.
+/// Buttons of one width: in a row while each has room for a finger, otherwise in two, a little lower.
+struct ButtonRows: Layout {
+  let spacing: CGFloat
+  let minWidth: CGFloat
+  let height: CGFloat
+  let heightInTwoRows: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+    let width = proposal.width ?? CGFloat(subviews.count) * (minWidth + spacing) - spacing
+    return CGSize(width: width,
+                  height: isOneRow(subviews.count, in: width) ? height : 2 * heightInTwoRows + spacing)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+    let isOneRow = isOneRow(subviews.count, in: bounds.width)
+    let columns = isOneRow ? subviews.count : (subviews.count + 1) / 2, height = isOneRow ? height : heightInTwoRows
+    for (index, subview) in subviews.enumerated() {
+      // The second row of an odd number is of fewer, wider ones.
+      let inRow = min(subviews.count - index / columns * columns, columns)
+      let width = (bounds.width + spacing) / CGFloat(inRow) - spacing
+      subview.place(at: CGPoint(x: bounds.minX + CGFloat(index % columns) * (width + spacing),
+                                y: bounds.minY + CGFloat(index / columns) * (height + spacing)),
+                    proposal: ProposedViewSize(width: width, height: height))
+    }
+  }
+
+  private func isOneRow(_ count: Int, in width: CGFloat) -> Bool {
+    count < 2 || (width + spacing) / CGFloat(count) - spacing >= minWidth
+  }
+}
+
+/// A round button of the card beside the panel; they share its rows.
 private struct CardButtonStyle: ButtonStyle {
   @Environment(\.palette) private var palette
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .frame(maxWidth: .infinity, minHeight: 32)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(palette.primaryText.opacity(configuration.isPressed ? 0.3 : 0.15), in: Capsule())
       .contentShape(Capsule())
   }

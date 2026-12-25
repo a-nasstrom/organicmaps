@@ -153,8 +153,10 @@ chevron at the panel's bottom tells of it. With the phone's route, which has non
 the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
 its two buttons, in the map's part.
 
-- During an outing a tap on an empty place of the map does nothing: its pin's card covered half the panel. A long press
-  drops one ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel (`PlaceCard.isBesidePanel`).
+- During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
+  (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
+  the menu only ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel
+  (`PlaceCard.isBesidePanel`). While a route is planned the taps work, also with a recording going on. Wear OS: to do.
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
@@ -217,11 +219,12 @@ Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPan
 Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
 
 Regression checks of the minimal panel, light and dark: free and on a route; a turn near and here; against the route, off
-it, built again; no GPS; a pause; a long press on the map (the card under the raised mark); a route planned on the way.
+it, built again; no GPS; a pause; a point picked from the menu (the card under the raised mark); a route planned on the way.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
-notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap on the map (nothing) and a long
-press (the card beside the panel); the same with `-AppleLanguages "(ar)"`.
+notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap and a long
+press on the map (nothing, no ring), a point picked from the menu (the card beside the panel); the same with
+`-AppleLanguages "(ar)"`.
 
 History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
 
@@ -262,8 +265,9 @@ History: b5c3813 (banner), d865822 (by distance), a3795a9 (stops).
 
 What the user sees: while navigating, places on the map or in the lists do not change the route (no
 "Route from", "Add stop", "Route to", no route to a bookmark or along a track); their card offers only
-saving. A tap on a stop's letter offers to remove it (a red bin), to skip it; the route is rebuilt from
-the position through the other stops and the guidance goes on.
+saving. On Wear OS a tap on a stop's letter offers to remove it (a red bin), to skip it; the route is rebuilt from
+the position through the other stops and the guidance goes on. On Apple Watch the map's taps open no card during an
+outing (since 2026-12-25), so there is no way to skip a stop there for now.
 
 Rules: to change the route otherwise, stop the navigation and plan again (the user's decision,
 December 2026). Other navigators skip a stop the same way by hand (Google Maps "Remove next stop",
@@ -279,8 +283,8 @@ Wear OS: the same rules in its screens.
 
 Tests: none in the core (UI rules); regression checks only.
 
-Regression checks: start a route with two stops; tap a building: only the heart; tap a stop: the bin,
-removing it rebuilds the route and the navigation goes on.
+Regression checks: start a route with two stops; pick a building from the menu: only the
+heart. Wear OS: tap a stop: the bin, removing it rebuilds the route and the navigation goes on.
 
 History: b5c3813.
 
@@ -1691,8 +1695,8 @@ SurfaceFlinger --latency` of the map's surface tells no new frames after the fad
 ## Picking a point
 
 What the user sees: a long press under the finger is not exact. "Pick a point" in the menu, during an outing too, or
-moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves under it by the
-finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The plate at the bottom tells what is under the
+without an outing moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
+under it by the finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The plate at the bottom tells what is under the
 mark (an object, a summit, a junction, else "Map Point") and how far it is from the user. A tap on the plate opens the
 usual card of a place: the route there, the heart, the rest. The cross at the top leaves. On both watches.
 
@@ -1708,7 +1712,7 @@ Rules:
 - A place wins over a junction unless the junction is nearer by more than 4 points: a guidepost stands at the trails' meeting.
 - The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
   known.
-- A long press on an empty place gives its point without an outing too; a drag then goes on from it: the point slides
+- A long press on an empty place gives its point, without an outing only; a drag then goes on from it: the point slides
   under the mark. The finger still down goes on as well, past 24 points, so that its tremble does not. Of a route's
   point and of a trail a drag only moves the map, as before. A tap in the mode brings what is under the finger under the mark.
 - The map does not come back to the position by itself while a point is picked, navigating either; the panel, its turn and
