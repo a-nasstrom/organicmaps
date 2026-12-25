@@ -384,6 +384,22 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMa
   return wearable::MayRemoveStop(isRoutePlanned, isRouteFollowed, isAlongTrack);
 }
 
+// `way`: the latitude and the longitude in turn of the start, the stops and the finish.
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeStopIndex(JNIEnv * env, jclass,
+                                                                                    jdoubleArray way, jdouble lat,
+                                                                                    jdouble lon)
+{
+  std::vector<double> values(env->GetArrayLength(way));
+  CHECK_GREATER_OR_EQUAL(values.size(), 4, ("The start and the finish"));
+  env->GetDoubleArrayRegion(way, 0, static_cast<jsize>(values.size()), values.data());
+  std::vector<m2::PointD> points;
+  for (size_t i = 0; i + 1 < values.size(); i += 2)
+    points.push_back(mercator::FromLatLon(values[i], values[i + 1]));
+  std::vector<m2::PointD> const stops(points.begin() + 1, points.end() - 1);
+  return static_cast<jint>(
+      wearable::GetStopIndex(points.front(), stops, points.back(), mercator::FromLatLon(lat, lon)));
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeResetPick(JNIEnv *, jclass, jlong handle)
 {
   Map(handle).ResetPick();
@@ -754,6 +770,20 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeO
 {
   return ToIntArray(env,
                     wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition), static_cast<bool>(hasDirection)));
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceActions(
+    JNIEnv * env, jclass, jint phase, jboolean isRecording, jboolean isAlongTrack, jboolean isAddingDestinations,
+    jboolean isRoutePoint, jboolean hasPhoneRoute, jboolean isMarked)
+{
+  return ToIntArray(
+      env, wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
+                                              .m_isRecording = static_cast<bool>(isRecording),
+                                              .m_isAlongTrack = static_cast<bool>(isAlongTrack),
+                                              .m_isAddingDestinations = static_cast<bool>(isAddingDestinations),
+                                              .m_isRoutePoint = static_cast<bool>(isRoutePoint),
+                                              .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                              .m_isMarked = static_cast<bool>(isMarked)}));
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSettings(JNIEnv * env, jclass)

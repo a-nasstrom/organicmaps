@@ -308,7 +308,17 @@ watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; t
 own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
 `waitingDestination`, `RoutePointHint`; the bridge `WatchLists.placeActions`, `index(ofStop:...)`.
 
-Wear OS: to do; its card still has the buttons of before. `ScreenLists.PlaceAction` follows the core's enum.
+Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTest`), `PlaceButtons.kt` (`PlaceDial`,
+`placeActions`, `perform`; the place's own page has the same as icons), `Navigator.addStop`, `waitingDestination`,
+`RoutePointHint`; `WearMapNative.nativePlaceActions`, `nativeStopIndex`. The dial there differs by the round screen:
+- The main button is at the bottom in the middle, under the place's card, the actions go from it up along the right rim,
+  the first at the top; what would come to the clock is at the left of the main button (on 192 dp the fourth).
+- Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
+  is not. All are whole inside the circle.
+- The discs are opaque: the system has no glass.
+- The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
+- With the system's reduced motion the buttons fade in at their places.
+- It folds when the screen dims and when the app is left.
 
 Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `WatchBridge_PlaceActionsAreTheCore`,
 `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
