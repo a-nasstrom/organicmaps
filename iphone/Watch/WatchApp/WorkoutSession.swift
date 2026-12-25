@@ -766,7 +766,6 @@ extension WorkoutSession: HKLiveWorkoutBuilderDelegate {
 /// what comes next, in a few lines rather than the system's screens alone. Answered by its buttons: without
 /// the access the app goes on without what it gives.
 struct AccessNote: View {
-  @Environment(\.palette) private var palette
   let image: String
   let color: Color
   let title: String
@@ -774,32 +773,9 @@ struct AccessNote: View {
   let answer: (Bool) -> Void
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 8) {
-        Image(systemName: image)
-          .font(.title2)
-          .foregroundStyle(color)
-        Text(title)
-          .font(.headline)
-          .multilineTextAlignment(.center)
-        Text(text)
-          .font(.footnote)
-          .multilineTextAlignment(.center)
-          .foregroundStyle(.secondary)
-        Button { answer(true) } label: { answer(L("continue_button")) }
-          .tint(palette.good)
-        Button(role: .cancel) { answer(false) } label: { answer(L("later")) }
-      }
+    QuestionScreen(image: image, color: color, title: title, text: text) {
+      AnswerButton(title: L("continue_button"), kind: .main) { answer(true) }
+      AnswerButton(title: L("later")) { answer(false) }
     }
-    .toolbar(.hidden, for: .navigationBar)
-    .interactiveDismissDisabled()
-  }
-
-  /// In the middle, as the system's alerts: one line, a long word a little smaller.
-  private func answer(_ title: String) -> some View {
-    Text(title)
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-      .frame(maxWidth: .infinity)
   }
 }

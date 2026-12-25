@@ -1377,7 +1377,8 @@ What the user sees: walking or riding, the workout pauses while the user stands 
 the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
 time, the pace and the splits are the moving ones. With Laps on in the settings (off by default: a hiking
 tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand with
-its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is offered to be deleted on its summary. A recording without a
+its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is
+offered to be deleted: on its summary, on the Apple Watch on a screen of its own before it. A recording without a
 route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
 by default.
 
