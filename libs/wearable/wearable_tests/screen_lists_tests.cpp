@@ -46,6 +46,36 @@ UNIT_TEST(ScreenLists_OutingMenu)
              (std::vector<MenuEntry>{ClearDirection, PickPoint, Layers, ShareLocation, Settings}), ());
 }
 
+UNIT_TEST(ScreenLists_PlaceActions)
+{
+  using enum PlaceAction;
+  using Actions = std::vector<PlaceAction>;
+  // No route: a start chosen or not.
+  TEST_EQUAL(GetPlaceActions({}), (Actions{RouteTo, RouteFrom, Direction, AddToMarks}), ());
+  TEST_EQUAL(GetPlaceActions({.m_isMarked = true}), (Actions{RouteTo, RouteFrom, Direction, RemoveFromMarks}), ());
+  TEST_EQUAL(GetPlaceActions({.m_hasPhoneRoute = true}), (Actions{RouteTo, RouteFrom, AddToMarks}), ());
+  // A free walk or ride.
+  TEST_EQUAL(GetPlaceActions({.m_isRecording = true}), (Actions{RouteTo, Direction, AddToMarks}), ());
+
+  // Planned: no heart, no direction; the same with a free walk going on.
+  for (bool const isRecording : {false, true})
+  {
+    PlaceState state = {.m_phase = OutingPhase::Preview, .m_isRecording = isRecording};
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, AddStop, RouteFrom}), ());
+    state.m_isAddingDestinations = true;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{AddDestination, AddToMarks}), ());
+    state.m_isRoutePoint = true;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RemovePoint}), ());
+  }
+  TEST_EQUAL(GetPlaceActions({.m_phase = OutingPhase::Preview, .m_isAlongTrack = true}), (Actions{RouteTo, AddToMarks}),
+             ());
+
+  PlaceState guided = {.m_phase = OutingPhase::Navigating, .m_isRecording = true};
+  TEST_EQUAL(GetPlaceActions(guided), (Actions{AddToMarks}), ());
+  guided.m_isRoutePoint = true;
+  TEST_EQUAL(GetPlaceActions(guided), (Actions{RemovePoint}), ("To skip it"));
+}
+
 UNIT_TEST(ScreenLists_Settings)
 {
   using enum SettingsRow;

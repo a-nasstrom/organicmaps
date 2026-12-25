@@ -2,9 +2,8 @@ import CoreLocation
 import SwiftUI
 
 /// A place selected on the map, as the phone's place page without editing. At once: its name, kind,
-/// distance, height and whether it is open now, and the phone's buttons "Route from", "Save" (or "Add
-/// stop" while there is a route) and "Route to". "Details" shows the rest: the week, its phone and other
-/// details, its descriptions, its coordinates and sharing it.
+/// distance, height and whether it is open now, and the card's actions as icons. "Details" shows the rest: the week,
+/// its phone and other details, its descriptions, its coordinates and sharing it.
 struct PlaceScreen: View {
   @Environment(\.palette) private var palette
   @Environment(\.defaultMinListRowHeight) private var rowHeight
@@ -97,85 +96,26 @@ struct PlaceScreen: View {
     }
   }
 
-  /// The phone's buttons under its place page.
+  /// The card's actions, the same in every state.
   private var actions: some View {
-    let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
-    let isSaved = library.isSaved(latitude, longitude)
-    let save = actionButton(L(isSaved ? "delete" : "save"), isSaved ? .saved : .save) {
-      if isSaved {
-        library.unsave(latitude, longitude)
-      } else {
-        library.save(name: title, latitude: latitude, longitude: longitude)
+    // As wide as the cards; four are in two rows on 40 mm, where one row leaves each less than a finger needs.
+    ButtonRows(spacing: 6, minWidth: 38, height: max(rowHeight, 46), heightInTwoRows: rowHeight) {
+      ForEach(app.placeActions, id: \.self) { action in
+        // Icons only, as large as they fit: the captions made them small.
+        Button {
+          app.perform(action)
+        } label: {
+          action.icon.image(size: 28)
+            .foregroundStyle(action.isMain ? palette.action : .primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        // The system's: its corners are the list's cards', larger on the larger watches.
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle)
+        .tint(palette.primaryText.opacity(0.4))
+        .accessibilityLabel(action.title(ofRoutePoint: place.pointKind))
       }
     }
-    // Adding the next points of the route: the place is a favorite or the next point, nothing else.
-    if isAppending {
-      return AnyView(actionRows {
-        save
-        actionButton(L("route_add_destination"), .addNext, tint: palette.action) {
-          app.selection = nil
-          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-        }
-      })
-    }
-    // A place does not change the route being followed.
-    if !navigator.canChangeRoute {
-      return AnyView(actionRows { save })
-    }
-    return AnyView(actionRows {
-      actionButton(L("p2p_from_here"), .start) {
-        app.selection = nil
-        app.route(from: title, latitude: latitude, longitude: longitude)
-      }
-      if navigator.canAddStop {
-        actionButton(L("placepage_add_stop"), .addPoint) {
-          app.selection = nil
-          app.addStop(name: title, latitude: latitude, longitude: longitude)
-        }
-      } else {
-        save
-      }
-      // A planned route grows by the next point after its finish, as the phone's "Add destination".
-      if navigator.canAppendDestination {
-        actionButton(L("route_add_destination"), .addNext) {
-          app.selection = nil
-          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-        }
-      }
-      if app.offersDirection {
-        actionButton(L("watch_direction"), .direction) {
-          app.showDirection(to: title, latitude: latitude, longitude: longitude)
-        }
-      }
-      actionButton(L("p2p_to_here"), .finish, tint: palette.action) {
-        app.selection = nil
-        app.route(to: title, latitude: latitude, longitude: longitude)
-      }
-    })
-  }
-
-  private var isAppending: Bool {
-    navigator.isAppending && navigator.canAppendDestination && place.routePoint == nil
-  }
-
-  /// As wide as the cards; four are in two rows on 40 mm, where one row leaves each less than a finger needs.
-  private func actionRows(@ViewBuilder _ buttons: () -> some View) -> some View {
-    ButtonRows(spacing: 6, minWidth: 38, height: max(rowHeight, 46), heightInTwoRows: rowHeight) { buttons() }
-  }
-
-  private func actionButton(_ title: String, _ icon: RouteIcon, tint: Color = .primary,
-                            action: @escaping () -> Void) -> some View {
-    // Icons only, as large as they fit: the captions made them small.
-    Button(action: action) {
-      icon.image(size: 28)
-        .foregroundStyle(tint)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-    // The system's: its corners are the list's cards', larger on the larger watches.
-    .buttonStyle(.bordered)
-    .buttonBorderShape(.roundedRectangle)
-    .tint(palette.primaryText.opacity(0.4))
-    .accessibilityLabel(title)
   }
 
   /// The object's own height, the terrain's as on its card otherwise.
@@ -440,39 +380,28 @@ private struct ExpandableText: View {
   }
 }
 
-/// The place selected on the map in a card over it, as the phone's place page preview: what it is, its
-/// height and how far it is; a tap opens its details, the cross closes it. The buttons under it plan the
-/// route (PlaceButtons).
+/// The place selected on the map in a capsule over it, as the phone's place page preview: what it is, its height and
+/// how far it is; a tap opens its details, the cross at the screen's top closes it. What can be done with it is in the
+/// dial at the capsule's end (PlaceDial).
 struct PlaceCard: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
-  /// Of an outing, in the map's part: too narrow for the system's bar and for a cross beside the text, both are a row of
-  /// buttons in the card.
+  /// Of an outing, in the map's part: too narrow for the dial beside the text, it is under it.
   let isBesidePanel: Bool
 
+  /// Around the dial's button, 5 points from it.
+  static let height: CGFloat = 50
+
   var body: some View {
-    VStack(spacing: 4) {
-      info
-      if isBesidePanel {
-        ButtonRows(spacing: 4, minWidth: 30, height: 32, heightInTwoRows: 27) {
-          Button {
-            app.selection = nil
-          } label: {
-            Image(systemName: "xmark")
-          }
-          .accessibilityLabel(L("close"))
-          PlaceButtons(isInCard: true)
-        }
-        .font(.footnote.weight(.semibold))
-        .buttonStyle(CardButtonStyle())
-        .padding(.horizontal, 4)
-      }
-    }
-    .padding(.vertical, 4)
-    // Denser than the other cards: a label of the map, black on white, showed through its small second line.
-    .background(palette.panel.opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
+    info
+      .padding(.leading, isBesidePanel ? 10 : 16)
+      .padding(.trailing, isBesidePanel ? 6 : Self.height)
+      .padding(.vertical, 5)
+      .frame(minHeight: isBesidePanel ? 0 : Self.height)
+      // Opaque: a label of the map showed through its small second line.
+      .background(palette.panel, in: RoundedRectangle(cornerRadius: isBesidePanel ? 14 : Self.height / 2))
   }
 
   @ViewBuilder private var info: some View {
@@ -514,21 +443,7 @@ struct PlaceCard: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        if !isBesidePanel {
-          Button {
-            app.selection = nil
-          } label: {
-            Image(systemName: "xmark")
-              .font(.footnote.weight(.semibold))
-              .frame(width: 28, height: 28)
-              .background(palette.primaryText.opacity(0.15), in: Circle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(L("close"))
-        }
       }
-      .padding(.leading, 8)
-      .padding(.trailing, 4)
     }
   }
 
@@ -603,128 +518,103 @@ struct ButtonRows: Layout {
   }
 }
 
-/// A round button of the card beside the panel; they share its rows.
-private struct CardButtonStyle: ButtonStyle {
+/// What can be done with the selected place now, the core's actions in its order, the same as on Wear OS
+/// (wearable::screen::GetPlaceActions): each acts at once, back to the map.
+struct PlaceDial: View {
   @Environment(\.palette) private var palette
+  @EnvironmentObject private var app: AppModel
+  /// The state they follow.
+  @EnvironmentObject private var navigator: Navigator
 
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(palette.primaryText.opacity(configuration.isPressed ? 0.3 : 0.15), in: Capsule())
-      .contentShape(Capsule())
+  var body: some View {
+    SpeedDial(name: "place", label: L("watch_place_actions"), actions: app.placeActions.map { action in
+      SpeedDialAction(id: action.rawValue, icon: AnyView(action.icon.image(size: 22)),
+                      label: action.title(ofRoutePoint: app.selection?.pointKind),
+                      color: action.isMain ? palette.action : palette.primaryText, isMain: action.isMain) {
+        app.perform(action)
+        app.closePlace()
+      }
+    }, isOpen: $app.isPlaceDialOpen, isMain: app.path.isEmpty)
   }
 }
 
-/// The phone's place page buttons under the card, in its order: "Route from", "Save" ("Add stop" when there
-/// is a route, and "Add destination" while it is planned), the direction there while no route is planned, "Route to";
-/// only "Add destination" while the next points are added from the route's overview; "Remove stop" for a point of the
-/// route. As the bar spreads them: one in the middle, two at the sides, three at the sides and in the middle, four
-/// evenly; the route's way on (finish, next point) last.
-struct PlaceButtons: View {
-  @EnvironmentObject private var app: AppModel
-  @EnvironmentObject private var navigator: Navigator
-  @EnvironmentObject private var library: WatchLibrary
-  /// Of an outing: in the card, no bar.
-  var isInCard = false
+extension WatchPlaceAction {
+  /// The way on, in the action's color.
+  var isMain: Bool { self == .routeTo || self == .addDestination }
 
-  var body: some View {
-    if let place = app.selection {
-      let title = app.selectionTitle
-      let latitude = place.coordinate.latitude, longitude = place.coordinate.longitude
-      if navigator.isAppending, navigator.canAppendDestination, place.routePoint == nil {
-        // Adding the next points of the route: a favorite, or the next point; the card's cross closes it.
-        saveButton(title: title, latitude: latitude, longitude: longitude)
-        Spacer()
-        Button {
-          app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-        } label: {
-          RouteIcon.addNext.image(size: 24)
-            .modifier(RoleColor(role: \.action))
-        }
-        .accessibilityLabel(L("route_add_destination"))
-      } else if place.routePoint != nil {
-        // In the middle of the bar; the card's rows spread their buttons themselves.
-        if !isInCard { Spacer() }
-        Button(role: .destructive, action: app.removeSelectedRoutePoint) {
-          RouteIcon.remove.image(size: 22)
-        }
-        .accessibilityLabel(L("placepage_remove_stop"))
-        if !isInCard { Spacer() }
-      } else if !navigator.canChangeRoute {
-        // A place does not change the route being followed: it can only be saved.
-        saveButton(title: title, latitude: latitude, longitude: longitude)
-      } else {
-        // An outing goes from where the user is.
-        if !isInCard {
-          Button {
-            app.route(from: title, latitude: latitude, longitude: longitude)
-          } label: {
-            RouteIcon.start.image(size: 24)
-          }
-          .accessibilityLabel(L("p2p_from_here"))
-        }
-        if navigator.canAddStop {
-          Button {
-            app.addStop(name: title, latitude: latitude, longitude: longitude)
-          } label: {
-            RouteIcon.addPoint.image(size: 22)
-          }
-          .accessibilityLabel(L("placepage_add_stop"))
-        } else {
-          saveButton(title: title, latitude: latitude, longitude: longitude)
-        }
-        // A planned route grows by the next point after its finish, as the phone's "Add destination".
-        if navigator.canAppendDestination {
-          Button {
-            app.appendDestination(name: title, latitude: latitude, longitude: longitude)
-          } label: {
-            RouteIcon.addNext.image(size: 24)
-          }
-          .accessibilityLabel(L("route_add_destination"))
-        }
-        if app.offersDirection {
-          Button {
-            app.showDirection(to: title, latitude: latitude, longitude: longitude)
-          } label: {
-            RouteIcon.direction.image(size: 22)
-          }
-          .accessibilityLabel(L("watch_direction"))
-        }
-        Button {
-          app.route(to: title, latitude: latitude, longitude: longitude)
-        } label: {
-          // The buttons are alike, their icons colored: the finish's flag in blue.
-          RouteIcon.finish.image(size: 24)
-            .modifier(RoleColor(role: \.action))
-        }
-        .accessibilityLabel(L("p2p_to_here"))
-        .mainAction(app.path.isEmpty)
-      }
+  var icon: RouteIcon {
+    switch self {
+    case .routeTo: .finish
+    case .routeFrom: .start
+    case .addStop: .addPoint
+    case .addDestination: .addNext
+    case .removePoint: .remove
+    case .direction: .direction
+    case .addToMarks: .save
+    case .removeFromMarks: .saved
+    @unknown default: .finish
     }
   }
 
-  private func saveButton(title: String, latitude: Double, longitude: Double) -> some View {
-    let isSaved = library.isSaved(latitude, longitude)
-    return Button {
-      if isSaved {
-        library.unsave(latitude, longitude)
-      } else {
-        library.save(name: title, latitude: latitude, longitude: longitude)
-      }
-    } label: {
-      (isSaved ? RouteIcon.saved : RouteIcon.save).image(size: 22)
+  func title(ofRoutePoint kind: Navigator.PointKind?) -> String {
+    switch self {
+    case .routeTo: L("p2p_to_here")
+    case .routeFrom: L("p2p_from_here")
+    case .addStop: L("placepage_add_stop")
+    case .addDestination: L("route_add_destination")
+    case .removePoint: L(kind == .stop ? "placepage_remove_stop" : "delete")
+    case .direction: L("watch_direction")
+    case .addToMarks: L("watch_add_to_marks")
+    case .removeFromMarks: L("watch_remove_from_marks")
+    @unknown default: ""
     }
-    .accessibilityLabel(L(isSaved ? "delete" : "save"))
+  }
+}
+
+@MainActor
+extension AppModel {
+  /// With the selected place, by what goes on: the core's rule.
+  var placeActions: [WatchPlaceAction] {
+    guard let selection else { return [] }
+    let isMarked = library.isSaved(selection.coordinate.latitude, selection.coordinate.longitude)
+    return WatchLists.placeActions(phase: navigator.outingPhase, isRecording: navigator.activity != nil,
+                                   isAlongTrack: navigator.isFollowingTrack,
+                                   isAddingDestinations: navigator.isAppending,
+                                   isRoutePoint: selection.routePoint != nil, hasPhoneRoute: isShowingPhoneRoute,
+                                   isMarked: isMarked)
+      .compactMap { WatchPlaceAction(rawValue: $0.intValue) }
+  }
+
+  /// At once. All but the marks close the place too.
+  func perform(_ action: WatchPlaceAction) {
+    guard let selection else { return }
+    let name = selectionTitle
+    let latitude = selection.coordinate.latitude, longitude = selection.coordinate.longitude
+    switch action {
+    case .routeTo: route(to: name, latitude: latitude, longitude: longitude)
+    case .routeFrom: route(from: name, latitude: latitude, longitude: longitude)
+    case .addStop: addStop(name: name, latitude: latitude, longitude: longitude)
+    case .addDestination: appendDestination(name: name, latitude: latitude, longitude: longitude)
+    case .removePoint:
+      removeSelectedRoutePoint()
+      closePlace()
+    case .direction: showDirection(to: name, latitude: latitude, longitude: longitude)
+    case .addToMarks: library.save(name: name, latitude: latitude, longitude: longitude)
+    case .removeFromMarks: library.unsave(latitude, longitude)
+    @unknown default: break
+    }
   }
 }
 
 /// While one end of the route is chosen, the other is asked for, as the phone's planning shows its empty
-/// point: "From" or "To"; and the next point while they are added from the route's overview. The point is
-/// chosen on the map or found by the search; the cross ends it.
+/// point; and the next point while they are added from the route's overview. The point is chosen on the map or found by
+/// the search; the cross ends it. A finish chosen first is not asked about: its route starts at the user, once the
+/// position is known.
 struct RoutePointHint: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var model: MapModel
 
   var body: some View {
     if let key {
@@ -733,8 +623,10 @@ struct RoutePointHint: View {
         MarqueeText(text: L(key))
           .font(.headline)
         Spacer(minLength: 0)
-        hintButton("magnifyingglass") { app.path = [.search] }
-          .accessibilityLabel(L("search"))
+        if key != Self.waitingKey {
+          hintButton("magnifyingglass") { app.path = [.search] }
+            .accessibilityLabel(L("search"))
+        }
         hintButton("xmark") {
           if navigator.isAppending {
             navigator.isAppending = false
@@ -760,9 +652,12 @@ struct RoutePointHint: View {
     .buttonStyle(.plain)
   }
 
+  private static let waitingKey = "watch_waiting_for_gps"
+
   private var key: String? {
     if navigator.waitingDestination != nil {
-      return "choose_start_location"
+      // No position will come: only a start on the map helps.
+      return model.isLocationDenied ? "choose_start_location" : Self.waitingKey
     }
     // The points are added one after another, the route rebuilt after each.
     if navigator.isAppending, navigator.destination != nil {

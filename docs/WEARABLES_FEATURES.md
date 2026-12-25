@@ -156,8 +156,7 @@ its two buttons, in the map's part.
 - During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
   the menu only ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel
-  (`PlaceCard.isBesidePanel`), at the screen's bottom; on the Apple Watch four buttons are there in two rows of two
-  (`ButtonRows`), as on a place's page on 40 mm. While a route is planned the taps work, also with a recording going on.
+  (`PlaceCard.isBesidePanel`), at the screen's bottom. While a route is planned the taps work, also with a recording going on.
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
@@ -262,6 +261,61 @@ gone, guidance to the next one.
 
 History: b5c3813 (banner), d865822 (by distance), a3795a9 (stops).
 
+## What to do with a place
+
+What the user sees: a capsule at the bottom of the map has the place's name, its distance and, at its end, one round
+button, the dial; the cross that closes the place is at the screen's top, instead of "My position", as while a point is
+picked. The dial opens the actions out of itself, round buttons in a column over it, the map stays in sight; each acts
+at once and folds the dial, nothing is confirmed (the owner's decision, 2026-12-25). The main button, a cross then, and
+a tap beside the buttons fold it.
+
+| State | Actions, in order |
+|---|---|
+| No route, a start chosen or not | Route to, Route from, Direction, Add to marks |
+| A free walk or ride | Route to, Direction, Add to marks |
+| A route planned | Route to (its finish moves, the stops stay), Add stop, Route from |
+| Adding destinations, from the route's overview | Add destination, Add to marks |
+| A track or a trail planned | Route to, Add to marks |
+| Navigating | Add to marks |
+| A point of the route (planned: any; navigating: a stop) | Remove stop; Delete for the start and the finish |
+
+Rules:
+- "Route to" without a start goes from the user at once. While no position is known "Waiting for GPS…" stands over the
+  map, and the first one builds the route; "Route from" on another place builds it too. Without the location access the
+  start is asked for: no position will come.
+- "Route from" with a finish chosen builds the route again from there, a start chosen before is replaced.
+- "Add stop" goes where it lengthens the way least in straight lines, not always before the finish; from a bookmark too.
+- A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
+
+The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, nothing of a place in it):
+- Buttons of 44 pt (the discs 40), on 40 mm too. What does not fit over the main button is beside it: on 40 mm the
+  fourth.
+- Icons only, an action's word beside it the first three times it is shown: "Route from" and "Direction" are both arrows,
+  and the words lie over the point. The one beside the main button has no room for a word. VoiceOver reads them always.
+- A single action is the main button itself: a route's point has the bin there, navigating the heart. Double Tap opens
+  the dial, then does "Route to"; never a removal.
+- While it is open the card is not seen but keeps its place, or the map would slide, and the bar at the top is hidden:
+  even empty it takes the taps over the upper button.
+- The main button is 17.5 % of the screen's width from its edges: nearer, the round corners of the Ultra and of 46 mm
+  cut it (measured by the cases' masks of the eight sizes, 40 to 49 mm).
+- The system's glass from watchOS 26, plain dark discs on 10 and 11. The glass is dense: on a clearer one, over the
+  light map, the blue flag had a contrast of 2.3 of the 3 an icon needs, now 4.8. The capsule is opaque.
+- Moves for 0.3 s only, with Reduce Motion it fades.
+
+Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex` (`pick_point.hpp`).
+
+watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; the place's
+own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
+`waitingDestination`, `RoutePointHint`; the bridge `WatchLists.placeActions`, `index(ofStop:...)`.
+
+Wear OS: to do; its card still has the buttons of before. `ScreenLists.PlaceAction` follows the core's enum.
+
+Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `WatchBridge_PlaceActionsAreTheCore`,
+`WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
+
+Regression checks: every state of the table; two stops, the second nearer to the start: it is B; "Route to" before the
+first position.
+
 ## Stops while navigating
 
 What the user sees: while navigating, places on the map or in the lists do not change the route (no
@@ -277,8 +331,7 @@ Core: `MayRemoveStop` (`pick_point.hpp`: a route by the roads, planned or follow
 remaining checkpoints.
 
 watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveStop`, `removeStop`, `routePoint(near:)`;
-`PlaceScreen.PlaceButtons` (save only while navigating, the bin for a route point, a lone button
-centered); `ListScreens` (no "Route to" or "Follow" while navigating).
+[the place's actions](#what-to-do-with-a-place); `ListScreens` (no "Route to" or "Follow" while navigating).
 
 Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`, `PointPicking.stops`,
 `AppState.takePicked`.
@@ -286,7 +339,7 @@ Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`,
 Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; the rest are regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
-heart; pick a stop: the bin, removing it rebuilds the route and the navigation goes on.
+mark is offered; pick a stop: removing it rebuilds the route and the navigation goes on.
 
 History: b5c3813.
 
@@ -1028,7 +1081,7 @@ What the user sees:
   | Screen | Main action |
   |---|---|
   | The map, nothing selected | back to the position (then the compass's turns, as the button) |
-  | A place's card | route to it |
+  | A place's card | its actions; there, route to it |
   | A route built (bottom bar) | start |
   | The route's overview | start |
   | A trail, a way walked, the phone's route | start along it |
@@ -1062,7 +1115,7 @@ button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 
 watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartWorkoutIntent`,
 `MarkPlaceIntent`, `View.mainAction`), `AppModel.shared`, `startRecording`, `markPlace`,
-`Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `PlaceButtons`,
+`Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `SpeedDial`,
 `RoutePreview`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
 the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_place`
 (cycling: `button_layer_cycling`).
@@ -1789,7 +1842,7 @@ drawn as they are by both watches, in the colors of the mark of [Picking a point
 `WearableFramework::GetDirectionMarks`; `screen::MenuEntry::ClearDirection`, `Notice::PointReached`.
 
 watchOS: `PointDirectionView.swift` (`PointDirection`, `PointDirectionView`), `AppModel.showDirection`,
-`clearDirection`, `offersDirection`, `MapModel.setDirection`, `hideDirection`; the bridge `WatchPointDirection`
+`clearDirection`, `MapModel.setDirection`, `hideDirection`; the bridge `WatchPointDirection`
 (`MWMWatchPosition.h`), `MWMWatchMap.directionMarks`, `WatchPickMarkPart.directionTarget`, `directionEdge`
 (`MWMWatchMap.h`).
 

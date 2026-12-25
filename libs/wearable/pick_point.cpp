@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -60,6 +61,26 @@ std::optional<PickStop> GetNearestStop(std::vector<PickStop> const & stops, m2::
   if (nearest == stops.end() || nearest->m_point.Length(point) > radius)
     return {};
   return *nearest;
+}
+
+size_t GetStopIndex(m2::PointD const & start, std::vector<m2::PointD> const & stops, m2::PointD const & finish,
+                    m2::PointD const & stop)
+{
+  size_t best = 0;
+  double least = std::numeric_limits<double>::max();
+  for (size_t i = 0; i <= stops.size(); ++i)
+  {
+    auto const & from = i == 0 ? start : stops[i - 1];
+    auto const & to = i == stops.size() ? finish : stops[i];
+    double const added = mercator::DistanceOnEarth(from, stop) + mercator::DistanceOnEarth(stop, to) -
+                         mercator::DistanceOnEarth(from, to);
+    if (added < least)
+    {
+      least = added;
+      best = i;
+    }
+  }
+  return best;
 }
 
 std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways, m2::PointD const & point,

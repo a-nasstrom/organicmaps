@@ -357,7 +357,7 @@ struct MapScreen: View {
     }
     .overlay {
       // The +/- buttons, a setting: placed by the core among the other controls (their frames are the screen's).
-      if let frame = model.zoomButtonsFrame, !isLuminanceReduced {
+      if let frame = model.zoomButtonsFrame, !isLuminanceReduced, !app.isPlaceDialOpen {
         GeometryReader { geometry in
           let origin = geometry.frame(in: .global).origin
           VStack(spacing: 6) {
@@ -434,8 +434,12 @@ struct MapScreen: View {
                 .environment(\.layoutDirection, layoutDirection)
                 .padding(isRightToLeft ? .trailing : .leading, panelWidth)
             }
-          } else if app.selection != nil, navigator.phase != .building {
+          } else if showsPlaceCard {
+            // Kept under the open dial: without its frame the map would slide.
             PlaceCard(isBesidePanel: isPlaceBesidePanel)
+              .padding(.horizontal, isPlaceBesidePanel ? 0 : placeInset - 6)
+              .opacity(app.isPlaceDialOpen ? 0 : 1)
+              .accessibilityHidden(app.isPlaceDialOpen)
               .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
           } else if app.trailPreview != nil, navigator.phase == .idle {
             TrailPreviewCard()
@@ -448,9 +452,14 @@ struct MapScreen: View {
         .overMap()
         // Apart from the buttons under it.
         .padding(.horizontal, 6)
-        // Without them at the screen's bottom, clear of its round corners: the safe area is taller for the system's bar.
-        .padding(.bottom, bottomBarContent == nil ? -geometry.safeAreaInsets.bottom * 0.7 : 6)
+        .padding(.bottom, cardBottom(safeArea: geometry.safeAreaInsets.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+      }
+    }
+    .overlay {
+      if showsPlaceCard, !model.isPicking, !isLuminanceReduced {
+        PlaceDial()
+          .environment(\.layoutDirection, layoutDirection)
       }
     }
     // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
@@ -477,6 +486,8 @@ struct MapScreen: View {
                            offersSaving: navigator.recording?.id == summary.id,
                            asksAboutShort: !app.isRecoverySaved)
     }
+    // The dial's buttons come up to the clock: even an empty bar takes the taps over them.
+    .toolbar(app.isPlaceDialOpen ? .hidden : .visible, for: .navigationBar)
     .toolbar {
       // The menu and the position together at the top; with the panel no menu button, but its place is kept: without it
       // the system moves the clock from the middle to over the panel.
@@ -504,6 +515,13 @@ struct MapScreen: View {
         if !isLuminanceReduced {
           if model.isPicking {
             Button(action: model.cancelPicking) {
+              Image(systemName: "xmark")
+            }
+            .accessibilityLabel(L("close"))
+          } else if showsPlaceCard {
+            Button {
+              app.selection = nil
+            } label: {
               Image(systemName: "xmark")
             }
             .accessibilityLabel(L("close"))
@@ -540,15 +558,28 @@ struct MapScreen: View {
     }
   }
 
+  /// From the capsule of a place to the screen's edges.
+  private var placeInset: CGFloat {
+    SpeedDialPlaces.inset(width: WKInterfaceDevice.current().screenBounds.width) - PlaceCard.height / 2
+  }
+
+  /// Under a card: around the dial's main button or over it, or without anything there, clear of the screen's round
+  /// corners: the safe area is taller for the system's bar.
+  private func cardBottom(safeArea: CGFloat) -> CGFloat {
+    if showsPlaceCard, !model.isPicking {
+      return placeInset + (isPlaceBesidePanel ? PlaceCard.height : 0) - safeArea
+    }
+    return bottomBarContent == nil ? -safeArea * 0.7 : 6
+  }
+
   /// What the bar at the bottom holds; nothing on the plain map, where no bar is laid out.
   private enum BottomBar {
-    case place, building, preview, trail, way, phoneRoute
+    case building, preview, trail, way, phoneRoute
   }
 
   private var bottomBarContent: BottomBar? {
     switch navigator.phase {
-    case _ where model.isPicking || isPlaceBesidePanel: nil
-    case _ where app.selection != nil && navigator.phase != .building: .place
+    case _ where model.isPicking || showsPlaceCard: nil
     case .building: .building
     case .preview: .preview
     case .idle where app.trailPreview != nil: .trail
@@ -561,8 +592,6 @@ struct MapScreen: View {
 
   @ViewBuilder private func bottomBar(_ content: BottomBar) -> some View {
     switch content {
-    case .place:
-      PlaceButtons()
     case .building:
       ProgressView()
       Spacer()
@@ -653,6 +682,11 @@ struct MapScreen: View {
   /// A card or the buttons of a route being planned lie over the panel's lower part.
   private var isPanelLowerCovered: Bool {
     app.panelShow(hasCard: showsBottomCard && !isPlaceBesidePanel) == .numbersCovered
+  }
+
+  /// The place has no bar: its dial is there.
+  private var showsPlaceCard: Bool {
+    app.selection != nil && navigator.phase != .building
   }
 
   /// A place looked at during an outing: its card, with its buttons, keeps to the map's part.

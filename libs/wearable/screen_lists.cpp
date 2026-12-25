@@ -49,6 +49,31 @@ std::vector<MenuEntry> GetOutingMenu(bool hasPosition, bool hasDirection)
   return entries;
 }
 
+std::vector<PlaceAction> GetPlaceActions(PlaceState const & state)
+{
+  using enum PlaceAction;
+  if (state.m_isRoutePoint)
+    return {RemovePoint};
+  auto const mark = state.m_isMarked ? RemoveFromMarks : AddToMarks;
+  // A place does not change the route being followed.
+  if (state.m_phase == OutingPhase::Navigating)
+    return {mark};
+  if (state.m_phase != OutingPhase::Idle && !state.m_isAlongTrack)
+  {
+    if (state.m_isAddingDestinations)
+      return {AddDestination, mark};
+    return {RouteTo, AddStop, RouteFrom};
+  }
+  std::vector<PlaceAction> actions = {RouteTo};
+  // An outing goes from where the user is; a track has its own start.
+  if (state.m_phase == OutingPhase::Idle && !state.m_isRecording)
+    actions.push_back(RouteFrom);
+  if (state.m_phase == OutingPhase::Idle && !state.m_hasPhoneRoute)
+    actions.push_back(Direction);
+  actions.push_back(mark);
+  return actions;
+}
+
 std::vector<SettingsRow> GetSettings(bool hasHealthConnect)
 {
   using enum SettingsRow;
@@ -179,6 +204,22 @@ std::string DebugPrint(MenuEntry entry)
   case MenuEntry::Layers: return "Layers";
   case MenuEntry::ShareLocation: return "ShareLocation";
   case MenuEntry::Settings: return "Settings";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(PlaceAction action)
+{
+  switch (action)
+  {
+  case PlaceAction::RouteTo: return "RouteTo";
+  case PlaceAction::RouteFrom: return "RouteFrom";
+  case PlaceAction::AddStop: return "AddStop";
+  case PlaceAction::AddDestination: return "AddDestination";
+  case PlaceAction::RemovePoint: return "RemovePoint";
+  case PlaceAction::Direction: return "Direction";
+  case PlaceAction::AddToMarks: return "AddToMarks";
+  case PlaceAction::RemoveFromMarks: return "RemoveFromMarks";
   }
   UNREACHABLE();
 }

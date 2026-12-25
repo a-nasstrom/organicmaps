@@ -20,13 +20,11 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     another tap moves it. A long tap selects what the phone's tap does, the nearest object, a trail or
     a point of the route, and slides it to the middle of the screen; a green ring fills around the
     finger for its second, and it runs once the ring is full, held or not. A card over the map, as the phone's place page preview, shows its name,
-    its height above the sea (its own, or the terrain's) and its distance, with the phone's buttons
-    under it, icons only: "Route from" (the phone's arrow from the point), "Save" (a heart, to My Places
-    on the watch, shown on the map as a pink disc with a white heart, the phone's bookmarks as discs in
-    their color with a white dot, as Google's places; "Add stop" before the finish when there is a
-    route) and "Route to" (the checkered flag in blue); its cross closes it. While a route is planned,
-    the flag with a plus adds the place after its finish, as the phone's "Add destination". "Add destination" under the route's points asks for the next points on
-    the map or by the search: "Route to" then adds each after the finish. The route's points are
+    its height above the sea (its own, or the terrain's) and its distance, in a capsule with one round button at its end
+    (`SpeedDial.swift`), the cross at the screen's top closes it; the button opens what can be done now as round buttons over the map, each at once ("Route to", "Route from", "Add stop", the direction, the marks; the core's
+    choice, docs/WEARABLES_FEATURES.md "What to do with a place"). A place of the marks is on the map as a pink disc with
+    a white heart, the phone's bookmarks as discs in their color with a white dot, as Google's places. "Add destination"
+    under the route's points asks for the next points on the map or by the search, each added after the finish. The route's points are
     lettered: A the start, B, C and on the stops; a tap on one, the finish too, offers to remove it. The
     start button shows the way of travel (a walker or a bike) in green. Found places closed now
     are marked so. A tap on the card opens the place: whether it is open now, "Details" with the week of its hours, its phone to call,
@@ -55,8 +53,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     navigation and recording: automatic, maximum, battery saving, see docs/WEARABLES.md; the maximum
     heart rate; the roads to avoid per type of route), System (units, mobile data, the version).
   - Navigation, as on the phone: "Route to" and "Route from" plan the route on the map, under the
-    card of its length and Start; with only one end chosen the map asks for the other ("From" or
-    "To"); the card of the route opens its overview, with the way
+    card of its length and Start; with only the start chosen the map asks for the finish; the card of the route opens its overview, with the way
     of travel (walk, bike, the ruler; the last one is kept), the time (on foot and by bike at the user's own
     pace on the way's grades, learned while following routes), length and arrival, the points from
     the start (the user, or a place chosen with "Route from", then the finish is picked on the map)
@@ -69,7 +66,7 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     edge; a tap on it opens the menu, a swipe the workout's metrics; and taps on the wrist
     before turns with the phone's spoken instructions (headphones or the speaker; Voice and Repeat under
     the controls).
-    Stops are added from a place or a bookmark ("Add stop", before the finish, numbered on the map)
+    Stops are added from a place or a bookmark ("Add stop", where it lengthens the way least, lettered on the map)
     and removed in the route overview or, also while navigating, by a tap on one; a new finish keeps
     them, as on the phone. A reached stop is told by a tap and "Stop reached" for a few seconds. A tap on the map
     picks what is nearer to the finger: a trail under it rather than a label beside it.

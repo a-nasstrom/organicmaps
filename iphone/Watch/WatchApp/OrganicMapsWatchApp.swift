@@ -154,6 +154,7 @@ final class AppModel: ObservableObject {
       map.setFocus(selection?.coordinate)
       if selection == nil {
         pin = nil
+        isPlaceDialOpen = false
       }
       selectionInfo = nil
       selectionElevation = nil
@@ -180,6 +181,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var selectionElevation: Double?
   /// The selected place with its details, over the map.
   @Published var placeDetails: SelectedPlace?
+  /// What can be done with the selected place is shown over the map (PlaceDial).
+  @Published var isPlaceDialOpen = false
 
   /// Named by its coordinates only.
   var isSelectionUnnamed: Bool {
@@ -575,7 +578,7 @@ final class AppModel: ObservableObject {
   /// route of the watch, no direction to a point, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
     navigator.phase == .idle && navigator.activity == nil && !hasDirection && navigator.arrival == nil && path.isEmpty &&
-      placeDetails == nil && phone.isSendCurrent
+      placeDetails == nil && !isPlaceDialOpen && phone.isSendCurrent
   }
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
@@ -927,11 +930,6 @@ final class AppModel: ObservableObject {
   @Published private(set) var isPointReached = false
   private var pointReachedTask: Task<Void, Never>?
 
-  /// Never together with a route: neither the watch's nor the phone's shown here.
-  var offersDirection: Bool {
-    navigator.phase == .idle && !isShowingPhoneRoute
-  }
-
   func showDirection(to name: String, latitude: Double, longitude: Double) {
     closePlace()
     forgetPointReached()
@@ -973,9 +971,10 @@ final class AppModel: ObservableObject {
 
   /// The route is planned on the map, as the phone keeps its map with the planning under it; the route's
   /// card opens its overview.
-  private func closePlace() {
+  func closePlace() {
     selection = nil
     placeDetails = nil
+    isPlaceDialOpen = false
     path.removeAll()
   }
 
@@ -1009,7 +1008,7 @@ final class AppModel: ObservableObject {
     navigator.appendDestination(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
   }
 
-  /// Adds the point to the route before its finish, as the phone's "Add stop".
+  /// Adds the point to the route on its way, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
     closePlace()
     navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
