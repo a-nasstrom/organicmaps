@@ -21,13 +21,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -66,20 +65,18 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
     // nothing).
     ListScreen(
         title,
-        scrollKey = trails.loops?.size,
-        onScroll = { isWheelActive.value = false },
-        isCrownTaken = isWheelActive.value,
+        ListScroll(
+            // The search too, told above the button.
+            key = if (trails.loopProgress != null) true else trails.loops?.size,
+            isCrownTaken = isWheelActive.value,
+            onScroll = { isWheelActive.value = false },
+        ),
+        answer = { SearchAnswer(state, unit) },
     ) {
         plain {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TypeButton(RouteType.PEDESTRIAN, asked, Modifier.weight(1f)) {
-                    change { by(RouteType.PEDESTRIAN) }
-                    trails.forgetLoops()
-                }
-                TypeButton(RouteType.BICYCLE, asked, Modifier.weight(1f)) {
-                    change { by(RouteType.BICYCLE) }
-                    trails.forgetLoops()
-                }
+            TypeButtons(asked) { type ->
+                change { by(type) }
+                trails.forgetLoops()
             }
         }
         plain { LengthWheel(asked, unit, isWheelActive, show) }
@@ -91,11 +88,14 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
                 Direction(asked.direction)
             }
         }
-        search(state, unit)
-        trails.loops?.let { loops ->
+        trails.loopProgress?.let { progress ->
             scrollTarget()
+            plain { SearchProgress(progress) }
+        }
+        trails.loops?.let { loops ->
             // How many were found.
             section("$title · ${loops.size}")
+            scrollTarget()
             if (loops.isEmpty()) plain { NotFound() }
             loops.forEach { loop ->
                 loopRow(loop) {
@@ -121,42 +121,29 @@ private fun LengthWheel(asked: LoopSettings, unit: Double, isActive: MutableStat
     }
 }
 
-// Looks for them, or tells how far the search is and stops it.
-private fun ListRows.search(state: AppState, unit: Double) {
+// Looks for them, or stops the search.
+@Composable
+private fun SearchAnswer(state: AppState, unit: Double) {
+    val context = LocalContext.current
     val trails = state.trails
-    val progress = trails.loopProgress
-    if (progress == null) {
-        row { modifier, transformation ->
-            val context = LocalContext.current
-            Button(
-                onClick = {
-                    val asked = LoopSettings.load(context)
-                    val (lat, lon) = state.model.myPosition() ?: (state.model.lat to state.model.lon)
-                    val bearing = asked.direction.takeIf { it >= 0 }?.let { it * EIGHTH_TURN }
-                    trails.findLoops(LoopRequest(asked.type, lat, lon, asked.length * unit, asked.grade, bearing))
-                },
-                modifier = modifier,
-                transformation = transformation,
-                icon = { IconSlot(SHAPE) { Icon(painterResource(R.drawable.ic_search), contentDescription = null) } },
-                label = { Marquee(stringResource(R.string.watch_loop_find)) },
-            )
-        }
+    if (trails.loopProgress != null) {
+        MainAnswer(R.string.cancel, trails::cancelLoops, colors = ButtonDefaults.filledTonalButtonColors())
         return
     }
-    plain {
-        LinearProgressIndicator(
-            progress = { progress.toFloat() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-    }
-    row { modifier, transformation ->
-        FilledTonalButton(
-            onClick = trails::cancelLoops,
-            modifier = modifier,
-            transformation = transformation,
-            label = { Marquee(stringResource(R.string.cancel)) },
-        )
-    }
+    MainAnswer(R.string.watch_loop_find, {
+        val asked = LoopSettings.load(context)
+        val (lat, lon) = state.model.myPosition() ?: (state.model.lat to state.model.lon)
+        val bearing = asked.direction.takeIf { it >= 0 }?.let { it * EIGHTH_TURN }
+        trails.findLoops(LoopRequest(asked.type, lat, lon, asked.length * unit, asked.grade, bearing))
+    })
+}
+
+@Composable
+private fun SearchProgress(progress: Double) {
+    LinearProgressIndicator(
+        progress = { progress.toFloat() },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+    )
 }
 
 private fun ListRows.loopRow(loop: Loop, onClick: () -> Unit) {
@@ -187,6 +174,15 @@ private fun NotFound() {
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 14.dp),
     )
+}
+
+@Composable
+private fun TypeButtons(asked: LoopSettings, onChoose: (RouteType) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (type in listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)) {
+            TypeButton(type, asked, Modifier.weight(1f)) { onChoose(type) }
+        }
+    }
 }
 
 @Composable

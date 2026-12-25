@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.LocalReduceMotion
@@ -54,15 +55,20 @@ internal fun fitInCircle(halfWidth: Float, top: Float, bottom: Float, corner: Fl
 
 /**
  * The margins the system gives a list, shares of the screen. On a round one they stay these shares of the watch where
- * all is drawn smaller; a square one has no use for more of them.
+ * all is drawn smaller; a square one has no use for more of them. [top] is another share, [bottom] what the main answer
+ * takes there.
  */
 @Composable
-internal fun listPadding(): PaddingValues {
+internal fun listPadding(top: Float? = null, bottom: Dp? = null): PaddingValues {
     val system = ScreenScaffoldDefaults.contentPadding
-    if (!LocalConfiguration.current.isScreenRound) return system
+    val configuration = LocalConfiguration.current
+    val scale = if (configuration.isScreenRound) 1.dp.ofWatch() / 1.dp else 1f
+    val side = system.calculateLeftPadding(LayoutDirection.Ltr) * scale
     return PaddingValues(
-        horizontal = system.calculateLeftPadding(LayoutDirection.Ltr).ofWatch(),
-        vertical = system.calculateTopPadding().ofWatch(),
+        start = side,
+        top = (top?.let { (configuration.screenHeightDp * it).dp } ?: system.calculateTopPadding()) * scale,
+        end = side,
+        bottom = bottom ?: (system.calculateBottomPadding() * scale),
     )
 }
 

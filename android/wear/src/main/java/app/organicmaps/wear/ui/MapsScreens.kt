@@ -19,15 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -618,19 +615,11 @@ private fun DeleteMapDialog(
     onDelete: (LocalMap) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        visible = map != null,
-        onDismissRequest = onDismiss,
-        title = { Marquee(map?.let { names[it.id] ?: it.id }.orEmpty()) },
-        text = { Text(stringResource(R.string.downloader_delete_map)) },
-        confirmButton = {
-            AlertDialogDefaults.ConfirmButton(onClick = {
-                map?.let(onDelete)
-                onDismiss()
-            })
-        },
-        dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
-    )
+    val name = map?.let { names[it.id] ?: it.id }.orEmpty()
+    ConfirmDialog(map != null, stringResource(R.string.downloader_delete_map), onDismiss, name) {
+        map?.let(onDelete)
+        onDismiss()
+    }
 }
 
 // A map's localized name; a terrain block's "Terrain N45E012", as WatchLibrary.name(of:).
@@ -706,11 +695,12 @@ internal fun PhoneMapsScreen(state: AppState) {
     }
     LaunchedEffect(Unit) { load() }
     val context = LocalContext.current
-    ListScreen(stringResource(R.string.watch_from_phone)) {
+    val retry: (@Composable () -> Unit)? = if (isAway) ({ MainAnswer(R.string.downloader_retry, load) }) else null
+    ListScreen(stringResource(R.string.watch_from_phone), answer = retry) {
         val list = found
         when {
             list != null -> list.forEach { map -> phoneMap(maps, map, context) }
-            isAway -> awayRows(load)
+            isAway -> awayRow()
             else -> plain { Progress() }
         }
     }

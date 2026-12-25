@@ -19,11 +19,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
@@ -56,7 +53,7 @@ internal fun WearApp(state: AppState) {
  * keeps its sizes in dp, so that its buttons and text take much more of a small round screen.
  */
 @Composable
-private fun ScaledToWatch(content: @Composable () -> Unit) {
+internal fun ScaledToWatch(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val scale = (LocalConfiguration.current.screenWidthDp / REFERENCE_WIDTH_DP).coerceAtMost(1f)
     InDensity(Density(density.density * scale, density.fontScale), content)
@@ -545,15 +542,11 @@ private fun PhoneDialogs(state: AppState) {
 
 @Composable
 private fun MessageDialog(message: Int?, onDismiss: () -> Unit) {
-    AlertDialog(
+    AnswerDialog(
         visible = message != null,
-        onDismissRequest = onDismiss,
-        title = { QuestionText(message?.let { stringResource(it) }.orEmpty()) },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = onDismiss) {
-                Text(stringResource(R.string.ok))
-            }
-        },
+        question = { QuestionText(message?.let { stringResource(it) }.orEmpty()) },
+        onDismiss = onDismiss,
+        answer = { MainAnswer(R.string.ok, onDismiss) },
     )
 }
 

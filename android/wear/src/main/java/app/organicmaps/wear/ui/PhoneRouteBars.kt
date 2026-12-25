@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,14 +13,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
-import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.protocol.WearNavigationDetails
 import app.organicmaps.wear.route.NavigationState
@@ -89,31 +82,20 @@ private fun PhoneLostDialog(state: AppState, name: String) {
     LaunchedEffect(phoneRoute.asksAboutLostPhone) {
         if (phoneRoute.asksAboutLostPhone) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
-    AlertDialog(
+    AnswerDialog(
         visible = phoneRoute.asksAboutLostPhone,
-        onDismissRequest = phoneRoute::answerLostPhone,
-        title = { Text(stringResource(R.string.watch_phone_not_connected), textAlign = TextAlign.Center) },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = {
+        question = { QuestionText(stringResource(R.string.watch_phone_not_connected)) },
+        onDismiss = phoneRoute::answerLostPhone,
+        answer = {
+            MainAnswer(R.string.continue_button, {
                 phoneRoute.answerLostPhone()
                 state.followPhoneRoute(name)
-            }) {
-                WrappingText(
-                    stringResource(R.string.watch_go_on_with_watch),
-                    LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                )
-            }
+            })
         },
     ) {
-        item {
-            FilledTonalButton(
-                onClick = {
-                    phoneRoute.answerLostPhone()
-                    state.hidePhoneRoute()
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.watch_hide_on_watch)) },
-            )
+        answerRow(R.string.watch_hide_on_watch) {
+            phoneRoute.answerLostPhone()
+            state.hidePhoneRoute()
         }
     }
 }
@@ -121,24 +103,12 @@ private fun PhoneLostDialog(state: AppState, name: String) {
 /** The cross while the phone navigates: hidden on the watch, the phone going on, or stopped on the phone. */
 @Composable
 internal fun PhoneStopDialog(state: AppState) {
-    AlertDialog(
+    AnswerDialog(
         visible = state.isAskingPhoneStop,
-        onDismissRequest = state::dismissPhoneStop,
-        title = { Text(stringResource(R.string.watch_stop_navigation_question), textAlign = TextAlign.Center) },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = state::hidePhoneRoute) {
-                Text(stringResource(R.string.watch_hide_on_watch))
-            }
-        },
-    ) {
-        item {
-            FilledTonalButton(
-                onClick = state::stopPhoneNavigation,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.watch_stop_on_phone)) },
-            )
-        }
-    }
+        question = { QuestionText(stringResource(R.string.watch_stop_navigation_question)) },
+        onDismiss = state::dismissPhoneStop,
+        answer = { MainAnswer(R.string.hide, state::hidePhoneRoute) },
+    ) { answerRow(R.string.watch_stop_on_phone, onClick = state::stopPhoneNavigation) }
 }
 
 /**
@@ -155,26 +125,17 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
         if (isAsking) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
     val route = state.phoneRoute.route
-    AlertDialog(
+    AnswerDialog(
         visible = isAsking,
-        onDismissRequest = state::declinePhoneRoute,
-        title = { Text(stringResource(R.string.watch_route_from_phone), textAlign = TextAlign.Center) },
-        text = route?.let {
-            { Marquee(phoneRouteSummary(it.destination, PlaceTexts.distance(it.meters))) }
-        },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = state::acceptPhoneRoute) {
-                Text(stringResource(R.string.accept))
-            }
-        },
+        question = { QuestionText(stringResource(R.string.watch_route_from_phone)) },
+        onDismiss = state::declinePhoneRoute,
+        answer = { MainAnswer(R.string.accept, state::acceptPhoneRoute) },
     ) {
-        item {
-            FilledTonalButton(
-                onClick = state::declinePhoneRoute,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.later)) },
-            )
+        if (route != null) {
+            val summary = phoneRouteSummary(route.destination, PlaceTexts.distance(route.meters))
+            plain { Marquee(summary, style = MaterialTheme.typography.bodyMedium) }
         }
+        answerRow(R.string.later, onClick = state::declinePhoneRoute)
     }
 }
 

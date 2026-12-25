@@ -32,16 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.wear.compose.material3.AlertDialog
-import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
@@ -49,7 +45,6 @@ import app.organicmaps.wear.route.GuidanceStep
 import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.Turn
 import app.organicmaps.wear.route.WorkoutEvents
 
 /** Above the cards, which a notice must leave their room: in one line. */
@@ -201,24 +196,12 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
     val guide = navigator.guide
     var isTold by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(guide.couldNotRebuild) { if (!guide.couldNotRebuild) isTold = false }
-    AlertDialog(
+    val reason = if (guide.isNoMapToRebuild) R.string.watch_no_map_to_rebuild else R.string.watch_could_not_rebuild
+    AnswerDialog(
         visible = guide.couldNotRebuild && !isTold,
-        onDismissRequest = { isTold = true },
-        title = {
-            QuestionText(
-                stringResource(
-                    if (guide.isNoMapToRebuild) R.string.watch_no_map_to_rebuild else R.string.watch_could_not_rebuild,
-                ),
-            )
-        },
-        edgeButton = {
-            AlertDialogDefaults.EdgeButton(onClick = guide::retryRebuild) {
-                WrappingText(
-                    stringResource(R.string.try_again),
-                    LocalTextStyle.current.copy(textAlign = TextAlign.Center),
-                )
-            }
-        },
+        question = { QuestionText(stringResource(reason)) },
+        onDismiss = { isTold = true },
+        answer = { MainAnswer(R.string.downloader_retry, guide::retryRebuild) },
     )
 }
 
