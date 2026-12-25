@@ -39,7 +39,7 @@ internal fun MapButton(
     Box(
         modifier =
             modifier
-                .size(TARGET)
+                .size(touchTarget())
                 .semantics { contentDescription = description }
                 .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -48,7 +48,7 @@ internal fun MapButton(
             modifier =
                 Modifier
                     .size(CIRCLE)
-                    .overMap()
+                    .overMap(margin = (touchTarget() - CIRCLE) / 2)
                     .background(surface, CircleShape)
                     .border(1.dp, rim, CircleShape),
             contentAlignment = Alignment.Center,
@@ -120,7 +120,6 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
     }
 }
 
-private val TARGET = 48.dp
 private val CIRCLE = 32.dp
 private val ICON = 18.dp
 private val ARROW = 12.dp

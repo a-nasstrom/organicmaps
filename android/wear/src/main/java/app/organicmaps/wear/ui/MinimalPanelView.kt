@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +56,7 @@ internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, isRaised: Bo
     val done = color ?: palette.progressDone
     val surface = palette.panel.copy(alpha = if (state.isDarkMap) DARK_ALPHA else LIGHT_ALPHA)
     // The sizes are shares of the screen, as the usual panel's.
-    CompositionLocalProvider(LocalDensity provides Density(configuration.densityDpi / DPI_PER_DP, 1f)) {
+    InDensity(Density(configuration.densityDpi / DPI_PER_DP, 1f)) {
         val width = configuration.screenWidthDp.dp
         val left = width * markLeft(isRaised)
         val top = if (isRaised) left else (configuration.screenHeightDp.dp - width * MARK_SIZE) / 2

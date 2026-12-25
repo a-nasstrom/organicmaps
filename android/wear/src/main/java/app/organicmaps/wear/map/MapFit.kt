@@ -4,6 +4,12 @@ import android.os.SystemClock
 import app.organicmaps.wear.core.WearMapNative
 
 /**
+ * What lies over the map, fours of left, top, right, bottom in pixels: as [drawn], and the [targets] a finger needs
+ * around it, of which the +/- buttons keep clear.
+ */
+internal class ControlFrames(val drawn: FloatArray, val targets: FloatArray)
+
+/**
  * What the map shows whole and the selected point, kept clear of the controls over it (wearable::screen), as MapModel
  * does on watchOS: a route with its start and finish clear, anything else all within the free area; fitted again when
  * the controls change right after it is shown, never later; a fit asked for before the map is laid out waits for it.
@@ -31,7 +37,7 @@ internal class MapFit(private val host: Host) {
     }
 
     // The controls but the +/- buttons, which come among them (wearable::screen::GetZoomButtonsFrame).
-    private var controls = FloatArray(0)
+    private var controls = ControlFrames(FloatArray(0), FloatArray(0))
     private var zoomPairPx: Pair<Float, Float>? = null
 
     /** The +/- buttons' frame: left, top, right, bottom in pixels; all zero while they are off or find no room. */
@@ -127,13 +133,13 @@ internal class MapFit(private val host: Host) {
     }
 
     /**
-     * The frames of what lies over the map, as Compose lays them out: fours of left, top, right, bottom in pixels. What
-     * must stay seen keeps clear of them (wearable::screen::Screen).
+     * The frames of what lies over the map, as Compose lays them out. What must stay seen keeps clear of them
+     * (wearable::screen::Screen).
      */
-    fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) {
+    fun setControls(frames: ControlFrames, pxPerDp: Float, isRound: Boolean) {
         val isFirst = !hasControls
         hasControls = true
-        val isSame = frames.contentEquals(controls) && pxPerDp == this.pxPerDp && isRound == isRoundScreen
+        val isSame = frames.drawn.contentEquals(controls.drawn) && pxPerDp == this.pxPerDp && isRound == isRoundScreen
         if (!isFirst && isSame) return
         controls = frames
         this.pxPerDp = pxPerDp
@@ -187,9 +193,9 @@ internal class MapFit(private val host: Host) {
             if (pair == null || host.widthPx == 0) {
                 FloatArray(FREE_AREA_SIZE)
             } else {
-                WearMapNative.nativeZoomButtonsFrame(controls, screen(), pair.first, pair.second)
+                WearMapNative.nativeZoomButtonsFrame(controls.targets, screen(), pair.first, pair.second)
             }
-        allControls = if (buttons[2] > buttons[0]) controls + buttons else controls
+        allControls = if (buttons[2] > buttons[0]) controls.drawn + buttons else controls.drawn
         if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(allControls, screen())
         if (!buttons.contentEquals(zoomButtons)) {
             zoomButtons = buttons

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +85,7 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
         )
     // The sizes are shares of the screen: neither scaled as a small screen's lists are (WearApp), nor by the system's
     // font size.
-    CompositionLocalProvider(LocalDensity provides Density(configuration.densityDpi / DPI_PER_DP, 1f)) {
+    InDensity(Density(configuration.densityDpi / DPI_PER_DP, 1f)) {
         Box(
             Modifier
                 .then(main)

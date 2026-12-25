@@ -323,6 +323,8 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
 - Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
   is not. All are whole inside the circle.
 - The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one.
+- So have the round buttons over the map, the buttons of the cards and the rows of the lists (`TouchTargets.kt`): what
+  is drawn may be smaller than its target. The +/- buttons keep clear of the targets, not only of the discs.
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.

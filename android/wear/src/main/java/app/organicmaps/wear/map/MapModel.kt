@@ -568,7 +568,7 @@ internal class MapModel(
      * The frames of what lies over the map, as Compose lays them out: fours of left, top, right, bottom in pixels. What
      * must stay seen keeps clear of them (MapFit).
      */
-    fun setControls(frames: FloatArray, pxPerDp: Float, isRound: Boolean) = fit.setControls(frames, pxPerDp, isRound)
+    fun setControls(frames: ControlFrames, pxPerDp: Float, isRound: Boolean) = fit.setControls(frames, pxPerDp, isRound)
 
     /** The +/- buttons on, the pair's width and height in pixels, or off (null): placed among the controls. */
     fun setZoomButtons(pairPx: Pair<Float, Float>?) = fit.setZoomButtons(pairPx)

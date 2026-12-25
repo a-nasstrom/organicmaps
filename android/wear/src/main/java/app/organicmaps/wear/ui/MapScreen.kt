@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.map.ControlFrames
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.map.MissingMap
@@ -191,7 +192,7 @@ private fun BoxScope.BottomCards(
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = speedDialHeight() + CARD_GAP)
+                    .padding(bottom = touchTarget() + CARD_GAP)
                     .width(maxWidth * CARD_WIDTH_SHARE)
                     .overMap()
                     .then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
@@ -273,30 +274,38 @@ internal suspend fun tellOnce(isSet: () -> Boolean, take: () -> Boolean, millis:
 /**
  * The frames of what lies over the map, as Compose lays them out, in the screen's pixels: the route's overview and a
  * selected point keep clear of them (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right,
- * bottom.
+ * bottom; and what of them the +/- buttons keep clear of, their targets where those are larger than what is drawn.
  */
-internal class MapControls(private val onChange: (FloatArray) -> Unit) {
-    private val frames = mutableMapOf<Any, Rect>()
+internal class MapControls(private val onChange: (ControlFrames) -> Unit) {
+    private val frames = mutableMapOf<Any, Pair<Rect, Rect>>()
 
-    fun put(key: Any, frame: Rect) {
-        if (frames.put(key, frame) != frame) tell()
+    fun put(key: Any, frame: Rect, target: Rect = frame) {
+        if (frames.put(key, frame to target) != frame to target) tell()
     }
 
     fun remove(key: Any) {
         if (frames.remove(key) != null) tell()
     }
 
-    private fun tell() = onChange(frames.values.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray())
+    private fun tell() =
+        onChange(ControlFrames(sides(frames.values.map { it.first }), sides(frames.values.map { it.second })))
+
+    private fun sides(rects: List<Rect>) = rects.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray()
 }
 
 internal val LocalMapControls = staticCompositionLocalOf<MapControls?> { null }
 
-/** Lies over the map: what must stay seen keeps clear of it. */
-internal fun Modifier.overMap(): Modifier = composed {
+/** Lies over the map: what must stay seen keeps clear of it; the +/- buttons, of its target [margin] wider too. */
+internal fun Modifier.overMap(margin: Dp = 0.dp): Modifier = composed {
     val controls = LocalMapControls.current ?: return@composed Modifier
     val key = remember { Any() }
     DisposableEffect(controls) { onDispose { controls.remove(key) } }
-    Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
+    // The core keeps the gap from any control.
+    val wider = with(LocalDensity.current) { (margin - ZOOM_BUTTONS_GAP).coerceAtLeast(0.dp).toPx() }
+    Modifier.onGloballyPositioned {
+        val frame = it.boundsInRoot()
+        controls.put(key, frame, frame.inflate(wider))
+    }
 }
 
 // Choosing a point, the finger moves the map from the bottom too.
@@ -463,8 +472,9 @@ private fun PositionButton(state: AppState, modifier: Modifier) {
 private fun ZoomButtons(state: AppState) {
     val isOn = state.settings.zoomButtons
     val density = LocalDensity.current
-    DisposableEffect(isOn, density) {
-        state.model.setZoomButtons(with(density) { if (isOn) TARGET.toPx() to (TARGET * 2).toPx() else null })
+    val target = touchTarget()
+    DisposableEffect(isOn, density, target) {
+        state.model.setZoomButtons(with(density) { if (isOn) target.toPx() to (target * 2).toPx() else null })
         onDispose { state.model.setZoomButtons(null) }
     }
     val frame = state.zoomButtons
@@ -493,10 +503,12 @@ private fun ZoomButtonPair(state: AppState, at: IntOffset) {
     }
 }
 
-// A 48 dp target with its center at the point.
-private fun Modifier.centeredAt(x: Dp, y: Dp) = offset(x - TARGET / 2, y - TARGET / 2)
+// A MapButton with its center at the point.
+@Composable
+private fun Modifier.centeredAt(x: Dp, y: Dp) = offset(x - touchTarget() / 2, y - touchTarget() / 2)
 
-private val TARGET = 48.dp
+// wearable::screen::kZoomButtonsGapPoints.
+private val ZOOM_BUTTONS_GAP = 4.dp
 private val RING_SIZE = 58.dp
 private val RING_WIDTH = 5.dp
 

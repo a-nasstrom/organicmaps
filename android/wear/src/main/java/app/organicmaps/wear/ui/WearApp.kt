@@ -59,9 +59,7 @@ internal fun WearApp(state: AppState) {
 private fun ScaledToWatch(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val scale = (LocalConfiguration.current.screenWidthDp / REFERENCE_WIDTH_DP).coerceAtMost(1f)
-    CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
-        content()
-    }
+    InDensity(Density(density.density * scale, density.fontScale), content)
 }
 
 @Composable
