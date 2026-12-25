@@ -78,7 +78,7 @@ internal fun PlaceScreen(state: AppState, place: SelectedPlace, onRoute: () -> U
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             val rows = ListRows(this, spec)
             rows.plain { PlaceHeader(state, place, info, title) }
-            rows.plain { PlaceActions(state, place, title, onRoute) }
+            rows.plain { PlaceActions(state, place, onRoute) }
             rows.row { modifier, transformation ->
                 FilledTonalButton(
                     onClick = { showsDetails = !showsDetails },
@@ -132,79 +132,23 @@ internal fun ListRows.shareRow(onShare: () -> Unit) {
     }
 }
 
-/**
- * The phone's buttons under its place page (PlaceButtons in the watchOS app): the route from it, a stop or the heart,
- * the next destination, the route to it; while choosing the next destination, the heart and that only; for a point
- * of the planned route, its removal. Icons only, as large as they fit.
- */
+/** The actions of the map's dial (PlaceDial) as icons only, as large as they fit; each goes back to the map. */
 @Composable
-private fun PlaceActions(state: AppState, place: SelectedPlace, title: String, onRoute: () -> Unit) {
-    val navigator = state.navigator
-    val route = { action: () -> Unit ->
-        state.clearSelection()
-        action()
-        onRoute()
-    }
+private fun PlaceActions(state: AppState, place: SelectedPlace, onRoute: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-        if (place.routePoint != null) {
-            ActionButton(R.drawable.ic_route_remove, R.string.placepage_remove_stop) {
-                state.removeSelectedRoutePoint()
-                onRoute()
+        for (action in state.placeActions) {
+            val look = action.look(place.pointKind)
+            val perform = {
+                state.perform(action)
+                if (!action.isMark) onRoute()
             }
-            return@Row
+            val main = if (action.isMain) rememberMainAction(look.label, perform) else null
+            ActionButton(look.icon, look.label, look.tint, main, perform)
         }
-        val save = @Composable { SaveButton(state, place, title) }
-        if (navigator.isAppending && navigator.canAppendDestination) {
-            save()
-            ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination, palette.action) {
-                route { navigator.appendDestination(title, place.lat, place.lon) }
-            }
-            return@Row
-        }
-        // A place does not change the route being followed: it can only be saved.
-        if (!navigator.canChangeRoute) {
-            save()
-            return@Row
-        }
-        ActionButton(R.drawable.ic_route_start, R.string.p2p_from_here) {
-            route { navigator.routeFrom(title, place.lat, place.lon) }
-        }
-        if (navigator.canAddStop) {
-            ActionButton(R.drawable.ic_route_add_stop, R.string.placepage_add_stop) {
-                route { navigator.addStop(title, place.lat, place.lon) }
-            }
-        } else {
-            save()
-        }
-        // A planned route grows by the next point after its finish, as the phone's "Add destination".
-        if (navigator.canAppendDestination) {
-            ActionButton(R.drawable.ic_route_add_next, R.string.route_add_destination) {
-                route { navigator.appendDestination(title, place.lat, place.lon) }
-            }
-        }
-        if (state.offersDirection) {
-            ActionButton(R.drawable.ic_direction, R.string.watch_direction) {
-                state.showDirection(place, title)
-                onRoute()
-            }
-        }
-        val routeTo = { route { navigator.routeTo(title, place.lat, place.lon) } }
-        val main = rememberMainAction(R.string.p2p_to_here, routeTo)
-        ActionButton(R.drawable.ic_route_finish, R.string.p2p_to_here, palette.action, main, routeTo)
     }
-}
-
-@Composable
-private fun SaveButton(state: AppState, place: SelectedPlace, title: String) {
-    val isSaved = state.isSaved(place)
-    ActionButton(
-        if (isSaved) R.drawable.ic_heart_filled else R.drawable.ic_heart,
-        if (isSaved) R.string.delete else R.string.save,
-        if (isSaved) palette.heart else palette.primaryText,
-    ) { state.toggleSaved(place, title) }
 }
 
 @Composable

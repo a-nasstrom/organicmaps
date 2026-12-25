@@ -211,6 +211,13 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMayRemoveStop(isRoutePlanned: Boolean, isRouteFollowed: Boolean, isAlongTrack: Boolean): Boolean
 
+    /**
+     * Where a new stop goes among those of a planned route (wearable::GetStopIndex); [way]: the latitudes and the
+     * longitudes in turn of the start, the stops and the finish.
+     */
+    @JvmStatic
+    external fun nativeStopIndex(way: DoubleArray, lat: Double, lon: Double): Int
+
     /** Another choice begins: what [nativePick] told last is forgotten. */
     @JvmStatic
     external fun nativeResetPick(map: Long)
@@ -506,6 +513,22 @@ internal object WearMapNative {
     /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
     external fun nativeOutingMenu(hasPosition: Boolean, hasDirection: Boolean): IntArray
+
+    /**
+     * What can be done with the selected place (wearable::screen::GetPlaceActions), as ScreenLists.PlaceAction; `phase`
+     * as Navigator.Phase.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativePlaceActions(
+        phase: Int,
+        isRecording: Boolean,
+        isAlongTrack: Boolean,
+        isAddingDestinations: Boolean,
+        isRoutePoint: Boolean,
+        hasPhoneRoute: Boolean,
+        isMarked: Boolean,
+    ): IntArray
 
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
     @JvmStatic
