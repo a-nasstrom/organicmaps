@@ -34,7 +34,7 @@ UNIT_TEST(EnumNames_FixtureIsTheCore)
                             Names("OutingState", OutingState::AutoPaused) + Names("Page", Page::HeartRate) +
                             Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::NumbersCovered) +
 
-                            Names("PickedKind", PickedPoint::Kind::Stop) +
+                            Names("PickedKind", PickedPoint::Kind::Direction) +
                             Names("PlaceAction", PlaceAction::RemoveFromMarks) +
                             Names("SettingsRow", SettingsRow::Version) + Names("View", View::Roadster);
   // Its last entry is the count's neighbour: one added is not left out here.

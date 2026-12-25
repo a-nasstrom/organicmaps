@@ -6,7 +6,7 @@ import android.graphics.Path
 
 /**
  * Draws a mark of the core's [parts], one over another as watchOS does; they are read again only for another view or
- * another of the mark's two kinds. Render thread only.
+ * another of the mark's two kinds. For one thread only.
  */
 internal class MarkPartsPainter(
     private val density: Float,

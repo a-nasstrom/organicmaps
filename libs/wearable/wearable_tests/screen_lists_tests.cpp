@@ -57,6 +57,12 @@ UNIT_TEST(ScreenLists_PlaceActions)
   // A free walk or ride.
   TEST_EQUAL(GetPlaceActions({.m_isRecording = true}), (Actions{RouteTo, Direction, AddToMarks}), ());
 
+  // Where the direction leads: only out of it, from a tap on its mark or picked during an outing.
+  for (bool const isRecording : {false, true})
+    for (bool const isMarked : {false, true})
+      TEST_EQUAL(GetPlaceActions({.m_isRecording = isRecording, .m_isDirectionTarget = true, .m_isMarked = isMarked}),
+                 (Actions{ClearDirection}), ());
+
   // Planned: no heart, no direction; the same with a free walk going on.
   for (bool const isRecording : {false, true})
   {

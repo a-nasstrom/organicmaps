@@ -239,5 +239,20 @@ UNIT_TEST(PickPoint_OnTheMap)
   TEST(pickStop(radius + 1, {}).m_kind != Kind::Stop, ());
   // Passed or taken out meanwhile it is not told any more.
   TEST_EQUAL(framework.Pick(frame, placed, junction->m_point, kZoom, pickStop(0, {})).m_kind, Kind::Junction, ());
+
+  // So does the mark of a direction; cleared meanwhile it is not told any more.
+  PointDirection::Target const target{mercator::ToLatLon(junction->m_point), "Hut"};
+  auto const pickDirection = [&](float shift, PickedPoint const & last)
+  { return framework.Pick(frame, placed, at(px + m2::PointF(0, shift)), kZoom, last, {}, target); };
+  for (auto const & last : {PickedPoint(), *junction})
+  {
+    auto const direction = pickDirection(radius - 1, last);
+    TEST_EQUAL(direction.m_kind, Kind::Direction, ());
+    TEST(direction.HasTarget(), ("The map slides to it"));
+    TEST_EQUAL(direction.m_name, "Hut", ());
+    TEST_ALMOST_EQUAL_ABS(direction.m_point, junction->m_point, 1e-9, ());
+  }
+  TEST(pickDirection(radius + 1, {}).m_kind != Kind::Direction, ());
+  TEST_EQUAL(framework.Pick(frame, placed, junction->m_point, kZoom, pickDirection(0, {})).m_kind, Kind::Junction, ());
 }
 }  // namespace pick_point_tests

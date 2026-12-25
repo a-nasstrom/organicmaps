@@ -26,6 +26,9 @@ internal data class PickedPoint(
 
         /** Of the route, that may be taken out. */
         STOP,
+
+        /** The point the direction to which is shown, to clear it. */
+        DIRECTION,
     }
 
     /** The map slides to it. */
@@ -48,7 +51,8 @@ internal data class PickedPoint(
 
 /**
  * What the mark over this point of the map is drawn to by the last frame, at the camera's `zoom`, or to one of the
- * route's `stops`; null before one. The answer comes on the main thread.
+ * route's `stops`, or to the point the direction to which is shown; null before a frame. The answer comes on the main
+ * thread.
  */
 @Suppress("LongParameterList")
 internal fun MapRenderer.pickPoint(
@@ -63,7 +67,12 @@ internal fun MapRenderer.pickPoint(
     if (hasFrame) {
         val points = stops.flatMap { listOf(it.lat, it.lon) }.toDoubleArray()
         val names = stops.map { it.name }.toTypedArray()
-        PickedPoint.read(WearMapNative.nativePick(map, lat, lon, zoom, positionLat, positionLon, points, names))
+        val shown = direction.shown
+        val target = shown?.let { doubleArrayOf(it.lat, it.lon) } ?: doubleArrayOf()
+        val name = shown?.name.orEmpty()
+        PickedPoint.read(
+            WearMapNative.nativePick(map, lat, lon, zoom, positionLat, positionLon, points, names, target, name),
+        )
     } else {
         null
     }

@@ -66,6 +66,8 @@ struct DirectionScene
   double m_panelWidth = 0;
   // Of the distance as drawn, pixels.
   m2::PointD m_textSize;
+  // The capsule with the followed way's name, screen pixels: the distance is over it only where it has no other place.
+  std::optional<m2::RectD> m_wayName;
 };
 
 // Pixels of the screen, the middles of what is drawn.
@@ -81,8 +83,13 @@ struct DirectionMarks
 
 // The target's mark where it is seen: on the map beside the panel, clear of the screen's rim and of the controls.
 // Elsewhere the edge mark, as far as the map is seen on the way to it from the position, or from the middle of the seen
-// map once the position is not there or not known. So the two meet where the target comes in.
+// map once the position is not there, is not known or has no room for the mark on that way: it is at the edge itself or
+// before a control. So the two meet where the target comes in.
 DirectionMarks GetDirectionMarks(DirectionScene const & scene);
+
+// A tap there takes the direction, before what is under the finger: the target's mark or the one at the edge is within
+// the fingertip's radius. All in pixels of the screen.
+bool IsOnDirectionMark(DirectionMarks const & marks, m2::PointD const & tap, double radius);
 
 // The marks' parts, drawn as those of the picked point's: a small ring with a large dot on the target; the edge mark a
 // triangle pointing up, to be turned.

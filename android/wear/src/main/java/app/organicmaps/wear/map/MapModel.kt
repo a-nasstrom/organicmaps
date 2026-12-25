@@ -572,10 +572,13 @@ internal class MapModel(
     /** Where the +/- buttons go: left, top, right, bottom in pixels; all zero while off or with no room for them. */
     val zoomButtons: FloatArray get() = fit.zoomButtons
 
-    /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
-    fun setFocus(point: Pair<Double, Double>?) {
+    /**
+     * The selected place or the pin, until the user moves the map: clear of the controls that come with it. The map
+     * does not go to one that [isFar].
+     */
+    fun setFocus(point: Pair<Double, Double>?, isFar: Boolean = false) {
         isPlaceOpen = point != null
-        fit.setFocus(point)
+        fit.setFocus(point.takeUnless { isFar })
         publish()
     }
 

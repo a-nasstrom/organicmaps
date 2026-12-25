@@ -13,6 +13,8 @@ internal class PointDirection(private val prefs: SharedPreferences) : DirectionT
     override val target: Pair<Double, Double>?
         get() = WearMapNative.nativeDirectionTarget(direction).takeIf { it.isNotEmpty() }?.let { it[0] to it[1] }
 
+    override val name: String get() = WearMapNative.nativeDirectionName(direction)
+
     override fun set(lat: Double, lon: Double, name: String) {
         WearMapNative.nativeDirectionSet(direction, lat, lon, name)
         save()
@@ -43,6 +45,9 @@ internal interface DirectionTarget {
     /** Latitude and longitude, null without one. */
     val target: Pair<Double, Double>?
 
+    /** Empty for a point told by its coordinates, or without one. */
+    val name: String
+
     /** The [name] may be empty. */
     fun set(lat: Double, lon: Double, name: String)
 
@@ -64,6 +69,14 @@ internal data class DirectionMarks(
     /** Of the distance. */
     val text: Pair<Float, Float>?,
 ) {
+    /** A tap there takes the direction: the core's rule. */
+    fun isTapped(x: Float, y: Float, radiusPx: Float): Boolean {
+        val marks = listOf(target, edge).flatMap { mark ->
+            listOf(if (mark == null) 0.0 else 1.0, mark?.first?.toDouble() ?: 0.0, mark?.second?.toDouble() ?: 0.0)
+        }
+        return WearMapNative.nativeIsOnDirectionMark(marks.toDoubleArray(), x, y, radiusPx)
+    }
+
     companion object {
         fun read(values: DoubleArray): DirectionMarks {
             // Whether it is shown, x, y.

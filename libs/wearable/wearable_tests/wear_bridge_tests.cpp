@@ -1524,6 +1524,12 @@ UNIT_TEST(WearBridge_PickIsTheCore)
   TEST_ALMOST_EQUAL_ABS(stop.Get<double>(), view.m_lat, 1e-9, ());
   TEST_NOT_EQUAL(Bytes(map.Pick(view.m_lat, view.m_lon, view.m_zoom, user)).Get<uint8_t>(),
                  static_cast<uint8_t>(wearable::PickedPoint::Kind::Stop), ());
+
+  // So does the point of a direction.
+  Bytes direction(map.Pick(view.m_lat + 1e-6, view.m_lon, view.m_zoom, user, {},
+                           wearable::PointDirection::Target{{view.m_lat, view.m_lon}, "Hut"}));
+  TEST_EQUAL(direction.Get<uint8_t>(), static_cast<uint8_t>(wearable::PickedPoint::Kind::Direction), ());
+  TEST_EQUAL(direction.GetString(), "Hut", ());
 }
 
 UNIT_TEST(WearBridge_PickMarkIsTheCore)
@@ -1561,12 +1567,13 @@ UNIT_TEST(WearBridge_DirectionIsTheCore)
   {
     for (auto const & position : {std::optional(user), std::optional<ms::LatLon>()})
     {
-      auto const values = map.GetDirectionMarks(view, target, position, screen, 0.3, textSize);
+      m2::RectD const wayName(180, 230, 330, 270);
+      auto const values = map.GetDirectionMarks(view, target, position, screen, 0.3, textSize, wayName);
       std::optional<m2::PointD> point;
       if (position)
         point = mercator::FromLatLon(*position);
       auto const marks =
-          framework.GetDirectionMarks(viewport, mercator::FromLatLon(target), point, screen, 0.3, textSize);
+          framework.GetDirectionMarks(viewport, mercator::FromLatLon(target), point, screen, 0.3, textSize, wayName);
       TEST_EQUAL(values.size(), 10, ());
       auto const test = [&](size_t at, std::optional<m2::PointD> const & mark)
       {

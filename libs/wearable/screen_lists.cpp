@@ -54,6 +54,8 @@ std::vector<PlaceAction> GetPlaceActions(PlaceState const & state)
   using enum PlaceAction;
   if (state.m_isRoutePoint)
     return {RemovePoint};
+  if (state.m_isDirectionTarget)
+    return {ClearDirection};
   auto const mark = state.m_isMarked ? RemoveFromMarks : AddToMarks;
   // A place does not change the route being followed.
   if (state.m_phase == OutingPhase::Navigating)
@@ -218,6 +220,7 @@ std::string DebugPrint(PlaceAction action)
   case PlaceAction::AddDestination: return "AddDestination";
   case PlaceAction::RemovePoint: return "RemovePoint";
   case PlaceAction::Direction: return "Direction";
+  case PlaceAction::ClearDirection: return "ClearDirection";
   case PlaceAction::AddToMarks: return "AddToMarks";
   case PlaceAction::RemoveFromMarks: return "RemoveFromMarks";
   }

@@ -46,6 +46,7 @@ std::string DebugPrint(PickedPoint::Kind kind)
   case PickedPoint::Kind::Place: return "Place";
   case PickedPoint::Kind::Junction: return "Junction";
   case PickedPoint::Kind::Stop: return "Stop";
+  case PickedPoint::Kind::Direction: return "Direction";
   }
   UNREACHABLE();
 }

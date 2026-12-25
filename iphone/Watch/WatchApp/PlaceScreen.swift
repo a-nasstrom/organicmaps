@@ -124,10 +124,7 @@ struct PlaceScreen: View {
   }
 
   private var distance: String? {
-    guard let location = model.myLocation else { return nil }
-    let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
-                                                    longitude: place.coordinate.longitude))
-    return WatchDistance(value: meters, unit: .meters).formatted
+    model.distanceText(to: place)
   }
 
   /// The rows of the phone's place page that a watch can use: no links to open in a browser.
@@ -413,6 +410,8 @@ struct PlaceCard: View {
           HStack(spacing: 6) {
             if place.routePoint != nil {
               mark(of: place)
+            } else if place.isDirection {
+              MarkPartsView(parts: WatchPickMarkPart.directionTarget(in: model.view), side: 24)
             }
             VStack(alignment: .leading, spacing: 0) {
               if app.isSelectionUnnamed {
@@ -421,8 +420,9 @@ struct PlaceCard: View {
                   Text(app.selectionTitle)
                     .lineLimit(1)
                   Text(app.selectionTitle.replacingOccurrences(of: ", ", with: ",\n"))
-                    // Lower beside the panel, for the point to be seen over the card on 40 mm.
-                    .font((isBesidePanel ? Font.system(size: 11) : .footnote).weight(.semibold).monospacedDigit())
+                    // Lower beside the panel, for the point to be seen over the card on 40 mm; narrower beside a mark.
+                    .font((isBesidePanel || place.hasMark ? Font.system(size: 11) : .footnote)
+                      .weight(.semibold).monospacedDigit())
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 }
@@ -470,12 +470,23 @@ struct PlaceCard: View {
     if let elevation = app.selectionElevation {
       facts.append("▲ " + Measurement.altitude(Int(elevation.rounded())))
     }
-    if let location = model.myLocation {
-      let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
-                                                      longitude: place.coordinate.longitude))
-      facts.append(WatchDistance(value: meters, unit: .meters).formatted)
+    if let distance = model.distanceText(to: place) {
+      facts.append(distance)
     }
     return facts.isEmpty ? nil : facts.joined(separator: " · ")
+  }
+}
+
+private extension MapModel {
+  /// From the user; the direction's as on the map: another formula may round it to another number beside it.
+  func distanceText(to place: SelectedPlace) -> String? {
+    guard let location = myLocation else { return nil }
+    if place.isDirection, direction.isSet {
+      return direction.distance(from: location.coordinate)
+    }
+    let meters = location.distance(from: CLLocation(latitude: place.coordinate.latitude,
+                                                    longitude: place.coordinate.longitude))
+    return WatchDistance(value: meters, unit: .meters).formatted
   }
 }
 
@@ -548,7 +559,7 @@ extension WatchPlaceAction {
     case .routeFrom: .start
     case .addStop: .addPoint
     case .addDestination: .addNext
-    case .removePoint: .remove
+    case .removePoint, .clearDirection: .remove
     case .direction: .direction
     case .addToMarks: .save
     case .removeFromMarks: .saved
@@ -564,6 +575,7 @@ extension WatchPlaceAction {
     case .addDestination: L("route_add_destination")
     case .removePoint: L(kind == .stop ? "placepage_remove_stop" : "delete")
     case .direction: L("watch_direction")
+    case .clearDirection: L("watch_clear_direction")
     case .addToMarks: L("watch_add_to_marks")
     case .removeFromMarks: L("watch_remove_from_marks")
     @unknown default: ""
@@ -580,8 +592,9 @@ extension AppModel {
     return WatchLists.placeActions(phase: navigator.outingPhase, isRecording: navigator.activity != nil,
                                    isAlongTrack: navigator.isFollowingTrack,
                                    isAddingDestinations: navigator.isAppending,
-                                   isRoutePoint: selection.routePoint != nil, hasPhoneRoute: isShowingPhoneRoute,
-                                   isMarked: isMarked)
+                                   isRoutePoint: selection.routePoint != nil,
+                                   isDirectionTarget: selection.isDirection && hasDirection,
+                                   hasPhoneRoute: isShowingPhoneRoute, isMarked: isMarked)
       .compactMap { WatchPlaceAction(rawValue: $0.intValue) }
   }
 
@@ -598,7 +611,11 @@ extension AppModel {
     case .removePoint:
       removeSelectedRoutePoint()
       closePlace()
-    case .direction: showDirection(to: name, latitude: latitude, longitude: longitude)
+    case .direction:
+      showDirection(to: isSelectionUnnamed ? "" : name, latitude: latitude, longitude: longitude)
+    case .clearDirection:
+      clearDirection()
+      closePlace()
     case .addToMarks: library.save(name: name, latitude: latitude, longitude: longitude)
     case .removeFromMarks: library.unsave(latitude, longitude)
     @unknown default: break

@@ -74,6 +74,8 @@ enum class PlaceAction : uint8_t
   RemovePoint,
   // Where it lies in a straight line (point_direction.hpp).
   Direction,
+  // The place is where the direction leads: it is shown no more.
+  ClearDirection,
   AddToMarks,
   RemoveFromMarks,
 };
@@ -89,6 +91,8 @@ struct PlaceState
   bool m_isAddingDestinations = false;
   // The place is the route's start, stop or finish.
   bool m_isRoutePoint = false;
+  // The place is the point the direction to which is shown, by its mark on the map (IsOnDirectionMark, Pick).
+  bool m_isDirectionTarget = false;
   // The phone's route is shown: no direction beside it.
   bool m_hasPhoneRoute = false;
   bool m_isMarked = false;

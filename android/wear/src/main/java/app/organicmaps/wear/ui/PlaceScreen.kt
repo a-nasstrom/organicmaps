@@ -54,7 +54,6 @@ import app.organicmaps.wear.core.WearStrings
 import app.organicmaps.wear.map.OpeningHours
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
-import app.organicmaps.wear.map.distanceTo
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 import java.util.Calendar
 
@@ -200,7 +199,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
     val facts =
         listOfNotNull(
             info?.types?.takeIf { it.isNotEmpty() },
-            state.model.distanceTo(place.lat, place.lon)?.let(PlaceTexts::distance),
+            state.distanceText(place),
             elevation?.let(PlaceTexts::altitude),
         )
     // Centered, as the top of a round screen is narrow.
