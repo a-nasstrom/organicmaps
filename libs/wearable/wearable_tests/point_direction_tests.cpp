@@ -391,6 +391,31 @@ UNIT_TEST(PointDirection_OnTheMap)
   }
 }
 
+UNIT_TEST(PointDirection_Tapped)
+{
+  double constexpr kRadius = 22;
+  auto const test = [](DirectionMarks const & marks, m2::PointD const & mark)
+  {
+    for (int degrees = 0; degrees < 360; degrees += 45)
+    {
+      TEST(IsOnDirectionMark(marks, mark + GetWay(degrees) * (kRadius - 0.1), kRadius), (degrees));
+      TEST(!IsOnDirectionMark(marks, mark + GetWay(degrees) * (kRadius + 0.1), kRadius), (degrees));
+    }
+  };
+  for (bool const isRound : {false, true})
+  {
+    Screen const screen = MakeScreen(isRound);
+    auto const seen = GetDirectionMarks(MakeScene(screen, 0, {30, -40}));
+    TEST(seen.m_target && !seen.m_edge, ());
+    test(seen, *seen.m_target);
+    // The target is out of the map: its mark is at the edge.
+    auto const away = GetDirectionMarks(MakeScene(screen, 0, {3000, -4000}));
+    TEST(!away.m_target && away.m_edge, ());
+    test(away, *away.m_edge);
+  }
+  TEST(!IsOnDirectionMark({}, {0, 0}, kRadius), ("Not shown"));
+}
+
 UNIT_TEST(PointDirection_Marks)
 {
   for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})

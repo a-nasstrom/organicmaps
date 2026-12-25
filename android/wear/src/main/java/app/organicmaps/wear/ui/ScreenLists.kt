@@ -33,6 +33,7 @@ internal object ScreenLists {
         ADD_DESTINATION,
         REMOVE_POINT,
         DIRECTION,
+        CLEAR_DIRECTION,
         ADD_TO_MARKS,
         REMOVE_FROM_MARKS,
     }

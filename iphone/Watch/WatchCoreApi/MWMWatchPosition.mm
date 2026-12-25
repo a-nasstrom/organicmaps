@@ -63,6 +63,7 @@ SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddStop);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddDestination);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemovePoint);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, Direction);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ClearDirection);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddToMarks);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemoveFromMarks);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);

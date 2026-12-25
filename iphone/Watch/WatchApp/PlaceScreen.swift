@@ -548,7 +548,7 @@ extension WatchPlaceAction {
     case .routeFrom: .start
     case .addStop: .addPoint
     case .addDestination: .addNext
-    case .removePoint: .remove
+    case .removePoint, .clearDirection: .remove
     case .direction: .direction
     case .addToMarks: .save
     case .removeFromMarks: .saved
@@ -564,6 +564,7 @@ extension WatchPlaceAction {
     case .addDestination: L("route_add_destination")
     case .removePoint: L(kind == .stop ? "placepage_remove_stop" : "delete")
     case .direction: L("watch_direction")
+    case .clearDirection: L("watch_clear_direction")
     case .addToMarks: L("watch_add_to_marks")
     case .removeFromMarks: L("watch_remove_from_marks")
     @unknown default: ""
@@ -599,6 +600,9 @@ extension AppModel {
       removeSelectedRoutePoint()
       closePlace()
     case .direction: showDirection(to: name, latitude: latitude, longitude: longitude)
+    case .clearDirection:
+      clearDirection()
+      closePlace()
     case .addToMarks: library.save(name: name, latitude: latitude, longitude: longitude)
     case .removeFromMarks: library.unsave(latitude, longitude)
     @unknown default: break

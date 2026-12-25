@@ -55,6 +55,7 @@ typedef NS_ENUM(NSInteger, MWMWatchPlaceAction) {
   MWMWatchPlaceActionAddDestination,
   MWMWatchPlaceActionRemovePoint,
   MWMWatchPlaceActionDirection,
+  MWMWatchPlaceActionClearDirection,
   MWMWatchPlaceActionAddToMarks,
   MWMWatchPlaceActionRemoveFromMarks,
 } NS_SWIFT_NAME(WatchPlaceAction);

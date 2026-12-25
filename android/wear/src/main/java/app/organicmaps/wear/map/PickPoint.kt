@@ -26,6 +26,9 @@ internal data class PickedPoint(
 
         /** Of the route, that may be taken out. */
         STOP,
+
+        /** The point the direction to which is shown, to clear it. */
+        DIRECTION,
     }
 
     /** The map slides to it. */

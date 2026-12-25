@@ -426,6 +426,8 @@ typedef NS_ENUM(NSInteger, MWMWatchPickedKind) {
   MWMWatchPickedKindJunction,
   /// Of the route, to take it out.
   MWMWatchPickedKindStop,
+  /// The point the direction to which is shown, to clear it.
+  MWMWatchPickedKindDirection,
 } NS_SWIFT_NAME(WatchPickedKind);
 
 /// What is under the mark while a point of the map is chosen.

@@ -64,11 +64,22 @@ internal fun AppState.perform(action: PlaceAction) {
     }
     when (action) {
         PlaceAction.ROUTE_TO -> route(Navigator::routeTo)
+
         PlaceAction.ROUTE_FROM -> route(Navigator::routeFrom)
+
         PlaceAction.ADD_STOP -> route(Navigator::addStop)
+
         PlaceAction.ADD_DESTINATION -> route(Navigator::appendDestination)
+
         PlaceAction.REMOVE_POINT -> removeSelectedRoutePoint()
+
         PlaceAction.DIRECTION -> showDirection(place, title)
+
+        PlaceAction.CLEAR_DIRECTION -> {
+            clearSelection()
+            direction.clear()
+        }
+
         PlaceAction.ADD_TO_MARKS, PlaceAction.REMOVE_FROM_MARKS -> toggleSaved(place, title)
     }
 }
@@ -106,6 +117,9 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
         }
 
         PlaceAction.DIRECTION -> PlaceActionLook(R.drawable.ic_direction, R.string.watch_direction, white)
+
+        PlaceAction.CLEAR_DIRECTION ->
+            PlaceActionLook(R.drawable.ic_route_remove, R.string.watch_clear_direction, palette.bin)
 
         PlaceAction.ADD_TO_MARKS ->
             PlaceActionLook(R.drawable.ic_heart, R.string.watch_add_to_marks, palette.heartOutline)

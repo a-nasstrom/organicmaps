@@ -1147,6 +1147,7 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Point);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Place);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Stop);
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Direction);
 #undef SAME_NUMBER
 
 @implementation MWMWatchPicked
