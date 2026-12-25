@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The labels over the map's frame, a layer of their own: the frame is moved, turned and scaled to the camera, a label
 /// only goes to its place there, upright and in its size, but a text along a line turns with the line. The user's marks
-/// are among them. On an outing the name of the way being followed is under the position.
+/// are among them. On an outing the name of the way being followed is by the position.
 struct MapLabelsView: View {
   @EnvironmentObject private var model: MapModel
   @ObservedObject var layer: MapLayer
@@ -23,10 +23,9 @@ struct MapLabelsView: View {
       .overlay {
         // Over the map's labels, under the name of the way: the line does not cut it.
         ScaleRingView(ring: model.scaleRing)
-        if let position = layer.position, let wayName = layer.frame?.labels.wayName {
+        if let frame = layer.wayNameFrame, let wayName = layer.frame?.labels.wayName {
           Image(decorative: wayName.image, scale: model.scale)
-            .position(x: position.point.x + wayName.centerPx.x / model.scale,
-                      y: position.point.y + wayName.centerPx.y / model.scale)
+            .position(x: frame.midX, y: frame.midY)
         }
       }
       .allowsHitTesting(false)

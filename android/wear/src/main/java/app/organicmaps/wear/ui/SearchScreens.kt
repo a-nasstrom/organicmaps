@@ -34,7 +34,7 @@ import androidx.wear.input.wearableExtender
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.FoundPlace
-import app.organicmaps.wear.map.distanceTo
+import app.organicmaps.wear.map.distanceText
 
 /**
  * As the phone's search (SearchScreen in the watchOS app): a query typed or dictated in the system's input, the recent
@@ -132,7 +132,7 @@ private fun ListRows.foundRow(state: AppState, found: FoundPlace, closed: String
                 found.address.takeIf { it.isNotEmpty() },
             ).joinToString(SEPARATOR)
         // Read at once, not at the end of a running line: how far; closed in red, unknown hours tell nothing.
-        val distance = state.model.distanceTo(found.lat, found.lon)?.let(PlaceTexts::distance).orEmpty()
+        val distance = state.model.distanceText(found.lat, found.lon).orEmpty()
         val status = detailsText(distance, closed.takeIf { found.isClosed }, palette.danger)
         FilledTonalButton(
             onClick = { onShow(found) },
