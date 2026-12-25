@@ -90,7 +90,7 @@ internal fun ListScreen(
         ) {
             val rows = ListRows(this, spec, target)
             rows.row { modifier, transformation ->
-                ListHeader(modifier = modifier, transformation = transformation) { ListTitle(title) }
+                ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
             }
             rows.content()
             rows.end()
@@ -123,7 +123,7 @@ internal fun ListRows.menuRow(item: MenuItem) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-            label = { RowLabel(stringResource(item.title)) },
+            label = { Marquee(stringResource(item.title)) },
             secondaryLabel = item.subtitle?.let { { Marquee(it) } },
             colors =
                 if (item.isStop) {
@@ -156,7 +156,7 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
                         modifier = modifier,
                         transformation = transformation,
                         icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null) },
-                        label = { RowLabel(updateMaps) },
+                        label = { Marquee(updateMaps) },
                     )
                 }
             }
@@ -374,7 +374,7 @@ internal fun <T> ChoiceScreen(
                     onSelect = { onSelect(value) },
                     modifier = modifier,
                     transformation = transformation,
-                    label = { RowLabel(label) },
+                    label = { Marquee(label) },
                     secondaryLabel = hint(value)?.let { { RowHint(stringResource(it)) } },
                 )
             }
@@ -550,7 +550,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
                 modifier = modifier,
                 transformation = transformation,
                 colors = ButtonDefaults.buttonColors(containerColor = CONTINUE, contentColor = Color.White),
-                label = { RowLabel(continueLabel) },
+                label = { Marquee(continueLabel) },
             )
         }
         row { modifier, transformation ->
@@ -558,7 +558,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
                 onClick = { onAnswer(false) },
                 modifier = modifier,
                 transformation = transformation,
-                label = { RowLabel(laterLabel) },
+                label = { Marquee(laterLabel) },
             )
         }
     }
@@ -577,7 +577,7 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
             onCheckedChange = onChange,
             modifier = modifier,
             transformation = transformation,
-            label = { RowLabel(stringResource(label)) },
+            label = { Marquee(stringResource(label)) },
             secondaryLabel = hint?.let { { RowHint(stringResource(it)) } },
         )
     }
@@ -589,8 +589,8 @@ private fun ListRows.choice(label: Int, onClick: () -> Unit, value: (@Composable
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { RowLabel(stringResource(label)) },
-            secondaryLabel = value?.let { { RowLabel(it()) } },
+            label = { Marquee(stringResource(label)) },
+            secondaryLabel = value?.let { { Marquee(it()) } },
         )
     }
 }

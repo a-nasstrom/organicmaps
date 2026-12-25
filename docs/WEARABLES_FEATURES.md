@@ -1962,6 +1962,24 @@ with Health allowed, the workout in the Fitness app of the paired iPhone with it
 
 History: step 1 of the plan.
 
+## Long lines
+
+What the user sees: in the menus, the settings, the search, the route's screens and the lists a row's title and value,
+and the title of a screen or a question, stand in one line. One that does not fit runs along, still for 2 s at its
+start.
+
+Rules:
+- One running line, not two lines: the owner's choice of 2026-12-25, the same on both watches.
+- Wrapped are only sentences: a hint under a row (`RowHint` on Wear OS), a note in a list, the notes before the
+  permissions, the notices beside the [side panel](#the-side-panel), the row of the version; and what is read whole on a
+  place's page, in two lines: its coordinates and whether it is open (`WrappingText`).
+- A found place's distance and "Closed" have a line of their own that does not run.
+- On Wear OS a running line fades out over 6 dp at its ends, and at the rim of a round screen where the rim comes first,
+  rather than being cut there. A line that fits is not faded.
+
+Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
+then running. Tests: `MarqueeFadeTest`.
+
 ## GPS simulator
 
 What it is: a development tool, not part of the app: fixes along a route or a line every 20 m (the

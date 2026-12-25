@@ -159,7 +159,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
                     onClick = actions.onMap,
                     modifier = modifier,
                     transformation = transformation,
-                    label = { RowLabel(stringResource(R.string.search_show_on_map)) },
+                    label = { Marquee(stringResource(R.string.search_show_on_map)) },
                 )
             }
         }
@@ -208,8 +208,8 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: (
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_bookmarks), contentDescription = null) },
-            label = { RowLabel(stringResource(R.string.save)) },
-            secondaryLabel = { RowLabel(stringResource(R.string.core_my_places)) },
+            label = { Marquee(stringResource(R.string.save)) },
+            secondaryLabel = { Marquee(stringResource(R.string.core_my_places)) },
             colors = ButtonDefaults.buttonColors(containerColor = palette.good, contentColor = palette.fillText),
         )
     }
@@ -224,12 +224,12 @@ private fun KeepOrDelete(onKeep: () -> Unit, onDelete: () -> Unit) {
         FilledTonalButton(
             onClick = onKeep,
             modifier = Modifier.weight(1f),
-            label = { RowLabel(stringResource(R.string.watch_keep)) },
+            label = { FittingMarquee(stringResource(R.string.watch_keep)) },
         )
         FilledTonalButton(
             onClick = onDelete,
             modifier = Modifier.weight(1f),
-            label = { RowLabel(stringResource(R.string.delete)) },
+            label = { FittingMarquee(stringResource(R.string.delete)) },
             colors = ButtonDefaults.filledTonalButtonColors(contentColor = palette.danger),
         )
     }
@@ -242,7 +242,7 @@ private fun ListRows.doneRow(onDone: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-            label = { RowLabel(stringResource(R.string.done)) },
+            label = { Marquee(stringResource(R.string.done)) },
             colors = ButtonDefaults.buttonColors(containerColor = palette.good, contentColor = palette.fillText),
         )
     }
@@ -294,7 +294,7 @@ private fun ListRows.deleteRow(onClick: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-            label = { RowLabel(stringResource(R.string.delete)) },
+            label = { Marquee(stringResource(R.string.delete)) },
             colors = dangerButtonColors(),
         )
     }

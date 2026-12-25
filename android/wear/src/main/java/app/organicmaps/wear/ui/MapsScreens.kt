@@ -78,7 +78,7 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> 
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                label = { RowLabel(labels.download) },
+                label = { Marquee(labels.download) },
             )
         }
         // As the watchOS app's Maps: those downloaded on the phone, sent over.
@@ -88,7 +88,7 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> 
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_phone), contentDescription = null) },
-                label = { RowLabel(stringResource(R.string.watch_from_phone)) },
+                label = { Marquee(stringResource(R.string.watch_from_phone)) },
             )
         }
     }
@@ -129,7 +129,7 @@ private fun ListRows.updateAll(maps: MapsState, labels: MapsLabels, refused: Lon
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = palette.good) },
-            label = { RowLabel(labels.updateAll) },
+            label = { Marquee(labels.updateAll) },
             secondaryLabel = {
                 Marquee(
                     when {
@@ -452,7 +452,7 @@ private fun ListRows.downloadAll(
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-            label = { RowLabel(labels.downloadAll) },
+            label = { Marquee(labels.downloadAll) },
             secondaryLabel = {
                 Marquee(
                     when {
@@ -613,7 +613,7 @@ private fun DeleteMapDialog(
     AlertDialog(
         visible = map != null,
         onDismissRequest = onDismiss,
-        title = { ListTitle(map?.let { names[it.id] ?: it.id }.orEmpty()) },
+        title = { Marquee(map?.let { names[it.id] ?: it.id }.orEmpty()) },
         text = { Text(stringResource(R.string.downloader_delete_map)) },
         confirmButton = {
             AlertDialogDefaults.ConfirmButton(onClick = {
