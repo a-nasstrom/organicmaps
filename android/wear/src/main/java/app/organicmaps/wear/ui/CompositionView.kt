@@ -64,16 +64,16 @@ private fun Shares(
 ) {
     if (shares.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Marquee(title, style = MaterialTheme.typography.labelSmall)
+        Marquee(title, Modifier.withinScreen(), MaterialTheme.typography.labelSmall)
         Row(
-            modifier = Modifier.fillMaxWidth().height(BAR_HEIGHT).clip(CircleShape),
+            modifier = Modifier.fillMaxWidth().withinScreen().height(BAR_HEIGHT).clip(CircleShape),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             for ((index, share) in shares) {
                 Box(Modifier.weight(share.toFloat()).fillMaxHeight().background(colors[index]))
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.withinScreen(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((index, share) in shares) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

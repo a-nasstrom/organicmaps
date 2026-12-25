@@ -156,7 +156,7 @@ internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
         }
         val previewed = trails.previewShape.takeIf { trail.isSame(trails.preview?.trail) }
         val shape = previewed ?: trails.shapeOf(trail)
-        shape?.elevation?.let { plain { ElevationChart(it, trail.kind.routeType, passedMeters = shape.entryMeters) } }
+        shape?.elevation?.let { lines { ElevationChart(it, trail.kind.routeType, passedMeters = shape.entryMeters) } }
     }
 }
 

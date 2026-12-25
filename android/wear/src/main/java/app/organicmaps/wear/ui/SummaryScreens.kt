@@ -141,12 +141,12 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
             plain { Hint(R.string.watch_short_workout) }
             plain { KeepOrDelete(onKeep = { isShortKept = true }, onDelete = { isDeleting = true }) }
         }
-        plain { Totals(summary, analysis, settings.imperialUnits) }
+        lines { Totals(summary, analysis, settings.imperialUnits) }
         charts(summary, analysis, maxHeartRate, settings.imperialUnits)
-        composition?.let { if (surfaces.isNotEmpty()) plain { CompositionView(it) } }
-        if (summary.laps.isNotEmpty()) plain { LapsTable(summary.laps) }
+        composition?.let { if (surfaces.isNotEmpty()) lines { CompositionView(it) } }
+        if (summary.laps.isNotEmpty()) lines { LapsTable(summary.laps) }
         if (analysis.splits.isNotEmpty()) {
-            plain { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
+            lines { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
         }
         // The same end as on watchOS: just ended, Done first and prominent (Save, as the phone asks when its track
         // recording stops, saves the way and is done); the way on the map; Delete, which asks once.
@@ -327,7 +327,7 @@ private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial:
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         tiles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.withinScreen(), Arrangement.spacedBy(4.dp)) {
                 row.forEach { (title, tone, value) ->
                     ValueTile(TitledValue(title, tone.color, value.orEmpty()), Modifier.weight(1f))
                 }
@@ -341,13 +341,13 @@ private fun ListRows.charts(summary: WorkoutSummary, analysis: WorkoutAnalysis, 
     val samples = summary.samples
     val readings = summary.readings
     if (samples.count { it.heartRate != null } > 1) {
-        plain { HeartRateChart(samples, readings.averageHeartRate, readings.maxHeartRate, maxHeartRate) }
+        lines { HeartRateChart(samples, readings.averageHeartRate, readings.maxHeartRate, maxHeartRate) }
         // Why the zones are missing, and where to set them.
         if (maxHeartRate <= 0) plain { Hint(R.string.watch_heart_zones_hint) }
     }
-    if (analysis.zoneSeconds.any { it > 0 }) plain { Zones(analysis.zoneSeconds, maxHeartRate) }
-    if (analysis.maxSpeed > 0) plain { SpeedChart(samples, analysis.maxSpeed, imperial) }
-    if (samples.count { it.altitude != null } > 1) plain { AltitudeChart(samples) }
+    if (analysis.zoneSeconds.any { it > 0 }) lines { Zones(analysis.zoneSeconds, maxHeartRate) }
+    if (analysis.maxSpeed > 0) lines { SpeedChart(samples, analysis.maxSpeed, imperial) }
+    if (samples.count { it.altitude != null } > 1) lines { AltitudeChart(samples) }
 }
 
 // The zones the workout was in, the hardest on top: the beats, a bar of its share and its time.
@@ -357,6 +357,7 @@ private fun Zones(seconds: List<Double>, maxHeartRate: Int) {
     Table(R.string.watch_heart_rate_zones) {
         for (zone in seconds.indices.reversed().filter { seconds[it] > 0 }) {
             Row(
+                modifier = Modifier.withinScreen(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -385,7 +386,7 @@ private fun zoneStart(zone: Int) = 0.5 + zone / 10.0
 private fun LapsTable(laps: List<Lap>) {
     Table(R.string.watch_laps) {
         laps.forEachIndexed { index, lap ->
-            Row {
+            Row(Modifier.withinScreen()) {
                 Cell("${index + 1}", Modifier.width(NUMBER_WIDTH), Metric.Tone.TIME.color)
                 Cell(PlaceTexts.distance(lap.meters), Modifier.weight(1f))
                 Cell(WorkoutTexts.elapsed(lap.seconds))
@@ -401,7 +402,7 @@ private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType?, u
     Table(R.string.watch_splits) {
         splits.forEachIndexed { index, split ->
             val color = if (split.isFastest) palette.accent else palette.primaryText
-            Row {
+            Row(Modifier.withinScreen()) {
                 Cell(
                     splitNumber(split, index, unitMeters),
                     Modifier.width(NUMBER_WIDTH),
@@ -436,7 +437,7 @@ private fun Table(title: Int, rows: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Marquee(stringResource(title), style = MaterialTheme.typography.labelSmall)
+        Marquee(stringResource(title), Modifier.withinScreen(), MaterialTheme.typography.labelSmall)
         rows()
     }
 }
