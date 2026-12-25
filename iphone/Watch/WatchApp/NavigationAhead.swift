@@ -40,7 +40,7 @@ struct AheadScreen: View {
         }
       }
     }
-    .navigationTitle(L("watch_ahead"))
+    .screenTitle(L("watch_ahead"))
   }
 }
 

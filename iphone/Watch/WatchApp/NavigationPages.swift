@@ -74,7 +74,7 @@ struct NavigationStatsScreen: View {
     .tabViewStyle(.verticalPage)
     // Not on the controls' page, which is gone with the wrist down and could not tell that it is not seen any more.
     .seenNotice(notice, on: .cards, isOnTop: page == Self.controlsPage && app.path.last == .navigationStats)
-    .navigationTitle(navigator.destination?.name ?? L("watch_workout"))
+    .screenTitle(navigator.destination?.name ?? L("watch_workout"))
     .sheet(item: $changing) { change in
       MetricChoices(choices: choices(replacing: change.metric)) { metric in
         replace(change.metric, with: metric)
@@ -198,7 +198,7 @@ struct NavigationStatsScreen: View {
 
   /// A row under the cards, of their surface.
   private func row(_ title: String, _ image: String) -> some View {
-    RowLabel(L(title), systemImage: image)
+    MarqueeLabel(L(title), systemImage: image)
       .foregroundStyle(palette.primaryText)
       .padding(.horizontal, 10)
       .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -210,7 +210,7 @@ struct NavigationStatsScreen: View {
   @ViewBuilder private var healthAccess: some View {
     if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
       Button(action: workout.askHealth) {
-        RowLabel(L("watch_health_allow"), systemImage: "heart.fill")
+        MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
       }
       .tint(palette.heart)
     }
@@ -357,9 +357,9 @@ private struct MetricChoices: View {
       Button {
         onPick(metric)
       } label: {
-        RowText(metric.title)
+        MarqueeText(text: metric.title)
       }
     }
-    .navigationTitle(L("watch_show_here"))
+    .screenTitle(L("watch_show_here"))
   }
 }

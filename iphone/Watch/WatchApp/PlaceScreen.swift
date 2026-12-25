@@ -38,7 +38,7 @@ struct PlaceScreen: View {
           withAnimation { showsDetails.toggle() }
         } label: {
           HStack {
-            RowText(L("details"))
+            MarqueeText(text: L("details"))
             Spacer()
             Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
               .font(.footnote)
@@ -59,7 +59,7 @@ struct PlaceScreen: View {
           if let url = URL(string: MWMWatchMap.shareURL(at: place.coordinate, zoom: model.zoom, name: place.name ?? "")) {
             let subject = place.name.map { String(format: L("share_place_subject"), $0) } ?? L("share_place_subject_default")
             ShareLink(item: url, subject: Text(subject), message: Text(subject)) {
-              RowLabel(L("share"), systemImage: "square.and.arrow.up")
+              MarqueeLabel(L("share"), systemImage: "square.and.arrow.up")
             }
           }
         }
@@ -204,7 +204,7 @@ struct PlaceScreen: View {
           Label(info.wheelchair, systemImage: "figure.roll")
         }
         if let internet = info.hasInternet {
-          RowLabel(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi", style: .footnote)
+          MarqueeLabel(L(internet.boolValue ? "yes_available" : "no_available"), systemImage: "wifi")
         }
         if info.hasAtm {
           Label(NSLocalizedString("type.amenity.atm", tableName: "LocalizableTypes", comment: ""),

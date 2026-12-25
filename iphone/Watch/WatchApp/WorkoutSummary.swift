@@ -297,7 +297,7 @@ struct NavigationsScreen: View {
           .frame(maxWidth: .infinity)
       }
     }
-    .navigationTitle(L("history"))
+    .screenTitle(L("history"))
   }
 }
 
@@ -434,7 +434,7 @@ struct WorkoutSummaryScreen: View {
             Label(L(title.key), systemImage: title.image)
               .lineLimit(1)
               .fixedSize()
-            RowText(L(title.key), style: .headline)
+            MarqueeText(text: L(title.key))
           }
           .font(.headline)
           .foregroundStyle(summary.reached ? palette.good : palette.accent)
@@ -641,7 +641,7 @@ struct WorkoutSummaryScreen: View {
             WKInterfaceDevice.current().play(.success)
             navigator.arrival = nil
           } label: {
-            RowLabel(L("save"), systemImage: "square.and.arrow.down")
+            MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
               .foregroundStyle(palette.fillText)
           }
           .buttonStyle(.borderedProminent)
@@ -650,7 +650,7 @@ struct WorkoutSummaryScreen: View {
           Button {
             navigator.arrival = nil
           } label: {
-            RowLabel(L("done"), systemImage: "checkmark")
+            MarqueeLabel(L("done"), systemImage: "checkmark")
               .foregroundStyle(palette.fillText)
           }
           .buttonStyle(.borderedProminent)
