@@ -61,6 +61,12 @@ internal fun BookmarksScreen(state: AppState, links: BookmarkLinks) {
                     onClick = { library.setAllVisible(allHidden) },
                     modifier = modifier,
                     transformation = transformation,
+                    icon = {
+                        IconSlot(EYE) {
+                            val icon = if (allHidden) R.drawable.ic_visible else R.drawable.ic_hidden
+                            Icon(painterResource(icon), contentDescription = null)
+                        }
+                    },
                     label = {
                         Marquee(
                             stringResource(
@@ -77,7 +83,7 @@ internal fun BookmarksScreen(state: AppState, links: BookmarkLinks) {
                 onClick = links.phone,
                 modifier = modifier,
                 transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
+                icon = { IconSlot(EYE) { Icon(painterResource(R.drawable.ic_import), contentDescription = null) } },
                 label = { Marquee(stringResource(R.string.bookmarks_import)) },
             )
         }
@@ -136,7 +142,9 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
                     onClick = { isDeleting = true },
                     modifier = modifier,
                     transformation = transformation,
-                    icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
+                    icon = {
+                        IconSlot(THUMBNAIL) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) }
+                    },
                     label = { Marquee(stringResource(R.string.delete_list)) },
                     colors = dangerButtonColors(),
                 )
@@ -167,7 +175,9 @@ private fun ListRows.bookmarkRows(bookmarks: List<Bookmark>, onOpen: (Int) -> Un
                 onClick = { onOpen(index) },
                 modifier = modifier,
                 transformation = transformation,
-                icon = { Box(Modifier.size(DOT).background(Color(bookmark.color), CircleShape)) },
+                icon = {
+                    IconSlot(THUMBNAIL) { Box(Modifier.size(DOT).background(Color(bookmark.color), CircleShape)) }
+                },
                 label = { Marquee(bookmark.name.ifEmpty { "–" }) },
             )
         }
