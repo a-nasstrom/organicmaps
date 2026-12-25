@@ -16,8 +16,6 @@
     <string name="later">後で</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">検索</string>
-    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
-    <string name="try_again">再実行</string>
     <string name="close">閉じる</string>
     <string name="download">ダウンロード</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
@@ -407,10 +405,10 @@
     <string name="watch_lap">ラップ</string>
     <!-- Apple Watch app: the section of the workout summary listing the laps marked by hand. -->
     <string name="watch_laps">ラップ</string>
-    <!-- Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. -->
-    <string name="watch_workout_interrupted">アプリが閉じられたためワークアウトが止まりました。続けますか、そのまま保存しますか、削除しますか？</string>
-    <!-- Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
-    <string name="watch_navigation_interrupted">アプリが閉じられたためナビゲーションが止まりました。続けますか、そのまま保存しますか、削除しますか？</string>
+    <!-- Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. -->
+    <string name="watch_workout_interrupted">アプリが閉じられたためワークアウトが止まりました。</string>
+    <!-- Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. -->
+    <string name="watch_navigation_interrupted">アプリが閉じられたためナビゲーションが止まりました。</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">削除しますか？元に戻せません。</string>
     <!-- Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
@@ -463,8 +461,6 @@
     <string name="watch_calories">カロリー</string>
     <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
     <string name="watch_phone_not_connected">スマートフォンが接続されていません。</string>
-    <!-- Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. -->
-    <string name="watch_go_on_with_watch">ウォッチで続ける</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">ナビゲーションを停止しますか？</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
@@ -535,8 +531,8 @@
     <string name="watch_start_point">出発地点</string>
     <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
     <string name="watch_loop_title">周回ルート</string>
-    <!-- Apple Watch app: a button that looks for round trips of the chosen length and difficulty. -->
-    <string name="watch_loop_find">ルートを探す</string>
+    <!-- The watches: a button that looks for round trips of the chosen length and difficulty; one short word. -->
+    <string name="watch_loop_find">探す</string>
     <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
     <string name="watch_loop_not_found">ここにはこの長さの周回ルートがありません。別の長さか出発地点をお試しください。</string>
     <!-- Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). -->

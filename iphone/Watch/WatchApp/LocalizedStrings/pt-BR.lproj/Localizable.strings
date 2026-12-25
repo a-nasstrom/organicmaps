@@ -623,11 +623,11 @@
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "Voltas";
 
-/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
-"watch_workout_interrupted" = "O treino parou quando o app foi fechado. Continuar, salvar como estava ou apagar?";
+/* Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "O treino parou quando o app foi fechado.";
 
-/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
-"watch_navigation_interrupted" = "A navegação parou quando o app foi fechado. Continuar, salvar como estava ou apagar?";
+/* Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "A navegação parou quando o app foi fechado.";
 
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Apagar? Não é possível desfazer.";
@@ -833,8 +833,8 @@
 /* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
 "watch_loop_title" = "Rota circular";
 
-/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
-"watch_loop_find" = "Encontrar rotas";
+/* The watches: a button that looks for round trips of the chosen length and difficulty; one short word. */
+"watch_loop_find" = "Encontrar";
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "Não há rota circular com essa distância aqui. Tente outra distância ou outro início.";

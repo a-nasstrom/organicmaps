@@ -623,11 +623,11 @@
 /* Apple Watch app: the section of the workout summary listing the laps marked by hand. */
 "watch_laps" = "Voltes";
 
-/* Apple Watch app: at a launch after the app was closed during a workout, asked over three buttons: Continue, Save and Delete. */
-"watch_workout_interrupted" = "L'entrenament es va aturar en tancar l'aplicació. Vols continuar-lo, desar-lo tal com era o esborrar-lo?";
+/* Apple Watch app: at a launch after the app was closed during a workout, told over three buttons: Continue, Save and Delete. */
+"watch_workout_interrupted" = "L'entrenament es va aturar en tancar l'aplicació.";
 
-/* Apple Watch app: at a launch after the app was closed while following a route, asked over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
-"watch_navigation_interrupted" = "La navegació es va aturar en tancar l'aplicació. Vols continuar-la, desar-la tal com era o esborrar-la?";
+/* Apple Watch app: at a launch after the app was closed while following a route, told over three buttons: Continue, Save and Delete. As watch_workout_interrupted, for a navigation. */
+"watch_navigation_interrupted" = "La navegació es va aturar en tancar l'aplicació.";
 
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Vols esborrar-ho? No es pot desfer.";
@@ -833,8 +833,8 @@
 /* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
 "watch_loop_title" = "Ruta circular";
 
-/* Apple Watch app: a button that looks for round trips of the chosen length and difficulty. */
-"watch_loop_find" = "Cerca rutes";
+/* The watches: a button that looks for round trips of the chosen length and difficulty; one short word. */
+"watch_loop_find" = "Cerca";
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "Aquí no hi ha cap ruta circular d'aquesta longitud. Proveu una altra longitud o un altre inici.";
