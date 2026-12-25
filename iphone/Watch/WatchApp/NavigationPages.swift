@@ -143,9 +143,9 @@ struct NavigationStatsScreen: View {
         ScrollView {
           VStack(spacing: 6) {
             OutingCards(height: geometry.size.height)
-            healthAccess
             // The pages of the metrics go on under the crown too; last what of the menu is wanted in an outing.
             Group {
+              healthAccess
               Button {
                 withAnimation { page = 0 }
               } label: {
@@ -196,11 +196,11 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  /// A row under the cards, of their surface.
+  /// A row under the cards, of their surface and margins. No color: red is Stop's here.
   private func row(_ title: String, _ image: String) -> some View {
     MarqueeLabel(L(title), systemImage: image)
       .foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 10)
+      .padding(.horizontal, 8)
       .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
       .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
       .contentShape(RoundedRectangle(cornerRadius: 14))
@@ -210,9 +210,8 @@ struct NavigationStatsScreen: View {
   @ViewBuilder private var healthAccess: some View {
     if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
       Button(action: workout.askHealth) {
-        MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
+        row("watch_health_allow", "heart.fill")
       }
-      .tint(palette.heart)
     }
   }
 
