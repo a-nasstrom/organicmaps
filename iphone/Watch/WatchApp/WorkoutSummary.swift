@@ -667,7 +667,7 @@ struct WorkoutSummaryScreen: View {
       Button(role: .destructive) {
         isDeleting = true
       } label: {
-        Label(L("delete"), systemImage: "trash")
+        MarqueeLabel(L("delete"), systemImage: "trash")
       }
     }
   }

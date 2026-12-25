@@ -112,6 +112,7 @@ struct RouteOverviewScreen: View {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
               .foregroundStyle(palette.good)
           }
+          .labelStyle(.row)
           Button(row: L("watch_from_start")) { navigator.followFromStart() }
         }
       }
@@ -137,6 +138,7 @@ struct RouteOverviewScreen: View {
             Image(systemName: "exclamationmark.triangle.fill")
               .foregroundStyle(palette.accent)
           }
+          .labelStyle(.row)
         }
         MissingMapsSection(ids: missing.ids)
       }
@@ -196,6 +198,7 @@ struct RouteOverviewScreen: View {
       Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
         .foregroundStyle(palette.good)
     }
+    .labelStyle(.row)
   }
 
   @ViewBuilder
@@ -268,6 +271,7 @@ struct RouteOverviewScreen: View {
             .frame(width: 22, height: 22)
             .background(.orange, in: Circle())
         }
+        .labelStyle(.row)
         Spacer(minLength: 0)
         removeButton { navigator.removeStop(stop) }
       }
@@ -298,6 +302,7 @@ struct RouteOverviewScreen: View {
         } icon: {
           RouteIcon.finish.image(size: 20)
         }
+        .labelStyle(.row)
         Spacer(minLength: 0)
         removeButton {
           app.path.removeAll()
@@ -325,6 +330,7 @@ struct RouteOverviewScreen: View {
         } icon: {
           RouteIcon.addNext.image(size: 20)
         }
+        .labelStyle(.row)
         .foregroundStyle(palette.action)
       }
     }

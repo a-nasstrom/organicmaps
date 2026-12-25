@@ -217,6 +217,7 @@ struct PlaceScreen: View {
           Label(String(format: L("operator"), info.operatorName), systemImage: "building.2")
         }
       }
+      .labelStyle(.row)
       .font(.footnote)
     }
   }
@@ -243,6 +244,7 @@ struct PlaceScreen: View {
       coordinateFormat = (coordinateFormat + 1) % max(formats.count, 1)
     } label: {
       Label(formats.isEmpty ? "" : formats[coordinateFormat % formats.count], systemImage: "location")
+        .labelStyle(.row)
         .font(.footnote)
     }
   }

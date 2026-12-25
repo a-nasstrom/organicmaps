@@ -118,7 +118,33 @@ struct MarqueeLabel: View {
     } icon: {
       Image(systemName: systemImage)
     }
+    .labelStyle(.row)
   }
+}
+
+/// A list row's label: the icon in the middle of a slot of one width for every row, a wider one (a bicycle, a shelter)
+/// made smaller to fit it, so that the titles of a list start on one line. The system's label keeps no such slot on
+/// the watch: a wide symbol comes up to its title and out to the left.
+struct RowLabelStyle: LabelStyle {
+  @ScaledMetric(relativeTo: .body) private var slot = 24.0
+  @State private var iconWidth: CGFloat = 0
+
+  func makeBody(configuration: Configuration) -> some View {
+    HStack(spacing: 6) {
+      configuration.icon
+        // As the system's label in a list.
+        .imageScale(.large)
+        .fixedSize()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { iconWidth = $0 }
+        .scaleEffect(iconWidth > slot ? slot / iconWidth : 1)
+        .frame(width: slot)
+      configuration.title
+    }
+  }
+}
+
+extension LabelStyle where Self == RowLabelStyle {
+  static var row: RowLabelStyle { RowLabelStyle() }
 }
 
 extension Button where Label == MarqueeText {

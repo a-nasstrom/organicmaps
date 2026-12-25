@@ -931,6 +931,7 @@ struct CollectionScreen: View {
                 } icon: {
                   Circle().fill(Color(argb: bookmark.color)).frame(width: 12, height: 12)
                 }
+                .labelStyle(.row)
               }
               .swipeActions {
                 Button(role: .destructive) {
