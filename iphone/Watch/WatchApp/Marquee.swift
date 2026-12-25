@@ -13,11 +13,6 @@ struct Marquee<Content: View>: View {
   @State private var boxWidth: CGFloat = 0
   @State private var offset: CGFloat = 0
 
-  private static var gap: CGFloat { 24 }
-  private static var pointsPerSecond: CGFloat { 30 }
-  private static var pause: Duration { .seconds(2) }
-  private static var fade: CGFloat { 8 }
-
   var body: some View {
     let scale = contentWidth > boxWidth + 0.5 && contentWidth > 0 ? max(fitScale, boxWidth / contentWidth) : 1
     let overflows = contentWidth * scale > boxWidth + 0.5
@@ -29,7 +24,7 @@ struct Marquee<Content: View>: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       } else {
         // A second copy follows the first: the line comes round without a jump.
-        HStack(spacing: Self.gap) {
+        HStack(spacing: MarqueeRun.gap) {
           content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
           if runs {
@@ -44,15 +39,7 @@ struct Marquee<Content: View>: View {
         // Takes what the row leaves, however long the line.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
-        .mask {
-          HStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-              .frame(width: runs && offset != 0 ? Self.fade : 0)
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-              .frame(width: overflows ? Self.fade : 0)
-          }
-        }
+        .mask { MarqueeRun.Edges(isLeadingCut: runs && offset != 0, isTrailingCut: overflows) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
       }
     }
@@ -60,14 +47,44 @@ struct Marquee<Content: View>: View {
     .task(id: runs ? contentWidth : -1) {
       offset = 0
       guard runs else { return }
-      let distance = (contentWidth + Self.gap) * scale
-      let seconds = distance / Self.pointsPerSecond
-      while !Task.isCancelled {
-        try? await Task.sleep(for: Self.pause)
-        guard !Task.isCancelled else { break }
-        withAnimation(.linear(duration: seconds)) { offset = -distance }
-        try? await Task.sleep(for: .seconds(seconds))
-        offset = 0
+      await MarqueeRun.run(by: (contentWidth + MarqueeRun.gap) * scale) { offset = $0 }
+    }
+  }
+}
+
+/// How a line runs.
+@MainActor
+enum MarqueeRun {
+  /// Before the second copy of the line.
+  static let gap: CGFloat = 24
+  private static let pointsPerSecond: CGFloat = 30
+  private static let pause = Duration.seconds(2)
+  private static let fade: CGFloat = 8
+
+  /// Round after round until the task is cancelled.
+  static func run(by distance: CGFloat, setOffset: (CGFloat) -> Void) async {
+    let seconds = distance / pointsPerSecond
+    while !Task.isCancelled {
+      try? await Task.sleep(for: pause)
+      guard !Task.isCancelled else { break }
+      withAnimation(.linear(duration: seconds)) { setOffset(-distance) }
+      try? await Task.sleep(for: .seconds(seconds))
+      setOffset(0)
+    }
+  }
+
+  /// The mask of the line's box: fades out where the line is cut.
+  struct Edges: View {
+    let isLeadingCut: Bool
+    let isTrailingCut: Bool
+
+    var body: some View {
+      HStack(spacing: 0) {
+        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+          .frame(width: isLeadingCut ? MarqueeRun.fade : 0)
+        Color.black
+        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+          .frame(width: isTrailingCut ? MarqueeRun.fade : 0)
       }
     }
   }

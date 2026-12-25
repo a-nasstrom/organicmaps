@@ -297,7 +297,7 @@ struct NavigationsScreen: View {
           .frame(maxWidth: .infinity)
       }
     }
-    .navigationTitle(L("history"))
+    .screenTitle(L("history"))
   }
 }
 

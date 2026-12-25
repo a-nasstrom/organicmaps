@@ -65,7 +65,7 @@ struct StartWorkoutScreen: View {
         .foregroundStyle(.secondary)
         .listRowBackground(Color.clear)
     }
-    .navigationTitle(L("start_track_recording"))
+    .screenTitle(L("start_track_recording"))
   }
 }
 

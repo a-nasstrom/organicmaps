@@ -31,7 +31,7 @@ struct SettingsScreen: View {
       }
 #endif
     }
-    .navigationTitle(L("settings"))
+    .screenTitle(L("settings"))
   }
 
   private struct Group {
@@ -194,7 +194,7 @@ struct RouteOptionsScreen: View {
         }
       }
     }
-    .navigationTitle(L("driving_options_title"))
+    .screenTitle(L("driving_options_title"))
   }
 
   /// A soft preference kept in the core's settings, redrawn after a change.

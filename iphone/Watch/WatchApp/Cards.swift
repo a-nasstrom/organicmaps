@@ -116,7 +116,7 @@ private struct WaysBack: View {
           }
         }
       }
-      .navigationTitle(L("watch_back"))
+      .screenTitle(L("watch_back"))
     }
   }
 }

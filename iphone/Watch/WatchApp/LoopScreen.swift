@@ -116,7 +116,7 @@ struct LoopScreen: View {
         .id(Self.resultsID)
       }
     }
-    .navigationTitle(L("watch_loop_title"))
+    .screenTitle(L("watch_loop_title"))
     // A value stored out of bounds by an earlier build.
     .onAppear { grade = min(max(grade, 0), 5) }
     .onDisappear {

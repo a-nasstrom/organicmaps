@@ -173,7 +173,7 @@ struct RouteOverviewScreen: View {
         }
       }
     }
-    .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
+    .screenTitle(navigator.destination?.name ?? L("p2p_from_here"))
     .onChange(of: navigator.phase) { _, phase in
       // Closed when the route is dropped, as after a failure without a start chosen.
       if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
@@ -230,7 +230,6 @@ struct RouteOverviewScreen: View {
           Label(warning.text, systemImage: "sun.horizon.fill")
             .font(.footnote)
             .foregroundStyle(warning.isDark ? palette.danger : palette.accent)
-            .lineLimit(2)
         }
       }
     case .idle:
@@ -391,7 +390,7 @@ struct MissingMapsScreen: View {
           .listRowBackground(Color.clear)
       }
     }
-    .navigationTitle(L("watch_maps_needed"))
+    .screenTitle(L("watch_maps_needed"))
   }
 }
 

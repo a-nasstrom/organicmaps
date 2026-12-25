@@ -74,7 +74,7 @@ struct NavigationStatsScreen: View {
     .tabViewStyle(.verticalPage)
     // Not on the controls' page, which is gone with the wrist down and could not tell that it is not seen any more.
     .seenNotice(notice, on: .cards, isOnTop: page == Self.controlsPage && app.path.last == .navigationStats)
-    .navigationTitle(navigator.destination?.name ?? L("watch_workout"))
+    .screenTitle(navigator.destination?.name ?? L("watch_workout"))
     .sheet(item: $changing) { change in
       MetricChoices(choices: choices(replacing: change.metric)) { metric in
         replace(change.metric, with: metric)
@@ -360,6 +360,6 @@ private struct MetricChoices: View {
         MarqueeText(text: metric.title)
       }
     }
-    .navigationTitle(L("watch_show_here"))
+    .screenTitle(L("watch_show_here"))
   }
 }

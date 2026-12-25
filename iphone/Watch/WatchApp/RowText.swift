@@ -32,8 +32,11 @@ struct RowText: View {
         let scaled = font.withSize(font.pointSize * candidate.scale)
         Text(candidate.text)
           .font(Font(scaled as CTFont))
-          .lineLimit(candidate.maxLines)
+          // Chosen by the counted lines; one more, should the system break them otherwise, is better than a cut text.
+          .lineLimit(candidate.maxLines == 1 ? 1 : nil)
           .multilineTextAlignment(alignment)
+          // Lines of whole words: Cyrillic is not hyphenated by the English rules.
+          .typesettingLanguage(.init(languageCode: .english))
           .fixedSize(horizontal: false, vertical: true)
           // What it is asked to fit by: the narrowest width of its lines.
           .frame(idealWidth: RowTextFit.width(of: candidate.text, font: scaled, maxLines: candidate.maxLines),

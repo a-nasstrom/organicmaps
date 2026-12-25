@@ -33,7 +33,7 @@ struct MenuScreen: View {
     List {
       ForEach(entries, id: \.self) { entry($0) }
     }
-    .navigationTitle("Organic Maps")
+    .screenTitle("Organic Maps")
     .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
       hasUpdates = await !app.mapUpdates().isEmpty
     }
@@ -147,7 +147,7 @@ struct LayersScreen: View {
         Toggle(row: L("button_layer_cycling"), isOn: $model.showsCyclingTrails)
       }
     }
-    .navigationTitle(L("layers_title"))
+    .screenTitle(L("layers_title"))
     .task(id: [model.showsTerrain ? 1 : 0, downloader.states.count, library.maps.count, model.terrainChanges]) {
       updates = model.showsTerrain ? await app.mapUpdates() : AppModel.MapUpdates()
     }
@@ -273,7 +273,7 @@ struct MapsScreen: View {
         }
       }
     }
-    .navigationTitle(L("watch_maps"))
+    .screenTitle(L("watch_maps"))
     .task(id: [downloader.states.count, library.maps.count, model.terrainChanges, app.mapVersions.count]) {
       let updates = await app.mapUpdates()
       // A later look has started: this one is older.
@@ -635,7 +635,7 @@ struct DownloadScreen: View {
         }
       }
     }
-    .navigationTitle(group?.name ?? L("download"))
+    .screenTitle(group?.name ?? L("download"))
     .task(id: library.maps.count) {
       if let parentId {
         group = await downloader.node(id: parentId)
@@ -815,7 +815,7 @@ struct PhoneMapsScreen: View {
       }
       .disabled(status(of: map) == .pending)
     }
-    .navigationTitle(L("watch_from_iphone"))
+    .screenTitle(L("watch_from_iphone"))
   }
 
   private func status(of map: WatchPhoneMap) -> StatusIcon.Status {
@@ -864,7 +864,7 @@ struct BookmarksScreen: View {
         }
       }
     }
-    .navigationTitle(L("bookmarks_and_tracks"))
+    .screenTitle(L("bookmarks_and_tracks"))
   }
 
   /// The eye shows or hides the list on the map, the rest of the row opens it; as on the phone.
@@ -965,7 +965,7 @@ struct CollectionScreen: View {
           isAskingDelete = true
         }
       }
-      .navigationTitle(bookmarks.name)
+      .screenTitle(bookmarks.name)
       // A whole list by a single tap: asked first, as a button so near the others is easy to hit.
       .confirmationDialog(bookmarks.name, isPresented: $isAskingDelete, titleVisibility: .visible) {
         Button(L("delete_list"), role: .destructive) {
@@ -1038,7 +1038,7 @@ struct BookmarkScreen: View {
           }
         }
       }
-      .navigationTitle(bookmark.name)
+      .screenTitle(bookmark.name)
     }
   }
 }
@@ -1088,7 +1088,7 @@ struct TrackScreen: View {
           app.showOnMap(track.parts.flatMap(\.latLons))
         }
       }
-      .navigationTitle(track.name)
+      .screenTitle(track.name)
     }
   }
 }
@@ -1154,7 +1154,7 @@ struct PhoneBookmarksScreen: View {
         }
       }
     }
-    .navigationTitle(L("bookmarks_import"))
+    .screenTitle(L("bookmarks_import"))
   }
 
   private func status(of category: WatchBookmarkCategory) -> StatusIcon.Status {
@@ -1220,7 +1220,7 @@ struct TrailsScreen: View {
       }
     }
     // As the menu item; the trails nearby are a section of it.
-    .navigationTitle(L("watch_routes"))
+    .screenTitle(L("watch_routes"))
     .task { await app.findTrails() }
   }
 
@@ -1360,7 +1360,7 @@ struct TrailScreen: View {
           }
         }
       }
-      .navigationTitle(trail.name)
+      .screenTitle(trail.name)
       // Shown on the map as the selected one while open, as on the phone.
       .onAppear { app.open(trail) }
       .onDisappear { app.close(trail) }

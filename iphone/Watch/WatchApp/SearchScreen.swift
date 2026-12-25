@@ -35,7 +35,7 @@ struct SearchScreen: View {
         }
       }
     }
-    .navigationTitle(L("search"))
+    .screenTitle(L("search"))
   }
 
   /// In place of the phone's category icons.
@@ -101,7 +101,7 @@ struct SearchResultsScreen: View {
           .listRowBackground(Color.clear)
       }
     }
-    .navigationTitle(query.trimmingCharacters(in: .whitespaces))
+    .screenTitle(query.trimmingCharacters(in: .whitespaces))
     .task(id: query) {
       guard let search = app.search else {
         isFinished = true
