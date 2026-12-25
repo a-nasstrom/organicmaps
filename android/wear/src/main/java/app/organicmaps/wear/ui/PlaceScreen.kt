@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,7 +77,11 @@ internal fun PlaceScreen(state: AppState, place: SelectedPlace, onRoute: () -> U
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
-        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+        TransformingLazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(rowSpacing()),
+        ) {
             val rows = ListRows(this, spec)
             rows.plain { PlaceHeader(state, place, info, title) }
             rows.plain { PlaceActions(state, place, onRoute) }
@@ -145,7 +147,7 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, onRoute: () -> U
     val actions = state.placeActions
     val width = ACTION_BUTTON * actions.size + ACTION_GAP * (actions.size - 1)
     val isOneRow = width <= (LocalConfiguration.current.screenWidthDp * ACTIONS_WIDTH_SHARE).dp
-    CompositionLocalProvider(LocalDensity provides watchDensity()) {
+    InDensity(watchDensity()) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(ACTION_GAP), Alignment.CenterHorizontally) {
             for (row in actions.chunked(if (isOneRow) actions.size else (actions.size + 1) / 2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ACTION_GAP)) {

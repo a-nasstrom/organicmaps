@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +13,10 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -41,11 +38,10 @@ internal fun BottomLens(
         modifier =
             modifier
                 .fillMaxWidth()
+                .barTarget(LENS, onClick = onClick)
                 .fillMaxHeight(HEIGHT_SHARE)
                 .overMap()
-                .clip(LENS)
-                .background(palette.panel.copy(alpha = ALPHA))
-                .clickable(role = Role.Button, onClick = onClick),
+                .background(palette.panel.copy(alpha = ALPHA)),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(

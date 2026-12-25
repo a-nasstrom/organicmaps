@@ -1,7 +1,6 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,10 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
@@ -40,7 +37,6 @@ internal fun BoxScope.PickPlate(state: AppState, panelWidth: Dp, screenWidth: Dp
     val isBesidePanel = panelWidth > 0.dp
     val side = screenWidth * SIDE_SHARE
     val left = if (isBesidePanel) maxOf(side, panelWidth + PANEL_GAP) else side
-    val shape = RoundedCornerShape(MAP_CARD_CORNER)
     Row(
         modifier =
             Modifier
@@ -48,12 +44,11 @@ internal fun BoxScope.PickPlate(state: AppState, panelWidth: Dp, screenWidth: Dp
                 .align(AbsoluteAlignment.BottomRight)
                 .absolutePadding(right = side, bottom = bottom)
                 .width(screenWidth - side - left)
+                .then(main.modifier)
+                .barTarget(RoundedCornerShape(MAP_CARD_CORNER), isEnabled = picked != null, onClick = take)
                 .overMap()
                 .heightIn(min = MIN_HEIGHT)
-                .clip(shape)
                 .background(palette.panel.copy(alpha = MAP_CARD_ALPHA))
-                .then(main.modifier)
-                .clickable(enabled = picked != null, role = Role.Button, onClick = take)
                 .padding(horizontal = if (isBesidePanel) 8.dp else 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

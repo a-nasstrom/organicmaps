@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -177,7 +180,8 @@ internal fun RoutePointHint(
 @Composable
 private fun CardButton(icon: Int, description: String, tint: Color, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClick),
+        // Its target and the cross's one beside the other.
+        modifier = Modifier.padding(end = touchTarget() - CARD_BUTTON - CARD_SPACING).cardTarget(onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -204,7 +208,9 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
             modifier
                 .background(palette.panel.copy(alpha = HINT_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
                 .clickable(role = Role.Button, onClick = onMaps)
-                .padding(10.dp),
+                .heightIn(min = touchTarget())
+                .padding(10.dp)
+                .wrapContentHeight(),
     )
 }
 
@@ -228,11 +234,14 @@ private fun BottomCard(
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = if (onClose == null) 6.dp else 0.dp),
     ) {
         Title(title)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
+        ) {
             details()
             if (onClose == null) return@Row
             Box(
-                modifier = Modifier.size(CLOSE_TARGET).clickable(role = Role.Button, onClick = onClose),
+                modifier = Modifier.cardTarget(onClose),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -249,6 +258,11 @@ private fun BottomCard(
         }
     }
 }
+
+// Larger than its place in the card: over the title and under the card.
+@Composable
+private fun Modifier.cardTarget(onClick: () -> Unit) =
+    size(CARD_BUTTON).requiredSize(touchTarget()).clickable(role = Role.Button, onClick = onClick)
 
 // A touch on a panel over the map stays there, rather than reach the map under it.
 internal fun Modifier.keepTouches() = pointerInput(Unit) {}
@@ -287,7 +301,8 @@ private const val HINT_ALPHA = 0.75f
 private const val CLOSE_ALPHA = 0.15f
 internal val MAP_CARD_CORNER = 12.dp
 private val MARK = 18.dp
-private val CLOSE_TARGET = 36.dp
+private val CARD_BUTTON = 36.dp
+private val CARD_SPACING = 2.dp
 private val CARD_ICON = 28.dp
 
 // The watchOS green of the download arrow.

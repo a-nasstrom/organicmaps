@@ -2,6 +2,7 @@ package app.organicmaps.wear.ui
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,6 +86,7 @@ internal fun ListScreen(
             state = listState,
             contentPadding = contentPadding,
             modifier = Modifier.scrolledByGesture(listState),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing()),
             // A list takes the crown before what is in it.
             rotaryScrollableBehavior = if (isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
         ) {
