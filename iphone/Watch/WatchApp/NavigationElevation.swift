@@ -64,6 +64,29 @@ struct ElevationView: View {
 
   /// The way's length with its difficulty, its ascent and descent.
   private var header: some View {
+    // Smaller, then in two lines, rather than cut.
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 4) {
+        length
+        climbs(dot: "· ")
+      }
+      ForEach([11, 10, 9], id: \.self) { size in
+        HStack(spacing: 4) {
+          length
+          climbs(dot: "· ")
+            .font(.system(size: size))
+        }
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        length
+        climbs(dot: "")
+      }
+    }
+    .font(.caption2)
+    .lineLimit(1)
+  }
+
+  private var length: some View {
     HStack(spacing: 4) {
       if let color = Self.difficultyColor(elevation, type: type) {
         Circle()
@@ -74,12 +97,12 @@ struct ElevationView: View {
         Text(WatchDistance(value: length, unit: .meters).formatted)
           .fixedSize()
       }
-      Text("· ↗ \(Measurement.altitude(elevation.ascent)) ↘ \(Measurement.altitude(elevation.descent))")
-        .foregroundStyle(.secondary)
     }
-    .font(.caption2)
-    .lineLimit(1)
-    .minimumScaleFactor(0.7)
+  }
+
+  private func climbs(dot: String) -> some View {
+    Text("\(dot)↗ \(Measurement.altitude(elevation.ascent)) ↘ \(Measurement.altitude(elevation.descent))")
+      .foregroundStyle(.secondary)
   }
 
   /// A small label on the chart.

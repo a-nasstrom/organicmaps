@@ -753,9 +753,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                    featureId:nearest->m_featureId];
 }
 
-- (wearable::PickedPoint const &)pickUnder:(m2::PointD const &)mark zoom:(double)zoom
+- (wearable::PickedPoint const &)pickUnder:(m2::PointD const &)mark
+                                      zoom:(double)zoom
+                                     stops:(std::vector<wearable::PickStop> const &)stops
 {
-  _picked = _framework->Pick(_placedFrame, _placed, mark, zoom, _picked);
+  _picked = _framework->Pick(_placedFrame, _placed, mark, zoom, _picked, stops);
   return _picked;
 }
 
@@ -1144,6 +1146,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Point);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Place);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
+SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Stop);
 #undef SAME_NUMBER
 
 @implementation MWMWatchPicked
@@ -1171,13 +1174,26 @@ SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
 
 @implementation MWMWatchMap (PickPoint)
 
-- (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark zoom:(double)zoom position:(CLLocationCoordinate2D)position
+- (MWMWatchPicked *)pickAt:(CLLocationCoordinate2D)mark
+                      zoom:(double)zoom
+                  position:(CLLocationCoordinate2D)position
+                     stops:(NSArray<MWMWatchMapBookmark *> *)stops
 {
-  auto const & picked = [self pickUnder:mercator::FromLatLon(mark.latitude, mark.longitude) zoom:zoom];
+  std::vector<wearable::PickStop> routeStops;
+  routeStops.reserve(stops.count);
+  for (MWMWatchMapBookmark * stop in stops)
+    routeStops.push_back(
+        {mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude), stop.name.UTF8String});
+  auto const & picked = [self pickUnder:mercator::FromLatLon(mark.latitude, mark.longitude) zoom:zoom stops:routeStops];
   std::optional<m2::PointD> user;
   if (CLLocationCoordinate2DIsValid(position))
     user = mercator::FromLatLon(position.latitude, position.longitude);
   return [[MWMWatchPicked alloc] initWithPicked:picked detail:wearable::GetPickDetail(picked, user)];
+}
+
++ (BOOL)mayRemoveStopOfPlanned:(BOOL)isPlanned followed:(BOOL)isFollowed alongTrack:(BOOL)isAlongTrack
+{
+  return wearable::MayRemoveStop(isPlanned, isFollowed, isAlongTrack);
 }
 
 + (NSTimeInterval)pickStepSeconds

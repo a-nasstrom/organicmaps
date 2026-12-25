@@ -7,6 +7,7 @@ import SwiftUI
 /// controls' cards are first.
 struct NavigationStatsScreen: View {
   @Environment(\.palette) var palette
+  @Environment(\.defaultMinListRowHeight) private var rowHeight
   @EnvironmentObject var app: AppModel
   @EnvironmentObject var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
@@ -74,7 +75,7 @@ struct NavigationStatsScreen: View {
     .tabViewStyle(.verticalPage)
     // Not on the controls' page, which is gone with the wrist down and could not tell that it is not seen any more.
     .seenNotice(notice, on: .cards, isOnTop: page == Self.controlsPage && app.path.last == .navigationStats)
-    .navigationTitle(navigator.destination?.name ?? L("watch_workout"))
+    .screenTitle(navigator.destination?.name ?? L("watch_workout"))
     .sheet(item: $changing) { change in
       MetricChoices(choices: choices(replacing: change.metric)) { metric in
         replace(change.metric, with: metric)
@@ -143,9 +144,9 @@ struct NavigationStatsScreen: View {
         ScrollView {
           VStack(spacing: 6) {
             OutingCards(height: geometry.size.height)
-            healthAccess
             // The pages of the metrics go on under the crown too; last what of the menu is wanted in an outing.
             Group {
+              healthAccess
               Button {
                 withAnimation { page = 0 }
               } label: {
@@ -196,12 +197,13 @@ struct NavigationStatsScreen: View {
     }
   }
 
-  /// A row under the cards, of their surface.
+  /// A row under the cards, of their surface; as high and with the margins of a list's, which are larger on the larger
+  /// watches. No color: red is Stop's here.
   private func row(_ title: String, _ image: String) -> some View {
-    RowLabel(L(title), systemImage: image)
+    MarqueeLabel(L(title), systemImage: image)
       .foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 10)
-      .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      .scenePadding(.horizontal)
+      .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
       .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
       .contentShape(RoundedRectangle(cornerRadius: 14))
   }
@@ -210,9 +212,8 @@ struct NavigationStatsScreen: View {
   @ViewBuilder private var healthAccess: some View {
     if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
       Button(action: workout.askHealth) {
-        RowLabel(L("watch_health_allow"), systemImage: "heart.fill")
+        row("watch_health_allow", "heart.fill")
       }
-      .tint(palette.heart)
     }
   }
 
@@ -357,9 +358,9 @@ private struct MetricChoices: View {
       Button {
         onPick(metric)
       } label: {
-        RowText(metric.title)
+        MarqueeText(text: metric.title)
       }
     }
-    .navigationTitle(L("watch_show_here"))
+    .screenTitle(L("watch_show_here"))
   }
 }

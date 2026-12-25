@@ -60,7 +60,7 @@ struct RouteOverviewScreen: View {
         ProgressView()
           .frame(width: 20, height: 20)
         VStack(alignment: .leading, spacing: 1) {
-          RowText(L("watch_waiting_for_gps"))
+          MarqueeText(text: L("watch_waiting_for_gps"))
           Text(L("cancel"))
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -73,8 +73,8 @@ struct RouteOverviewScreen: View {
     List {
       Section {
         TypePicker(selected: navigator.destination?.type ?? navigator.preferredType) { navigator.setType($0) }
+          .buttonsRow()
       }
-      .listRowBackground(Color.clear)
       Section {
         summary
       }
@@ -92,8 +92,8 @@ struct RouteOverviewScreen: View {
               app.path.removeAll()
               navigator.start()
             } label: {
-              RowLabel(L("p2p_start"),
-                       systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+              MarqueeLabel(L("p2p_start"),
+                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
                 .frame(maxWidth: .infinity)
             }
             .foregroundStyle(palette.fillText)
@@ -107,11 +107,12 @@ struct RouteOverviewScreen: View {
       if navigator.phase == .preview, navigator.entersAtNearest {
         Section {
           Label {
-            RowText(L("watch_from_nearest_point"))
+            MarqueeText(text: L("watch_from_nearest_point"))
           } icon: {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
               .foregroundStyle(palette.good)
           }
+          .labelStyle(.row)
           Button(row: L("watch_from_start")) { navigator.followFromStart() }
         }
       }
@@ -122,7 +123,7 @@ struct RouteOverviewScreen: View {
           approachRow
           Toggle(isOn: $navigator.includesApproachInWorkout) {
             VStack(alignment: .leading, spacing: 1) {
-              RowText(L("watch_approach_in_workout"))
+              MarqueeText(text: L("watch_approach_in_workout"))
               RowHint(L("watch_approach_in_workout_hint"))
             }
           }
@@ -132,11 +133,12 @@ struct RouteOverviewScreen: View {
       if navigator.phase == .preview, let missing = navigator.missingMaps, !missing.blocksRoute {
         Section {
           Label {
-            RowText(L("watch_maps_missing_along"))
+            MarqueeText(text: L("watch_maps_missing_along"))
           } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
               .foregroundStyle(palette.accent)
           }
+          .labelStyle(.row)
         }
         MissingMapsSection(ids: missing.ids)
       }
@@ -164,7 +166,7 @@ struct RouteOverviewScreen: View {
             // A loop starts and ends at one point: it goes round the other way rather than swap them.
             navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
           } label: {
-            RowLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
+            MarqueeLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
           }
         }
         Button(row: L("cancel"), role: .cancel) {
@@ -173,7 +175,7 @@ struct RouteOverviewScreen: View {
         }
       }
     }
-    .navigationTitle(navigator.destination?.name ?? L("p2p_from_here"))
+    .screenTitle(navigator.destination?.name ?? L("p2p_from_here"))
     .onChange(of: navigator.phase) { _, phase in
       // Closed when the route is dropped, as after a failure without a start chosen.
       if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
@@ -186,7 +188,7 @@ struct RouteOverviewScreen: View {
   private var approachRow: some View {
     Label {
       VStack(alignment: .leading, spacing: 1) {
-        RowText(L("watch_to_start"))
+        MarqueeText(text: L("watch_to_start"))
         Text(WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
           + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute)
           .font(.footnote)
@@ -196,6 +198,7 @@ struct RouteOverviewScreen: View {
       Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
         .foregroundStyle(palette.good)
     }
+    .labelStyle(.row)
   }
 
   @ViewBuilder
@@ -220,6 +223,8 @@ struct RouteOverviewScreen: View {
           Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
             .foregroundStyle(.secondary)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         // The arrival after the approach too, with the user's rests; "+1" on the next day.
         let arrival = Date.now.addingTimeInterval(navigator.arrivalSeconds)
         Text(arrival, style: .time) + Text(Navigator.arrivalDayMark(arrival: arrival, now: .now))
@@ -230,12 +235,13 @@ struct RouteOverviewScreen: View {
           Label(warning.text, systemImage: "sun.horizon.fill")
             .font(.footnote)
             .foregroundStyle(warning.isDark ? palette.danger : palette.accent)
-            .lineLimit(2)
+            // Lines of whole words, as RowText.
+            .typesettingLanguage(.init(languageCode: .english))
         }
       }
     case .idle:
       // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
-      RowLabel(L("choose_destination"), systemImage: "map")
+      MarqueeLabel(L("choose_destination"), systemImage: "map")
         .foregroundStyle(.secondary)
     }
   }
@@ -248,7 +254,7 @@ struct RouteOverviewScreen: View {
       if let name = navigator.startPoint?.name {
         MarqueeLabel(name, systemImage: "a.circle.fill")
       } else {
-        RowLabel(L("p2p_your_location"), systemImage: "location.fill")
+        MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
       }
       if navigator.startPoint != nil {
         Spacer(minLength: 0)
@@ -265,6 +271,7 @@ struct RouteOverviewScreen: View {
             .frame(width: 22, height: 22)
             .background(.orange, in: Circle())
         }
+        .labelStyle(.row)
         Spacer(minLength: 0)
         removeButton { navigator.removeStop(stop) }
       }
@@ -295,6 +302,7 @@ struct RouteOverviewScreen: View {
         } icon: {
           RouteIcon.finish.image(size: 20)
         }
+        .labelStyle(.row)
         Spacer(minLength: 0)
         removeButton {
           app.path.removeAll()
@@ -306,7 +314,7 @@ struct RouteOverviewScreen: View {
         // The finish is chosen on the map.
         app.path.removeAll()
       } label: {
-        RowLabel(L("choose_destination"), systemImage: "flag.checkered")
+        MarqueeLabel(L("choose_destination"), systemImage: "flag.checkered")
           .foregroundStyle(.secondary)
       }
     }
@@ -318,10 +326,11 @@ struct RouteOverviewScreen: View {
         app.path.removeAll()
       } label: {
         Label {
-          RowText(L("route_add_destination"))
+          MarqueeText(text: L("route_add_destination"))
         } icon: {
           RouteIcon.addNext.image(size: 20)
         }
+        .labelStyle(.row)
         .foregroundStyle(palette.action)
       }
     }
@@ -391,7 +400,7 @@ struct MissingMapsScreen: View {
           .listRowBackground(Color.clear)
       }
     }
-    .navigationTitle(L("watch_maps_needed"))
+    .screenTitle(L("watch_maps_needed"))
   }
 }
 
@@ -420,7 +429,7 @@ struct MissingMapsSection: View {
               }
             }
           } label: {
-            RowLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
+            MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
           }
           .tint(palette.good)
         }
@@ -523,43 +532,42 @@ struct CompositionView: View {
       .frame(height: 8)
       // Off the card's edge, as the charts.
       .padding(.vertical, 4)
-      ForEach(parts) { part in
-        // The numbers under a name that needs the line.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 4) {
-            sign(part)
-            Text(part.name)
-              .lineLimit(1)
-            Spacer(minLength: 0)
-            numbers(part, total: total)
-          }
-          VStack(alignment: .trailing, spacing: 0) {
-            HStack(spacing: 4) {
-              sign(part)
-              RowText(part.name, style: .caption2)
-            }
-            numbers(part, total: total)
-          }
-        }
-        .font(.caption2)
+      // One line each: the lengths too where every name has room beside them, else the shares alone.
+      ViewThatFits(in: .horizontal) {
+        rows(total: total, withLength: true)
+        rows(total: total, withLength: false)
       }
     }
   }
 
-  private func sign(_ part: RoutePart) -> some View {
-    Circle()
-      .fill(part.color)
-      .frame(width: 8, height: 8)
-  }
-
-  private func numbers(_ part: RoutePart, total: Double) -> some View {
-    HStack(spacing: 4) {
-      Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
-      Text(WatchDistance(value: part.meters, unit: .meters).formatted)
-        .foregroundStyle(.secondary)
-        .frame(minWidth: 44, alignment: .trailing)
+  private func rows(total: Double, withLength: Bool) -> some View {
+    VStack(spacing: 6) {
+      ForEach(parts) { part in
+        HStack(spacing: 4) {
+          Circle()
+            .fill(part.color)
+            .frame(width: 8, height: 8)
+          if withLength {
+            Text(part.name)
+              .lineLimit(1)
+            Spacer(minLength: 0)
+          } else {
+            // Runs where even so it does not fit.
+            MarqueeText(text: part.name)
+          }
+          Group {
+            Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
+            if withLength {
+              Text(WatchDistance(value: part.meters, unit: .meters).formatted)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 44, alignment: .trailing)
+            }
+          }
+          .monospacedDigit()
+          .fixedSize()
+        }
+      }
     }
-    .monospacedDigit()
-    .fixedSize()
+    .font(.caption2)
   }
 }

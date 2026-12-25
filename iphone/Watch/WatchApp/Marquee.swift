@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One line that runs along when it does not fit, as the watch's Now Playing titles: still at the start for
-/// a moment, then round to the start again. For names, in any language, rather than wrapping into several lines; the
-/// app's own words are in RowText. Still in Always-On; with Reduce Motion it wraps instead.
+/// a moment, then round to the start again. For names and the titles of rows, in any language, rather than wrapping
+/// into several lines; what explains them is in RowText. Still in Always-On; with Reduce Motion it wraps instead.
 struct Marquee<Content: View>: View {
   /// A line too long first shrinks down to this share of its size, then runs: a title of a tile (S15).
   var fitScale: CGFloat = 1
@@ -12,11 +12,6 @@ struct Marquee<Content: View>: View {
   @State private var contentWidth: CGFloat = 0
   @State private var boxWidth: CGFloat = 0
   @State private var offset: CGFloat = 0
-
-  private static var gap: CGFloat { 24 }
-  private static var pointsPerSecond: CGFloat { 30 }
-  private static var pause: Duration { .seconds(2) }
-  private static var fade: CGFloat { 8 }
 
   var body: some View {
     let scale = contentWidth > boxWidth + 0.5 && contentWidth > 0 ? max(fitScale, boxWidth / contentWidth) : 1
@@ -29,7 +24,7 @@ struct Marquee<Content: View>: View {
           .frame(maxWidth: .infinity, alignment: .leading)
       } else {
         // A second copy follows the first: the line comes round without a jump.
-        HStack(spacing: Self.gap) {
+        HStack(spacing: MarqueeRun.gap) {
           content
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
           if runs {
@@ -44,15 +39,7 @@ struct Marquee<Content: View>: View {
         // Takes what the row leaves, however long the line.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
-        .mask {
-          HStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-              .frame(width: runs && offset != 0 ? Self.fade : 0)
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-              .frame(width: overflows ? Self.fade : 0)
-          }
-        }
+        .mask { MarqueeRun.Edges(isLeadingCut: runs && offset != 0, isTrailingCut: overflows) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
       }
     }
@@ -60,14 +47,44 @@ struct Marquee<Content: View>: View {
     .task(id: runs ? contentWidth : -1) {
       offset = 0
       guard runs else { return }
-      let distance = (contentWidth + Self.gap) * scale
-      let seconds = distance / Self.pointsPerSecond
-      while !Task.isCancelled {
-        try? await Task.sleep(for: Self.pause)
-        guard !Task.isCancelled else { break }
-        withAnimation(.linear(duration: seconds)) { offset = -distance }
-        try? await Task.sleep(for: .seconds(seconds))
-        offset = 0
+      await MarqueeRun.run(by: (contentWidth + MarqueeRun.gap) * scale) { offset = $0 }
+    }
+  }
+}
+
+/// How a line runs.
+@MainActor
+enum MarqueeRun {
+  /// Before the second copy of the line.
+  static let gap: CGFloat = 24
+  private static let pointsPerSecond: CGFloat = 30
+  private static let pause = Duration.seconds(2)
+  private static let fade: CGFloat = 8
+
+  /// Round after round until the task is cancelled.
+  static func run(by distance: CGFloat, setOffset: (CGFloat) -> Void) async {
+    let seconds = distance / pointsPerSecond
+    while !Task.isCancelled {
+      try? await Task.sleep(for: pause)
+      guard !Task.isCancelled else { break }
+      withAnimation(.linear(duration: seconds)) { setOffset(-distance) }
+      try? await Task.sleep(for: .seconds(seconds))
+      setOffset(0)
+    }
+  }
+
+  /// The mask of the line's box: fades out where the line is cut.
+  struct Edges: View {
+    let isLeadingCut: Bool
+    let isTrailingCut: Bool
+
+    var body: some View {
+      HStack(spacing: 0) {
+        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+          .frame(width: isLeadingCut ? MarqueeRun.fade : 0)
+        Color.black
+        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+          .frame(width: isTrailingCut ? MarqueeRun.fade : 0)
       }
     }
   }
@@ -101,5 +118,59 @@ struct MarqueeLabel: View {
     } icon: {
       Image(systemName: systemImage)
     }
+    .labelStyle(.row)
+  }
+}
+
+/// A list row's label: the icon in the middle of a slot of one width for every row, a wider one (a bicycle, a shelter)
+/// made smaller to fit it, so that the titles of a list start on one line. The system's label keeps no such slot on
+/// the watch: a wide symbol comes up to its title and out to the left.
+struct RowLabelStyle: LabelStyle {
+  @ScaledMetric(relativeTo: .body) private var slot = 24.0
+  @State private var iconWidth: CGFloat = 0
+
+  func makeBody(configuration: Configuration) -> some View {
+    HStack(spacing: 6) {
+      configuration.icon
+        // As the system's label in a list.
+        .imageScale(.large)
+        .fixedSize()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { iconWidth = $0 }
+        .scaleEffect(iconWidth > slot ? slot / iconWidth : 1)
+        .frame(width: slot)
+      configuration.title
+    }
+  }
+}
+
+extension LabelStyle where Self == RowLabelStyle {
+  static var row: RowLabelStyle { RowLabelStyle() }
+}
+
+extension View {
+  /// A list's row of buttons without a card of its own: as wide as the cards over and under it.
+  func buttonsRow() -> some View {
+    listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+  }
+}
+
+extension Button where Label == MarqueeText {
+  /// A button of a list, its title in one running line.
+  init(row title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+    self.init(role: role, action: action) { MarqueeText(text: title) }
+  }
+}
+
+extension Picker where Label == MarqueeText {
+  /// A picker of a list, its title in one running line.
+  init(row title: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+    self.init(selection: selection, content: content) { MarqueeText(text: title) }
+  }
+}
+
+extension Toggle where Label == MarqueeText {
+  /// A toggle of a list, its title in one running line.
+  init(row title: String, isOn: Binding<Bool>) {
+    self.init(isOn: isOn) { MarqueeText(text: title) }
   }
 }

@@ -60,6 +60,12 @@ UNIT_TEST(NavigationScreen_NoticeOverTurn)
   TEST(MayNoticeOverTurn(-1), ());
 }
 
+UNIT_TEST(NavigationScreen_MapTapOpensNoCardOnOuting)
+{
+  TEST(MayMapTapOpenCard(false /* isOnOuting */), ());
+  TEST(!MayMapTapOpenCard(true /* isOnOuting */), ());
+}
+
 // Where the point is on the screen with the camera, as the watches draw it (north up).
 m2::PointD OnScreen(ms::LatLon const & point, Camera const & camera, m2::RectD const & screen, double tileSizePx)
 {

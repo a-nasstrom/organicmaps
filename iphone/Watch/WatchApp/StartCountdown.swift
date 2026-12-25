@@ -73,27 +73,34 @@ final class StartCountdown: ObservableObject {
 /// starts the outing at once, the cross or a swipe away does not start it.
 struct StartCountdownScreen: View {
   @Environment(\.palette) private var palette
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @ObservedObject var countdown: StartCountdown
   /// Stays while the screen goes away.
-  @State private var last: WatchCountdownStep?
+  @State private var number: Int?
+  @State private var share = 1.0
 
   private static let numberShare = 0.5
   /// Clear of the cross and the clock in the corners.
   private static let ringShare = 0.78
   private static let rimShare = 0.035
   private static let swipePoints: CGFloat = 50
+  private static let numberSeconds = 0.3
 
   var body: some View {
     let width = WKInterfaceDevice.current().screenBounds.width
     Button(action: countdown.skip) {
       ZStack {
         palette.panel
-        if let step = countdown.shown ?? last {
-          ring(width * Self.rimShare, share: step.ringShare)
-            .frame(width: width * Self.ringShare)
-          Text(verbatim: "\(step.number)")
+        ring(width * Self.rimShare, share: share)
+          .frame(width: width * Self.ringShare)
+        if let number {
+          Text(verbatim: "\(number)")
             .font(.system(size: width * Self.numberShare, weight: .heavy, design: .rounded).monospacedDigit())
             .foregroundStyle(palette.primaryText)
+            .id(number)
+            // The one going away too: it went under the panel at once.
+            .zIndex(1)
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
         }
       }
       .contentShape(Rectangle())
@@ -102,7 +109,14 @@ struct StartCountdownScreen: View {
     .mainAction()
     .ignoresSafeArea()
     .onChange(of: countdown.shown, initial: true) { _, step in
-      last = step ?? last
+      guard let step else { return }
+      withAnimation(.easeOut(duration: Self.numberSeconds)) {
+        number = step.number
+      }
+      // To what the next number begins with, by its time: the ring never stands still.
+      withAnimation(.linear(duration: step.nextSeconds)) {
+        share = step.ringShare * Double(step.number - 1) / Double(step.number)
+      }
     }
     .simultaneousGesture(DragGesture().onEnded { drag in
       if drag.translation.width > Self.swipePoints, drag.translation.width > abs(drag.translation.height) {

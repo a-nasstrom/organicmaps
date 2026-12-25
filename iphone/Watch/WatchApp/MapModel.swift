@@ -614,6 +614,10 @@ final class MapModel: NSObject, ObservableObject {
     WatchScaleRingRoom(sizePx: sizePx, panelWidth: panelWidth).centerPx
   }
 
+  /// The route's stops, with their names, a point may be chosen on to take them out. Asked for each time: they are
+  /// passed on the way.
+  var pickStops: () -> [WatchMapBookmark] = { [] }
+
   /// Where the mark stands on the screen, in points.
   var pickMark: CGPoint {
     let mark = pickMarkPx
@@ -760,10 +764,12 @@ final class MapModel: NSObject, ObservableObject {
   private func updatePicked() async {
     guard isPicking else { return }
     pickedAt = ProcessInfo.processInfo.systemUptime
-    let mark = center, zoom = zoom, core = core
+    let mark = center, zoom = zoom, core = core, stops = pickStops()
     let position = shownCoordinate ?? kCLLocationCoordinate2DInvalid
     let picked = await withCheckedContinuation { continuation in
-      queue.async { continuation.resume(returning: core.map?.pick(at: mark, zoom: zoom, position: position)) }
+      queue.async {
+        continuation.resume(returning: core.map?.pick(at: mark, zoom: zoom, position: position, stops: stops))
+      }
     }
     guard isPicking, let picked else { return }
     if let shown = pick.picked, shown.kind == picked.kind, shown.name == picked.name, shown.detail == picked.detail,
@@ -1071,6 +1077,8 @@ final class MapModel: NSObject, ObservableObject {
     startSlide(to: centerShowing(coordinate, at: CGPoint(x: sizePx.width / 2, y: sizePx.height / 2), map: map,
                                  camera: slidCamera),
                waitsForCard: true)
+    // The card may be laid out already.
+    keepFocusClear(waitsForCard: true)
   }
 
   /// Brings what is under a point of the screen, in points, under the mark.

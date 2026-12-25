@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The app's own words in a row, read at once: in up to two lines of whole words, in a smaller size where they need it,
-/// as Wear OS's RowLabel; beside a toggle on 40 mm some need two lines more. Only a word wider than the row runs
-/// (MarqueeText), as names of the user's things and of places do.
+/// What explains or tells rather than names a row: a hint under a row's title, a notice, a figure's title. In up to two
+/// lines of whole words, in a smaller size where they need it. Only a word wider than its place runs (MarqueeText), as
+/// the titles of rows do.
 struct RowText: View {
   /// The first that fits is shown.
   let texts: [String]
@@ -32,8 +32,11 @@ struct RowText: View {
         let scaled = font.withSize(font.pointSize * candidate.scale)
         Text(candidate.text)
           .font(Font(scaled as CTFont))
-          .lineLimit(candidate.maxLines)
+          // Chosen by the counted lines; one more, should the system break them otherwise, is better than a cut text.
+          .lineLimit(candidate.maxLines == 1 ? 1 : nil)
           .multilineTextAlignment(alignment)
+          // Lines of whole words: Cyrillic is not hyphenated by the English rules.
+          .typesettingLanguage(.init(languageCode: .english))
           .fixedSize(horizontal: false, vertical: true)
           // What it is asked to fit by: the narrowest width of its lines.
           .frame(idealWidth: RowTextFit.width(of: candidate.text, font: scaled, maxLines: candidate.maxLines),
@@ -73,48 +76,6 @@ struct RowHint: View {
   var body: some View {
     RowText(text, style: .caption2, maxLines: 4)
       .foregroundStyle(.secondary)
-  }
-}
-
-/// A list row's icon and title in the app's words.
-struct RowLabel: View {
-  let title: String
-  let systemImage: String
-  var style = UIFont.TextStyle.body
-
-  init(_ title: String, systemImage: String, style: UIFont.TextStyle = .body) {
-    self.title = title
-    self.systemImage = systemImage
-    self.style = style
-  }
-
-  var body: some View {
-    Label {
-      RowText(title, style: style)
-    } icon: {
-      Image(systemName: systemImage)
-    }
-  }
-}
-
-extension Button where Label == RowText {
-  /// A button of a list, its title in the app's words.
-  init(row title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
-    self.init(role: role, action: action) { RowText(title) }
-  }
-}
-
-extension Picker where Label == RowText {
-  /// A picker of a list, its title in the app's words.
-  init(row title: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
-    self.init(selection: selection, content: content) { RowText(title) }
-  }
-}
-
-extension Toggle where Label == RowText {
-  /// A toggle of a list, its title in the app's words.
-  init(row title: String, isOn: Binding<Bool>) {
-    self.init(isOn: isOn) { RowText(title) }
   }
 }
 

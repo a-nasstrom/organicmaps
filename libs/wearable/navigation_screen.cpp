@@ -33,6 +33,11 @@ bool MayNoticeOverTurn(double metersToTurn)
   return metersToTurn < 0 || metersToTurn > kNoticeTurnMeters;
 }
 
+bool MayMapTapOpenCard(bool isOnOuting)
+{
+  return !isOnOuting;
+}
+
 namespace
 {
 double Area(m2::RectD const & r)

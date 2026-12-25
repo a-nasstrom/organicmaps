@@ -693,7 +693,7 @@
 "watch_average_speed" = "Середня швидкість";
 
 /* Apple Watch app: a button under the navigation metrics when Health was not asked yet: asks for its access again. */
-"watch_health_allow" = "Дозволити доступ до «Здоров’я»";
+"watch_health_allow" = "Доступ до «Здоров’я»";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Дані про здоров'я";

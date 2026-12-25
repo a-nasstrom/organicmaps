@@ -40,6 +40,11 @@ bool IsTurnNear(double metersToTurn);
 // A notice of passing may show instead of the next turn: the turn is far, or there is none (a negative distance).
 bool MayNoticeOverTurn(double metersToTurn);
 
+// A tap or a long tap on the map may open a card: of a place, a trail, a point of the route. Not during an outing,
+// followed or free: a touch by the way would cover the map. A point is chosen there from the menu only
+// (MenuEntry::PickPoint). A route being planned is no outing yet, also while a recording goes on.
+bool MayMapTapOpenCard(bool isOnOuting);
+
 // What must stay seen when the map shows an area or a point for the user (the route's start and finish in its
 // overview, a dropped pin, a selected place) keeps clear of the controls over the map (the menu, the compass, the zoom
 // buttons, Go, the bottom bar, a card), with a margin that keeps the marks (a flag, a pin) whole. Frames are the

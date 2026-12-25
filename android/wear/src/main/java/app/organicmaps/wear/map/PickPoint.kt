@@ -22,6 +22,9 @@ internal data class PickedPoint(
         POINT,
         PLACE,
         JUNCTION,
+
+        /** Of the route; not asked for yet: [WearMapNative.nativePick] gives the core no stops. */
+        STOP,
     }
 
     /** The map slides to it. */
