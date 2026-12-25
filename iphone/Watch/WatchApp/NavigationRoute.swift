@@ -60,7 +60,7 @@ struct RouteOverviewScreen: View {
         ProgressView()
           .frame(width: 20, height: 20)
         VStack(alignment: .leading, spacing: 1) {
-          MarqueeText(text: L("watch_waiting_for_gps"))
+          RowText(L("watch_waiting_for_gps"))
           Text(L("cancel"))
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -92,8 +92,8 @@ struct RouteOverviewScreen: View {
               app.path.removeAll()
               navigator.start()
             } label: {
-              MarqueeLabel(L("p2p_start"),
-                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
+              RowLabel(L("p2p_start"),
+                       systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
                 .frame(maxWidth: .infinity)
             }
             .foregroundStyle(palette.fillText)
@@ -107,12 +107,12 @@ struct RouteOverviewScreen: View {
       if navigator.phase == .preview, navigator.entersAtNearest {
         Section {
           Label {
-            MarqueeText(text: L("watch_from_nearest_point"))
+            RowText(L("watch_from_nearest_point"))
           } icon: {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
               .foregroundStyle(palette.good)
           }
-          Button(marquee: L("watch_from_start")) { navigator.followFromStart() }
+          Button(row: L("watch_from_start")) { navigator.followFromStart() }
         }
       }
       // The way to a far start, before the route and not counted in it: in sight before the start, with the
@@ -122,10 +122,8 @@ struct RouteOverviewScreen: View {
           approachRow
           Toggle(isOn: $navigator.includesApproachInWorkout) {
             VStack(alignment: .leading, spacing: 1) {
-              MarqueeText(text: L("watch_approach_in_workout"))
-              MarqueeText(text: L("watch_approach_in_workout_hint"))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+              RowText(L("watch_approach_in_workout"))
+              RowHint(L("watch_approach_in_workout_hint"))
             }
           }
         }
@@ -134,7 +132,7 @@ struct RouteOverviewScreen: View {
       if navigator.phase == .preview, let missing = navigator.missingMaps, !missing.blocksRoute {
         Section {
           Label {
-            MarqueeText(text: L("watch_maps_missing_along"))
+            RowText(L("watch_maps_missing_along"))
           } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
               .foregroundStyle(palette.accent)
@@ -166,10 +164,10 @@ struct RouteOverviewScreen: View {
             // A loop starts and ends at one point: it goes round the other way rather than swap them.
             navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
           } label: {
-            MarqueeLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
+            RowLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
           }
         }
-        Button(marquee: L("cancel"), role: .cancel) {
+        Button(row: L("cancel"), role: .cancel) {
           app.path.removeAll()
           navigator.cancel()
         }
@@ -188,7 +186,7 @@ struct RouteOverviewScreen: View {
   private var approachRow: some View {
     Label {
       VStack(alignment: .leading, spacing: 1) {
-        MarqueeText(text: L("watch_to_start"))
+        RowText(L("watch_to_start"))
         Text(WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
           + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute)
           .font(.footnote)
@@ -237,7 +235,7 @@ struct RouteOverviewScreen: View {
       }
     case .idle:
       // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
-      MarqueeLabel(L("choose_destination"), systemImage: "map")
+      RowLabel(L("choose_destination"), systemImage: "map")
         .foregroundStyle(.secondary)
     }
   }
@@ -247,8 +245,11 @@ struct RouteOverviewScreen: View {
   @ViewBuilder
   private var points: some View {
     HStack {
-      MarqueeLabel(navigator.startPoint?.name ?? L("p2p_your_location"),
-                   systemImage: navigator.startPoint == nil ? "location.fill" : "a.circle.fill")
+      if let name = navigator.startPoint?.name {
+        MarqueeLabel(name, systemImage: "a.circle.fill")
+      } else {
+        RowLabel(L("p2p_your_location"), systemImage: "location.fill")
+      }
       if navigator.startPoint != nil {
         Spacer(minLength: 0)
         removeButton { navigator.setStart(nil) }
@@ -305,7 +306,7 @@ struct RouteOverviewScreen: View {
         // The finish is chosen on the map.
         app.path.removeAll()
       } label: {
-        MarqueeLabel(L("choose_destination"), systemImage: "flag.checkered")
+        RowLabel(L("choose_destination"), systemImage: "flag.checkered")
           .foregroundStyle(.secondary)
       }
     }
@@ -317,7 +318,7 @@ struct RouteOverviewScreen: View {
         app.path.removeAll()
       } label: {
         Label {
-          MarqueeText(text: L("route_add_destination"))
+          RowText(L("route_add_destination"))
         } icon: {
           RouteIcon.addNext.image(size: 20)
         }
@@ -419,7 +420,7 @@ struct MissingMapsSection: View {
               }
             }
           } label: {
-            MarqueeLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
+            RowLabel(L("downloader_download_all_button"), systemImage: "arrow.down.circle.fill")
           }
           .tint(palette.good)
         }
@@ -523,23 +524,42 @@ struct CompositionView: View {
       // Off the card's edge, as the charts.
       .padding(.vertical, 4)
       ForEach(parts) { part in
-        HStack(spacing: 4) {
-          Circle()
-            .fill(part.color)
-            .frame(width: 8, height: 8)
-          // The numbers keep their place: a long name runs along its line.
-          MarqueeText(text: part.name)
-          Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
-            .monospacedDigit()
-            .fixedSize()
-          Text(WatchDistance(value: part.meters, unit: .meters).formatted)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .fixedSize()
-            .frame(minWidth: 44, alignment: .trailing)
+        // The numbers under a name that needs the line.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 4) {
+            sign(part)
+            Text(part.name)
+              .lineLimit(1)
+            Spacer(minLength: 0)
+            numbers(part, total: total)
+          }
+          VStack(alignment: .trailing, spacing: 0) {
+            HStack(spacing: 4) {
+              sign(part)
+              RowText(part.name, style: .caption2)
+            }
+            numbers(part, total: total)
+          }
         }
         .font(.caption2)
       }
     }
+  }
+
+  private func sign(_ part: RoutePart) -> some View {
+    Circle()
+      .fill(part.color)
+      .frame(width: 8, height: 8)
+  }
+
+  private func numbers(_ part: RoutePart, total: Double) -> some View {
+    HStack(spacing: 4) {
+      Text((part.meters / total).formatted(.percent.precision(.fractionLength(0))))
+      Text(WatchDistance(value: part.meters, unit: .meters).formatted)
+        .foregroundStyle(.secondary)
+        .frame(minWidth: 44, alignment: .trailing)
+    }
+    .monospacedDigit()
+    .fixedSize()
   }
 }

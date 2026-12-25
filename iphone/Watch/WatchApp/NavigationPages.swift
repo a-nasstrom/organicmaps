@@ -99,8 +99,7 @@ struct NavigationStatsScreen: View {
         }
       }
       if index == 0, !isLuminanceReduced {
-        MarqueeText(text: L("watch_metrics_hint"))
-          .font(.system(size: 11))
+        RowText([L("watch_metrics_hint")], font: .systemFont(ofSize: 11), alignment: .center)
           .foregroundStyle(.secondary)
       }
     }
@@ -199,7 +198,7 @@ struct NavigationStatsScreen: View {
 
   /// A row under the cards, of their surface.
   private func row(_ title: String, _ image: String) -> some View {
-    MarqueeLabel(L(title), systemImage: image)
+    RowLabel(L(title), systemImage: image)
       .foregroundStyle(palette.primaryText)
       .padding(.horizontal, 10)
       .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -211,7 +210,7 @@ struct NavigationStatsScreen: View {
   @ViewBuilder private var healthAccess: some View {
     if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
       Button(action: workout.askHealth) {
-        MarqueeLabel(L("watch_health_allow"), systemImage: "heart.fill")
+        RowLabel(L("watch_health_allow"), systemImage: "heart.fill")
       }
       .tint(palette.heart)
     }
@@ -358,7 +357,7 @@ private struct MetricChoices: View {
       Button {
         onPick(metric)
       } label: {
-        MarqueeText(text: metric.title)
+        RowText(metric.title)
       }
     }
     .navigationTitle(L("watch_show_here"))

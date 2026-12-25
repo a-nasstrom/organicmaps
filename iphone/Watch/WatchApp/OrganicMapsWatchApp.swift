@@ -12,8 +12,6 @@ struct OrganicMapsWatchApp: App {
   var body: some Scene {
     WindowGroup {
       RootScreen(countdown: app.navigator.countdown)
-        // Toggles' titles in one running line, as every label of the app.
-        .toggleStyle(MarqueeToggleStyle())
         .modifier(MapPalette())
         .environmentObject(app)
         .environmentObject(app.map)

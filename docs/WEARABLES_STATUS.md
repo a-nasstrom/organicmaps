@@ -108,7 +108,9 @@ Left open there: a really outdated map replaced on update (the servers keep only
 the phone's guidance reaches a watch only while its app is in front, as on watchOS. To check
 on a real watch: the taps before turns, the pause of the GPS on a rest and the battery with the wrist down, the
 heart rate, the steps and the auto-pause. The screens are drawn smaller on watches narrower than 227 dp, as watchOS draws its 40 mm
-watch, and row titles run along one line, as the watchOS app's `MarqueeText`.
+watch, and names run along one line, as the watchOS app's `MarqueeText`. There the app's own words in rows stand in up
+to two lines of whole words instead (`RowText`), smaller where they need it, in up to four beside a toggle on 40 mm; the
+screens' titles are the system's, which runs the long ones itself.
 
 ### Parity check on 2026-12-18
 

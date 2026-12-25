@@ -434,7 +434,7 @@ struct WorkoutSummaryScreen: View {
             Label(L(title.key), systemImage: title.image)
               .lineLimit(1)
               .fixedSize()
-            MarqueeText(text: L(title.key), fitScale: 0.7)
+            RowText(L(title.key), style: .headline)
           }
           .font(.headline)
           .foregroundStyle(summary.reached ? palette.good : palette.accent)
@@ -448,7 +448,8 @@ struct WorkoutSummaryScreen: View {
         }
       }
       Section {
-        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+        // By the values, where a title beside takes two lines.
+        Grid(alignment: .bottomLeading, horizontalSpacing: 10, verticalSpacing: 6) {
           GridRow {
             value(L("watch_elapsed_time"), palette.pause, Duration.seconds(summary.duration).formattedForRoute)
             value(L("placepage_distance"), palette.good, WatchDistance(value: summary.distanceMeters, unit: .meters).formatted)
@@ -640,7 +641,7 @@ struct WorkoutSummaryScreen: View {
             WKInterfaceDevice.current().play(.success)
             navigator.arrival = nil
           } label: {
-            MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
+            RowLabel(L("save"), systemImage: "square.and.arrow.down")
               .foregroundStyle(palette.fillText)
           }
           .buttonStyle(.borderedProminent)
@@ -649,7 +650,7 @@ struct WorkoutSummaryScreen: View {
           Button {
             navigator.arrival = nil
           } label: {
-            MarqueeLabel(L("done"), systemImage: "checkmark")
+            RowLabel(L("done"), systemImage: "checkmark")
               .foregroundStyle(palette.fillText)
           }
           .buttonStyle(.borderedProminent)
@@ -687,14 +688,15 @@ struct WorkoutSummaryScreen: View {
 
   private func value(_ title: String, _ color: Color, _ text: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(title)
-        .font(.system(size: 11))
+      RowText([title], font: .systemFont(ofSize: 11))
         .foregroundStyle(color)
       Text(text)
         .font(.system(.body, design: .rounded).monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
-    .lineLimit(1)
-    .minimumScaleFactor(0.6)
+    // The grid would take the title's second line from the value.
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   /// Minutes per kilometer or mile, as "12:34 /km".
