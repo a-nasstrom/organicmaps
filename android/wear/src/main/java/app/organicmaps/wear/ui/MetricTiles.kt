@@ -69,7 +69,7 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         fields.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.withinScreen(), Arrangement.spacedBy(4.dp)) {
                 row.forEach { metric ->
                     val value = metricValue(context, state, metric, now)
                     val title = tileTitle(state, metric)

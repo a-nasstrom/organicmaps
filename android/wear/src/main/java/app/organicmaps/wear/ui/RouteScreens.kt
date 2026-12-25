@@ -86,8 +86,8 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
         points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)
-        navigator.route?.elevation?.let { elevation -> plain { ElevationChart(elevation, navigator.type) } }
-        navigator.route?.composition?.let { composition -> plain { CompositionView(composition) } }
+        navigator.route?.elevation?.let { elevation -> lines { ElevationChart(elevation, navigator.type) } }
+        navigator.route?.composition?.let { composition -> lines { CompositionView(composition) } }
         if (navigator.canSwap || navigator.canReverse) {
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -500,7 +500,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
     val colors = remember(elevation, type) { slopeColors(elevation, type) }
     val white = palette.primaryText
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.withinScreen(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             DifficultyDot(elevation, type)
             Text(
                 PlaceTexts.distance(elevation.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(elevation.ascent) +
@@ -510,7 +510,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
                 maxLines = 1,
             )
         }
-        Canvas(modifier = Modifier.fillMaxWidth().height(CHART_HEIGHT).padding(vertical = 4.dp)) {
+        Canvas(Modifier.fillMaxWidth().withinScreen().height(CHART_HEIGHT).padding(vertical = 4.dp)) {
             val length = elevation.length
             val low = elevation.altitudes.min()
             val span = max(elevation.altitudes.max() - low, MIN_SPAN)
@@ -566,7 +566,11 @@ private fun ColumnScope.AltitudeRange(elevation: Elevation) {
         "$low – $high",
         style = MaterialTheme.typography.bodyExtraSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.align(Alignment.CenterHorizontally).semantics { contentDescription = description },
+        modifier =
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .withinScreen()
+                .semantics { contentDescription = description },
         maxLines = 1,
     )
 }

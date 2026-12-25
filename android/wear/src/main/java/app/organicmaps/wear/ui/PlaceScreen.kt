@@ -45,7 +45,6 @@ import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.core.WearStrings
@@ -75,8 +74,8 @@ internal fun PlaceScreen(state: AppState, place: SelectedPlace, onRoute: () -> U
         }
     var showsDetails by remember { mutableStateOf(false) }
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
-    ScreenScaffold(scrollState = listState) { contentPadding ->
+    val spec = rememberRowSpec()
+    ScreenScaffold(scrollState = listState, contentPadding = listPadding()) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
             contentPadding = contentPadding,

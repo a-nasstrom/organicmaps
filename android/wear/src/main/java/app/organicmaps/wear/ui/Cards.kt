@@ -47,7 +47,7 @@ internal fun OutingCards(state: AppState, onStop: () -> Unit, onBack: (List<Back
         verticalArrangement = Arrangement.spacedBy(CARD_GAP),
     ) {
         cards.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+            Row(Modifier.withinScreen(), Arrangement.spacedBy(CARD_GAP)) {
                 row.forEach { (card, isEnabled) ->
                     Card(card.look(), isEnabled, Modifier.weight(1f)) {
                         when (card) {

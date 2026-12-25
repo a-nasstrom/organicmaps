@@ -128,15 +128,15 @@ private fun ListRows.pageRows(page: ScreenLists.Page, state: AppState, fields: L
     when (page) {
         // Under the first fields, once, how to change them, as on watchOS.
         ScreenLists.Page.FIELDS -> {
-            plain { MetricTiles(state, fields.take(MAIN_FIELDS), links.onField) }
+            lines { MetricTiles(state, fields.take(MAIN_FIELDS), links.onField) }
             plain { MetricsHint() }
         }
 
         ScreenLists.Page.AHEAD -> aheadPart(state, links.onAhead, links.onMap)
 
-        ScreenLists.Page.CONTROLS -> plain { OutingCards(state, links.onStop, links.onBack) }
+        ScreenLists.Page.CONTROLS -> lines { OutingCards(state, links.onStop, links.onBack) }
 
-        ScreenLists.Page.MORE_FIELDS -> plain { MetricTiles(state, fields.drop(MAIN_FIELDS), links.onField) }
+        ScreenLists.Page.MORE_FIELDS -> lines { MetricTiles(state, fields.drop(MAIN_FIELDS), links.onField) }
 
         ScreenLists.Page.ELEVATION -> elevationChart(state)
 
@@ -159,7 +159,7 @@ private fun MetricsHint() {
 private fun ListRows.elevationChart(state: AppState) {
     val navigator = state.navigator
     val elevation = navigator.route?.elevation
-    plain {
+    lines {
         if (elevation != null) {
             val left = navigator.guide.state?.takeIf { !it.isOnApproach }?.routeMetersLeft
             ElevationChart(elevation, navigator.type, passedMeters = left?.let { elevation.length - it })
@@ -184,7 +184,7 @@ internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () ->
 // The heart rate so far; drawn anew when a sample comes.
 private fun ListRows.heartRateChart(state: AppState) {
     val workout = state.navigator.workout
-    plain {
+    lines {
         val readings = workout.readings
         HeartRateChart(workout.samples, readings.averageHeartRate, readings.maxHeartRate, state.settings.maxHeartRate)
     }
