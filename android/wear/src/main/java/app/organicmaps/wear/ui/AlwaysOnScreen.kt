@@ -146,7 +146,12 @@ private fun Glance(navigator: Navigator, ambient: Ambient) {
         } else {
             shown.step?.let { Step(it) }
         }
-        shown.state?.let { Left(it) }
+        // The sign above, not beside: a long way left takes the round screen's whole width here.
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // The lost position is told in the turn's place.
+            if (!navigator.workout.isPositionLost) StopSign(navigator.workout)
+            shown.state?.let { Left(it) }
+        }
     }
 }
 
