@@ -457,7 +457,11 @@ private fun PointDialog(
                     null -> Unit
                 }
                 onDismiss()
-            }) { Marquee(stringResource(R.string.placepage_remove_stop)) }
+            }) {
+                // As in the dial over the map: the start and the finish are no stops.
+                val isStop = kind == Navigator.PointKind.STOP
+                Marquee(stringResource(if (isStop) R.string.placepage_remove_stop else R.string.delete))
+            }
         },
     ) {
         if (kind == Navigator.PointKind.STOP && point != null) {
