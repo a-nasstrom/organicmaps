@@ -175,7 +175,7 @@ internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () ->
     AlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        title = { Marquee(stringResource(title), style = MaterialTheme.typography.titleSmall) },
+        title = { ListTitle(stringResource(title), MaterialTheme.typography.titleSmall) },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onStop) },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
     )
@@ -199,7 +199,7 @@ private fun ListRows.sensorsRow(state: AppState) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_heart_filled), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.watch_health_access_title)) },
+            label = { RowLabel(stringResource(R.string.watch_health_access_title)) },
             colors = ButtonDefaults.filledTonalButtonColors(iconColor = palette.heart),
         )
     }

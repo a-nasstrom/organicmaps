@@ -115,7 +115,7 @@ private fun ListRows.details(context: Context, place: SelectedPlace, info: Place
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_coordinates), contentDescription = null) },
-            label = { Marquee(formats.getOrElse(format) { "" }, style = MaterialTheme.typography.bodySmall) },
+            label = { RowLabel(formats.getOrElse(format) { "" }, MaterialTheme.typography.bodySmall) },
         )
     }
 }
@@ -127,7 +127,7 @@ internal fun ListRows.shareRow(onShare: () -> Unit) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
-            label = { Marquee(stringResource(R.string.share)) },
+            label = { RowLabel(stringResource(R.string.share)) },
         )
     }
 }
@@ -276,13 +276,10 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
         }
         if (info != null && info.openingHours.isNotEmpty()) {
             PlaceTexts.status(context, info.openingHours, System.currentTimeMillis())?.let { status ->
-                Text(
+                val color = if (status.isOpen) palette.good else palette.danger
+                ListTitle(
                     status.state + (status.details?.let { SEPARATOR + it } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (status.isOpen) palette.good else palette.danger,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.marquee(),
+                    MaterialTheme.typography.bodySmall.copy(color = color),
                 )
             }
         }

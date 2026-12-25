@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -135,19 +137,25 @@ internal fun <T> WheelRow(
     }
 }
 
-/** A number of a wheel, heavy and round as the side panel's. */
+/** A number of a wheel, heavy and round as the side panel's; a word among them, as "Automatic", as large as it fits. */
 @Composable
 internal fun WheelNumber(text: String, isLarge: Boolean = false) {
     val typography = MaterialTheme.typography
-    val style =
+    val full =
         (if (isLarge) typography.numeralMedium else typography.numeralExtraSmall).copy(
             color = palette.primaryText,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = OUTLINE.em,
         )
-    val width = with(LocalDensity.current) { style.fontSize.toPx() * OUTLINE }
-    val outline = Stroke(width, join = StrokeJoin.Round, cap = StrokeCap.Round)
-    Box {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.padding(horizontal = NUMBER_MARGIN)) {
+        val style =
+            remember(text, full, constraints.maxWidth) {
+                val needed = measurer.measure(text, full, maxLines = 1, softWrap = false).size.width
+                full.copy(fontSize = full.fontSize * (constraints.maxWidth.toFloat() / needed).coerceAtMost(1f))
+            }
+        val width = with(LocalDensity.current) { style.fontSize.toPx() * OUTLINE }
+        val outline = Stroke(width, join = StrokeJoin.Round, cap = StrokeCap.Round)
         Text(text, style = style, maxLines = 1)
         Text(text, style = style.copy(drawStyle = outline), maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
     }
@@ -161,6 +169,7 @@ private object KeepLeftover : NestedScrollConnection {
 }
 
 private val ROW_MARGIN = 10.dp
+private val NUMBER_MARGIN = 10.dp
 
 // Beside it the list is scrolled.
 private const val FRAME_SHARE = 0.75f

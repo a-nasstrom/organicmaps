@@ -2,12 +2,13 @@ package app.organicmaps.wear.ui
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -89,7 +90,7 @@ internal fun ListScreen(
         ) {
             val rows = ListRows(this, spec, target)
             rows.row { modifier, transformation ->
-                ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
+                ListHeader(modifier = modifier, transformation = transformation) { ListTitle(title) }
             }
             rows.content()
             rows.end()
@@ -122,8 +123,7 @@ internal fun ListRows.menuRow(item: MenuItem) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-            // At a larger text size the long titles first smaller, then running (S15).
-            label = { FittingMarquee(stringResource(item.title)) },
+            label = { RowLabel(stringResource(item.title)) },
             secondaryLabel = item.subtitle?.let { { Marquee(it) } },
             colors =
                 if (item.isStop) {
@@ -156,7 +156,7 @@ internal fun LayersScreen(state: AppState, onMaps: () -> Unit) {
                         modifier = modifier,
                         transformation = transformation,
                         icon = { Icon(painterResource(R.drawable.ic_update), contentDescription = null) },
-                        label = { Marquee(updateMaps) },
+                        label = { RowLabel(updateMaps) },
                     )
                 }
             }
@@ -354,15 +354,7 @@ private fun ListRows.tiltRow(state: AppState) {
 }
 
 private fun ListRows.versionRow(version: String) {
-    row { modifier, _ ->
-        Text(
-            version,
-            modifier = modifier.marquee(),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-        )
-    }
+    plain { PlainText(version) }
 }
 
 /** One of a few options, as the watchOS app's pickers: a tap chooses it and goes back. */
@@ -382,8 +374,8 @@ internal fun <T> ChoiceScreen(
                     onSelect = { onSelect(value) },
                     modifier = modifier,
                     transformation = transformation,
-                    label = { Marquee(label) },
-                    secondaryLabel = hint(value)?.let { { Marquee(stringResource(it)) } },
+                    label = { RowLabel(label) },
+                    secondaryLabel = hint(value)?.let { { RowHint(stringResource(it)) } },
                 )
             }
         }
@@ -446,12 +438,13 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
     val auto = stringResource(R.string.auto)
     ScreenScaffold {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Marquee(
-                stringResource(R.string.watch_max_heart_rate),
-                modifier = Modifier.padding(top = WHEEL_TITLE_TOP).widthIn(max = WHEEL_TITLE_WIDTH),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(Modifier.padding(top = WHEEL_TITLE_TOP).width(WHEEL_TITLE_WIDTH)) {
+                FittingMarquee(
+                    stringResource(R.string.watch_max_heart_rate),
+                    style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Wheel(
                 WheelChoice(rates, selected, { heartRateText(it) ?: auto }, onTurn = { chosen.intValue = it }),
                 isActive = true,
@@ -550,22 +543,14 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
                 Icon(painterResource(icon), contentDescription = null, tint = palette.danger)
             }
         }
-        row { modifier, _ ->
-            Text(
-                text,
-                modifier = modifier,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        plain { PlainText(text) }
         row { modifier, transformation ->
             Button(
                 onClick = { onAnswer(true) },
                 modifier = modifier,
                 transformation = transformation,
                 colors = ButtonDefaults.buttonColors(containerColor = CONTINUE, contentColor = Color.White),
-                label = { Marquee(continueLabel) },
+                label = { RowLabel(continueLabel) },
             )
         }
         row { modifier, transformation ->
@@ -573,7 +558,7 @@ internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, on
                 onClick = { onAnswer(false) },
                 modifier = modifier,
                 transformation = transformation,
-                label = { Marquee(laterLabel) },
+                label = { RowLabel(laterLabel) },
             )
         }
     }
@@ -592,8 +577,8 @@ internal fun ListRows.toggle(label: Int, checked: Boolean, hint: Int? = null, on
             onCheckedChange = onChange,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(stringResource(label)) },
-            secondaryLabel = hint?.let { { Marquee(stringResource(it)) } },
+            label = { RowLabel(stringResource(label)) },
+            secondaryLabel = hint?.let { { RowHint(stringResource(it)) } },
         )
     }
 }
@@ -604,8 +589,8 @@ private fun ListRows.choice(label: Int, onClick: () -> Unit, value: (@Composable
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(stringResource(label)) },
-            secondaryLabel = value?.let { { Marquee(it()) } },
+            label = { RowLabel(stringResource(label)) },
+            secondaryLabel = value?.let { { RowLabel(it()) } },
         )
     }
 }
