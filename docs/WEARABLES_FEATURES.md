@@ -1781,7 +1781,9 @@ Rules:
   beside it is chosen. While the map moves the plate and the mark's color tell the target already, asked every 0.15 s at
   most; once the map stands for 0.2 s it slides so that the mark is right on it, with a tap on the wrist.
 - Once on a target the mark stays on it while the zoom changes, until the map is moved by more than a pixel.
-- A place is what a long press would find there, the same search. Without a name it is told by its type.
+- A place is what a long press would find there, the same search. It is called the same on the plate, its card and its
+  page, as a stop too: by its name; a house without one by its address, "Main Street, 7", not by the number on the map;
+  else by its type.
 - A junction is a point from which the drawn ways lead in three directions or more: a way's bend and the border of two
   maps, where one road ends and goes on, are none, nor is a bridge over a road. From zoom 14 on: farther out the small
   ways are not drawn. Told by the names of its ways, two at most, or "Junction".
@@ -1804,7 +1806,8 @@ Rules:
   any map; the accent color on a target.
 
 Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetNearestStop`, `GetPickDetail`,
-`GetPickMark` (the mark as shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is under the mark;
+`GetPickMark` (the mark as shapes, drawn as they are by both watches), the constants; `WearableFramework::Pick` what is
+under the mark; `GetPlaceTitle` (`place_info.hpp`) what a place is called;
 `screen::MenuEntry::PickPoint`.
 
 watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,

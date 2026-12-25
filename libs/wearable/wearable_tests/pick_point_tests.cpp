@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/pick_point.hpp"
+#include "wearable/place_info.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "platform/locale.hpp"
@@ -181,6 +182,8 @@ UNIT_TEST(PickPoint_OnTheMap)
         continue;
       ++places;
       TEST(!picked.m_name.empty(), ("Its type at least"));
+      auto const info = GetPlaceInfo(framework.GetDataSource(), picked.m_featureId, "en");
+      TEST_EQUAL(picked.m_name, info->m_title, ("As on its card", target.m_name));
       TEST_LESS(framework.ToScreen(frame.m_ground, picked.m_point).Length(target.m_anchor), 0.1, ());
     }
   }
