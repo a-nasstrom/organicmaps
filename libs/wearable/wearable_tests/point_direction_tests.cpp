@@ -210,13 +210,21 @@ UNIT_TEST(PointDirection_TargetOnScreen)
   TEST_EQUAL(*there.m_target, screen.m_rect.Center(), ());
 }
 
+// The marks alone, as there is no distance: at the edge from the middle of what is seen.
 UNIT_TEST(PointDirection_NoPosition)
 {
   auto scene = MakeScene(MakeScreen(true), 0, {5000, 0});
   scene.m_position = {};
-  auto const marks = GetDirectionMarks(scene);
-  TEST_EQUAL(*marks.m_target, m2::PointD(5096, 96), ());
-  TEST(!marks.m_edge && !marks.m_text, ());
+  auto const out = GetDirectionMarks(scene);
+  TEST(out.m_edge && !out.m_target && !out.m_text, ());
+  TestDirectionAngle(out.m_angle, 90);
+  TEST_ALMOST_EQUAL_ABS(out.m_edge->x, 192 - kInset, 0.2, ());
+  TEST_ALMOST_EQUAL_ABS(out.m_edge->y, 96.0, 0.2, ());
+
+  scene.m_target = {30, 0};
+  auto const in = GetDirectionMarks(scene);
+  TEST_EQUAL(*in.m_target, m2::PointD(126, 96), ());
+  TEST(!in.m_edge && !in.m_text, ());
 }
 
 // The map moved away from the position: from the middle of what is seen.
