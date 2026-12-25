@@ -5,6 +5,7 @@
 
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
 
 #include "platform/platform.hpp"
@@ -12,8 +13,12 @@
 #include "geometry/mercator.hpp"
 
 #include "base/file_name_utils.hpp"
+#include "base/logging.hpp"
 
 #include <ctime>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace place_info_tests
 {
@@ -136,6 +141,39 @@ UNIT_TEST(PlaceInfo_FromMap)
   TEST_EQUAL(info->m_openingHours, hours, ());
 
   TEST(!GetPlaceInfo(dataSource, FeatureID(), "en"), ());
+}
+
+// A house is called by its address as the search calls it, not by its number or "Address".
+UNIT_TEST(PlaceInfo_House)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto const & dataSource = framework.GetDataSource();
+
+  std::vector<std::pair<FeatureID, std::string>> houses;
+  dataSource.ForEachInRect(
+      [&](FeatureType & f)
+  {
+    if (!f.GetHouseNumber().empty() && !f.HasName() && ftypes::IsBuildingChecker::Instance()(f))
+      houses.emplace_back(f.GetID(), f.GetHouseNumber());
+  }, mercator::RectByCenterXYAndSizeInMeters(mercator::FromLatLon(53.8983673, 27.560646), 500),
+      scales::GetUpperScale());
+  TEST_GREATER(houses.size(), 10, ());
+
+  size_t withStreet = 0;
+  for (auto const & [id, number] : houses)
+  {
+    auto const title = GetPlaceTitle(dataSource, id, "ru");
+    auto const info = GetPlaceInfo(dataSource, id, "ru");
+    TEST_EQUAL(title, info->m_title, ());
+    if (title.ends_with(", " + number))
+      ++withStreet;
+    else
+      LOG(LINFO, (number, "is", title));
+  }
+  TEST_GREATER(withStreet, houses.size() / 2, (houses.size()));
+
+  TEST_EQUAL(GetPlaceTitle(dataSource, FeatureID(), "en"), "", ());
 }
 
 UNIT_TEST(PlaceInfo_TapTargets)

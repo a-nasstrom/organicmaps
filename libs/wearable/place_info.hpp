@@ -16,11 +16,10 @@ class DataSource;
 
 namespace wearable
 {
-// What the phone's place page tells about a map object, without editing and without the address, which
-// needs the search index.
+// What the phone's place page tells about a map object, without editing.
 struct PlaceInfo
 {
-  // The name; the localized type for an object without one.
+  // See GetPlaceTitle.
   std::string m_title;
   // The name in another language, as the phone's second title.
   std::string m_secondaryTitle;
@@ -45,6 +44,10 @@ struct PlaceInfo
 
 // Nothing when the feature cannot be read. `lang` is the language of the names, as of the map labels.
 std::optional<PlaceInfo> GetPlaceInfo(DataSource const & dataSource, FeatureID const & id, std::string const & lang);
+
+// What a map object is called wherever it is told: its name; of a house without one its address, "Main Street, 7", as
+// in the search; else its localized type. Empty when the feature cannot be read.
+std::string GetPlaceTitle(DataSource const & dataSource, FeatureID const & id, std::string const & lang);
 
 struct OpeningHoursStatus
 {
