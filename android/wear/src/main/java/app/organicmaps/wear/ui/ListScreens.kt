@@ -44,7 +44,6 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
@@ -70,7 +69,7 @@ internal fun ListScreen(
     content: ListRows.() -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
+    val spec = rememberRowSpec()
     val target = remember { ScrollTarget() }
     LaunchedEffect(scrollKey) {
         if (scrollKey == null) return@LaunchedEffect
@@ -81,7 +80,7 @@ internal fun ListScreen(
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { onScroll() }
     }
-    ScreenScaffold(scrollState = listState) { contentPadding ->
+    ScreenScaffold(scrollState = listState, contentPadding = listPadding()) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
             contentPadding = contentPadding,

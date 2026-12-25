@@ -326,12 +326,17 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
 - So have the round buttons over the map, the buttons of the cards and the rows of the lists (`TouchTargets.kt`): what
   is drawn may be smaller than its target. On 192 dp the target of the plus is 40 dp high: there is no more room
   between "my position" and the minus.
+- The rows of the lists keep inside the circle at their height (`RoundLists.kt`): the system narrows them toward the
+  rim the same on any screen, on a round one they get as much smaller as the circle asks for, with the system's reduced
+  motion too. What has no surface of a row's (tiles, charts, tables, the minus and the plus of the loop) does so line by
+  line. A square screen has the system's own.
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
 - With the system's reduced motion the buttons fade in at their places.
 
 Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `PointDirection_OneDistanceEverywhere`,
-`WatchBridge_PlaceActionsAreTheCore`, `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`.
+`WatchBridge_PlaceActionsAreTheCore`, `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`,
+`RoundListsTest`.
 
 Regression checks: every state of the table; two stops, the second nearer to the start: it is B; "Route to" before the
 first position.

@@ -38,7 +38,11 @@ private fun realDensity(): Float = LocalConfiguration.current.densityDpi / Displ
 
 /** What a finger needs (Wear app quality, WO-V2), 48 dp of the watch, in the dp of the screens' own scale. */
 @Composable
-internal fun touchTarget(): Dp = TARGET * (realDensity() / LocalDensity.current.density)
+internal fun touchTarget(): Dp = TARGET.ofWatch()
+
+/** These dp of the watch, as those of its configuration, in the dp of the screens' own scale. */
+@Composable
+internal fun Dp.ofWatch(): Dp = this * (realDensity() / LocalDensity.current.density)
 
 /**
  * The content in this density. Compose lets a finger press what is drawn smaller all over 48 dp around it, but dp of

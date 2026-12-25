@@ -37,7 +37,8 @@ import app.organicmaps.wear.R
 
 /**
  * The rows of a list. Each row shrinks and narrows toward the round screen's top and bottom edges, as the system's
- * lists do (Material 3's surface transformations), so that a small screen shows whole rows rather than cut ones.
+ * lists do (Material 3's surface transformations), and as far as the circle asks for (RoundLists.kt), so that a small
+ * screen shows whole rows rather than cut ones.
  */
 internal class ListRows(
     private val column: TransformingLazyColumnScope,
@@ -62,16 +63,19 @@ internal class ListRows(
         }
     }
 
-    /** Text without a surface: it keeps its size, as the watchOS app's list text. */
-    fun plain(content: @Composable () -> Unit) {
+    /** Text or buttons without a surface of the row's: smaller only as far as a round screen would cut them. */
+    fun plain(content: @Composable () -> Unit) = lines { Box(Modifier.withinScreen()) { content() } }
+
+    /** More than one line of them (tiles, a table, a chart), each with its own Modifier.withinScreen. */
+    fun lines(content: @Composable () -> Unit) {
         count++
-        column.item { content() }
+        column.item { LinesItem(content) }
     }
 
     /** Room under the last row: two lines in it, or what does not narrow toward the rim, are cut there. */
     fun end() {
         column.item {
-            Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * END_SHARE).dp))
+            Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * END_SHARE).dp.ofWatch()))
         }
     }
 

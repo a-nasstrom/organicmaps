@@ -140,14 +140,15 @@ private fun ChartCard(title: Int, color: Color, told: String, draw: DrawScope.()
     ) {
         Marquee(
             stringResource(title),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().withinScreen(),
             style = MaterialTheme.typography.labelSmall,
             color = color,
         )
-        Canvas(Modifier.fillMaxWidth().height(CHART_HEIGHT), onDraw = draw)
+        Canvas(Modifier.fillMaxWidth().withinScreen().height(CHART_HEIGHT), onDraw = draw)
         if (told.isNotEmpty()) {
             Text(
                 told,
+                modifier = Modifier.withinScreen(),
                 style = MaterialTheme.typography.bodyExtraSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
