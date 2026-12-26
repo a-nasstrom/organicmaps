@@ -213,7 +213,8 @@ private fun BoxScope.StateRow(panel: SidePanel, place: PanelPlace) = InSlot(plac
                 val size = place.text(HEART_TEXT)
                 val color = panel.heartZone?.let(::zoneColor) ?: palette.heartFilled
                 val heart = RowSign(R.drawable.ic_heart_filled, color, HEART_SHARE)
-                Box(Modifier.told("$title, $text"), contentAlignment = Alignment.CenterEnd) {
+                val told = "$title, " + LocalContext.current.beats(text)
+                Box(Modifier.told(told), contentAlignment = Alignment.CenterEnd) {
                     NumberWithSign(text, size, palette.primaryText, heart, room)
                 }
             }
@@ -316,9 +317,6 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
     }
 }
 
-// For a screen reader the row is one text, in place of its bare number and sign.
-internal fun Modifier.told(text: String) = clearAndSetSemantics { contentDescription = text }
-
 @Composable
 private fun fieldDescription(state: AppState, panel: SidePanel, field: SidePanel.Field): String =
     stringResource(panel.title(field)) + ", " + fieldText(state, field)
@@ -370,6 +368,7 @@ private fun rememberFit(
         fun style(family: FontFamily, size: TextUnit) =
             TextStyle(fontFamily = family, fontSize = size, letterSpacing = size * OUTLINE / 2)
         val available = with(density) { room.toPx() }
+
         fun width(style: TextStyle) = measurer.measure(measured, style, maxLines = 1).size.width
         families.map { style(it, size) }.firstOrNull { width(it) <= available }
             ?: families.last().let { style(it, size * (available / width(style(it, size)))) }

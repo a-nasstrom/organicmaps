@@ -110,7 +110,8 @@ private fun WorkoutGlance(workout: Workout, ambient: Ambient) {
             Text(minutes, style = MaterialTheme.typography.displaySmall, color = Metric.Tone.TIME.color)
             Text(way, style = MaterialTheme.typography.titleLarge, color = DIM)
         }
-        Text(heartRate?.let { "♥ ${it.roundToInt()}" }.orEmpty(), style = MaterialTheme.typography.labelMedium)
+        val heart = heartRate?.let { "♥ ${it.roundToInt()}" }.orEmpty()
+        Text(heart, Modifier.saidInWords(heart), style = MaterialTheme.typography.labelMedium)
     }
 }
 

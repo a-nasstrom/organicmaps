@@ -1,6 +1,7 @@
 package app.organicmaps.wear.ui
 
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
@@ -112,13 +114,20 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                 .focusable()
                 .swipeUpFromBottom(state, links.route),
     ) {
+        val mapLabel = stringResource(R.string.map)
         val directionLabel = stringResource(R.string.watch_direction)
         AndroidView(
-            factory = { context -> MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)) },
+            factory = { context ->
+                MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)).also {
+                    it.addSpokenActions(state)
+                }
+            },
             modifier = Modifier.fillMaxSize(),
             update = {
                 it.isOnTop = isOnTop
-                it.contentDescription = state.direction.drawn?.let { drawn -> "$directionLabel ${drawn.distance}" }
+                it.contentDescription =
+                    listOfNotNull(mapLabel, state.direction.drawn?.let { drawn -> "$directionLabel ${drawn.distance}" })
+                        .joinToString(", ")
             },
         )
         val density = LocalDensity.current.density
@@ -382,6 +391,19 @@ private fun Modifier.swipeUpFromBottom(state: AppState, onSwipe: () -> Unit) = c
             }
         }
     }
+}
+
+// The crown and the fingers are the screen reader's: what they do on the map is in its menu of actions, as on watchOS.
+private fun View.addSpokenActions(state: AppState) {
+    val add = { label: Int, perform: () -> Unit ->
+        ViewCompat.addAccessibilityAction(this, context.getString(label)) { _, _ ->
+            perform()
+            true
+        }
+    }
+    add(R.string.zoom_in, state.model::zoomIn)
+    add(R.string.zoom_out, state.model::zoomOut)
+    add(R.string.watch_pick_point, state::startPicking)
 }
 
 private class MapTouchHandler(private val state: AppState) : MapTouches {

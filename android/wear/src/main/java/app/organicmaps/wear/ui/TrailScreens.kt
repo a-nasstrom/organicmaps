@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,18 +102,27 @@ private fun ListRows.trailRow(trails: TrailsState, trail: Trail, onTrail: (Trail
 // Its length after a dot of how hard it is, and the way to it.
 @Composable
 private fun TrailFacts(trail: Trail, shape: TrailShape?) {
+    val context = LocalContext.current
+    val elevation = shape?.elevation
+    // Of its chart when there are heights, else along its lines, as on watchOS.
+    val length =
+        (elevation?.length?.toDouble() ?: shape?.lines?.sumOf(::lineMeters)?.takeIf { it > 0 })
+            ?.let(PlaceTexts::distance)
+    val distance = PlaceTexts.distance(trail.distanceMeters)
+    val told =
+        listOfNotNull(
+            length?.let { context.named(R.string.length, it) },
+            context.named(R.string.placepage_distance, distance),
+        ).joinToString(", ")
     Row(
-        modifier = Modifier.marquee(),
+        modifier = Modifier.marquee().said(told),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        val elevation = shape?.elevation
         if (elevation != null) DifficultyDot(elevation, trail.kind.routeType)
-        // Of its chart when there are heights, else along its lines, as on watchOS.
-        val length = elevation?.length?.toDouble() ?: shape?.lines?.sumOf(::lineMeters)?.takeIf { it > 0 }
-        if (length != null) Text(PlaceTexts.distance(length), maxLines = 1)
+        if (length != null) Text(length, maxLines = 1)
         Icon(painterResource(R.drawable.ic_way_arrow), contentDescription = null, modifier = Modifier.size(TO_ICON))
-        Text(PlaceTexts.distance(trail.distanceMeters), maxLines = 1)
+        Text(distance, maxLines = 1)
     }
 }
 
@@ -148,7 +158,7 @@ internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
                             trails.follow(trail, type)
                             onMap()
                         },
-                    ) { Icon(painterResource(type.icon), contentDescription = null) }
+                    ) { Icon(painterResource(type.icon), contentDescription = stringResource(type.title)) }
                 }
             }
         }
@@ -173,7 +183,7 @@ internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, panelWidth: D
         elevation?.let {
             PlaceTexts.distance(it.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(it.ascent)
         }
-    BottomLens(screen, onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
+    BottomLens(screen, onOpen, below) {
         Icon(
             painterResource(trail.kind.icon),
             contentDescription = null,
@@ -196,7 +206,7 @@ internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, panelWidth: D
     }
     RimButtons(
         screen,
-        onClose = { trails.show(null) },
+        close = RimClose { trails.show(null) },
         startIcon = trail.kind.routeType.icon,
         onStart = { trails.follow(trail, trail.kind.routeType) },
     )
@@ -248,6 +258,7 @@ internal fun Outline(lines: List<FloatArray>, color: Color, modifier: Modifier, 
         val scale = (size.minDimension - inset * 2) / max(max(right - left, top - bottom), MIN_SPAN)
         val dx = (size.width - (right - left) * scale) / 2
         val dy = (size.height - (top - bottom) * scale) / 2
+
         fun place(line: FloatArray, i: Int) =
             Offset(dx + (line[i + 1] * east - left) * scale, dy + (top - line[i]) * scale)
         val path = Path()

@@ -61,7 +61,7 @@ private fun BoxScope.ZoomDial(state: AppState, places: FloatArray) {
     val content =
         SpeedDialContent(
             "zoom",
-            R.string.pref_zoom_title,
+            R.string.watch_zoom,
             listOf(
                 SpeedDialAction(0, R.drawable.ic_plus, R.string.zoom_in, tint, perform = state.model::zoomIn),
                 SpeedDialAction(1, R.drawable.ic_minus, R.string.zoom_out, tint, perform = state.model::zoomOut),

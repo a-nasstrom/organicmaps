@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import app.organicmaps.wear.R
 import kotlin.math.sqrt
 
 /**
@@ -34,19 +36,20 @@ import kotlin.math.sqrt
  * (SidePanelView).
  */
 @Composable
-internal fun BottomLens(
+internal fun BoxScope.BottomLens(
     screen: Dp,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
     below: String? = null,
+    label: Int = R.string.details,
     content: @Composable RowScope.() -> Unit,
 ) {
     val isRound = LocalConfiguration.current.isScreenRound
     Box(
         modifier =
-            modifier
+            Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .barTarget(if (isRound) LENS else RectangleShape, onClick = onClick)
+                .barTarget(if (isRound) LENS else RectangleShape, label, onClick = onClick)
                 .height(lensHeight(screen, isRound, lines = if (below == null) 1 else 2))
                 .overMap()
                 .background(palette.panel.copy(alpha = ALPHA)),
@@ -83,9 +86,11 @@ internal fun LensDistance(meters: Double, ascent: Double?) {
         maxLines = 1,
     )
     if (ascent != null && ascent > 0) {
+        val climb = "↗ " + PlaceTexts.altitudeValue(ascent)
         Text(
-            "↗ " + PlaceTexts.altitudeValue(ascent),
+            climb,
             style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.saidInWords(climb),
             maxLines = 1,
         )
     }
