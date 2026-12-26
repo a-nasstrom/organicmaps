@@ -48,6 +48,9 @@ namespace
 // road 20-40 m away as readily, for a slightly shorter route, and leads the user off the path across the ground (our
 // choice: the usual error, less than half the way to a path's neighbour).
 double constexpr kOnWayMeters = 10;
+// So are a stop and the finish, picked by a finger: it misses by some 2 mm, 15 m on a map near enough to tell a path
+// from the road beside it (our choice).
+double constexpr kPickedOnWayMeters = 15;
 
 // The user went off the route on another way: on along it, when back is shorter by no more than this share of the time
 // and this many seconds, some 250 m on foot (our choice).
@@ -635,22 +638,26 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();
   m_delegate.SetTimeout(timeoutSeconds);
-  std::vector<m2::PointD> const points = checkpoints;
-  EdgeProj onWay;
-  if (m_router->FindClosestProjectionToRoad(points.front(), m2::PointD::Zero() /* direction */, kOnWayMeters, onWay) &&
-      mercator::DistanceOnEarth(points.front(), onWay.m_point) <= kOnWayMeters)
-    checkpoints.front() = onWay.m_point;
   RouterResultCode code;
+  m_router->SetOnWayRadius(kOnWayMeters, kPickedOnWayMeters);
   route = Calculate(checkpoints, m2::PointD::Zero() /* direction */, code);
   if (!route)
   {
     LOG(LINFO, ("No route", code));
     // As the phone's AsyncRouter: maps missing along the way tell more than the router's failure (its points
     // are not found on a map that is not there).
-    if (code != RouterResultCode::Cancelled && !FindMissingMaps(points).empty())
+    if (code != RouterResultCode::Cancelled && !FindMissingMaps(checkpoints).empty())
       return RouterResultCode::NeedMoreMaps;
-    return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
   }
+  if (code == RouterResultCode::RouteNotFound)
+  {
+    // The way under a point may be cut off from the others (steps, the lanes of a bus station): to any near it.
+    m_router->SetOnWayRadius(0, 0);
+    m_delegate.SetTimeout(timeoutSeconds);
+    route = Calculate(checkpoints, m2::PointD::Zero() /* direction */, code);
+  }
+  if (!route)
+    return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
   if (course)
     if (auto ahead = CalculateAhead(checkpoints, *course, *route))
       route = std::move(ahead);
