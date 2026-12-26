@@ -307,6 +307,8 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
   light map, the blue flag had a contrast of 2.3 of the 3 an icon needs, now 4.8. The capsule is opaque.
 - Moves for 0.3 s only, with Reduce Motion it fades.
 - It folds when the screen dims and when the app is left.
+- In a language written from right to left it is at the left, as the capsule's end; beside the panel, which is at the
+  left in every language, it stays on the map's side.
 
 Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex`, `FormatDistance` (`pick_point.hpp`).
 
