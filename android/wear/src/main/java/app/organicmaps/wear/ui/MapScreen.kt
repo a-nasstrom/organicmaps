@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import android.view.HapticFeedbackConstants
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -145,21 +146,24 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
 }
 
 // Leaves the choice of a point or closes the card first; navigating, it leads to what is left and the stop, not out of
-// the app.
+// the app. A route planned or not yet built stays for the return, as after the crown: the app only goes behind.
 @Composable
 private fun BackFromMap(state: AppState, links: MapLinks) {
     val picking = state.model.picking
     val isNavigating = state.navigator.workout.isRunning
     val hasTrail = state.trails.preview != null || state.trails.way != null
+    val hasPlan = state.navigator.phase != Navigator.Phase.IDLE
+    val activity = LocalActivity.current
     val hasOwn = picking.isActive || state.isZoomDialOpen || state.selection != null || hasTrail
-    BackHandler(enabled = hasOwn || isNavigating) {
+    BackHandler(enabled = hasOwn || isNavigating || hasPlan) {
         when {
             picking.isActive -> state.model.cancelPicking()
             state.isPlaceDialOpen -> state.openPlaceDial(false)
             state.isZoomDialOpen -> state.openZoomDial(false)
             state.selection != null -> state.clearSelection()
             hasTrail -> state.trails.show(null)
-            else -> links.route()
+            isNavigating -> links.route()
+            else -> activity?.moveTaskToBack(true)
         }
     }
 }

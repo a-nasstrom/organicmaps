@@ -2045,6 +2045,8 @@ does what it says. A tap on the row of a map being downloaded drops all that has
 Wear OS asks first (`CancelDownloadDialog`), with the answers in words, Continue the main one. A download over by itself
 under the question closes it. The Apple Watch does not ask yet.
 - A download goes on without its screen and without the app; it is in Maps.
+- A route being built, and a planned one, waits for the return: Back from the map on Wear OS only puts the app behind, as
+  the crown does on both watches, and the build goes on there; on the Apple Watch it goes on once the app is back.
 
 Rules: a list sent again replaces the one of its name, which the phone keeps unique, and keeps its place and
 visibility (`WatchLibrary` matches by name too); the watch's own list, My places, has a fixed id
