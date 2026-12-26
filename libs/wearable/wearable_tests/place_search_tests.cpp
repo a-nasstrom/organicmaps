@@ -221,15 +221,19 @@ UNIT_TEST(PlaceSearch_ByNameAndCategory)
   TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
   auto const viewport = framework.GetCountryMapsBounds();
 
-  // A named cafe of the map, to look for by its name and by its category.
+  // A named cafe of the map, to look for by its name and by its category. In the interface's script:
+  // a name in another one is searched in its language.
   std::string name;
   framework.GetDataSource().ForEachInRect([&](FeatureType & f)
   {
     if (!name.empty() || f.GetGeomType() != feature::GeomType::Point)
       return;
     auto const featureName = f.GetName(StringUtf8Multilang::kDefaultCode);
-    if (featureName.empty() || !ftypes::IsEatChecker::Instance()(f))
+    if (featureName.empty() || !ftypes::IsEatChecker::Instance()(f) ||
+        GetInputLocale(std::string(featureName), "en") != "en")
+    {
       return;
+    }
     name = featureName;
   }, viewport, scales::GetUpperScale());
   TEST(!name.empty(), ());
@@ -248,6 +252,62 @@ UNIT_TEST(PlaceSearch_ByNameAndCategory)
   for (auto const & place : found)
     TEST(!place.m_type.empty(), (place.m_name));
 }
+
+UNIT_TEST(PlaceSearch_InputLocale)
+{
+  // The categories are read with the classificator, which the framework loads.
+  WearableFramework framework({});
+  // In the app's language or its script: the app's, and a town of another language stays a town.
+  for (std::string const query : {"Cafe", "Water", "Wasser", "Schutzhütte", "Lahti", "Cuenca", "46.6, 14.3", ""})
+    for (std::string const locale : {"en", "de", "ru"})
+      TEST_EQUAL(GetInputLocale(query, locale), locale, (query));
+  for (std::string const query : {"Кафе", "Вода", "Гориво", "Городище"})
+    for (std::string const locale : {"ru", "uk", "be-BY", "bg", "sr_RS"})
+      TEST_EQUAL(GetInputLocale(query, locale), locale, (query));
+  TEST_EQUAL(GetInputLocale("咖啡馆", "zh"), "zh", ());
+
+  // In another script: the language of the category, a kitchen's too, else the most spoken one.
+  for (std::string const locale : {"en", "de", "fr", "el"})
+    for (auto const & [query, expected] : {std::pair{"Кафе", "ru"},
+                                           {"Вода ", "ru"},
+                                           {"укрытие", "ru"},
+                                           {"Где поесть", "ru"},
+                                           {"Суши", "ru"},
+                                           {"Притулок", "uk"},
+                                           {"Филлах", "ru"},
+                                           {"בית קפה", "he"},
+                                           {"カフェ", "ja"},
+                                           {"카페", "ko"}})
+      TEST_EQUAL(GetInputLocale(query, locale), expected, (query, locale));
+  TEST_EQUAL(GetInputLocale("Καφετέρια", "en"), "el", ());
+}
+
+UNIT_TEST(PlaceSearch_TypedInAnotherScript)
+{
+  WearableFramework framework({});
+  // The far places with names alike are the World map's.
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "World.mwm")), ());
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto const viewport = framework.GetCountryMapsBounds();
+  auto const points = [&](std::string const & locale, std::string const & query)
+  {
+    PlaceSearch search(framework.GetDataSource(), locale);
+    search.OnMapsChanged();
+    std::vector<m2::PointD> result;
+    for (auto const & place : Find(search, query, false /* isCategory */, viewport))
+      result.push_back(place.m_point);
+    TEST(!result.empty(), (locale, query));
+    return result;
+  };
+  // A category's word finds the places around whatever the language of the interface is.
+  auto const expected = points("ru", "Кафе");
+  TEST(viewport.IsPointInside(expected.front()), ());
+  for (std::string const locale : {"en", "de"})
+    TEST_EQUAL(points(locale, "Кафе"), expected, (locale));
+  // And a town's name the town.
+  TEST_EQUAL(points("en", "Вена").front(), points("en", "Vienna").front(), ());
+}
+
 // A query with the name of a region is matched against the regions the maps belong to (countries.json's
 // affiliations), as Storage gives them to the phone's search.
 UNIT_TEST(PlaceSearch_RegionName)

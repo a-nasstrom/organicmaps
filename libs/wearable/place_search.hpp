@@ -63,6 +63,12 @@ std::string GetOutingName(DataSource & dataSource, std::string const & name, m2:
 // stop's one. The categories without a rule of their own mean all that the search finds.
 bool IsMeantByCategory(std::string const & key, feature::TypesHolder const & types);
 
+// The language a typed or dictated query is in, for the search to know the words of a category and the names in it. The
+// phone passes its keyboard's one, the watches' systems do not tell it: the app's, unless the query is in a script that
+// language is not written in ("Кафе" with the interface in English), then the script's one that has such a category, or
+// the most spoken one. A word in the same script stays the app's: "Lahti" is a town, not the Finnish for a bay.
+std::string GetInputLocale(std::string const & query, std::string const & locale);
+
 // Search over the maps registered in the data source, as the phone's search everywhere: by a name, an
 // address, coordinates or a category. Results come on the search thread.
 class PlaceSearch
