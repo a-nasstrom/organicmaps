@@ -109,11 +109,12 @@ struct MarqueeText: View {
   let text: String
   var fitScale: CGFloat = 1
   var stillLines: Int? = 1
+  /// Said by VoiceOver in the text's place; nil for the text, its signs in words.
+  var spoken: String?
 
   var body: some View {
     Marquee(fitScale: fitScale, stillLines: stillLines) { Text(text) }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(text)
+      .told(spoken ?? text.signsInWords)
   }
 }
 

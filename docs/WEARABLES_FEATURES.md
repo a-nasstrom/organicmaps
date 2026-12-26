@@ -2339,6 +2339,33 @@ Wear OS: `LocalMovesOn` and `Waiting` (`Motion.kt`), provided by `WearApp`; `Mod
 watchOS: `Marquee.stillLines`, `withMotion` (`Marquee.swift`), `MapModel.fliesCamera`, `flightStart`; `SpeedDial`,
 `StartCountdownScreen`, `ScreenTitle`.
 
+## Screen reader
+
+What the user hears: VoiceOver and TalkBack say the same words on both watches, from the strings of the screens.
+
+| What | What is said |
+| --- | --- |
+| A button with an icon only | what it does: "Menu", "Zoom", "Close"; the cross of a route being planned "Cancel", of the phone's "Hide on watch" |
+| A choice of icons (walking, cycling, ruler) | its name and that it is selected |
+| A plus or a minus | the value it leads to: "Difficulty Moderate" (Wear OS); the system's stepper with its value (watchOS) |
+| A field of an outing or of a summary | its title, value and unit as one: "Heart rate, 95 beats per minute" |
+| A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km · ↗ 202 m" |
+| The arrow of a turn | the voice's words: "Turn left." |
+| A row of laps, zones or splits | one text, with the units of its header |
+| A download | "Downloading… 38 %"; in the list of maps the name, the share and "Cancel" |
+| The map | "Map", with the way to the direction's point; its actions: zoom in, zoom out, pick a point |
+
+Rules:
+- A number is told with what it is and its unit, unless the unit says it: "1.2 km, 14 min".
+- What only decorates is hidden: the chevrons, the icons beside their words, the scale of a difficulty beside its name.
+- Nothing of it is seen: the screens are the same with and without it.
+- On watchOS an element is framed as it is seen (`told`): a running line is wider than the screen, and took the frame of
+  its button out of it.
+
+Wear OS: `Spoken.kt` (`told`, `said`, `signsInWords`), `View.addSpokenActions` (`MapScreen.kt`). Tests: `SpokenTest`.
+
+watchOS: `Spoken.swift` (`told`, `signsInWords`, `SpokenMap`), `WatchTurn.words` (`TurnGlyph.swift`).
+
 ## GPS simulator
 
 What it is: a development tool, not part of the app: fixes along a route or a line every 20 m (the

@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -96,13 +97,14 @@ private fun ListRows.listRow(library: Library, entry: Library.Entry, onOpen: (Lo
             transformation = transformation,
             // The eye shows or hides it, as on the phone.
             icon = {
+                val action = stringResource(if (entry.isVisible) R.string.hide else R.string.show)
                 Box(
-                    Modifier.size(EYE).clickable(role = Role.Switch) { library.setVisible(list.id, !entry.isVisible) },
+                    Modifier.size(EYE).clickable(role = Role.Button) { library.setVisible(list.id, !entry.isVisible) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painterResource(if (entry.isVisible) R.drawable.ic_visible else R.drawable.ic_hidden),
-                        contentDescription = stringResource(if (entry.isVisible) R.string.hide else R.string.show),
+                        contentDescription = "$action ${list.name}",
                         tint = if (entry.isVisible) palette.primaryText else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -302,7 +304,7 @@ private fun TypeButtons(onType: (RouteType) -> Unit) {
         RouteType.TRAVELLED.forEach { type ->
             FilledTonalIconButton(onClick = {
                 onType(type)
-            }) { Icon(painterResource(type.icon), contentDescription = null) }
+            }) { Icon(painterResource(type.icon), contentDescription = stringResource(type.title)) }
         }
     }
 }
@@ -407,7 +409,15 @@ internal fun Hint(text: String) {
 /** How many bookmarks and tracks a list has, as the phone shows them. */
 @Composable
 private fun Counts(bookmarks: Int, tracks: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    val told =
+        with(LocalContext.current) {
+            named(R.string.bookmarks, "$bookmarks") + ", " + named(R.string.tracks_title, "$tracks")
+        }
+    Row(
+        modifier = Modifier.said(told),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         Icon(painterResource(R.drawable.ic_bookmarks), contentDescription = null, modifier = Modifier.size(COUNT_ICON))
         Text("$bookmarks", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.size(4.dp))

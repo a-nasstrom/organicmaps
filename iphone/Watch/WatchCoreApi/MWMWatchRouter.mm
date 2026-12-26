@@ -701,6 +701,18 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   _voice.SetLocale(locale.UTF8String);
 }
 
++ (NSString *)textOfTurn:(NSInteger)turn roundaboutExit:(NSInteger)exit locale:(NSString *)locale
+{
+  for (uint8_t i = 0; i < static_cast<uint8_t>(CarDirection::Count); ++i)
+  {
+    auto const direction = static_cast<CarDirection>(i);
+    if (ToWatchTurn(direction) == turn)
+      return
+          @(wearable::VoiceNotices::GetDirectionText(locale.UTF8String, direction, static_cast<uint8_t>(exit)).c_str());
+  }
+  return @"";
+}
+
 - (NSString *)recalculatingVoiceText
 {
   return @(_voice.GetRecalculatingText().c_str());

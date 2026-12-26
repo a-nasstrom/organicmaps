@@ -101,8 +101,10 @@ struct ElevationView: View {
   }
 
   private func climbs(dot: String) -> some View {
-    Text("\(dot)↗ \(Measurement.altitude(elevation.ascent)) ↘ \(Measurement.altitude(elevation.descent))")
+    let climbs = "↗ \(Measurement.altitude(elevation.ascent)) ↘ \(Measurement.altitude(elevation.descent))"
+    return Text(dot + climbs)
       .foregroundStyle(.secondary)
+      .accessibilityLabel(climbs.signsInWords)
   }
 
   /// A small label on the chart.
@@ -115,17 +117,22 @@ struct ElevationView: View {
       .padding(.horizontal, 4)
       .padding(.vertical, 1)
       .background(palette.panel.opacity(0.75), in: Capsule())
+      .accessibilityLabel(text.signsInWords)
   }
 
   /// While on the way, of a tapped point: its height and where it is on the way; ahead, how far and how much up
   /// from the position.
   private func pointTip(_ point: Point, of points: [Point]) -> some View {
     VStack(spacing: 0) {
-      Text("\(Measurement.altitude(Int(point.altitude.rounded()))) · \(WatchDistance(value: point.distance, unit: .meters).formatted)")
+      let place = "▲ \(Measurement.altitude(Int(point.altitude.rounded()))) · \(WatchDistance(value: point.distance, unit: .meters).formatted)"
+      Text(place.dropFirst(2))
+        .accessibilityLabel(place.signsInWords)
       if let mark, point.distance > mark {
         let (up, _) = Self.climbs(from: mark, to: point.distance, of: points)
-        Text("→ \(WatchDistance(value: point.distance - mark, unit: .meters).formatted)  ↗ \(Measurement.altitude(up))")
+        let ahead = "→ \(WatchDistance(value: point.distance - mark, unit: .meters).formatted)  ↗ \(Measurement.altitude(up))"
+        Text(ahead)
           .foregroundStyle(.secondary)
+          .accessibilityLabel(ahead.signsInWords)
       }
     }
     .font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -317,5 +324,6 @@ struct ElevationView: View {
     }
     .lineLimit(1)
     .minimumScaleFactor(0.7)
+    .told("\(title), \(Measurement.altitude(meters))")
   }
 }

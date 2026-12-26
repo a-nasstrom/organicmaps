@@ -129,7 +129,8 @@ struct MinimalPanelView: View {
     default: nil
     }
     let value = panel.turn.map { PanelValue(distance: $0.meters) } ?? PanelValue(panel.mainField)
-    let title = panel.turn == nil ? panel.mainField.metric.title : nil
+    let title = panel.turn == nil ? panel.mainField.metric.title
+      : details?.turn.words(roundaboutExit: details?.roundaboutExit)
     return [state, title, "\(value.number) \(value.unit)"].compactMap(\.self).joined(separator: ", ")
   }
 }

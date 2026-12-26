@@ -91,13 +91,16 @@ internal fun HeartRateChart(samples: List<Sample>, average: Double?, maximum: Do
                 window = 60.0,
             )
         }
-    val told =
+    val context = LocalContext.current
+    val figures =
         listOfNotNull(
-            average?.let { stringResource(R.string.watch_average) + " ${it.roundToInt()}" },
-            maximum?.let { stringResource(R.string.watch_maximum) + " ${it.roundToInt()}" },
+            average?.let { R.string.watch_average to "${it.roundToInt()}" },
+            maximum?.let { R.string.watch_maximum to "${it.roundToInt()}" },
         )
+    val told = figures.joinToString(SEPARATOR) { (name, value) -> context.named(name, value) }
+    val said = figures.joinToString(", ") { (name, value) -> context.named(name, context.beats(value)) }
     val plain = palette.heartFilled
-    ChartCard(R.string.watch_heart_rate, plain, told.joinToString(SEPARATOR)) {
+    ChartCard(R.string.watch_heart_rate, plain, told, said) {
         drawChart(points, HEART_PADDING, level = average) { heartColor(it, maxHeartRate, plain) }
     }
 }
@@ -132,7 +135,7 @@ internal fun AltitudeChart(samples: List<Sample>) {
 
 // Its title, the chart over the whole width and one short line of its figures in the middle, where the rim is narrow.
 @Composable
-private fun ChartCard(title: Int, color: Color, told: String, draw: DrawScope.() -> Unit) {
+private fun ChartCard(title: Int, color: Color, told: String, said: String = told, draw: DrawScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -148,7 +151,7 @@ private fun ChartCard(title: Int, color: Color, told: String, draw: DrawScope.()
         if (told.isNotEmpty()) {
             Text(
                 told,
-                modifier = Modifier.withinScreen(),
+                modifier = Modifier.withinScreen().said(said),
                 style = MaterialTheme.typography.bodyExtraSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

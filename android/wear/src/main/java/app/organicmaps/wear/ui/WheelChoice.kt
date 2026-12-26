@@ -31,6 +31,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -119,6 +121,13 @@ internal fun <T> WheelRow(
             style = MaterialTheme.typography.bodyExtraSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Named by its title: the wheel inside tells its value.
+        val activating =
+            if (isActive) {
+                Modifier
+            } else {
+                Modifier.clickable(onClick = onActivate).semantics { contentDescription = title }
+            }
         val frame = if (isActive) palette.accent else palette.secondaryText.copy(alpha = IDLE_FRAME_ALPHA)
         Box(
             modifier =
@@ -127,7 +136,7 @@ internal fun <T> WheelRow(
                     .height(ROW_HEIGHT)
                     .clip(FRAME)
                     .border(if (isActive) 2.dp else 1.dp, frame, FRAME)
-                    .clickable(enabled = !isActive, onClick = onActivate),
+                    .then(activating),
             contentAlignment = Alignment.Center,
         ) {
             Wheel(choice, isActive, Modifier.fillMaxSize()) {

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A turn's arrow as one thick line with round ends, in the current color: the system's arrows are thinner and their
-/// ends square. The finish is a flag of the same line, a roundabout a ring with room for the exit's number.
+/// ends square. The finish is a flag of the same line, a roundabout a ring with room for the exit's number. VoiceOver
+/// is told the turn by what holds it (WatchTurn.words).
 struct TurnGlyph: View {
   let turn: WatchTurn
   var roundaboutExit: Int?
@@ -21,15 +22,15 @@ struct TurnGlyph: View {
         }
       }
       .frame(width: size, height: size)
-      // Read as the system's arrow is.
-      .accessibilityRepresentation {
-        HStack {
-          Image(systemName: turn.systemImage)
-          if let roundaboutExit {
-            Text("\(roundaboutExit)")
-          }
-        }
-      }
+  }
+}
+
+extension WatchTurn {
+  private static let locale = VoiceGuide.voiceLocale()
+
+  /// The turn in the voice's words, as on Wear OS: "Turn left."
+  func words(roundaboutExit: Int?) -> String {
+    WatchRouter.text(turn: rawValue, roundaboutExit: roundaboutExit ?? 0, locale: Self.locale)
   }
 }
 

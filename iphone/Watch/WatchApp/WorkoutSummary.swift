@@ -325,6 +325,7 @@ private struct NavigationRow: View {
           if let heartRate = summary.averageHeartRate {
             Text("\(Image(systemName: "heart.fill"))\(Int(heartRate.rounded()))")
               .foregroundStyle(workout.color(ofHeartRate: heartRate) ?? palette.heart)
+              .accessibilityLabel(Spoken.heartRate(heartRate))
           }
         }
         .font(.caption2)
@@ -461,7 +462,8 @@ struct WorkoutSummaryScreen: View {
                 ? Measurement.speed(summary.distanceMeters / summary.duration) : "–")
             }
             value(L("watch_heart_rate"), summary.averageHeartRate.flatMap(workout.color(ofHeartRate:)) ?? palette.heart,
-                  summary.averageHeartRate.map { "\(Int($0.rounded()))" } ?? "–")
+                  summary.averageHeartRate.map { "\(Int($0.rounded()))" } ?? "–",
+                  spoken: summary.averageHeartRate.map { Spoken.beats("\(Int($0.rounded()))") })
           }
           GridRow {
             value(L("elevation_profile_ascent"), palette.good, summary.ascentMeters.map(Measurement.altitude) ?? "–")
@@ -542,17 +544,20 @@ struct WorkoutSummaryScreen: View {
       if let laps = summary.laps, !laps.isEmpty {
         Section(L("watch_laps")) {
           ForEach(Array(laps.enumerated()), id: \.offset) { index, lap in
+            let length = WatchDistance(value: lap.meters, unit: .meters).formatted
+            let time = Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600
+                ? .hourMinuteSecond : .minuteSecond))
             HStack {
               Text("\(index + 1)")
                 .foregroundStyle(palette.pause)
                 .frame(width: 20, alignment: .leading)
-              Text(WatchDistance(value: lap.meters, unit: .meters).formatted)
+              Text(length)
               Spacer()
-              Text(Duration.seconds(lap.seconds).formatted(.time(pattern: lap.seconds >= 3600
-                  ? .hourMinuteSecond : .minuteSecond)))
+              Text(time)
                 .monospacedDigit()
             }
             .font(.footnote)
+            .told("\(Spoken.named("watch_lap", "\(index + 1)")), \(length), \(time)")
           }
         }
       }
@@ -681,7 +686,7 @@ struct WorkoutSummaryScreen: View {
     return Int((Double(steps) / (summary.duration / 60)).rounded())
   }
 
-  private func value(_ title: String, _ color: Color, _ text: String) -> some View {
+  private func value(_ title: String, _ color: Color, _ text: String, spoken: String? = nil) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       RowText([title], font: .systemFont(ofSize: 11))
         .foregroundStyle(color)
@@ -692,6 +697,7 @@ struct WorkoutSummaryScreen: View {
     }
     // The grid would take the title's second line from the value.
     .fixedSize(horizontal: false, vertical: true)
+    .told("\(title), \(spoken ?? text)")
   }
 
   /// Minutes per kilometer or mile, as "12:34 /km".
@@ -750,14 +756,18 @@ struct HeartRateZones: View {
     VStack(spacing: 4) {
       // Only the zones the workout was in: the empty ones tell nothing.
       ForEach((0 ..< seconds.count).reversed().filter { seconds[$0] > 0 }, id: \.self) { zone in
+        // The zones meet: each up to a beat below the next one's start.
+        let from = Int((bounds[zone] * maxHeartRate).rounded())
+        let to = Int((bounds[zone + 1] * maxHeartRate).rounded()) - (zone + 1 < seconds.count ? 1 : 0)
+        let time = Duration.seconds(seconds[zone]).formatted(.time(pattern: seconds[zone] >= 3600
+            ? .hourMinuteSecond : .minuteSecond))
         HStack(spacing: 6) {
           Text("\(zone + 1)")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Self.colors[zone])
             .frame(width: 12)
           VStack(alignment: .leading, spacing: 1) {
-            // The zones meet: each up to a beat below the next one's start.
-            Text("\(Int((bounds[zone] * maxHeartRate).rounded()))–\(Int((bounds[zone + 1] * maxHeartRate).rounded()) - (zone + 1 < seconds.count ? 1 : 0))")
+            Text("\(from)–\(to)")
               .font(.caption2)
               .foregroundStyle(.secondary)
             GeometryReader { geometry in
@@ -767,11 +777,11 @@ struct HeartRateZones: View {
             }
             .frame(height: 5)
           }
-          Text(Duration.seconds(seconds[zone]).formatted(.time(pattern: seconds[zone] >= 3600
-              ? .hourMinuteSecond : .minuteSecond)))
+          Text(time)
             .font(.caption2.monospacedDigit())
             .frame(minWidth: 40, alignment: .trailing)
         }
+        .told("\(Spoken.named("watch_heart_rate_zone", "\(zone + 1)")), \(Spoken.beats("\(from)–\(to)")), \(time)")
       }
     }
   }
@@ -801,23 +811,36 @@ struct SplitsTable: View {
       }
       .font(.caption2)
       .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
       ForEach(Array(splits.enumerated()), id: \.offset) { index, split in
         GridRow {
+          // The row is one text, of its first cell.
           Text(label(of: split, index: index))
             .foregroundStyle(split.isFastest ? palette.accent : .secondary)
+            .accessibilityLabel(words(of: split, index: index))
           Text(value(of: split))
             .foregroundStyle(split.isFastest ? palette.accent : .primary)
+            .accessibilityHidden(true)
           if hasHeartRate {
             Text(split.averageHeartRate.map { "\($0.intValue)" } ?? "–")
               .foregroundStyle(split.averageHeartRate.map {
                 maxHeartRate > 0 ? HeartRateZones.color(of: $0.doubleValue, maxHeartRate: maxHeartRate) : palette.heart
               } ?? palette.heart)
+              .accessibilityHidden(true)
           }
         }
         .font(.footnote.monospacedDigit())
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// With the units of the header.
+  private func words(of split: WatchSplit, index: Int) -> String {
+    let unit = Measurement<UnitLength>.paceUnit
+    let pace = value(of: split) + (isPedestrian ? " /\(unit)" : " \(Measurement<UnitSpeed>.speedUnit)")
+    return ["\(label(of: split, index: index)) \(unit)", pace, split.averageHeartRate.map { Spoken.heartRate($0.doubleValue) }]
+      .compactMap(\.self).joined(separator: ", ")
   }
 
   /// The split's number, the rest as its share of the unit.
@@ -912,6 +935,8 @@ struct WorkoutHeartRateChart: View, Equatable {
           + Text(" · \(L("watch_maximum")) ").foregroundColor(.secondary)
           + Text("\(Int(maximum.rounded()))").foregroundColor(color(maximum)))
           .font(.caption2)
+          .accessibilityLabel([("watch_average", average), ("watch_maximum", maximum)]
+            .map { Spoken.named($0, Spoken.beats("\(Int($1.rounded()))")) }.joined(separator: ", "))
       }
       Chart {
         ForEach(points.indices, id: \.self) { index in

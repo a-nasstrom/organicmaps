@@ -166,6 +166,9 @@
 "placepage_distance" = "Attālums";
 "search_show_on_map" = "Rādīt kartē";
 
+/* Menu button */
+"menu" = "Izvēlne";
+
 /* Update all button text */
 "downloader_update_all_button" = "Atjaunināt visus";
 "downloader_near_me_subtitle" = "Man tuvumā";
@@ -479,6 +482,9 @@
 /* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
 "watch_compass_hint" = "Izslēgts: bulta griežas tikai kustībā, taupa akumulatoru";
 
+/* Watch apps: what the screen reader calls the button over the map that opens the + and the - (zoom_in, zoom_out); never on the screen. A noun, one short word. */
+"watch_zoom" = "Tālummaiņa";
+
 /* Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. */
 "watch_to_start" = "Līdz startam";
 
@@ -700,6 +706,9 @@
 
 /* Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. */
 "watch_heart_rate" = "Pulss";
+
+/* Watch apps: the unit of the heart rate, only read aloud by the screen reader after the number, as "Heart rate 120 beats per minute"; never on the screen. In languages with cases as after a large number. */
+"watch_beats_per_minute" = "sitieni minūtē";
 
 /* Apple Watch app: the steps taken since the start of a navigation. */
 "watch_steps" = "Soļi";

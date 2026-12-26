@@ -263,8 +263,9 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "speedometer", .cyan,
                          navigator.averageSpeed(at: now).map(Measurement.speed) ?? "–")
     case .heartRate:
+      let rate = metrics.heartRate.map { "\(Int($0.rounded()))" }
       return MetricValue(metric.title, "heart.fill", metrics.heartRate.flatMap(workout.color(ofHeartRate:)) ?? palette.heart,
-                         metrics.heartRate.map { "\(Int($0.rounded()))" } ?? "–")
+                         rate ?? "–", spoken: rate.map(Spoken.beats))
     case .heartRateZone:
       let zone = metrics.heartRate.flatMap { rate in
         workout.maxHeartRate.map { WatchMetrics.zone(heartRate: rate, maxHeartRate: $0) }

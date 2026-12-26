@@ -59,15 +59,19 @@ struct PickPlate: View {
           MarqueeText(text: AppModel.title(of: pick.picked), fitScale: isBesidePanel ? 0.65 : 1)
             .font(.footnote.weight(.semibold))
           // Its line is kept until the first answer.
-          Marquee(fitScale: 0.7) { Text(pick.picked?.detail ?? " ").monospacedDigit() }
+          let detail = pick.picked?.detail ?? " "
+          Marquee(fitScale: 0.7) { Text(detail).monospacedDigit() }
             .font(.caption2)
             .foregroundStyle(palette.secondaryText)
+            // Without the position the coordinates.
+            .told(app.map.myLocation == nil ? detail : Spoken.named("placepage_distance", detail))
         }
         Spacer(minLength: 0)
         if !isBesidePanel {
           Image(systemName: "chevron.forward")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(palette.secondaryText)
+            .accessibilityHidden(true)
         }
       }
       .foregroundStyle(palette.primaryText)
@@ -79,6 +83,7 @@ struct PickPlate: View {
     }
     .buttonStyle(.plain)
     .disabled(pick.picked == nil)
+    .accessibilityHint(L("details"))
     // Double Tap opens it too.
     .mainAction()
   }

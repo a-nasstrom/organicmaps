@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -67,10 +68,10 @@ internal fun InDensity(density: Density, content: @Composable () -> Unit) {
 
 /** A bar over the map, drawn in the [shape] by what follows: pressed above it too, where it is lower than a finger. */
 @Composable
-internal fun Modifier.barTarget(shape: Shape, isEnabled: Boolean = true, onClick: () -> Unit): Modifier {
+internal fun Modifier.barTarget(shape: Shape, label: Int, isEnabled: Boolean = true, onClick: () -> Unit): Modifier {
     val presses = remember { MutableInteractionSource() }
     return heightIn(min = touchTarget())
-        .clickable(presses, indication = null, enabled = isEnabled, role = Role.Button, onClick = onClick)
+        .clickable(presses, indication = null, isEnabled, stringResource(label), Role.Button, onClick)
         .wrapContentHeight(Alignment.Bottom)
         .clip(shape)
         .indication(presses, LocalIndication.current)

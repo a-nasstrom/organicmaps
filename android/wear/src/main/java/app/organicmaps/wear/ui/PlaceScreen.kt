@@ -198,12 +198,10 @@ private fun ActionButton(
 private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?, title: String) {
     val context = LocalContext.current
     val elevation = info?.elevation ?: state.selectionElevation.takeIf { state.selection?.id == place.id }
-    val facts =
-        listOfNotNull(
-            info?.types?.takeIf { it.isNotEmpty() },
-            state.model.distanceText(place.lat, place.lon),
-            elevation?.let(PlaceTexts::altitude),
-        )
+    val types = info?.types?.takeIf { it.isNotEmpty() }
+    val distance = state.model.distanceText(place.lat, place.lon)
+    val facts = listOfNotNull(types, distance, elevation?.let(PlaceTexts::altitude))
+    val told = context.placeFacts(types, distance, elevation)
     // Centered, as the top of a round screen is narrow.
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = HEADER_PADDING, vertical = 4.dp),
@@ -235,7 +233,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.marquee(),
+                modifier = Modifier.marquee().said(told),
             )
         }
         if (info != null && info.openingHours.isNotEmpty()) {
