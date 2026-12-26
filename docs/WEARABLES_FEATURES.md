@@ -597,7 +597,7 @@ Rules:
 Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
 `FindTrails`, `BuildTrail`.
 
-watchOS: `Navigator.follow(track:...)`, trail previews in `MapScreen`.
+watchOS: `Navigator.follow(track:...)`, `TrailPreviewCard` and `TrailFlipButtons` in `NavigationPreviews.swift`.
 
 Wear OS: the bar at the bottom of what is planned or shown (`BottomLens`) is a lens on a round screen, a strip of the full
 width on a square one, as high as its lines need inside the rim; the buttons around it are placed by `BottomPlaces`
