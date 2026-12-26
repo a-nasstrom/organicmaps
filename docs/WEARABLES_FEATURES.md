@@ -396,8 +396,14 @@ Rules:
 - Shown sooner than told: from 8 m back by the positions (as the arrow turns, see
   [Position on the route](#position-on-the-route)) with the receiver's own course against the route too (our choice).
   The old turn, its distance growing, stood there until it was told. Simulated on foot, a position each 5 m: gone 7-10 s
-  after turning around, 18-22 s before; each 10 m 15-22 s, 23-29 s before; by bicycle 2-5 s, 4-8 s before. Without the
-  receiver's speed and course a wander along the route looks the same: shown when told, as before (22-36 s on foot).
+  after turning around, 18-22 s before; each 10 m 15-22 s, 23-29 s before; by bicycle 2-5 s, 4-8 s before.
+- Without the receiver's course (a position alone, or with its speed): from 12 m back, when the last positions go back
+  evenly (within 4 m of it) and at 0.6 to 1.4 of the pace before, so that a jump of the GPS or a user standing is not
+  taken for it (our choices). Simulated on foot, half of the turns in 9 s, 9 of 10 in 12 s with a position each 1-4 s (28
+  and 36 s before; 8 and 8 s with the course), 12 and 20 s with one each 5 m (30 and 36 s before; 10 and 16 s with the
+  course). The tap is as before. A slip of the GPS back along the route as slow as a walk looks the same: of 1080
+  wanders with 15 s of way it is shown in 54 while the user goes on, none before, and in 215 while they stand, 140
+  before.
 - Not by a wander of the GPS: while the receiver tells that the user stands or goes on, it is neither shown nor told,
   for 75 s at most. Simulated, up to 40 m along the route and across it for 20-60 s: none of 2880, told in 224 of the
   1440 standing before.
@@ -415,7 +421,8 @@ Wear OS: the same state.
 Tests: `RouteFollower_WrongWay` (by the GPS course and by positions), `RouteFollower_StepsBackAreNotWrongWay`,
 `GuidanceSimulation_WalkingBack`, `GuidanceSimulation_AlongTheTrailAgainstTheApproach`,
 `GuidanceSimulation_TurnAroundHeldAtTheTrail`, `GuidanceSimulation_TurnedBackTheOldTurnGoes` (with both panels),
-`GuidanceSimulation_WanderIsNotTurningBack`, `GuidanceSimulation_BackBeforeTheFarEndIsNotAgainst`;
+`GuidanceSimulation_WanderIsNotTurningBack`, `GuidanceSimulation_JumpBackWithoutACourse`,
+`GuidanceSimulation_BackBeforeTheFarEndIsNotAgainst`;
 the noisy walks check no false "turn around".
 
 Regression checks: walk 50 m along a route, then back: "Turn around" after a few positions, the tap some 10 s later. The
@@ -547,12 +554,19 @@ Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off
   not leaving.
 - A wander of the GPS is not leaving (a forest, a canyon): the receiver measures the speed and the course apart from the
   position, and when by these, since the last position within 10 m of the line, the user has made less than 0.6 of the
-  way off the route, it is not told. For 75 s at most, as their own error adds up; without a speed and a course, and 80
-  m away on foot or 120 m by bicycle, as before. Nor is the distance to the route shown then, but the next turn as
-  before (`State::m_isWander`). Simulated, 15-40 m for 20-60 s, standing and moving, a filter of 5 and 10 m: of 720
+  way off the route, it is not told. For 75 s at most, as their own error adds up; 80 m away on foot or 120 m by
+  bicycle it is told at once. Nor is the distance to the route shown then, but the next turn as before
+  (`State::m_isWander`). Simulated, 15-40 m for 20-60 s, standing and moving, a filter of 5 and 10 m: of 720
   outings told in 154 (after 14-56 s, most with a rebuild each 10-20 s) and shown in 340; now in 3 and 4, none of them
   standing. Leaving for good 40 m aside is told at the same second as before (on foot 26-39 s straight aside, 5 m/s by
   bicycle 15-18 s).
+- Without the receiver's course the user's own way is taken from the positions, but no faster than 1.2 of the pace along
+  the route before (of the last 30 s, set off from a stop 1.5 m/s on foot, 3.5 m/s by bicycle), or than 1.1 of the
+  receiver's speed where it gives that: the rest across the route is the GPS's. Who goes on along the route less than
+  half as fast as before has left it, whatever the speed (our choices). Simulated on foot, going on, 15-40 m aside in 6
+  s and for 20-60 s: told in 14 of 270, 131 before; 38 m aside and back in 34 s: in 1 of 15, all before. Leaving is
+  told at the same second as before, also from a stop or half as fast again. What this cannot tell: a wander aside no
+  faster than the user walks is the same positions as a walk aside, and is told as one (38 m by a walk of 1.4 m/s).
 - Positions less accurate than 50 m count neither way (OsmAnd's 50 m for routing, Ferrostar's accuracy
   limit).
 - Back on the route at the first position within 0.75 of the matching distance (our choice: no flicker at the edge;
@@ -594,7 +608,8 @@ Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_DetourLeavesTheRoute
 the banner on and off once), `GuidanceSimulation_LongDetourRepeatsTheAlert` (alerts at once, after 1 and
 2.5 more minutes), `GuidanceSimulation_PathAlongTheRouteEdge`, `GuidanceSimulation_StandingBesideTheRoute`,
 `GuidanceSimulation_InaccuratePositionsTellNothing`, `GuidanceSimulation_RejoinAheadOnAnOutAndBack`,
-`GuidanceSimulation_GpsWanderIsNotLeaving`, `_LeavingIsToldAsSoon`, `_WanderIsNotForGood`, `_OffRouteCourse`; the
+`GuidanceSimulation_GpsWanderIsNotLeaving`, `_WanderWithoutACourse`, `_LeavingIsToldAsSoon`,
+`_LeavingFasterWithoutACourse`, `_WanderIsNotForGood`, `_OffRouteCourse`; the
 noisy walks and the real map walk: no alert, the banner never on. What is left: `GuidanceSimulation_LeftOnTheRoute`
 (the route's own), `_LeftBesideTheRoute` (100 m beside: 100 m plus the rest), `_LeftAtTheUsersFlatPace`,
 `_LeftBackOnTheRoute` (the arrival never more than 15 s earlier from a position to the next), `_LeftFarAway`
