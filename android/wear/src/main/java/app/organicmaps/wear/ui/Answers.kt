@@ -94,7 +94,7 @@ internal fun AnswerDialog(
     rows: ListRows.() -> Unit = {},
 ) {
     ScaledDialog(visible, onDismiss) {
-        ListLayout(answer = answer, isQuestion = true) {
+        ListLayout(answer = answer, form = ListForm.QUESTION) {
             plain(question)
             rows()
         }

@@ -83,6 +83,8 @@ private fun Screens(state: AppState) {
                 }
                 wasOnPlan = isOnPlan
                 state.model.setMapShown(isMapOnTop)
+                // A place's page is of one on the map.
+                state.navigator.isMapSeen = isMapOnTop || it.destination.route == Screen.PLACE
             }
         }
         val context = LocalContext.current

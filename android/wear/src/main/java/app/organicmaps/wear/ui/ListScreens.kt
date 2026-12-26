@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -63,32 +65,44 @@ import kotlinx.coroutines.flow.filter
 internal class ListScroll(val key: Any? = null, val isCrownTaken: Boolean = false, val onScroll: () -> Unit = {})
 
 /**
+ * [SHORT] stands in the middle of the screen when all of it fits, [TIGHT] begins right under the clock, for more of it
+ * to be seen at once, a [QUESTION] is lower at the round top.
+ */
+internal enum class ListForm { USUAL, SHORT, TIGHT, QUESTION }
+
+/**
  * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too; the main
- * [answer] over them if there is one. A [isShort] one stands in the middle of the screen when all of it fits.
+ * [answer] over them if there is one.
  */
 @Composable
 internal fun ListScreen(
     title: String,
     scroll: ListScroll = ListScroll(),
     answer: (@Composable () -> Unit)? = null,
-    isShort: Boolean = false,
+    form: ListForm = ListForm.USUAL,
     content: ListRows.() -> Unit,
 ) {
-    ListLayout(scroll, answer, isShort = isShort) {
-        row { modifier, transformation ->
-            ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
+    ListLayout(scroll, answer, form) {
+        if (form == ListForm.TIGHT) {
+            // The system's header is as high as a button.
+            plain {
+                Marquee(title, Modifier.semantics { heading() }, MaterialTheme.typography.titleSmall)
+            }
+        } else {
+            row { modifier, transformation ->
+                ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
+            }
         }
         content()
     }
 }
 
-/** The rows of a [ListScreen] or, lower at the round top, of a question, over the main [answer] if there is one. */
+/** The rows of a [ListScreen] or of a question, over the main [answer] if there is one. */
 @Composable
 internal fun ListLayout(
     scroll: ListScroll = ListScroll(),
     answer: (@Composable () -> Unit)? = null,
-    isQuestion: Boolean = false,
-    isShort: Boolean = false,
+    form: ListForm = ListForm.USUAL,
     content: ListRows.() -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
@@ -113,7 +127,14 @@ internal fun ListLayout(
     LaunchedEffect(listState) {
         snapshotFlow { listState.canScrollBackward && !isScrolled }.filter { it }.collect { listState.scrollToItem(0) }
     }
-    val padding = listPadding(top = if (isQuestion) QUESTION_TOP else null, bottom = answer?.let { ANSWER_ROOM })
+    val isShort = form == ListForm.SHORT
+    val top =
+        when (form) {
+            ListForm.TIGHT -> TIGHT_TOP
+            ListForm.QUESTION -> QUESTION_TOP
+            else -> null
+        }
+    val padding = listPadding(top, bottom = answer?.let { ANSWER_ROOM })
     ScreenScaffold(scrollState = listState, contentPadding = padding) { contentPadding ->
         TransformingLazyColumn(
             state = listState,
@@ -400,7 +421,7 @@ internal fun <T> ChoiceScreen(
     hint: (T) -> Int? = { null },
     onSelect: (T) -> Unit,
 ) {
-    ListScreen(title, isShort = options.size == 2) {
+    ListScreen(title, form = if (options.size == 2) ListForm.SHORT else ListForm.USUAL) {
         options.forEach { (label, value) ->
             row { modifier, transformation ->
                 RadioButton(
@@ -655,6 +676,7 @@ private fun LocationIcon() {
 private const val HEALTH_CONNECT = "Health Connect"
 private val ICON = 22.dp
 private const val QUESTION_TOP = 0.17f
+private const val TIGHT_TOP = 0.11f
 private val CONTINUE = Color(0xFF2E7D32)
 private const val ARROW_BACK_Y = 0.9f
 private const val ARROW_NOTCH_X = 0.95f

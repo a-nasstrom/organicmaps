@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -106,7 +107,9 @@ internal class DiscColors(val surface: Color, val edge: Color, val main: Color =
 internal fun BoxScope.SpeedDial(content: SpeedDialContent, screen: Dp, isOpen: Boolean, onOpen: (Boolean) -> Unit) {
     val density = watchDensity()
     val diameter = with(LocalDensity.current) { screen.toPx() } / density.density
-    val places = remember(diameter, content.actions.size) { SpeedDialPlaces(diameter, content.actions.size) }
+    val count = content.actions.size
+    val isRound = LocalConfiguration.current.isScreenRound
+    val places = remember(diameter, count, isRound) { SpeedDialPlaces(diameter, count, isRound) }
     InDensity(density) { Dial(content, places, isOpen, onOpen) }
 }
 
@@ -295,11 +298,13 @@ internal interface DialPlaces {
 }
 
 /**
- * Where the buttons of a [SpeedDial] are, in dp from the middle of a round screen [diameter] wide: the main one at the
- * bottom, the actions from it up along the right rim, the first at the top. What would come to the clock goes to the
- * other side of the main button (the fourth on 192 dp). Each is [TARGET] wide, whole inside the circle.
+ * Where the buttons of a [SpeedDial] are, in dp from the middle of a screen [diameter] wide: the main one at the
+ * bottom, the actions from it up along the right rim, the first at the top. On a square screen the rim is its corner
+ * and side, so that the three actions of an outing keep to the map beside the panel. What would come to the clock goes
+ * to the other side of the main button (the fourth on 192 dp, and on 180 dp square). Each is [TARGET] wide, whole on
+ * the screen.
  */
-internal class SpeedDialPlaces(diameter: Float, count: Int) : DialPlaces {
+internal class SpeedDialPlaces(diameter: Float, count: Int, private val isRound: Boolean = true) : DialPlaces {
     /** What is drawn may be off the target's middle. */
     class Place(
         val x: Float,
@@ -324,14 +329,13 @@ internal class SpeedDialPlaces(diameter: Float, count: Int) : DialPlaces {
     override val actions: List<Place>
 
     init {
-        val beside = min(count, (MAX_ANGLE / step).toInt())
-        val others = List(count - beside) { Place(-center * sin(step * (it + 1)), center * cos(step * (it + 1))) }
+        val beside = min(count, room())
+        val others = List(count - beside) { onRim(it).let { (x, y) -> Place(-x, y) } }
         // From the main button up: each word beside its button, but over the one before and what is at the left.
         var highest = (others + main).minOf { it.y } - DISC.value / 2 - 1
         val upward =
             List(beside) { i ->
-                val x = center * sin(step * (i + 1))
-                val y = center * cos(step * (i + 1))
+                val (x, y) = onRim(i)
                 val word = word(x - TARGET.value / 2, min(y + LINE / 2, highest), lines = if (i == 0) 1 else 2)
                 highest = word.bottom - LINE - 1
                 Place(x, y, word)
@@ -339,14 +343,28 @@ internal class SpeedDialPlaces(diameter: Float, count: Int) : DialPlaces {
         actions = upward.reversed() + others
     }
 
+    // How many actions there are under the clock.
+    private fun room() = if (isRound) (MAX_ANGLE / step).toInt() else ((2 * radius - CLOCK) / TARGET.value).toInt()
+
+    // The middle of the action [i] from the main button up along the right rim.
+    private fun onRim(i: Int): Pair<Float, Float> = if (isRound) {
+        center * sin(step * (i + 1)) to center * cos(step * (i + 1))
+    } else {
+        center to center - TARGET.value * i
+    }
+
     private fun word(right: Float, bottom: Float, lines: Int): Word {
         val edge = max(abs(bottom), abs(bottom - LINE * lines))
-        return Word(right, bottom, right + sqrt(radius * radius - edge * edge) - WORD_GAP, lines)
+        val left = if (isRound) sqrt(radius * radius - edge * edge) else radius
+        return Word(right, bottom, right + left - WORD_GAP, lines)
     }
 }
 
 // Not nearer to the top: the clock is there.
 private const val MAX_ANGLE = (120 * PI / 180).toFloat()
+
+// Its height on a square screen.
+private const val CLOCK = 28f
 
 // A word's line with its background.
 private const val LINE = 23f

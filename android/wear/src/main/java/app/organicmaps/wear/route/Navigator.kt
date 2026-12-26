@@ -85,6 +85,9 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
+    /** The user looks at the map, not at a list over it (showsWhole). */
+    var isMapSeen = true
+
     // The route being built is shown whole once it is (showsWhole).
     private var isShownWhole = true
 
@@ -794,7 +797,7 @@ internal class Navigator(
         }
         retryBuild = { build(finish, via, by, isNewWay) }
         val wasNavigating = phase == Phase.NAVIGATING
-        isShownWhole = showsWhole(isNewWay, phase, isShownWhole)
+        isShownWhole = showsWhole(isNewWay, isMapSeen, phase, isShownWhole)
         dropRoute()
         waitingDestination = null
         startsWhenBuilt = wasNavigating
@@ -974,13 +977,21 @@ internal fun arrivalDayMark(nowMillis: Long, arrivalMillis: Long): String {
 internal fun stopLetter(index: Int): String = STOP_LETTERS.getOrNull(index)?.toString() ?: (index + 2).toString()
 
 /**
- * Whether the map shows the route about to be built whole: a new one, not a changed one (a point added, moved or taken
- * out, another way of travel), where the map stays as the user looks at it. Changed again while it is built ([phase]
- * before), it is as it was to be ([wasToBe]). As Navigator.showsWhole on watchOS.
+ * Whether the map shows the route about to be built whole: a new one, or one changed in a list (a bookmark for its
+ * finish, its points): that may be far from what the map shows. One changed on the map (a point added, moved or taken
+ * out) leaves it as the user looks at it. Changed again while it is built ([phase] before), it is as it was to be
+ * ([wasToBe]). As Navigator.showsWhole on watchOS.
  */
-internal fun showsWhole(isNewWay: Boolean, phase: Navigator.Phase, wasToBe: Boolean): Boolean = when {
+internal fun showsWhole(isNewWay: Boolean, isMapSeen: Boolean, phase: Navigator.Phase, wasToBe: Boolean) = when {
     isNewWay || phase == Navigator.Phase.IDLE -> true
+
+    // Followed at once.
+    phase == Navigator.Phase.NAVIGATING -> false
+
+    !isMapSeen -> true
+
     phase == Navigator.Phase.BUILDING -> wasToBe
+
     else -> false
 }
 

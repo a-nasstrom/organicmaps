@@ -462,8 +462,9 @@ struct MapScreen: View {
     }
     .overlay {
       if showsPlaceCard, !model.isPicking, !isLuminanceReduced {
+        // Beside the panel, at the left in every language, on the map's side.
         PlaceDial()
-          .environment(\.layoutDirection, layoutDirection)
+          .environment(\.layoutDirection, isPlaceBesidePanel ? .leftToRight : layoutDirection)
       } else {
         trailCard(panelWidth: panelWidth)
       }
