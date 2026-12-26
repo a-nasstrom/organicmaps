@@ -20,6 +20,7 @@
 #include "indexer/feature_data.hpp"
 
 #include "platform/platform.hpp"
+#include "platform/preferred_languages.hpp"
 
 #include "geometry/mercator.hpp"
 
@@ -120,29 +121,19 @@ bool HasAny(feature::TypesHolder const & types, Types const & wanted)
   return std::any_of(wanted.begin(), wanted.end(), [&](uint32_t type) { return types.HasWithSubclass(type); });
 }
 
-// The key of the category the query names as the watches' lists do, whatever its case; in English where the category
-// has no name in the language. The first of a category's names is the one of the lists (data/categories.txt), the rest
-// are only words the search knows, some of them of two categories.
-std::string GetCategoryKey(std::string query, std::string const & locale)
+// The first of a category's names in the language (data/categories.txt), which the lists show; the rest are only words
+// the search knows, some of them of two categories. Empty where the language has none.
+std::string GetFirstName(search::DisplayedCategories const & categories, std::string const & key,
+                         std::string const & locale)
 {
-  strings::Trim(query);
-  search::DisplayedCategories const categories(GetDefaultCategories());
   auto const language = CategoriesHolder::MapLocaleToInteger(locale);
-  for (auto const & key : categories.GetKeys())
+  std::string result;
+  categories.ForEachSynonym(key, [&](std::string const & name, std::string const & nameLocale)
   {
-    std::string name, englishName;
-    categories.ForEachSynonym(key, [&](std::string const & synonym, std::string const & synonymLocale)
-    {
-      auto const synonymLanguage = CategoriesHolder::MapLocaleToInteger(synonymLocale);
-      if (name.empty() && synonymLanguage == language)
-        name = synonym;
-      if (englishName.empty() && synonymLanguage == CategoriesHolder::kEnglishCode)
-        englishName = synonym;
-    });
-    if (strings::EqualNoCase(query, name.empty() ? englishName : name))
-      return key;
-  }
-  return {};
+    if (result.empty() && CategoriesHolder::MapLocaleToInteger(nameLocale) == language)
+      result = name;
+  });
+  return result;
 }
 
 struct Script
@@ -308,10 +299,12 @@ std::string GetOutingName(DataSource & dataSource, std::string const & name, m2:
   return IsTellingName(name) ? name : GetNameNear(dataSource, start);
 }
 
-PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)
+PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale, GetString getString)
   : m_dataSource(dataSource)
   , m_countryInfo(storage::CountryInfoReader::CreateCountryInfoGetter(GetPlatform()))
-  , m_locale(locale)
+  , m_locale(languages::GetTwine(locale))
+  , m_engineLocale(m_locale)
+  , m_getString(std::move(getString))
 {
   storage::CountryTree countries;
   storage::CountriesInfo info;
@@ -319,7 +312,7 @@ PlaceSearch::PlaceSearch(DataSource & dataSource, std::string const & locale)
   m_affiliations = std::move(info.m_affiliations);
   m_countryInfo->SetAffiliations(&m_affiliations);
   m_engine = std::make_unique<search::Engine>(dataSource, GetDefaultCategories(), *m_countryInfo,
-                                              search::Engine::Params(locale, kSearchThreads));
+                                              search::Engine::Params(m_locale, kSearchThreads));
 }
 
 PlaceSearch::~PlaceSearch()
@@ -337,6 +330,17 @@ std::vector<std::string> const & PlaceSearch::GetCategoryKeys()
   return keys;
 }
 
+std::string PlaceSearch::GetCategoryKey(std::string query, std::string const & inputLocale) const
+{
+  strings::Trim(query);
+  search::DisplayedCategories const categories(GetDefaultCategories());
+  for (auto const & key : categories.GetKeys())
+    if (strings::EqualNoCase(query, m_getString(key)) ||
+        strings::EqualNoCase(query, GetFirstName(categories, key, inputLocale)))
+      return key;
+  return {};
+}
+
 void PlaceSearch::OnMapsChanged()
 {
   m_engine->ClearCaches();
@@ -349,13 +353,23 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
   CHECK(onResults, ());
   Cancel();
 
-  auto const inputLocale = isCategory ? m_locale : GetInputLocale(query, m_locale);
+  auto inputLocale = isCategory ? m_locale : GetInputLocale(query, m_locale);
   auto const categoryKey = GetCategoryKey(query, inputLocale);
-  if (!isCategory && !categoryKey.empty())
+  auto engineLocale = m_locale;
+  if (!categoryKey.empty())
   {
+    // In English only, which the search always knows: some of the languages of the lists have no names of the
+    // categories, and in others the English word is of another one, as "bank" is a bench in Swedish and Turkish.
     isCategory = true;
-    strings::Trim(query);
-    query += ' ';
+    inputLocale = engineLocale = "en";
+    query = GetFirstName(search::DisplayedCategories(GetDefaultCategories()), categoryKey, "en") + ' ';
+  }
+
+  // Done in the order of the calls; reads the regions' names, so only when it changes.
+  if (m_engineLocale != engineLocale)
+  {
+    m_engine->SetLocale(engineLocale);
+    m_engineLocale = engineLocale;
   }
 
   // As the phone's search everywhere (SearchAPI::SearchEverywhere).

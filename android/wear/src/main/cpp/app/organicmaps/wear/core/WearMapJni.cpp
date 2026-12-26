@@ -160,13 +160,11 @@ JNIEXPORT jint JNI_OnLoad(JavaVM * vm, void *)
   return g_measureMethod ? JNI_VERSION_1_6 : JNI_ERR;
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeInitPlatform(JNIEnv * env, jclass,
-                                                                                       jstring apkPath,
-                                                                                       jstring writableDir,
-                                                                                       jstring tmpDir, jstring language)
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeInitPlatform(
+    JNIEnv * env, jclass, jstring apkPath, jstring writableDir, jstring tmpDir, jstring languageTag)
 {
   wear::WearPlatform::Instance().Initialize(ToString(env, apkPath), ToString(env, writableDir), ToString(env, tmpDir),
-                                            ToString(env, language));
+                                            ToString(env, languageTag));
 }
 
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeCreate(JNIEnv * env, jclass,

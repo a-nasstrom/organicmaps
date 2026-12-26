@@ -14,9 +14,9 @@ internal object WearMapNative {
         fun measure(text: String, fontSize: Float): Long
     }
 
-    /** Paths end with a slash. Resources are read from the APK, as on the phone. */
+    /** Paths end with a slash. Resources are read from the APK, as on the phone. The language is a BCP 47 tag. */
     @JvmStatic
-    external fun nativeInitPlatform(apkPath: String, writableDir: String, tmpDir: String, language: String)
+    external fun nativeInitPlatform(apkPath: String, writableDir: String, tmpDir: String, languageTag: String)
 
     @JvmStatic
     external fun nativeCreate(visualScale: Float, language: String): Long
