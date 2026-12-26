@@ -272,12 +272,13 @@ NS_SWIFT_NAME(WatchPosition)
 NS_SWIFT_NAME(WatchPositionMarker)
 @interface MWMWatchPositionMarker : NSObject
 
-/// The way's course and the compass's heading, each negative when not known; on a map turned with the user the arrow
-/// looks up.
+/// The way's course, the compass's heading and the last way known at all, each negative when not known; on a map turned
+/// with the user the arrow looks up.
 - (void)aimOnOuting:(BOOL)isOuting
           wayCourse:(double)wayCourse
                look:(double)look
-          mapTurned:(BOOL)isMapTurned NS_SWIFT_NAME(aim(isOuting:wayCourse:look:isMapTurned:));
+            lastWay:(double)lastWay
+          mapTurned:(BOOL)isMapTurned NS_SWIFT_NAME(aim(isOuting:wayCourse:look:lastWay:isMapTurned:));
 /// The latest fix's accuracy, also of one nothing else takes (WatchPowerPlan.followsAccuracy); whether the circle
 /// changed.
 - (BOOL)setAccuracyOfLocation:(CLLocation *)location NS_SWIFT_NAME(setAccuracy(of:));
@@ -317,6 +318,8 @@ NS_SWIFT_NAME(WatchHeading)
 /// Where the user goes: along the route while on it, else the last trusted course, held while slower. `routeCourse`
 /// negative off the route.
 - (double)wayCourseOnRoute:(double)routeCourse NS_SWIFT_NAME(wayCourse(routeCourse:));
+/// The last way known at all, however old, only for the mark of an outing that knows nothing better.
+@property(nonatomic, readonly) double lastWay;
 /// The GPS's speed, else the speed of the last positions while fresh; negative when not known.
 @property(nonatomic, readonly) double speed;
 /// Nothing glides until the next reading: no more steps are worth drawing.

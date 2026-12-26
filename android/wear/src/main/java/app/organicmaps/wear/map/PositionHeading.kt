@@ -21,6 +21,10 @@ internal class PositionHeading {
     var speed = -1.0
         private set
 
+    /** The last way known at all, only for the mark of an outing that knows nothing better; negative when none is. */
+    var lastWay = -1.0
+        private set
+
     /** Nothing glides until the next reading: no more steps are worth drawing. */
     var isSettled = true
         private set
@@ -67,7 +71,8 @@ internal class PositionHeading {
         val state = WearMapNative.nativeHeadingState(heading, now())
         look = state[0].takeIf { it >= 0 }
         speed = state[1]
-        isSettled = state[2] != 0.0
+        lastWay = state[2]
+        isSettled = state[3] != 0.0
     }
 
     private fun now(): Double = SystemClock.elapsedRealtimeNanos() / NS_PER_S

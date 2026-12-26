@@ -767,9 +767,10 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarke
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerAim(JNIEnv *, jclass, jlong marker,
                                                                                     jboolean isOuting,
                                                                                     jdouble wayCourse, jdouble look,
+                                                                                    jdouble lastWay,
                                                                                     jboolean isMapTurned)
 {
-  reinterpret_cast<wearable::PositionMarker *>(marker)->Aim(isOuting, wayCourse, look, isMapTurned);
+  reinterpret_cast<wearable::PositionMarker *>(marker)->Aim(isOuting, wayCourse, look, lastWay, isMapTurned);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerStep(JNIEnv *, jclass, jlong marker,
@@ -967,14 +968,15 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
                                                                 seconds);
 }
 
-// At the time: the look, the speed (each negative when not known), 1 when settled.
+// At the time: the look, the speed, the last way (each negative when not known), 1 when settled.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingState(JNIEnv * env, jclass,
                                                                                                jlong heading,
                                                                                                jdouble seconds)
 {
   auto & h = *reinterpret_cast<wearable::PositionHeading *>(heading);
   h.Advance(seconds);
-  double const values[] = {h.GetLook().value_or(-1), h.GetSpeed(), h.IsSettled() ? 1.0 : 0.0};
+  double const values[] = {h.GetLook().value_or(-1), h.GetSpeed(), h.GetLastWay().value_or(-1),
+                           h.IsSettled() ? 1.0 : 0.0};
   jdoubleArray array = env->NewDoubleArray(std::size(values));
   env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;

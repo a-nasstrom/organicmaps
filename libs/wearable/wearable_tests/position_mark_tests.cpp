@@ -109,28 +109,33 @@ UNIT_TEST(PositionMark_EveryCombination)
     bool m_isOuting;
     double m_course;
     double m_look;
+    double m_lastWay;
     Shown m_shown;
     double m_angle;
   };
   Case constexpr kCases[] = {
-      {false, -1, -1, Shown::Dot, -1},
-      {false, -1, 30, Shown::DotAndTip, 30},
+      {false, -1, -1, -1, Shown::Dot, -1},
+      {false, -1, 30, -1, Shown::DotAndTip, 30},
       // Without an outing the course is never told in the look's place.
-      {false, 120, -1, Shown::Dot, -1},
-      {false, 120, 30, Shown::DotAndTip, 30},
-      {true, -1, -1, Shown::Dot, -1},
-      {true, -1, 30, Shown::Arrow, 30},
-      {true, 120, -1, Shown::Arrow, 120},
-      {true, 120, 30, Shown::Arrow, 120},
+      {false, 120, -1, 70, Shown::Dot, -1},
+      {false, 120, 30, 70, Shown::DotAndTip, 30},
+      {true, -1, -1, -1, Shown::Dot, -1},
+      // The last way only when nothing better is known.
+      {true, -1, -1, 70, Shown::Arrow, 70},
+      {true, -1, 30, -1, Shown::Arrow, 30},
+      {true, -1, 30, 70, Shown::Arrow, 30},
+      {true, 120, -1, 70, Shown::Arrow, 120},
+      {true, 120, 30, 70, Shown::Arrow, 120},
   };
   for (auto const & test : kCases)
   {
     PositionMarker marker;
-    marker.Aim(test.m_isOuting, test.m_course, test.m_look, false /* isMapTurned */);
+    marker.Aim(test.m_isOuting, test.m_course, test.m_look, test.m_lastWay, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TEST(marker.IsSettled(), ());
     TestMark(marker, test.m_shown, test.m_angle,
-             std::to_string(test.m_isOuting) + " " + std::to_string(test.m_course) + " " + std::to_string(test.m_look));
+             std::to_string(test.m_isOuting) + " " + std::to_string(test.m_course) + " " + std::to_string(test.m_look) +
+                 " " + std::to_string(test.m_lastWay));
   }
 }
 
@@ -147,7 +152,8 @@ UNIT_TEST(PositionMark_StandingKeepsTheLastDirection)
       PositionMarker marker;
       auto const aim = [&](bool isOuting)
       {
-        marker.Aim(isOuting, heading.GetWayCourse(routeCourse), look, false /* isMapTurned */);
+        marker.Aim(isOuting, heading.GetWayCourse(routeCourse), look, heading.GetLastWay().value_or(-1),
+                   false /* isMapTurned */);
         marker.Step(kAtOnce);
       };
       heading.SetMoving(true, 0);
@@ -165,17 +171,18 @@ UNIT_TEST(PositionMark_StandingKeepsTheLastDirection)
       aim(true);
       TestMark(marker, Shown::Arrow, expected, "Standing");
 
-      // The outing over: the dot; the next one does not begin with the old way.
+      // The outing over: the dot; the next one begins with the old way only without a compass.
       aim(false);
       TestMark(marker, look < 0 ? Shown::Dot : Shown::DotAndTip, look, "Over");
       aim(true);
-      TestMark(marker, look < 0 ? Shown::Dot : Shown::Arrow, look, "The next one");
+      TestMark(marker, Shown::Arrow, look < 0 ? 90 : look, "The next one");
     }
   }
 }
 
-// Two outings, the second begun at once and by another way: none of the first one's direction in it, with the GPS's
-// course and with the one of the positions only.
+// Two outings, the second begun at once and by another way: none of the first one's direction in it where a compass
+// tells the look, without one its last way until a newer one; with the GPS's course and with the one of the positions
+// only.
 UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
 {
   for (bool const hasGpsCourse : {false, true})
@@ -189,7 +196,8 @@ UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
       {
         heading.SetOuting(isOuting);
         heading.Advance(t);
-        marker.Aim(isOuting, heading.GetCourse().value_or(-1), look, false /* isMapTurned */);
+        marker.Aim(isOuting, heading.GetCourse().value_or(-1), look, heading.GetLastWay().value_or(-1),
+                   false /* isMapTurned */);
         marker.Step(kAtOnce);
       };
       // Returns the meters gone until the arrow points along the way.
@@ -204,14 +212,15 @@ UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
           heading.OnFix(lat, lon, 5, hasGpsCourse ? course : -1, hasGpsCourse ? 1.4 : -1, t);
           aim(true);
           double const angle = marker.Get(View::Light).m_angle;
-          if (inherited >= 0 && angle >= 0)
+          if (inherited >= 0 && look >= 0)
             TEST_GREATER(std::abs(std::remainder(angle - inherited, 360.0)), 45, (i, angle));
           bool const isAlong = angle >= 0 && std::abs(std::remainder(angle - course, 360.0)) < 5;
           if (isAlong && !known)
             known = 1.4 * i;
-          // Before the first course of its own: where the watch looks, else the dot alone.
+          // Before the first course of its own: where the watch looks, else the last way, else the dot alone.
+          double const shown = look < 0 ? inherited : look;
           if (!known)
-            TestMark(marker, look < 0 ? Shown::Dot : Shown::Arrow, look, "No own course yet");
+            TestMark(marker, shown < 0 ? Shown::Dot : Shown::Arrow, shown, "No own course yet");
         }
         TEST(known, ());
         return *known;
@@ -223,7 +232,7 @@ UNIT_TEST(PositionMark_ANewOutingInheritsNoDirection)
       aim(false);
       t += 2;
       aim(true);
-      TestMark(marker, look < 0 ? Shown::Dot : Shown::Arrow, look, "The second begins");
+      TestMark(marker, Shown::Arrow, look < 0 ? 0 : look, "The second begins");
       TEST_LESS(walk(0, 1, 90, 0), 40, (hasGpsCourse));
     }
   }
@@ -241,7 +250,7 @@ UNIT_TEST(PositionMark_LooksUpOnATurnedMap)
     auto const testUp = [&](double wayCourse, double heading, double expected)
     {
       map = TurnMap(GetMapTurn(true /* isOuting */, true /* isHeadingUp */), map, wayCourse, heading, true /* force */);
-      marker.Aim(true, wayCourse, heading, true /* isMapTurned */);
+      marker.Aim(true, wayCourse, heading, -1 /* lastWay */, true /* isMapTurned */);
       marker.Step(kAtOnce);
       TEST_ALMOST_EQUAL_ABS(map, expected, 1e-9, (look, wayCourse, heading));
       TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, map, 1e-9, (look, wayCourse, heading));
@@ -253,7 +262,7 @@ UNIT_TEST(PositionMark_LooksUpOnATurnedMap)
     // Without a compass both stay.
     testUp(-1, -1, 80);
     // North up, standing: where the outing went last.
-    marker.Aim(true, -1, look, false /* isMapTurned */);
+    marker.Aim(true, -1, look, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, 80.0, 1e-9, (look));
   }
@@ -262,9 +271,9 @@ UNIT_TEST(PositionMark_LooksUpOnATurnedMap)
 UNIT_TEST(PositionMark_TheTipGrowsIntoTheArrow)
 {
   PositionMarker marker;
-  marker.Aim(false, -1, 350, false /* isMapTurned */);
+  marker.Aim(false, -1, 350, -1 /* lastWay */, false /* isMapTurned */);
   marker.Step(kAtOnce);
-  marker.Aim(true, 20, 350, false /* isMapTurned */);
+  marker.Aim(true, 20, 350, -1 /* lastWay */, false /* isMapTurned */);
   TEST(!marker.IsSettled(), ());
   auto last = marker.Get(View::Dark);
   TEST_ALMOST_EQUAL_ABS(last.m_angle, 350.0, 1e-9, ("Not by a jump"));
@@ -284,7 +293,7 @@ UNIT_TEST(PositionMark_TheTipGrowsIntoTheArrow)
   TestMark(marker, Shown::Arrow, 20, "Grown");
 
   // The outing over without a compass: the arrow shrinks into the dot.
-  marker.Aim(false, -1, -1, false /* isMapTurned */);
+  marker.Aim(false, -1, -1, -1 /* lastWay */, false /* isMapTurned */);
   marker.Step(1 / 30.0);
   TEST_ALMOST_EQUAL_ABS(marker.Get(View::Dark).m_angle, 20.0, 1e-9, ());
   for (steps = 0; !marker.IsSettled(); ++steps)
@@ -301,10 +310,10 @@ UNIT_TEST(PositionMark_OneFamily)
   for (auto const view : kViews)
   {
     PositionMarker marker;
-    marker.Aim(false, -1, 0, false /* isMapTurned */);
+    marker.Aim(false, -1, 0, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(kAtOnce);
     auto const dot = marker.Get(view);
-    marker.Aim(true, 0, 0, false /* isMapTurned */);
+    marker.Aim(true, 0, 0, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(kAtOnce);
     auto const arrow = marker.Get(view);
     TEST_EQUAL(dot.m_edge, arrow.m_edge, (view));
@@ -320,10 +329,10 @@ UNIT_TEST(PositionMark_Angles)
   for (auto const & [from, to] : {std::pair(0.0, 0.0), {360.0, 0.0}, {359.5, 359.5}, {365.0, 5.0}})
   {
     PositionMarker marker;
-    marker.Aim(false, -1, from, false /* isMapTurned */);
+    marker.Aim(false, -1, from, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TestMark(marker, Shown::DotAndTip, to, "Look");
-    marker.Aim(true, from, 100, false /* isMapTurned */);
+    marker.Aim(true, from, 100, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(kAtOnce);
     TestMark(marker, Shown::Arrow, to, "Course");
   }
@@ -332,9 +341,9 @@ UNIT_TEST(PositionMark_Angles)
 UNIT_TEST(PositionMark_PoorAccuracy)
 {
   PositionMarker arrow, dot;
-  arrow.Aim(true /* isOuting */, 90, -1, false /* isMapTurned */);
+  arrow.Aim(true /* isOuting */, 90, -1, -1 /* lastWay */, false /* isMapTurned */);
   arrow.Step(kAtOnce);
-  dot.Aim(false /* isOuting */, -1, -1, false /* isMapTurned */);
+  dot.Aim(false /* isOuting */, -1, -1, -1 /* lastWay */, false /* isMapTurned */);
   dot.Step(kAtOnce);
   TEST(!arrow.Get(View::Light).m_hasAccuracy, ("Not known yet"));
 
@@ -354,10 +363,10 @@ UNIT_TEST(PositionMark_PoorAccuracy)
   for (double const meters : {5.0, 40.0})
   {
     PositionMarker marker;
-    marker.Aim(false, -1, 90, false);
+    marker.Aim(false, -1, 90, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(kAtOnce);
     marker.SetAccuracy(meters, 0);
-    marker.Aim(true, 90, 90, false);
+    marker.Aim(true, 90, 90, -1 /* lastWay */, false /* isMapTurned */);
     marker.Step(0.1);
     TEST_EQUAL(marker.Get(View::Light).m_hasAccuracy, meters > 20, (meters));
   }
