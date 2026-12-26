@@ -318,7 +318,7 @@ private struct LocalMapRow: View {
       if tap == .askDelete {
         isDeleting = true
       } else {
-        downloader.perform(tap, on: map.id, app: app)
+        downloader.perform(tap, on: .init(id: map.id, name: name), app: app)
       }
     } label: {
       HStack {
@@ -369,8 +369,8 @@ private struct LocalMapRow: View {
   }
 }
 
-/// A map being downloaded: its progress, tap to cancel; a failed one with why, tap to retry, or to drop it when
-/// the servers have no such file.
+/// A map being downloaded: its progress, tap to be asked to cancel; a failed one with why, tap to retry, or to drop it
+/// when the servers have no such file.
 private struct DownloadingRow: View {
   @Environment(\.palette) private var palette
   let id: String
@@ -382,7 +382,7 @@ private struct DownloadingRow: View {
     Button {
       downloader.perform(WatchMapsCatalog.downloadTap(downloader.coreState(of: id),
                                                       failure: downloader.failures[id]?.reason ?? .none, stored: false),
-                         on: id, app: app)
+                         on: .init(id: id, name: name), app: app)
     } label: {
       HStack {
         VStack(alignment: .leading) {
@@ -472,13 +472,13 @@ extension MapDownloader {
     }
   }
 
-  /// What the core's tap on a row does: download (also a retry, when it fits now), cancel, or drop; asking to delete
-  /// is the row's.
-  func perform(_ tap: RowTap, on id: String, app: AppModel) {
+  /// What the core's tap on a row does: download (also a retry, when it fits now), ask to cancel, or drop; asking to
+  /// delete is the row's.
+  func perform(_ tap: RowTap, on row: Named, app: AppModel) {
     switch tap {
-    case .download: Task { await app.downloadOrRefuse([id]) }
-    case .cancel: cancel(id)
-    case .dismiss: dismiss(id)
+    case .download: Task { await app.downloadOrRefuse([row.id]) }
+    case .cancel: cancelling = row
+    case .dismiss: dismiss(row.id)
     case .none, .askDelete: break
     @unknown default: break
     }
@@ -500,6 +500,36 @@ extension MapDownloader {
       names[id] = await name(of: id)
     }
     return names
+  }
+}
+
+/// What is downloaded is dropped with the download, by a tap on any part of its row: asked once, over any screen.
+/// Both answers in words: the system's cross alone would be read as the cancel itself.
+struct CancelDownloadDialog: ViewModifier {
+  @EnvironmentObject private var downloader: MapDownloader
+
+  func body(content: Content) -> some View {
+    let asked = downloader.cancelling
+    let isAsking = asked.map { downloader.isDownloading($0.id) } ?? false
+    content
+      .confirmationDialog(asked?.name ?? "", isPresented: Binding(get: { isAsking }, set: {
+        if !$0 {
+          downloader.cancelling = nil
+        }
+      }), titleVisibility: .visible) {
+        Button(L("continue_button")) {}
+        Button(L("cancel_download"), role: .destructive) {
+          if let asked {
+            downloader.cancel(asked.id)
+          }
+        }
+      }
+      // Over by itself, there is nothing left to cancel; the next download of the same map is not asked about.
+      .onChange(of: isAsking) {
+        if !isAsking {
+          downloader.cancelling = nil
+        }
+      }
   }
 }
 
@@ -668,7 +698,7 @@ struct DownloadScreen: View {
 }
 
 /// A map on the servers: its size, and whether it is on the watch or being downloaded. A tap downloads it,
-/// cancels its download or retries a failed one, where it was started.
+/// asks to cancel its download or retries a failed one, where it was started.
 private struct CatalogMapRow: View {
   @Environment(\.palette) private var palette
   let node: WatchCatalogNode
@@ -690,7 +720,7 @@ private struct CatalogMapRow: View {
           }
         }
       } else {
-        downloader.perform(tap, on: node.nodeId, app: app)
+        downloader.perform(tap, on: .init(id: node.nodeId, name: node.name), app: app)
       }
     } label: {
       HStack {

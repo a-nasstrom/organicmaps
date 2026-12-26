@@ -19,6 +19,8 @@ struct LoopScreen: View {
   @State private var loops: [WatchLoop]?
   /// While searching.
   @State private var progress: Double?
+  /// Of the last search: the answer of a stopped one is not shown.
+  @State private var searchNumber = 0
   @State private var searchStart: CLLocationCoordinate2D?
 
   private var unitMeters: Double { model.imperialUnits ? 1609.344 : 1000 }
@@ -87,7 +89,7 @@ struct LoopScreen: View {
       Section {
         if let progress {
           ProgressView(value: progress)
-          Button(row: L("cancel"), role: .cancel) { navigator.cancelLoops() }
+          Button(row: L("cancel"), role: .cancel, action: stop)
         } else {
           Button(action: find) { MarqueeText(text: L("watch_loop_find")) }
         }
@@ -119,11 +121,7 @@ struct LoopScreen: View {
     .screenTitle(L("watch_loop_title"))
     // A value stored out of bounds by an earlier build.
     .onAppear { grade = min(max(grade, 0), 5) }
-    .onDisappear {
-      if progress != nil {
-        navigator.cancelLoops()
-      }
-    }
+    .onDisappear(perform: stop)
   }
 
   private func typeButton(_ value: WatchRouteType, _ image: String) -> some View {
@@ -196,6 +194,8 @@ struct LoopScreen: View {
     searchStart = start
     loops = nil
     progress = 0
+    searchNumber += 1
+    let number = searchNumber
     let lengthMeters = Double(chosenLength) * unitMeters
     let grade = clamped($grade, 0 ... 5).wrappedValue
     let bearing = direction >= 0 ? Double(direction) * 45 : nil
@@ -203,14 +203,23 @@ struct LoopScreen: View {
       let found = await navigator.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,
                                         bearing: bearing) { share in
         DispatchQueue.main.async {
-          if progress != nil {
+          if number == searchNumber, progress != nil {
             progress = share
           }
         }
       }
+      guard number == searchNumber else { return }
       progress = nil
       loops = found
     }
+  }
+
+  /// Stopped, by its button or as its screen is left, a search tells nothing: not that there are none here.
+  private func stop() {
+    guard progress != nil else { return }
+    searchNumber += 1
+    progress = nil
+    navigator.cancelLoops()
   }
 }
 

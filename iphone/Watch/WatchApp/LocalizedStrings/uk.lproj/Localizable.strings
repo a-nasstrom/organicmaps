@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "Одиниці виміру";
 
+/* Button which interrupts country download */
+"cancel_download" = "Відмінити завантаження";
+
 
 /********** Search categories **********/
 

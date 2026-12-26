@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "Merske enote";
 
+/* Button which interrupts country download */
+"cancel_download" = "Prekliči prenos";
+
 
 /********** Search categories **********/
 

@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "Mittayksiköt";
 
+/* Button which interrupts country download */
+"cancel_download" = "Peruuta lataus";
+
 
 /********** Search categories **********/
 

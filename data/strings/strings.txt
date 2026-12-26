@@ -3181,7 +3181,7 @@ zh-Hant = 選擇公里或英哩
 
 [cancel_download]
 comment = Button which interrupts country download
-tags = android-wear,apple-maps
+tags = android-wear,apple-maps,apple-watch
 en = Cancel Download
 af = Kanselleer aflaai
 ar = إلغاء التنزيل
