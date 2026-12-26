@@ -72,6 +72,8 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
             onScroll = { isWheelActive.value = false },
         ),
         answer = { SearchAnswer(state, unit) },
+        // The length is whole over the button.
+        form = ListForm.TIGHT,
     ) {
         plain {
             TypeButtons(asked) { type ->

@@ -321,6 +321,8 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
 `nativeDistanceBetween`. The dial there differs by the round screen:
 - The main button is at the bottom in the middle, under the place's card, the actions go from it up along the right rim,
   the first at the top; what would come to the clock is at the left of the main button (on 192 dp the fourth).
+- On a square screen the rim is its lower right corner and the right side: the three actions there may be on an outing
+  are beside the panel, not over its numbers. The fourth is in the lower left corner.
 - Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
   is not. All are whole inside the circle.
 - The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one.
@@ -332,7 +334,7 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   line. A square screen has the system's own.
 - A list of Wear OS opens from its title: until the user scrolls it, it goes back there as rows come or grow
   (`ListLayout`; the system holds the row in the middle of the screen instead). A choice of two and the start of a
-  recording stand in the middle of the screen when all of it fits (`isShort`).
+  recording stand in the middle of the screen when all of it fits (`ListForm.SHORT`).
 - The one main answer of a screen or a question is the button along the lower arc (`Answers.kt`), over the list and
   seen at once: Start of a route's overview, Find of the round trip, Retry of what comes from the phone, Continue of
   the permission notes and of an interrupted workout. Its word is short and never runs: smaller or in two lines where
@@ -497,9 +499,11 @@ Rules:
   the start or a stop to the first way, from the last one to a stop or the finish. To a stop and back the same way it is
   one line. Shorter than 5 m, less than a dash, it is not told. A track and a way back are lines of their own, without
   such stretches (`GetGroundSegments`, `UserLayer::SetRoute`).
-- A route is shown whole when it is first built, or another trail, track or round trip is chosen. Changed (a stop added,
-  moved or taken out, another start or finish, the other way, on foot or by bicycle) it leaves the map where the user
-  looks, at their zoom; a double tap shows it whole (`showsWhole` in both `Navigator`s).
+- A route is shown whole when it is first built, or another trail, track or round trip is chosen. Changed on the map (a
+  stop added, moved or taken out, another start or finish) it leaves the map where the user looks, at their zoom; a
+  double tap shows it whole. Changed in a list over the map (a bookmark for its finish or a stop, the route's points,
+  the way of travel) it is shown whole once: the change may be far from what the map shows. A place's page counts as
+  the map: its place is there (`showsWhole` and `isMapSeen` in both `Navigator`s).
 - After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
   longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
   3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a
@@ -517,7 +521,8 @@ Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the r
 (the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
 the give-up), `FollowedRouteTest.keepsTheCourse`; on the real map `RouteBuilder_StartsOnTheWayUnderTheUserRealMap`,
 `RouteBuilder_GoesOnAlongTheWayTakenRealMap`, `RouteBuilder_EndsAtThePointOffItsWaysRealMap`; over the ground
-`RouteComposition_GroundSegments`, `UserLayer_RouteOverTheGround`; `NavigatorLocationTest.onlyANewRouteIsShownWhole`.
+`RouteComposition_GroundSegments`, `UserLayer_RouteOverTheGround`; `NavigatorLocationTest`
+(`aNewRouteAndOneChangedInAListAreShownWhole`).
 
 Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position. Plan a route, zoom in on
 its middle, add a stop there and take it out: the map stays. A finish in a field: dashed from the last way.
@@ -1641,6 +1646,8 @@ Rules:
   nearest offered. The maximum heart rate of the settings, a wheel too on Wear OS: by the age, then 120–220 by 5.
 - A wheel among the rows of a list turns after a tap, framed; on Wear OS scrolling the list lets it go. There a value
   is kept as the wheel turns and shown at its rest: a list composed anew takes the swipe over from the wheel.
+- On Wear OS the screen begins right under the clock (`ListForm.TIGHT`), so that the length is whole over "Find" as it
+  opens, on 192 dp round and 180 dp square too.
 
 Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`;
 `route_generator.*`: `LoopRequest::m_bearing`, `LoopRoute::m_bearing`, `m_outline`;
