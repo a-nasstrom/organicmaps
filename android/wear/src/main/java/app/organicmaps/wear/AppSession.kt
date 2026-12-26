@@ -14,6 +14,7 @@ import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.map.PointDirection
+import app.organicmaps.wear.map.PositionSource
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.AheadKind
 import app.organicmaps.wear.route.MetricPages
@@ -68,7 +69,12 @@ internal class AppSession private constructor(private val app: Context, platform
                 checkNotNull(app.getDrawable(R.drawable.ic_dropped_pin)),
                 AheadKind.entries.associateWith { checkNotNull(app.getDrawable(it.icon)).mutate() },
             )
-        model = MapModel(app, renderer, LocationSource.create(app, platformGps))
+        model =
+            MapModel(
+                app,
+                renderer,
+                PositionSource(LocationSource.create(app, platformGps), LocationSource.create(app, platformGps)),
+            )
         val voice = VoiceGuide(app) { state.settings.voice }
         val history = WorkoutHistory(File(app.filesDir, WORKOUTS_DIR))
         val workout =

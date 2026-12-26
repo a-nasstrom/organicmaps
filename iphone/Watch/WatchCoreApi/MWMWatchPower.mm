@@ -29,6 +29,7 @@
       .headingFilterDegrees = plan.m_headingFilterDegrees,
       .drawsMap = plan.m_drawsMap,
       .minFrameIntervalSeconds = plan.m_minFrameIntervalSeconds,
+      .followsAccuracy = plan.m_followsAccuracy,
   };
 }
 

@@ -51,6 +51,8 @@ typedef struct NS_SWIFT_NAME(WatchPowerPlan)
   double headingFilterDegrees;
   bool drawsMap;
   double minFrameIntervalSeconds;
+  /// Each position's accuracy for the circle, by a request of its own without the filter.
+  bool followsAccuracy;
 } MWMWatchPowerPlan;
 
 /// What the sensors and the drawing may cost, as in libs/wearable/power_policy.hpp; with whether the user

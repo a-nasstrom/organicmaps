@@ -874,9 +874,9 @@ Rules:
   dot and a triangle everywhere but navigating and moving, see
   [step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes)):
   - On an outing (a route, the approach to it, a way back, a recording without a route; on Wear OS the phone's
-    guidance too) the arrow where the user goes, moving, standing or paused, without the circle of the accuracy. It
-    is the core's trusted course (the GPS's, else the last positions'), on the route along it, as
-    [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
+    guidance too) the arrow where the user goes, moving, standing or paused; the circle of the accuracy
+    only under a poor one (below). It is the core's trusted course (the GPS's, else the last positions'), on the route
+    along it, as [the position on the route](#position-on-the-route). That course is gone 8 s after a stop, but the arrow keeps the
     outing's last one, and no other's: a new outing begins without the course held from before it
     (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass;
     also once the course is gone, on a map turned with the user, so that it looks up on it always.
@@ -892,17 +892,31 @@ Rules:
 - Both are filled with the look's `m_position`, their edge outside the fill is of its `m_positionRim`: the route's
   blue with a white edge of 1.5 points on Light; white with a dark hairline of 0.5 points on Dark, Neon Blue and
   Roadster.
+- The circle of the accuracy (the owner's choice, 2026-12-26; until then none on an outing):
+  - Without an outing always. On an outing from worse than 20 m until 16 m or better again, so that a good signal keeps
+    the map clean and one around the bound does not blink.
+  - Its radius is the accuracy, but at most 0.42 of the screen's shorter side (our choice): on a walk's zoom that is
+    some 30 to 35 m, so a poorer one is not told apart, only that it is poor. Uncut, 80 m tinted the whole map, without an edge to see.
+  - It follows each fix while the map is seen, standing too. The distance filter (10 m looking at the map, 5 m on an
+    outing) keeps the fixes of a user standing back, and the circle of the first one, 80 m, stayed until the first
+    steps. So a second request without the filter runs beside the first, for this circle alone
+    (`PowerPlan::m_followsAccuracy`): the recorded way, the guidance and the mark's own place go by the filter's fixes
+    as before. Not on a rest, nor with the wrist down or a list over the map.
+- Before the first position a ring turns by the edge of the position button, while a position may come: not without the
+  location access, nor with the location off. With reduced motion it stands still, of dashes. Once a position is lost
+  the mark is dimmed, without the ring, as on the phone: its button turns only until a position is known, and a silent
+  GPS makes the arrow gray.
 - The position lost, the mark is dimmed; so is a recovered workout's last journaled position before the first fix.
 
-Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes and its
-glide); `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
+Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes, its
+glide and its circle), `GetAccuracyRadius`; `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
 (the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `MayTurnMap` (the button turns the map), `TurnMap` (where the map turns, by 5°); the heading is passed to the
 renderer: `MWMWatchMap.setHeading`.
 
 watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
 `northOnScreen`, `updateMapHeading`, `bearing`, `positionMarker`, `updateMark`, `positionHeading` (`WatchHeading`),
 `updateLayer`, `isMoving`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`,
-`MyPositionMark`, `PositionArrow`;
+`MyPositionMark`, `PositionArrow`; `AccuracyFollower`, `isLocating`, `LocatingRing`;
 `SettingsScreen` ("watch_compass").
 
 Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
@@ -911,7 +925,8 @@ Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`t
 (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
 `WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeMapTurn`, `nativeTurnMap`,
 `PositionButton.kt` (the
-needle, the location arrow with the compass off), `PositionPainter.kt` (the dot and the arrow).
+needle, the location arrow with the compass off), `PositionPainter.kt` (the dot and the arrow),
+`PositionSource` (`LocationSource.kt`), `AppState.isLocating`, `Locating` (`MapButtons.kt`).
 The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
 setting comes with the settings screen. Checked on the three emulator sizes with the emulator's magnetic field
 turned (`adb emu sensor set magnetic-field`). The dot with a beam came here first (2026-12-15), to watchOS on
@@ -919,7 +934,9 @@ turned (`adb emu sensor set magnetic-field`). The dot with a beam came here firs
 
 Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
 `PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
-`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, the tracker's moving and lost); `position_heading_tests.cpp` (the
+`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`,
+`PositionMark_PoorAccuracy`, `PositionMark_AccuracyFollowsTheLatestFix`, `PositionMark_AccuracyRadius`, the tracker's
+moving and lost), `power_policy_tests.cpp` (`PowerPlan_FollowsAccuracy`), `PositionSourceTest.kt`; `position_heading_tests.cpp` (the
 noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
 sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no
 compass, the map turned with the Compass setting off, the derived course, standing on the recheck's noise with a jump, the
@@ -2278,6 +2295,7 @@ by itself. The setting is followed at once, without a restart.
 | Running lines | one still line, cut with an ellipsis | the same; the screen's title gets smaller first |
 | The name on a place's page | in as many lines as it takes, to be read whole | the same |
 | Rings of waiting | an hourglass: the system's ring stands still as an empty track | the system's own |
+| The ring of the position button, before the first position | still, of dashes | the same |
 | The map's flights: the zoom, back to the position, to a place, the tilt, the turn by the position button | at once | at once |
 | The position, and the map's turns along the way | glide on: it is the user who moves | glide on |
 | The place's dial, the zoom button | open and fold at once | fade in their places in 0.15 s |
