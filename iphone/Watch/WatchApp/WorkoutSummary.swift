@@ -696,16 +696,11 @@ struct WorkoutSummaryScreen: View {
 
   /// Minutes per kilometer or mile, as "12:34 /km".
   static func pace(distance: Double, duration: TimeInterval) -> String? {
-    let imperial = MapModel.isImperial
-    let unit = imperial ? 1609.344 : 1000
+    let unit = MapModel.isImperial ? 1609.344 : 1000
     guard distance > 10, duration > 0 else { return nil }
     let seconds = Int((duration / distance * unit).rounded())
     guard seconds < 100 * 60 else { return nil }
-    // The unit in the user's language, as "км".
-    let formatter = MeasurementFormatter()
-    formatter.unitStyle = .short
-    let symbol = formatter.string(from: imperial ? UnitLength.miles : UnitLength.kilometers)
-    return String(format: "%d:%02d /%@", seconds / 60, seconds % 60, symbol)
+    return String(format: "%d:%02d /%@", seconds / 60, seconds % 60, Measurement<UnitLength>.paceUnit)
   }
 }
 
@@ -796,7 +791,7 @@ struct SplitsTable: View {
     let hasHeartRate = splits.contains { $0.averageHeartRate != nil }
     Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 4) {
       GridRow {
-        Text(unitSymbol)
+        Text(Measurement<UnitLength>.paceUnit)
           .gridColumnAlignment(.leading)
         Image(systemName: isPedestrian ? "stopwatch" : "speedometer")
         if hasHeartRate {
@@ -823,12 +818,6 @@ struct SplitsTable: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private var unitSymbol: String {
-    let formatter = MeasurementFormatter()
-    formatter.unitStyle = .short
-    return formatter.string(from: MapModel.isImperial ? UnitLength.miles : UnitLength.kilometers)
   }
 
   /// The split's number, the rest as its share of the unit.
