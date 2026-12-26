@@ -1,11 +1,10 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,7 +21,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -162,11 +160,11 @@ internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
 
 /**
  * A trail tapped on the map, as TrailPreviewCard in the watchOS app: its name, length and climbing at the bottom, a tap
- * opens it, the other trails under the finger are flipped through; on the sides the cross, and following it from the
- * tapped point.
+ * opens it; at the lens's ends the cross, and following it from the tapped point; the other trails under the finger are
+ * flipped through by the arrows at the sides of the map, right of a panel [panelWidth] wide.
  */
 @Composable
-internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, onOpen: () -> Unit) {
+internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, panelWidth: Dp, onOpen: () -> Unit) {
     val trails = state.trails
     val preview = trails.preview ?: return
     val trail = preview.trail
@@ -175,9 +173,7 @@ internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, onOpen: () ->
         elevation?.let {
             PlaceTexts.distance(it.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(it.ascent)
         }
-    BottomLens(onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
-        val hasOthers = preview.trails.size > 1
-        if (hasOthers) FlipButton(R.drawable.ic_chevron_left) { trails.show(preview.flipped(-1)) }
+    BottomLens(screen, onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
         Icon(
             painterResource(trail.kind.icon),
             contentDescription = null,
@@ -191,7 +187,12 @@ internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, onOpen: () ->
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).marquee(),
         )
-        if (hasOthers) FlipButton(R.drawable.ic_chevron_right) { trails.show(preview.flipped(1)) }
+    }
+    if (preview.trails.size > 1) {
+        val places = rememberBottomPlaces(screen)
+        val show = { other: TrailsState.Preview -> trails.show(other) }
+        FlipButton(R.drawable.ic_chevron_left, places.previous(panelWidth), state.isDarkMap, preview.flipped(-1), show)
+        FlipButton(R.drawable.ic_chevron_right, places.next, state.isDarkMap, preview.flipped(1), show)
     }
     RimButtons(
         screen,
@@ -207,13 +208,21 @@ private fun trailColor(trail: Trail): Color {
     return if (color.luminance() < DARK) lerp(color, Color.White, LIGHTER) else color
 }
 
+// Told by the trail it leads to.
 @Composable
-private fun FlipButton(icon: Int, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.size(FLIP).clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(FLIP_ICON)) }
-}
+private fun BoxScope.FlipButton(
+    icon: Int,
+    at: BottomPlaces.Place,
+    isDarkMap: Boolean,
+    other: TrailsState.Preview,
+    onShow: (TrailsState.Preview) -> Unit,
+) = MapIconButton(
+    icon = painterResource(icon),
+    description = other.trail.name,
+    isDarkMap = isDarkMap,
+    place = MapPlace(Modifier.align(Alignment.Center).absoluteOffset(at.target.x, at.target.y), at.shift),
+    onClick = { onShow(other) },
+)
 
 /** A way's shape, the north up, each line of latitude and longitude pairs; `start` marks where it begins. */
 @Composable
@@ -260,8 +269,6 @@ private val SPINNER = 24.dp
 private val THUMBNAIL = 30.dp
 private val TO_ICON = 10.dp
 private val KIND_ICON = 16.dp
-private val FLIP = 26.dp
-private val FLIP_ICON = 18.dp
 private val OUTLINE_INSET = 3.dp
 private val OUTLINE_WIDTH = 2.dp
 private val START_RADIUS = 3.dp

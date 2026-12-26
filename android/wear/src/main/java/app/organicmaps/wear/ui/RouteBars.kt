@@ -95,7 +95,7 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
     val minutes = (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
     // The ruler only measures.
     val time = if (navigator.type == RouteType.RULER) null else PlaceTexts.interval(context, minutes)
-    BottomLens(onOverview, Modifier.align(Alignment.BottomCenter), below = time) {
+    BottomLens(screen, onOverview, Modifier.align(Alignment.BottomCenter), below = time) {
         LensDistance(route.distanceMeters, route.elevation?.ascent)
     }
     RimButtons(
@@ -107,8 +107,8 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
 }
 
 /**
- * The cross and, with an icon, the green start at the ends of the lens along the rim; beside a panel at the left the
- * cross is at the bottom, clear of it.
+ * The cross and, with an icon, the green start at the ends of the lens along the rim, or over the strip of a square
+ * screen ([BottomPlaces]); beside a panel at the left the cross is at the bottom, clear of it.
  */
 @Composable
 internal fun BoxScope.RimButtons(
@@ -119,13 +119,12 @@ internal fun BoxScope.RimButtons(
     isBesidePanel: Boolean = false,
 ) {
     val radius = screen / 2 - RIM_BUTTON / 2 - RIM_GAP
-    val x = radius * BUTTON_SIN
-    val y = radius * BUTTON_COS
+    val start = rememberBottomPlaces(screen).start
     RoundButton(
         R.drawable.ic_close,
         R.string.cancel,
         Modifier.align(Alignment.Center).let {
-            if (isBesidePanel) it.offset(-radius * CLOSE_SIN, radius * CLOSE_COS) else it.offset(-x, y)
+            if (isBesidePanel) it.offset(-radius * CLOSE_SIN, radius * CLOSE_COS) else it.offset(-start.x, start.y)
         },
         onClose,
     )
@@ -134,7 +133,7 @@ internal fun BoxScope.RimButtons(
         RoundButton(
             startIcon,
             R.string.p2p_start,
-            Modifier.align(Alignment.Center).offset(x, y).then(main.modifier),
+            Modifier.align(Alignment.Center).offset(start.x, start.y).then(main.modifier),
             onStart,
             RoundLook(main),
         )
@@ -183,10 +182,6 @@ private val PROGRESS = 24.dp
 internal val RIM_BUTTON = 42.dp
 private val ICON = 22.dp
 internal val RIM_GAP = 4.dp
-
-// The buttons' centers 58 degrees from the bottom along the rim, over the lens's ends.
-private const val BUTTON_SIN = 0.848f
-private const val BUTTON_COS = 0.530f
 
 // Beside the panel, 8 degrees left of the bottom.
 private const val CLOSE_SIN = 0.139f
