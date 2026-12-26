@@ -3,6 +3,8 @@
 #include "geometry/clipping.hpp"
 #include "geometry/mercator.hpp"
 
+#include "base/assert.hpp"
+
 #include <algorithm>
 #include <limits>
 #include <map>
@@ -69,7 +71,8 @@ float constexpr kChevronWidth = 4.5;
 float constexpr kChevronStroke = 1.2;
 double constexpr kChevronMinZoom = 15;
 // The approach to the route's start: dashes over the route's outline, thinner than the route (the user's
-// choice: in its own color, plainly not the route).
+// choice: in its own color, plainly not the route). The route's own way over the ground is as this in the route's
+// color.
 float constexpr kApproachWidthShare = 0.75;
 float constexpr kApproachDash[] = {6, 4};
 cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
@@ -161,13 +164,15 @@ void UserLayer::SetTracksAndBookmarks(std::vector<UserLine> && tracks, std::vect
 }
 
 void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks,
-                         std::string const & name)
+                         std::string const & name, std::vector<uint32_t> const & ground)
 {
+  ASSERT(breaks.empty() || ground.empty(), ());
   m_routeName = name;
   m_route = std::move(polyline);
   ++m_routeNumber;
   m_routeParts.clear();
   m_breaks.clear();
+  m_ground.clear();
   if (m_route.empty())
     return;
 
@@ -183,10 +188,21 @@ void UserLayer::SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteB
   };
   // The cuts in their order: a break's beginning, then its end.
   size_t next = 0;
+  auto nextGround = ground.begin();
   for (size_t i = 1; i < m_route.size(); ++i)
   {
     m2::PointD const & from = m_route[i - 1];
     m2::PointD const & to = m_route[i];
+    if (nextGround != ground.end() && *nextGround == i - 1)
+    {
+      ++nextGround;
+      cut(m_routeParts, from);
+      // To a stop and back the same way it is one line: the dashes of the second would fill the gaps of the first.
+      if (m_ground.empty() || m_ground.back() != std::vector{to, from})
+        m_ground.push_back({from, to});
+      line = {to};
+      continue;
+    }
     double const length = mercator::DistanceOnEarth(from, to);
     for (; next < 2 * breaks.size(); ++next)
     {
@@ -277,13 +293,13 @@ void UserLayer::AddLine(std::vector<m2::PointD> const & points, cpu_render::Line
     addPath(part->GetPath());
 }
 
-void UserLayer::AddApproach(std::vector<m2::PointD> const & points, m2::RectD const & clipRect,
-                            ToScreenFn const & toScreen, UserFrame & frame) const
+void UserLayer::AddDashed(std::vector<m2::PointD> const & points, cpu_render::ColorArgb color,
+                          m2::RectD const & clipRect, ToScreenFn const & toScreen, UserFrame & frame) const
 {
   auto const vs = static_cast<float>(m_visualScale);
   float const width = kRouteWidth * kApproachWidthShare * vs;
   AddLine(points, MakeLineStyle(m_look.m_routeOutline, width + 2 * kRouteOutlineWidth * vs), clipRect, toScreen, frame);
-  auto style = MakeLineStyle(m_look.m_approach, width);
+  auto style = MakeLineStyle(color, width);
   style.m_dashes = {kApproachDash[0] * vs, kApproachDash[1] * vs};
   style.m_cap = cpu_render::LineCap::Butt;
   AddLine(points, style, clipRect, toScreen, frame);
@@ -390,9 +406,11 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       }
     }
   }
-  AddApproach(m_approach, clipRect, toScreen, frame);
+  AddDashed(m_approach, m_look.m_approach, clipRect, toScreen, frame);
   for (auto const & line : m_breaks)
-    AddApproach(line, clipRect, toScreen, frame);
+    AddDashed(line, m_look.m_approach, clipRect, toScreen, frame);
+  for (auto const & line : m_ground)
+    AddDashed(line, m_look.m_route, clipRect, toScreen, frame);
   for (auto const & part : m_routeParts)
     AddLine(part, MakeLineStyle(m_look.m_routeOutline, routeOutlineWidth), clipRect, toScreen, frame);
   for (auto const & part : m_routeParts)
