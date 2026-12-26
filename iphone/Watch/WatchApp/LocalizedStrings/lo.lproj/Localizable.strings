@@ -238,6 +238,12 @@
 "downloader_no_downloaded_maps_title" = "ທ່ານຍັງບໍ່ໄດ້ດາວໂຫລດແຜນທີ່ໃດໆ";
 "current_location_unknown_error_title" = "ບໍ່ຮູ້ຕຳແໜ່ງປັດຈຸບັນ.";
 
+/* abbreviation for kilometers per hour */
+"kilometers_per_hour" = "ກມ/ຊມ";
+
+/* Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h */
+"miles_per_hour" = "ໄມ/ຊມ";
+
 /* Short label for hours (time unit), placed after a number */
 "hour" = "ຊມ";
 
