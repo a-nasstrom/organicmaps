@@ -43,6 +43,18 @@ class LocalMapStatusTest {
         assertFalse((null as MapDownloads.State?).isActive())
     }
 
+    // Finished or failed under the question, it is gone from there.
+    @Test
+    fun onlyARunningDownloadIsAskedAbout() {
+        val asked = Cancelling("Austria_Carinthia", "Carinthia")
+        fun isAsked(state: MapDownloads.State) = asked.isGoingOn(mapOf(asked.id to state))
+        assertTrue(isAsked(MapDownloads.State.Downloading(0.4f, 1000)))
+        assertTrue(isAsked(MapDownloads.State.Downloading(0.4f, 1000, isWaiting = true)))
+        assertFalse(isAsked(MapDownloads.State.Checking))
+        assertFalse(isAsked(MapDownloads.State.Failed))
+        assertFalse(asked.isGoingOn(mapOf("Slovenia_East" to MapDownloads.State.Downloading(0.4f, 1000))))
+    }
+
     @Test
     fun failureAndAnswerCodesAreTheCoresValues() {
         assertEquals(listOf(0, 1, 2, 3, 4), DownloadFailure.entries.map { it.code })

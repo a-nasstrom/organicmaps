@@ -140,7 +140,10 @@ private fun ListRows.updateAll(maps: MapsState, labels: MapsLabels, refused: Lon
     }
 }
 
-/** The maps and terrain being downloaded: a tap cancels one, retries a failed one or drops one that cannot be had. */
+/**
+ * The maps and terrain being downloaded: a tap asks to cancel one, retries a failed one or drops one that cannot be
+ * had.
+ */
 internal fun ListRows.downloading(
     maps: MapsState,
     names: Map<String, String>,
@@ -156,7 +159,7 @@ internal fun ListRows.downloading(
             val context = LocalContext.current
             val failure = maps.downloads.failures[id]
             FilledTonalButton(
-                onClick = { maps.tap(id, downloadTap(download, failure)) },
+                onClick = { maps.tap(id, names[id] ?: id, downloadTap(download, failure)) },
                 modifier = modifier,
                 transformation = transformation,
                 label = { Marquee(names[id] ?: id) },
@@ -223,6 +226,7 @@ private fun ListRows.localMap(
         val context = LocalContext.current
         val download = maps.downloads.states[map.id]
         val failure = maps.downloads.failures[map.id]
+        val name = names[map.id] ?: map.id
         // The core's row and tap, as on watchOS.
         val isDamaged = maps.isDamaged(map.id)
         val known = maps.known(map.id)
@@ -235,11 +239,11 @@ private fun ListRows.localMap(
         val downloadText = download?.let { statusText(context, it, failure) }.orEmpty()
         val secondary = localMapText(status, tap, size, outdated, downloadText)
         FilledTonalButton(
-            onClick = { if (tap == RowTap.ASK_DELETE) onDelete() else maps.tap(map.id, tap) },
+            onClick = { if (tap == RowTap.ASK_DELETE) onDelete() else maps.tap(map.id, name, tap) },
             onLongClick = onDelete,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(names[map.id] ?: map.id) },
+            label = { Marquee(name) },
             secondaryLabel = { Marquee(secondary) },
             icon = localMapIcon(status, download, failure),
         )
@@ -492,7 +496,7 @@ private fun ListRows.searchRows(
     search.found.forEach { catalogRow(state, it, sizes[it.id], onOpen) }
 }
 
-// A group opens its maps; a map shows whether it is on the watch or coming, and a tap downloads it, cancels its
+// A group opens its maps; a map shows whether it is on the watch or coming, and a tap downloads it, asks to cancel its
 // download or retries a failed one, where it was started.
 private fun ListRows.catalogRow(state: AppState, node: CatalogNode, shownSize: Long?, onOpen: (String) -> Unit) {
     row { modifier, transformation ->
@@ -507,7 +511,11 @@ private fun ListRows.catalogRow(state: AppState, node: CatalogNode, shownSize: L
         val size = Formatter.formatShortFileSize(context, shownSize ?: node.sizeBytes)
         FilledTonalButton(
             onClick = {
-                if (node.isMap) maps.tap(node.id, downloadTap(download, failure, isStored)) else onOpen(node.id)
+                if (node.isMap) {
+                    maps.tap(node.id, node.name, downloadTap(download, failure, isStored))
+                } else {
+                    onOpen(node.id)
+                }
             },
             enabled = !node.isMap || !isStored || download != null,
             modifier = modifier,
@@ -607,6 +615,35 @@ private fun reasonText(context: Context, failure: DownloadFailure, missingBytes:
 
 private fun noSpaceText(context: Context, missingBytes: Long) =
     reasonText(context, DownloadFailure.NO_SPACE, missingBytes)
+
+/** The download asked about, by the name its row shows. */
+internal data class Cancelling(val id: String, val name: String) {
+    /** Not once it is over by itself: there is nothing left to cancel. */
+    fun isGoingOn(states: Map<String, MapDownloads.State>) = states[id] is MapDownloads.State.Downloading
+}
+
+/**
+ * What is downloaded is dropped with the download, by a tap on any part of its row: asked once, over any screen.
+ * Answered in words, as a cross would be read as the cancel itself.
+ */
+@Composable
+internal fun CancelDownloadDialog(maps: MapsState) {
+    val asked = maps.cancelling
+    val isAsking = asked?.isGoingOn(maps.downloads.states) == true
+    LaunchedEffect(isAsking) { if (!isAsking) maps.cancelling = null }
+    val close = { maps.cancelling = null }
+    AnswerDialog(
+        visible = isAsking,
+        question = { QuestionText(asked?.name.orEmpty()) },
+        onDismiss = close,
+        answer = { MainAnswer(R.string.continue_button, close) },
+    ) {
+        answerRow(R.string.cancel_download) {
+            asked?.let { maps.downloads.cancel(it.id) }
+            close()
+        }
+    }
+}
 
 @Composable
 private fun DeleteMapDialog(
