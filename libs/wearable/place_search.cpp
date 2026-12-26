@@ -8,6 +8,7 @@
 #include "search/result.hpp"
 #include "search/reverse_geocoder.hpp"
 #include "search/search_params.hpp"
+#include "search/utils.hpp"
 
 #include "storage/country_info_getter.hpp"
 #include "storage/country_tree.hpp"
@@ -139,6 +140,66 @@ std::string GetCategoryKey(std::string query, std::string const & locale)
   return {};
 }
 
+struct Script
+{
+  strings::UniChar m_first;
+  strings::UniChar m_last;
+  // Of data/categories.txt, the most spoken first.
+  std::vector<std::string> m_languages;
+};
+
+// The scripts a keyboard of another language has not.
+std::vector<Script> const & GetScripts()
+{
+  static std::vector<Script> const scripts = {
+      {0x0370, 0x03FF, {"el"}},
+      {0x0400, 0x052F, {"ru", "uk", "be", "bg", "sr"}},
+      {0x0590, 0x05FF, {"he"}},
+      {0x0600, 0x06FF, {"ar", "fa"}},
+      {0x0900, 0x097F, {"hi", "mr"}},
+      {0x0E00, 0x0E7F, {"th"}},
+      {0x3040, 0x30FF, {"ja"}},                        // Kana
+      {0x4E00, 0x9FFF, {"zh-Hans", "zh-Hant", "ja"}},  // Han
+      {0xAC00, 0xD7A3, {"ko"}},
+  };
+  return scripts;
+}
+
+// A kitchen ("Pizza") is a category for the search as well.
+bool IsCategoryName(std::string const & query, std::string const & locale)
+{
+  return !search::GetCategoryTypes(query, locale, GetDefaultCategories()).empty() ||
+         !search::GetCategoryTypes(query, locale, GetDefaultCuisineCategories()).empty();
+}
+
+std::string GetLanguage(std::string const & locale)
+{
+  return locale.substr(0, locale.find_first_of("-_"));
+}
+}  // namespace
+
+std::string GetInputLocale(std::string const & query, std::string const & locale)
+{
+  for (auto const c : strings::MakeUniString(query))
+  {
+    for (auto const & script : GetScripts())
+    {
+      if (c < script.m_first || c > script.m_last)
+        continue;
+      auto const & languages = script.m_languages;
+      auto const isOwn = [&locale](std::string const & l) { return GetLanguage(l) == GetLanguage(locale); };
+      if (std::any_of(languages.begin(), languages.end(), isOwn))
+        return locale;
+      auto const it = std::find_if(languages.begin(), languages.end(),
+                                   [&query](std::string const & l) { return IsCategoryName(query, l); });
+      return it == languages.end() ? languages.front() : *it;
+    }
+  }
+  return locale;
+}
+
+namespace
+{
 FoundPlace MakePlace(search::Result const & result)
 {
   FoundPlace place;
@@ -285,8 +346,8 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
 
   // As the phone's search everywhere (SearchAPI::SearchEverywhere).
   search::SearchParams params;
+  params.m_inputLocale = isCategory ? m_locale : GetInputLocale(query, m_locale);
   params.m_query = std::move(query);
-  params.m_inputLocale = m_locale;
   params.m_mode = search::Mode::Everywhere;
   params.m_position = position;
   // Around the user when a position is known, not around the map's center the user may have moved far off (the full

@@ -2198,6 +2198,25 @@ Rules:
 Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
 then running. Tests: `MarqueeFadeTest`.
 
+## Language of a query
+
+What the user sees: a word typed or dictated in another script than the interface's is understood in its language:
+"Кафе" with the interface in English finds the cafes around, "Филлах" the town of Villach. A word in the interface's
+script is searched in the interface's language and in English, as before.
+
+How it works: the search knows the words of the categories and the names in two languages, the app's and the query's.
+The phone passes its keyboard's language as the query's; the watches' systems do not tell it, so both passed the app's
+and a word of another language was matched with names alike all over the World map. Now the script of the first letter
+that is not of the app's language tells it: of the script's languages the first with such a category, the most spoken
+one first, else the most spoken one (Russian for Cyrillic). A Latin word is never guessed: "Lahti" and "Cuenca" are
+towns, and a bay and a basin in Finnish and in Spanish.
+
+Not covered: a name in a less spoken language of the script ("Відень" with the interface in English), a word of another
+language in the same script ("Eau" with the interface in English).
+
+Core: `wearable::GetInputLocale`, called by `PlaceSearch::Search` for the queries that are not of the category list.
+Tests: `PlaceSearch_InputLocale`, `PlaceSearch_TypedInAnotherScript`.
+
 ## Reduced motion
 
 What the user sees: with the system's "Reduce animations" (Wear OS) or "Reduce Motion" (watchOS) nothing of the app moves
