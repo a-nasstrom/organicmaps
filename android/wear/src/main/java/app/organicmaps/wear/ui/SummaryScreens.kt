@@ -175,7 +175,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
 private fun DeleteDialog(visible: Boolean, onDismiss: () -> Unit, onDelete: () -> Unit) {
     ConfirmDialog(
         visible,
-        stringResource(R.string.placepage_delete_track_confirmation_alert_message),
+        stringResource(R.string.watch_delete_workout_question),
         onDismiss,
         onConfirm = onDelete,
     )

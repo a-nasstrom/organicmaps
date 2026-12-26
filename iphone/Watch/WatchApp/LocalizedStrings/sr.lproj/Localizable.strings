@@ -337,9 +337,6 @@
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Снимање путање";
 
-/* The track deletion confirmaion alert message. */
-"placepage_delete_track_confirmation_alert_message" = "Да ли сте сигурни да желите да обришете ову путању?";
-
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Мапа";
 
@@ -631,6 +628,9 @@
 
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Избрисати? Ово се не може опозвати.";
+
+/* Watch apps: asked before a workout is deleted, in its summary and in the list of workouts, over Delete and Cancel. */
+"watch_delete_workout_question" = "Избрисати овај тренинг?";
 
 /* Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
 "watch_route_not_restored" = "Рута није могла да се врати; снимање се наставља.";

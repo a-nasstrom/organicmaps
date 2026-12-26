@@ -101,6 +101,11 @@ struct AlwaysOnScreen: View {
     .foregroundStyle(color)
   }
 
+  private var toStart: some View {
+    Text(L("watch_to_start"))
+      .foregroundStyle(palette.good)
+  }
+
   /// Navigating, what is left: minutes and distance (to the start on the approach); recording, the minutes and
   /// the distance so far. Minutes only: nothing changes each second.
   private func summary(now: Date) -> some View {
@@ -111,19 +116,27 @@ struct AlwaysOnScreen: View {
         OutingStateSign(state: state, size: 20)
       }
       if navigator.phase == .navigating, let details {
-        HStack(spacing: 6) {
-          if details.toStart == true {
-            Text(L("watch_to_start"))
-              .foregroundStyle(palette.good)
-          } else {
-            Image(systemName: "flag.checkered")
+        // One text: too long, it gets smaller as a whole.
+        let parts = [
+          details.remainingTimeSeconds.map { Text(Duration.seconds($0).formattedForRoute) },
+          details.remainingDistance.map { Text($0.formatted).foregroundStyle(.secondary) },
+        ].compactMap { $0 }
+        let left = parts.dropFirst().reduce(parts.first ?? Text(verbatim: "")) { Text("\($0) \($1)") }
+        // The time whole on a small watch: the flag gives way, the words of the way to the start go above.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 6) {
+            if details.toStart == true {
+              toStart
+            } else {
+              Image(systemName: "flag.checkered")
+            }
+            left
           }
-          if let seconds = details.remainingTimeSeconds {
-            Text(Duration.seconds(seconds).formattedForRoute)
-          }
-          if let remaining = details.remainingDistance {
-            Text(remaining.formatted)
-              .foregroundStyle(.secondary)
+          VStack(spacing: 2) {
+            if details.toStart == true {
+              toStart
+            }
+            left
           }
         }
       } else if navigator.startTime != nil {

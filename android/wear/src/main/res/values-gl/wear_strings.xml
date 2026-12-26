@@ -248,8 +248,6 @@
     <string name="start_track_recording">Gravar traxecto</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Grabación de ruta</string>
-    <!-- The track deletion confirmaion alert message. -->
-    <string name="placepage_delete_track_confirmation_alert_message">Está seguro de que quere eliminar este traxecto?</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Mapa</string>
 
@@ -411,6 +409,8 @@
     <string name="watch_navigation_interrupted">A navegación detívose ao pecharse a aplicación.</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">Eliminalo? Non se pode desfacer.</string>
+    <!-- Watch apps: asked before a workout is deleted, in its summary and in the list of workouts, over Delete and Cancel. -->
+    <string name="watch_delete_workout_question">Eliminar este adestramento?</string>
     <!-- Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
     <string name="watch_route_not_restored">Non se puido restaurar a ruta; a gravación continúa.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->

@@ -1337,7 +1337,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// What is drawn of the zoom button, with its + and - while they are open.
-  private var zoomFrames: [CGRect] {
+  var zoomFrames: [CGRect] {
     guard let zoomDial else { return [] }
     let size = MapCircleStyle.size
     return ([zoomDial.main] + (isZoomDialOpen ? zoomDial.actions : [])).map {
