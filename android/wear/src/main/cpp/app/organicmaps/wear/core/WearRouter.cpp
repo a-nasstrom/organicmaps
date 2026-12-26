@@ -346,6 +346,12 @@ std::vector<wearable::RouteBreak> WearRouter::GetBreaks() const
   return m_guidance ? m_guidance->GetBreaks() : std::vector<wearable::RouteBreak>();
 }
 
+std::vector<uint32_t> WearRouter::GetGround() const
+{
+  std::lock_guard lock(m_guidanceMutex);
+  return m_guidance ? wearable::GetGroundSegments(m_guidance->GetRoute()) : std::vector<uint32_t>();
+}
+
 std::vector<uint8_t> WearRouter::FindTrails(m2::PointD const & center, double radiusMeters)
 {
   // A list to scroll on a watch.

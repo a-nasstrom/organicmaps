@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.map.RouteParts
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -149,9 +150,19 @@ internal class RouteData(
     var breaks = DoubleArray(0)
         private set
 
+    /** Its segments over the ground, off any way, by their first points in the line: drawn dashed. */
+    var ground = IntArray(0)
+        private set
+
+    /** For the map, with the [name] of a trail or a track. */
+    fun parts(name: String) = RouteParts(breaks, ground, name)
+
     companion object {
         /** The route the router keeps, on its thread; null for none. */
-        fun of(router: Long): RouteData? = read(RouterNative.nativeRouteData(router), RouterNative.nativeBreaks(router))
+        fun of(router: Long): RouteData? =
+            read(RouterNative.nativeRouteData(router), RouterNative.nativeBreaks(router))?.apply {
+                ground = RouterNative.nativeGround(router)
+            }
 
         /** The layout of WearRouter::GetRouteData; null for an empty buffer. */
         fun read(bytes: ByteArray, breaks: DoubleArray = DoubleArray(0)): RouteData? {

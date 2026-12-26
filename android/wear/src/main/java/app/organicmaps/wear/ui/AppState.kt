@@ -34,6 +34,7 @@ import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.canRemoveStop
 import app.organicmaps.wear.route.routePoint
+import app.organicmaps.wear.route.stopLetter
 import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 
@@ -642,7 +643,7 @@ internal class AppState(
         // The route's points as the phone's: the stops lettered in their order, a chosen start "A", a finish waiting
         // for a start "B".
         navigator.stops.forEachIndexed { index, stop ->
-            marks.add(routeMark(stop, STOP_COLOR, navigator.letter(index)))
+            marks.add(routeMark(stop, STOP_COLOR, stopLetter(index)))
         }
         navigator.startPoint?.let { marks.add(routeMark(it, START_COLOR, START_LETTER)) }
         navigator.waitingDestination?.let { marks.add(routeMark(it, FINISH_COLOR, FINISH_LETTER)) }

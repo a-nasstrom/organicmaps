@@ -138,4 +138,19 @@ class NavigatorLocationTest {
         navigator.resumeRecovered()
         return line to approach
     }
+
+    // A changed route leaves the map where the user looks; a new one is shown whole, also changed before it is built.
+    @Test
+    fun onlyANewRouteIsShownWhole() {
+        fun shown(phase: Navigator.Phase, wasToBe: Boolean = true, isNewWay: Boolean = false) =
+            showsWhole(isNewWay, phase, wasToBe)
+        assertTrue(shown(Navigator.Phase.IDLE, wasToBe = false))
+        assertFalse(shown(Navigator.Phase.PREVIEW))
+        assertFalse(shown(Navigator.Phase.NAVIGATING))
+        assertTrue(shown(Navigator.Phase.BUILDING))
+        assertFalse(shown(Navigator.Phase.BUILDING, wasToBe = false))
+        // A trail, a track or a round trip in place of the route planned.
+        assertTrue(shown(Navigator.Phase.PREVIEW, isNewWay = true))
+        assertTrue(shown(Navigator.Phase.BUILDING, wasToBe = false, isNewWay = true))
+    }
 }

@@ -134,10 +134,12 @@ public:
   // For the router, which reads the maps on its own thread.
   DataSource & GetDataSource() { return m_framework.GetDataSource(); }
 
-  // The planned route with its breaks (Guidance::GetBreaks), a trail's or a track's name, and the approach to its
-  // start; empty clears them.
-  void SetRoute(std::vector<m2::PointD> && points, std::vector<m2::PointD> && approach,
-                std::vector<wearable::RouteBreak> const & breaks = {}, std::string const & name = {});
+  // The planned route with its breaks (Guidance::GetBreaks), a trail's or a track's name and its segments over the
+  // ground (wearable::GetGroundSegments); empty clears it.
+  void SetRoute(std::vector<m2::PointD> && points, std::vector<wearable::RouteBreak> const & breaks = {},
+                std::string const & name = {}, std::vector<uint32_t> const & ground = {});
+  // The approach to its start; empty clears it.
+  void SetApproach(std::vector<m2::PointD> && points);
   // The marks dropped on the outing, in their order; empty clears them.
   void SetOutingMarks(std::vector<m2::PointD> && marks);
   // Meters above the sea from the terrain files, NaN where there are none.
