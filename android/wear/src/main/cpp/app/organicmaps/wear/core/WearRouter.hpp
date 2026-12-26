@@ -81,6 +81,8 @@ public:
   routing::RouterResultCode RebuildWayBack(m2::PointD const & user);
   // The breaks of the way back kept, to be drawn as an approach; empty for any other route.
   std::vector<wearable::RouteBreak> GetBreaks() const;
+  // The segments of the route kept over the ground (wearable::GetGroundSegments).
+  std::vector<uint32_t> GetGround() const;
   // The trail or track kept was entered at its nearest point, not its start.
   bool EntersAtNearest() const { return m_entersAtNearest; }
   void Cancel() { m_builder.Cancel(); }

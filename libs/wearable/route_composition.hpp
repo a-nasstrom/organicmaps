@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,12 @@ RouteComposition GetRouteComposition(routing::Route const & route, DataSource co
 // which the maps sample from the terrain under them.
 std::vector<bool> GetBridgesAndTunnels(routing::Route const & route, DataSource const & dataSource,
                                        routing::NumMwmIds const & numMwmIds);
+
+// The segments of the route's line over the ground, off any way, by the indices of their first points: from the start
+// or a stop to the first way, from the last one to a stop or the finish. Shorter than kMinGroundMeters they are not
+// told: less than one dash on the map. None for a line along no roads at all: a track, the ruler.
+double constexpr kMinGroundMeters = 5;
+std::vector<uint32_t> GetGroundSegments(routing::Route const & route);
 
 // A road's types by their names: a bridge or a tunnel ("highway-secondary-bridge", "highway-path-tunnel").
 bool IsBridgeOrTunnel(std::vector<std::string> const & types);

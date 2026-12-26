@@ -493,6 +493,13 @@ Rules:
   phone).
 - Farther from any way, by a way not for the vehicle or avoided by the settings, or by one cut off from the others
   (steps, the lanes of a bus station) the route goes to the point itself, over the ground from the cheapest near way.
+- A stretch over the ground, off any way, is dashed in the route's color, thinner than the route, without chevrons: from
+  the start or a stop to the first way, from the last one to a stop or the finish. To a stop and back the same way it is
+  one line. Shorter than 5 m, less than a dash, it is not told. A track and a way back are lines of their own, without
+  such stretches (`GetGroundSegments`, `UserLayer::SetRoute`).
+- A route is shown whole when it is first built, or another trail, track or round trip is chosen. Changed (a stop added,
+  moved or taken out, another start or finish, the other way, on foot or by bicycle) it leaves the map where the user
+  looks, at their zoom; a double tap shows it whole (`showsWhole` in both `Navigator`s).
 - After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
   longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
   3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a
@@ -509,9 +516,11 @@ Wear OS: the same, `Guide.update` with `RouterNative.nativeRebuild*`.
 Tests: `GuidanceSimulation_DetourLeavesTheRoute` (a detour is taken as off the route), the noisy walks
 (the drift never is), `GuidanceSimulation_OnePromptAfterAReroute`, `route_rebuild_tests.cpp` (the pauses, the 50 m,
 the give-up), `FollowedRouteTest.keepsTheCourse`; on the real map `RouteBuilder_StartsOnTheWayUnderTheUserRealMap`,
-`RouteBuilder_GoesOnAlongTheWayTakenRealMap`.
+`RouteBuilder_GoesOnAlongTheWayTakenRealMap`, `RouteBuilder_EndsAtThePointOffItsWaysRealMap`; over the ground
+`RouteComposition_GroundSegments`, `UserLayer_RouteOverTheGround`; `NavigatorLocationTest.onlyANewRouteIsShownWhole`.
 
-Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position.
+Regression checks: walk 100 m off a route: "Recalculating" once, a new route from the position. Plan a route, zoom in on
+its middle, add a stop there and take it out: the map stays. A finish in a field: dashed from the last way.
 
 History: step 2 (rebuilt when off for sure), 8b91a10, 668cb22 (30 s limit).
 

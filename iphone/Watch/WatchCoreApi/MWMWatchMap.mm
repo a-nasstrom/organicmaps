@@ -379,14 +379,20 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _needsPlacement = YES;
 }
 
-- (void)setRouteLatLons:(NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks name:(NSString *)name
+- (void)setRouteLatLons:(NSData *)latLons
+                 breaks:(NSArray<NSNumber *> *)breaks
+                 ground:(NSArray<NSNumber *> *)ground
+                   name:(NSString *)name
 {
   [self setNeedsPlacement];
   std::vector<wearable::RouteBreak> routeBreaks;
   for (NSUInteger i = 0; i + 1 < breaks.count; i += 2)
     routeBreaks.push_back({breaks[i].doubleValue, breaks[i + 1].doubleValue});
+  std::vector<uint32_t> groundSegments;
+  for (NSNumber * segment in ground)
+    groundSegments.push_back(segment.unsignedIntValue);
   _framework->GetUserLayer().SetRoute(latLons ? ToMercator(latLons) : std::vector<m2::PointD>(), routeBreaks,
-                                      name.UTF8String);
+                                      name.UTF8String, groundSegments);
 }
 
 - (void)setOutingMarksLatLons:(NSData *)latLons

@@ -3,6 +3,7 @@
 #include "wearable/elevation_profile.hpp"
 #include "wearable/map_matching.hpp"
 #include "wearable/route_builder.hpp"
+#include "wearable/route_composition.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "routing/routing_options.hpp"
@@ -536,6 +537,24 @@ UNIT_TEST(RouteBuilder_EndsAtThePointOffItsWaysRealMap)
   };
   // 57 m from the nearest way.
   TEST_LESS(metersFromEnd(Pedestrian, {46.63563, 14.26759}, {46.64207, 14.26549}), 0.1, ());
+  // Only that is over the ground, of the finish and of a stop there and back.
+  m2::PointD const from = mercator::FromLatLon(46.63563, 14.26759);
+  m2::PointD const far = mercator::FromLatLon(46.64207, 14.26549);
+  for (bool const isStop : {false, true})
+  {
+    std::shared_ptr<routing::Route> route;
+    std::vector<m2::PointD> points = {from, far};
+    if (isStop)
+      points.push_back(from);
+    TEST_EQUAL(builder.Build(Pedestrian, points, route), routing::RouterResultCode::NoError, (isStop));
+    auto const ground = GetGroundSegments(*route);
+    TEST_EQUAL(ground.size(), isStop ? 2 : 1, ());
+    auto const & line = route->GetPoly().GetPoints();
+    TEST_EQUAL(line.size(), route->GetRouteSegments().size() + 1, ());
+    for (uint32_t const i : ground)
+      TEST_GREATER(mercator::DistanceOnEarth(line[i], line[i + 1]), 55.0, (isStop));
+    TEST_LESS(mercator::DistanceOnEarth(line[ground.front() + 1], far), 0.1, (isStop));
+  }
   // 2 m from a path not for bicycles.
   TEST_LESS(metersFromEnd(Bicycle, {46.63950, 14.29301}, {46.63222, 14.29240}), 0.1, ());
   TEST_GREATER(metersFromEnd(Pedestrian, {46.63950, 14.29301}, {46.63222, 14.29240}), 1.0, ());

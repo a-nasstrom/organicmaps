@@ -375,12 +375,16 @@ internal object WearMapNative {
     external fun nativeSetHighlight(map: Long, latLons: FloatArray, counts: IntArray, argb: Int)
 
     /**
-     * The planned route and the approach to its start, latitude and longitude pairs, with the route's breaks
-     * (RouterNative.nativeBreaks), drawn as an approach; empty clears them. A trail's or a track's [name] is told
-     * where the way along it has none.
+     * The planned route, latitude and longitude pairs, with its breaks (RouterNative.nativeBreaks), drawn as an
+     * approach, or its segments over the ground (RouterNative.nativeGround), dashed; empty clears it. A trail's or a
+     * track's [name] is told where the way along it has none.
      */
     @JvmStatic
-    external fun nativeSetRoute(map: Long, route: FloatArray, approach: FloatArray, breaks: DoubleArray, name: String)
+    external fun nativeSetRoute(map: Long, route: FloatArray, breaks: DoubleArray, ground: IntArray, name: String)
+
+    /** The approach to the route's start, latitude and longitude pairs; empty clears it. */
+    @JvmStatic
+    external fun nativeSetApproach(map: Long, approach: FloatArray)
 
     /** The marks dropped on the outing in their order, latitude and longitude pairs: badges; empty clears them. */
     @JvmStatic

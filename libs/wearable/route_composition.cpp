@@ -10,6 +10,10 @@
 #include "indexer/feature.hpp"
 #include "indexer/feature_data.hpp"
 
+#include "geometry/mercator.hpp"
+
+#include "base/assert.hpp"
+
 #include <algorithm>
 #include <map>
 #include <numeric>
@@ -162,6 +166,22 @@ std::vector<bool> GetBridgesAndTunnels(routing::Route const & route, DataSource 
   ForEachRoadSegment(route, dataSource, numMwmIds, [&](size_t i, double, std::vector<std::string> const * types)
   { level[i] = types && IsBridgeOrTunnel(*types); });
   return level;
+}
+
+std::vector<uint32_t> GetGroundSegments(routing::Route const & route)
+{
+  auto const & segments = route.GetRouteSegments();
+  if (std::ranges::none_of(segments, [](auto const & s) { return s.GetSegment().IsRealSegment(); }))
+    return {};
+  std::vector<uint32_t> ground;
+  auto const & line = route.GetPoly().GetPoints();
+  ASSERT_EQUAL(line.size(), segments.size() + 1, ());
+  // The router tells a part of a road as the road: what it builds itself is only the way to it.
+  for (size_t i = 0; i < segments.size(); ++i)
+    if (!segments[i].GetSegment().IsRealSegment() &&
+        mercator::DistanceOnEarth(line[i], line[i + 1]) >= kMinGroundMeters)
+      ground.push_back(static_cast<uint32_t>(i));
+  return ground;
 }
 
 RouteComposition GetRouteComposition(routing::Route const & route, DataSource const & dataSource,

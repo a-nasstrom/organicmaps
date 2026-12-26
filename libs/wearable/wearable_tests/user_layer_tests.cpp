@@ -175,6 +175,36 @@ UNIT_TEST(UserLayer_RouteBreaks)
   TEST(layer.Project(kScreen, toScreen, 14).m_lines[1].m_style.m_dashes.empty(), ());
 }
 
+UNIT_TEST(UserLayer_RouteOverTheGround)
+{
+  UserLayer layer(1);
+  // A road to 30, to a stop beside it and back, on along the road and to the finish.
+  std::vector<m2::PointD> const route = {{10, 10}, {20, 10}, {30, 10}, {30, 30}, {30, 10}, {60, 10}, {60, 40}};
+  layer.SetRoute(std::vector(route), {}, {}, {2, 3, 5});
+  TEST_EQUAL(layer.GetRoute(), route, ());
+  auto const frame = layer.Project(kScreen, ToScreen, 14);
+  // To the stop once and to the finish, an outline and dashes each, then the road's two parts' outlines and lines.
+  TEST_EQUAL(frame.m_lines.size(), 8, ());
+  auto const test = [&](size_t i, m2::PointD const & from, m2::PointD const & to, bool isDashed)
+  {
+    auto const & line = frame.m_lines[i];
+    TEST(line.m_points.front().EqualDxDy(ToScreen(from), 1e-3f), (i));
+    TEST(line.m_points.back().EqualDxDy(ToScreen(to), 1e-3f), (i));
+    TEST_EQUAL(!line.m_style.m_dashes.empty(), isDashed, (i));
+    TEST_EQUAL(line.m_style.m_color, GetLook(View::Light).m_route, (i));
+  };
+  test(1, route[2], route[3], true);
+  test(3, route[5], route[6], true);
+  test(6, route[0], route[2], false);
+  test(7, route[4], route[5], false);
+
+  // From the start over the ground, and none after a new route.
+  layer.SetRoute(std::vector(route), {}, {}, {0});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 4, ());
+  layer.SetRoute(std::vector(route));
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
+}
+
 // The outing's marks: badges placed before the map's and the bookmarks' names, the last one first.
 UNIT_TEST(UserLayer_OutingMarks)
 {

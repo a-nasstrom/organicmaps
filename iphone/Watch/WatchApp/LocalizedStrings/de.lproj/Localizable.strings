@@ -597,7 +597,7 @@
 "watch_panel" = "Panel";
 
 /* Watch apps settings: a value of watch_panel: the whole panel on the left of the map. */
-"watch_panel_usual" = "Usual";
+"watch_panel_usual" = "Normal";
 
 /* Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. */
 "watch_panel_minimal" = "Minimal";
