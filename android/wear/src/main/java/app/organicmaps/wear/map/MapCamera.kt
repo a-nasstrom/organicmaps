@@ -147,6 +147,18 @@ internal class FollowedView(val heading: Double, private val offsetX: Float, pri
     }
 }
 
+/** The map's flights to where the app or a button sends it. */
+internal class Flights {
+    /**
+     * With the system's animations reduced. The position and the turns along the way glide on: what moves is the user,
+     * and by jumps they would be harder to follow.
+     */
+    var areAtOnce = false
+
+    /** Of one begun now, in the uptime; or long ago, for its first step to be its last. */
+    val start: Long get() = if (areAtOnce) 0 else SystemClock.uptimeMillis()
+}
+
 /** Back to the position from where the map was, begun at [start] of the uptime. */
 internal class Returning(val from: MapCamera, private val start: Long, private val millis: Long) {
     /** The share of the way done now. */

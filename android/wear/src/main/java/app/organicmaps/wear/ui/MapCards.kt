@@ -275,6 +275,7 @@ private fun Title(title: String) {
         // The watchOS footnote, 13 points.
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(end = 8.dp).marquee(),
     )
 }

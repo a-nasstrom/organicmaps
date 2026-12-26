@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
@@ -90,10 +91,16 @@ internal fun rowSpacing(): Dp = (touchTarget() - ButtonDefaults.Height).coerceAt
 
 /**
  * A line that runs along when it does not fit, as Marquee in the watchOS app: still for a moment, then round to its
- * start again, as long as it is seen. Without this the line would stop after a few rounds, cut.
+ * start again, as long as it is seen. Without this the line would stop after a few rounds, cut. Its text ends in an
+ * ellipsis where it stands still ([LocalMovesOn]): the marquee does not heed the system's setting by itself.
  */
-internal fun Modifier.marquee() = marqueeFade {
-    basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = PAUSE_MS, initialDelayMillis = PAUSE_MS)
+@Composable
+internal fun Modifier.marquee(): Modifier = if (LocalMovesOn.current) {
+    marqueeFade {
+        basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = PAUSE_MS, initialDelayMillis = PAUSE_MS)
+    }
+} else {
+    this
 }
 
 private const val PAUSE_MS = 2000
@@ -106,7 +113,14 @@ internal fun Marquee(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
 ) {
-    Text(text, modifier = modifier.marquee(), style = style, color = color, maxLines = 1)
+    Text(
+        text,
+        modifier = modifier.marquee(),
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
@@ -162,7 +176,7 @@ internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
 
 @Composable
 internal fun Marquee(text: AnnotatedString) {
-    Text(text, maxLines = 1, modifier = Modifier.marquee())
+    Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.marquee())
 }
 
 /** The icon of a row: as wide in all rows of a list, so that their captions begin on one line. */

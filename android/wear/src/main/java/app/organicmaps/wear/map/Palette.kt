@@ -35,6 +35,7 @@ internal data class Palette(
     val goodSurface: Color,
     val warningSurface: Color,
     val dangerSurface: Color,
+    val waterSurface: Color,
     val capsule: Color,
     val capsuleText: Color,
     val badge: Color,
@@ -81,6 +82,7 @@ internal data class Palette(
             goodSurface = colors.next(),
             warningSurface = colors.next(),
             dangerSurface = colors.next(),
+            waterSurface = colors.next(),
             capsule = colors.next(),
             capsuleText = colors.next(),
             badge = colors.next(),
@@ -94,6 +96,6 @@ internal data class Palette(
             progressDone = colors.next(),
         )
 
-        private const val COLORS = 30
+        private const val COLORS = 31
     }
 }

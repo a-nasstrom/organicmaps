@@ -235,7 +235,7 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 @end
 
 // A color added to the core's look is added here too.
-static_assert(wearable::kLookColorsCount == 30);
+static_assert(wearable::kLookColorsCount == 31);
 
 @implementation MWMWatchLook
 
@@ -264,6 +264,7 @@ static_assert(wearable::kLookColorsCount == 30);
     _goodSurface = look.m_goodSurface;
     _warningSurface = look.m_warningSurface;
     _dangerSurface = look.m_dangerSurface;
+    _waterSurface = look.m_waterSurface;
     _capsule = look.m_capsule;
     _capsuleText = look.m_capsuleText;
     _badge = look.m_badge;

@@ -25,7 +25,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
@@ -116,7 +115,7 @@ internal fun SearchResultsScreen(state: AppState, query: String, isCategory: Boo
     ListScreen(query.trim()) {
         results.forEach { found -> foundRow(state, found, closed, onShow) }
         if (!isFinished) {
-            plain { CircularProgressIndicator(modifier = Modifier.size(PROGRESS)) }
+            plain { Waiting(Modifier.size(PROGRESS)) }
         } else if (results.isEmpty()) {
             plain { PlainText(notFound) }
         }

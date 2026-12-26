@@ -207,6 +207,7 @@ NS_SWIFT_NAME(WatchLook)
 @property(nonatomic, readonly) uint32_t goodSurface;
 @property(nonatomic, readonly) uint32_t warningSurface;
 @property(nonatomic, readonly) uint32_t dangerSurface;
+@property(nonatomic, readonly) uint32_t waterSurface;
 @property(nonatomic, readonly) uint32_t capsule;
 @property(nonatomic, readonly) uint32_t capsuleText;
 @property(nonatomic, readonly) uint32_t badge;

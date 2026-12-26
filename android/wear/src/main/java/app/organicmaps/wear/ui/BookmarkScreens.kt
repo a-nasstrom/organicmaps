@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -362,7 +361,7 @@ private fun ListRows.phoneRow(list: WearBookmarkList, isStored: Boolean, isAsked
             secondaryLabel = { Counts(list.bookmarks, list.tracks) },
             icon = {
                 when {
-                    isAsked -> CircularProgressIndicator(Modifier.size(ICON))
+                    isAsked -> Waiting(Modifier.size(ICON))
                     isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = palette.good)
                     else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
                 }
@@ -390,7 +389,7 @@ internal fun ListRows.awayRow() {
 internal fun Progress() {
     // As tall as a list's row, which takes its place: the rows above do not move when the lists come.
     Box(Modifier.fillMaxWidth().height(ROW), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(Modifier.size(ICON))
+        Waiting(Modifier.size(ICON))
     }
 }
 
