@@ -17,6 +17,8 @@ struct MetricTiles: View {
           ForEach(row, id: \.self) { index in
             tile(values[index])
               .onLongPressGesture { onHold(index) }
+              .told("\(values[index].title), \(values[index].spoken)")
+              .accessibilityAction(named: L("watch_show_here")) { onHold(index) }
           }
           // A last tile alone keeps its width.
           if row.count < columns {
@@ -56,12 +58,15 @@ struct MetricValue {
   let image: String
   let color: Color
   let text: String
+  /// For VoiceOver: with the unit the screen leaves out.
+  let spoken: String
 
-  init(_ title: String, _ image: String, _ color: Color, _ text: String) {
+  init(_ title: String, _ image: String, _ color: Color, _ text: String, spoken: String? = nil) {
     self.title = title
     self.image = image
     self.color = color
     self.text = text
+    self.spoken = spoken ?? text
   }
 }
 

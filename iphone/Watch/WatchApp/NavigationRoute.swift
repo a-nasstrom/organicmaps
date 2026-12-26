@@ -10,6 +10,7 @@ struct RoutePreview: View {
     Button(role: .cancel, action: navigator.cancel) {
       Image(systemName: "xmark")
     }
+    .accessibilityLabel(L("cancel"))
     Button {
       app.path.append(.routeOverview)
     } label: {
@@ -18,6 +19,7 @@ struct RoutePreview: View {
           .font(.headline)
         if let elevation = navigator.elevation {
           Text("↗ \(Measurement.altitude(elevation.ascent))")
+            .accessibilityLabel(Spoken.named("elevation_profile_ascent", Measurement.altitude(elevation.ascent)))
             .font(.caption2)
             .foregroundStyle(.secondary)
         } else if navigator.destination?.type != .ruler {
@@ -33,6 +35,7 @@ struct RoutePreview: View {
       .background(palette.panel.opacity(0.75), in: Capsule())
     }
     .buttonStyle(.plain)
+    .accessibilityHint(L("details"))
     // The way of travel the route is built for, in green: it starts the guidance. The ruler only measures.
     let type = navigator.destination?.type ?? navigator.preferredType
     Button(action: navigator.start) {
@@ -189,10 +192,12 @@ struct RouteOverviewScreen: View {
     Label {
       VStack(alignment: .leading, spacing: 1) {
         MarqueeText(text: L("watch_to_start"))
-        Text(WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
-          + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute)
+        let way = WatchDistance(value: navigator.approachDistanceMeters, unit: .meters).formatted + " • "
+          + Duration.seconds(navigator.approachTimeSeconds).formattedForRoute
+        Text(way)
           .font(.footnote)
           .foregroundStyle(.secondary)
+          .accessibilityLabel(way.signsInWords)
       }
     } icon: {
       Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
@@ -217,19 +222,25 @@ struct RouteOverviewScreen: View {
         .font(.title3.weight(.semibold))
     case .preview, .navigating:
       VStack(alignment: .leading, spacing: 2) {
+        let time = Duration.seconds(navigator.timeSeconds).formattedForRoute
+        let length = WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted
         HStack(spacing: 4) {
-          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
+          Text(time)
             .font(.title3.weight(.semibold))
-          Text("• " + WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
+          Text("• " + length)
             .foregroundStyle(.secondary)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
+        .told("\(time), \(length)")
         // The arrival after the approach too, with the user's rests; "+1" on the next day.
         let arrival = Date.now.addingTimeInterval(navigator.arrivalSeconds)
-        Text(arrival, style: .time) + Text(Navigator.arrivalDayMark(arrival: arrival, now: .now))
+        let dayMark = Navigator.arrivalDayMark(arrival: arrival, now: .now)
+        (Text(arrival, style: .time) + Text(dayMark)
           .font(.footnote)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(.secondary))
+          .accessibilityLabel(Spoken.named("watch_arrival",
+                                           arrival.formatted(date: .omitted, time: .shortened) + dayMark))
         // As planning a hike: the finish after the sunset or in the dark, with the sunset's time.
         if let warning = navigator.daylightWarning {
           Label(warning.text, systemImage: "sun.horizon.fill")

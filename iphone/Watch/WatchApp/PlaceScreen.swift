@@ -87,7 +87,9 @@ struct PlaceScreen: View {
         let facts = [info.flatMap { $0.types.isEmpty ? nil : $0.types }, distance,
                      elevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) }].compactMap { $0 }
         if !facts.isEmpty {
-          MarqueeText(text: facts.joined(separator: " • "))
+          MarqueeText(text: facts.joined(separator: " • "),
+                      spoken: Spoken.placeFacts(types: info.flatMap { $0.types.isEmpty ? nil : $0.types },
+                                                distance: distance, elevation: elevation))
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
@@ -222,6 +224,7 @@ private struct OpeningHoursStatusLine: View {
         + Text(status.details.map { " • " + $0 } ?? "").foregroundStyle(.secondary))
         .font(.footnote)
         .lineLimit(2)
+        .accessibilityLabel([status.state, status.details?.signsInWords].compactMap(\.self).joined(separator: ", "))
     }
   }
 }
@@ -420,7 +423,9 @@ struct PlaceCard: View {
                 let facts = [app.selectionElevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) },
                              distance].compactMap { $0 }
                 if !facts.isEmpty {
-                  Marquee(fitScale: 0.7) { Text(facts.joined(separator: " · ")) }
+                  MarqueeText(text: facts.joined(separator: " · "), fitScale: 0.7,
+                              spoken: Spoken.placeFacts(types: nil, distance: distance,
+                                                        elevation: app.selectionElevation))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 }
@@ -431,6 +436,7 @@ struct PlaceCard: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityHint(L("details"))
       }
     }
   }

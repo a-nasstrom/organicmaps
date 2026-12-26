@@ -71,11 +71,13 @@ struct LoopScreen: View {
           GradeScale(grade: clamped($grade, 0 ... 5).wrappedValue)
             .frame(maxWidth: .infinity)
         }
+        .accessibilityLabel(L("elevation_profile_difficulty"))
+        .accessibilityValue(gradeTitle(clamped($grade, 0 ... 5).wrappedValue))
       } header: {
         let grade = clamped($grade, 0 ... 5).wrappedValue
         VStack(alignment: .leading, spacing: 0) {
           Text(L("elevation_profile_difficulty"))
-          Text(grade == 0 ? L("watch_loop_grade_auto") : L("watch_loop_grade_\(grade)"))
+          Text(gradeTitle(grade))
             .foregroundStyle(grade == 0 ? Color.secondary : ElevationView.slopeColors[grade - 1])
         }
         .lineLimit(1)
@@ -89,6 +91,7 @@ struct LoopScreen: View {
       Section {
         if let progress {
           ProgressView(value: progress)
+            .accessibilityLabel(L("watch_loop_title"))
           Button(row: L("cancel"), role: .cancel, action: stop)
         } else {
           Button(action: find) { MarqueeText(text: L("watch_loop_find")) }
@@ -111,9 +114,11 @@ struct LoopScreen: View {
           }
         } header: {
           // How many were found.
-          Text("\(L("watch_loop_title")) · \(loops.count)")
+          let title = "\(L("watch_loop_title")) · \(loops.count)"
+          Text(title)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+            .accessibilityLabel(title.signsInWords)
         }
         .id(Self.resultsID)
       }
@@ -140,6 +145,8 @@ struct LoopScreen: View {
     }
     // A row with several buttons needs a style, or a tap triggers all of them.
     .buttonStyle(.plain)
+    .accessibilityLabel(value.title)
+    .accessibilityAddTraits(type == value ? .isSelected : [])
   }
 
   /// The watch's stepper on a stored value let a tap past its bound (the grade became 6): kept within it.
@@ -176,6 +183,7 @@ struct LoopScreen: View {
           Text(WatchDistance(value: loop.lengthMeters, unit: .meters).formatted)
           Text("↗ \(Measurement.altitude(loop.ascentMeters))")
             .foregroundStyle(.secondary)
+            .accessibilityLabel(Spoken.named("elevation_profile_ascent", Measurement.altitude(loop.ascentMeters)))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -284,6 +292,11 @@ private struct LoopOutline: View {
   }
 }
 
+/// Of the difficulty asked for, 0 for any.
+private func gradeTitle(_ grade: Int) -> String {
+  L(grade == 0 ? "watch_loop_grade_auto" : "watch_loop_grade_\(grade)")
+}
+
 /// Five bars rising from easy to very hard, lit up to the grade in the grades' colors; none for any difficulty.
 private struct GradeScale: View {
   @Environment(\.palette) private var palette
@@ -297,7 +310,6 @@ private struct GradeScale: View {
           .frame(width: 7, height: 6 + CGFloat(bar) * 5)
       }
     }
-    .accessibilityElement()
-    .accessibilityLabel(grade == 0 ? L("watch_loop_grade_auto") : L("watch_loop_grade_\(grade)"))
+    .told(gradeTitle(grade))
   }
 }

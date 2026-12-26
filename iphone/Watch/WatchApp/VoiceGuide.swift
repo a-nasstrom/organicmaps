@@ -31,7 +31,7 @@ final class VoiceGuide: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
 
   /// The sound-strings locale for the app's language: its script or region when the phone's voice has one
   /// (zh-Hant, pt-BR, es-MX), else the language; English when there is none.
-  static func voiceLocale() -> String {
+  nonisolated static func voiceLocale() -> String {
     let preferred = Locale.preferredLanguages.first ?? "en"
     let locale = Locale(identifier: preferred)
     let language = locale.language.languageCode?.identifier ?? "en"

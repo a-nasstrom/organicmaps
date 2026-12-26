@@ -243,6 +243,7 @@ struct MapScreen: View {
       ZStack {
         // With the wrist down the map is not drawn (AlwaysOnScreen over it).
         if !isLuminanceReduced {
+          SpokenMap()
           MapLayerView(layer: model.layer, size: geometry.size, pin: app.pin)
         }
       }
@@ -516,6 +517,7 @@ struct MapScreen: View {
           } label: {
             Image(systemName: "list.bullet")
           }
+          .accessibilityLabel(L("menu"))
         }
       }
       ToolbarItem(placement: isRightToLeft ? .topBarLeading : .topBarTrailing) {
@@ -605,6 +607,7 @@ struct MapScreen: View {
       Button(role: .cancel, action: navigator.cancel) {
         Image(systemName: "xmark")
       }
+      .accessibilityLabel(L("cancel"))
     case .preview:
       RoutePreview()
     case .trail:
@@ -630,7 +633,7 @@ struct MapScreen: View {
       // Not the symbol's name, which VoiceOver reads as "Add".
       return SpeedDialAction(id: id, icon: AnyView(icon), label: label, color: palette.primaryText, perform: perform)
     }
-    return SpeedDial(name: "zoom", label: L("pref_zoom_title"),
+    return SpeedDial(name: "zoom", label: L("watch_zoom"),
                      actions: [action(0, "plus", L("zoom_in"), model.zoomIn),
                                action(1, "minus", L("zoom_out"), model.zoomOut)],
                      isOpen: $model.isZoomDialOpen, isMain: false,
