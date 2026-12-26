@@ -28,6 +28,8 @@
     <string name="settings">설정</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">측정 단위</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">다운로드 취소하기</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

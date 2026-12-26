@@ -28,6 +28,8 @@
     <string name="settings">Indstillinger</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Måleenheder</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">Annuller download</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->
