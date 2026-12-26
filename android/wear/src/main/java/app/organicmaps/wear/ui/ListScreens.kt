@@ -14,14 +14,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,16 +64,17 @@ internal class ListScroll(val key: Any? = null, val isCrownTaken: Boolean = fals
 
 /**
  * A screen of rows, as the watchOS app's lists: its title first, then the rows, scrolled by the crown too; the main
- * [answer] over them if there is one.
+ * [answer] over them if there is one. A [isShort] one stands in the middle of the screen when all of it fits.
  */
 @Composable
 internal fun ListScreen(
     title: String,
     scroll: ListScroll = ListScroll(),
     answer: (@Composable () -> Unit)? = null,
+    isShort: Boolean = false,
     content: ListRows.() -> Unit,
 ) {
-    ListLayout(scroll, answer) {
+    ListLayout(scroll, answer, isShort = isShort) {
         row { modifier, transformation ->
             ListHeader(modifier = modifier, transformation = transformation) { Marquee(title) }
         }
@@ -83,6 +88,7 @@ internal fun ListLayout(
     scroll: ListScroll = ListScroll(),
     answer: (@Composable () -> Unit)? = null,
     isQuestion: Boolean = false,
+    isShort: Boolean = false,
     content: ListRows.() -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
@@ -95,8 +101,17 @@ internal fun ListLayout(
         target.index?.let { listState.animateScrollToItem(it) }
     }
     val latest by rememberUpdatedState(scroll)
+    // Kept with the list's place, as one comes back to it.
+    var isScrolled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { latest.onScroll() }
+        snapshotFlow { listState.isScrollInProgress }.filter { it }.collect {
+            isScrolled = true
+            latest.onScroll()
+        }
+    }
+    // The system holds the row in the middle of the screen as others come or grow: the title went under the clock.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.canScrollBackward && !isScrolled }.filter { it }.collect { listState.scrollToItem(0) }
     }
     val padding = listPadding(top = if (isQuestion) QUESTION_TOP else null, bottom = answer?.let { ANSWER_ROOM })
     ScreenScaffold(scrollState = listState, contentPadding = padding) { contentPadding ->
@@ -104,13 +119,14 @@ internal fun ListLayout(
             state = listState,
             contentPadding = contentPadding,
             modifier = Modifier.scrolledByGesture(listState),
-            verticalArrangement = Arrangement.spacedBy(rowSpacing()),
+            verticalArrangement =
+                Arrangement.spacedBy(rowSpacing(), if (isShort) Alignment.CenterVertically else Alignment.Top),
             // A list takes the crown before what is in it.
             rotaryScrollableBehavior = if (scroll.isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
         ) {
             val rows = ListRows(this, spec, target)
             rows.content()
-            if (answer == null) rows.end()
+            if (answer == null && !isShort) rows.end()
         }
         if (answer != null) AnswerPlace(listState, answer)
     }
@@ -384,7 +400,7 @@ internal fun <T> ChoiceScreen(
     hint: (T) -> Int? = { null },
     onSelect: (T) -> Unit,
 ) {
-    ListScreen(title) {
+    ListScreen(title, isShort = options.size == 2) {
         options.forEach { (label, value) ->
             row { modifier, transformation ->
                 RadioButton(
@@ -456,18 +472,16 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
     val auto = stringResource(R.string.auto)
     ScreenScaffold {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(top = WHEEL_TITLE_TOP).width(WHEEL_TITLE_WIDTH)) {
-                FittingMarquee(
-                    stringResource(R.string.watch_max_heart_rate),
-                    style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            WheelTitle(stringResource(R.string.watch_max_heart_rate))
             Wheel(
                 WheelChoice(rates, selected, { heartRateText(it) ?: auto }, onTurn = { chosen.intValue = it }),
                 isActive = true,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) { WheelNumber(heartRateText(it) ?: auto, isLarge = true) }
+            ) {
+                Box(Modifier.fillMaxWidth(WHEEL_WIDTH_SHARE), contentAlignment = Alignment.Center) {
+                    WheelNumber(heartRateText(it) ?: auto, isLarge = true)
+                }
+            }
             EdgeButton(
                 onClick = {
                     state.change(state.settings.copy(maxHeartRate = chosen.intValue))
@@ -476,6 +490,22 @@ internal fun MaxHeartRateScreen(state: AppState, onDone: () -> Unit) {
                 buttonSize = EdgeButtonSize.ExtraSmall,
             ) { Text(stringResource(R.string.ok)) }
         }
+    }
+}
+
+// Clear of the clock and, on a round screen, as wide as the circle is there.
+@Composable
+private fun WheelTitle(text: String) {
+    val configuration = LocalConfiguration.current
+    val width = configuration.screenWidthDp.dp.ofWatch()
+    val top = configuration.screenHeightDp.dp.ofWatch() * WHEEL_TITLE_TOP
+    val rim = if (configuration.isScreenRound) rimInset(top.value, width.value).dp else 0.dp
+    Box(Modifier.padding(top = top).width(width - rim * 2)) {
+        FittingMarquee(
+            text,
+            style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -631,6 +661,6 @@ private const val ARROW_NOTCH_X = 0.95f
 private const val ARROW_NOTCH_Y = 1.05f
 private const val ARROW_TIP_X = 1.1f
 
-// The title clear of the clock, within the circle there.
-private val WHEEL_TITLE_TOP = 26.dp
-private val WHEEL_TITLE_WIDTH = 120.dp
+// A word in it as "Automatic" is not from edge to edge.
+private const val WHEEL_WIDTH_SHARE = 0.8f
+private const val WHEEL_TITLE_TOP = 0.17f

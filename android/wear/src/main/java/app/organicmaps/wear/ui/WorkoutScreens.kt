@@ -45,7 +45,7 @@ import app.organicmaps.wear.route.WorkoutKind
  */
 @Composable
 internal fun StartWorkoutScreen(onStart: (WorkoutKind) -> Unit) {
-    ListScreen(stringResource(R.string.start_track_recording)) {
+    ListScreen(stringResource(R.string.start_track_recording), isShort = true) {
         plain {
             Row(
                 modifier = Modifier.fillMaxWidth(),
