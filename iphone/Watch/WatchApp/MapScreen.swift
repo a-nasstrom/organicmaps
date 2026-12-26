@@ -681,16 +681,25 @@ struct MapScreen: View {
   /// the north, as on Wear OS.
   private var locationButton: some View {
     Button(action: model.tapPositionButton) {
-      if model.isFollowing, model.isMapTurned {
-        CompassNeedle()
-          .rotationEffect(.degrees(model.northOnScreen))
-          // Right to left the turn is mirrored: the east would be on the left.
-          .environment(\.layoutDirection, .leftToRight)
-      } else {
-        Image(systemName: model.isFollowing ? "location.fill" : "location")
+      Group {
+        if model.isFollowing, model.isMapTurned {
+          CompassNeedle()
+            .rotationEffect(.degrees(model.northOnScreen))
+            // Right to left the turn is mirrored: the east would be on the left.
+            .environment(\.layoutDirection, .leftToRight)
+        } else {
+          Image(systemName: model.isFollowing ? "location.fill" : "location")
+        }
+      }
+      .scaleEffect(model.isLocating ? 0.8 : 1)
+      .overlay {
+        if model.isLocating {
+          LocatingRing()
+        }
       }
     }
     .accessibilityLabel(L("core_my_position"))
+    .accessibilityValue(model.isLocating ? L("watch_waiting_for_gps") : "")
     // Double Tap: back to the position when neither the bottom bar nor the panel has an action of its own.
     .mainAction(app.path.isEmpty && !hasMainAction)
   }
@@ -943,6 +952,39 @@ private struct MapLayerView: View {
     let toPixels = CGAffineTransform(scaleX: scale, y: scale)
     let toPoints = CGAffineTransform(translationX: -x, y: -y).scaledBy(x: 1 / scale, y: 1 / scale)
     return simd_double3x3(toPoints) * projection * simd_double3x3(toPixels)
+  }
+}
+
+/// The position is looked for: a ring turning by the edge of its button, as on Wear OS. Still with Reduce Motion and under
+/// the dimmed screen, of dashes then: an arc would look like something half done.
+private struct LocatingRing: View {
+  private static let width: CGFloat = 2.5
+  private static let size = MapCircleStyle.size - width
+  private static let dash = Double.pi * size / 20
+
+  @Environment(\.palette) private var palette
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @State private var isTurned = false
+
+  var body: some View {
+    Group {
+      if reduceMotion || isLuminanceReduced {
+        Circle()
+          .stroke(palette.primaryText, style: StrokeStyle(lineWidth: Self.width, dash: [Self.dash]))
+      } else {
+        Circle()
+          .trim(from: 0, to: 0.28)
+          .stroke(palette.primaryText, style: StrokeStyle(lineWidth: Self.width, lineCap: .round))
+          .rotationEffect(.degrees(isTurned ? 360 : 0))
+          .onAppear {
+            withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { isTurned = true }
+          }
+          .onDisappear { isTurned = false }
+      }
+    }
+    .frame(width: Self.size, height: Self.size)
+    .accessibilityHidden(true)
   }
 }
 

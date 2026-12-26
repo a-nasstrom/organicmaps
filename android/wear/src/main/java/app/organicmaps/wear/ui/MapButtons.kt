@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,14 +16,19 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ProgressIndicatorDefaults
+import kotlin.math.PI
 
 /**
  * A button over the map, as the watchOS app's: a small dark circle in the middle of a 48 dp target (Wear app quality,
@@ -139,6 +145,36 @@ internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing
         }
     }
 }
+
+/**
+ * The position is looked for: a ring turning by the edge of its button, the face smaller inside it, as on watchOS.
+ * Still when nothing may move on and on, of dashes then: an arc would look like something half done.
+ */
+@Composable
+internal fun Locating(face: @Composable () -> Unit) {
+    val color = palette.primaryText
+    Box(Modifier.size(MAP_CIRCLE), contentAlignment = Alignment.Center) {
+        if (LocalMovesOn.current) {
+            CircularProgressIndicator(
+                Modifier.fillMaxSize(),
+                colors = ProgressIndicatorDefaults.colors(indicatorColor = color, trackColor = Color.Transparent),
+                strokeWidth = RING,
+            )
+        } else {
+            Canvas(Modifier.fillMaxSize()) {
+                val radius = (size.width - RING.toPx()) / 2
+                val dash = (PI * radius / DASHES).toFloat()
+                val stroke = Stroke(RING.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
+                drawCircle(color, radius, style = stroke)
+            }
+        }
+        Box(Modifier.graphicsLayer(scaleX = FACE_IN_RING, scaleY = FACE_IN_RING)) { face() }
+    }
+}
+
+private val RING = 2.5.dp
+private const val DASHES = 10
+private const val FACE_IN_RING = 0.8f
 
 internal val MAP_CIRCLE = 32.dp
 internal val MAP_ICON = 18.dp

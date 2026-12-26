@@ -96,6 +96,46 @@ UNIT_TEST(PowerPlan_Saving)
   TEST_EQUAL(GetPowerPlan(state).m_minFrameIntervalSeconds, 2, ());
 }
 
+// The circle of the accuracy follows each fix only where it is seen, and the filter of the others stays.
+UNIT_TEST(PowerPlan_FollowsAccuracy)
+{
+  for (bool const isActive : {false, true})
+  {
+    PowerState state;
+    state.m_isActive = isActive;
+    auto const plan = GetPowerPlan(state);
+    TEST(plan.m_followsAccuracy, (isActive));
+    TEST_GREATER(plan.m_distanceFilterMeters, 0, (isActive));
+
+    // Saving the battery too: the screen costs more.
+    state.m_isLowPower = true;
+    TEST(GetPowerPlan(state).m_followsAccuracy, (isActive));
+
+    PowerState list = state;
+    list.m_isMapShown = false;
+    TEST(!GetPowerPlan(list).m_followsAccuracy, (isActive));
+
+    PowerState away = state;
+    away.m_isVisible = false;
+    for (bool const isAlwaysOn : {false, true})
+    {
+      away.m_isAlwaysOn = isAlwaysOn;
+      TEST(!GetPowerPlan(away).m_followsAccuracy, (isActive, isAlwaysOn));
+    }
+  }
+
+  PowerState rest;
+  rest.m_isActive = true;
+  rest.m_isStationary = true;
+  TEST(!GetPowerPlan(rest).m_followsAccuracy, ());
+
+  // Each position comes anyway.
+  PowerState maximum;
+  maximum.m_isActive = true;
+  maximum.m_gpsMode = GpsMode::Maximum;
+  TEST(!GetPowerPlan(maximum).m_followsAccuracy, ());
+}
+
 UNIT_TEST(PowerPlan_GpsMode)
 {
   PowerState state;

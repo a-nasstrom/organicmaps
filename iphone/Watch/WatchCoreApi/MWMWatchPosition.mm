@@ -382,6 +382,16 @@ static_assert(wearable::kLookColorsCount == 31);
   _marker.Aim(isOuting, wayCourse, look, isMapTurned);
 }
 
+- (BOOL)setAccuracyOfLocation:(CLLocation *)location
+{
+  return _marker.SetAccuracy(location.horizontalAccuracy, Seconds(location));
+}
+
++ (double)accuracyRadius:(double)radius screen:(CGSize)size
+{
+  return wearable::GetAccuracyRadius(radius, size.width, size.height);
+}
+
 - (void)step:(double)seconds
 {
   _marker.Step(seconds);
@@ -395,7 +405,8 @@ static_assert(wearable::kLookColorsCount == 31);
 - (MWMWatchPositionMark)markInView:(MWMWatchView)view
 {
   auto const mark = _marker.Get(static_cast<wearable::View>(view));
-  return {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset, mark.m_angle, mark.m_edge, mark.m_hasAccuracy};
+  double const accuracy = mark.m_hasAccuracy ? _marker.GetAccuracyMeters() : 0;
+  return {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset, mark.m_angle, mark.m_edge, accuracy};
 }
 
 @end

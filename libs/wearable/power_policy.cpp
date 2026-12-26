@@ -68,6 +68,8 @@ PowerPlan GetPowerPlan(PowerState const & state)
   plan.m_drawsMap = state.m_isMapShown && state.m_isVisible;
   if (!plan.m_drawsMap)
     return plan;
+  // On a rest the GPS is paused for the battery.
+  plan.m_followsAccuracy = plan.m_distanceFilterMeters > 0 && plan.m_location != LocationAccuracy::Coarse;
   double interval = 0;
   if (saves)
     interval = std::max(interval, kSavingFrameSeconds);
@@ -153,9 +155,9 @@ std::string DebugPrint(PowerPlan const & plan)
 {
   std::ostringstream out;
   out << "PowerPlan [ location: " << DebugPrint(plan.m_location) << ", filter: " << plan.m_distanceFilterMeters
-      << ", background: " << plan.m_backgroundLocation << ", compass: " << plan.m_compass
-      << ", heading filter: " << plan.m_headingFilterDegrees << ", draws: " << plan.m_drawsMap
-      << ", frame interval: " << plan.m_minFrameIntervalSeconds << " ]";
+      << ", follows accuracy: " << plan.m_followsAccuracy << ", background: " << plan.m_backgroundLocation
+      << ", compass: " << plan.m_compass << ", heading filter: " << plan.m_headingFilterDegrees
+      << ", draws: " << plan.m_drawsMap << ", frame interval: " << plan.m_minFrameIntervalSeconds << " ]";
   return out.str();
 }
 }  // namespace wearable

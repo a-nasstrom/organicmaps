@@ -67,9 +67,13 @@ struct PositionMark
   // Where the arrow points, in [0, 360); negative without one.
   double m_angle = -1;
   double m_edge = 0;
-  // The circle of the accuracy, under the dot only.
+  // The circle of the accuracy: always under the dot, under the arrow only of a poor one.
   bool m_hasAccuracy = true;
 };
+
+// The radius the circle of the accuracy is drawn with, the screen's sides in the same units. A larger one is cut to it:
+// its edge would be off the screen, and a map all tinted tells nothing.
+double GetAccuracyRadius(double radius, double width, double height);
 
 // Which mark is shown, and its glide to the latest one: as an outing begins, the tip at the dot grows into the arrow.
 class PositionMarker
@@ -81,6 +85,11 @@ public:
   // first one the arrow points where the watch looks; so also once the course is dropped on a map turned with the user
   // (isMapTurned), which goes by the compass then (TurnMap): the arrow looks up on it always.
   void Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned);
+  // The latest fix's accuracy in meters, not positive when not known; also of the fixes the distance filter
+  // keeps from everything else (PowerPlan::m_followsAccuracy), so that the circle is right while the user stands. One
+  // older than the last is not taken. Whether the circle changed enough to be drawn anew.
+  bool SetAccuracy(double meters, double seconds);
+  double GetAccuracyMeters() const { return m_accuracyMeters; }
   // One step of the glide; infinite seconds: at once.
   void Step(double seconds);
   // The latest mark is shown: no more steps are needed.
@@ -96,5 +105,9 @@ private:
   double m_angle = -1;
   // From the dot, 0, to the arrow, 1.
   double m_growth = 0;
+  // 0 when not known.
+  double m_accuracyMeters = 0;
+  double m_accuracySeconds = -1;
+  bool m_isAccuracyPoor = false;
 };
 }  // namespace wearable

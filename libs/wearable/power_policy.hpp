@@ -67,6 +67,10 @@ struct PowerPlan
   LocationAccuracy m_location = LocationAccuracy::Off;
   // Meters between positions; 0 for each one.
   double m_distanceFilterMeters = 0;
+  // Each position's accuracy for the circle at the user's position, by a request of its own without the filter:
+  // standing, the filter keeps the better positions back, and the first one's circle would stay. Nothing else takes
+  // these positions: what is recorded and the guidance go by the filter. Only while the map is seen.
+  bool m_followsAccuracy = false;
   // Positions keep coming with the app in the background.
   bool m_backgroundLocation = false;
   bool m_compass = false;

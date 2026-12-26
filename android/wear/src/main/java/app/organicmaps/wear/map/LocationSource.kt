@@ -37,6 +37,9 @@ internal interface LocationSource {
                 distanceMeters = if (isAwaited) 0f else plan.distanceFilterMeters.toFloat(),
                 intervalMs = if (isResting) REST_INTERVAL_MS else INTERVAL_MS,
             )
+
+            /** Each position, standing too, for its accuracy only (PowerPlan.followsAccuracy). */
+            val EACH = Request(isFine = true, distanceMeters = 0f, intervalMs = INTERVAL_MS)
         }
     }
 
@@ -60,6 +63,27 @@ internal interface LocationSource {
             } else {
                 Fused(context)
             }
+        }
+    }
+}
+
+/**
+ * The positions by the power plan and, beside them, each one without the filter for the circle of the accuracy alone:
+ * what is recorded and the guidance go by the filter's.
+ */
+internal class PositionSource(private val filtered: LocationSource, private val each: LocationSource) {
+    /** No [plan] without the location access. */
+    fun update(
+        plan: PowerPlan?,
+        request: LocationSource.Request,
+        onLocation: (Location) -> Unit,
+        onAccuracy: (Location) -> Unit,
+    ) {
+        if (plan?.followsAccuracy == true) each.start(LocationSource.Request.EACH, onAccuracy) else each.stop()
+        if (plan == null || plan.location == LocationAccuracy.OFF) {
+            filtered.stop()
+        } else {
+            filtered.start(request, onLocation)
         }
     }
 }

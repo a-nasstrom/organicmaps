@@ -388,8 +388,14 @@ final class MapModel: NSObject, ObservableObject {
   private var hasSavedCenter: Bool
   private var sizePx: CGSize = .zero
   private(set) var myLocation: CLLocation? {
-    didSet { user.coordinate = shownCoordinate }
+    didSet {
+      user.coordinate = shownCoordinate
+      updateLocating()
+    }
   }
+
+  /// The first position is looked for: none yet, though they may come.
+  @Published private(set) var isLocating = false
 
   /// For the distances from the user.
   let user = UserPosition()
@@ -450,6 +456,8 @@ final class MapModel: NSObject, ObservableObject {
   private var isRendering = false
   private var needsRender = false
   private let locationManager = CLLocationManager()
+  /// For the circle of the accuracy alone: what is recorded and the guidance go by the other's filter.
+  private let accuracyFollower = AccuracyFollower()
   fileprivate let power = WatchPower()
   fileprivate let motion = CMMotionActivityManager()
   fileprivate var powerState = WatchPowerState(isVisible: true, isAlwaysOn: false, isMapShown: true, isActive: false,
@@ -527,6 +535,8 @@ final class MapModel: NSObject, ObservableObject {
     // The system asks after the app's note (RootScreen).
     isAskingLocation = locationManager.authorizationStatus == .notDetermined
     isLocationDenied = Self.isDenied(locationManager.authorizationStatus)
+    updateLocating()
+    accuracyFollower.onLocation = { [weak self] in self?.didUpdateAccuracy($0) }
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
       NotificationCenter.default.publisher(for: name)
         .receive(on: DispatchQueue.main)
@@ -2036,13 +2046,12 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// The position's mark at the point of the screen, in pixels, on the map turned by the camera.
-  private func markPosition(at point: CGPoint, map camera: MapCamera, scale: CGFloat, accuracyRadius: CGFloat,
-                            isDimmed: Bool) -> MapLayer.Position {
-    let mark = positionMarker.mark(in: view)
-    return MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), dotRadius: mark.dotRadius,
-                             arrowSize: mark.arrowSize, arrowOffset: mark.arrowOffset, edge: mark.edge,
-                             angle: mark.angle - camera.heading, accuracyRadius: mark.hasAccuracy ? accuracyRadius : 0,
-                             isDimmed: isDimmed)
+  private func markPosition(_ mark: WatchPositionMark, at point: CGPoint, map camera: MapCamera, scale: CGFloat,
+                            accuracyRadius: CGFloat, isDimmed: Bool) -> MapLayer.Position {
+    MapLayer.Position(point: CGPoint(x: point.x / scale, y: point.y / scale), dotRadius: mark.dotRadius,
+                      arrowSize: mark.arrowSize, arrowOffset: mark.arrowOffset, edge: mark.edge,
+                      angle: mark.angle - camera.heading, accuracyRadius: accuracyRadius,
+                      isDimmed: isDimmed)
   }
 
   /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
@@ -2264,12 +2273,13 @@ final class MapModel: NSObject, ObservableObject {
       }
     }
     var position: MapLayer.Position?
-    if let location = myLocation, let shown = shownPosition ?? shownCoordinate {
+    let mark = positionMarker.mark(in: view)
+    if myLocation != nil, let shown = shownPosition ?? shownCoordinate {
       let point = screenPointPx(of: shown, map: map, camera: camera)
       let metersPerDegree = 111_320.0
       let east = CLLocationCoordinate2D(
         latitude: shown.latitude,
-        longitude: shown.longitude + location.horizontalAccuracy /
+        longitude: shown.longitude + mark.accuracyMeters /
           (metersPerDegree * max(cos(shown.latitude * .pi / 180), 0.01))
       )
       // On the flat map: leaned back, the circle would change its size as the map turns.
@@ -2277,12 +2287,13 @@ final class MapModel: NSObject, ObservableObject {
       flat.tilt = 0
       let edge = screenPointPx(of: east, map: map, camera: flat)
       let middle = screenPointPx(of: shown, map: map, camera: flat)
-      let radius = hypot(edge.x - middle.x, edge.y - middle.y) / scale
-      position = markPosition(at: point, map: camera, scale: scale, accuracyRadius: radius, isDimmed: isPositionLost)
+      let radius = WatchPositionMarker.accuracyRadius(hypot(edge.x - middle.x, edge.y - middle.y), screen: sizePx) / scale
+      position = markPosition(mark, at: point, map: camera, scale: scale, accuracyRadius: radius,
+                              isDimmed: isPositionLost)
     } else if myLocation == nil, let resumedAt {
       // Before the first fix of a recovered workout, its last journaled position, dimmed, as on Wear OS (S11).
-      position = markPosition(at: screenPointPx(of: resumedAt, map: map, camera: camera), map: camera, scale: scale,
-                              accuracyRadius: 0, isDimmed: true)
+      position = markPosition(mark, at: screenPointPx(of: resumedAt, map: map, camera: camera), map: camera,
+                              scale: scale, accuracyRadius: 0, isDimmed: true)
     }
     if position != layer.position {
       layer.position = position
@@ -2431,6 +2442,7 @@ final class MapModel: NSObject, ObservableObject {
     }
     let isFirst = myLocation == nil
     myLocation = location
+    positionMarker.setAccuracy(of: location)
     positionTracker.add(location)
     updateTracker()
     // After the moving it is trusted by.
@@ -2461,6 +2473,22 @@ final class MapModel: NSObject, ObservableObject {
     moveShown()
     // How far what is under the mark is.
     refreshPicked()
+  }
+
+  /// The mark stays where the filter's last position is: standing, the fixes around it would move it to and fro.
+  private func didUpdateAccuracy(_ location: CLLocation) {
+    if myLocation != nil, positionMarker.setAccuracy(of: location) {
+      updateLayer()
+    }
+  }
+
+  /// Set once: each set would redraw the views watching it.
+  fileprivate func updateLocating() {
+    let isLocating = myLocation == nil
+      && [.authorizedAlways, .authorizedWhenInUse].contains(locationManager.authorizationStatus)
+    if isLocating != self.isLocating {
+      self.isLocating = isLocating
+    }
   }
 }
 
@@ -2543,6 +2571,8 @@ extension MapModel {
         isLocationRunning = true
       }
     }
+
+    accuracyFollower.setRunning(plan.followsAccuracy, accuracy: locationManager.desiredAccuracy)
 
     positionHeading.setCompassFilter(plan.headingFilterDegrees)
     positionHeading.setDistanceFilter(isGpsResting ? 0 : plan.distanceFilterMeters)
@@ -2651,6 +2681,7 @@ extension MapModel {
 
   private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
     isLocationDenied = Self.isDenied(status)
+    updateLocating()
     // Told also at the launch, before any answer.
     if status == .notDetermined {
       return
@@ -2723,6 +2754,43 @@ extension MapModel: CLLocationManagerDelegate {
   nonisolated func locationManager(_: CLLocationManager, didFailWithError error: Error) {
     Logger(subsystem: "app.organicmaps.watch", category: "location")
       .warning("Location error: \(error.localizedDescription)")
+  }
+}
+
+/// Each position without a distance filter, for its accuracy only (WatchPowerPlan.followsAccuracy).
+private final class AccuracyFollower: NSObject, CLLocationManagerDelegate {
+  private let manager = CLLocationManager()
+  private var isRunning = false
+  var onLocation: (@MainActor (CLLocation) -> Void)?
+
+  override init() {
+    super.init()
+    manager.delegate = self
+    manager.activityType = .fitness
+    manager.distanceFilter = kCLDistanceFilterNone
+  }
+
+  func setRunning(_ runs: Bool, accuracy: CLLocationAccuracy) {
+    manager.desiredAccuracy = accuracy
+    guard runs != isRunning else { return }
+    isRunning = runs
+    if runs {
+      manager.startUpdatingLocation()
+    } else {
+      manager.stopUpdatingLocation()
+    }
+  }
+
+  /// Asked before the access was given: asked again, so that the positions come now.
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    if isRunning {
+      manager.startUpdatingLocation()
+    }
+  }
+
+  func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
+    Task { @MainActor in self.onLocation?(location) }
   }
 }
 

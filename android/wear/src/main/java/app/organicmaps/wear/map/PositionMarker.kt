@@ -1,5 +1,6 @@
 package app.organicmaps.wear.map
 
+import android.location.Location
 import app.organicmaps.wear.core.WearMapNative
 
 /**
@@ -17,6 +18,12 @@ internal class PositionMarker {
     fun aim(isOuting: Boolean, wayCourse: Double, look: Double?, isMapTurned: Boolean) =
         WearMapNative.nativeMarkerAim(marker, isOuting, wayCourse, look ?: -1.0, isMapTurned)
 
+    /** The latest fix's accuracy, also of one nothing else takes; whether the circle changed. */
+    fun setAccuracy(location: Location): Boolean {
+        val meters = if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0
+        return WearMapNative.nativeMarkerSetAccuracy(marker, meters, location.elapsedRealtimeNanos / NS_PER_S)
+    }
+
     /** One step of the glide; true once the latest mark is shown. */
     fun step(seconds: Double): Boolean {
         WearMapNative.nativeMarkerStep(marker, seconds)
@@ -26,18 +33,12 @@ internal class PositionMarker {
     fun jump() = step(Double.POSITIVE_INFINITY)
 
     /** The mark at the place, on a map turned by [mapHeading]. */
-    fun at(
-        place: Pair<Double, Double>,
-        view: View,
-        mapHeading: Double,
-        accuracyMeters: Double,
-        isDimmed: Boolean,
-    ): PositionMark {
+    fun at(place: Pair<Double, Double>, view: View, mapHeading: Double, isDimmed: Boolean): PositionMark {
         val mark = WearMapNative.nativeMarkerGet(marker, view.ordinal)
         return PositionMark(
             lat = place.first,
             lon = place.second,
-            accuracyMeters = if (mark[5] != 0.0) accuracyMeters else 0.0,
+            accuracyMeters = mark[5],
             dotRadius = mark[0].toFloat(),
             arrowSize = mark[1].toFloat(),
             arrowOffset = mark[2].toFloat(),
@@ -45,5 +46,9 @@ internal class PositionMarker {
             edge = mark[4].toFloat(),
             isDimmed = isDimmed,
         )
+    }
+
+    private companion object {
+        const val NS_PER_S = 1e9
     }
 }
