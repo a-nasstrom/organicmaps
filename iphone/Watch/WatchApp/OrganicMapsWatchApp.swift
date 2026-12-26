@@ -54,6 +54,12 @@ struct TrailPreview {
   var entry: CLLocationCoordinate2D
 
   var trail: WatchTrail { trails[index] }
+
+  func flipped(by step: Int) -> TrailPreview {
+    var other = self
+    other.index = (index + step + trails.count) % trails.count
+    return other
+  }
 }
 
 /// A point or a named object selected on the map, as the phone's place page shows it.

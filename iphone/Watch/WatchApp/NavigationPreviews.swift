@@ -2,8 +2,7 @@ import SwiftUI
 import WatchKit
 
 /// A trail tapped on the map, shown there as the phone's place page of a route, small to keep the map in
-/// sight: its name, length and climbing (a tap opens its details); the other trails under the finger are
-/// flipped through.
+/// sight: its name, length and climbing; a tap opens its details.
 struct TrailPreviewCard: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
@@ -11,52 +10,65 @@ struct TrailPreviewCard: View {
   var body: some View {
     if let preview = app.trailPreview {
       let trail = preview.trail
-      HStack(spacing: 2) {
-        if preview.trails.count > 1 {
-          flipButton("chevron.left", by: -1)
-        }
-        Button {
-          app.path = [.trail(preview.index)]
-        } label: {
-          HStack(spacing: 6) {
-            Image(systemName: trail.kind.systemImage)
-              .foregroundStyle(Color(argb: trail.argb))
-            VStack(alignment: .leading, spacing: 0) {
-              MarqueeText(text: trail.name)
-                .font(.footnote.weight(.semibold))
-              if let elevation = app.previewElevation, let length = elevation.distances.last?.doubleValue {
-                Text("\(WatchDistance(value: length, unit: .meters).formatted) · ↗ \(Measurement.altitude(elevation.ascent))")
-                  .font(.caption2)
-                  .foregroundStyle(.secondary)
-              }
+      Button {
+        app.path = [.trail(preview.index)]
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: trail.kind.systemImage)
+            .foregroundStyle(Color(argb: trail.argb))
+          VStack(alignment: .leading, spacing: 0) {
+            MarqueeText(text: trail.name)
+              .font(.footnote.weight(.semibold))
+            if let elevation = app.previewElevation, let length = elevation.distances.last?.doubleValue {
+              Text("\(WatchDistance(value: length, unit: .meters).formatted) · ↗ \(Measurement.altitude(elevation.ascent))")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
           }
-        }
-        .buttonStyle(.plain)
-        if preview.trails.count > 1 {
-          flipButton("chevron.right", by: 1)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          Spacer(minLength: 0)
         }
       }
+      .buttonStyle(.plain)
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
       .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
     }
   }
+}
 
-  private func flipButton(_ image: String, by step: Int) -> some View {
-    Button {
-      guard var preview = app.trailPreview else { return }
-      preview.index = (preview.index + step + preview.trails.count) % preview.trails.count
-      app.trailPreview = preview
-    } label: {
-      Image(systemName: image)
-        .frame(width: 22, height: 30)
+/// The other trails under the finger are flipped through by the arrows at the sides of the map, over the card.
+struct TrailFlipButtons: View {
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var app: AppModel
+  let isDarkMap: Bool
+
+  var body: some View {
+    HStack {
+      if let preview = app.trailPreview, preview.trails.count > 1 {
+        button("chevron.left", to: preview.flipped(by: -1), shift: -Self.shift)
+        Spacer()
+        button("chevron.right", to: preview.flipped(by: 1), shift: Self.shift)
+      }
     }
-    .buttonStyle(.plain)
+    .frame(maxHeight: .infinity)
   }
+
+  /// Told by the trail it leads to.
+  private func button(_ image: String, to other: TrailPreview, shift: CGFloat) -> some View {
+    Button { app.trailPreview = other } label: {
+      Image(systemName: image)
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(palette.primaryText)
+    }
+    .buttonStyle(MapCircleStyle(isDarkMap: isDarkMap, shift: shift))
+    .accessibilityLabel(other.trail.name)
+    .overMap()
+  }
+
+  /// What is drawn is nearer to the screen's edge than its target's middle.
+  private static let shift = (SpeedDialPlaces.step - MapCircleStyle.size) / 2 - 4
 }
 
 /// The bottom bar under a trail tapped on the map: close it, or navigate along it from the tapped point.

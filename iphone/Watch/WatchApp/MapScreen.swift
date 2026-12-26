@@ -444,8 +444,9 @@ struct MapScreen: View {
               .opacity(app.isPlaceDialOpen ? 0 : 1)
               .accessibilityHidden(app.isPlaceDialOpen)
               .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
-          } else if app.trailPreview != nil, navigator.phase == .idle {
-            TrailPreviewCard()
+          } else if showsTrailCard {
+            // Below, with its arrows over it.
+            EmptyView()
           } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
             WayPreviewCard()
           } else if let node = app.missingMap, app.selection == nil {
@@ -463,6 +464,8 @@ struct MapScreen: View {
       if showsPlaceCard, !model.isPicking, !isLuminanceReduced {
         PlaceDial()
           .environment(\.layoutDirection, layoutDirection)
+      } else {
+        trailCard(panelWidth: panelWidth)
       }
     }
     // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
@@ -608,12 +611,11 @@ struct MapScreen: View {
     case .way:
       WayPreviewButtons()
     case .phoneRoute:
-      let isBesidePanel = app.sidePanel != nil && panelForm == .usual
-      if isBesidePanel, !isRightToLeft {
+      if hasSidePanel, !isRightToLeft {
         Spacer()
       }
-      PhoneRouteButtons(isBesidePanel: isBesidePanel)
-      if isBesidePanel, isRightToLeft {
+      PhoneRouteButtons(isBesidePanel: hasSidePanel)
+      if hasSidePanel, isRightToLeft {
         Spacer()
       }
     }
@@ -646,6 +648,24 @@ struct MapScreen: View {
         .padding(.trailing, isUnder ? 0 : zoom.map { WKInterfaceDevice.current().screenBounds.width - $0.minX } ?? 0)
         .padding(.top, isUnder ? zoom?.maxY ?? 0 : 0)
         .ignoresSafeArea()
+    }
+  }
+
+  /// The arrows to the other trails are at the sides of the map's part over it.
+  @ViewBuilder private func trailCard(panelWidth: CGFloat) -> some View {
+    if showsTrailCard {
+      GeometryReader { geometry in
+        VStack(spacing: 0) {
+          TrailFlipButtons(isDarkMap: model.isDarkMap)
+            .padding(.leading, panelWidth)
+            // As the panel, in every language.
+            .environment(\.layoutDirection, .leftToRight)
+          TrailPreviewCard()
+            .overMap()
+            .padding(.horizontal, 6)
+            .padding(.bottom, cardBottom(safeArea: geometry.safeAreaInsets.bottom))
+        }
+      }
     }
   }
 
@@ -707,9 +727,18 @@ struct MapScreen: View {
     app.selection != nil && navigator.phase != .building
   }
 
-  /// A place looked at during an outing: its card, with its buttons, keeps to the map's part.
+  /// A place looked at beside the panel, of an outing or of the iPhone's navigation: its card, with its buttons, keeps
+  /// to the map's part.
   private var isPlaceBesidePanel: Bool {
-    app.selection != nil && app.isOnOuting
+    app.selection != nil && (app.isOnOuting || hasSidePanel)
+  }
+
+  private var hasSidePanel: Bool {
+    app.sidePanel != nil && panelForm == .usual
+  }
+
+  private var showsTrailCard: Bool {
+    app.trailPreview != nil && navigator.phase == .idle && !showsPlaceCard && !model.isPicking
   }
 
   private var showsPhoneRouteButtons: Bool {
