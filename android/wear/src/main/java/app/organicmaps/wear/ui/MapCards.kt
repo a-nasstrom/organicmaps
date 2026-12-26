@@ -144,17 +144,17 @@ internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Uni
  * While one end of the route is chosen, the other is asked for, and the next point while they are added from the
  * route's overview (RoutePointHint in the watchOS app). The point is chosen on the map or found by the search; the
  * cross ends it. A finish chosen first is not asked about: its route starts at the user, once the position is known;
- * without the location access none will come, only a start on the map helps.
+ * without the location access or with the location off none will come, only a start on the map helps.
  */
 @Composable
 internal fun RoutePointHint(
     navigator: Navigator,
-    hasLocationAccess: Boolean,
+    canLocate: Boolean,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val asksStart = navigator.wantedPoint == Navigator.PointKind.START
-    val waits = asksStart && hasLocationAccess
+    val waits = asksStart && canLocate
     val title =
         when {
             waits -> R.string.watch_waiting_for_gps

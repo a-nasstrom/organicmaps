@@ -3,6 +3,7 @@ package app.organicmaps.wear.route
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.location.LocationManager
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
@@ -69,6 +70,21 @@ class NavigatorLocationTest {
             .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         checkNotNull(retry).invoke()
         assertEquals(1, asked)
+        assertEquals(1, begun())
+    }
+
+    // Switched off for the whole watch, no position comes with the access either.
+    @Test
+    fun workoutWaitsForTheLocationSwitchedOn() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val location = shadowOf(context.getSystemService(LocationManager::class.java))
+        location.setLocationEnabled(false)
+        navigator.startWorkout(WorkoutKind.WALK)
+        assertEquals(1, asked)
+        assertEquals(0, begun())
+        location.setLocationEnabled(true)
+        checkNotNull(retry).invoke()
         assertEquals(1, begun())
     }
 
