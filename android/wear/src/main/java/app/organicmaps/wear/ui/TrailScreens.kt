@@ -23,9 +23,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -63,7 +63,7 @@ internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) 
         section(nearbyTitle)
         val nearby = trails.nearby
         if (nearby == null) {
-            plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
+            plain { Waiting(Modifier.size(SPINNER)) }
             return@ListScreen
         }
         // Of the layers turned on, all of them when none is.
@@ -188,6 +188,7 @@ internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, onOpen: () ->
             trail.name,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).marquee(),
         )
         if (hasOthers) FlipButton(R.drawable.ic_chevron_right) { trails.show(preview.flipped(1)) }

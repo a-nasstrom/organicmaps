@@ -212,7 +212,9 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
+            // Here it is read whole.
+            maxLines = if (LocalMovesOn.current) 1 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.marquee(),
         )
@@ -231,6 +233,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.marquee(),
             )

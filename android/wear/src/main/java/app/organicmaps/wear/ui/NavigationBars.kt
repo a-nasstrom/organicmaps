@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -234,7 +233,7 @@ private fun StatusPanel(texts: List<String>, sign: Sign?, color: Color, modifier
         if (sign == null) {
             // The words say its meaning.
         } else if (sign.icon == null) {
-            CircularProgressIndicator(modifier = Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
+            Waiting(Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
         } else {
             Icon(
                 painterResource(sign.icon),

@@ -336,7 +336,7 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   buttons. All questions are drawn in the scale of the screens around them.
 - The discs are opaque: the system has no glass.
 - The words are shown all together while one of them is new: the one beside the fourth button is higher than its own.
-- With the system's reduced motion the buttons fade in at their places.
+- With the system's reduced motion the buttons are at once at their places.
 
 Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `PointDirection_OneDistanceEverywhere`,
 `WatchBridge_PlaceActionsAreTheCore`, `WatchBridge_StopIndexIsTheCore`, `EnumNames_FixtureIsTheCore`,
@@ -2136,6 +2136,31 @@ Rules:
 
 Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
 then running. Tests: `MarqueeFadeTest`.
+
+## Reduced motion
+
+What the user sees: with the system's "Reduce animations" (Wear OS) nothing of the app moves by itself. The setting is
+followed at once, without a restart.
+
+| What moves | Wear OS, with the setting |
+| --- | --- |
+| Running lines | one still line, cut with an ellipsis; the name on a place's page in as many as it takes, to be read whole |
+| Rings of waiting | an hourglass: the system's ring stands still as an empty track |
+| The map's flights: the zoom, back to the position, to a place, the tilt, the turn by the position button | at once |
+| The position, and the map's turns along the way | glide on: it is the user who moves |
+| The place's dial, the zoom button | open and fold at once |
+| The countdown | the number and the ring change each second |
+| The ring of a long tap | whole at once |
+| Pages, lists, dialogs | the system's own: at once, the rows do not shrink toward the rim |
+
+Rules:
+- The system's own lists wrap a long title in both settings; ours do not, not to grow (see [Long lines](#long-lines)).
+- Under the dimmed screen the running lines and the rings of waiting stand still too: they were drawn on under it, 60
+  frames a second.
+
+Wear OS: `LocalMovesOn` and `Waiting` (`Motion.kt`), provided by `WearApp`; `Modifier.marquee`; `Flights`
+(`MapCamera.kt`), `MapModel.fliesCamera`. The system's setting also sets all durations of Compose to zero, but neither
+`basicMarquee` nor the map's own steps heed it. Tests: `MapCameraTest`.
 
 ## GPS simulator
 

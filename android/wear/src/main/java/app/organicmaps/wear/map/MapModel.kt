@@ -342,7 +342,7 @@ internal class MapModel(
         } else {
             val (x, y) = camera().toScreen(at.first, at.second, widthPx, heightPx, tileSize)
             leftView = leftView.toward(Offset(x, y) - middle, 1.0)
-            slide = Slide(at, leftView, to = null, SystemClock.uptimeMillis())
+            slide = Slide(at, leftView, to = null, flights.start)
             centerOn(at)
             startAnimating()
         }
@@ -378,7 +378,7 @@ internal class MapModel(
 
     // Before the followed position's place on the screen changes, as an outing or its panel ends: it glides there.
     private fun glideInPlace() {
-        if (!isFollowing || !smoothsMovement() || widthPx == 0) return
+        if (!isFollowing || !fliesCamera() || widthPx == 0) return
         returning = Returning.turning(camera())
         startAnimating()
     }
@@ -427,6 +427,7 @@ internal class MapModel(
         if (!isFollowing || !outing.mayTurnMap(usesCompass)) return showMyPosition()
         turning.toggle(outing)
         updateMapHeading(force = true)
+        if (flights.areAtOnce) shownMapHeading = turning.heading
         moveShown()
         onButtonChanged?.invoke()
     }
@@ -586,7 +587,7 @@ internal class MapModel(
     fun slideTo(lat: Double, lon: Double) {
         fit.dropFit()
         stopFollowing()
-        slide = Slide(this.lat to this.lon, leftView, lat to lon, SystemClock.uptimeMillis())
+        slide = Slide(this.lat to this.lon, leftView, lat to lon, flights.start)
         startAnimating()
     }
 
@@ -614,12 +615,9 @@ internal class MapModel(
             if (outing.isOuting) WearMapNative.nativeGuidedZoom(isBicycle, positionHeading.speed) else MY_POSITION_ZOOM
         if (zoom < minZoom) animateZoom(minZoom)
         val tileSize = renderer.tileSizePx
-        if (smoothsMovement() && widthPx > 0 && tileSize > 0) {
+        if (fliesCamera() && widthPx > 0 && tileSize > 0) {
             returning = Returning.of(from, target, widthPx, heightPx, tileSize)
-            if (returning != null) {
-                startAnimating()
-                return
-            }
+            if (returning != null) return startAnimating()
         }
         centerOn(target)
         publish()
@@ -670,6 +668,10 @@ internal class MapModel(
         }
 
     private fun smoothsMovement(): Boolean = power.isVisible
+
+    val flights = Flights()
+
+    private fun fliesCamera(): Boolean = smoothsMovement() && !flights.areAtOnce
 
     // The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
     private fun moveShown() {
@@ -745,7 +747,7 @@ internal class MapModel(
     }
 
     private fun animateZoom(target: Double, isByHand: Boolean = false) {
-        zooming.animate(target, isByHand)
+        zooming.animate(target, flights.start, isByHand)
         startAnimating()
     }
 
@@ -852,7 +854,7 @@ internal class MapModel(
 
     // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
     private fun publish() {
-        if (tilt.aim(tiltRule, zoomTarget, smoothsMovement())) startAnimating()
+        if (tilt.aim(tiltRule, zoomTarget, fliesCamera())) startAnimating()
         if (!aimMark()) startAnimating()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)

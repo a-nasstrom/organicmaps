@@ -321,7 +321,7 @@ internal fun DownloadScreen(state: AppState, parentId: String?, onOpen: (String)
         if (search.query.isEmpty()) {
             val nodes = catalog.children
             if (nodes == null) {
-                plain { CircularProgressIndicator(modifier = Modifier.size(PROGRESS)) }
+                plain { Waiting(Modifier.size(PROGRESS)) }
             } else {
                 nodes.forEach { catalogRow(state, it, sizes[it.id], onOpen) }
             }
@@ -544,7 +544,7 @@ internal fun StatusIcon(
         }
 
         // Moments from being installed: not cancelled (the core's tap), so without the cross.
-        MapDownloads.State.Checking -> CircularProgressIndicator(modifier = Modifier.size(ICON))
+        MapDownloads.State.Checking -> Waiting(Modifier.size(ICON))
 
         MapDownloads.State.Failed ->
             Icon(
@@ -734,7 +734,7 @@ private fun ListRows.phoneMap(maps: MapsState, map: WearPhoneMap, context: Conte
             },
             icon = {
                 when {
-                    isPending -> CircularProgressIndicator(Modifier.size(STATUS_ICON))
+                    isPending -> Waiting(Modifier.size(STATUS_ICON))
                     failure != null -> Icon(painterResource(R.drawable.ic_error), null, tint = palette.danger)
                     isStored -> Icon(painterResource(R.drawable.ic_check), null, tint = palette.good)
                     else -> Icon(painterResource(R.drawable.ic_download), contentDescription = null)
