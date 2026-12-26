@@ -211,7 +211,8 @@ Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 
 circle is the widest. While a card lies over the map or a planned route is shown it is raised beside the clock; the
 planning in the middle and the notices are beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
 `MapModel.panelMark` keeps the names off it (`MapScene.capsulesWidthPx` for those in capsules), `MapSettings.panelForm`
-keeps the setting. The dimmed screen is the same with both forms.
+keeps the setting. The dimmed screen is the same with both forms. In a pause the arrow of a roundabout is smaller: the
+exit's number, the arrow and the pause's sign are beside each other.
 
 watchOS: the mark is a little under the middle of the screen (0.6 of the height): the notices go over it at the whole
 width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock.
