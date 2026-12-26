@@ -28,6 +28,8 @@
     <string name="settings">Settings</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Unitajiet tal-kejl</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">Ikkanċella it-Tniżżil</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

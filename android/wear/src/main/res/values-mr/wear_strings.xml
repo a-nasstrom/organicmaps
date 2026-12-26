@@ -28,6 +28,8 @@
     <string name="settings">सेटिंग</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">मापन एकके</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">डाउनलोड रद्द करा</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

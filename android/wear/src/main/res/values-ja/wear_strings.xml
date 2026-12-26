@@ -28,6 +28,8 @@
     <string name="settings">設定</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">距離の単位</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">ダウンロードをキャンセル</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

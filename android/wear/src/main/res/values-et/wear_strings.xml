@@ -28,6 +28,8 @@
     <string name="settings">Seadistused</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Mõõtühikud</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">Tühista allalaadimine</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

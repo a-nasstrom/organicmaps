@@ -28,6 +28,8 @@
     <string name="settings">الإعدادات</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">وحدات القياس</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">إلغاء التنزيل</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

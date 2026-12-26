@@ -28,6 +28,8 @@
     <string name="settings">Подешавања</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Јединице мере</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">Обустави преузимање</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->
