@@ -120,22 +120,27 @@ bool HasAny(feature::TypesHolder const & types, Types const & wanted)
   return std::any_of(wanted.begin(), wanted.end(), [&](uint32_t type) { return types.HasWithSubclass(type); });
 }
 
-// The key of the category whose name in the language is the query, as the watches' screens search it; in English where
-// the categories have no such language, as the search itself does.
+// The key of the category the query names as the watches' lists do, whatever its case; in English where the category
+// has no name in the language. The first of a category's names is the one of the lists (data/categories.txt), the rest
+// are only words the search knows, some of them of two categories.
 std::string GetCategoryKey(std::string query, std::string const & locale)
 {
   strings::Trim(query);
   search::DisplayedCategories const categories(GetDefaultCategories());
-  for (auto const language : {CategoriesHolder::MapLocaleToInteger(locale), CategoriesHolder::MapLocaleToInteger("en")})
+  auto const language = CategoriesHolder::MapLocaleToInteger(locale);
+  for (auto const & key : categories.GetKeys())
   {
-    for (auto const & key : categories.GetKeys())
+    std::string name, englishName;
+    categories.ForEachSynonym(key, [&](std::string const & synonym, std::string const & synonymLocale)
     {
-      bool isIt = false;
-      categories.ForEachSynonym(key, [&](std::string const & name, std::string const & nameLocale)
-      { isIt |= name == query && CategoriesHolder::MapLocaleToInteger(nameLocale) == language; });
-      if (isIt)
-        return key;
-    }
+      auto const synonymLanguage = CategoriesHolder::MapLocaleToInteger(synonymLocale);
+      if (name.empty() && synonymLanguage == language)
+        name = synonym;
+      if (englishName.empty() && synonymLanguage == CategoriesHolder::kEnglishCode)
+        englishName = synonym;
+    });
+    if (strings::EqualNoCase(query, name.empty() ? englishName : name))
+      return key;
   }
   return {};
 }
@@ -344,9 +349,18 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
   CHECK(onResults, ());
   Cancel();
 
+  auto const inputLocale = isCategory ? m_locale : GetInputLocale(query, m_locale);
+  auto const categoryKey = GetCategoryKey(query, inputLocale);
+  if (!isCategory && !categoryKey.empty())
+  {
+    isCategory = true;
+    strings::Trim(query);
+    query += ' ';
+  }
+
   // As the phone's search everywhere (SearchAPI::SearchEverywhere).
   search::SearchParams params;
-  params.m_inputLocale = isCategory ? m_locale : GetInputLocale(query, m_locale);
+  params.m_inputLocale = inputLocale;
   params.m_query = std::move(query);
   params.m_mode = search::Mode::Everywhere;
   params.m_position = position;
@@ -365,7 +379,7 @@ void PlaceSearch::Search(std::string query, bool isCategory, std::optional<m2::P
     // Long to find for so many: only the ones shown get theirs.
     params.m_needAddress = false;
     auto const from = params.m_viewport.Center();
-    params.m_onResults = [&dataSource = m_dataSource, key = GetCategoryKey(params.m_query, m_locale), from,
+    params.m_onResults = [&dataSource = m_dataSource, key = categoryKey, from,
                           onResults = std::move(onResults)](search::Results const & results)
     {
       if (!results.IsEndMarker())
