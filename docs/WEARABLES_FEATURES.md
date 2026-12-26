@@ -191,6 +191,10 @@ Rules: the core's, one for both watches.
 - The color tells the state, the first that holds, as the notices are ordered: a route built again and a lost position
   (`Look::m_accent`), against the route or off it (`m_danger`), a pause (`m_pause`). The number, the sign and the rim take
   it; in the usual state each has its own.
+- A pause has its sign too, as on the usual panel and the dimmed screen: two bars, the user's own, until the user goes
+  on; the bars in a circle, the auto-pause, over by itself as the user moves (`MinimalState::Paused`, `AutoPaused`). It is
+  over the number, in place of its unit (a speed: a pause is only of a workout measured here), or beside the near turn.
+  What is told before a pause (off the route, no position) has no such sign.
 - Against the route the sign to turn around takes the number's place.
 - While a route is built again the old one's turn is not shown.
 - The rim is the part of the route done; without a route there is none.
@@ -220,7 +224,7 @@ Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPan
 Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
 
 Regression checks of the minimal panel, light and dark: free and on a route; a turn near and here; against the route, off
-it, built again; no GPS; a pause; a point picked from the menu (the card under the raised mark); a route planned on the way.
+it, built again; no GPS; a pause by the user and an auto-pause (stand for half a minute); a point picked from the menu (the card under the raised mark); a route planned on the way.
 
 Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap and a long
