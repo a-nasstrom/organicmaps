@@ -35,7 +35,7 @@ struct PlaceScreen: View {
       }
       Section {
         Button {
-          withAnimation { showsDetails.toggle() }
+          withMotion { showsDetails.toggle() }
         } label: {
           HStack {
             MarqueeText(text: L("details"))
@@ -76,7 +76,7 @@ struct PlaceScreen: View {
 
   private var header: some View {
     VStack(alignment: .leading, spacing: 2) {
-      MarqueeText(text: title)
+      MarqueeText(text: title, stillLines: nil)
         .font(.headline)
       if let info, !info.secondaryTitle.isEmpty {
         MarqueeText(text: info.secondaryTitle)

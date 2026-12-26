@@ -2139,28 +2139,33 @@ then running. Tests: `MarqueeFadeTest`.
 
 ## Reduced motion
 
-What the user sees: with the system's "Reduce animations" (Wear OS) nothing of the app moves by itself. The setting is
-followed at once, without a restart.
+What the user sees: with the system's "Reduce animations" (Wear OS) or "Reduce Motion" (watchOS) nothing of the app moves
+by itself. The setting is followed at once, without a restart.
 
-| What moves | Wear OS, with the setting |
-| --- | --- |
-| Running lines | one still line, cut with an ellipsis; the name on a place's page in as many as it takes, to be read whole |
-| Rings of waiting | an hourglass: the system's ring stands still as an empty track |
-| The map's flights: the zoom, back to the position, to a place, the tilt, the turn by the position button | at once |
-| The position, and the map's turns along the way | glide on: it is the user who moves |
-| The place's dial, the zoom button | open and fold at once |
-| The countdown | the number and the ring change each second |
-| The ring of a long tap | whole at once |
-| Pages, lists, dialogs | the system's own: at once, the rows do not shrink toward the rim |
+| What moves | Wear OS, with the setting | watchOS, with the setting |
+| --- | --- | --- |
+| Running lines | one still line, cut with an ellipsis | the same; the screen's title gets smaller first |
+| The name on a place's page | in as many lines as it takes, to be read whole | the same |
+| Rings of waiting | an hourglass: the system's ring stands still as an empty track | the system's own |
+| The map's flights: the zoom, back to the position, to a place, the tilt, the turn by the position button | at once | at once |
+| The position, and the map's turns along the way | glide on: it is the user who moves | glide on |
+| The place's dial, the zoom button | open and fold at once | fade in their places in 0.15 s |
+| The countdown | the number and the ring change each second | the numbers fade without the growth, the ring shortens |
+| The ring of a long tap | whole at once | fills: it tells how long to hold |
+| The details of a place, the found round trips, the first page of the metrics | the system's own: at once | at once |
+| Pages, lists, dialogs | the system's own: at once, the rows do not shrink toward the rim | the system's own: they fade |
 
 Rules:
-- The system's own lists wrap a long title in both settings; ours do not, not to grow (see [Long lines](#long-lines)).
-- Under the dimmed screen the running lines and the rings of waiting stand still too: they were drawn on under it, 60
-  frames a second.
+- The systems' own lists wrap a long title in both settings; ours do not, not to grow (see [Long lines](#long-lines)).
+- Under the dimmed screen the running lines stand still too, on Wear OS the rings of waiting as well: they were drawn on
+  under it, 60 frames a second.
 
 Wear OS: `LocalMovesOn` and `Waiting` (`Motion.kt`), provided by `WearApp`; `Modifier.marquee`; `Flights`
 (`MapCamera.kt`), `MapModel.fliesCamera`. The system's setting also sets all durations of Compose to zero, but neither
 `basicMarquee` nor the map's own steps heed it. Tests: `MapCameraTest`.
+
+watchOS: `Marquee.stillLines`, `withMotion` (`Marquee.swift`), `MapModel.fliesCamera`, `flightStart`; `SpeedDial`,
+`StartCountdownScreen`, `ScreenTitle`.
 
 ## GPS simulator
 

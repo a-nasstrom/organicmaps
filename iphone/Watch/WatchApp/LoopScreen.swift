@@ -32,7 +32,7 @@ struct LoopScreen: View {
         // did nothing).
         .onChange(of: loops?.count) { _, count in
           if count != nil {
-            withAnimation { proxy.scrollTo(Self.resultsID, anchor: .top) }
+            withMotion { proxy.scrollTo(Self.resultsID, anchor: .top) }
           }
         }
     }

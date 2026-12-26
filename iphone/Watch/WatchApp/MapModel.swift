@@ -217,6 +217,9 @@ final class MapModel: NSObject, ObservableObject {
       isHeadingUp.toggle()
     }
     updateMapHeading(force: true)
+    if !fliesCamera {
+      shownMapHeading = mapHeading
+    }
     moveShown()
   }
 
@@ -714,7 +717,7 @@ final class MapModel: NSObject, ObservableObject {
   /// The map's center goes to its place under the mark.
   private func glideOffset() {
     let from = leftView.centerOffsetPx
-    let start = Date.now
+    let start = flightStart
     offsetGlide = Task { @MainActor [weak self] in
       while let self, !Task.isCancelled {
         let progress = min(Date.now.timeIntervalSince(start) / Constants.slideSeconds, 1)
@@ -977,7 +980,7 @@ final class MapModel: NSObject, ObservableObject {
     }
     let fromCenter = center
     let duration = 0.3
-    let start = Date.now
+    let start = flightStart
     zoomAnimation = Task { @MainActor [weak self] in
       while let self, !Task.isCancelled {
         let progress = min(Date.now.timeIntervalSince(start) / duration, 1)
@@ -1014,7 +1017,7 @@ final class MapModel: NSObject, ObservableObject {
     if zoom < minZoom {
       animateZoom(to: minZoom)
     }
-    if smoothsMovement, let map, sizePx.width > 0 {
+    if fliesCamera, let map, sizePx.width > 0 {
       let point = screenPointPx(of: target, map: map, camera: from)
       let screens = hypot(point.x - sizePx.width / 2 - from.centerOffsetPx.x,
                           point.y - sizePx.height / 2 - from.centerOffsetPx.y) /
@@ -1072,7 +1075,7 @@ final class MapModel: NSObject, ObservableObject {
       if waitsForCard {
         try? await Task.sleep(for: .seconds(Constants.cardLayoutSeconds))
       }
-      let start = Date.now
+      let start = self?.flightStart ?? .now
       let from = self?.center ?? end
       let fromOffset = self?.leftView.centerOffsetPx ?? .zero
       let toOffset = self?.restOffsetPx ?? .zero
@@ -1808,7 +1811,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Before the followed position's place on the screen changes, as an outing or its panel ends: it glides there.
   private func glideInPlace() {
-    guard isFollowing, smoothsMovement, sizePx.width > 0 else { return }
+    guard isFollowing, fliesCamera, sizePx.width > 0 else { return }
     returning = Returning(from: camera, start: ProcessInfo.processInfo.systemUptime,
                           seconds: Constants.returnMinSeconds)
     startAnimating()
@@ -1876,6 +1879,17 @@ final class MapModel: NSObject, ObservableObject {
   /// Only a bright screen glides; Always On and the background draw the latest at once.
   private var smoothsMovement: Bool {
     powerState.isVisible && !powerState.isAlwaysOn
+  }
+
+  /// With Reduce Motion the map is at once where the app or a button sends it. The position and the turns along the way
+  /// glide on: what moves is the user, and by jumps they would be harder to follow. As Flights on Wear OS.
+  private var fliesCamera: Bool {
+    smoothsMovement && !WKAccessibilityIsReduceMotionEnabled()
+  }
+
+  /// Of a flight begun now; or long ago, for its first step to be its last.
+  private var flightStart: Date {
+    WKAccessibilityIsReduceMotionEnabled() ? .distantPast : .now
   }
 
   /// The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
@@ -1955,7 +1969,7 @@ final class MapModel: NSObject, ObservableObject {
     let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
     shownMapHeading = heading
     let tilt = tilt
-    shownTilt = MWMWatchMap.stepTilt(from: shownTilt, to: tilt, seconds: seconds)
+    shownTilt = fliesCamera ? MWMWatchMap.stepTilt(from: shownTilt, to: tilt, seconds: seconds) : tilt
     done = done && shownTilt == tilt
     aimMark()
     positionMarker.step(seconds: seconds)
@@ -2131,7 +2145,7 @@ final class MapModel: NSObject, ObservableObject {
   /// Something the tilt depends on changed: it goes there, or is there at once off a bright screen.
   private func updateTilt() {
     guard shownTilt != tilt else { return }
-    if smoothsMovement {
+    if fliesCamera {
       startAnimating()
     } else {
       shownTilt = tilt
