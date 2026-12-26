@@ -91,7 +91,7 @@ void TestMark(PositionMarker const & marker, Shown shown, double angle, std::str
   {
     auto const mark = marker.Get(view);
     TEST_ALMOST_EQUAL_ABS(mark.m_angle, angle, 1e-9, (view, what));
-    // Never both the dot and the large arrow, never nothing; the accuracy under the dot only.
+    // Never both the dot and the large arrow, never nothing; a good accuracy, or none known, under the dot only.
     TEST_EQUAL(mark.m_dotRadius > 0, shown != Shown::Arrow, (view, what));
     TEST_EQUAL(mark.m_hasAccuracy, shown != Shown::Arrow, (view, what));
     TEST_EQUAL(mark.m_arrowSize > 0, shown != Shown::Dot, (view, what));
@@ -327,5 +327,69 @@ UNIT_TEST(PositionMark_Angles)
     marker.Step(kAtOnce);
     TestMark(marker, Shown::Arrow, to, "Course");
   }
+}
+// Under the arrow the circle of a poor accuracy only, without blinking around the bound; under the dot of each.
+UNIT_TEST(PositionMark_PoorAccuracy)
+{
+  PositionMarker arrow, dot;
+  arrow.Aim(true /* isOuting */, 90, -1, false /* isMapTurned */);
+  arrow.Step(kAtOnce);
+  dot.Aim(false /* isOuting */, -1, -1, false /* isMapTurned */);
+  dot.Step(kAtOnce);
+  TEST(!arrow.Get(View::Light).m_hasAccuracy, ("Not known yet"));
+
+  std::pair<double, bool> constexpr kFixes[] = {{5, false},  {20, false}, {21, true}, {19, true},
+                                                {21, true},  {80, true},  {17, true}, {15, false},
+                                                {19, false}, {30, true},  {5, false}};
+  double seconds = 0;
+  for (auto const & [meters, isShown] : kFixes)
+  {
+    arrow.SetAccuracy(meters, ++seconds);
+    dot.SetAccuracy(meters, seconds);
+    TEST_EQUAL(arrow.Get(View::Light).m_hasAccuracy, isShown, (meters, seconds));
+    TEST(dot.Get(View::Light).m_hasAccuracy, (meters));
+  }
+
+  // While the tip grows into the arrow a poor one's circle stays, a good one's goes at once.
+  for (double const meters : {5.0, 40.0})
+  {
+    PositionMarker marker;
+    marker.Aim(false, -1, 90, false);
+    marker.Step(kAtOnce);
+    marker.SetAccuracy(meters, 0);
+    marker.Aim(true, 90, 90, false);
+    marker.Step(0.1);
+    TEST_EQUAL(marker.Get(View::Light).m_hasAccuracy, meters > 20, (meters));
+  }
+}
+
+// The latest fix's accuracy, the user standing: from 80 m to 5 m.
+UNIT_TEST(PositionMark_AccuracyFollowsTheLatestFix)
+{
+  PositionMarker marker;
+  TEST(marker.SetAccuracy(80, 10), ());
+  TEST(marker.SetAccuracy(30, 11), ());
+  TEST(marker.SetAccuracy(5, 12), ());
+  TEST_EQUAL(marker.GetAccuracyMeters(), 5, ());
+  // Nothing to draw anew.
+  TEST(!marker.SetAccuracy(5.3, 13), ());
+  TEST_EQUAL(marker.GetAccuracyMeters(), 5, ());
+  // Small steps add up.
+  TEST(marker.SetAccuracy(5.6, 14), ());
+  // A cached fix from before, as a request begins with.
+  TEST(!marker.SetAccuracy(80, 9), ());
+  TEST_EQUAL(marker.GetAccuracyMeters(), 5.6, ());
+  // Not known.
+  TEST(marker.SetAccuracy(-1, 15), ());
+  TEST_EQUAL(marker.GetAccuracyMeters(), 0, ());
+  TEST(!marker.SetAccuracy(-1, 16), ());
+}
+
+UNIT_TEST(PositionMark_AccuracyRadius)
+{
+  // As it is while its edge is seen, then the largest one, on a wide screen as on a high one.
+  TEST_EQUAL(GetAccuracyRadius(40, 162, 197), 40, ());
+  TEST_EQUAL(GetAccuracyRadius(100, 162, 197), GetAccuracyRadius(1000, 197, 162), ());
+  TEST_LESS(GetAccuracyRadius(1000, 162, 197), 162 / 2.0, ());
 }
 }  // namespace position_mark_tests

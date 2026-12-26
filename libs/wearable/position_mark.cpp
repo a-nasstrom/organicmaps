@@ -25,6 +25,15 @@ double constexpr kArrowFoot = 0.8;
 double constexpr kGrowSeconds = 0.35;
 double constexpr kTurnSeconds = 0.12;
 double constexpr kTurnedDegrees = 0.5;
+
+// The arrow has the circle from the first until the second again, not to blink between them (the owner's choice, some
+// 20 m, 2026-12-26).
+double constexpr kPoorAccuracyMeters = 20;
+double constexpr kGoodAccuracyMeters = 16;
+// Smaller changes of the accuracy are not seen: a fix each second would redraw the map for them.
+double constexpr kAccuracyChange = 0.1;
+// Of the screen's shorter side.
+double constexpr kMaxAccuracyRadius = 0.42;
 }  // namespace
 
 PositionTracker::PositionTracker(bool bicycle) : m_bicycle(bicycle)
@@ -84,6 +93,11 @@ void PositionTracker::Tick(double seconds)
   m_quality->Tick(seconds);
 }
 
+double GetAccuracyRadius(double radius, double width, double height)
+{
+  return std::min(radius, std::min(width, height) * kMaxAccuracyRadius);
+}
+
 void PositionMarker::Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned)
 {
   auto const normalized = [](double angle) { return angle < 0 ? -1.0 : std::fmod(angle, 360.0); };
@@ -115,6 +129,20 @@ void PositionMarker::Step(double seconds)
   m_angle = std::abs(left) <= kTurnedDegrees ? m_target : std::fmod(turned + 360.0, 360.0);
 }
 
+bool PositionMarker::SetAccuracy(double meters, double seconds)
+{
+  if (seconds < m_accuracySeconds)
+    return false;
+  m_accuracySeconds = seconds;
+  meters = std::max(meters, 0.0);
+  bool const isPoor = meters > (m_isAccuracyPoor ? kGoodAccuracyMeters : kPoorAccuracyMeters);
+  if (isPoor == m_isAccuracyPoor && std::abs(meters - m_accuracyMeters) <= m_accuracyMeters * kAccuracyChange)
+    return false;
+  m_isAccuracyPoor = isPoor;
+  m_accuracyMeters = meters;
+  return true;
+}
+
 bool PositionMarker::IsSettled() const
 {
   return m_angle == m_target && m_growth == (IsArrow() ? 1.0 : 0.0);
@@ -129,7 +157,7 @@ PositionMark PositionMarker::Get(View view) const
   PositionMark mark;
   mark.m_edge = edge;
   mark.m_dotRadius = kDotRadius * (1 - share);
-  mark.m_hasAccuracy = m_growth == 0;
+  mark.m_hasAccuracy = m_growth == 0 || m_isAccuracyPoor;
   if (m_angle < 0)
     return mark;
   mark.m_angle = m_angle;
