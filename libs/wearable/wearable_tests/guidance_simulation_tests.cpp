@@ -2538,6 +2538,14 @@ UNIT_TEST(GuidanceSimulation_StepsBackBeforeTheFarEnd)
   }
   TEST_LESS(std::abs(total - state.m_leftMeters - total * 0.7), 10, ());
 }
+// What the receiver tells of its own beside the positions.
+enum class Receiver
+{
+  SpeedAndCourse,
+  Speed,
+  Nothing,
+};
+
 // A user along the route's first stretch (north) whose GPS wanders to the east and comes back, or who leaves it for
 // good: a position each second, as the receiver has it, given on by the distance filter as the watches give it. The
 // speed and the course are the user's own: the receiver takes them from the Doppler shift, not from the positions.
@@ -2547,14 +2555,17 @@ struct Outing
   double m_speedMps = 1.4;
   double m_filterMeters = 5;
   double m_accuracyMeters = 10;
-  // The wander: how far, how long, with its way there and back.
+  // The wander: how far, how long, with its way there and back, in some seconds or evenly all the time.
   double m_wanderMeters = 0;
   double m_wanderSeconds = 0;
+  bool m_isSlow = false;
   // Leaving for good, by this angle from the route, this far from it, then along it.
   double m_leaveDegrees = 0;
   double m_leaveMeters = 0;
+  // As fast as before when not set.
+  std::optional<double> m_leaveSpeedMps;
   uint32_t m_seed = 1;
-  bool m_hasVelocity = true;
+  Receiver m_receiver = Receiver::SpeedAndCourse;
 };
 
 struct OutingResult
@@ -2589,27 +2600,28 @@ OutingResult GoOut(Outing const & outing)
     double course = 0;
     if (since >= 0 && east < outing.m_leaveMeters)
       course = outing.m_leaveDegrees;
-    east += outing.m_speedMps * std::sin(course * M_PI / 180);
-    north += outing.m_speedMps * std::cos(course * M_PI / 180);
+    double const ownSpeed = since >= 0 ? outing.m_leaveSpeedMps.value_or(outing.m_speedMps) : outing.m_speedMps;
+    east += ownSpeed * std::sin(course * M_PI / 180);
+    north += ownSpeed * std::cos(course * M_PI / 180);
     // The usual error of some 2 m, slowly drifting.
     driftEast = 0.9 * driftEast + 0.9 * noise(random);
     driftNorth = 0.9 * driftNorth + 0.9 * noise(random);
     double const left = outing.m_wanderSeconds - since;
-    double const share = std::clamp(std::min(since, left) / kRampSeconds, 0.0, 1.0);
+    double share = std::clamp(std::min(since, left) / kRampSeconds, 0.0, 1.0);
+    if (outing.m_isSlow && share > 0)
+      share = std::sin(M_PI * since / outing.m_wanderSeconds);
     auto const position = Offset(east + driftEast + share * outing.m_wanderMeters, north + driftNorth);
     if (last && mercator::DistanceOnEarth(*last, position) < outing.m_filterMeters)
       continue;
     last = position;
     auto fix = FixAt(position, start + t);
     fix.m_horizontalAccuracy = outing.m_accuracyMeters;
-    double const speed = std::max(outing.m_speedMps + 0.1 * noise(random), 0.0);
+    double const speed = std::max(ownSpeed + 0.1 * noise(random), 0.0);
     double const bearing = std::fmod(360 + course + 8 * noise(random), 360);
-    if (outing.m_hasVelocity)
-    {
+    if (outing.m_receiver != Receiver::Nothing)
       fix.m_speed = speed;
-      if (outing.m_speedMps > 0)
-        fix.m_bearing = bearing;
-    }
+    if (outing.m_receiver == Receiver::SpeedAndCourse && ownSpeed > 0)
+      fix.m_bearing = bearing;
     auto const state = guidance.Update(fix);
     result.m_notices += state.m_notice == RouteFollower::Notice::OffRoute ? 1 : 0;
     if (state.m_metersToRouteShown)
@@ -2675,7 +2687,45 @@ UNIT_TEST(GuidanceSimulation_GpsWanderIsNotLeaving)
   TEST_LESS_OR_EQUAL(shown, walks / 100, ());
 }
 
-// Leaving it 40 m aside for good is told as soon as by the positions alone.
+// By the positions alone the user going on by the pace before, a wander that takes them aside faster than that is not
+// leaving. A slower one looks as leaving: of these 131 of 270 were told before, of the slow ones all.
+UNIT_TEST(GuidanceSimulation_WanderWithoutACourse)
+{
+  for (auto const receiver : {Receiver::Speed, Receiver::Nothing})
+  {
+    size_t walks = 0, told = 0, slowWalks = 0, slowTold = 0;
+    for (double const filter : {0.0, 5.0, 10.0})
+      for (uint32_t seed = 1; seed <= 5; ++seed)
+      {
+        Outing outing;
+        outing.m_filterMeters = filter;
+        outing.m_seed = seed;
+        outing.m_receiver = receiver;
+        for (double const accuracy : {5.0, 25.0})
+          for (double const meters : {15.0, 25.0, 40.0})
+            for (double const seconds : {20.0, 40.0, 60.0})
+            {
+              outing.m_accuracyMeters = accuracy;
+              outing.m_wanderMeters = meters;
+              outing.m_wanderSeconds = seconds;
+              ++walks;
+              told += GoOut(outing).m_offSeconds ? 1 : 0;
+            }
+        // The final run's: 38 m aside and back.
+        outing.m_accuracyMeters = 5;
+        outing.m_wanderMeters = 38;
+        outing.m_wanderSeconds = 34;
+        outing.m_isSlow = true;
+        ++slowWalks;
+        slowTold += GoOut(outing).m_offSeconds ? 1 : 0;
+      }
+    LOG(LINFO, ("Told off the route", told, "of", walks, "slow", slowTold, "of", slowWalks));
+    TEST_LESS_OR_EQUAL(told, walks / 15, ());
+    TEST_LESS_OR_EQUAL(slowTold, slowWalks / 3, ());
+  }
+}
+
+// Leaving it 40 m aside for good is told as soon without the receiver's speed and course, and without its course.
 UNIT_TEST(GuidanceSimulation_LeavingIsToldAsSoon)
 {
   for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
@@ -2692,12 +2742,44 @@ UNIT_TEST(GuidanceSimulation_LeavingIsToldAsSoon)
             outing.m_leaveMeters = 40;
             outing.m_seed = seed;
             auto const result = GoOut(outing);
-            outing.m_hasVelocity = false;
-            auto const byPositions = GoOut(outing);
-            TEST(result.m_offSeconds && byPositions.m_offSeconds, (type, speed, degrees, filter, seed));
-            TEST_LESS_OR_EQUAL(*result.m_offSeconds, *byPositions.m_offSeconds, (type, speed, degrees, filter, seed));
-            TEST(result.m_shownSeconds == byPositions.m_shownSeconds, (type, speed, degrees, filter, seed));
+            TEST(result.m_offSeconds, (type, speed, degrees, filter, seed));
+            for (auto const receiver : {Receiver::Speed, Receiver::Nothing})
+            {
+              outing.m_receiver = receiver;
+              auto const other = GoOut(outing);
+              TEST(result.m_offSeconds == other.m_offSeconds, (type, speed, degrees, filter, seed));
+              TEST(result.m_shownSeconds == other.m_shownSeconds, (type, speed, degrees, filter, seed));
+            }
           }
+}
+
+// So it is for one who leaves it faster than they went before, or from a stop.
+UNIT_TEST(GuidanceSimulation_LeavingFasterWithoutACourse)
+{
+  for (auto const & [type, speed, leaveSpeed] :
+       {std::tuple(VehicleType::Pedestrian, 1.4, 2.1), std::tuple(VehicleType::Pedestrian, 0.0, 1.4),
+        std::tuple(VehicleType::Pedestrian, 0.0, 2.0), std::tuple(VehicleType::Bicycle, 5.0, 7.5),
+        std::tuple(VehicleType::Bicycle, 0.0, 5.0)})
+    for (double const degrees : {30.0, 45.0, 90.0, 150.0})
+      for (double const filter : {0.0, 5.0, 10.0})
+        for (uint32_t seed = 1; seed <= 5; ++seed)
+        {
+          Outing outing;
+          outing.m_type = type;
+          outing.m_speedMps = speed;
+          outing.m_leaveSpeedMps = leaveSpeed;
+          outing.m_filterMeters = filter;
+          outing.m_leaveDegrees = degrees;
+          outing.m_leaveMeters = 60;
+          outing.m_seed = seed;
+          auto const result = GoOut(outing);
+          TEST(result.m_offSeconds, ());
+          for (auto const receiver : {Receiver::Speed, Receiver::Nothing})
+          {
+            outing.m_receiver = receiver;
+            TEST(GoOut(outing).m_offSeconds == result.m_offSeconds, (type, speed, leaveSpeed, degrees, filter, seed));
+          }
+        }
 }
 
 // A receiver that tells the speed wrongly, or a wander that does not end, holds the alert for 75 s, not for good.
@@ -2738,7 +2820,7 @@ struct Stretch
   // Between the receiver's positions.
   int m_stepSeconds = 1;
   double m_accuracyMeters = 5;
-  bool m_hasVelocity = true;
+  Receiver m_receiver = Receiver::SpeedAndCourse;
   bool m_isTrack = false;
   // After 60 s: turned around, going on, else standing.
   bool m_turnsBack = false;
@@ -2793,12 +2875,10 @@ StretchResult WalkStretch(Stretch const & stretch)
     last = position;
     auto fix = FixAt(position, start + t);
     fix.m_horizontalAccuracy = stretch.m_accuracyMeters;
-    if (stretch.m_hasVelocity)
-    {
+    if (stretch.m_receiver != Receiver::Nothing)
       fix.m_speed = std::max(speed + speedNoise, 0.0);
-      if (speed > 0)
-        fix.m_bearing = std::fmod(360 + (isBack ? 180 : 0) + courseNoise, 360);
-    }
+    if (stretch.m_receiver == Receiver::SpeedAndCourse && speed > 0)
+      fix.m_bearing = std::fmod(360 + (isBack ? 180 : 0) + courseNoise, 360);
     auto const state = guidance.Update(fix);
 
     screen::SidePanelInput input;
@@ -2828,12 +2908,13 @@ StretchResult WalkStretch(Stretch const & stretch)
 }
 
 // The old turn, its distance growing, stood in the panel until "turn around" was sure: on foot 16-36 s. By the
-// receiver's own course it goes with the position 8 m back, both panels tell to turn around; the notice as before.
+// receiver's own course it goes with the position 8 m back, without one by an even way back at the user's pace some
+// meters later, both panels tell to turn around; the notice as before.
 UNIT_TEST(GuidanceSimulation_TurnedBackTheOldTurnGoes)
 {
   for (bool const isTrack : {false, true})
     for (auto const type : {VehicleType::Pedestrian, VehicleType::Bicycle})
-      for (bool const hasVelocity : {true, false})
+      for (auto const receiver : {Receiver::SpeedAndCourse, Receiver::Speed, Receiver::Nothing})
         for (double const filter : {5.0, 10.0})
           for (int const step : {1, 4})
             for (uint32_t seed = 1; seed <= 5; ++seed)
@@ -2842,20 +2923,18 @@ UNIT_TEST(GuidanceSimulation_TurnedBackTheOldTurnGoes)
               stretch.m_type = type;
               stretch.m_speedMps = type == VehicleType::Bicycle ? 5 : 1.4;
               stretch.m_isTrack = isTrack;
-              stretch.m_hasVelocity = hasVelocity;
+              stretch.m_receiver = receiver;
               stretch.m_filterMeters = filter;
               stretch.m_stepSeconds = step;
               stretch.m_turnsBack = true;
               stretch.m_seed = seed;
               auto const result = WalkStretch(stretch);
-              TEST(result.m_turnGoneSeconds && result.m_noticeSeconds,
-                   (isTrack, type, hasVelocity, filter, step, seed));
+              bool const hasCourse = receiver == Receiver::SpeedAndCourse;
+              TEST(result.m_turnGoneSeconds && result.m_noticeSeconds, (isTrack, type, hasCourse, filter, step, seed));
               TEST(result.m_wrongWaySeconds == result.m_turnGoneSeconds, (isTrack, type, filter, step, seed));
-              if (hasVelocity)
-                TEST_LESS_OR_EQUAL(*result.m_turnGoneSeconds, (10 + 2 * filter) / stretch.m_speedMps + 2 * step,
-                                   (isTrack, type, filter, step, seed));
-              else
-                TEST(result.m_turnGoneSeconds == result.m_noticeSeconds, (isTrack, type, filter, step, seed));
+              TEST_LESS_OR_EQUAL(*result.m_turnGoneSeconds,
+                                 ((hasCourse ? 10 : 14) + 2 * filter) / stretch.m_speedMps + 2 * step,
+                                 (isTrack, type, hasCourse, filter, step, seed));
             }
 }
 
@@ -2887,23 +2966,54 @@ UNIT_TEST(GuidanceSimulation_WanderIsNotTurningBack)
                 }
 }
 
+// By the positions alone a jump of theirs along the route is not turning back, shown for few. A slip back as slow as a
+// walk looks the same and is not simulated here.
+UNIT_TEST(GuidanceSimulation_JumpBackWithoutACourse)
+{
+  size_t walks = 0, shown = 0;
+  for (auto const receiver : {Receiver::Speed, Receiver::Nothing})
+    for (double const filter : {0.0, 5.0, 10.0})
+      for (double const degrees : {0.0, 90.0, 180.0})
+        for (double const meters : {0.0, 15.0, 25.0, 40.0})
+          for (double const seconds : {20.0, 40.0, 60.0})
+            for (uint32_t seed = 1; seed <= 5; ++seed)
+            {
+              Stretch stretch;
+              stretch.m_receiver = receiver;
+              stretch.m_filterMeters = filter;
+              stretch.m_goesOn = true;
+              stretch.m_wanderDegrees = degrees;
+              stretch.m_wanderMeters = meters;
+              stretch.m_wanderSeconds = seconds;
+              stretch.m_seed = seed;
+              ++walks;
+              shown += WalkStretch(stretch).m_wrongWaySeconds ? 1 : 0;
+            }
+  LOG(LINFO, ("Told to turn around", shown, "of", walks));
+  TEST_LESS_OR_EQUAL(shown, walks / 20, ());
+}
+
 // Turned back some meters before the far end of an out-and-back: that is its way back, not against it.
 UNIT_TEST(GuidanceSimulation_BackBeforeTheFarEndIsNotAgainst)
 {
-  for (double const before : {5.0, 15.0, 30.0})
-  {
-    Guidance guidance(MakeTrack({kWalkStart, Offset(0, 300), kWalkStart}), VehicleType::Pedestrian);
-    double north = 100;
-    bool isBack = false;
-    for (int t = 0; t < 300 && north > 50; ++t)
+  for (bool const hasCourse : {true, false})
+    for (double const before : {5.0, 15.0, 30.0})
     {
-      isBack |= north > 300 - before;
-      north += isBack ? -1.4 : 1.4;
-      auto fix = FixAt(Offset(0, north), 1'800'000'000 + t);
-      fix.m_speed = 1.4;
-      fix.m_bearing = isBack ? 180 : 0;
-      TEST(!guidance.Update(fix).m_wrongWay, (before, t, north));
+      Guidance guidance(MakeTrack({kWalkStart, Offset(0, 300), kWalkStart}), VehicleType::Pedestrian);
+      double north = 100;
+      bool isBack = false;
+      for (int t = 0; t < 300 && north > 50; ++t)
+      {
+        isBack |= north > 300 - before;
+        north += isBack ? -1.4 : 1.4;
+        auto fix = FixAt(Offset(0, north), 1'800'000'000 + t);
+        if (hasCourse)
+        {
+          fix.m_speed = 1.4;
+          fix.m_bearing = isBack ? 180 : 0;
+        }
+        TEST(!guidance.Update(fix).m_wrongWay, (hasCourse, before, t, north));
+      }
     }
-  }
 }
 }  // namespace guidance_simulation_tests

@@ -85,6 +85,27 @@ double constexpr kFarOffAccuracyFactor = 3;
 double constexpr kReckonedShare = 0.6;
 double constexpr kReckonedSeconds = 75;
 double constexpr kReckonedFromMeters = 10;
+// A receiver that gives no course: the user goes no faster than this many times the pace along the route by its last
+// positions of this time, or than the receiver's speed where it gives that, setting off from a stop than this (on foot,
+// by bicycle). In steps of so many seconds, as the noise of shorter ones is more than the way, from the last position
+// this near the line. One who goes on along the route less than this share of the pace has left it, whatever the speed
+// (our choices, checked on simulated wanders and leavings: GuidanceSimulation_WanderWithoutACourse,
+// _LeavingFasterWithoutACourse).
+double constexpr kPaceSeconds = 30;
+double constexpr kMinPaceSeconds = 10;
+double constexpr kMaxPaceShare = 1.2;
+double constexpr kMaxSpeedShare = 1.1;
+double constexpr kSettingOffMps[] = {1.5, 3.5};
+double constexpr kOwnStepSeconds = 5;
+double constexpr kOwnStepsFromMeters = 5;
+double constexpr kGoesOnShare = 0.5;
+// Turned around without a course: this far back, as fast as before within these shares of it, as
+// PositionHeading's, each position this near to an even way over this at least (our choices).
+double constexpr kBackAtPaceMeters = 12;
+double constexpr kMinBackPaceShare = 0.6;
+double constexpr kMaxBackPaceShare = 1.4;
+double constexpr kEvenWayMeters = 4;
+double constexpr kMinEvenWayMeters = 5;
 // Slower than this the user stands, and there is no course.
 double constexpr kStandingSpeedMps = 0.3;
 // Positions less accurate than this tell nothing about being on the route or off it, as OsmAnd's 50 m for
@@ -416,24 +437,61 @@ double RouteFollower::GetMetersAlong(routing::FollowedPolyline::Iter const & ite
          mercator::DistanceOnEarth(m_route->GetPoly().GetPoints()[iter.m_ind], iter.m_pt);
 }
 
-void RouteFollower::UpdateGoingBack(double alongMeters, double accuracyMeters)
+void RouteFollower::UpdateGoingBack(double alongMeters, location::GpsInfo const & info)
 {
-  if (!m_farthestMeters)
-    m_farthestMeters = alongMeters;
-  double const gone = alongMeters - *m_farthestMeters;
+  auto const setFarthest = [&]
+  {
+    m_farthest = {info.m_timestamp, alongMeters};
+    m_farthestPace = GetPace().value_or(0);
+    m_returnPositions = 0;
+  };
+  if (!m_farthest)
+    setFarthest();
+  double const gone = alongMeters - m_farthest->m_meters;
   // Against the way known, either way while none is.
   double const returned = m_isGoingBack ? (*m_isGoingBack ? gone : -gone) : std::abs(gone);
   if (returned <= 0)
   {
-    m_farthestMeters = alongMeters;
-    m_returnPositions = 0;
+    setFarthest();
   }
-  else if (++m_returnPositions >= kGoingBackPositions && returned >= std::max(kGoingBackMeters, accuracyMeters))
+  else if (++m_returnPositions >= kGoingBackPositions &&
+           returned >= std::max(kGoingBackMeters, info.m_horizontalAccuracy))
   {
     m_isGoingBack = gone < 0;
-    m_farthestMeters = alongMeters;
-    m_returnPositions = 0;
+    m_isBackAtPace = false;
+    m_turned = *m_farthest;
+    m_turnedPace = m_farthestPace;
+    setFarthest();
   }
+  if (m_isGoingBack.value_or(false) && !m_isBackAtPace)
+    m_isBackAtPace = IsBackAtPace(alongMeters, info);
+}
+
+bool RouteFollower::IsBackAtPace(double alongMeters, location::GpsInfo const & info) const
+{
+  if (m_turnedPace < kStandingSpeedMps || m_turned.m_meters - alongMeters < kBackAtPaceMeters ||
+      (info.HasSpeed() && info.m_speed < kMinBackPaceShare * m_turnedPace))
+  {
+    return false;
+  }
+  // From the first position back: the user turned somewhere past the farthest one.
+  auto const from = std::ranges::find_if(m_alongs, [&](Along const & a) { return a.m_time > m_turned.m_time; });
+  if (from == m_alongs.end() || from->m_meters - alongMeters < kMinEvenWayMeters)
+    return false;
+  double const speed = (from->m_meters - alongMeters) / (info.m_timestamp - from->m_time);
+  return speed >= kMinBackPaceShare * m_turnedPace && speed <= kMaxBackPaceShare * m_turnedPace &&
+         std::all_of(from, m_alongs.end(), [&](Along const & a)
+  { return std::abs(from->m_meters - speed * (a.m_time - from->m_time) - a.m_meters) <= kEvenWayMeters; });
+}
+
+std::optional<double> RouteFollower::GetPace() const
+{
+  if (m_alongs.empty())
+    return {};
+  double const seconds = m_alongs.back().m_time - m_alongs.front().m_time;
+  if (seconds < kMinPaceSeconds)
+    return {};
+  return std::abs(m_alongs.back().m_meters - m_alongs.front().m_meters) / seconds;
 }
 
 double RouteFollower::GetBearingAt(routing::FollowedPolyline::Iter const & iter) const
@@ -469,29 +527,82 @@ void RouteFollower::EnterAt(routing::FollowedPolyline::Iter const & iter, locati
   m_wrongWayStart.reset();
   m_isTurnedBack = false;
   m_isGoingBack = false;
-  m_farthestMeters.reset();
+  m_isBackAtPace = false;
+  m_farthest.reset();
+  m_alongs.clear();
   m_route->EnterAt(iter, info);
+}
+
+m2::PointD RouteFollower::GetOwnStep(m2::PointD const & from, m2::PointD const & to, double seconds,
+                                     std::optional<double> speedMps) const
+{
+  size_t segment = 0;
+  GetDistanceToRoute(to, &segment);
+  auto const & points = m_route->GetPoly().GetPoints();
+  double const angle = (Bearing(from, to) - Bearing(points[segment], points[segment + 1])) * M_PI / 180;
+  double const meters = mercator::DistanceOnEarth(from, to);
+  double const along = std::abs(std::cos(angle)) * meters;
+  double const across = std::abs(std::sin(angle)) * meters;
+
+  double ownMps = 0;
+  if (speedMps)
+  {
+    ownMps = kMaxSpeedShare * *speedMps;
+  }
+  else
+  {
+    double const settingOffMps = kSettingOffMps[m_type == routing::VehicleType::Pedestrian ? 0 : 1];
+    double const paceMps = GetPace().value_or(0);
+    if (paceMps >= settingOffMps / 2 && along < kGoesOnShare * paceMps * seconds)
+      return to - from;
+    ownMps = std::max(kMaxPaceShare * paceMps, settingOffMps);
+  }
+  // Farther along the route than that, the user goes faster than before.
+  double const own = std::max(ownMps * seconds, kMaxPaceShare * along);
+  double const ownAcross = std::sqrt(own * own - along * along);
+  if (across <= ownAcross)
+    return to - from;
+  auto const way = (points[segment + 1] - points[segment]).Normalize();
+  auto const alongStep = way * m2::DotProduct(way, to - from);
+  return alongStep + (to - from - alongStep) * (ownAcross / across);
 }
 
 void RouteFollower::UpdateReckoned(location::GpsInfo const & info, m2::PointD const & position)
 {
   bool const isStanding = info.HasSpeed() && info.m_speed < kStandingSpeedMps;
-  if (!isStanding && !(info.HasSpeed() && info.HasBearing()))
-  {
-    m_reckoned.reset();
-    return;
-  }
   double const now = info.m_timestamp;
   double const course = info.m_bearing * M_PI / 180;
-  m2::PointD const velocity =
-      isStanding ? m2::PointD::Zero() : m2::PointD(std::sin(course), std::cos(course)) * info.m_speed;
-  if (GetDistanceToRoute(position) <= kReckonedFromMeters)
-    m_reckoned = Reckoned{position, 0, now, velocity};
+  std::optional<m2::PointD> velocity;
+  if (isStanding)
+    velocity = m2::PointD::Zero();
+  else if (info.HasSpeed() && info.HasBearing())
+    velocity = m2::PointD(std::sin(course), std::cos(course)) * info.m_speed;
+  if (GetDistanceToRoute(position) <= (velocity ? kReckonedFromMeters : kOwnStepsFromMeters))
+  {
+    m_reckoned.reset();
+    if (velocity || GetPace())
+      m_reckoned = Reckoned{position, 0, now, velocity, now, position, position};
+  }
   if (!m_reckoned)
     return;
-  double const unit = mercator::MetersToMercator(1) / std::cos(info.m_latitude * M_PI / 180);
   double const seconds = now - m_reckoned->m_time;
-  m_reckoned->m_point += (m_reckoned->m_velocity + velocity) * (seconds / 2 * unit);
+  if (velocity && m_reckoned->m_velocity)
+  {
+    double const unit = mercator::MetersToMercator(1) / std::cos(info.m_latitude * M_PI / 180);
+    m_reckoned->m_point += (*m_reckoned->m_velocity + *velocity) * (seconds / 2 * unit);
+  }
+  else
+  {
+    auto const speed = info.HasSpeed() ? std::optional(info.m_speed) : std::nullopt;
+    m_reckoned->m_point =
+        m_reckoned->m_stepPoint + GetOwnStep(m_reckoned->m_stepPosition, position, now - m_reckoned->m_stepTime, speed);
+  }
+  if (velocity || now - m_reckoned->m_stepTime >= kOwnStepSeconds)
+  {
+    m_reckoned->m_stepTime = now;
+    m_reckoned->m_stepPosition = position;
+    m_reckoned->m_stepPoint = m_reckoned->m_point;
+  }
   if (!isStanding)
     m_reckoned->m_movingSeconds += seconds;
   m_reckoned->m_time = now;
@@ -681,7 +792,14 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
   {
     auto const iter = GetPointAt(position);
     if (iter.IsValid())
-      UpdateGoingBack(GetMetersAlong(iter), info.m_horizontalAccuracy);
+    {
+      double const along = GetMetersAlong(iter);
+      if (mercator::DistanceOnEarth(position, iter.m_pt) <= kReckonedFromMeters)
+        m_alongs.push_back({info.m_timestamp, along});
+      while (m_alongs.size() > 2 && info.m_timestamp - m_alongs[1].m_time >= kPaceSeconds)
+        m_alongs.pop_front();
+      UpdateGoingBack(along, info);
+    }
     bool const onFoot = m_type == routing::VehicleType::Pedestrian;
     double const snapMeters =
         onFoot ? std::min(kWalkSnapMeters, std::max(info.m_horizontalAccuracy, 5.0)) : m_matchingThresholdMeters;
@@ -707,11 +825,16 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
     bool const hasOwnCourse = !isStanding && info.HasSpeed() && info.HasBearing();
     // The positions go back, the user by the receiver's own speed and course does not.
     isWander = isStanding || (hasOwnCourse && AngleBetween(info.m_bearing, routeCourse) <= kWrongWayDegrees);
-    // By the positions alone a wander along the route looks the same: without the receiver's course, once sure only.
     if (!m_isGoingBack.value_or(false))
+    {
       m_isTurnedBack = false;
-    else if (hasOwnCourse)  // Not where a track itself comes back: its way back is entered below once that is sure.
-      m_isTurnedBack = !isWander && !GetWayBack(position, info.m_bearing, info.m_horizontalAccuracy);
+    }
+    else if (hasOwnCourse || m_isBackAtPace)
+    {
+      // Not where a track itself comes back: its way back is entered below once that is sure.
+      double const back = hasOwnCourse ? info.m_bearing : std::fmod(routeCourse + 180, 360);
+      m_isTurnedBack = !isWander && !GetWayBack(position, back, info.m_horizontalAccuracy);
+    }
     if (course >= 0)
     {
       bool const against = AngleBetween(course, routeCourse) > kWrongWayDegrees;
