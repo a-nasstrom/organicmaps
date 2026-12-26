@@ -2,6 +2,11 @@
 
 #include "wearable/route_composition.hpp"
 
+#include "routing/route.hpp"
+#include "routing/routing_helpers.hpp"
+
+#include "geometry/mercator.hpp"
+
 namespace route_composition_tests
 {
 using namespace wearable;
@@ -49,5 +54,41 @@ UNIT_TEST(RouteComposition_Way)
   composition.m_wayMeters[static_cast<size_t>(Way::Path)] = 100;
   composition.m_wayMeters[static_cast<size_t>(Way::Road)] = 50;
   TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), 150.0, 1e-9, ());
+}
+
+// Segments of these lengths to the north, along a road or not.
+routing::Route MakeRoute(std::vector<std::pair<double, bool>> const & lengths)
+{
+  using namespace routing;
+  m2::PointD point = mercator::FromLatLon(46, 14);
+  std::vector<m2::PointD> line = {point};
+  std::vector<RouteSegment> segments;
+  std::vector<double> times;
+  for (auto const & [meters, isRoad] : lengths)
+  {
+    point = mercator::GetSmPoint(point, 0, meters);
+    line.push_back(point);
+    auto const i = static_cast<uint32_t>(segments.size());
+    segments.emplace_back(Segment(isRoad ? 0 : kFakeNumMwmId, 0, i, true), turns::TurnItem(),
+                          geometry::PointWithAltitude(point, 0), RouteSegment::RoadNameInfo());
+    times.push_back(i);
+  }
+  FillSegmentInfo(times, segments);
+  Route route;
+  route.SetGeometry(line.begin(), line.end());
+  route.SetRouteSegments(std::move(segments));
+  return route;
+}
+
+UNIT_TEST(RouteComposition_GroundSegments)
+{
+  using Segments = std::vector<uint32_t>;
+  // From the start, to a stop and back, to the finish.
+  TEST_EQUAL(GetGroundSegments(MakeRoute({{30, false}, {90, true}, {20, false}, {20, false}, {5, true}, {60, false}})),
+             Segments({0, 2, 3, 5}), ());
+  // The points on the ways, or by them.
+  TEST_EQUAL(GetGroundSegments(MakeRoute({{0, false}, {90, true}, {4, false}})), Segments(), ());
+  // Not by the roads: a track, the ruler.
+  TEST_EQUAL(GetGroundSegments(MakeRoute({{30, false}, {90, false}})), Segments(), ());
 }
 }  // namespace route_composition_tests

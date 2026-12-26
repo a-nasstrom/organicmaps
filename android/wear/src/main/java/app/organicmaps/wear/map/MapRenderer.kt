@@ -295,26 +295,31 @@ internal class MapRenderer(
         return HashMap<String, Long>().apply { repeat(buffer.int) { put(buffer.string(), buffer.double.toLong()) } }
     }
 
-    /**
-     * The planned route and the approach to its start as latitude and longitude pairs; empty ones clear them. A way
-     * back's breaks, from and to in meters along it, are drawn as an approach; [name] is a trail's or a track's.
-     */
-    fun setRoute(route: FloatArray, approach: FloatArray, breaks: DoubleArray = DoubleArray(0), name: String = "") {
+    // What is drawn over the map changed: the frame is composed again.
+    private fun changeMap(change: () -> Unit) {
         handler.post {
             if (map == 0L) return@post
-            WearMapNative.nativeSetRoute(map, route, approach, breaks, name)
+            change()
             needsCompose = true
             requestDisplay()
         }
     }
 
+    /**
+     * The planned route with its [parts] and the approach to its start as latitude and longitude pairs; empty ones
+     * clear them.
+     */
+    fun setRoute(route: FloatArray, approach: FloatArray, parts: RouteParts = RouteParts.NONE) {
+        changeMap {
+            WearMapNative.nativeSetRoute(map, route, parts.breaks, parts.ground, parts.name)
+            WearMapNative.nativeSetApproach(map, approach)
+        }
+    }
+
     /** The marks dropped on the outing, latitude and longitude pairs in their order: badges over the map's labels. */
     fun setOutingMarks(latLons: FloatArray) {
-        handler.post {
-            if (map == 0L) return@post
+        changeMap {
             WearMapNative.nativeSetOutingMarks(map, latLons)
-            needsCompose = true
-            requestDisplay()
         }
     }
 
@@ -327,11 +332,8 @@ internal class MapRenderer(
             at += line.size
         }
         val counts = IntArray(lines.size) { lines[it].size / 2 }
-        handler.post {
-            if (map == 0L) return@post
+        changeMap {
             WearMapNative.nativeSetHighlight(map, latLons, counts, argb)
-            needsCompose = true
-            requestDisplay()
         }
     }
 
@@ -344,16 +346,13 @@ internal class MapRenderer(
             line.copyInto(latLons, at)
             at += line.size
         }
-        handler.post {
-            if (map == 0L) return@post
+        changeMap {
             WearMapNative.nativeSetTracks(
                 map,
                 latLons,
                 IntArray(lines.size) { lines[it].first.size / 2 },
                 IntArray(lines.size) { lines[it].second },
             )
-            needsCompose = true
-            requestDisplay()
         }
     }
 

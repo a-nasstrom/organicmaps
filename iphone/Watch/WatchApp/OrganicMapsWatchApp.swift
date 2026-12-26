@@ -503,8 +503,10 @@ final class AppModel: ObservableObject {
           lastPhonePolyline = state.polyline
         }
         lastPolyline = state.polyline
-        self?.map.setRoute(state, breaks: isPhone ? [] : self?.navigator.routeBreaks ?? [],
-                           name: isPhone ? "" : self?.navigator.routeName ?? "", isNew: isNew && !isRecovered)
+        guard let self else { return }
+        map.setRoute(state, breaks: isPhone ? [] : navigator.routeBreaks, ground: isPhone ? [] : navigator.routeGround,
+                     name: isPhone ? "" : navigator.routeName, isNew: isNew && !isRecovered,
+                     isWhole: isPhone || navigator.showsWhole)
       }
       .store(in: &subscriptions)
     phone.start()
@@ -1037,7 +1039,7 @@ final class AppModel: ObservableObject {
     }
     navigator.build(to: Navigator.Destination(name: name, coordinate: start, type: type),
                     from: isUser ? map.myLocation : CLLocation(latitude: start.latitude, longitude: start.longitude),
-                    stops: stops)
+                    stops: stops, isNewWay: true)
     path = [.routeOverview]
   }
 

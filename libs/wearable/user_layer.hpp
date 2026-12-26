@@ -109,8 +109,9 @@ public:
   // An empty polyline clears the route. Over the breaks of a way back it is drawn as an approach: there it is only the
   // map's proposal.
   // Its name if it has one, a trail's or a track's: told along it where the way has none.
+  // `ground`: its segments off any way (GetGroundSegments), dashed in the route's color. A route has them or breaks.
   void SetRoute(std::vector<m2::PointD> && polyline, std::vector<RouteBreak> const & breaks = {},
-                std::string const & name = {});
+                std::string const & name = {}, std::vector<uint32_t> const & ground = {});
   std::string const & GetRouteName() const { return m_routeName; }
   // An outing goes on: a saved place is its mark alone, without its name, but the route's destination and stops.
   void SetOuting(bool isOuting) { m_isOuting = isOuting; }
@@ -155,8 +156,9 @@ private:
   // the screen from the line's start, so that they stay on their places as the map moves or turns.
   void AddRouteChevrons(std::vector<m2::PointD> const & points, m2::RectD const & clipRect, ToScreenFn const & toScreen,
                         UserFrame & frame) const;
-  void AddApproach(std::vector<m2::PointD> const & points, m2::RectD const & clipRect, ToScreenFn const & toScreen,
-                   UserFrame & frame) const;
+  // Not along the route's ways: thinner than the route, dashed over its outline.
+  void AddDashed(std::vector<m2::PointD> const & points, cpu_render::ColorArgb color, m2::RectD const & clipRect,
+                 ToScreenFn const & toScreen, UserFrame & frame) const;
 
   double m_visualScale;
   Look m_look = GetLook(View::Light);
@@ -170,9 +172,10 @@ private:
   uint64_t m_routeNumber = 0;
   std::string m_routeName;
   bool m_isOuting = false;
-  // The same line cut at its breaks; what is between two parts is a break.
+  // The same line cut at its breaks or its segments over the ground, which are between its parts.
   std::vector<std::vector<m2::PointD>> m_routeParts;
   std::vector<std::vector<m2::PointD>> m_breaks;
+  std::vector<std::vector<m2::PointD>> m_ground;
   std::vector<m2::PointD> m_approach;
   std::vector<std::vector<m2::PointD>> m_regions;
   std::vector<std::vector<m2::PointD>> m_regionsOutline;

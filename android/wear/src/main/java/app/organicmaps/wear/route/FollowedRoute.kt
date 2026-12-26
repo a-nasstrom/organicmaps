@@ -1,6 +1,7 @@
 package app.organicmaps.wear.route
 
 import app.organicmaps.wear.core.SessionNative
+import app.organicmaps.wear.map.RouteParts
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -39,6 +40,9 @@ internal class FollowedRoute(
     ) {
         constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?) :
             this(isNearest, data.approach.line, data.breaks, finish?.outingName, finish?.backMark)
+
+        /** For the map. */
+        val parts: RouteParts get() = if (breaks.isEmpty()) RouteParts.NONE else RouteParts(breaks)
     }
 
     val finish: Navigator.Point

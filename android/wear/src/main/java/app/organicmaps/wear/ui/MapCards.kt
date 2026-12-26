@@ -45,6 +45,7 @@ import app.organicmaps.wear.map.View
 import app.organicmaps.wear.map.distanceText
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.stopLetter
 
 /**
  * The place selected on the map in a card over it, as the phone's place page preview (PlaceCard in the watchOS app):
@@ -69,7 +70,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
         // A point of the route with its mark, as on the map: the start's A, a stop's letter, the finish's flag.
         place.pointKind?.let { kind ->
             val index = place.routePoint?.let(state.navigator.stops::indexOf) ?: -1
-            PointMark(kind, if (index >= 0) state.navigator.letter(index) else "")
+            PointMark(kind, if (index >= 0) stopLetter(index) else "")
         }
         if (place.isDirection) DirectionMark(state.model.view)
         Box(Modifier.weight(1f)) { Subtitle(facts) }

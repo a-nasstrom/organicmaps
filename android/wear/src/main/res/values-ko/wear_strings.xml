@@ -393,6 +393,10 @@
     <string name="watch_auto_pause">자동 일시 정지</string>
     <!-- Watch apps settings: the header of the group of settings used on a walk or a ride (auto-pause, laps, taps before turns, voice, GPS accuracy, heart rate, routing options). Short. -->
     <string name="watch_outing">외출</string>
+    <!-- Watch apps settings: a value of watch_panel: the whole panel on the left of the map. -->
+    <string name="watch_panel_usual">일반</string>
+    <!-- Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. -->
+    <string name="watch_panel_minimal">최소</string>
     <!-- Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. -->
     <string name="watch_system">시스템</string>
     <!-- Apple Watch app: the workout's time stands while auto-paused, shown in place of the timer. -->

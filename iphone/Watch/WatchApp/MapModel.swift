@@ -1431,12 +1431,14 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
-  /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks); `name` of a trail or a track.
-  func setRoute(_ state: WatchRouteState, breaks: [Double], name: String, isNew: Bool) {
+  /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks); the segments over the `ground` dashed;
+  /// `name` of a trail or a track. A new one is shown whole unless it is the route the user changed (`isWhole`).
+  func setRoute(_ state: WatchRouteState, breaks: [Double], ground: [NSNumber], name: String, isNew: Bool,
+                isWhole: Bool) {
     let latLons = state.polyline?.coordinates
     let meters = breaks.map { NSNumber(value: $0) }
     let core = core
-    queue.async { core.map?.setRouteLatLons(latLons, breaks: meters, name: name) }
+    queue.async { core.map?.setRouteLatLons(latLons, breaks: meters, ground: ground, name: name) }
     let startsNavigation = state.isNavigating && !isNavigating
     shownRoute = state.isNavigating ? nil : state.polyline?.latLons
     if state.isNavigating != isNavigating {
@@ -1454,7 +1456,12 @@ final class MapModel: NSObject, ObservableObject {
       isNorthUpNavigating = false
       showMyPosition()
     } else if isNew, !state.isNavigating, let polyline = state.polyline {
-      showRoute(polyline.latLons)
+      if isWhole {
+        showRoute(polyline.latLons)
+      } else {
+        // What was shown whole is not this one.
+        fitted = nil
+      }
     }
     requestRender()
   }

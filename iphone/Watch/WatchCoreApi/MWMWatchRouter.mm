@@ -922,6 +922,15 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   return breaks;
 }
 
+- (NSArray<NSNumber *> *)groundSegments
+{
+  NSMutableArray<NSNumber *> * segments = [NSMutableArray array];
+  if (_guidance)
+    for (uint32_t const i : wearable::GetGroundSegments(_guidance->GetRoute()))
+      [segments addObject:@(i)];
+  return segments;
+}
+
 - (MWMWatchRouteResult)followTrail:(MWMWatchTrail *)trail
                               from:(CLLocationCoordinate2D)start
                              entry:(CLLocationCoordinate2D)entry

@@ -85,6 +85,9 @@ internal class Navigator(
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
+    // The route being built is shown whole once it is (showsWhole).
+    private var isShownWhole = true
+
     private val positionWait =
         PositionWait(model::awaitPosition) { errorMessage = R.string.unknown_current_position }
 
@@ -421,7 +424,7 @@ internal class Navigator(
         recoveredLine = pendingRoute?.latLons
         pendingRoute?.let {
             val approach = if (workout.waitsForRoute) it.entry.approach else FloatArray(0)
-            renderer.setRoute(it.latLons, approach, it.entry.breaks)
+            renderer.setRoute(it.latLons, approach, it.entry.parts)
         }
         pendingRoute?.let { route -> if (model.myPosition() != null) resumeRoute(route) }
     }
@@ -518,13 +521,13 @@ internal class Navigator(
     fun didReachRouteStart() {
         // The way to the route's start is not its part (as watchOS without "approach in workout").
         workout.didReachRouteStart(model.lastLocation)
-        route?.let { renderer.setRoute(it.line, FloatArray(0), it.breaks, course.routeName(destination)) }
+        route?.let { renderer.setRoute(it.line, FloatArray(0), it.parts(course.routeName(destination))) }
     }
 
     /** The route or its approach built again from the user on the way. */
     fun didRebuild(data: RouteData) {
         route = data
-        renderer.setRoute(data.line, data.approach.line, data.breaks, course.routeName(destination))
+        renderer.setRoute(data.line, data.approach.line, data.parts(course.routeName(destination)))
         keepFollowed(data)
     }
 
@@ -557,7 +560,7 @@ internal class Navigator(
         startPoint = null
         keepType(type)
         // The finish is known once the route is built.
-        build(Point(trail.name, 0.0, 0.0), emptyList(), Course.OfTrail(trail, entry))
+        build(Point(trail.name, 0.0, 0.0), emptyList(), Course.OfTrail(trail, entry), isNewWay = true)
     }
 
     /** A round trip through its points back to the start: the user's position, or the point it was looked for from. */
@@ -571,7 +574,7 @@ internal class Navigator(
             loop.names.mapIndexed { i, pointName ->
                 Point(pointName, loop.points[i * 2].toDouble(), loop.points[i * 2 + 1].toDouble())
             }
-        build(Point(name, request.lat, request.lon), via)
+        build(Point(name, request.lat, request.lon), via, isNewWay = true)
     }
 
     /** The surfaces and the ways an earlier workout went along; nothing off the roads. */
@@ -598,7 +601,7 @@ internal class Navigator(
         startPoint = null
         keepType(type)
         val isReversed = metersTo(line.size - 2) < metersTo(0)
-        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line))
+        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line), true)
     }
 
     /**
@@ -772,9 +775,6 @@ internal class Navigator(
         missingMaps = null
     }
 
-    /** A stop's letter as the phone's route marks: B, C… after the start's A, then numbers. */
-    fun letter(stopIndex: Int): String = STOP_LETTERS.getOrNull(stopIndex)?.toString() ?: (stopIndex + 2).toString()
-
     /** [onRouterGone] runs once the router no longer reads the map's data, on its thread. */
     fun release(onRouterGone: () -> Unit) {
         // Released only without a workout running, or with one recovered and not answered for yet.
@@ -785,14 +785,16 @@ internal class Navigator(
         router.release(onRouterGone)
     }
 
-    private fun build(finish: Point, via: List<Point>, by: Course = Course.Roads) {
+    // `isNewWay`: chosen from a list or by its card, not a change of the route planned.
+    private fun build(finish: Point, via: List<Point>, by: Course = Course.Roads, isNewWay: Boolean = false) {
         val start = planningStart
         if (start == null) {
             errorMessage = R.string.current_location_unknown_error_title
             return
         }
-        retryBuild = { build(finish, via, by) }
+        retryBuild = { build(finish, via, by, isNewWay) }
         val wasNavigating = phase == Phase.NAVIGATING
+        isShownWhole = showsWhole(isNewWay, phase, isShownWhole)
         dropRoute()
         waitingDestination = null
         startsWhenBuilt = wasNavigating
@@ -847,14 +849,14 @@ internal class Navigator(
         entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
         missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
-        renderer.setRoute(data.line, data.approach.line, data.breaks, course.routeName(destination))
+        renderer.setRoute(data.line, data.approach.line, data.parts(course.routeName(destination)))
         arrivalSeconds = data.arrivalSeconds
         checkDaylight()
         if (startsWhenBuilt) {
             start(isByUser = false)
             return
         }
-        model.showAll(data.approach.line + data.line)
+        model.showBuilt(data, isShownWhole)
         onPointsChanged?.invoke()
     }
 
@@ -967,3 +969,20 @@ internal fun arrivalDayMark(nowMillis: Long, arrivalMillis: Long): String {
         )
     return if (days > 0) " +$days" else ""
 }
+
+/** A stop's letter as the phone's route marks: B, C… after the start's A, then numbers. */
+internal fun stopLetter(index: Int): String = STOP_LETTERS.getOrNull(index)?.toString() ?: (index + 2).toString()
+
+/**
+ * Whether the map shows the route about to be built whole: a new one, not a changed one (a point added, moved or taken
+ * out, another way of travel), where the map stays as the user looks at it. Changed again while it is built ([phase]
+ * before), it is as it was to be ([wasToBe]). As Navigator.showsWhole on watchOS.
+ */
+internal fun showsWhole(isNewWay: Boolean, phase: Navigator.Phase, wasToBe: Boolean): Boolean = when {
+    isNewWay || phase == Navigator.Phase.IDLE -> true
+    phase == Navigator.Phase.BUILDING -> wasToBe
+    else -> false
+}
+
+private fun MapModel.showBuilt(route: RouteData, isWhole: Boolean) =
+    if (isWhole) showAll(route.approach.line + route.line) else fit.dropFit()

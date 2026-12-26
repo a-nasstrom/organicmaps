@@ -52,6 +52,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.stopLetter
 import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
@@ -399,7 +400,7 @@ private fun ListRows.points(
                 onClick = { onChoose(stop to Navigator.PointKind.STOP) },
                 modifier = modifier,
                 transformation = transformation,
-                icon = { Letter(navigator.letter(index), STOP_ORANGE) },
+                icon = { Letter(stopLetter(index), STOP_ORANGE) },
                 label = { Marquee(stop.name) },
             )
         }

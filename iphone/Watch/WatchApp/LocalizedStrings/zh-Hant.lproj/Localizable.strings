@@ -597,10 +597,10 @@
 "watch_panel" = "Panel";
 
 /* Watch apps settings: a value of watch_panel: the whole panel on the left of the map. */
-"watch_panel_usual" = "Usual";
+"watch_panel_usual" = "標準";
 
 /* Watch apps settings: a value of watch_panel: a small mark over the map with the speed or the next turn alone. */
-"watch_panel_minimal" = "Minimal";
+"watch_panel_minimal" = "精簡";
 
 /* Watch apps settings: a switch of the section watch_outing_screen: 3, 2, 1 over the whole screen before a walk or a ride begins. Short. */
 "watch_start_countdown" = "Countdown before the start";

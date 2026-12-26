@@ -23,7 +23,7 @@ internal object WatchRoute {
     // Junctions only, never points between them.
     private const val NO_SPLITTING_METERS = 1e9
 
-    /** "Send to watch" is offered: a watch to send to, and a route on foot or by bicycle (the watches take no other). */
+    /** "Send to watch" is offered: a watch to send to, and a route on foot or by bicycle: the watches take no other. */
     fun canSend(): Boolean = WearBridge.canSendToWatch && router(RoutingController.get()).isForWatch
 
     fun publish() {

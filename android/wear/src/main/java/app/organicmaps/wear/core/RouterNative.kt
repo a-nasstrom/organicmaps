@@ -169,6 +169,13 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeBreaks(router: Long): DoubleArray
 
+    /**
+     * The segments of the route kept over the ground, off any way, by their first points in its line
+     * (wearable::GetGroundSegments): drawn dashed.
+     */
+    @JvmStatic
+    external fun nativeGround(router: Long): IntArray
+
     /** The trail or track kept is entered at its nearest point, its start being much farther (run G3). */
     @JvmStatic
     external fun nativeEntersAtNearest(router: Long): Boolean
