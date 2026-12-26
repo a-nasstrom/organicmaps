@@ -207,8 +207,12 @@ internal class TrailsState(
         loops = null
     }
 
+    /** Stopped, by its button or as its screen is left, a search tells nothing: not that there are none here. */
     fun cancelLoops() {
-        if (loopProgress != null) router.cancel()
+        if (loopProgress == null) return
+        ++search
+        loopProgress = null
+        router.cancel()
     }
 
     private fun readShape(trail: Trail, entry: Pair<Double, Double>?, onRead: (TrailShape) -> Unit) {
