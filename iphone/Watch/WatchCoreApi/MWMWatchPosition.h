@@ -18,8 +18,8 @@ typedef struct NS_SWIFT_NAME(WatchPositionMark)
   /// Where the arrow points, from the north; negative without one.
   double angle;
   double edge;
-  /// The circle of the accuracy goes with the dot only.
-  bool hasAccuracy;
+  /// The circle of the accuracy, 0 for none: always with the dot, with the arrow only of a poor one.
+  double accuracyMeters;
 } MWMWatchPositionMark;
 
 /// The main menu's entries (wearable::screen::MenuEntry), in the core's order.
@@ -278,6 +278,11 @@ NS_SWIFT_NAME(WatchPositionMarker)
           wayCourse:(double)wayCourse
                look:(double)look
           mapTurned:(BOOL)isMapTurned NS_SWIFT_NAME(aim(isOuting:wayCourse:look:isMapTurned:));
+/// The latest fix's accuracy, also of one nothing else takes (WatchPowerPlan.followsAccuracy); whether the circle
+/// changed.
+- (BOOL)setAccuracyOfLocation:(CLLocation *)location NS_SWIFT_NAME(setAccuracy(of:));
+/// The radius the circle is drawn with on the screen (wearable::GetAccuracyRadius).
++ (double)accuracyRadius:(double)radius screen:(CGSize)size NS_SWIFT_NAME(accuracyRadius(_:screen:));
 /// One step of the glide; infinite seconds: at once.
 - (void)step:(double)seconds NS_SWIFT_NAME(step(seconds:));
 /// The latest mark is shown.
