@@ -862,9 +862,11 @@ Rules:
   eight times nearer to the positions than standing. On foot the arrow and the map go along the way some 11 s after the
   user set off, 12 at most without noise (15 back the way they came), instead of 27; by bicycle 3 to 4 s instead of 7.
   After any stop of 10 s or more, so also right after the automatic pause, the map does not go back to the compass on
-  the way. The way is kept until the session tells the moving. With a position each 10 m (the saving GPS) it stays 20 s. Standing
-  3 minutes on noise of 3 to 4 m it is taken for a way at up to 1 stop of 100, of 6 m at 6 to 17, most of them where the
-  automatic pause itself ends by such noise.
+  the way. The way is kept until the session tells the moving. The same with the GPS's course (since 2026-12-26):
+  where the GPS's speed is not exact enough for the session, as on the watch simulator, it waited for the session's
+  moving, 25 to 30 s. With a position each 10 m (the saving GPS) it stays 20 s. Standing 3 minutes on noise of 3 to 4
+  m it is taken for a way at up to 1 stop of 100, of 6 m at 6 to 17, most of them where the automatic pause itself
+  ends by such noise.
 - What each compass gives: watchOS's `CLHeading` is fused and tilt-compensated by the system, comes only on changes
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
   fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
@@ -880,12 +882,17 @@ Rules:
     outing's last one, and no other's: a new outing begins without the course held from before it
     (`PositionHeading::SetOuting`). Before the outing's first course it points where the watch looks, by the compass;
     also once the course is gone, on a map turned with the user, so that it looks up on it always.
+  - Without a compass either (its setting off, no valid reading, the simulator) the outing's arrow points the last way
+    known at all (`PositionHeading::GetLastWay`): the GPS's course from 0.5 m/s, though the session does not tell the
+    moving yet, else the way from before the outing, however old, as the turned map stays too. So a recording begun on
+    the way has its arrow at once, one begun standing with the first position of the way. Until 2026-12-26 it was the
+    dot for 25 to 30 s, on a map already turned.
   - Along the route is within a quarter turn of it as it goes now, or as it went where the course's own positions are
     from: the course lags the route's turns by some 20 to 30 m when the GPS gives none, 3 s with the GPS's (our
     choice), and two turns close by would swing the arrow and the map there, back and there again.
   - Looking at the map without an outing, a route only planned too: the dot over the circle of the accuracy and,
     just off it, the arrow's tip where the watch looks: the compass only, never the course.
-  - No direction known, on an outing too: the dot alone.
+  - No direction known, on an outing too: the dot alone (on an outing only standing, without a compass, before any way).
 - The arrow's tip at the dot is the arrow itself, smaller (4 to 9 points of size), so with its angle and notch; the
   dot's radius is 6. As an outing begins, the tip grows into the arrow for 0.35 s, turning to the way, and the dot
   shrinks under it; as it ends, back.
@@ -936,11 +943,12 @@ Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark
 `PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
 `PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`,
 `PositionMark_PoorAccuracy`, `PositionMark_AccuracyFollowsTheLatestFix`, `PositionMark_AccuracyRadius`, the tracker's
-moving and lost), `power_policy_tests.cpp` (`PowerPlan_FollowsAccuracy`), `PositionSourceTest.kt`; `position_heading_tests.cpp` (the
-noise's spread, the wrap at north, the wrist's swing, quarter and half turns of the compass and of the course,
-sparse courses, along the route and its turns close by, the speed's hysteresis, standing with the wrist turning, no
-compass, the map turned with the Compass setting off, the derived course, standing on the recheck's noise with a jump, the
-course gone soon after the stop and going on after one);
+moving and lost), `power_policy_tests.cpp` (`PowerPlan_FollowsAccuracy`), `PositionSourceTest.kt`;
+`position_heading_tests.cpp` (`PositionHeading_SetOffWithTheGpsCourse`, the noise's spread, the wrap at north, the
+wrist's swing, quarter and half turns of the compass and of the course, sparse courses, along the route and its turns
+close by, the speed's hysteresis, standing with the wrist turning, no compass, the map turned with the Compass setting
+off, the derived course, standing on the recheck's noise with a jump, the course gone soon after the stop and going on
+after one);
 regression checks.
 
 Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):

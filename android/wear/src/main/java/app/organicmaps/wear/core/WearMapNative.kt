@@ -482,13 +482,15 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMarkerCreate(): Long
 
-    /** The way's course and the compass's look negative when not known. */
+    /** The way's course, the compass's look and the last way known at all, each negative when not known. */
+    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeMarkerAim(
         marker: Long,
         isOuting: Boolean,
         wayCourse: Double,
         look: Double,
+        lastWay: Double,
         isMapTurned: Boolean,
     )
 
@@ -624,7 +626,7 @@ internal object WearMapNative {
         seconds: Double,
     )
 
-    /** At the time: the look, the trusted course, the speed (each negative when not known), 1 when settled. */
+    /** At the time: the look, the speed, the last way (each negative when not known), 1 when settled. */
     @JvmStatic
     external fun nativeHeadingState(heading: Long, seconds: Double): DoubleArray
 

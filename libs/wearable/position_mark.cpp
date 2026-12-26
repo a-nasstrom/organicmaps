@@ -98,7 +98,7 @@ double GetAccuracyRadius(double radius, double width, double height)
   return std::min(radius, std::min(width, height) * kMaxAccuracyRadius);
 }
 
-void PositionMarker::Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned)
+void PositionMarker::Aim(bool isOuting, double wayCourse, double heading, double lastWay, bool isMapTurned)
 {
   auto const normalized = [](double angle) { return angle < 0 ? -1.0 : std::fmod(angle, 360.0); };
   if (!isOuting)
@@ -108,6 +108,8 @@ void PositionMarker::Aim(bool isOuting, double wayCourse, double heading, bool i
   m_isOuting = isOuting;
   bool const isByCompass = m_outingCourse < 0 || (isMapTurned && wayCourse < 0 && heading >= 0);
   m_target = isByCompass ? normalized(heading) : m_outingCourse;
+  if (m_isOuting && m_target < 0)
+    m_target = normalized(lastWay);
   // The first direction does not turn from anywhere.
   if (m_angle < 0)
     m_angle = m_target;

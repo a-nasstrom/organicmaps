@@ -494,10 +494,21 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
   {
     m_anchor = here;
     m_lastStep.reset();
-    m_lastFixes.clear();
     m_isStanding = m_isStanding && speed < kCourseUntrustedSpeed;
     m_derivedSpeed = -1;
-    OnCourse(course, speed, seconds - kGpsCourseLagSeconds, seconds);
+    // Set off, the way is told by the positions before the session here too, not later than without the GPS's course.
+    bool isNewWay = false;
+    if (m_isMoving == false)
+    {
+      KeepFix(here);
+      auto const from = FindNewWay();
+      isNewWay = from && IsAlong(Bearing(from->m_lat, from->m_lon, lat, lon), course);
+    }
+    else
+    {
+      m_lastFixes.clear();
+    }
+    OnCourse(course, speed, seconds - kGpsCourseLagSeconds, seconds, isNewWay);
     return;
   }
   // The GPS's own speed tells the stop, though without a course.
@@ -505,10 +516,7 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
     m_untrustedSince = seconds;
   else if (speed >= kCourseUntrustedSpeed && m_isMoving == true && !m_isStanding && !IsCourseGone(seconds))
     m_untrustedSince.reset();
-  // One older too: with a distance filter the user stood where it is until the next one.
-  while (m_lastFixes.size() > kMinTurnFixes && seconds - m_lastFixes[1].m_seconds > kMotionSeconds)
-    m_lastFixes.erase(m_lastFixes.begin());
-  m_lastFixes.push_back(here);
+  KeepFix(here);
   if (!m_anchor)
   {
     m_anchor = here;
@@ -559,6 +567,14 @@ void PositionHeading::OnFix(double lat, double lon, double accuracy, double cour
   double const trustedSpeed = speed >= 0 ? speed : m_derivedSpeed;
   OnCourse(lastStep->m_course, trustedSpeed, lastStep->m_fromSeconds, seconds);
   OnCourse(derived, trustedSpeed, lastStep->m_fromSeconds, seconds);
+}
+
+void PositionHeading::KeepFix(Anchor const & fix)
+{
+  // One older too: with a distance filter the user stood where it is until the next one.
+  while (m_lastFixes.size() > kMinTurnFixes && fix.m_seconds - m_lastFixes[1].m_seconds > kMotionSeconds)
+    m_lastFixes.erase(m_lastFixes.begin());
+  m_lastFixes.push_back(fix);
 }
 
 std::optional<PositionHeading::Anchor> PositionHeading::FindNewWay()
@@ -671,6 +687,8 @@ void PositionHeading::StandSince(double since)
 
 void PositionHeading::OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay)
 {
+  if (speed >= kCourseUntrustedSpeed)
+    m_lastWay = course;
   if (m_isMoving)
     m_isCourseTrusted = ((*m_isMoving && !m_isStanding) || isNewWay) && speed >= kCourseUntrustedSpeed;
   else if (speed >= kCourseTrustedSpeed)

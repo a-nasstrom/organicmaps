@@ -13,8 +13,8 @@ namespace wearable
 // The user's position on the watch maps (docs/WEARABLES_FEATURES.md, "Compass button and map orientation"), one family
 // of two marks in every view, of the look's m_position with an edge of its m_positionRim (the user's choice,
 // 2026-12-23). On an outing the arrow where the user goes, moving or standing; looking at the map without one, the dot
-// and the arrow's tip beside it, where the watch looks. No direction known: the dot alone, on an outing too. The
-// position lost, the mark dimmed.
+// and the arrow's tip beside it, where the watch looks. No direction known: the dot alone; on an outing only until the
+// first one of any kind (PositionMarker::Aim). The position lost, the mark dimmed.
 //
 // Angles are in degrees clockwise from the north, negative when not known.
 
@@ -80,11 +80,13 @@ class PositionMarker
 {
 public:
   // An outing: a route followed (the approach and the way back too) or a recording, moving, standing or paused. The
-  // way's course (PositionHeading::GetWayCourse) and the compass's heading, each negative when not known. The course is
-  // dropped soon after a stop: the outing's last one is kept, and only its own (PositionHeading::SetOuting). Before its
-  // first one the arrow points where the watch looks; so also once the course is dropped on a map turned with the user
-  // (isMapTurned), which goes by the compass then (TurnMap): the arrow looks up on it always.
-  void Aim(bool isOuting, double wayCourse, double heading, bool isMapTurned);
+  // way's course (PositionHeading::GetWayCourse), the compass's heading and the last way known at all
+  // (PositionHeading::GetLastWay), each negative when not known. The course is dropped soon after a stop: the outing's
+  // last one is kept, and only its own (PositionHeading::SetOuting). Before its first one the arrow points where the
+  // watch looks; so also once the course is dropped on a map turned with the user (isMapTurned), which goes by the
+  // compass then (TurnMap): the arrow looks up on it always. Without a compass either, the last way: an outing has no
+  // dot once any direction is known (the owner's rule, 2026-12-23).
+  void Aim(bool isOuting, double wayCourse, double heading, double lastWay, bool isMapTurned);
   // The latest fix's accuracy in meters, not positive when not known; also of the fixes the distance filter
   // keeps from everything else (PowerPlan::m_followsAccuracy), so that the circle is right while the user stands. One
   // older than the last is not taken. Whether the circle changed enough to be drawn anew.

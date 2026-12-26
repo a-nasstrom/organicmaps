@@ -127,7 +127,7 @@ public:
   // Whether the user moves, by the session; none where nothing says.
   void SetMoving(std::optional<bool> isMoving, double seconds);
   // An outing goes on: a route followed or a recording. It begins without a course: the one still held is the last
-  // outing's or of the way before it, and would be taken for its own (PositionMarker keeps it).
+  // outing's or of the way before it, and would be taken for its own (PositionMarker keeps it). GetLastWay goes on.
   void SetOuting(bool isOuting);
   // A position, with the GPS's course and speed when it has them (negative when not).
   void OnFix(double lat, double lon, double accuracy, double course, double speed, double seconds);
@@ -138,6 +138,9 @@ public:
   std::optional<double> GetLook() const { return m_look.Get(); }
   // The last trusted course, held for a while when slower; none before the first and once it is too old.
   std::optional<double> GetCourse() const;
+  // The last way known at all, however old: also of before the outing, and the GPS's course that the session does not
+  // trust yet. Only for an outing's mark that knows nothing better (PositionMarker::Aim).
+  std::optional<double> GetLastWay() const { return m_lastWay; }
   // Where the user goes: on the route along it, as the phone's arrow, so that the course's noise does not turn it; not
   // when going across or against it (within a quarter turn). The course lags the route's turns, by two steps of the
   // positions when the GPS gives none: until it is of positions after them, along the route as it went before is along
@@ -155,6 +158,8 @@ private:
   void OnCourse(double course, double speed, double fromSeconds, double seconds, bool isNewWay = false);
   bool IsCourseGone(double seconds) const;
   struct Anchor;
+  // For FindNewWay and FindStop.
+  void KeepFix(Anchor const & fix);
   // Where the user turned back, or set off from a stop the session still tells: the last positions are of an even way
   // from there, by much more than of having stood since some time, as noise makes them. None while going on or
   // standing.
@@ -204,6 +209,7 @@ private:
   // The last trusted course as it came, not smoothed, and since when the positions it is of are.
   double m_lastCourse = 0;
   double m_lastCourseSpeed = 0;
+  std::optional<double> m_lastWay;
   double m_courseFromSeconds = 0;
   // The route's directions the user went along that the course may still be of, and until when; the last one the
   // latest.
@@ -218,7 +224,8 @@ private:
   std::vector<RouteCourse> m_routeCourses;
   Anchor m_lastFix;
   std::optional<Anchor> m_anchor;
-  // The last positions without the GPS's course, for FindNewWay, and how far they are off the ways they are of.
+  // The last positions, with the GPS's course only while the session tells no moving, for FindNewWay, and how far they
+  // are off the ways they are of.
   std::vector<Anchor> m_lastFixes;
   double m_noiseMeters = 0;
   std::optional<Step> m_lastStep;
