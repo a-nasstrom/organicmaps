@@ -2053,6 +2053,11 @@ does what it says. A tap on the row of a map being downloaded drops all that has
 asked first, over any screen (`CancelDownloadDialog` on both watches), with the answers in words, Continue the first or
 main one. A download over by itself under the question closes it.
 - A download goes on without its screen and without the app; it is in Maps.
+- Wherever a map to download is shown (Maps, the catalog, the maps a route needs, the card on the map) its second line
+  tells the same in the same words: its size; its progress; that it waits for a network; why it failed (no space with
+  how much to free, no network, not on the server, interrupted). In a row a tap retries, told in the line; on the card
+  the button beside the line does. A file the servers do not have is not offered again (`map_download::GetDownloadTap`,
+  `GetFailureKey`).
 - A route being built, and a planned one, waits for the return: Back from the map on Wear OS only puts the app behind, as
   the crown does on both watches, and the build goes on there; on the Apple Watch it goes on once the app is back.
 - A search of round trips ends as its screen is left: the router does one work at a time, others would wait for it. Its

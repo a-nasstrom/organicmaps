@@ -340,7 +340,9 @@ private fun ListRows.missingAlong(state: AppState, title: String) {
     missingMapRows(state, missing.ids)
 }
 
-/** The maps of the ids with their sizes; a tap downloads one, its progress while it comes. */
+/**
+ * The maps of the ids with their sizes; a tap downloads one, also again; its progress while it comes, why it failed.
+ */
 internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
     ids.forEach { id ->
         row { modifier, transformation ->
@@ -356,15 +358,19 @@ internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
                 }
             }
             val download = state.maps.downloads.states[id]
+            val failure = state.maps.downloads.failures[id]
             FilledTonalButton(
-                onClick = { state.maps.download(id) },
+                onClick = { state.maps.tap(id, name, downloadTap(download, failure)) },
                 enabled = download == null || download == MapDownloads.State.Failed,
                 modifier = modifier,
                 transformation = transformation,
-                icon = { StatusIcon(download, isStored = false) },
+                icon = { StatusIcon(download, isStored = false, failure = failure) },
                 label = { Marquee(name) },
                 secondaryLabel = {
-                    Marquee(download?.let { statusText(context, it) } ?: Formatter.formatShortFileSize(context, size))
+                    Marquee(
+                        download?.let { statusText(context, it, failure) }
+                            ?: Formatter.formatShortFileSize(context, size),
+                    )
                 },
             )
         }

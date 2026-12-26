@@ -391,9 +391,7 @@ private struct DownloadingRow: View {
 
   var body: some View {
     Button {
-      downloader.perform(WatchMapsCatalog.downloadTap(downloader.coreState(of: id),
-                                                      failure: downloader.failures[id]?.reason ?? .none, stored: false),
-                         on: .init(id: id, name: name), app: app)
+      downloader.perform(downloader.tap(on: id), on: .init(id: id, name: name), app: app)
     } label: {
       HStack {
         VStack(alignment: .leading) {
@@ -407,6 +405,39 @@ private struct DownloadingRow: View {
                            isOutdated: false, cancels: true)
       }
     }
+  }
+}
+
+/// The second line of a map to download where a bar shows its progress: its size, then the bar; waiting for a network
+/// or failed, the words of the rows of Maps.
+struct DownloadLine: View {
+  @Environment(\.palette) private var palette
+  let id: String
+  let sizeBytes: Int64
+  /// Where a tap on the line retries.
+  let tellsRetry: Bool
+  @EnvironmentObject private var downloader: MapDownloader
+
+  var body: some View {
+    let state = downloader.coreState(of: id)
+    switch state {
+    case .waiting, .failed:
+      let text = downloader.statusText(of: id, tellsRetry: tellsRetry)
+      MarqueeText(text: text)
+        // Another text is read from its start, not from where the last one had run to.
+        .id(text)
+        .foregroundStyle(state == .failed ? palette.danger : .secondary)
+    case .downloading, .checking:
+      ProgressView(value: progress)
+        .tint(palette.good)
+    default:
+      Text(sizeBytes.formatted(.byteCount(style: .file)))
+        .foregroundStyle(.secondary)
+    }
+  }
+
+  private var progress: Double {
+    if case .downloading(let progress) = downloader.states[id] { progress } else { 1 }
   }
 }
 
@@ -469,8 +500,8 @@ extension MapDownloader {
     }
   }
 
-  /// The progress, waiting for its network, or why it failed and whether a tap retries.
-  func statusText(of id: String) -> String {
+  /// The progress, waiting for its network, or why it failed and, where a tap on the text does it, that it retries.
+  func statusText(of id: String, tellsRetry: Bool = true) -> String {
     switch states[id] {
     case .downloading(let progress):
       let percent = "\(Int(progress * 100)) %"
@@ -478,9 +509,14 @@ extension MapDownloader {
     case .checking: return "100 %"
     case .failed:
       guard let failure = failures[id] else { return L("downloader_status_failed") }
-      return failure.canRetry ? "\(failure.text) • \(L("downloader_retry"))" : failure.text
+      return failure.canRetry && tellsRetry ? "\(failure.text) • \(L("downloader_retry"))" : failure.text
     case nil: return ""
     }
+  }
+
+  /// The core's tap on a map that is not on the watch: download, also a retry, cancel, or drop what cannot be had.
+  func tap(on id: String) -> RowTap {
+    WatchMapsCatalog.downloadTap(coreState(of: id), failure: failures[id]?.reason ?? .none, stored: false)
   }
 
   /// What the core's tap on a row does: download (also a retry, when it fits now), ask to cancel, or drop; asking to

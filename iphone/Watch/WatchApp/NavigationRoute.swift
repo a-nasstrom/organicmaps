@@ -450,26 +450,24 @@ struct MissingMapsSection: View {
   }
 }
 
-/// A map: its name and size, its progress while it downloads.
+/// A map: its name and size, its progress while it downloads, why it failed; a tap downloads it, also again, as on
+/// Wear OS.
 struct MapDownloadRow: View {
-  @Environment(\.palette) private var palette
   let node: WatchCatalogNode
+  @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var downloader: MapDownloader
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      MarqueeText(text: node.name)
-      switch downloader.states[node.nodeId] {
-      case .downloading(let progress):
-        ProgressView(value: progress)
-          .tint(palette.good)
-      case .checking:
-        ProgressView(value: 1)
-          .tint(palette.good)
-      default:
-        Text(node.sizeBytes.formatted(.byteCount(style: .file)))
+    Button {
+      // One going on is cancelled in Maps.
+      if !downloader.isActive(node.nodeId) {
+        downloader.perform(downloader.tap(on: node.nodeId), on: .init(id: node.nodeId, name: node.name), app: app)
+      }
+    } label: {
+      VStack(alignment: .leading, spacing: 2) {
+        MarqueeText(text: node.name)
+        DownloadLine(id: node.nodeId, sizeBytes: node.sizeBytes, tellsRetry: true)
           .font(.footnote)
-          .foregroundStyle(.secondary)
       }
     }
   }

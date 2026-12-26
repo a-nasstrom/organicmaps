@@ -597,28 +597,34 @@ private fun CancelMark() {
     )
 }
 
-/** The progress, or why it failed and whether a tap retries; the core's text for each cause. */
-internal fun statusText(context: Context, download: MapDownloads.State, failure: FailedDownload? = null): String =
-    when (download) {
-        is MapDownloads.State.Downloading -> {
-            val percent = "${(download.progress * PERCENT).toInt()} %"
-            // Going on without a network it may use: told so, as on watchOS.
-            if (download.isWaiting) {
-                percent + " • " + WearStrings.localizedString(CatalogNative.nativeWaitingForNetworkKey())
-            } else {
-                percent
-            }
-        }
-
-        MapDownloads.State.Checking -> "100 %"
-
-        MapDownloads.State.Failed -> if (failure == null) {
-            context.getString(R.string.downloader_status_failed)
+/**
+ * The progress, or why it failed and, where a tap on the text does it, that it retries; the core's text for each cause.
+ */
+internal fun statusText(
+    context: Context,
+    download: MapDownloads.State,
+    failure: FailedDownload?,
+    tellsRetry: Boolean = true,
+): String = when (download) {
+    is MapDownloads.State.Downloading -> {
+        val percent = "${(download.progress * PERCENT).toInt()} %"
+        // Going on without a network it may use: told so, as on watchOS.
+        if (download.isWaiting) {
+            percent + " • " + WearStrings.localizedString(CatalogNative.nativeWaitingForNetworkKey())
         } else {
-            val reason = reasonText(context, failure.failure, failure.missingBytes)
-            if (failure.canRetry) "$reason • ${context.getString(R.string.downloader_retry)}" else reason
+            percent
         }
     }
+
+    MapDownloads.State.Checking -> "100 %"
+
+    MapDownloads.State.Failed -> if (failure == null) {
+        context.getString(R.string.downloader_status_failed)
+    } else {
+        val reason = reasonText(context, failure.failure, failure.missingBytes)
+        if (failure.canRetry && tellsRetry) "$reason • ${context.getString(R.string.downloader_retry)}" else reason
+    }
+}
 
 private fun reasonText(context: Context, failure: DownloadFailure, missingBytes: Long): String {
     val text = WearStrings.localizedString(CatalogNative.nativeFailureKey(failure.code))
