@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -211,7 +212,7 @@ private fun TypePicker(navigator: Navigator) {
                             if (selected) palette.primaryText.copy(alpha = SELECTED_ALPHA) else Color.Transparent,
                             CircleShape,
                         )
-                        .clickable(role = Role.Button) { navigator.changeType(type) },
+                        .selectable(selected, role = Role.RadioButton) { navigator.changeType(type) },
                 contentAlignment = Alignment.Center,
             ) {
                 // Its name read aloud, as on watchOS: the icons had none.
@@ -251,19 +252,23 @@ private fun Summary(navigator: Navigator) {
 
             else -> {
                 val minutes = (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
+                val length =
+                    PlaceTexts.interval(context, minutes) + SEPARATOR + PlaceTexts.distance(route.distanceMeters)
                 Text(
-                    PlaceTexts.interval(context, minutes) + SEPARATOR + PlaceTexts.distance(route.distanceMeters),
+                    length,
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.marquee(),
+                    modifier = Modifier.marquee().saidInWords(length),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 // After the approach too, with the user's rests; "+1" on the next day.
                 val now = System.currentTimeMillis()
                 val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
+                val time = DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
                 Text(
-                    DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival),
+                    time,
+                    modifier = Modifier.said(context.named(R.string.watch_arrival, time)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -321,11 +326,13 @@ private fun ListRows.approachRow(route: RouteData) {
         val minutes = (route.approach.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
             Marquee(stringResource(R.string.watch_to_start), style = MaterialTheme.typography.labelSmall)
+            val length =
+                PlaceTexts.distance(route.approach.distanceMeters) + SEPARATOR + PlaceTexts.interval(context, minutes)
             Text(
-                PlaceTexts.distance(route.approach.distanceMeters) + SEPARATOR + PlaceTexts.interval(context, minutes),
+                length,
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.good,
-                modifier = Modifier.marquee(),
+                modifier = Modifier.marquee().saidInWords(length),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -485,11 +492,13 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
         Row(Modifier.withinScreen(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             DifficultyDot(elevation, type)
-            Text(
+            val length =
                 PlaceTexts.distance(elevation.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(elevation.ascent) +
-                    "  ↘ " + PlaceTexts.altitudeValue(elevation.descent),
+                    "  ↘ " + PlaceTexts.altitudeValue(elevation.descent)
+            Text(
+                length,
                 style = MaterialTheme.typography.bodyExtraSmall,
-                modifier = Modifier.marquee(),
+                modifier = Modifier.marquee().saidInWords(length),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -686,7 +695,7 @@ private val SLOPE_COLORS =
     listOf(Color(0xFF30D158), Color(0xFF99D933), Color(0xFFFFD60A), Color(0xFFFF9F0A), Color(0xFFFF453A))
 
 // The way of travel's name, as watchOS's WatchRouteType.title.
-private val RouteType.title: Int
+internal val RouteType.title: Int
     get() =
         when (this) {
             RouteType.PEDESTRIAN -> R.string.routing_options_walking

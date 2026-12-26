@@ -10,6 +10,11 @@ struct TrailPreviewCard: View {
   var body: some View {
     if let preview = app.trailPreview {
       let trail = preview.trail
+      let facts = app.previewElevation.flatMap { elevation in
+        elevation.distances.last.map {
+          "\(WatchDistance(value: $0.doubleValue, unit: .meters).formatted) · ↗ \(Measurement.altitude(elevation.ascent))"
+        }
+      }
       Button {
         app.path = [.trail(preview.index)]
       } label: {
@@ -19,8 +24,8 @@ struct TrailPreviewCard: View {
           VStack(alignment: .leading, spacing: 0) {
             MarqueeText(text: trail.name)
               .font(.footnote.weight(.semibold))
-            if let elevation = app.previewElevation, let length = elevation.distances.last?.doubleValue {
-              Text("\(WatchDistance(value: length, unit: .meters).formatted) · ↗ \(Measurement.altitude(elevation.ascent))")
+            if let facts {
+              Text(facts)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             }
@@ -29,8 +34,10 @@ struct TrailPreviewCard: View {
           .minimumScaleFactor(0.7)
           Spacer(minLength: 0)
         }
+        .told([trail.name, facts?.signsInWords].compactMap(\.self).joined(separator: ", "))
       }
       .buttonStyle(.plain)
+      .accessibilityHint(L("details"))
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
       .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
@@ -82,6 +89,7 @@ struct TrailPreviewButtons: View {
     } label: {
       Image(systemName: "xmark")
     }
+    .accessibilityLabel(L("close"))
     Spacer()
     if let trail = app.trailPreview?.trail {
       Button {
@@ -91,6 +99,7 @@ struct TrailPreviewButtons: View {
           .foregroundStyle(palette.fillText)
       }
       .tint(palette.good)
+      .accessibilityLabel(L("p2p_start"))
       .mainAction(app.path.isEmpty)
     }
   }
@@ -105,6 +114,8 @@ struct WayPreviewCard: View {
   var body: some View {
     if let preview = app.wayPreview {
       let summary = preview.summary
+      let length = WatchDistance(value: summary.distanceMeters, unit: .meters).formatted
+      let facts = summary.ascentMeters.map { "\(length) · ↗ \(Measurement.altitude($0))" } ?? length
       Button {
         app.path = [.navigation(summary.id)]
       } label: {
@@ -114,8 +125,7 @@ struct WayPreviewCard: View {
           VStack(alignment: .leading, spacing: 0) {
             MarqueeText(text: preview.name)
               .font(.footnote.weight(.semibold))
-            let length = WatchDistance(value: summary.distanceMeters, unit: .meters).formatted
-            Text(summary.ascentMeters.map { "\(length) · ↗ \(Measurement.altitude($0))" } ?? length)
+            Text(facts)
               .font(.caption2)
               .foregroundStyle(.secondary)
           }
@@ -123,8 +133,10 @@ struct WayPreviewCard: View {
           .minimumScaleFactor(0.7)
           Spacer(minLength: 0)
         }
+        .told("\(preview.name), \(facts.signsInWords)")
       }
       .buttonStyle(.plain)
+      .accessibilityHint(L("details"))
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
       .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
@@ -141,6 +153,7 @@ struct WayPreviewButtons: View {
     Button(role: .cancel, action: app.hideShownWay) {
       Image(systemName: "xmark")
     }
+    .accessibilityLabel(L("close"))
     Spacer()
     if let preview = app.wayPreview {
       Button(action: app.followShownWay) {
@@ -148,6 +161,7 @@ struct WayPreviewButtons: View {
           .foregroundStyle(palette.fillText)
       }
       .tint(palette.good)
+      .accessibilityLabel(L("p2p_start"))
       .mainAction(app.path.isEmpty)
     }
   }
@@ -173,6 +187,7 @@ struct PhoneRouteButtons: View {
     } label: {
       Image(systemName: "xmark")
     }
+    .accessibilityLabel(L("watch_hide_on_watch"))
     // The iPhone ended it meanwhile: nothing left to ask.
     .onChange(of: canStopOnPhone) { _, canStop in
       if !canStop {

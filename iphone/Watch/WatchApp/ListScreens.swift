@@ -430,6 +430,7 @@ struct DownloadLine: View {
     case .downloading, .checking:
       ProgressView(value: progress)
         .tint(palette.good)
+        .accessibilityLabel(L("downloading"))
     default:
       Text(sizeBytes.formatted(.byteCount(style: .file)))
         .foregroundStyle(.secondary)
@@ -457,6 +458,8 @@ private struct DownloadStatusIcon: View {
       ZStack {
         ProgressView(value: progress)
           .progressViewStyle(.circular)
+          // The row's text tells it.
+          .accessibilityHidden(true)
         if cancels {
           cancelMark
         }
@@ -947,6 +950,7 @@ struct BookmarksScreen: View {
       }
       // A row with several buttons needs a style, or a tap triggers all of them.
       .buttonStyle(.plain)
+      .accessibilityLabel(Spoken.named(collection.isVisible ? "hide" : "show", collection.bookmarks.name))
       Button {
         app.path.append(Screen.collection(collection.id))
       } label: {
@@ -959,11 +963,14 @@ struct BookmarksScreen: View {
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
+            .told([Spoken.named("bookmarks", "\(collection.bookmarks.bookmarks.count)"),
+                   Spoken.named("tracks_title", "\(collection.bookmarks.tracks.count)")].joined(separator: ", "))
           }
           Spacer(minLength: 0)
           Image(systemName: "chevron.right")
             .font(.footnote)
             .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
       }
@@ -1122,9 +1129,11 @@ struct TrackScreen: View {
               Text(WatchDistance(value: track.length, unit: .meters).formatted)
                 .font(.headline)
               if let location = model.myLocation, let distance = track.distance(from: location) {
-                Label(WatchDistance(value: distance, unit: .meters).formatted, systemImage: "location")
+                let text = WatchDistance(value: distance, unit: .meters).formatted
+                Label(text, systemImage: "location")
                   .font(.footnote)
                   .foregroundStyle(.secondary)
+                  .accessibilityLabel(Spoken.named("placepage_distance", text))
               }
             }
             .lineLimit(1)
@@ -1368,6 +1377,7 @@ private struct TrailRow: View {
         HStack(spacing: 3) {
           Image(systemName: trail.kind.systemImage)
             .foregroundStyle(Color(argb: trail.argb))
+            .accessibilityHidden(true)
           MarqueeText(text: trail.name)
         }
         .font(.footnote.weight(.semibold))
@@ -1382,6 +1392,9 @@ private struct TrailRow: View {
           }
         }
         .font(.caption2)
+        .told([length.map { Spoken.named("length", WatchDistance(value: $0, unit: .meters).formatted) },
+               Spoken.named("placepage_distance", WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)]
+            .compactMap(\.self).joined(separator: ", "))
       }
     }
     .task(id: ObjectIdentifier(trail)) {

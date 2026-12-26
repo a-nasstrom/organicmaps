@@ -125,6 +125,7 @@ struct StartCountdownScreen: View {
     })
     .accessibilityLabel(countdown.shown.map { "\($0.number)" } ?? "")
     .accessibilityHint(L("p2p_start"))
+    .accessibilityHidden(countdown.shown == nil)
     .accessibilityAddTraits(.updatesFrequently)
   }
 

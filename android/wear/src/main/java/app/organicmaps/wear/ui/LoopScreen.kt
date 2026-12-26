@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.ButtonDefaults
@@ -83,10 +85,13 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
         }
         plain { LengthWheel(asked, unit, isWheelActive, show) }
         plain {
-            Stepper(gradeTitle(asked.grade), { change { harder(it) } }) { GradeScale(asked.grade) }
+            Stepper(gradeTitle(asked.grade), { gradeTitle(asked.harder(it).grade, " ") }, { change { harder(it) } }) {
+                GradeScale(asked.grade)
+            }
         }
         plain {
-            Stepper(stringResource(R.string.watch_loop_direction), { change { turned(it) } }) {
+            val title = stringResource(R.string.watch_loop_direction)
+            Stepper(title, { title + " " + directionName(asked.turned(it).direction) }, { change { turned(it) } }) {
                 Direction(asked.direction)
             }
         }
@@ -144,7 +149,11 @@ private fun SearchAnswer(state: AppState, unit: Double) {
 private fun SearchProgress(progress: Double) {
     LinearProgressIndicator(
         progress = { progress.toFloat() },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .toldProgress(R.string.watch_loop_title, progress.toFloat())
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
 
@@ -192,7 +201,7 @@ private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier,
     val isChosen = type == asked.type
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics { selected = isChosen },
         colors =
             if (isChosen) {
                 IconButtonDefaults.filledTonalIconButtonColors(
@@ -202,12 +211,17 @@ private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier,
             } else {
                 IconButtonDefaults.filledTonalIconButtonColors()
             },
-    ) { Icon(painterResource(type.icon), contentDescription = null) }
+    ) { Icon(painterResource(type.icon), contentDescription = stringResource(type.title)) }
 }
 
-// A title over a value between a minus and a plus.
+// A title over a value between a minus and a plus, told by what they lead to, as the arrows between the trails.
 @Composable
-private fun Stepper(title: String, onStep: (Int) -> Unit, value: @Composable () -> Unit) {
+private fun Stepper(
+    title: String,
+    after: @Composable (Int) -> String,
+    onStep: (Int) -> Unit,
+    value: @Composable () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Marquee(
             title,
@@ -216,19 +230,23 @@ private fun Stepper(title: String, onStep: (Int) -> Unit, value: @Composable () 
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(STEP)) {
-                Icon(painterResource(R.drawable.ic_minus), contentDescription = null)
+                Icon(painterResource(R.drawable.ic_minus), contentDescription = after(-1))
             }
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { value() }
             FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(STEP)) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
+                Icon(painterResource(R.drawable.ic_plus), contentDescription = after(1))
             }
         }
     }
 }
 
 @Composable
-private fun gradeTitle(grade: Int): String =
-    stringResource(R.string.elevation_profile_difficulty) + " • " + stringResource(GRADES[grade])
+private fun gradeTitle(grade: Int, separator: String = " • "): String =
+    stringResource(R.string.elevation_profile_difficulty) + separator + stringResource(GRADES[grade])
+
+@Composable
+private fun directionName(direction: Int): String =
+    stringResource(if (direction < 0) R.string.watch_direction_any else DIRECTIONS[direction])
 
 // Five bars rising from easy to very hard, lit up to the grade; none for any difficulty.
 @Composable
@@ -252,7 +270,7 @@ private fun Direction(direction: Int) {
             )
         }
         Text(
-            stringResource(if (direction < 0) R.string.watch_direction_any else DIRECTIONS[direction]),
+            directionName(direction),
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
         )

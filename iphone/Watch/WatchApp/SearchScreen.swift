@@ -133,6 +133,7 @@ struct SearchResultsScreen: View {
           if let distance {
             Label(distance, systemImage: "location")
               .foregroundStyle(.secondary)
+              .accessibilityLabel(Spoken.named("placepage_distance", distance))
           }
         }
         if found.isClosed {

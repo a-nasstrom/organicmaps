@@ -1,6 +1,7 @@
 package app.organicmaps.wear.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -45,7 +47,7 @@ internal fun BoxScope.PickPlate(state: AppState, panelWidth: Dp, screenWidth: Dp
                 .absolutePadding(right = side, bottom = bottom)
                 .width(screenWidth - side - left)
                 .then(main.modifier)
-                .barTarget(RoundedCornerShape(MAP_CARD_CORNER), isEnabled = picked != null, onClick = take)
+                .barTarget(RoundedCornerShape(MAP_CARD_CORNER), R.string.details, picked != null, take)
                 .overMap()
                 .heightIn(min = MIN_HEIGHT)
                 .background(palette.panel.copy(alpha = MAP_CARD_ALPHA))
@@ -55,11 +57,17 @@ internal fun BoxScope.PickPlate(state: AppState, panelWidth: Dp, screenWidth: Dp
         Column(Modifier.weight(1f)) {
             FittingMarquee(title, MaterialTheme.typography.labelSmall, palette.primaryText)
             // Its line is kept until the first answer.
-            FittingMarquee(
-                picked?.detail ?: " ",
-                MaterialTheme.typography.bodyExtraSmall,
-                MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val detail = picked?.detail ?: " "
+            // Without the position the coordinates.
+            val hasDistance = picked != null && state.model.myPosition() != null
+            val told = if (hasDistance) LocalContext.current.named(R.string.placepage_distance, detail) else detail
+            Box(Modifier.said(told)) {
+                FittingMarquee(
+                    detail,
+                    MaterialTheme.typography.bodyExtraSmall,
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         if (!isBesidePanel) {
             Icon(

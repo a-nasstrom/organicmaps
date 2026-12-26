@@ -131,8 +131,14 @@ private fun ListRows.foundRow(state: AppState, found: FoundPlace, closed: String
                 found.address.takeIf { it.isNotEmpty() },
             ).joinToString(SEPARATOR)
         // Read at once, not at the end of a running line: how far; closed in red, unknown hours tell nothing.
-        val distance = state.model.distanceText(found.lat, found.lon).orEmpty()
-        val status = detailsText(distance, closed.takeIf { found.isClosed }, palette.danger)
+        val distance = state.model.distanceText(found.lat, found.lon)
+        val closedNow = closed.takeIf { found.isClosed }
+        val status = detailsText(distance.orEmpty(), closedNow, palette.danger)
+        val told =
+            listOfNotNull(
+                distance?.let { LocalContext.current.named(R.string.placepage_distance, it) },
+                closedNow,
+            ).joinToString(", ")
         FilledTonalButton(
             onClick = { onShow(found) },
             modifier = modifier,
@@ -145,7 +151,7 @@ private fun ListRows.foundRow(state: AppState, found: FoundPlace, closed: String
                     {
                         Column {
                             if (details.isNotEmpty()) Marquee(details)
-                            if (status.isNotEmpty()) Text(status, maxLines = 1)
+                            if (status.isNotEmpty()) Text(status, Modifier.said(told), maxLines = 1)
                         }
                     }
                 },

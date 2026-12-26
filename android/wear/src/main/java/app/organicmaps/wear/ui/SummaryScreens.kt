@@ -36,6 +36,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearStrings
+import app.organicmaps.wear.map.MapSettings
 import app.organicmaps.wear.route.Composition
 import app.organicmaps.wear.route.Lap
 import app.organicmaps.wear.route.Metric
@@ -143,7 +144,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         composition?.let { if (surfaces.isNotEmpty()) lines { CompositionView(it) } }
         if (summary.laps.isNotEmpty()) lines { LapsTable(summary.laps) }
         if (analysis.splits.isNotEmpty()) {
-            lines { SplitsTable(analysis.splits, summary.type, settings.splitMeters, maxHeartRate) }
+            lines { SplitsTable(analysis.splits, summary.type, settings) }
         }
         // The same end as on watchOS: just ended, Done first and prominent (Save, as the phone asks when its track
         // recording stops, saves the way and is done); the way on the map; Delete, which asks once.
@@ -325,7 +326,8 @@ private fun Totals(summary: WorkoutSummary, analysis: WorkoutAnalysis, imperial:
         tiles.chunked(2).forEach { row ->
             Row(Modifier.withinScreen(), Arrangement.spacedBy(4.dp)) {
                 row.forEach { (title, tone, value) ->
-                    ValueTile(TitledValue(title, tone.color, value.orEmpty()), Modifier.weight(1f))
+                    val isHeartRate = tone == Metric.Tone.HEART
+                    ValueTile(TitledValue(title, tone.color, value.orEmpty(), isHeartRate), Modifier.weight(1f))
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -349,17 +351,20 @@ private fun ListRows.charts(summary: WorkoutSummary, analysis: WorkoutAnalysis, 
 // The zones the workout was in, the hardest on top: the beats, a bar of its share and its time.
 @Composable
 private fun Zones(seconds: List<Double>, maxHeartRate: Int) {
+    val context = LocalContext.current
     val longest = max(seconds.max(), 1.0)
     Table(R.string.watch_heart_rate_zones) {
         for (zone in seconds.indices.reversed().filter { seconds[it] > 0 }) {
+            // The zones meet: each up to a beat below the next one's start.
+            val from = (zoneStart(zone) * maxHeartRate).roundToInt()
+            val to = (zoneStart(zone + 1) * maxHeartRate).roundToInt() - if (zone < seconds.lastIndex) 1 else 0
+            val time = WorkoutTexts.elapsed(seconds[zone])
+            val name = context.named(R.string.watch_heart_rate_zone, "${zone + 1}")
             Row(
-                modifier = Modifier.withinScreen(),
+                modifier = Modifier.withinScreen().told("$name, ${context.beats("$from–$to")}, $time"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // The zones meet: each up to a beat below the next one's start.
-                val from = (zoneStart(zone) * maxHeartRate).roundToInt()
-                val to = (zoneStart(zone + 1) * maxHeartRate).roundToInt() - if (zone < seconds.lastIndex) 1 else 0
                 Cell("$from–$to", Modifier.width(ZONE_WIDTH), MaterialTheme.colorScheme.onSurfaceVariant)
                 Box(Modifier.weight(1f)) {
                     Box(
@@ -369,7 +374,7 @@ private fun Zones(seconds: List<Double>, maxHeartRate: Int) {
                             .background(ZONE_COLORS[zone], CircleShape),
                     )
                 }
-                Cell(WorkoutTexts.elapsed(seconds[zone]))
+                Cell(time)
             }
         }
     }
@@ -380,12 +385,16 @@ private fun zoneStart(zone: Int) = 0.5 + zone / 10.0
 
 @Composable
 private fun LapsTable(laps: List<Lap>) {
+    val context = LocalContext.current
     Table(R.string.watch_laps) {
         laps.forEachIndexed { index, lap ->
-            Row(Modifier.withinScreen()) {
-                Cell("${index + 1}", Modifier.width(NUMBER_WIDTH), Metric.Tone.TIME.color)
-                Cell(PlaceTexts.distance(lap.meters), Modifier.weight(1f))
-                Cell(WorkoutTexts.elapsed(lap.seconds))
+            val number = "${index + 1}"
+            val length = PlaceTexts.distance(lap.meters)
+            val time = WorkoutTexts.elapsed(lap.seconds)
+            Row(Modifier.withinScreen().told("${context.named(R.string.watch_lap, number)}, $length, $time")) {
+                Cell(number, Modifier.width(NUMBER_WIDTH), Metric.Tone.TIME.color)
+                Cell(length, Modifier.weight(1f))
+                Cell(time)
             }
         }
     }
@@ -393,18 +402,34 @@ private fun LapsTable(laps: List<Lap>) {
 
 // Each kilometer or mile, the rest by its share of one, with its pace or speed and heart rate; the fastest in orange.
 @Composable
-private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType?, unitMeters: Double, maxHeartRate: Int) {
+private fun SplitsTable(splits: List<WorkoutAnalysis.Split>, type: RouteType?, settings: MapSettings) {
+    val context = LocalContext.current
     val isSpeed = type != RouteType.PEDESTRIAN
+    val unitMeters = settings.splitMeters
+    val maxHeartRate = settings.maxHeartRate
+    val isImperial = settings.imperialUnits
+    val unit = stringResource(if (isImperial) R.string.mi else R.string.km)
+    val paceUnit = if (isSpeed) " " + WorkoutTexts.speedUnit(context, isImperial) else " /$unit"
     Table(R.string.watch_splits) {
         splits.forEachIndexed { index, split ->
             val color = if (split.isFastest) palette.accent else palette.primaryText
-            Row(Modifier.withinScreen()) {
+            val number = splitNumber(split, index, unitMeters)
+            val pace = splitPace(split, isSpeed, unitMeters)
+            val told =
+                listOfNotNull(
+                    "$number $unit",
+                    pace + paceUnit,
+                    split.heartRate?.let {
+                        context.named(R.string.watch_heart_rate, context.beats("${it.roundToInt()}"))
+                    },
+                ).joinToString(", ")
+            Row(Modifier.withinScreen().told(told)) {
                 Cell(
-                    splitNumber(split, index, unitMeters),
+                    number,
                     Modifier.width(NUMBER_WIDTH),
                     if (split.isFastest) palette.accent else palette.secondaryText,
                 )
-                Cell(splitPace(split, isSpeed, unitMeters), Modifier.weight(1f), color)
+                Cell(pace, Modifier.weight(1f), color)
                 split.heartRate?.let {
                     Cell("♥ ${it.roundToInt()}", color = heartColor(it, maxHeartRate, palette.heartFilled))
                 }

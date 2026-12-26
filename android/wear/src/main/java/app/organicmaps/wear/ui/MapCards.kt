@@ -73,7 +73,13 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
             PointMark(kind, if (index >= 0) stopLetter(index) else "")
         }
         if (place.isDirection) DirectionMark(state.model.view)
-        Box(Modifier.weight(1f)) { Subtitle(facts) }
+        val told =
+            LocalContext.current.placeFacts(
+                types = null,
+                state.model.distanceText(place.lat, place.lon),
+                state.selectionElevation,
+            )
+        Box(Modifier.weight(1f)) { Subtitle(facts, Modifier.said(told)) }
     }
 }
 
@@ -238,7 +244,11 @@ private fun BottomCard(
     details: @Composable RowScope.() -> Unit,
 ) {
     val open =
-        if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier.keepTouches()
+        if (onOpen != null) {
+            Modifier.clickable(onClickLabel = stringResource(R.string.details), role = Role.Button, onClick = onOpen)
+        } else {
+            Modifier.keepTouches()
+        }
     Column(
         modifier =
             modifier
@@ -312,7 +322,10 @@ private fun Subtitle(
 
 @Composable
 private fun Progress(progress: Float) {
-    LinearProgressIndicator(progress = { progress }, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.toldProgress(R.string.downloading, progress).padding(top = 6.dp, bottom = 2.dp),
+    )
 }
 
 internal const val MAP_CARD_ALPHA = 0.8f

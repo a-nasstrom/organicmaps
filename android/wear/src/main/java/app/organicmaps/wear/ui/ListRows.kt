@@ -115,7 +115,7 @@ internal fun Marquee(
 ) {
     Text(
         text,
-        modifier = modifier.marquee(),
+        modifier = modifier.marquee().saidInWords(text),
         style = style,
         color = color,
         maxLines = 1,

@@ -73,7 +73,8 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
                 row.forEach { metric ->
                     val value = metricValue(context, state, metric, now)
                     val title = tileTitle(state, metric)
-                    Tile(TitledValue(title, metric.tone.color, value), Modifier.weight(1f), columns == 1) {
+                    val shown = TitledValue(title, metric.tone.color, value, metric == Metric.HEART_RATE)
+                    Tile(shown, Modifier.weight(1f), columns == 1) {
                         onHold(metric)
                     }
                 }
@@ -86,12 +87,25 @@ internal fun MetricTiles(state: AppState, fields: List<Metric>, onHold: (Metric)
 
 @Composable
 private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHold: (() -> Unit)?) {
+    val context = LocalContext.current
+    val text = if (value.isHeartRate && value.text != WorkoutTexts.NOTHING) context.beats(value.text) else value.text
+    val holding =
+        if (onHold == null) {
+            Modifier
+        } else {
+            Modifier.combinedClickable(
+                onLongClickLabel = stringResource(R.string.watch_show_here),
+                onLongClick = onHold,
+                onClick = {},
+            )
+        }
     Column(
         modifier =
             modifier
                 .clip(RoundedCornerShape(TILE_CORNER))
                 .background(palette.cardSurface)
-                .combinedClickable(onLongClick = onHold, onClick = {}, enabled = onHold != null)
+                .then(holding)
+                .told(stringResource(value.title) + ", " + text)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         val typography = MaterialTheme.typography
@@ -113,8 +127,8 @@ private fun Tile(value: TitledValue, modifier: Modifier, isLarge: Boolean, onHol
 @Composable
 internal fun ValueTile(value: TitledValue, modifier: Modifier) = Tile(value, modifier, isLarge = false, onHold = null)
 
-/** A value under its title in its color. */
-internal class TitledValue(val title: Int, val color: Color, val text: String)
+/** A value under its title in its color; a heart rate has no unit on the screen. */
+internal class TitledValue(val title: Int, val color: Color, val text: String, val isHeartRate: Boolean = false)
 
 /** A field's value as it is shown; a dash when it is not known. */
 internal fun metricValue(context: Context, state: AppState, metric: Metric, now: Long): String {

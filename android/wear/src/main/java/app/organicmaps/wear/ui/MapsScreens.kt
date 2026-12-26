@@ -607,7 +607,7 @@ internal fun statusText(
     tellsRetry: Boolean = true,
 ): String = when (download) {
     is MapDownloads.State.Downloading -> {
-        val percent = "${(download.progress * PERCENT).toInt()} %"
+        val percent = percentText(download.progress)
         // Going on without a network it may use: told so, as on watchOS.
         if (download.isWaiting) {
             percent + " • " + WearStrings.localizedString(CatalogNative.nativeWaitingForNetworkKey())
@@ -625,6 +625,9 @@ internal fun statusText(
         if (failure.canRetry && tellsRetry) "$reason • ${context.getString(R.string.downloader_retry)}" else reason
     }
 }
+
+/** A share done, as "38 %". */
+internal fun percentText(progress: Float): String = "${(progress * PERCENT).toInt()} %"
 
 private fun reasonText(context: Context, failure: DownloadFailure, missingBytes: Long): String {
     val text = WearStrings.localizedString(CatalogNative.nativeFailureKey(failure.code))

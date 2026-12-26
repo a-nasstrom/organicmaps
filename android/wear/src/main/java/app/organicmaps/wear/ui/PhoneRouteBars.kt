@@ -38,7 +38,7 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     // Guiding, its numbers are in the panel.
     if (!state.isPhoneGuiding) {
         val showAll = { state.model.showAll(route.latLons) }
-        BottomLens(screen, showAll, Modifier.align(Alignment.BottomCenter), below = time) {
+        BottomLens(screen, showAll, time, R.string.search_show_on_map) {
             val meters = details?.metersLeft
             if (meters != null) {
                 LensDistance(meters, null)
@@ -49,7 +49,7 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     }
     RimButtons(
         screen,
-        onClose = state::closePhoneRoute,
+        close = RimClose(R.string.watch_hide_on_watch, state::closePhoneRoute),
         startIcon = state.phoneRoute.type.icon,
         onStart = { state.followPhoneRoute(name) },
         isBesidePanel = state.isPhoneGuiding,

@@ -95,16 +95,19 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
     val minutes = (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
     // The ruler only measures.
     val time = if (navigator.type == RouteType.RULER) null else PlaceTexts.interval(context, minutes)
-    BottomLens(screen, onOverview, Modifier.align(Alignment.BottomCenter), below = time) {
+    BottomLens(screen, onOverview, time) {
         LensDistance(route.distanceMeters, route.elevation?.ascent)
     }
     RimButtons(
         screen,
-        onClose = navigator::cancel,
+        close = RimClose(R.string.cancel, navigator::cancel),
         startIcon = navigator.type.icon.takeIf { navigator.canStart },
         onStart = navigator::start,
     )
 }
+
+/** The cross of what is over the map, told by what it does. */
+internal class RimClose(val label: Int = R.string.close, val onClick: () -> Unit)
 
 /**
  * The cross and, with an icon, the green start at the ends of the lens along the rim, or over the strip of a square
@@ -113,7 +116,7 @@ internal fun BoxScope.RoutePreviewBar(navigator: Navigator, screen: Dp, onOvervi
 @Composable
 internal fun BoxScope.RimButtons(
     screen: Dp,
-    onClose: () -> Unit,
+    close: RimClose,
     startIcon: Int?,
     onStart: () -> Unit,
     isBesidePanel: Boolean = false,
@@ -122,11 +125,11 @@ internal fun BoxScope.RimButtons(
     val start = rememberBottomPlaces(screen).start
     RoundButton(
         R.drawable.ic_close,
-        R.string.cancel,
+        close.label,
         Modifier.align(Alignment.Center).let {
             if (isBesidePanel) it.offset(-radius * CLOSE_SIN, radius * CLOSE_COS) else it.offset(-start.x, start.y)
         },
-        onClose,
+        close.onClick,
     )
     if (startIcon != null) {
         val main = rememberMainAction(R.string.p2p_start, onStart)

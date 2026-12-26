@@ -72,6 +72,7 @@ struct AlwaysOnScreen: View {
                 .offset(x: 5, y: 5)
             }
           }
+          .told(details.turn.words(roundaboutExit: details.roundaboutExit))
         VStack(alignment: .leading, spacing: 0) {
           Text(distance.formatted)
             .font(.system(.title, design: .rounded).weight(.semibold))
@@ -92,8 +93,10 @@ struct AlwaysOnScreen: View {
     HStack(spacing: 8) {
       Image(systemName: image)
         .font(.title2)
+        .accessibilityHidden(true)
       Text(text)
         .font(.headline)
+        .accessibilityLabel(text.signsInWords)
         .lineLimit(2)
         .minimumScaleFactor(0.7)
       Spacer(minLength: 0)

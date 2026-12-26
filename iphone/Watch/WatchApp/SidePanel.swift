@@ -124,8 +124,7 @@ struct SidePanel: View {
           .font(digits(13, .semibold))
           .foregroundStyle(palette.primaryText)
       }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("\(L("watch_heart_rate")) \(Int(heartRate.rounded()))")
+      .told(Spoken.heartRate(heartRate))
     } else {
       Color.clear
     }
@@ -139,6 +138,7 @@ struct SidePanel: View {
                 size: (turn.isEmphasised ? 33 : 27) * scale)
         .foregroundStyle(palette.turnArrow)
         .frame(height: 33 * scale)
+        .told((details?.turn ?? .none).words(roundaboutExit: details?.roundaboutExit))
       PanelValue(distance: turn.meters)
         .line(font: digits(turn.isEmphasised ? 15 : 13, .bold), unitFont: digits(turn.isEmphasised ? 13 : 11, .bold))
         .foregroundStyle(palette.primaryText)
@@ -256,6 +256,7 @@ extension View {
   func opensCards(hasCards: Bool, isMain: Bool, onOpen: @escaping () -> Void) -> some View {
     let swipe: CGFloat = 20
     return buttonStyle(.plain)
+      .accessibilityHint(L(hasCards ? "details" : "menu"))
       .mainAction(isMain && hasCards)
       // Before the button's tap: a swipe is not one.
       .highPriorityGesture(DragGesture(minimumDistance: swipe / 2).onEnded { value in

@@ -378,6 +378,11 @@ NS_SWIFT_SENDABLE
 /// The voice's language: a locale of the bundled sound-strings ("en", "ru", "zh-Hant"); English without one.
 /// Set on the router's queue.
 - (void)setVoiceLocale:(NSString *)locale NS_SWIFT_NAME(setVoiceLocale(_:));
+/// A turn (a raw value of WatchTurn) alone in the voice's words, for VoiceOver: "Turn left."
+/// (wearable::VoiceNotices::GetDirectionText); empty for one without words.
++ (NSString *)textOfTurn:(NSInteger)turn
+          roundaboutExit:(NSInteger)exit
+                  locale:(NSString *)locale NS_SWIFT_NAME(text(turn:roundaboutExit:locale:));
 /// Following a track: off it the voice says so, as it is not rebuilt. Set on the router's queue.
 @property(nonatomic) BOOL followsTrack;
 /// "Recalculating the route" and "You have arrived" in the voice's language.

@@ -238,8 +238,7 @@ struct StatusPanel: View {
     // A tap on it is of the notice, not of the map under it, where it dropped a pin.
     .onTapGesture {}
     // One element of the text: hidden, the symbol was still read by its own name ("Location North") before it.
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel([text, value].compactMap { $0 }.joined(separator: ", "))
+    .told([text, value].compactMap { $0 }.joined(separator: ", ").signsInWords)
   }
 
   private var shape: RoundedRectangle {

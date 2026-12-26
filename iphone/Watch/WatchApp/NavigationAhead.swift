@@ -119,9 +119,12 @@ private struct AheadRow: View {
           // The climb gives way to the time on a narrow watch.
           ViewThatFits(in: .horizontal) {
             if way.ascent >= 1 {
-              Text("\(left)  ↗ \(Measurement.altitude(Int(way.ascent.rounded())))")
+              let whole = "\(left)  ↗ \(Measurement.altitude(Int(way.ascent.rounded())))"
+              Text(whole)
+                .accessibilityLabel(whole.signsInWords)
             }
             Text(left)
+              .accessibilityLabel(left.signsInWords)
           }
           .font(.system(size: 11, design: .rounded).monospacedDigit())
           .foregroundStyle(.secondary)
