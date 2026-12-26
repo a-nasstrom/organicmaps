@@ -11,8 +11,8 @@ import java.util.Locale
 internal object WearCore {
     private var isStarted = false
 
-    /** The language of the map labels and the maps' names. */
-    val language: String get() = Locale.getDefault().language
+    /** The language of the maps' names and the search, with the script or the region, which tell the Chinese one. */
+    private val languageTag: String get() = Locale.getDefault().toLanguageTag()
 
     fun mapsDir(context: Context) = File(context.filesDir, "maps").apply { mkdirs() }
 
@@ -27,7 +27,7 @@ internal object WearCore {
             app.applicationInfo.sourceDir,
             app.filesDir.absolutePath + File.separator,
             app.cacheDir.absolutePath + File.separator,
-            language,
+            languageTag,
         )
         isStarted = true
     }

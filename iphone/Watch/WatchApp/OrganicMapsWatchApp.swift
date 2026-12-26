@@ -362,7 +362,7 @@ final class AppModel: ObservableObject {
     map.onMapsChanged = { [weak self] core in
       guard let self else { return }
       if search == nil {
-        search = WatchSearch(map: core.map, language: Locale.current.language.languageCode?.identifier ?? "en")
+        search = WatchSearch(map: core.map, languageTag: Locale.current.identifier(.bcp47))
       }
       search?.mapsChanged()
       self.navigator.mapsDidChange(core)

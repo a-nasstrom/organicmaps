@@ -53,11 +53,11 @@ double constexpr kViewportMeters = 5000;
   return keys;
 }
 
-- (instancetype)initWithMap:(MWMWatchMap *)map language:(NSString *)language
+- (instancetype)initWithMap:(MWMWatchMap *)map languageTag:(NSString *)languageTag
 {
   self = [super init];
   if (self)
-    _search = std::make_unique<wearable::PlaceSearch>(map.framework.GetDataSource(), language.UTF8String);
+    _search = std::make_unique<wearable::PlaceSearch>(map.framework.GetDataSource(), languageTag.UTF8String);
   return self;
 }
 

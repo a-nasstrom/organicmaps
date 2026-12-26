@@ -4,6 +4,8 @@
 
 #include "indexer/feature_decl.hpp"
 
+#include "platform/localization.hpp"
+
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
 
@@ -77,10 +79,15 @@ public:
   // Called with all the results found so far, the last time with `finished`.
   using OnResults = std::function<void(std::vector<FoundPlace> results, bool finished)>;
 
-  PlaceSearch(DataSource & dataSource, std::string const & locale);
+  // A string of the app by its key, in the language of the interface.
+  using GetString = std::function<std::string(std::string const & key)>;
+
+  // `locale` is a language tag of the interface, with the script or the region where they matter: "zh-Hant-TW".
+  PlaceSearch(DataSource & dataSource, std::string const & locale, GetString getString = &platform::GetLocalizedString);
   ~PlaceSearch();
 
-  // Keys of the phone's categories, a hiker's and a rider's first: translated as strings, their names are the queries.
+  // Keys of the phone's categories, a hiker's and a rider's first: the strings of the app by them are the names of the
+  // lists and the queries.
   static std::vector<std::string> const & GetCategoryKeys();
 
   // Call when maps are registered, as the phone does after loading them.
@@ -97,12 +104,19 @@ public:
   void Cancel();
 
 private:
+  // The category the query names as the lists do, whatever its case: in the language of the interface, or in the one
+  // the query is in. Empty for any other query.
+  std::string GetCategoryKey(std::string query, std::string const & inputLocale) const;
+
   DataSource & m_dataSource;
   // The regions each map belongs to (countries.json), for queries with a region's name, as Storage gives them.
   storage::Affiliations m_affiliations;
   std::unique_ptr<storage::CountryInfoGetter> m_countryInfo;
   std::unique_ptr<search::Engine> m_engine;
   std::weak_ptr<search::ProcessorHandle> m_handle;
+  // Of the interface, and the one the engine is set to now.
   std::string m_locale;
+  std::string m_engineLocale;
+  GetString m_getString;
 };
 }  // namespace wearable

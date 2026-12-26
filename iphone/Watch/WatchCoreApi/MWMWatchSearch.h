@@ -30,7 +30,8 @@ NS_SWIFT_NAME(WatchSearch)
 /// Keys of the phone's categories in its order; their translations are the category queries.
 @property(class, nonatomic, readonly) NSArray<NSString *> * categoryKeys;
 
-- (instancetype)initWithMap:(MWMWatchMap *)map language:(NSString *)language;
+/// `languageTag` is BCP 47, as "zh-Hant-TW": the script tells the Chinese one.
+- (instancetype)initWithMap:(MWMWatchMap *)map languageTag:(NSString *)languageTag;
 - (instancetype)init NS_UNAVAILABLE;
 
 /// After maps are added or deleted.
