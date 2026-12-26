@@ -90,6 +90,8 @@ public:
   // a space, with `isCategory`, for objects of the category only. Around the position when it is known, else around
   // the viewport's center; the viewport's size either way. What a category means on a watch only (IsMeantByCategory),
   // the nearest first and all at once: the phone's ranking puts the important before the near.
+  // A typed query that is exactly a category's name in the list, whatever its case, is that category: "Wasser" is the
+  // water around, not the town of Wasserburg.
   void Search(std::string query, bool isCategory, std::optional<m2::PointD> const & position,
               m2::RectD const & viewport, OnResults onResults);
   void Cancel();
