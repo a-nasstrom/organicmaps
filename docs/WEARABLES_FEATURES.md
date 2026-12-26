@@ -2226,6 +2226,24 @@ language in the same script ("Eau" with the interface in English).
 Core: `wearable::GetInputLocale`, called by `PlaceSearch::Search` for the queries that are not of the category list.
 Tests: `PlaceSearch_InputLocale`, `PlaceSearch_TypedInAnotherScript`.
 
+## A category's name typed
+
+What the user sees: a query that is exactly the name of a category of the list ("Wasser", "shelter") gives what a tap on
+that category gives: the places of the category, the nearest first, without the bus stops' covers for "Shelter". Before,
+"Wasser" gave the town of Wasserburg 224 km away first.
+
+Rules:
+- The name as in the list, in the interface's language or the one of the query's script (see
+  [Language of a query](#language-of-a-query)); the case and the spaces around do not matter.
+- The other words of a category ("Food", "bike", "Velo") and a longer query ("Wasserburg") are searched as usual: some of
+  the words belong to two categories, or are names of places.
+
+How it works: the list's name is the first of the category's names in `data/categories.txt`, which its header asks to be
+the one of `strings.txt`. A tap's category is told by the first name only too: in Korean the name of the shopping is also
+a word for the groceries, and only they were listed.
+
+Core: `PlaceSearch::Search`. Test: `PlaceSearch_TypedCategoryName`.
+
 ## Reduced motion
 
 What the user sees: with the system's "Reduce animations" (Wear OS) or "Reduce Motion" (watchOS) nothing of the app moves

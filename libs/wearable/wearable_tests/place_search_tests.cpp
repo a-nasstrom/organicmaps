@@ -57,6 +57,20 @@ std::vector<FoundPlace> Find(PlaceSearch & search, std::string const & query, bo
   return found;
 }
 
+// Around a bus stop with a shelter.
+m2::RectD GetRectAtBusShelter(WearableFramework & framework)
+{
+  auto const bus = classif().GetTypeByPath({"amenity", "shelter", "public_transport"});
+  std::optional<m2::PointD> stop;
+  framework.GetDataSource().ForEachInRect([&](FeatureType & f)
+  {
+    if (!stop && f.GetGeomType() == feature::GeomType::Point && feature::TypesHolder(f).Has(bus))
+      stop = f.GetCenter();
+  }, framework.GetCountryMapsBounds(), scales::GetUpperScale());
+  TEST(stop, ());
+  return mercator::RectByCenterXYAndSizeInMeters(*stop, 1000);
+}
+
 UNIT_TEST(PlaceSearch_CategoryKeys)
 {
   // The categories are read with the classificator, which the framework loads.
@@ -99,17 +113,10 @@ UNIT_TEST(PlaceSearch_NoBusShelters)
   TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
   auto & dataSource = framework.GetDataSource();
   auto const bus = classif().GetTypeByPath({"amenity", "shelter", "public_transport"});
-  std::optional<m2::PointD> stop;
-  dataSource.ForEachInRect([&](FeatureType & f)
-  {
-    if (!stop && f.GetGeomType() == feature::GeomType::Point && feature::TypesHolder(f).Has(bus))
-      stop = f.GetCenter();
-  }, framework.GetCountryMapsBounds(), scales::GetUpperScale());
-  TEST(stop, ());
 
   // Right at a bus stop: its shelter is the nearest one, and is not listed; in the user's language, and in English
   // where the categories do not have it.
-  auto const viewport = mercator::RectByCenterXYAndSizeInMeters(*stop, 1000);
+  auto const viewport = GetRectAtBusShelter(framework);
   for (auto const & [locale, name] : {std::pair{"en", "Shelter "}, {"ru", "Укрытие "}, {"af", "Shelter "}})
   {
     PlaceSearch search(dataSource, locale);
@@ -306,6 +313,53 @@ UNIT_TEST(PlaceSearch_TypedInAnotherScript)
     TEST_EQUAL(points(locale, "Кафе"), expected, (locale));
   // And a town's name the town.
   TEST_EQUAL(points("en", "Вена").front(), points("en", "Vienna").front(), ());
+}
+
+UNIT_TEST(PlaceSearch_TypedCategoryName)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto & dataSource = framework.GetDataSource();
+  auto const viewport = GetRectAtBusShelter(framework);
+  auto const find = [&](std::string const & locale, std::string const & query, bool isCategory)
+  {
+    PlaceSearch search(dataSource, locale);
+    search.OnMapsChanged();
+    std::vector<FeatureID> result;
+    for (auto const & place : Find(search, query, isCategory, viewport))
+      result.push_back(place.m_featureId);
+    TEST(!result.empty(), (locale, query));
+    return result;
+  };
+
+  // The name of the list is the category, in the language of the interface or of the query.
+  auto const shelters = find("en", "Shelter ", true /* isCategory */);
+  for (auto const & [locale, query] : {std::pair{"en", "Shelter"},
+                                       {"en", " sHELTER  "},
+                                       {"de", "schutzhütte"},
+                                       {"ru", "УКРЫТИЕ"},
+                                       {"en", "Укрытие"},
+                                       {"af", "Shelter"}})
+    TEST_EQUAL(find(locale, query, false /* isCategory */), shelters, (locale, query));
+
+  auto const hasAny = [&](std::vector<FeatureID> const & ids, auto const & isWanted)
+  {
+    bool has = false;
+    for (auto const & id : ids)
+      dataSource.ReadFeature([&](FeatureType & f) { has |= isWanted(feature::TypesHolder(f)); }, id);
+    return has;
+  };
+
+  // Another word for it is searched as usual: the bus stop's shelter is found too.
+  auto const isBusShelter = [bus = classif().GetTypeByPath({"amenity", "shelter", "public_transport"})](
+                                feature::TypesHolder const & types) { return types.Has(bus); };
+  TEST(!hasAny(shelters, isBusShelter), ());
+  TEST(hasAny(find("en", "Shelters", false /* isCategory */), isBusShelter), ());
+
+  // The shopping's name in Korean is a word for the groceries too: not only they are found.
+  TEST(hasAny(find("ko", "쇼핑 ", true /* isCategory */),
+              [](feature::TypesHolder const & types) { return !IsMeantByCategory("category_food", types); }),
+       ());
 }
 
 // A query with the name of a region is matched against the regions the maps belong to (countries.json's
