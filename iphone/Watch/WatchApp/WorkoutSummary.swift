@@ -284,7 +284,7 @@ struct NavigationsScreen: View {
           NavigationLink(value: Screen.navigation(summary.id)) {
             NavigationRow(summary: summary)
           }
-          .deletedBySwipe(asking: L("placepage_delete_track_confirmation_alert_message")) { navigator.delete(summary) }
+          .deletedBySwipe(asking: L("watch_delete_workout_question")) { navigator.delete(summary) }
         }
       } else {
         ProgressView()
@@ -410,7 +410,7 @@ struct WorkoutSummaryScreen: View {
         details
       }
     }
-    .confirmationDialog(L("placepage_delete_track_confirmation_alert_message"), isPresented: $isDeleting,
+    .confirmationDialog(L("watch_delete_workout_question"), isPresented: $isDeleting,
                         titleVisibility: .visible) {
       Button(L("delete"), role: .destructive, action: delete)
       Button(L("cancel"), role: .cancel) {}

@@ -125,8 +125,9 @@ internal fun ConfirmDialog(
     ScaledDialog(visible, onDismiss) {
         AlertDialogContent(
             confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onConfirm) },
+            // The name whole too, not running: what goes for good is read at once.
             title = {
-                if (name == null) QuestionText(question) else Marquee(name, style = MaterialTheme.typography.titleSmall)
+                if (name == null) QuestionText(question) else QuestionText(name, MaterialTheme.typography.titleSmall)
             },
             dismissButton = { AlertDialogDefaults.DismissButton(onClick = onDismiss) },
             text = name?.let { { QuestionText(question) } },

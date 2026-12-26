@@ -248,8 +248,6 @@
     <string name="start_track_recording">Merekam jalur</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Perekaman Jalur</string>
-    <!-- The track deletion confirmaion alert message. -->
-    <string name="placepage_delete_track_confirmation_alert_message">Apakah Anda yakin ingin menghapus trek ini?</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Peta</string>
 
@@ -411,6 +409,8 @@
     <string name="watch_navigation_interrupted">Navigasi berhenti saat aplikasi ditutup.</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">Hapus? Tindakan ini tidak dapat dibatalkan.</string>
+    <!-- Watch apps: asked before a workout is deleted, in its summary and in the list of workouts, over Delete and Cancel. -->
+    <string name="watch_delete_workout_question">Hapus olahraga ini?</string>
     <!-- Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
     <string name="watch_route_not_restored">Rute tidak dapat dipulihkan; perekaman berlanjut.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->

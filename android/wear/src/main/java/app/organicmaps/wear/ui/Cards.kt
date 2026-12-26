@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.FilledTonalButton
@@ -102,10 +103,10 @@ private fun Card(look: CardLook, isEnabled: Boolean, modifier: Modifier, onClick
 
 /** What a dialog asks or tells, in whole lines: a title has three by default, and a longer question was cut. */
 @Composable
-internal fun QuestionText(text: String) {
+internal fun QuestionText(text: String, style: TextStyle = MaterialTheme.typography.bodyMedium) {
     Text(
         text,
-        style = MaterialTheme.typography.bodyMedium,
+        style = style,
         textAlign = TextAlign.Center,
         maxLines = Int.MAX_VALUE,
     )

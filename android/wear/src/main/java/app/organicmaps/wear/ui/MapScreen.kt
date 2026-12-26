@@ -72,6 +72,7 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.map.MissingMap
+import app.organicmaps.wear.map.ZOOM_PLACE_SIZE
 import app.organicmaps.wear.route.Navigator
 import kotlin.math.abs
 import kotlin.math.floor
@@ -170,7 +171,7 @@ private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp
         BottomCards(state, missingMap, maxWidth, maxHeight, links)
     }
     // The card offers the map here; without it, where to get maps.
-    if (missingMap == null) NoMapsOverlay(state, maxWidth, links.maps)
+    if (missingMap == null) NoMapsOverlay(state, panel, maxWidth, maxHeight, links.maps)
 }
 
 // One at a time: the place, the planned route, a map to download.
@@ -221,10 +222,33 @@ private fun BoxScope.BottomCards(
     }
 }
 
+// In the middle of the map between the panel and the zoom button with its + and -.
 @Composable
-private fun BoxScope.NoMapsOverlay(state: AppState, maxWidth: Dp, onMaps: () -> Unit) {
+private fun BoxScope.NoMapsOverlay(
+    state: AppState,
+    panel: OutingPanel?,
+    maxWidth: Dp,
+    maxHeight: Dp,
+    onMaps: () -> Unit,
+) {
     if (state.hasMaps) return
-    NoMapsHint(onMaps, Modifier.align(Alignment.Center).padding(horizontal = maxWidth * HINT_SIDE_SHARE))
+    val side = maxWidth * HINT_SIDE_SHARE
+    val zoomLeft =
+        with(LocalDensity.current) {
+            state.zoomDial
+                ?.toList()
+                ?.chunked(ZOOM_PLACE_SIZE)
+                ?.map { it.drop(2) }
+                ?.filter { (_, y) -> abs(y - maxHeight.toPx() / 2) < HINT_REACH.toPx() }
+                ?.minOfOrNull { (x, _) -> x.toDp() - MAP_CIRCLE / 2 } ?: maxWidth
+        }
+    NoMapsHint(
+        onMaps,
+        Modifier.align(Alignment.Center).padding(
+            start = maxOf(side, maxWidth * (panel?.beside?.share ?: 0.0).toFloat() + NOTICE_GAP),
+            end = maxOf(side, maxWidth - zoomLeft + NOTICE_GAP),
+        ),
+    )
 }
 
 // Over the top of the map's part one notice of the outing; the planning in its middle.
@@ -493,6 +517,9 @@ private const val NOTICE_LEFT_SHARE = 0.07f
 private const val NOTICE_RIGHT_SHARE = 0.93f
 private val NOTICE_GAP = 4.dp
 private const val HINT_SIDE_SHARE = 0.12f
+
+// Half the height of the hint and of a button beside it.
+private val HINT_REACH = 44.dp
 private val SHADE_HEIGHT = 64.dp
 private const val ZOOM_PER_ROTARY_STEP = 0.25f
 private const val TICK_ZOOM = 0.5

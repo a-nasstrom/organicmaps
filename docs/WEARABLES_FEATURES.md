@@ -962,6 +962,8 @@ dimmed) no map and no workout metrics, only what to do next, light text on black
 - recording without a route, the minutes and the distance so far.
 While the workout stands, its minutes stand too, and the panel's sign above them, or above what is left, tells why:
 the user's pause, the auto-pause or no position (navigating, the lost position is told in the turn's place).
+The time and the distance left are always whole: on a narrow watch the flag before them gives way, and "To the start"
+goes above.
 The guidance, its taps, the off-route rules and the rerouting work as on the bright screen. Raising the wrist
 shows the map at the position with the details; a tap only wakes the screen.
 
@@ -1229,7 +1231,8 @@ History: step 5 of the plan.
 
 What the user sees: navigating, after the route's numbers, a page "Ahead ›" with what matters most on the way,
 each as a row: its sign in its kind's color, its name (or kind; a name of a number alone, as a shelter's "1",
-with its kind), and the way to it: distance, time by the route, climbing. The page never scrolls (the pages
+with its kind), and the way to it: distance, time by the route, climbing (not where the row is too narrow for all
+three). The page never scrolls (the pages
 turn by swiping): as many rows as fit on the watch, in this order of importance: the next water, toilets and
 two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), else the next stop or the finish;
 shown in their order along the route. The title opens the whole list, to the finish, with the way back. A tap
@@ -1747,6 +1750,9 @@ Wear OS: `ZoomDial.kt`, a dial that stays open (`DialLook.staysOpen` in `SpeedDi
 12 o'clock or nearer to it where the watch is small, so that three more targets of 48 dp fit after the position; in the
 corners of a square watch. The system's back folds the zoom button first.
 
+The hint that the watch has no maps stands beside the button, clear of the outing's panel too. On the Apple Watch the
+panel leaves no room there: the hint is under the button then, and away while + and - are open.
+
 Tests: `navigation_screen_tests.cpp` (`NavigationScreen_ZoomDial*`: every size, the targets whole and apart, the arrow
 free beside the panel, a notice, a card), `TopPlacesTest.kt`.
 
@@ -1956,7 +1962,8 @@ under them, to their right or nowhere, as the phone's setting. Sharing the posit
 opens the phone's share sheet with the phone's link.
 
 Deleting, the same on both watches: what cannot be brought back (a workout with its Health data, a downloaded map, a
-list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once.
+list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once. The
+question tells the whole name, in as many lines as it takes.
 
 Rules: a list sent again replaces the one of its name, which the phone keeps unique, and keeps its place and
 visibility (`WatchLibrary` matches by name too); the watch's own list, My places, has a fixed id
