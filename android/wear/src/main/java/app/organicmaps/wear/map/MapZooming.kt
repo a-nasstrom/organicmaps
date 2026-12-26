@@ -44,8 +44,9 @@ internal class MapZooming {
         byHand()
     }
 
-    fun animate(target: Double, isByHand: Boolean) {
-        animation = ZoomAnimation(zoom, target, SystemClock.uptimeMillis(), isByHand)
+    /** Begun at [start] of the uptime. */
+    fun animate(target: Double, start: Long, isByHand: Boolean) {
+        animation = ZoomAnimation(zoom, target, start, isByHand)
     }
 
     /** True once the zoom is there. */

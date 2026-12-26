@@ -2,10 +2,13 @@ import SwiftUI
 
 /// One line that runs along when it does not fit, as the watch's Now Playing titles: still at the start for
 /// a moment, then round to the start again. For names and the titles of rows, in any language, rather than wrapping
-/// into several lines; what explains them is in RowText. Still in Always-On; with Reduce Motion it wraps instead.
+/// into several lines; what explains them is in RowText. Still in Always-On, and with Reduce Motion, cut with an
+/// ellipsis then.
 struct Marquee<Content: View>: View {
   /// A line too long first shrinks down to this share of its size, then runs: a title of a tile (S15).
   var fitScale: CGFloat = 1
+  /// Of a line that may not run with Reduce Motion: nil, all it takes, where it is read whole.
+  var stillLines: Int? = 1
   @ViewBuilder let content: Content
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,7 +23,8 @@ struct Marquee<Content: View>: View {
     Group {
       if reduceMotion {
         content
-          .lineLimit(3)
+          .lineLimit(stillLines)
+          .minimumScaleFactor(fitScale)
           .frame(maxWidth: .infinity, alignment: .leading)
       } else {
         // A second copy follows the first: the line comes round without a jump.
@@ -90,13 +94,24 @@ enum MarqueeRun {
   }
 }
 
+/// What the app moves by itself: at once with Reduce Motion.
+@MainActor
+func withMotion(_ change: () -> Void) {
+  if WKAccessibilityIsReduceMotionEnabled() {
+    change()
+  } else {
+    withAnimation { change() }
+  }
+}
+
 /// A text in one running line (Marquee).
 struct MarqueeText: View {
   let text: String
   var fitScale: CGFloat = 1
+  var stillLines: Int? = 1
 
   var body: some View {
-    Marquee(fitScale: fitScale) { Text(text) }
+    Marquee(fitScale: fitScale, stillLines: stillLines) { Text(text) }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(text)
   }

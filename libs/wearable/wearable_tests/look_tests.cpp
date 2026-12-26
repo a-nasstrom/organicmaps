@@ -106,6 +106,9 @@ UNIT_TEST(Look_Position)
     TEST_EQUAL(GetLook(view).m_position, 0xFFFFFFFF, (view));
     TEST(GetLook(view).m_positionRim != 0xFFFFFFFF, (view));
   }
+  // The A of a chosen start is of the edge's color on the position's.
+  for (auto const view : kViews)
+    TEST_GREATER_OR_EQUAL(Contrast(GetLook(view).m_positionRim, GetLook(view).m_position), 3.0, (view));
 }
 
 // The colors both apps had as constants before the looks: nothing changes on the screen but the position.
@@ -182,6 +185,8 @@ UNIT_TEST(Look_TextIsLegible)
     bool const isToday = view == View::Light || view == View::Dark;
     TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, look.m_goodSurface), isToday ? 4.3 : kMinContrast, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, look.m_warningSurface), isToday ? 3.1 : kMinContrast, (view));
+    // As lively as the other places ahead: the owner prefers it to 4.5.
+    TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, look.m_waterSurface), 3.0, (view));
   }
 }
 }  // namespace look_tests

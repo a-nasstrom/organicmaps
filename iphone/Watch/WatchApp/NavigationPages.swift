@@ -148,7 +148,7 @@ struct NavigationStatsScreen: View {
             Group {
               healthAccess
               Button {
-                withAnimation { page = 0 }
+                withMotion { page = 0 }
               } label: {
                 row("details", "chart.bar.xaxis")
               }

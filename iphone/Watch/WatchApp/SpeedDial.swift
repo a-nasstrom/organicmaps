@@ -87,7 +87,7 @@ struct SpeedDial: View {
       let button = Button { isOpen.toggle() } label: {
         Image(systemName: isOpen ? "xmark" : staying?.opener ?? "ellipsis")
           .font(.system(size: staying == nil ? 18 : 16, weight: staying == nil ? .bold : .semibold))
-          .contentTransition(.symbolEffect(.replace))
+          .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
           .foregroundStyle(staying == nil ? .white : palette.primaryText)
       }
       .accessibilityLabel(isOpen ? L("close") : label)

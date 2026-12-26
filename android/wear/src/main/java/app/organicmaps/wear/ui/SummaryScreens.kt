@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
@@ -56,7 +55,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
     LaunchedEffect(Unit) { history.load() }
     ListScreen(stringResource(R.string.history)) {
         val items = history.items
-        if (items == null) plain { CircularProgressIndicator(modifier = Modifier.size(SPINNER)) }
+        if (items == null) plain { Waiting(Modifier.size(SPINNER)) }
         if (items?.isEmpty() == true) {
             plain { Text(stringResource(R.string.watch_no_workouts), style = MaterialTheme.typography.bodySmall) }
         }

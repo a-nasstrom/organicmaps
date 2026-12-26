@@ -55,7 +55,7 @@ internal fun ListRows.aheadRow(state: AppState, point: AheadPoint, onShow: () ->
                                 PlaceTexts.interval(context, (it.seconds / SECONDS_PER_MINUTE).roundToInt()),
                                 it.ascent.takeIf { ascent -> ascent >= 1 }?.let { "↗ " + PlaceTexts.altitudeValue(it) },
                             )
-                        Text(parts.joinToString("  "), maxLines = 1, modifier = Modifier.marquee())
+                        Marquee(parts.joinToString("  "))
                     }
                 },
             colors = ButtonDefaults.filledTonalButtonColors(iconColor = aheadColor(point.kind)),

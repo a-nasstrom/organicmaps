@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
@@ -35,9 +37,12 @@ import app.organicmaps.wear.route.Navigator
 internal fun WearApp(state: AppState) {
     ScaledToWatch {
         MaterialTheme {
+            val reducesMotion = LocalReduceMotion.current
+            SideEffect { state.model.flights.areAtOnce = reducesMotion }
             CompositionLocalProvider(
                 LocalMainActions provides state.mainActions,
                 LocalPalette provides Palette.of(state.view),
+                LocalMovesOn provides (state.ambient == null && !reducesMotion),
             ) {
                 Screens(state)
                 // Over whatever screen was open: raising the wrist shows it again.

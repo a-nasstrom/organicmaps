@@ -35,9 +35,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListSubHeader
@@ -236,7 +236,7 @@ private fun Summary(navigator: Navigator) {
     ) {
         when {
             navigator.phase == Navigator.Phase.BUILDING -> {
-                CircularProgressIndicator(modifier = Modifier.size(SPINNER))
+                Waiting(Modifier.size(SPINNER))
                 Marquee(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.bodySmall)
             }
 
@@ -256,6 +256,7 @@ private fun Summary(navigator: Navigator) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.marquee(),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 // After the approach too, with the user's rests; "+1" on the next day.
                 val now = System.currentTimeMillis()
@@ -273,6 +274,7 @@ private fun Summary(navigator: Navigator) {
                         textAlign = TextAlign.Center,
                         modifier = Modifier.marquee(),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -324,6 +326,7 @@ private fun ListRows.approachRow(route: RouteData) {
                 color = palette.good,
                 modifier = Modifier.marquee(),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -384,7 +387,7 @@ private fun ListRows.points(
                 if (start == null) {
                     Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, tint = palette.position)
                 } else {
-                    Letter("A", palette.position)
+                    Letter("A", palette.position, palette.positionRim)
                 }
             },
             label = { PointLabel(start?.name, R.string.p2p_your_location) },
@@ -420,9 +423,9 @@ private fun PointLabel(name: String?, unnamed: Int) {
 }
 
 @Composable
-private fun Letter(letter: String, color: Color) {
+private fun Letter(letter: String, color: Color, textColor: Color = Color.White) {
     Box(modifier = Modifier.size(LETTER).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Text(letter, style = MaterialTheme.typography.labelSmall, color = Color.White)
+        Text(letter, style = MaterialTheme.typography.labelSmall, color = textColor)
     }
 }
 
@@ -481,6 +484,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
                 style = MaterialTheme.typography.bodyExtraSmall,
                 modifier = Modifier.marquee(),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Canvas(Modifier.fillMaxWidth().withinScreen().height(CHART_HEIGHT).padding(vertical = 4.dp)) {

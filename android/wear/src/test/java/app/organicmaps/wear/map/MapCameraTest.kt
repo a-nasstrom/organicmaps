@@ -194,6 +194,15 @@ class MapCameraTest {
         assertEquals(14.2, lon, 1e-9)
     }
 
+    @Test
+    fun aFlightWithTheAnimationsReducedIsThereAtOnce() {
+        val now = 1_000_000L
+        val start = Flights().apply { areAtOnce = true }.start
+        assertEquals(17.0 to true, ZoomAnimation(from = 12.0, to = 17.0, start, isByHand = true).at(now))
+        assertFalse(ZoomAnimation(from = 12.0, to = 17.0, start = now, isByHand = true).at(now + 100).second)
+        assertEquals(1.0, Slide(46.6 to 14.3, FollowedView.NORTH_UP, to = null, start).share(now), 0.0)
+    }
+
     private companion object {
         const val EPS_PX = 0.01f
         const val EPS_DEG = 1e-9

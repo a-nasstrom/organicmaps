@@ -23,7 +23,6 @@ import androidx.wear.compose.material3.AlertDialogContent
 import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
@@ -49,7 +48,7 @@ internal fun MainAnswer(
             WrappingText(stringResource(label), LocalTextStyle.current.copy(textAlign = TextAlign.Center))
         }
         val isWaiting = state == AnswerState.WAITING
-        if (isWaiting) CircularProgressIndicator(Modifier.size(SPINNER))
+        if (isWaiting) Waiting(Modifier.size(SPINNER))
         Box(if (isWaiting) Modifier.padding(start = 4.dp) else Modifier.widerThanGiven()) { main?.Hint(word) ?: word() }
     }
 }

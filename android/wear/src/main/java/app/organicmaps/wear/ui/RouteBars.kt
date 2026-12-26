@@ -22,9 +22,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -57,7 +57,7 @@ private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(PROGRESS))
+        Waiting(Modifier.size(PROGRESS))
         Marquee(stringResource(text), style = MaterialTheme.typography.labelSmall)
         name?.takeIf { it.isNotEmpty() }?.let {
             Text(
@@ -65,6 +65,7 @@ private fun WaitPanel(text: Int, name: String?, onCancel: () -> Unit, modifier: 
                 style = MaterialTheme.typography.bodyExtraSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.marquee(),
             )
         }
