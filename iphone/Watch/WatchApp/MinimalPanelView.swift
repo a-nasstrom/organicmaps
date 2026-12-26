@@ -53,9 +53,14 @@ struct MinimalPanelView: View {
         .foregroundStyle(color ?? palette.turnArrow)
     } else if let turn = panel.turn {
       VStack(spacing: 1 * scale) {
-        TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
-                  size: (turn.isDistanceShown ? 20 : 27) * scale)
-          .foregroundStyle(color ?? palette.turnArrow)
+        HStack(spacing: 1 * scale) {
+          TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
+                    size: (turn.isDistanceShown ? 20 : 27) * scale)
+            .foregroundStyle(color ?? palette.turnArrow)
+          if let pause {
+            OutingStateSign(state: pause, size: 10 * scale)
+          }
+        }
         if turn.isDistanceShown {
           PanelValue(distance: turn.meters)
             .line(font: digits(12), unitFont: digits(10))
@@ -65,13 +70,28 @@ struct MinimalPanelView: View {
     } else {
       let value = PanelValue(panel.mainField)
       VStack(spacing: -1 * scale) {
+        if let pause {
+          OutingStateSign(state: pause, size: 12 * scale)
+        }
         Text(value.number)
           .font(digits(value.number.count < 3 ? 22 : 19))
           .foregroundStyle(color ?? palette.primaryText)
-        Text(value.unit)
-          .font(.system(size: 9 * scale, weight: .semibold, design: .rounded))
-          .foregroundStyle(color ?? palette.secondaryText)
+        if pause == nil {
+          Text(value.unit)
+            .font(.system(size: 9 * scale, weight: .semibold, design: .rounded))
+            .foregroundStyle(color ?? palette.secondaryText)
+        }
       }
+    }
+  }
+
+  /// The user's pause or the automatic one, told apart by the usual panel's signs: over the number, which is a speed
+  /// then, in place of its unit, or beside the turn.
+  private var pause: WatchOutingState? {
+    switch panel.state {
+    case .paused: .paused
+    case .autoPaused: .autoPaused
+    default: nil
     }
   }
 
@@ -105,6 +125,7 @@ struct MinimalPanelView: View {
     case .wrongWay: L("watch_turn_around")
     case .offRoute: L("watch_off_route")
     case .paused: L("watch_paused")
+    case .autoPaused: L("watch_auto_pause")
     default: nil
     }
     let value = panel.turn.map { PanelValue(distance: $0.meters) } ?? PanelValue(panel.mainField)

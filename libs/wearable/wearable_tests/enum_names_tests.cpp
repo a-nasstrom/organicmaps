@@ -29,7 +29,7 @@ std::string Names(std::string line, Enum last)
 UNIT_TEST(EnumNames_FixtureIsTheCore)
 {
   std::string const names = Names("Card", Card::Lap) + Names("MenuEntry", MenuEntry::Settings) +
-                            Names("Metric", Metric::RemainingAscent) + Names("MinimalState", MinimalState::Paused) +
+                            Names("Metric", Metric::RemainingAscent) + Names("MinimalState", MinimalState::AutoPaused) +
                             Names("Notice", Notice::PlaceAhead) + Names("OutingPhase", OutingPhase::Navigating) +
                             Names("OutingState", OutingState::AutoPaused) + Names("Page", Page::HeartRate) +
                             Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::NumbersCovered) +

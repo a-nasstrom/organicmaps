@@ -31,6 +31,7 @@ SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, PositionLost);
 SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, WrongWay);
 SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, OffRoute);
 SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, Paused);
+SAME_NUMBER(MWMWatchMinimalState, wearable::screen::MinimalState, AutoPaused);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, None);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteNotRestored);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Rerouting);

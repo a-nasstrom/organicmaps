@@ -308,7 +308,7 @@ internal data class MinimalPanel(
     val share: Double,
 ) {
     /** WRONG_WAY: the sign to turn around takes the number's place. */
-    enum class State { USUAL, REROUTING, POSITION_LOST, WRONG_WAY, OFF_ROUTE, PAUSED }
+    enum class State { USUAL, REROUTING, POSITION_LOST, WRONG_WAY, OFF_ROUTE, PAUSED, AUTO_PAUSED }
 
     companion object {
         /** [isRerouting]: [PanelNotice.REROUTING] waits to be told. */

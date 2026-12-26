@@ -414,7 +414,7 @@ UNIT_TEST(MinimalPanel_State)
   test(Usual, true);
   // A turn comes on foot too, while the pause has not ended by itself.
   input.m_isAutoPaused = true;
-  test(Paused, true);
+  test(AutoPaused, true);
   input.m_isAutoPaused = false;
   input.m_isPausedByUser = true;
   test(Paused, true);
@@ -462,6 +462,7 @@ UNIT_TEST(MinimalPanel_Color)
     TEST_EQUAL(GetMinimalColor(look, WrongWay), look.m_danger, (view));
     TEST_EQUAL(GetMinimalColor(look, OffRoute), look.m_danger, (view));
     TEST_EQUAL(GetMinimalColor(look, Paused), look.m_pause, (view));
+    TEST_EQUAL(GetMinimalColor(look, AutoPaused), look.m_pause, (view));
   }
 }
 
