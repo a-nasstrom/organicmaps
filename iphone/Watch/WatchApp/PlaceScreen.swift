@@ -433,9 +433,8 @@ struct PlaceCard: View {
             }
             Spacer(minLength: 0)
           }
-          .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touchTarget(top: 6, leading: 10, bottom: 6))
         .accessibilityHint(L("details"))
       }
     }
@@ -620,10 +619,10 @@ struct RoutePointHint: View {
           .font(.headline)
         Spacer(minLength: 0)
         if key != Self.waitingKey {
-          hintButton("magnifyingglass") { app.path = [.search] }
+          hintButton("magnifyingglass", leading: 15, trailing: 3) { app.path = [.search] }
             .accessibilityLabel(L("search"))
         }
-        hintButton("xmark") {
+        hintButton("xmark", leading: 3, trailing: 14) {
           if navigator.isAppending {
             navigator.isAppending = false
           } else {
@@ -638,14 +637,15 @@ struct RoutePointHint: View {
     }
   }
 
-  private func hintButton(_ image: String, action: @escaping () -> Void) -> some View {
+  private func hintButton(_ image: String, leading: CGFloat, trailing: CGFloat,
+                          action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: image)
         .font(.footnote.weight(.semibold))
         .frame(width: 26, height: 26)
         .background(palette.primaryText.opacity(0.15), in: Circle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.touchTarget(top: 9, leading: leading, bottom: 9, trailing: trailing))
   }
 
   private static let waitingKey = "watch_waiting_for_gps"

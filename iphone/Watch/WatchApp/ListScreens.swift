@@ -946,10 +946,9 @@ struct BookmarksScreen: View {
         Image(systemName: collection.isVisible ? "eye" : "eye.slash")
           .foregroundStyle(collection.isVisible ? .primary : .secondary)
           .frame(width: 28, height: 36)
-          .contentShape(Rectangle())
       }
       // A row with several buttons needs a style, or a tap triggers all of them.
-      .buttonStyle(.plain)
+      .buttonStyle(.touchTarget(top: 4, leading: 8, bottom: 4, trailing: 3))
       .accessibilityLabel(Spoken.named(collection.isVisible ? "hide" : "show", collection.bookmarks.name))
       Button {
         app.path.append(Screen.collection(collection.id))

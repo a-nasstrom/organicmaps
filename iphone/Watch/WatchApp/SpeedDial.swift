@@ -151,6 +151,9 @@ struct SpeedDial: View {
       .padding(.horizontal, 7)
       .padding(.vertical, 3)
       .background(palette.panel.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
+      // As high as its button's target.
+      .frame(minHeight: SpeedDialPlaces.step)
+      .contentShape(Rectangle())
       .onTapGesture {
         guard action.isEnabled else { return }
         isOpen = false

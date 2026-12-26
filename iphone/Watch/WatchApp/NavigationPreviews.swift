@@ -36,7 +36,7 @@ struct TrailPreviewCard: View {
         }
         .told([trail.name, facts?.signsInWords].compactMap(\.self).joined(separator: ", "))
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.touchTarget(top: 6, leading: 8, bottom: 5, trailing: 8))
       .accessibilityHint(L("details"))
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
@@ -135,7 +135,7 @@ struct WayPreviewCard: View {
         }
         .told("\(preview.name), \(facts.signsInWords)")
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.touchTarget(top: 6, leading: 8, bottom: 5, trailing: 8))
       .accessibilityHint(L("details"))
       .padding(.horizontal, 8)
       .padding(.vertical, 4)

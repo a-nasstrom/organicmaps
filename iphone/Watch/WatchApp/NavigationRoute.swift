@@ -354,7 +354,7 @@ struct RouteOverviewScreen: View {
         .font(.footnote)
         .foregroundStyle(palette.danger)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.touchTarget(top: 14, leading: 22, bottom: 14, trailing: 8))
     .accessibilityLabel(L("delete"))
   }
 }
