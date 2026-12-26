@@ -113,27 +113,39 @@ private fun PointMark(kind: Navigator.PointKind, letter: String) {
 
 /**
  * A region without a map on the watch in the middle of the screen, as the phone offers the country seen
- * (MissingMapCard in the watchOS app): its name and size, and to download it; its progress while it downloads. The
- * cross closes it, and the map stays usable around it.
+ * (MissingMapCard in the watchOS app): its name and size, and to download it; its progress while it downloads, and
+ * in the words of the rows of Maps that it waits for a network or why it failed, with the button to download it again.
+ * The cross closes it, and the map stays usable around it.
  */
 @Composable
 internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val download = maps.downloads.states[map.id]
+    val failure = maps.downloads.failures[map.id]
     // What the download brings: the world maps and the terrain with the first map too (the core's).
-    val size = Formatter.formatShortFileSize(LocalContext.current, rememberShownSize(maps, map.id, map.sizeBytes))
-    val offered = download == null || download == MapDownloads.State.Failed
+    val size = Formatter.formatShortFileSize(context, rememberShownSize(maps, map.id, map.sizeBytes))
     BottomCard(map.name, onClose = onClose, modifier = modifier) {
         Box(Modifier.weight(1f)) {
-            when (download) {
-                is MapDownloads.State.Downloading -> Progress(download.progress)
-                MapDownloads.State.Checking -> Progress(1f)
-                else -> Subtitle(size)
+            when {
+                download == null -> Subtitle(size)
+
+                download is MapDownloads.State.Downloading && !download.isWaiting -> Progress(download.progress)
+
+                download == MapDownloads.State.Checking -> Progress(1f)
+
+                // The button beside it retries.
+                else -> Subtitle(
+                    statusText(context, download, failure, tellsRetry = false),
+                    Modifier.marquee(),
+                    if (failure != null) palette.danger else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        if (offered) {
+        // Not when the servers have no such file.
+        if (downloadTap(download, failure) == RowTap.DOWNLOAD) {
             CardButton(
                 R.drawable.ic_download,
-                stringResource(R.string.downloader_download_map),
+                stringResource(if (download == null) R.string.downloader_download_map else R.string.downloader_retry),
                 palette.good,
             ) { maps.download(map.id) }
         }
@@ -282,12 +294,17 @@ private fun Title(title: String) {
 }
 
 @Composable
-private fun Subtitle(text: String) {
+private fun Subtitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     if (text.isEmpty()) return
     Text(
         text,
+        modifier = modifier,
         style = MaterialTheme.typography.bodyExtraSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
