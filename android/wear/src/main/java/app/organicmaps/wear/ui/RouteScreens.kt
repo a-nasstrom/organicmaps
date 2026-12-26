@@ -384,7 +384,7 @@ private fun ListRows.points(
                 if (start == null) {
                     Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, tint = palette.position)
                 } else {
-                    Letter("A", palette.position)
+                    Letter("A", palette.position, palette.positionRim)
                 }
             },
             label = { PointLabel(start?.name, R.string.p2p_your_location) },
@@ -420,9 +420,9 @@ private fun PointLabel(name: String?, unnamed: Int) {
 }
 
 @Composable
-private fun Letter(letter: String, color: Color) {
+private fun Letter(letter: String, color: Color, textColor: Color = Color.White) {
     Box(modifier = Modifier.size(LETTER).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Text(letter, style = MaterialTheme.typography.labelSmall, color = Color.White)
+        Text(letter, style = MaterialTheme.typography.labelSmall, color = textColor)
     }
 }
 

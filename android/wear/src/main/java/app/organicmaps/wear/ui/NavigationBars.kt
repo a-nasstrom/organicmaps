@@ -41,6 +41,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
+import app.organicmaps.wear.route.AheadKind
 import app.organicmaps.wear.route.GuidanceStep
 import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Lap
@@ -208,7 +209,12 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
 @Composable
 private fun panelColor(step: GuidanceStep): Color = when (step.tone) {
     // As on watchOS, of the place's kind.
-    GuidanceStep.Tone.PLACE -> (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: palette.noticeSurface
+    GuidanceStep.Tone.PLACE ->
+        when (val kind = (step as? GuidanceStep.Near)?.point?.kind) {
+            null -> palette.noticeSurface
+            AheadKind.WATER -> palette.waterSurface
+            else -> aheadColor(kind)
+        }
 
     GuidanceStep.Tone.GOOD -> palette.goodSurface
 

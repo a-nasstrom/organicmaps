@@ -148,7 +148,8 @@ struct NoticePanel: View {
     case .placeAhead:
       // A place ahead is near, a few seconds.
       if let point = navigator.nearAhead {
-        StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image, color: point.kind.color)
+        StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image,
+                    color: point.kind == .water ? palette.waterSurface : point.kind.color)
       }
     default:
       EmptyView()

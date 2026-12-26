@@ -71,6 +71,8 @@ struct Look
   Color m_goodSurface;
   Color m_warningSurface;
   Color m_dangerSurface;
+  // Of the notice of drinking water ahead: white is lost on the bright cyan of its symbol.
+  Color m_waterSurface;
 
   // A name on the map while guided: the way's, a place's.
   Color m_capsule;
