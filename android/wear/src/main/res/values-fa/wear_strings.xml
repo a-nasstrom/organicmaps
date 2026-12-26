@@ -411,6 +411,8 @@
     <string name="watch_navigation_interrupted">ناوبری با بسته شدن برنامه متوقف شد.</string>
     <!-- Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. -->
     <string name="watch_delete_interrupted_question">حذف شود؟ این کار برگشت‌پذیر نیست.</string>
+    <!-- Watch apps: asked before a workout is deleted, in its summary and in the list of workouts, over Delete and Cancel. -->
+    <string name="watch_delete_workout_question">این تمرین حذف شود؟</string>
     <!-- Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. -->
     <string name="watch_route_not_restored">بازیابی مسیر ممکن نشد؛ ضبط ادامه دارد.</string>
     <!-- Apple Watch app: on the summary of a workout just ended that was shorter than 400 m, offered to be deleted with the Delete button below. -->

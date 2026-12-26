@@ -632,6 +632,9 @@
 /* Apple Watch app: asked after Delete in the question about a workout or navigation the closed app left (watch_workout_interrupted), over Delete and Cancel. */
 "watch_delete_interrupted_question" = "Smazat? Tuto akci nelze vrátit.";
 
+/* Watch apps: asked before a workout is deleted, in its summary and in the list of workouts, over Delete and Cancel. */
+"watch_delete_workout_question" = "Smazat toto cvičení?";
+
 /* Watch apps: shown for a few seconds over the map after Continue of a navigation the closed app left, when its route could not be read back: the workout goes on as a recording. */
 "watch_route_not_restored" = "Trasu se nepodařilo obnovit; záznam pokračuje.";
 
