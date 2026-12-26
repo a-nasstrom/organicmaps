@@ -114,12 +114,14 @@ private struct AheadRow: View {
         MarqueeText(text: point.title(stopName: stopName))
           .font(.system(size: 14, weight: .semibold))
         if let way {
-          HStack(spacing: 6) {
-            Text(WatchDistance(value: max(way.meters, 0), unit: .meters).formatted)
-            Text(Duration.seconds(way.seconds).formattedForRoute)
+          let distance = WatchDistance(value: max(way.meters, 0), unit: .meters).formatted
+          let left = "\(distance)  \(Duration.seconds(way.seconds).formattedForRoute)"
+          // The climb gives way to the time on a narrow watch.
+          ViewThatFits(in: .horizontal) {
             if way.ascent >= 1 {
-              Text("↗ \(Measurement.altitude(Int(way.ascent.rounded())))")
+              Text("\(left)  ↗ \(Measurement.altitude(Int(way.ascent.rounded())))")
             }
+            Text(left)
           }
           .font(.system(size: 11, design: .rounded).monospacedDigit())
           .foregroundStyle(.secondary)

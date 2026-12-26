@@ -357,7 +357,7 @@ struct MapScreen: View {
     .overlay {
       // The card offers the map here; without it, where to get maps.
       if !model.hasMaps, app.missingMap == nil {
-        NoMapsHint()
+        noMapsHint(beside: panelWidth)
       }
     }
     .overlay {
@@ -635,6 +635,20 @@ struct MapScreen: View {
                                           isDarkMap: model.isDarkMap))
   }
 
+  /// Beside the zoom button; the panel leaves the words no room there: under it then, and not over its + and -.
+  @ViewBuilder private func noMapsHint(beside panelWidth: CGFloat) -> some View {
+    let zoom = model.zoomFrames.first
+    let isUnder = panelWidth > 0 && zoom != nil
+    if !isUnder || !model.isZoomDialOpen {
+      NoMapsHint()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.leading, panelWidth)
+        .padding(.trailing, isUnder ? 0 : zoom.map { WKInterfaceDevice.current().screenBounds.width - $0.minX } ?? 0)
+        .padding(.top, isUnder ? zoom?.maxY ?? 0 : 0)
+        .ignoresSafeArea()
+    }
+  }
+
   /// The outing's cards; the rest of the app is for after it (the owner's choice). The phone's route has none here: the
   /// menu.
   private func openFromPanel() {
@@ -789,12 +803,14 @@ private struct NoMapsHint: View {
       Text(L("downloader_no_downloaded_maps_title"))
         .font(.footnote)
         .multilineTextAlignment(.center)
+        .minimumScaleFactor(0.8)
         .foregroundStyle(palette.primaryText)
-        .padding(10)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
         .background(palette.panel.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
     }
     .buttonStyle(.plain)
-    .padding(.horizontal)
+    .padding(.horizontal, 2)
   }
 }
 
