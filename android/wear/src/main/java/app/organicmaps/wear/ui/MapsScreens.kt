@@ -26,9 +26,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.CircularProgressIndicator
+import androidx.wear.compose.material3.CircularProgressIndicatorDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
@@ -547,7 +549,7 @@ internal fun StatusIcon(
 ) {
     when (download) {
         is MapDownloads.State.Downloading -> Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(progress = { download.progress }, modifier = Modifier.size(ICON))
+            DownloadRing(download.progress)
             if (cancels) CancelMark()
         }
 
@@ -570,6 +572,20 @@ internal fun StatusIcon(
                 Icon(painterResource(R.drawable.ic_download), contentDescription = null)
             }
     }
+}
+
+// By itself its line is one for a ring as large as the screen, a blot in an icon's size, and its track is of the row's
+// own color.
+@Composable
+private fun DownloadRing(progress: Float) {
+    CircularProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.size(ICON),
+        colors = ProgressIndicatorDefaults.colors(
+            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = RING_TRACK_ALPHA),
+        ),
+        strokeWidth = CircularProgressIndicatorDefaults.IndeterminateStrokeWidth,
+    )
 }
 
 @Composable
@@ -714,6 +730,7 @@ private val ICON = 24.dp
 
 // As large as the ring around it lets it be: the target is the whole row (at least 48 dp), which a tap cancels.
 private val CANCEL_MARK = 16.dp
+private const val RING_TRACK_ALPHA = 0.3f
 private val PROGRESS = 32.dp
 
 /**
