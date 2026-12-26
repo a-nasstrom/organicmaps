@@ -140,8 +140,12 @@ NS_SWIFT_SENDABLE
 
 /// The route as interleaved latitude and longitude 32-bit floats; nil clears it.
 /// `breaks` of a way back (`WatchRouter.wayBackBreaks`: pairs of from and to, meters along it) are drawn as an
-/// approach. `name` of a trail or a track, empty for another route, is told where the way along it has none.
-- (void)setRouteLatLons:(nullable NSData *)latLons breaks:(NSArray<NSNumber *> *)breaks name:(NSString *)name;
+/// approach, the segments over the `ground` (`WatchRouter.groundSegments`) dashed. `name` of a trail or a track, empty
+/// for another route, is told where the way along it has none.
+- (void)setRouteLatLons:(nullable NSData *)latLons
+                 breaks:(NSArray<NSNumber *> *)breaks
+                 ground:(NSArray<NSNumber *> *)ground
+                   name:(NSString *)name;
 /// The marks dropped on the outing, interleaved as the route; nil clears them.
 - (void)setOutingMarksLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.

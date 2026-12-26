@@ -273,6 +273,9 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)rebuildWayBackFrom:(CLLocationCoordinate2D)user NS_SWIFT_NAME(rebuildWayBack(from:));
 /// The breaks of the way back kept: pairs of from and to, meters along the route, to be drawn as an approach.
 @property(nonatomic, readonly) NSArray<NSNumber *> * wayBackBreaks;
+/// The segments of the route kept over the ground, off any way, by their first points in its line
+/// (wearable::GetGroundSegments): drawn dashed.
+@property(nonatomic, readonly) NSArray<NSNumber *> * groundSegments;
 /// Keeps a route along the trail with its heights, as the phone follows a selected one: from the entry (a
 /// tap on the trail, kCLLocationCoordinate2DInvalid for none) in the trail's direction or `reverse`;
 /// without an entry, along its longest line from the end nearer to the start.
