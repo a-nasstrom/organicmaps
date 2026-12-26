@@ -330,6 +330,9 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   rim the same on any screen, on a round one they get as much smaller as the circle asks for, with the system's reduced
   motion too. What has no surface of a row's (tiles, charts, tables, the minus and the plus of the loop) does so line by
   line. A square screen has the system's own.
+- A list of Wear OS opens from its title: until the user scrolls it, it goes back there as rows come or grow
+  (`ListLayout`; the system holds the row in the middle of the screen instead). A choice of two and the start of a
+  recording stand in the middle of the screen when all of it fits (`isShort`).
 - The one main answer of a screen or a question is the button along the lower arc (`Answers.kt`), over the list and
   seen at once: Start of a route's overview, Find of the round trip, Retry of what comes from the phone, Continue of
   the permission notes and of an interrupted workout. Its word is short and never runs: smaller or in two lines where
