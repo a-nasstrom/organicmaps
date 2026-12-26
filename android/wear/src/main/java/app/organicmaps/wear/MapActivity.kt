@@ -1,9 +1,13 @@
 package app.organicmaps.wear
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
+import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.NavigationService
 import app.organicmaps.wear.ui.Ambient
 import app.organicmaps.wear.ui.WearApp
@@ -28,8 +33,13 @@ class MapActivity : ComponentActivity() {
     private lateinit var session: AppSession
     private var hasAnsweredSensors = false
 
-    // The app's settings were opened for the location access.
+    // The settings were opened for the location.
     private var isInLocationSettings = false
+
+    private val locationSwitch =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = updateLocationAccess()
+        }
 
     private val locationAccess =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -38,6 +48,8 @@ class MapActivity : ComponentActivity() {
             updateLocationAccess()
             // Refused: what asked for it does not wait for a later grant in the settings.
             if (!hasLocationAccess()) session.state.locationAnswered(false)
+            // Given, but switched off for the whole watch: still no positions.
+            if (session.state.locationLack == LocationLack.SWITCHED_OFF) session.state.isAskingLocation = true
         }
 
     private val sensorsAccess =
@@ -140,10 +152,12 @@ class MapActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        registerReceiver(locationSwitch, IntentFilter(LocationManager.MODE_CHANGED_ACTION))
         session.phoneRoute.resume()
     }
 
     override fun onStop() {
+        unregisterReceiver(locationSwitch)
         session.phoneRoute.pause()
         session.model.setScreen(visible = false, alwaysOn = false)
         // Opened for one action at once: back later, the map is looked at first.
@@ -165,30 +179,36 @@ class MapActivity : ComponentActivity() {
 
     // Refused for good, the system does not ask any more: the access is given in the app's settings, as the sensors'.
     private fun askLocation() {
-        if (isLocationRefused()) {
-            isInLocationSettings = true
-            startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
-            )
-        } else {
-            locationAccess.launch(LOCATION_ACCESS)
-        }
+        val settings =
+            when (locationLack()) {
+                LocationLack.REFUSED ->
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+
+                LocationLack.SWITCHED_OFF -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+
+                else -> return locationAccess.launch(LOCATION_ACCESS)
+            }
+        isInLocationSettings = true
+        startActivity(settings)
     }
 
-    private fun isLocationRefused() = !hasLocationAccess() &&
-        prefs().getBoolean(KEY_LOCATION_ANSWERED, false) &&
-        LOCATION_ACCESS.none(::shouldShowRequestPermissionRationale)
+    private fun locationLack(): LocationLack? {
+        val isRefused = prefs().getBoolean(KEY_LOCATION_ANSWERED, false) &&
+            LOCATION_ACCESS.none(::shouldShowRequestPermissionRationale)
+        return LocationLack.of(hasLocationAccess(), isRefused, LocationLack.isSwitchedOn(this))
+    }
 
     // The map's positions, the note's wording and what waited for the access.
     private fun updateLocationAccess() {
-        val granted = hasLocationAccess()
-        session.state.isLocationRefused = isLocationRefused()
+        val lack = locationLack()
+        val hadLack = session.state.locationLack
+        session.state.locationLack = lack
         // Back from the settings without the access: what asked for it does not start by itself hours later.
-        if (isInLocationSettings && !granted) session.state.locationAnswered(false)
+        if (isInLocationSettings && lack != null) session.state.locationAnswered(false)
         isInLocationSettings = false
-        if (granted == session.model.hasLocationAccess) return
-        session.model.setLocationAccess(granted)
-        session.state.locationAnswered(granted)
+        val hasAccess = hasLocationAccess()
+        if (hasAccess != session.model.hasLocationAccess) session.model.setLocationAccess(hasAccess)
+        if (lack == null && hadLack != null) session.state.locationAnswered(true)
     }
 
     // The app's note first, as on watchOS; after "Later" not again until the app starts anew.

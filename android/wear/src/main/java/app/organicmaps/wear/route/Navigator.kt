@@ -501,7 +501,7 @@ internal class Navigator(
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
     // the foreground service would make the system throw from API 34.
     private fun canLocate(retry: () -> Unit): Boolean {
-        if (NavigationService.hasLocationAccess(app)) return true
+        if (NavigationService.hasLocationAccess(app) && LocationLack.isSwitchedOn(app)) return true
         onLocationNeeded?.invoke(retry)
         return false
     }

@@ -210,7 +210,7 @@ private fun BoxScope.BottomCards(
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
         TrailPreviewBar(state, narrow, panelWidth, links.shownWay)
     } else if (navigator.wantedPoint != null) {
-        RoutePointHint(navigator, state.model.hasLocationAccess, onSearch = links.search, modifier = card)
+        RoutePointHint(navigator, canLocate = state.locationLack == null, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
         RoutePreviewBar(navigator, narrow, onOverview = links.route)
     } else if (navigator.workout.isRunning || navigator.phase == Navigator.Phase.NAVIGATING) {

@@ -28,6 +28,7 @@ import app.organicmaps.wear.map.View
 import app.organicmaps.wear.map.pickPoint
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
+import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
@@ -70,8 +71,8 @@ internal class AppState(
     /** The app's note before the system asks for the location. */
     var isAskingLocation by mutableStateOf(false)
 
-    /** Refused for good, the system asks no more: the note leads to the app's settings instead (F8). */
-    var isLocationRefused by mutableStateOf(false)
+    /** Why no position will come, null when they come: what the note says and where it leads (F8). */
+    var locationLack by mutableStateOf<LocationLack?>(null)
 
     // What asked for the location, done once it is given (F12).
     private var afterLocation: (() -> Unit)? = null
@@ -199,16 +200,17 @@ internal class AppState(
         isAskingLocation = true
     }
 
-    /** The access was answered: what asked for it goes on when it is given. */
+    /** The access was answered, or the location switched on: what asked for it goes on when it is given. */
     fun locationAnswered(granted: Boolean) {
+        if (granted) isAskingLocation = false
         val action = afterLocation
         afterLocation = null
         if (granted) action?.invoke()
     }
 
-    /** The position button; without the location access it asks for it first. */
+    /** The position button; without the location access, or with the location off, it asks for it first. */
     fun tapPosition() {
-        if (model.hasLocationAccess) model.tapPositionButton() else needLocation(model::tapPositionButton)
+        if (locationLack == null) model.tapPositionButton() else needLocation(model::tapPositionButton)
     }
 
     fun answerSensors(allow: Boolean) {
@@ -347,7 +349,7 @@ internal class AppState(
     fun showDirection(place: SelectedPlace, title: String) {
         select(null)
         direction.show(place.lat, place.lon, title)
-        if (model.hasLocationAccess) model.showMyPosition() else needLocation(model::showMyPosition)
+        if (locationLack == null) model.showMyPosition() else needLocation(model::showMyPosition)
     }
 
     /**

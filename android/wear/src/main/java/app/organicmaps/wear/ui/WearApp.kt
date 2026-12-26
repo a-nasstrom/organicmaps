@@ -29,6 +29,7 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.Appearance
 import app.organicmaps.wear.map.Palette
+import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 
@@ -516,11 +517,12 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
 private fun AccessNotes(state: AppState): Boolean {
     when {
         state.isAskingLocation -> {
-            // Refused for good, Continue opens the app's settings.
-            val isRefused = state.isLocationRefused
+            // Refused for good, or the location is switched off: Continue opens the settings.
+            val isInSettings = state.locationLack == LocationLack.REFUSED ||
+                state.locationLack == LocationLack.SWITCHED_OFF
             AccessNoteScreen(
-                title = stringResource(if (isRefused) R.string.watch_location_off_title else LOCATION_TITLE),
-                text = stringResource(if (isRefused) R.string.watch_location_off_text else LOCATION_TEXT),
+                title = stringResource(if (isInSettings) R.string.watch_location_off_title else LOCATION_TITLE),
+                text = stringResource(if (isInSettings) R.string.watch_location_off_text else LOCATION_TEXT),
                 onAnswer = state::answerLocation,
             )
         }
