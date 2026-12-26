@@ -193,8 +193,9 @@ enum class MinimalState : uint8_t
   // Against the route: the sign to turn around takes the number's place.
   WrongWay,
   OffRoute,
-  // By the user or by itself.
+  // By the user, who alone ends it; or by itself, ending as the user moves: the signs of OutingState tell them apart.
   Paused,
+  AutoPaused,
 };
 
 // One number, or the turn as it comes near; the rest is a tap away, in the cards.

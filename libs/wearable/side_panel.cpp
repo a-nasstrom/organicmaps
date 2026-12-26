@@ -43,7 +43,9 @@ MinimalState GetMinimalState(SidePanelInput const & input, OutingState state, bo
     if (route->m_isOffRoute || route->m_metersToRoute)
       return MinimalState::OffRoute;
   }
-  return state == OutingState::Current ? MinimalState::Usual : MinimalState::Paused;
+  if (state == OutingState::Current)
+    return MinimalState::Usual;
+  return state == OutingState::AutoPaused ? MinimalState::AutoPaused : MinimalState::Paused;
 }
 }  // namespace
 
@@ -147,7 +149,8 @@ std::optional<Look::Color> GetMinimalColor(Look const & look, MinimalState state
   case MinimalState::PositionLost: return look.m_accent;
   case MinimalState::WrongWay:
   case MinimalState::OffRoute: return look.m_danger;
-  case MinimalState::Paused: return look.m_pause;
+  case MinimalState::Paused:
+  case MinimalState::AutoPaused: return look.m_pause;
   }
   UNREACHABLE();
 }
@@ -243,6 +246,7 @@ std::string DebugPrint(MinimalState state)
   case MinimalState::WrongWay: return "WrongWay";
   case MinimalState::OffRoute: return "OffRoute";
   case MinimalState::Paused: return "Paused";
+  case MinimalState::AutoPaused: return "AutoPaused";
   }
   UNREACHABLE();
 }

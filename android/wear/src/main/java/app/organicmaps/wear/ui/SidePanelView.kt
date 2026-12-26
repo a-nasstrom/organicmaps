@@ -472,7 +472,7 @@ private const val EMPHASIS = 1.15f
 private const val DISTANCE = "000"
 
 // Of a pause's bars: a round sign as high looks smaller.
-private const val ROUND_SIGN = 1.15f
+internal const val ROUND_SIGN = 1.15f
 
 // The sign beside a number, of the size of its text.
 private const val HEART_SHARE = 0.92f

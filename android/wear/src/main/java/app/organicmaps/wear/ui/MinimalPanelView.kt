@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -82,9 +83,9 @@ internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, isRaised: Bo
             if (panel.state == MinimalPanel.State.WRONG_WAY) {
                 Symbol(R.drawable.ic_turn_u_left, done, width * SIGN_ALONE)
             } else if (turn != null && shownTurn != null) {
-                TurnContent(turn, shownTurn, color, width)
+                TurnContent(turn, shownTurn, color, width, panel.state.isAutoPause)
             } else {
-                NumberContent(fieldText(state, panel.main), color, width)
+                NumberContent(fieldText(state, panel.main), color, width, panel.state.isAutoPause)
             }
         }
     }
@@ -116,18 +117,45 @@ private fun DrawScope.drawRim(progress: Float?, track: Color, done: Color) {
     )
 }
 
-// The sign with how far the turn is, or alone when it is here.
+// Whether the pause is the automatic one; null without a pause.
+private val MinimalPanel.State.isAutoPause: Boolean?
+    get() =
+        when (this) {
+            MinimalPanel.State.PAUSED -> false
+            MinimalPanel.State.AUTO_PAUSED -> true
+            else -> null
+        }
+
+// The usual panel's signs, as high as given without their own margins; the round one a little higher, as there.
 @Composable
-private fun TurnContent(turn: NavigationState, shown: SidePanel.Turn, color: Color?, width: Dp) {
-    val sign = width * if (shown.isDistanceShown) SIGN else SIGN_ALONE
+private fun PauseSign(isAuto: Boolean, height: Dp) {
+    val high = if (isAuto) height * ROUND_SIGN else height
+    val size = high / (1 - 2 * if (isAuto) AUTO_PAUSE_MARGIN else PAUSE_MARGIN)
+    Box(Modifier.size(high).wrapContentSize(unbounded = true)) { PausedSign(isAuto, size) }
+}
+
+// The sign with how far the turn is, or alone when it is here; beside it that of a pause.
+@Composable
+private fun TurnContent(turn: NavigationState, shown: SidePanel.Turn, color: Color?, width: Dp, isAutoPause: Boolean?) {
+    val sign =
+        width *
+            when {
+                // Three beside each other: the exit's number, the arrow, the pause.
+                isAutoPause != null && turn.roundaboutExit > 0 -> SIGN_AMONG
+
+                shown.isDistanceShown -> SIGN
+
+                else -> SIGN_ALONE
+            }
     // The icon's own margin is the gap; the one over it is let out of the middle, or the distance would be at the rim.
     val lift = if (shown.isDistanceShown) sign * SIGN_MARGIN else 0.dp
     Column(Modifier.absoluteOffset(y = -lift), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = if (isAutoPause == null) Alignment.Bottom else Alignment.CenterVertically) {
             if (turn.roundaboutExit > 0) {
                 PanelText(turn.roundaboutExit.toString(), width.text(DISTANCE), color ?: palette.primaryText)
             }
             Symbol(turn.turn.icon, color ?: palette.turnArrow, sign)
+            isAutoPause?.let { PauseSign(it, width * SIDE_PAUSE) }
         }
         if (shown.isDistanceShown) {
             PanelText(
@@ -140,15 +168,17 @@ private fun TurnContent(turn: NavigationState, shown: SidePanel.Turn, color: Col
     }
 }
 
+// In a pause the number is a speed: the pause's sign over it, in place of its unit.
 @Composable
-private fun NumberContent(text: String, color: Color?, width: Dp) {
+private fun NumberContent(text: String, color: Color?, width: Dp, isAutoPause: Boolean?) {
     val (number, unit) = splitUnit(text)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(width * GAP),
     ) {
+        isAutoPause?.let { PauseSign(it, width * PAUSE) }
         PanelText(number, width.text(NUMBER), color ?: palette.primaryText, width * NUMBER_ROOM)
-        if (unit.isNotEmpty()) {
+        if (isAutoPause == null && unit.isNotEmpty()) {
             PanelText(unit, width.text(UNIT), color ?: palette.secondaryText, width * NUMBER_ROOM)
         }
     }
@@ -165,6 +195,7 @@ private fun description(state: AppState, panel: MinimalPanel): String {
             MinimalPanel.State.WRONG_WAY -> R.string.watch_turn_around
             MinimalPanel.State.OFF_ROUTE -> R.string.watch_off_route
             MinimalPanel.State.PAUSED -> R.string.watch_paused
+            MinimalPanel.State.AUTO_PAUSED -> R.string.watch_auto_pause
         }
     val turn = state.shownTurn
     val shown =
@@ -206,8 +237,13 @@ private const val UNIT = 0.041f
 private const val GAP = 0.018f
 private const val SIGN = 0.13f
 private const val SIGN_ALONE = 0.17f
+private const val SIGN_AMONG = 0.1f
 private const val DISTANCE = 0.054f
 private const val DISTANCE_ROOM = 0.16f
+private const val PAUSE = 0.056f
+private const val SIDE_PAUSE = 0.05f
 
 // Of the icon's size.
 private const val SIGN_MARGIN = 0.08f
+private const val PAUSE_MARGIN = 5f / 24
+private const val AUTO_PAUSE_MARGIN = 2f / 24

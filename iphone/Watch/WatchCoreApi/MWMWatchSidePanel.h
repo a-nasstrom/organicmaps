@@ -182,7 +182,9 @@ typedef NS_ENUM(NSInteger, MWMWatchMinimalState) {
   /// Against the route: the sign to turn around takes the number's place.
   MWMWatchMinimalStateWrongWay,
   MWMWatchMinimalStateOffRoute,
+  /// By the user, or by itself, ending as the user moves.
   MWMWatchMinimalStatePaused,
+  MWMWatchMinimalStateAutoPaused,
 } NS_SWIFT_NAME(WatchMinimalState);
 
 /// The small mark over the map in the panel's place (wearable::screen::MinimalPanel): one number, or the turn as it
