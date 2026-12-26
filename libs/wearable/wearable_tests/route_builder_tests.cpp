@@ -410,6 +410,154 @@ UNIT_TEST(RouteBuilder_StartsOnTheWayUnderTheUserRealMap)
   }
 }
 
+// A finish and a stop tapped 6 m off a trail, to the road beside it, are on the trail: the route comes along it, not
+// along the road and over the ground.
+UNIT_TEST(RouteBuilder_EndsOnTheWayUnderTheTapRealMap)
+{
+  using enum routing::VehicleType;
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  struct Tap
+  {
+    routing::VehicleType m_type;
+    ms::LatLon m_start;
+    ms::LatLon m_tap;
+    ms::LatLon m_onTrail;
+    // The trail's points on both sides of it.
+    ms::LatLon m_trailPoints[2];
+  };
+  Tap const taps[] = {
+      {Pedestrian,
+       {46.64429, 14.27675},
+       {46.63948, 14.26603},
+       {46.639424, 14.266027},
+       {{46.639418, 14.266231}, {46.639437, 14.265601}}},
+      {Pedestrian,
+       {46.63364, 14.30743},
+       {46.63781, 14.29205},
+       {46.637803, 14.291978},
+       {{46.637741, 14.291991}, {46.637816, 14.291975}}},
+      {Pedestrian,
+       {46.59068, 14.13838},
+       {46.60230, 14.14786},
+       {46.602350, 14.147867},
+       {{46.602377, 14.147479}, {46.602331, 14.148147}}},
+      {Bicycle,
+       {46.58866, 14.14406},
+       {46.59367, 14.15740},
+       {46.593633, 14.157349},
+       {{46.593647, 14.157328}, {46.593560, 14.157460}}},
+      {Bicycle,
+       {46.62216, 14.11824},
+       {46.61855, 14.12754},
+       {46.618563, 14.127469},
+       {{46.618407, 14.127411}, {46.618824, 14.127566}}},
+      {Bicycle,
+       {46.63684, 14.14730},
+       {46.63540, 14.16550},
+       {46.635449, 14.165522},
+       {{46.635446, 14.165539}, {46.635545, 14.165072}}},
+  };
+  for (auto const & [type, start, tap, onTrail, trailPoints] : taps)
+  {
+    m2::PointD const from = mercator::FromLatLon(start);
+    m2::PointD const to = mercator::FromLatLon(tap);
+    std::shared_ptr<routing::Route> route;
+    TEST_EQUAL(builder.Build(type, from, to, route), routing::RouterResultCode::NoError, (tap));
+    TEST_LESS(mercator::DistanceOnEarth(route->GetPoly().GetPoints().back(), mercator::FromLatLon(onTrail)), 1.0,
+              (tap));
+    TEST_LESS(std::min(GetMetersTo(*route, trailPoints[0]), GetMetersTo(*route, trailPoints[1])), 1.0, (tap));
+
+    // There and back through the same point: as far there as to it as a finish, and on from it, not from the tap.
+    std::shared_ptr<routing::Route> through;
+    TEST_EQUAL(builder.Build(type, {from, to, from}, through), routing::RouterResultCode::NoError, (tap));
+    TEST_LESS(GetMetersTo(*through, onTrail), 1.0, (tap));
+    TEST_EQUAL(through->GetSubrouteCount(), 2, ());
+    TEST_LESS(mercator::DistanceOnEarth(through->GetSubrouteAttrs(0).GetFinish().GetPoint(),
+                                        through->GetSubrouteAttrs(1).GetStart().GetPoint()),
+              0.1, (tap));
+  }
+}
+
+// A stop tapped on a bad trail beside a road takes the route along the trail, no longer to the stop and back over the
+// ground from the road.
+UNIT_TEST(RouteBuilder_StopTakesTheTrailRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  std::shared_ptr<routing::Route> route;
+  TEST_EQUAL(builder.Build(routing::VehicleType::Pedestrian,
+                           {mercator::FromLatLon(46.63929, 14.27238), mercator::FromLatLon(46.63942, 14.26623),
+                            mercator::FromLatLon(46.63959, 14.26174)},
+                           route),
+             routing::RouterResultCode::NoError, ());
+  // Points of the trail before the stop and after it.
+  TEST_LESS(GetMetersTo(*route, {46.63906, 14.26821}), 2.0, ());
+  TEST_LESS(GetMetersTo(*route, {46.639437, 14.265601}), 2.0, ());
+}
+
+// The point stays where it is, and the route goes to it from a near way over the ground: far from any way, on a way not
+// for this vehicle or avoided, on one cut off from the others.
+UNIT_TEST(RouteBuilder_EndsAtThePointOffItsWaysRealMap)
+{
+  using enum routing::VehicleType;
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  auto const metersFromEnd = [&](routing::VehicleType type, ms::LatLon const & start, ms::LatLon const & finish)
+  {
+    std::shared_ptr<routing::Route> route;
+    TEST_EQUAL(builder.Build(type, mercator::FromLatLon(start), mercator::FromLatLon(finish), route),
+               routing::RouterResultCode::NoError, (finish));
+    return mercator::DistanceOnEarth(route->GetPoly().GetPoints().back(), mercator::FromLatLon(finish));
+  };
+  // 57 m from the nearest way.
+  TEST_LESS(metersFromEnd(Pedestrian, {46.63563, 14.26759}, {46.64207, 14.26549}), 0.1, ());
+  // 2 m from a path not for bicycles.
+  TEST_LESS(metersFromEnd(Bicycle, {46.63950, 14.29301}, {46.63222, 14.29240}), 0.1, ());
+  TEST_GREATER(metersFromEnd(Pedestrian, {46.63950, 14.29301}, {46.63222, 14.29240}), 1.0, ());
+  // By steps and in a bus station, their ways cut off.
+  TEST_LESS(metersFromEnd(Pedestrian, {46.63699, 14.15841}, {46.63081, 14.15935}), 0.1, ());
+  TEST_LESS(metersFromEnd(Bicycle, {46.61535, 14.30736}, {46.62453, 14.30477}), 0.1, ());
+
+  // 6 m from a track, the unpaved roads avoided or not.
+  ms::LatLon const start(46.63684, 14.14730);
+  ms::LatLon const byTrack(46.63540, 14.16550);
+  auto const saved = routing::RoutingOptions::LoadFromSettings(Bicycle);
+  routing::RoutingOptions avoid;
+  routing::RoutingOptions::SaveToSettings(Bicycle, avoid);
+  double const usual = metersFromEnd(Bicycle, start, byTrack);
+  avoid.Add(routing::RoutingOptions::Road::Dirty);
+  routing::RoutingOptions::SaveToSettings(Bicycle, avoid);
+  double const avoiding = metersFromEnd(Bicycle, start, byTrack);
+  routing::RoutingOptions::SaveToSettings(Bicycle, saved);
+  TEST_GREATER(usual, 1.0, ());
+  TEST_LESS(avoiding, 0.1, ());
+}
+
 // Gone 45 m along another way at a fork: the new route goes on along it when that is not much longer, back otherwise.
 UNIT_TEST(RouteBuilder_GoesOnAlongTheWayTakenRealMap)
 {

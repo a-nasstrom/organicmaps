@@ -94,6 +94,14 @@ public:
   bool GetBestOutgoingEdges(m2::PointD const & checkpoint, WorldGraph & graph, std::vector<Edge> & edges);
 
   VehicleType GetVehicleType() const { return m_vehicleType; }
+  /// A checkpoint this near a way it may use is on it: the route starts, stops or ends there, on that way alone (on any
+  /// of a junction's), not across the ground on a way beside it. 0: at the checkpoint, by the cheapest of the near
+  /// ways.
+  void SetOnWayRadius(double startM, double stopsAndFinishM)
+  {
+    m_onWayStartRadiusM = startM;
+    m_onWayFinishRadiusM = stopsAndFinishM;
+  }
   std::shared_ptr<NumMwmIds> const & GetNumMwmIds() const { return m_numMwmIds; }
 
   template <class T>
@@ -146,6 +154,9 @@ private:
     // dead-end candidates if they belong to one graph's cluster (island).
     std::set<Segment> m_deadEnds[2];
     std::vector<Segment> m_startSegments;
+    // The checkpoints of the subroute moved onto their ways, see SetOnWayRadius.
+    std::optional<m2::PointD> m_startOnWay;
+    std::optional<m2::PointD> m_finishOnWay;
 
     static uint32_t constexpr kFirstSearchDistanceM = 40;
 
@@ -156,7 +167,12 @@ private:
     int Snap(m2::PointD const & start, m2::PointD const & finish, m2::PointD const & direction,
              FakeEnding & startEnding, FakeEnding & finishEnding, bool & startIsCodirectional);
 
-    void SetNextStartSegment(Segment const & seg) { m_startSegments = {seg}; }
+    void SetNextStartSegment(Segment const & seg)
+    {
+      m_startSegments = {seg};
+      m_startOnWay = m_finishOnWay;
+      m_finishOnWay.reset();
+    }
 
   private:
     void FillDeadEndsCache(m2::PointD const & point);
@@ -280,6 +296,8 @@ private:
   std::vector<Segment> GetBestOutgoingSegments(m2::PointD const & checkpoint, WorldGraph & graph);
 
   VehicleType m_vehicleType;
+  double m_onWayStartRadiusM = 0;
+  double m_onWayFinishRadiusM = 0;
   bool m_loadAltitudes;
   std::string const m_name;
   MwmDataSource m_dataSource;

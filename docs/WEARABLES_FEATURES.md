@@ -485,6 +485,14 @@ Rules:
   beside a path, to a road 20-40 m away, the router led over the ground to the road for a slightly shorter route in
   41 of 324 starts on foot and 90 of 296 by bicycle (Carinthia, five areas), and from a road to a path in 22 of 240 and
   9 of 214; now from the way itself. Standing exactly on it, at the start or the finish, there was no such jump.
+- So does a route end, and stop, on the way under the finger, the nearest one the vehicle may use within 15 m: a finger
+  misses by some 2 mm, 15 m on a map near enough to tell a path from the road beside it. Of 120 taps 6 m off a trail
+  with a road 20-50 m away (Carinthia, three woods) 12 on foot and 58 by bicycle led along the road and over the ground,
+  up to 51 m; now none and 2, both by a path not for bicycles. A stop's letter stays at the tapped point, up to 15 m
+  beside the line; the finish's flag is where the route ends, on the way (`IndexRouter::SetOnWayRadius`, off on the
+  phone).
+- Farther from any way, by a way not for the vehicle or avoided by the settings, or by one cut off from the others
+  (steps, the lanes of a bus station) the route goes to the point itself, over the ground from the cheapest near way.
 - After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
   longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
   3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a

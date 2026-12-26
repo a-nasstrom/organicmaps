@@ -66,6 +66,8 @@ size_t constexpr kMaxRoadCandidates = 10;
 // route worse (A* still minimizes the total cost); it only trades a bit of search time for the chance
 // to snap onto a better segment than the single nearest road.
 size_t constexpr kMinRoadCandidates = 2;
+// The ways of a junction, for a checkpoint on it: no farther than this beyond the nearest one.
+double constexpr kJunctionM = 1;
 uint32_t constexpr kVisitPeriodForLeaps = 10;
 uint32_t constexpr kVisitPeriod = 40;
 
@@ -220,6 +222,21 @@ bool IsDeadEndCached(Segment const & segment, bool isOutgoing, bool useRoutingOp
   }
 
   return false;
+}
+
+// Of the candidates, sorted from the nearest, leaves the way the checkpoint is on, when one is within the radius.
+// Returns the point on it.
+std::optional<m2::PointD> KeepWayUnder(m2::PointD const & checkpoint, double radiusM,
+                                       std::vector<IRoadGraph::EdgeProjectionT> & candidates)
+{
+  auto const distanceM = [&checkpoint](IRoadGraph::EdgeProjectionT const & candidate)
+  { return mercator::DistanceOnEarth(checkpoint, candidate.second.GetPoint()); };
+  double const nearestM = distanceM(candidates.front());
+  if (radiusM <= 0 || nearestM > radiusM)
+    return {};
+  auto const onWay = candidates.front().second.GetPoint();
+  std::erase_if(candidates, [&](auto const & candidate) { return distanceM(candidate) > nearestM + kJunctionM; });
+  return onWay;
 }
 
 // Finds point-like barrier features (barrier=gate / barrier=lift_gate / ...) sitting exactly on a
@@ -1424,10 +1441,10 @@ int IndexRouter::PointsOnEdgesSnapping::Snap(m2::PointD const & start, m2::Point
 
   // One of startEnding or finishEnding will be empty here.
   if (startEnding.m_projections.empty())
-    startEnding = MakeFakeEnding(m_startSegments, start, m_graph);
+    startEnding = MakeFakeEnding(m_startSegments, m_startOnWay.value_or(start), m_graph);
 
   if (finishEnding.m_projections.empty())
-    finishEnding = MakeFakeEnding(finishSegments, finish, m_graph);
+    finishEnding = MakeFakeEnding(finishSegments, m_finishOnWay.value_or(finish), m_graph);
 
   return 0;
 }
@@ -1648,6 +1665,9 @@ bool IndexRouter::PointsOnEdgesSnapping::FindBestEdges(m2::PointD const & checkp
 
   if (candidates.empty())
     return false;
+
+  (isOutgoing ? m_startOnWay : m_finishOnWay) =
+      KeepWayUnder(checkpoint, isOutgoing ? m_router.m_onWayStartRadiusM : m_router.m_onWayFinishRadiusM, candidates);
 
   m_deadEnds[0].swap(deadEnds[0]);
   m_deadEnds[1].swap(deadEnds[1]);
