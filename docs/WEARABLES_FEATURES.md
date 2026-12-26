@@ -2238,11 +2238,31 @@ Rules:
 - The other words of a category ("Food", "bike", "Velo") and a longer query ("Wasserburg") are searched as usual: some of
   the words belong to two categories, or are names of places.
 
-How it works: the list's name is the first of the category's names in `data/categories.txt`, which its header asks to be
-the one of `strings.txt`. A tap's category is told by the first name only too: in Korean the name of the shopping is also
-a word for the groceries, and only they were listed.
+How it works: the category is told by the name the list shows (`strings.txt`) or by the first of its names in
+`data/categories.txt`; in Korean the name of the shopping is also a word for the groceries there, and only they were
+listed. How it is searched then: [Categories in every language](#categories-in-every-language).
 
 Core: `PlaceSearch::Search`. Test: `PlaceSearch_TypedCategoryName`.
+
+## Categories in every language
+
+What the user sees: a tap on a category of the list finds the same places in every language of the watches. Before,
+"Vatn" in Icelandic and "廁所" in Traditional Chinese found nothing: 220 of the 1425 pairs of a language and a category
+on the test map.
+
+How it works: the search knows a category by its words in `data/categories.txt`, and 8 of the watches' languages have
+none there, others miss some. So the category named by the list is searched by its English word and in English only,
+which the search always knows; the list and the found places stay in the interface's language. In English only, as the
+word may be of another category in the interface's language: a "bank" is a bench in Swedish and in Turkish.
+
+The language is passed to the search as a whole tag ("zh-Hant-TW"), as on the phone: its script or region tells the
+Traditional Chinese from the Simplified one, whose words were searched for both. On Wear OS the names of the maps to
+download follow it too.
+
+Not covered: in the languages without names in `data/categories.txt` the other words of a category are not known, only
+the name of the list.
+
+Core: `PlaceSearch::Search`. Tests: `PlaceSearch_CategoriesInAllLanguages`, `PlaceSearch_ChineseScript`.
 
 ## Reduced motion
 

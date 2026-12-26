@@ -171,6 +171,5 @@ private:
   FeatureID m_picked;
   wearable::PickedPoint m_pick;
   std::unique_ptr<wearable::PlaceSearch> m_search;
-  std::string m_language;
 };
 }  // namespace wear

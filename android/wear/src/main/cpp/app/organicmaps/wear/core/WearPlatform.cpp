@@ -4,6 +4,7 @@
 #include "platform/http_client.hpp"
 #include "platform/locale.hpp"
 #include "platform/localization.hpp"
+#include "platform/preferred_languages.hpp"
 
 #include "indexer/transliteration_loader.hpp"
 
@@ -47,14 +48,14 @@ WearPlatform & WearPlatform::Instance()
 }
 
 void WearPlatform::Initialize(std::string const & apkPath, std::string const & writableDir, std::string const & tmpDir,
-                              std::string const & language)
+                              std::string const & languageTag)
 {
   base::SetLogMessageFn(&LogToLogcat);
   m_resourcesDir = apkPath;
   m_writableDir = writableDir;
   m_settingsDir = writableDir;
   m_tmpDir = tmpDir;
-  m_language = language;
+  m_language = languages::GetTwine(languageTag);
   LOG(LINFO, ("Resources", m_resourcesDir, "writable", m_writableDir));
   // ICU data is unpacked from the APK; the core's later Init with the resources dir is then a no-op.
   InitTransliterationInstanceWithDefaultDirs();
@@ -183,7 +184,8 @@ Locale GetCurrentLocale()
   auto const & language = wear::WearPlatform::Instance().Language();
   // The decimal one, then the grouping one, which may be a space of several bytes.
   std::string const separators = wear::GetJavaString(wear::g_numberSeparatorsMethod, language);
-  return {language, "", "", separators.substr(0, 1), separators.substr(1)};
+  // The core tells languages by the first part only: "zh" of "zh-Hant".
+  return {languages::Normalize(language), "", "", separators.substr(0, 1), separators.substr(1)};
 }
 
 std::unique_ptr<StringCollator> CreateStringCollator(std::string const &)

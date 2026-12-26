@@ -20,17 +20,23 @@
 
 #include "base/file_name_utils.hpp"
 #include "base/stl_helpers.hpp"
+#include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstdlib>
+#include <fstream>
 #include <limits>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace place_search_tests
 {
@@ -55,6 +61,50 @@ std::vector<FoundPlace> Find(PlaceSearch & search, std::string const & query, bo
   std::unique_lock lock(mutex);
   done.wait(lock, [&] { return finished; });
   return found;
+}
+
+// The names of the categories as the watches' lists show them, by the language and the key: data/strings/strings.txt.
+std::map<std::string, std::map<std::string, std::string>> const & GetShownNames()
+{
+  static auto const names = []
+  {
+    std::map<std::string, std::map<std::string, std::string>> result;
+    std::string const path = base::JoinPath(GetPlatform().ResourcesDir(), "strings", "strings.txt");
+    std::ifstream file(path);
+    TEST(file.is_open(), (path));
+    auto const & keys = PlaceSearch::GetCategoryKeys();
+    std::string key;
+    for (std::string line; std::getline(file, line);)
+    {
+      strings::Trim(line);
+      if (line.starts_with('['))
+        key = line.substr(1, line.size() - 2);
+      auto const separator = line.find(" = ");
+      if (separator == std::string::npos || !base::IsExist(keys, key))
+        continue;
+      auto const language = line.substr(0, separator);
+      if (language != "comment" && language != "tags")
+        result[language][key] = line.substr(separator + 3);
+    }
+    return result;
+  }();
+  return names;
+}
+
+// As the systems choose a string: of the language, else of the one without its region, else in English.
+std::string GetShownName(std::string const & locale, std::string const & key)
+{
+  auto const & names = GetShownNames();
+  for (auto const & language : {locale, locale.substr(0, locale.find('-')), std::string("en")})
+    if (auto const it = names.find(language); it != names.end())
+      if (auto const name = it->second.find(key); name != it->second.end())
+        return name->second;
+  return key;
+}
+
+PlaceSearch::GetString MakeGetString(std::string const & locale)
+{
+  return [locale](std::string const & key) { return GetShownName(locale, key); };
 }
 
 // Around a bus stop with a shelter.
@@ -117,9 +167,9 @@ UNIT_TEST(PlaceSearch_NoBusShelters)
   // Right at a bus stop: its shelter is the nearest one, and is not listed; in the user's language, and in English
   // where the categories do not have it.
   auto const viewport = GetRectAtBusShelter(framework);
-  for (auto const & [locale, name] : {std::pair{"en", "Shelter "}, {"ru", "Укрытие "}, {"af", "Shelter "}})
+  for (auto const & [locale, name] : {std::pair{"en", "Shelter "}, {"ru", "Укрытие "}, {"af", "Skuiling "}})
   {
-    PlaceSearch search(dataSource, locale);
+    PlaceSearch search(dataSource, locale, MakeGetString(locale));
     search.OnMapsChanged();
     for (auto const & place : Find(search, name, true /* isCategory */, viewport))
       dataSource.ReadFeature([&](FeatureType & f) { TEST(!feature::TypesHolder(f).Has(bus), (locale, f.GetID())); },
@@ -323,7 +373,7 @@ UNIT_TEST(PlaceSearch_TypedCategoryName)
   auto const viewport = GetRectAtBusShelter(framework);
   auto const find = [&](std::string const & locale, std::string const & query, bool isCategory)
   {
-    PlaceSearch search(dataSource, locale);
+    PlaceSearch search(dataSource, locale, MakeGetString(locale));
     search.OnMapsChanged();
     std::vector<FeatureID> result;
     for (auto const & place : Find(search, query, isCategory, viewport))
@@ -339,7 +389,7 @@ UNIT_TEST(PlaceSearch_TypedCategoryName)
                                        {"de", "schutzhütte"},
                                        {"ru", "УКРЫТИЕ"},
                                        {"en", "Укрытие"},
-                                       {"af", "Shelter"}})
+                                       {"af", "skuiling"}})
     TEST_EQUAL(find(locale, query, false /* isCategory */), shelters, (locale, query));
 
   auto const hasAny = [&](std::vector<FeatureID> const & ids, auto const & isWanted)
@@ -360,6 +410,77 @@ UNIT_TEST(PlaceSearch_TypedCategoryName)
   TEST(hasAny(find("ko", "쇼핑 ", true /* isCategory */),
               [](feature::TypesHolder const & types) { return !IsMeantByCategory("category_food", types); }),
        ());
+}
+
+// In every language of the lists a tap on a category finds what it finds in English, and so does its name typed.
+UNIT_TEST(PlaceSearch_CategoriesInAllLanguages)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto const viewport = GetRectAtBusShelter(framework);
+  auto const & keys = PlaceSearch::GetCategoryKeys();
+
+  // The places of each category: by a tap, then by the name typed.
+  using Places = std::vector<std::vector<FeatureID>>;
+  auto const findAll = [&](std::string const & locale)
+  {
+    PlaceSearch search(framework.GetDataSource(), locale, MakeGetString(locale));
+    search.OnMapsChanged();
+    Places places;
+    for (auto const & key : keys)
+    {
+      auto const name = GetShownName(locale, key);
+      for (bool const isTap : {true, false})
+      {
+        auto & ids = places.emplace_back();
+        for (auto const & place : Find(search, isTap ? name + " " : name, isTap, viewport))
+          ids.push_back(place.m_featureId);
+      }
+    }
+    return places;
+  };
+
+  auto const expected = findAll("en");
+  for (size_t i = 0; i < expected.size(); ++i)
+    TEST(!expected[i].empty(), (keys[i / 2]));
+
+  std::vector<std::string> locales;
+  for (auto const & [locale, _] : GetShownNames())
+    locales.push_back(locale);
+  TEST_GREATER(locales.size(), 50, ());
+
+  // Many searches: several languages at once.
+  std::vector<Places> found(locales.size());
+  std::atomic<size_t> next = 0;
+  std::vector<std::thread> threads;
+  for (unsigned i = 0; i < std::max(1U, std::thread::hardware_concurrency()); ++i)
+    threads.emplace_back([&]
+    {
+      for (size_t l = next++; l < locales.size(); l = next++)
+        found[l] = findAll(locales[l]);
+    });
+  for (auto & thread : threads)
+    thread.join();
+
+  for (size_t l = 0; l < locales.size(); ++l)
+    for (size_t i = 0; i < expected.size(); ++i)
+      TEST_EQUAL(found[l][i], expected[i], (locales[l], keys[i / 2], i % 2 == 0 ? "tapped" : "typed"));
+}
+
+// The script of the Chinese one is in the tag of the interface's language, or told by its region.
+UNIT_TEST(PlaceSearch_ChineseScript)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  auto const viewport = GetRectAtBusShelter(framework);
+  // Other words for a bicycle than the list's.
+  for (auto const & [locale, query] : {std::pair{"zh-Hant-TW", "腳踏車"}, {"zh-TW", "腳踏車"}, {"zh-Hans-CN", "单车"}})
+  {
+    PlaceSearch search(framework.GetDataSource(), locale);
+    search.OnMapsChanged();
+    auto const found = Find(search, query, false /* isCategory */, viewport);
+    TEST(!found.empty(), (locale, query));
+  }
 }
 
 // A query with the name of a region is matched against the regions the maps belong to (countries.json's

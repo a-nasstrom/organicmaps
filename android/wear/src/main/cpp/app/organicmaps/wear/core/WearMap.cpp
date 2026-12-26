@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 
 #include "app/organicmaps/wear/core/WearCatalog.hpp"
+#include "app/organicmaps/wear/core/WearPlatform.hpp"
 
 #include "wearable/place_info.hpp"
 
@@ -189,15 +190,13 @@ std::vector<uint8_t> WriteMarkParts(std::vector<wearable::PickMarkPart> const & 
 }  // namespace
 
 WearMap::WearMap(float visualScale, std::string const & language)
-  : m_framework(
-        [&]
+  : m_framework([&]
 {
   wearable::WearableFramework::Params params;
   params.m_visualScale = visualScale;
   params.m_lang = language;
   return params;
 }())
-  , m_language(language)
 {}
 
 size_t WearMap::RegisterMaps(std::string const & dir)
@@ -588,7 +587,8 @@ double WearMap::GetElevation(double lat, double lon) const
 wearable::PlaceSearch & WearMap::GetSearch()
 {
   if (!m_search)
-    m_search = std::make_unique<wearable::PlaceSearch>(m_framework.GetDataSource(), m_language);
+    m_search =
+        std::make_unique<wearable::PlaceSearch>(m_framework.GetDataSource(), WearPlatform::Instance().Language());
   return *m_search;
 }
 

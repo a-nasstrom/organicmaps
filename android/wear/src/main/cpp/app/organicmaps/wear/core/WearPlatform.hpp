@@ -17,8 +17,9 @@ public:
 
   // Resources are read from the APK, as on the phone; maps and settings live in the app's directories.
   void Initialize(std::string const & apkPath, std::string const & writableDir, std::string const & tmpDir,
-                  std::string const & language);
+                  std::string const & languageTag);
 
+  // As in the names of the translations: "en", "zh-Hant".
   std::string const & Language() const { return m_language; }
 
 private:
