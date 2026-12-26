@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "Unedau mesur";
 
+/* Button which interrupts country download */
+"cancel_download" = "Diddymu lawrlwytho";
+
 
 /********** Search categories **********/
 

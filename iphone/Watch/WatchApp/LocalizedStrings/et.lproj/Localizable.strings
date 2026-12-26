@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "Mõõtühikud";
 
+/* Button which interrupts country download */
+"cancel_download" = "Tühista allalaadimine";
+
 
 /********** Search categories **********/
 
