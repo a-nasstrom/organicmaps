@@ -1747,6 +1747,8 @@ Wear OS: `ZoomDial.kt`, a dial that stays open (`DialLook.staysOpen` in `SpeedDi
 12 o'clock or nearer to it where the watch is small, so that three more targets of 48 dp fit after the position; in the
 corners of a square watch. The system's back folds the zoom button first.
 
+The hint that the watch has no maps stands beside the button, clear of the outing's panel too.
+
 Tests: `navigation_screen_tests.cpp` (`NavigationScreen_ZoomDial*`: every size, the targets whole and apart, the arrow
 free beside the panel, a notice, a card), `TopPlacesTest.kt`.
 
@@ -1956,7 +1958,8 @@ under them, to their right or nowhere, as the phone's setting. Sharing the posit
 opens the phone's share sheet with the phone's link.
 
 Deleting, the same on both watches: what cannot be brought back (a workout with its Health data, a downloaded map, a
-list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once.
+list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once. The
+question tells the whole name, in as many lines as it takes.
 
 Rules: a list sent again replaces the one of its name, which the phone keeps unique, and keeps its place and
 visibility (`WatchLibrary` matches by name too); the watch's own list, My places, has a fixed id

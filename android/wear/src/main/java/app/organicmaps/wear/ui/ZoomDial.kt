@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import app.organicmaps.wear.R
+import app.organicmaps.wear.map.ZOOM_PLACE_SIZE
 
 /**
  * The zoom button, a setting, next to "my position" ([top]): a tap opens the + and the - after it, which stay while the
@@ -73,7 +74,7 @@ private fun BoxScope.ZoomDial(state: AppState, places: FloatArray) {
 // The core's, in pixels: the target's middle, then the circle's, for the button, the + and the -.
 private class ZoomPlaces(px: FloatArray, screen: Configuration, density: Float) : DialPlaces {
     private val all =
-        px.toList().chunked(PLACE_SIZE).map { at ->
+        px.toList().chunked(ZOOM_PLACE_SIZE).map { at ->
             val (x, y) = at.map { it / density }
             val (circleX, circleY) = at.drop(2).map { it / density }
             SpeedDialPlaces.Place(
@@ -101,5 +102,3 @@ private val AppState.shownCards: List<Any?>
             missingMap,
             model.picking.isActive,
         )
-
-private const val PLACE_SIZE = 4

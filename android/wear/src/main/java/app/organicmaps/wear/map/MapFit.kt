@@ -255,7 +255,9 @@ internal class MapFit(private val host: Host) {
 
     private companion object {
         const val FREE_AREA_SIZE = 4
-        const val ZOOM_PLACE_SIZE = 4
         const val MS_PER_S = 1000.0
     }
 }
+
+/** A button of [MapFit.zoomDial]: the middles of its target and of what is drawn in it. */
+internal const val ZOOM_PLACE_SIZE = 4
