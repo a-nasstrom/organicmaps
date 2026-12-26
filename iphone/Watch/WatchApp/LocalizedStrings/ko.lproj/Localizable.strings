@@ -456,7 +456,7 @@
 "watch_rerouting" = "경로 재탐색 중…";
 
 /* Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. */
-"watch_mark_waiting_for_gps" = "Mark %d waits for GPS";
+"watch_mark_waiting_for_gps" = "표시 %d: GPS 대기 중";
 
 /* Apple Watch app: shown while navigating instead of the next turn when the user is off the route, followed by the distance to it. */
 "watch_off_route" = "경로 이탈";
@@ -576,34 +576,34 @@
 "watch_outing" = "외출";
 
 /* Watch apps: a menu row; choosing a point of the map under a mark that stands in the middle of the screen while the map moves under it. Short. */
-"watch_pick_point" = "Pick a point";
+"watch_pick_point" = "지점 선택";
 
 /* Watch apps: under the mark that chooses a point of the map, the place where trails or roads without names part or meet. Short. */
-"watch_junction" = "Junction";
+"watch_junction" = "갈림길";
 
 /* Watch apps: a button of a place's card beside the one that builds a route there; shows where the place lies in a straight line and how far it is, without a route. Said by the screen reader too. Short. */
-"watch_direction" = "Direction";
+"watch_direction" = "방향";
 
 /* Watch apps: the button on a place's card over the map; opens the list of what can be done with the place: a route there or from there, the direction, adding it to the marks. Short. */
-"watch_place_actions" = "Actions";
+"watch_place_actions" = "작업";
 
 /* Watch apps: a row in the list of a place's actions (see watch_place_actions): saves the place to the user's marks at once. Not "Save": it would read as a confirmation. Short. */
-"watch_add_to_marks" = "Add to marks";
+"watch_add_to_marks" = "북마크에 추가";
 
 /* Watch apps: instead of watch_add_to_marks for a place saved before. Short. */
-"watch_remove_from_marks" = "Remove from marks";
+"watch_remove_from_marks" = "북마크에서 제거";
 
 /* Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. */
-"watch_clear_direction" = "Clear the direction";
+"watch_clear_direction" = "방향 제거";
 
 /* Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. */
-"watch_point_reached" = "You are at the point";
+"watch_point_reached" = "지점에 도착했습니다";
 
 /* Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. */
-"watch_outing_screen" = "Outing screen";
+"watch_outing_screen" = "외출 화면";
 
 /* Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal. */
-"watch_panel" = "Panel";
+"watch_panel" = "패널";
 
 /* Watch apps settings: a value of watch_panel: the whole panel on the left of the map. */
 "watch_panel_usual" = "일반";
@@ -612,7 +612,7 @@
 "watch_panel_minimal" = "최소";
 
 /* Watch apps settings: a switch of the section watch_outing_screen: 3, 2, 1 over the whole screen before a walk or a ride begins. Short. */
-"watch_start_countdown" = "Countdown before the start";
+"watch_start_countdown" = "출발 전 카운트다운";
 
 /* Watch apps settings: the header of the group of the watch's own settings (units, mobile internet, Health Connect, the version). Short. */
 "watch_system" = "시스템";
