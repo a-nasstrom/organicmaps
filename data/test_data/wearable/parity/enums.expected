@@ -1,7 +1,7 @@
 Card Pause Continue Mark Back Stop Lap
 MenuEntry Stop PhoneRoute ClearDirection Record Trails Search PickPoint Bookmarks History Maps Layers ShareLocation Settings
 Metric ElapsedTime Distance CurrentPace AveragePace CurrentSpeed AverageSpeed HeartRate HeartRateZone Ascent Altitude Energy Steps RemainingDistance RemainingTime Arrival ClockTime TimeToSunset RemainingAscent
-MinimalState Usual Rerouting PositionLost WrongWay OffRoute Paused
+MinimalState Usual Rerouting PositionLost WrongWay OffRoute Paused AutoPaused
 Notice None RouteNotRestored Rerouting PositionLost WrongWay OffRoute RouteStart StopReached PointReached Lap Mark Daylight PlaceAhead
 OutingPhase Idle Building Preview Navigating
 OutingState Current PositionLost Paused AutoPaused

@@ -105,6 +105,7 @@ struct MinimalPanelView: View {
     case .wrongWay: L("watch_turn_around")
     case .offRoute: L("watch_off_route")
     case .paused: L("watch_paused")
+    case .autoPaused: L("watch_auto_pause")
     default: nil
     }
     let value = panel.turn.map { PanelValue(distance: $0.meters) } ?? PanelValue(panel.mainField)

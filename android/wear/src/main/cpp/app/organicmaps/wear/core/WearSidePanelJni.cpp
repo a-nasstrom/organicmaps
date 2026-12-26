@@ -91,7 +91,7 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativ
   return ToArray(
       env, {static_cast<jint>(Card::Lap) + 1, static_cast<jint>(Notice::PlaceAhead) + 1,
             static_cast<jint>(OutingState::AutoPaused) + 1, static_cast<jint>(Metric::Count), kInputSize, kPanelSize,
-            static_cast<jint>(PanelForm::Minimal) + 1, static_cast<jint>(MinimalState::Paused) + 1, kMinimalSize});
+            static_cast<jint>(PanelForm::Minimal) + 1, static_cast<jint>(MinimalState::AutoPaused) + 1, kMinimalSize});
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativePanelShow(JNIEnv *, jclass, jint phase,

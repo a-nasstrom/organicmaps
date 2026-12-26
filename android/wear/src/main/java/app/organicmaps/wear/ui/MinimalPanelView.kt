@@ -165,6 +165,7 @@ private fun description(state: AppState, panel: MinimalPanel): String {
             MinimalPanel.State.WRONG_WAY -> R.string.watch_turn_around
             MinimalPanel.State.OFF_ROUTE -> R.string.watch_off_route
             MinimalPanel.State.PAUSED -> R.string.watch_paused
+            MinimalPanel.State.AUTO_PAUSED -> R.string.watch_auto_pause
         }
     val turn = state.shownTurn
     val shown =
