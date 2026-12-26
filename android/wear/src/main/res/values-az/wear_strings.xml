@@ -28,6 +28,8 @@
     <string name="settings">Parametrlər</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Ölçü vahidləri</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">Yükləməni ləğv et</string>
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->

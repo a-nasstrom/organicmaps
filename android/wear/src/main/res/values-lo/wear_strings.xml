@@ -28,6 +28,8 @@
     <string name="settings">ການຕັ້ງຄ່າ</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">ຫົວໜ່ວຍວັດແທກ</string>
+    <!-- Button which interrupts country download -->
+    <string name="cancel_download">ຍົກເລີກການດາວໂຫຼດ</string>
 
     <!-- SECTION: Other translations -->
     <!-- Warning message when doing search around current position -->

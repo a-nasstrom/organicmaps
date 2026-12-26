@@ -2040,6 +2040,16 @@ Deleting, the same on both watches: what cannot be brought back (a workout with 
 list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once. The
 question tells the whole name, in as many lines as it takes.
 
+Leaving and cancelling: leaving a screen or the app asks nothing, as what goes on is not lost by it; a button named Cancel
+does what it says. A tap on the row of a map being downloaded drops all that has come, and the row does not say so:
+Wear OS asks first (`CancelDownloadDialog`), with the answers in words, Continue the main one. A download over by itself
+under the question closes it. The Apple Watch does not ask yet.
+- A download goes on without its screen and without the app; it is in Maps.
+- A route being built, and a planned one, waits for the return: Back from the map on Wear OS only puts the app behind, as
+  the crown does on both watches, and the build goes on there; on the Apple Watch it goes on once the app is back.
+- A search of round trips ends as its screen is left: the router does one work at a time, others would wait for it. Its
+  settings are kept. Stopped, on Wear OS it tells nothing, not "No round trip of this length here".
+
 Rules: a list sent again replaces the one of its name, which the phone keeps unique, and keeps its place and
 visibility (`WatchLibrary` matches by name too); the watch's own list, My places, has a fixed id
 (0x4F4D_5741_5443_4800, as watchOS) and is named in the language of the day. Tracks come simplified to 1 m (the

@@ -67,6 +67,9 @@ internal class MapsState(
     /** The phone's maps, sent to the watch when asked for. */
     val phone: PhoneMaps = PhoneMaps(app) { id, file -> install(id, file) { phone.installed(id) } }
 
+    /** The download a tap would cancel, until the answer (CancelDownloadDialog). */
+    var cancelling by mutableStateOf<Cancelling?>(null)
+
     private var versions by mutableStateOf<Map<String, Long>>(emptyMap())
 
     /** Maps whose files the core could not read. */
@@ -164,11 +167,14 @@ internal class MapsState(
     private fun present(): Set<String> =
         maps.map { it.id }.filter(::isOnWatch).toSet() + downloads.states.filterValues { it.isActive() }.keys
 
-    /** What a tap on a row of a map or a terrain block does about its download; asking to delete is the row's. */
-    fun tap(id: String, tap: RowTap) {
+    /**
+     * What a tap on a row of a map or a terrain block, shown by its [name], does about its download; asking to
+     * delete is the row's.
+     */
+    fun tap(id: String, name: String, tap: RowTap) {
         when (tap) {
             RowTap.DOWNLOAD -> download(id)
-            RowTap.CANCEL -> downloads.cancel(id)
+            RowTap.CANCEL -> cancelling = Cancelling(id, name)
             RowTap.DISMISS -> downloads.dismiss(id)
             RowTap.NONE, RowTap.ASK_DELETE -> Unit
         }

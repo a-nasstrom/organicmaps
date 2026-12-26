@@ -106,6 +106,7 @@ private fun Screens(state: AppState) {
         if (state.ambient == null) StartCountdownScreen(state.navigator.countdown)
         if (state.ambient == null) RebuildFailureDialog(state.navigator)
         PhoneDialogs(state)
+        CancelDownloadDialog(state.maps)
         // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         // Accepting the phone's route over another screen leads back to the map.
         LaunchedEffect(state.mapRequests) {
