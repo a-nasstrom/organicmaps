@@ -107,29 +107,27 @@ extension Measurement where UnitType == UnitEnergy {
 }
 
 extension Measurement where UnitType == UnitSpeed {
-  /// The unit of speed in the user's language and units: "км/ч", not the symbol "km/h" (U2).
+  /// The short unit of speed of the app's strings, as on Wear OS: the system's own is "km/hour" in English.
   static var speedUnit: String {
-    let formatter = MeasurementFormatter()
-    formatter.unitStyle = .medium
-    return formatter.string(from: MapModel.isImperial ? UnitSpeed.milesPerHour : UnitSpeed.kilometersPerHour)
+    L(MapModel.isImperial ? "miles_per_hour" : "kilometers_per_hour")
   }
 
   /// In km/h or mph, as the user's units.
   static func speed(_ metersPerSecond: Double) -> String {
-    Measurement<UnitSpeed>(value: metersPerSecond, unit: .metersPerSecond)
-      .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour)
-      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                              numberFormatStyle: .number.precision(.fractionLength(1))))
+    let value = Measurement<UnitSpeed>(value: metersPerSecond, unit: .metersPerSecond)
+      .converted(to: MapModel.isImperial ? .milesPerHour : .kilometersPerHour).value
+    return "\(value.formatted(.number.precision(.fractionLength(1)))) \(speedUnit)"
   }
 }
 
 extension Measurement where UnitType == UnitLength {
-  /// A height in meters, in the user's units.
+  /// The unit a pace and the splits are told by: "km" or "mi", as the core writes the distances.
+  static var paceUnit: String {
+    L(MapModel.isImperial ? "mi" : "km")
+  }
+
+  /// A height in meters, in the user's units; the core's text, as in the panel and on Wear OS.
   static func altitude(_ meters: Int) -> String {
-    let metric = !MapModel.isImperial
-    return Measurement(value: Double(meters), unit: UnitLength.meters)
-      .converted(to: metric ? .meters : .feet)
-      .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                              numberFormatStyle: .number.precision(.fractionLength(0))))
+    WatchSidePanel.text(climb: Double(meters))
   }
 }

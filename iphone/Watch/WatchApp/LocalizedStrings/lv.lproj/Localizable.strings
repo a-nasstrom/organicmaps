@@ -238,6 +238,12 @@
 "downloader_no_downloaded_maps_title" = "Ierīcē nav lejupielādētu karšu";
 "current_location_unknown_error_title" = "Pašreizējā vieta nav zināma.";
 
+/* abbreviation for kilometers per hour */
+"kilometers_per_hour" = "km/h";
+
+/* Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h */
+"miles_per_hour" = "mph";
+
 /* Short label for hours (time unit), placed after a number */
 "hour" = "st.";
 

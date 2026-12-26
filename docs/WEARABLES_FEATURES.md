@@ -2198,6 +2198,15 @@ Rules:
 Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
 then running. Tests: `MarqueeFadeTest`.
 
+## Units
+
+The units are the short ones of `data/strings/strings.txt`, the same on both watches: `m`, `km`, `ft`, `mi`,
+`kilometers_per_hour`, `miles_per_hour`. Distances and heights are the core's texts (`platform::Distance`). Not the
+system's formatter: it writes "km/hour" in English, and "мл", a milliliter, for a mile in Ukrainian.
+
+watchOS: `Measurement.speedUnit`, `paceUnit`, `speed`, `altitude` (`NavigationTiles.swift`). Wear OS: `WorkoutTexts`,
+`PlaceTexts`.
+
 ## Language of a query
 
 What the user sees: a word typed or dictated in another script than the interface's is understood in its language:
