@@ -337,9 +337,6 @@
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "ट्रैक रिकॉर्डिंग";
 
-/* The track deletion confirmaion alert message. */
-"placepage_delete_track_confirmation_alert_message" = "क्या आप वाकई इस ट्रैक को हटाना चाहते हैं?";
-
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "नक्शा";
 

@@ -248,8 +248,6 @@
     <string name="start_track_recording">Գրանցել հետագիծը</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Հետագծի գրանցում</string>
-    <!-- The track deletion confirmaion alert message. -->
-    <string name="placepage_delete_track_confirmation_alert_message">Վստա՞հ եք, որ ցանկանում եք ջնջել այս հետագիծը։</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Քարտեզ</string>
 

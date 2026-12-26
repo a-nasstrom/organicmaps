@@ -337,9 +337,6 @@
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Registrazione traccia";
 
-/* The track deletion confirmaion alert message. */
-"placepage_delete_track_confirmation_alert_message" = "Sei sicuro di voler eliminare questa traccia?";
-
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Mappa";
 

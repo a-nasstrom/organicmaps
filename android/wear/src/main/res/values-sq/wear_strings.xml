@@ -248,8 +248,6 @@
     <string name="start_track_recording">Regjistro Gjurmën</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Regjistrimi i Gjurmës</string>
-    <!-- The track deletion confirmaion alert message. -->
-    <string name="placepage_delete_track_confirmation_alert_message">Jeni i sigurt që dëshironi të fshini këtë gjurmë?</string>
     <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
     <string name="map">Harta</string>
 

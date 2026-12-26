@@ -337,9 +337,6 @@
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Καταγραφή διαδρομής";
 
-/* The track deletion confirmaion alert message. */
-"placepage_delete_track_confirmation_alert_message" = "Είστε σίγουροι ότι θέλετε να διαγράψετε αυτό το κομμάτι;";
-
 /* Main screen title "Map" displayed in the navigation back button's menu. */
 "map" = "Χάρτης";
 

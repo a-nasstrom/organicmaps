@@ -151,8 +151,6 @@
     <string name="start_track_recording">Gravar trilha</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">Gravação de trilha</string>
-    <!-- The track deletion confirmaion alert message. -->
-    <string name="placepage_delete_track_confirmation_alert_message">Você tem certeza de que deseja excluir essa trilha?</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- A text for current gps location point/arrow selected on the map -->
