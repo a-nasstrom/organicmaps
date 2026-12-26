@@ -160,11 +160,21 @@ private:
   routing::FollowedPolyline::Iter GetPointAt(m2::PointD const & position) const;
   double GetMetersAlong(routing::FollowedPolyline::Iter const & iter) const;
   // Which way along the route the user goes, by the last position on it, this far along it.
-  void UpdateGoingBack(double alongMeters, double accuracyMeters);
+  void UpdateGoingBack(double alongMeters, location::GpsInfo const & info);
+  // Whether the last positions go back along the route evenly and about as fast as the user went on before, not in a
+  // jump: turned around, where the receiver gives no course to tell it.
+  bool IsBackAtPace(double alongMeters, location::GpsInfo const & info) const;
+  // The user's speed along the route by the last positions at its line; none while they are of too short a time.
+  std::optional<double> GetPace() const;
   // The route's direction there.
   double GetBearingAt(routing::FollowedPolyline::Iter const & iter) const;
-  // Where the user is by the receiver's own speed and course since the last position at the route's line.
+  // Where the user is by the receiver's own speed and course since the last position at the route's line, without them
+  // by GetOwnStep.
   void UpdateReckoned(location::GpsInfo const & info, m2::PointD const & position);
+  // Of the way between two positions what the user can have gone themself, by the receiver's speed if any, else by the
+  // pace before: farther across the route than that takes them the positions wander.
+  m2::PointD GetOwnStep(m2::PointD const & from, m2::PointD const & to, double seconds,
+                        std::optional<double> speedMps) const;
   // The user's own speed and course keep them at the route, this far from it by the positions: these wander.
   bool IsWander(double now, double distanceToRouteMeters) const;
   // Whether the user is off the route for sure, by the positions not matched so far; the notices of it.
@@ -188,17 +198,29 @@ private:
     uint32_t m_positions = 0;
   };
   std::optional<OffRouteRun> m_offRouteRun;
-  // From the last position at the route's line, moved on by the speeds and the courses since; none without them.
+  // From the last position at the route's line, moved on by the speeds and the courses since, without them by the
+  // user's own steps; none while neither these nor a pace are known.
   struct Reckoned
   {
     m2::PointD m_point;
     // Seconds moving since then: standing adds no error.
     double m_movingSeconds = 0;
-    // At the last position, meters a second to the east and to the north.
+    // At the last position, meters a second to the east and to the north; none without a course.
     double m_time = 0;
-    m2::PointD m_velocity;
+    std::optional<m2::PointD> m_velocity;
+    // The begin of the step by the positions: when, the position and m_point then.
+    double m_stepTime = 0;
+    m2::PointD m_stepPosition;
+    m2::PointD m_stepPoint;
   };
   std::optional<Reckoned> m_reckoned;
+  // The last positions at the route's line, in order.
+  struct Along
+  {
+    double m_time = 0;
+    double m_meters = 0;
+  };
+  std::deque<Along> m_alongs;
   bool m_offRouteConfirmed = false;
   // Whether the alert of this time off the route was given; positions in a row back on the route; since when
   // the user is back on it (the alerts go on by their pauses after short returns).
@@ -229,9 +251,15 @@ private:
   // Going back along the route or on, not known at first; the farthest the user came that way (at first where the user
   // was), meters along the route, and the positions in a row short of it since.
   std::optional<bool> m_isGoingBack;
-  std::optional<double> m_farthestMeters;
+  std::optional<Along> m_farthest;
+  // The pace on the way there.
+  double m_farthestPace = 0;
   uint32_t m_returnPositions = 0;
-  // Going back by the receiver's own course too, where it gives one.
+  // Going back: where the user turned, the pace before it, and whether IsBackAtPace was so since.
+  Along m_turned;
+  double m_turnedPace = 0;
+  bool m_isBackAtPace = false;
+  // Going back by the receiver's own course too; where it gives none, evenly at the user's pace.
   bool m_isTurnedBack = false;
 
   // The turn notices were given for.
