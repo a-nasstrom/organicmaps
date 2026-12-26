@@ -12,6 +12,7 @@ struct OrganicMapsWatchApp: App {
   var body: some Scene {
     WindowGroup {
       RootScreen(countdown: app.navigator.countdown)
+        .modifier(CancelDownloadDialog())
         .modifier(MapPalette())
         .environmentObject(app)
         .environmentObject(app.map)

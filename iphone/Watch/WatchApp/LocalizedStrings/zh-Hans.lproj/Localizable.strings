@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "测量单位";
 
+/* Button which interrupts country download */
+"cancel_download" = "取消下载";
+
 
 /********** Search categories **********/
 

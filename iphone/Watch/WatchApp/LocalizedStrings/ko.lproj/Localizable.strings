@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "측정 단위";
 
+/* Button which interrupts country download */
+"cancel_download" = "다운로드 취소하기";
+
 
 /********** Search categories **********/
 

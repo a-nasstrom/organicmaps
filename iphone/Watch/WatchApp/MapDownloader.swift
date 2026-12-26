@@ -35,6 +35,12 @@ final class MapDownloader: NSObject, ObservableObject {
     }
   }
 
+  /// A download by the name its row shows.
+  struct Named: Equatable {
+    let id: String
+    let name: String
+  }
+
   static let shared = MapDownloader()
 
   private enum Constants {
@@ -56,6 +62,8 @@ final class MapDownloader: NSObject, ObservableObject {
   @Published private(set) var states: [String: State] = [:]
   /// Why each failed download failed.
   @Published private(set) var failures: [String: Failure] = [:]
+  /// The download a tap would cancel, until the answer (CancelDownloadDialog).
+  @Published var cancelling: Named?
   /// A network the downloads may use: one at all, and not only mobile data when that is off. Without it a download
   /// going on waits, told so (the core's state, the full run's A3).
   @Published private(set) var hasNetwork = true
@@ -218,6 +226,11 @@ final class MapDownloader: NSObject, ObservableObject {
   /// Being downloaded or checked, not failed.
   func isActive(_ id: String) -> Bool {
     states[id] != nil && states[id] != .failed
+  }
+
+  /// Its file is coming: no longer when it is being checked.
+  func isDownloading(_ id: String) -> Bool {
+    if case .downloading = states[id] { true } else { false }
   }
 
   /// A map, or a terrain block by its download id; a failed one again, continued where it can be.

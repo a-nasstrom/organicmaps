@@ -44,6 +44,9 @@
 /* Measurement units title in settings activity */
 "measurement_units" = "Njësitë matëse";
 
+/* Button which interrupts country download */
+"cancel_download" = "Anulo Shkarkimin";
+
 
 /********** Search categories **********/
 
