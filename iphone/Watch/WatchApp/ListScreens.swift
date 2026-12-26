@@ -198,17 +198,25 @@ struct MapsScreen: View {
   @State private var updating: Set<String> = []
   /// The bytes to free when "Update All" did not fit.
   @State private var refused: Int64?
-  /// The maps of the catalog among those on the watch, and the names of all of them; nil until looked up.
+  /// The maps of the catalog among those on the watch.
   @State private var knownMaps: Set<String> = []
   /// The maps looked up in the catalog: whether the catalog has another one is not known yet.
   @State private var checkedMaps: Set<String> = []
+  /// The catalog's names of the maps listed, once looked up.
   @State private var names: [String: String] = [:]
 
   private var isUpdating: Bool {
     updating.contains(where: downloader.isActive)
   }
 
+  /// Those with rows of their own: the maps on the watch download in theirs.
+  private var downloads: [String] {
+    let listed = Set(library.countryMaps.map(\.id))
+    return downloader.states.keys.filter { !listed.contains($0) }.sorted()
+  }
+
   var body: some View {
+    let downloads = downloads
     List {
       // As the phone's downloader: the outdated maps and the missing terrain at once, with their size. Without a
       // country map there is nothing to update: the world maps come with the first one.
@@ -236,13 +244,11 @@ struct MapsScreen: View {
           .disabled(updates.isEmpty)
         }
       }
-      // The maps listed below download in their own rows.
-      let listed = Set(library.countryMaps.map(\.id))
-      let downloads = downloader.states.keys.filter { !listed.contains($0) }.sorted()
       if !downloads.isEmpty {
         Section(L("downloader_downloading")) {
           ForEach(downloads, id: \.self) { id in
-            DownloadingRow(id: id, name: library.name(of: id))
+            // The catalog's first: a name is kept only of a map started from its row, in the language of then.
+            DownloadingRow(id: id, name: names[id] ?? library.name(of: id))
           }
         }
       }
@@ -280,7 +286,12 @@ struct MapsScreen: View {
       guard !Task.isCancelled else { return }
       knownMaps = known
       checkedMaps = Set(ids)
-      self.names = names
+      self.names.merge(names) { $1 }
+    }
+    .task(id: downloads) {
+      // A terrain block is not of the catalog's maps: the library names it.
+      let names = await downloader.names(of: downloads.filter { !$0.hasPrefix(MapDownloader.terrainPrefix) })
+      self.names.merge(names) { $1 }
     }
   }
 
