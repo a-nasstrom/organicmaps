@@ -905,7 +905,7 @@ internal class MapModel(
 
     // True once the latest mark is shown.
     private fun aimMark(): Boolean {
-        positionMarker.aim(outing.isOuting, bearing(), heading, isFollowing && isMapTurned)
+        positionMarker.aim(outing.isOuting, bearing(), positionHeading, isFollowing && isMapTurned)
         return if (smoothsMovement()) positionMarker.isSettled else positionMarker.jump()
     }
 

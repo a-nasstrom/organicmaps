@@ -2001,7 +2001,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   private func aimMark() {
-    positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1,
+    positionMarker.aim(isOuting: isOuting, wayCourse: bearing, look: heading ?? -1, lastWay: positionHeading.lastWay,
                        isMapTurned: isFollowing && isMapTurned)
   }
 

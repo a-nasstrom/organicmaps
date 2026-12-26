@@ -377,9 +377,13 @@ static_assert(wearable::kLookColorsCount == 31);
   wearable::PositionMarker _marker;
 }
 
-- (void)aimOnOuting:(BOOL)isOuting wayCourse:(double)wayCourse look:(double)look mapTurned:(BOOL)isMapTurned
+- (void)aimOnOuting:(BOOL)isOuting
+          wayCourse:(double)wayCourse
+               look:(double)look
+            lastWay:(double)lastWay
+          mapTurned:(BOOL)isMapTurned
 {
-  _marker.Aim(isOuting, wayCourse, look, isMapTurned);
+  _marker.Aim(isOuting, wayCourse, look, lastWay, isMapTurned);
 }
 
 - (BOOL)setAccuracyOfLocation:(CLLocation *)location
@@ -462,6 +466,11 @@ static_assert(wearable::kLookColorsCount == 31);
 {
   _heading.Advance(Now());
   return _heading.GetWayCourse(routeCourse);
+}
+
+- (double)lastWay
+{
+  return _heading.GetLastWay().value_or(-1);
 }
 
 - (double)speed

@@ -934,8 +934,8 @@ UNIT_TEST(PositionHeading_TurnBackNoise)
   }
 }
 
-// As on the watches without the GPS's course: a position each so many meters, moving told by the tracker's own stop,
-// the noise wandering in some 8 s as in the watchOS recheck 6 of 2026-12-24.
+// As on the watches, without the GPS's course unless given: a position each so many meters, moving told by the
+// tracker's own stop, the noise wandering in some 8 s as in the watchOS recheck 6 of 2026-12-24.
 struct WatchWalk
 {
   WatchWalk(bool isBicycle, double filterMeters, double sigma, int seed)
@@ -956,7 +956,7 @@ struct WatchWalk
     double const lon = kLon + east / 76'480.0;
     m_tracker.OnFix(lat, lon, m_seconds, 5, {}, {});
     m_heading.SetMoving(m_tracker.IsMoving(m_seconds), m_seconds);
-    m_heading.OnFix(lat, lon, 5, -1, -1, m_seconds);
+    m_heading.OnFix(lat, lon, 5, m_gpsCourse, m_gpsSpeed, m_seconds);
   }
 
   void AdvanceTo(double seconds)
@@ -996,6 +996,8 @@ struct WatchWalk
   PositionHeading m_heading;
   PositionTracker m_tracker;
   double m_seconds = 0;
+  // The GPS's own, which the tracker does not take without the speed's accuracy.
+  double m_gpsCourse = -1, m_gpsSpeed = -1;
 
 private:
   double m_filterMeters;
@@ -1206,6 +1208,46 @@ UNIT_TEST(PositionHeading_SetOffBeforeTheSession)
     }
   }
 }
+
+// The same with the GPS's course, its speed not exact enough for the session to tell the moving by it: the way is known
+// not later than without the course, the last way at once. Standing its noise sets off nothing.
+UNIT_TEST(PositionHeading_SetOffWithTheGpsCourse)
+{
+  for (double const filter : {0, 5})
+  {
+    for (int seed = 0; seed < 24; ++seed)
+    {
+      WatchWalk walk(false /* isBicycle */, filter, 1, seed);
+      Noise course(60), speed(0.5);
+      for (int i = 0; i < seed; ++i)
+        course(), speed();
+      for (int i = 0; i < 120; ++i)
+      {
+        walk.m_gpsCourse = std::fmod(course() + 720, 360);
+        walk.m_gpsSpeed = std::abs(speed());
+        TEST_LESS(walk.Second(0, 0), 0, (filter, seed, i));
+      }
+      int known = 0;
+      for (int i = 1; i <= 60; ++i)
+      {
+        walk.m_gpsCourse = 90;
+        walk.m_gpsSpeed = 1.4;
+        double const shown = walk.Second(90, 1.4);
+        if (i > filter)
+          TEST_EQUAL(walk.m_heading.GetLastWay(), std::optional<double>(90), (filter, seed, i));
+        if (known == 0 && shown >= 0)
+        {
+          known = i;
+          TEST(!walk.m_tracker.IsMoving(walk.m_seconds), ("Before the session", filter, seed));
+        }
+        if (known > 0)
+          TEST(shown >= 0 && std::abs(Difference(shown, 90)) < 5, (filter, seed, i, shown));
+      }
+      TEST(known > 0 && known <= 18, (filter, seed, known));
+    }
+  }
+}
+
 // The course is held some 8 s from the stop itself, not from the session's some 13 to 23 s later, and hardly ever lost
 // on the way (a corner in it).
 UNIT_TEST(PositionHeading_CourseGoneSoonAfterTheStop)

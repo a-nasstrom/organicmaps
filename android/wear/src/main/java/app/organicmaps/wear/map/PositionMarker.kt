@@ -15,8 +15,8 @@ internal class PositionMarker {
     val isSettled: Boolean get() = WearMapNative.nativeMarkerIsSettled(marker)
 
     /** The way's course negative when not known; on a map turned with the user the arrow looks up. */
-    fun aim(isOuting: Boolean, wayCourse: Double, look: Double?, isMapTurned: Boolean) =
-        WearMapNative.nativeMarkerAim(marker, isOuting, wayCourse, look ?: -1.0, isMapTurned)
+    fun aim(isOuting: Boolean, wayCourse: Double, heading: PositionHeading, isMapTurned: Boolean) =
+        WearMapNative.nativeMarkerAim(marker, isOuting, wayCourse, heading.look ?: -1.0, heading.lastWay, isMapTurned)
 
     /** The latest fix's accuracy, also of one nothing else takes; whether the circle changed. */
     fun setAccuracy(location: Location): Boolean {
