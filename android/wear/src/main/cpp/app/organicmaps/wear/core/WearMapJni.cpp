@@ -679,7 +679,7 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFor
 
 // The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off, 1 coarse,
 // 2 browse, 3 precise), distance filter, background location, compass, heading filter, draws the map, the least
-// seconds between frames.
+// seconds between frames, follows the accuracy.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePowerPlan(
     JNIEnv * env, jclass, jboolean isVisible, jboolean isAlwaysOn, jboolean isMapShown, jboolean isActive,
     jboolean isStationary, jboolean isLowPower, jint thermal, jint gpsMode)
@@ -697,7 +697,7 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
   double const values[] = {static_cast<double>(plan.m_location),  plan.m_distanceFilterMeters,
                            plan.m_backgroundLocation ? 1.0 : 0.0, plan.m_compass ? 1.0 : 0.0,
                            plan.m_headingFilterDegrees,           plan.m_drawsMap ? 1.0 : 0.0,
-                           plan.m_minFrameIntervalSeconds};
+                           plan.m_minFrameIntervalSeconds,        plan.m_followsAccuracy ? 1.0 : 0.0};
   jdoubleArray array = env->NewDoubleArray(std::size(values));
   env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;
@@ -784,13 +784,32 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMa
   return reinterpret_cast<wearable::PositionMarker *>(marker)->IsSettled();
 }
 
-// The fields of wearable::PositionMark in their order, 1 for the circle of the accuracy.
+// The latest fix's accuracy in meters, not positive when not known; whether the circle changed.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerSetAccuracy(JNIEnv *, jclass,
+                                                                                                jlong marker,
+                                                                                                jdouble meters,
+                                                                                                jdouble seconds)
+{
+  return reinterpret_cast<wearable::PositionMarker *>(marker)->SetAccuracy(meters, seconds);
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeAccuracyRadius(JNIEnv *, jclass,
+                                                                                            jdouble radius,
+                                                                                            jdouble width,
+                                                                                            jdouble height)
+{
+  return wearable::GetAccuracyRadius(radius, width, height);
+}
+
+// The fields of wearable::PositionMark in their order, the meters of the circle of the accuracy, 0 for none.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMarkerGet(JNIEnv * env, jclass,
                                                                                             jlong marker, jint view)
 {
-  auto const mark = reinterpret_cast<wearable::PositionMarker *>(marker)->Get(static_cast<wearable::View>(view));
-  double const values[] = {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset,
-                           mark.m_angle,     mark.m_edge,      mark.m_hasAccuracy ? 1.0 : 0.0};
+  auto const & positionMarker = *reinterpret_cast<wearable::PositionMarker *>(marker);
+  auto const mark = positionMarker.Get(static_cast<wearable::View>(view));
+  double const values[] = {mark.m_dotRadius,   mark.m_arrowSize,
+                           mark.m_arrowOffset, mark.m_angle,
+                           mark.m_edge,        mark.m_hasAccuracy ? positionMarker.GetAccuracyMeters() : 0.0};
   jdoubleArray array = env->NewDoubleArray(std::size(values));
   env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;

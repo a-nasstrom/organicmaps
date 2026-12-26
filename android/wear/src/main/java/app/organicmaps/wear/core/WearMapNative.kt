@@ -431,7 +431,8 @@ internal object WearMapNative {
     /**
      * The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off,
      * 1 coarse, 2 browse, 3 precise), meters between positions, background location (0 or 1), compass (0 or 1),
-     * degrees of a turn before the compass reports it, the map drawn (0 or 1), the least seconds between frames.
+     * degrees of a turn before the compass reports it, the map drawn (0 or 1), the least seconds between frames,
+     * each position's accuracy followed without the filter (0 or 1).
      * `thermal` and `gpsMode` are wearable::Thermal and wearable::GpsMode.
      */
     @Suppress("LongParameterList")
@@ -498,9 +499,17 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMarkerIsSettled(marker: Long): Boolean
 
+    /** The latest fix's accuracy in meters, not positive when not known; whether the circle changed. */
+    @JvmStatic
+    external fun nativeMarkerSetAccuracy(marker: Long, meters: Double, seconds: Double): Boolean
+
+    /** The radius the circle of the accuracy is drawn with on the screen (wearable::GetAccuracyRadius). */
+    @JvmStatic
+    external fun nativeAccuracyRadius(radius: Double, width: Double, height: Double): Double
+
     /**
-     * What to draw, in dp: the dot's radius, the arrow's size, its offset, its angle from the north, the edge of both,
-     * 1 for the circle of the accuracy.
+     * What to draw, in dp: the dot's radius, the arrow's size, its offset, its angle from the north, the edge of both;
+     * the meters of the circle of the accuracy, 0 for none.
      */
     @JvmStatic
     external fun nativeMarkerGet(marker: Long, view: Int): DoubleArray

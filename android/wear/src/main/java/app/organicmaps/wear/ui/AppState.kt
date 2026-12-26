@@ -208,6 +208,9 @@ internal class AppState(
         if (granted) action?.invoke()
     }
 
+    /** The first position is looked for: none yet, though they may come. */
+    val isLocating: Boolean get() = locationLack == null && model.myPosition() == null
+
     /** The position button; without the location access, or with the location off, it asks for it first. */
     fun tapPosition() {
         if (locationLack == null) model.tapPositionButton() else needLocation(model::tapPositionButton)

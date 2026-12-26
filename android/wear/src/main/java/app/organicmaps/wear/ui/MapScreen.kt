@@ -64,6 +64,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
@@ -492,15 +494,19 @@ private fun PositionButton(state: AppState, place: MapPlace) {
     val positionLabel = R.string.core_my_position
     val main =
         if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
+    val isLocating = state.isLocating
+    val waiting = stringResource(R.string.watch_waiting_for_gps)
+    val told = if (isLocating) Modifier.semantics { stateDescription = waiting } else Modifier
     MapButton(
         description = stringResource(positionLabel),
         isDarkMap = state.isDarkMap,
-        place = MapPlace(place.modifier.then(main?.modifier ?: Modifier), place.shift),
+        place = MapPlace(place.modifier.then(main?.modifier ?: Modifier).then(told), place.shift),
         onClick = state::tapPosition,
     ) {
         val face =
             @Composable { PositionButtonFace(state.north, state.isFollowing && state.isMapTurned, state.isFollowing) }
-        if (main == null) face() else main.Hint(face)
+        val shown = @Composable { if (isLocating) Locating(face) else face() }
+        if (main == null) shown() else main.Hint(shown)
     }
 }
 

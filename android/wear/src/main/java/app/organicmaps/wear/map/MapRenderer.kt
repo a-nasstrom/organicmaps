@@ -724,7 +724,9 @@ internal class MapRenderer(
             val metersPerPx =
                 EARTH_METERS_PER_DEGREE * cos(Math.toRadians(mark.lat)) / MapCamera.pxPerUnit(tileSizePx, camera.zoom)
             labels.drawWayName(canvas)
-            positionPainter.draw(canvas, mark, point[0], point[1], (mark.accuracyMeters / metersPerPx).toFloat())
+            val radius = mark.accuracyMeters / metersPerPx
+            val shown = WearMapNative.nativeAccuracyRadius(radius, widthPx.toDouble(), heightPx.toDouble())
+            positionPainter.draw(canvas, mark, point[0], point[1], shown.toFloat())
         }
         current.pin?.let { (lat, lon) ->
             val point = camera.toScreen(lat, lon, widthPx, heightPx, tileSizePx)

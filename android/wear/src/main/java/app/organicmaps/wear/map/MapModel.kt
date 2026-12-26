@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 internal class MapModel(
     private val context: Context,
     private val renderer: MapRenderer,
-    private val locationSource: LocationSource,
+    private val positions: PositionSource,
 ) {
     /** Tells the position button where the north is and whether the map follows the position. */
     var onButtonChanged: (() -> Unit)? = null
@@ -772,6 +772,7 @@ internal class MapModel(
         val isFirst = myLocation == null
         markTracker.onFix(location)
         myLocation = location
+        positionMarker.setAccuracy(location)
         markTracker.update()
         // After the moving it is trusted by.
         positionHeading.setMoving(markTracker.isMoving)
@@ -842,9 +843,11 @@ internal class MapModel(
     }
 
     private fun updateLocation() {
-        val isOff = plan.location == LocationAccuracy.OFF || !hasLocationAccess
-        if (isOff) return locationSource.stop()
-        locationSource.start(LocationSource.Request.of(plan, isResting, isPositionAwaited), ::didUpdate)
+        val request = LocationSource.Request.of(plan, isResting, isPositionAwaited)
+        positions.update(plan.takeIf { hasLocationAccess }, request, ::didUpdate) {
+            // The mark stays at the filter's last position: standing, the fixes around it would move it to and fro.
+            if (myLocation != null && positionMarker.setAccuracy(it)) publish()
+        }
     }
 
     private fun updateCompass() {
@@ -896,9 +899,8 @@ internal class MapModel(
         val location = myLocation
         val place =
             if (location == null) resumedAt else shownPosition.place ?: shownCoordinate()
-        val accuracy = location?.accuracy?.toDouble() ?: 0.0
         val isDimmed = location == null || markTracker.isPositionLost
-        return place?.let { positionMarker.at(it, view, camera.heading, accuracy, isDimmed) }
+        return place?.let { positionMarker.at(it, view, camera.heading, isDimmed) }
     }
 
     // True once the latest mark is shown.

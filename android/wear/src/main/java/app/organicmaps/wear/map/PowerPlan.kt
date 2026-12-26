@@ -31,6 +31,8 @@ internal data class PowerPlan(
     val headingFilterDegrees: Double = 0.0,
     val drawsMap: Boolean = true,
     val minFrameIntervalSeconds: Double = 0.0,
+    /** Each position's accuracy for the circle, by a request of its own without the filter. */
+    val followsAccuracy: Boolean = false,
 ) {
     companion object {
         fun of(state: PowerState, power: PowerManager?): PowerPlan {
@@ -52,6 +54,7 @@ internal data class PowerPlan(
                 headingFilterDegrees = values[4],
                 drawsMap = values[5] != 0.0,
                 minFrameIntervalSeconds = values[6],
+                followsAccuracy = values[7] != 0.0,
             )
         }
 
