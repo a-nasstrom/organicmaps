@@ -336,7 +336,8 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   are beside the panel, not over its numbers. The fourth is in the lower left corner.
 - Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
   is not. All are whole inside the circle.
-- The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one.
+- The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one,
+  drawn as 44 to be inside the circle there: each is pressed in half of the gaps around it too.
 - So have the round buttons over the map, the buttons of the cards and the rows of the lists (`TouchTargets.kt`): what
   is drawn may be smaller than its target.
 - The rows of the lists keep inside the circle at their height (`RoundLists.kt`): the system narrows them toward the

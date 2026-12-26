@@ -146,7 +146,8 @@ private fun PlaceActions(state: AppState, place: SelectedPlace, onRoute: () -> U
     val actions = state.placeActions
     val width = ACTION_BUTTON * actions.size + ACTION_GAP * (actions.size - 1)
     val isOneRow = width <= (LocalConfiguration.current.screenWidthDp * ACTIONS_WIDTH_SHARE).dp
-    InDensity(watchDensity()) {
+    // With half of each gap: two rows of them are drawn smaller to be within a small round screen.
+    InDensity(watchDensity(), wanted = ACTION_BUTTON + ACTION_GAP) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(ACTION_GAP), Alignment.CenterHorizontally) {
             for (row in actions.chunked(if (isOneRow) actions.size else (actions.size + 1) / 2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ACTION_GAP)) {

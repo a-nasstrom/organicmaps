@@ -47,12 +47,12 @@ internal fun Dp.ofWatch(): Dp = this * (realDensity() / LocalDensity.current.den
 
 /**
  * The content in this density. Compose lets a finger press what is drawn smaller all over 48 dp around it, but dp of
- * the density: of the watch here. Not over the map, a view that takes the touches beside a button.
+ * the density: of the watch here, [wanted] for more. Not over the map, a view that takes the touches beside a button.
  */
 @Composable
-internal fun InDensity(density: Density, content: @Composable () -> Unit) {
+internal fun InDensity(density: Density, wanted: Dp = TARGET, content: @Composable () -> Unit) {
     val system = LocalViewConfiguration.current
-    val target = TARGET * (realDensity() / density.density)
+    val target = wanted * (realDensity() / density.density)
     val configuration =
         remember(system, target) {
             object : ViewConfiguration by system {
