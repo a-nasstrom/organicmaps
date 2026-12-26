@@ -144,7 +144,7 @@ struct LoopScreen: View {
         .background(type == value ? palette.primaryText : palette.primaryText.opacity(0.15), in: Capsule())
     }
     // A row with several buttons needs a style, or a tap triggers all of them.
-    .buttonStyle(.plain)
+    .buttonStyle(.touchTarget(top: 2, bottom: 2))
     .accessibilityLabel(value.title)
     .accessibilityAddTraits(type == value ? .isSelected : [])
   }

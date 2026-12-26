@@ -336,7 +336,8 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   are beside the panel, not over its numbers. The fourth is in the lower left corner.
 - Each has 48 dp of the watch itself: the screens are drawn smaller on a watch under 227 dp (`ScaledToWatch`), a finger
   is not. All are whole inside the circle.
-- The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one.
+- The buttons of the place's own page have the same 48 dp: four in one row on a large watch, in two rows on a small one,
+  drawn as 44 to be inside the circle there: each is pressed in half of the gaps around it too.
 - So have the round buttons over the map, the buttons of the cards and the rows of the lists (`TouchTargets.kt`): what
   is drawn may be smaller than its target.
 - The rows of the lists keep inside the circle at their height (`RoundLists.kt`): the system narrows them toward the
@@ -2338,6 +2339,20 @@ Wear OS: `LocalMovesOn` and `Waiting` (`Motion.kt`), provided by `WearApp`; `Mod
 
 watchOS: `Marquee.stillLines`, `withMotion` (`Marquee.swift`), `MapModel.fliesCamera`, `flightStart`; `SpeedDial`,
 `StartCountdownScreen`, `ScreenTitle`.
+
+## Touch targets
+
+What the user sees: nothing; what is drawn small is pressed around it too, 44 points on watchOS, 48 dp on Wear OS.
+
+Rules:
+- Only the target is larger, never what is drawn. Between two buttons each takes half of the gap.
+- watchOS: `.buttonStyle(.touchTarget(...))` (`TouchTarget.swift`) with the margins there is room for: the bin of a
+  route's point, the search and the cross over the map, the cards. The margins are a part of the button: of a
+  `contentShape` past its frame only some 10 points are pressed (measured on 40 mm).
+- Narrower than 44 points for want of room: the eye of a list (39 wide), the title and the rows of "Ahead" (28 and 39
+  high), the system's bars of buttons (30: they cut the margins).
+- A miss over the map was a tap on the map, which drops a pin.
+- Wear OS: `TouchTargets.kt`, the rules are in [What to do with a place](#what-to-do-with-a-place).
 
 ## Screen reader
 

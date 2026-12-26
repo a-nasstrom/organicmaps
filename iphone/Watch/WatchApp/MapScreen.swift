@@ -802,7 +802,7 @@ private struct MissingMapCard: View {
             .font(.title2)
             .foregroundStyle(palette.good)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touchTarget(top: 7, leading: 10, bottom: 7, trailing: 3))
         .accessibilityLabel(L(downloader.states[node.nodeId] == .failed ? "downloader_retry"
             : "downloader_download_map"))
       }
@@ -815,7 +815,7 @@ private struct MissingMapCard: View {
           .frame(width: 28, height: 28)
           .background(palette.primaryText.opacity(0.15), in: Circle())
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.touchTarget(top: 8, leading: 3, bottom: 8, trailing: 12))
       .accessibilityLabel(L("close"))
     }
     .padding(.leading, 10)

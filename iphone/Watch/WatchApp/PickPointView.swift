@@ -79,7 +79,7 @@ struct PickPlate: View {
       .padding(.vertical, 5)
       .frame(minHeight: 40)
       .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
-      .contentShape(RoundedRectangle(cornerRadius: 12))
+      .contentShape(Rectangle().inset(by: -2))
     }
     .buttonStyle(.plain)
     .disabled(pick.picked == nil)
