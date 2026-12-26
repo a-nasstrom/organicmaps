@@ -765,7 +765,7 @@ struct MapScreen: View {
 }
 
 /// A region without a map on the watch in the middle of the screen, as the phone offers the country seen: its
-/// name and size, and to download it; its progress while it downloads.
+/// name and size, and to download it; its progress while it downloads, why it failed and to download it again.
 private struct MissingMapCard: View {
   @Environment(\.palette) private var palette
   let node: WatchCatalogNode
@@ -779,22 +779,14 @@ private struct MissingMapCard: View {
       VStack(alignment: .leading, spacing: 1) {
         MarqueeText(text: node.name)
           .font(.footnote.weight(.semibold))
-        switch downloader.states[node.nodeId] {
-        case .downloading(let progress):
-          ProgressView(value: progress)
-            .tint(palette.good)
-        case .checking:
-          ProgressView(value: 1)
-            .tint(palette.good)
-        default:
-          Text((size ?? node.sizeBytes).formatted(.byteCount(style: .file)))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
+        // The button beside it retries.
+        DownloadLine(id: node.nodeId, sizeBytes: size ?? node.sizeBytes, tellsRetry: false)
+          .font(.caption2)
       }
       .task(id: node.nodeId) { size = await app.shownSizes([node.nodeId])[node.nodeId] }
       Spacer(minLength: 0)
-      if downloader.states[node.nodeId] == nil || downloader.states[node.nodeId] == .failed {
+      // Not when the servers have no such file.
+      if downloader.tap(on: node.nodeId) == .download {
         Button {
           // The same download set as its size, and the same free-space check, as the catalog's rows.
           Task {
@@ -808,7 +800,8 @@ private struct MissingMapCard: View {
             .foregroundStyle(palette.good)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L("downloader_download_map"))
+        .accessibilityLabel(L(downloader.states[node.nodeId] == .failed ? "downloader_retry"
+            : "downloader_download_map"))
       }
       // As the place card's: the map around stays usable without the download.
       Button {
