@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
@@ -17,35 +17,44 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import kotlin.math.sqrt
 
 /**
- * The bar of the round screen: a lens along its very bottom, so that nothing is left empty under it and the map over it
- * stays clear; a line inside and a short one under it, where the rim is narrower. For what is planned or shown: an
- * outing's numbers are in the panel beside the map (SidePanelView).
+ * The bar along the very bottom of a [screen] so wide, so that nothing is left empty under it and the map over it stays
+ * clear: a lens on a round one, a strip on a square one; a line inside and another under it, as high over the bottom as
+ * the rim leaves them their width. For what is planned or shown: an outing's numbers are in the panel beside the map
+ * (SidePanelView).
  */
 @Composable
 internal fun BottomLens(
+    screen: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     below: String? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val isRound = LocalConfiguration.current.isScreenRound
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .barTarget(LENS, onClick = onClick)
-                .fillMaxHeight(HEIGHT_SHARE)
+                .barTarget(if (isRound) LENS else RectangleShape, onClick = onClick)
+                .height(lensHeight(screen, isRound, lines = if (below == null) 1 else 2))
                 .overMap()
                 .background(palette.panel.copy(alpha = ALPHA)),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val textShare = if (isRound) TEXT_WIDTH_SHARE else STRIP_TEXT_SHARE
         Column(
-            modifier = Modifier.padding(top = TEXT_TOP).fillMaxWidth(TEXT_WIDTH_SHARE),
+            modifier = Modifier.padding(top = TEXT_TOP).fillMaxWidth(textShare),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -54,11 +63,10 @@ internal fun BottomLens(
                 content = content,
             )
             below?.let {
-                Text(
+                FittingMarquee(
                     it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.primaryText.copy(alpha = MUTED_ALPHA),
-                    maxLines = 1,
+                    MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
+                    palette.primaryText.copy(alpha = MUTED_ALPHA),
                 )
             }
         }
@@ -83,6 +91,14 @@ internal fun LensDistance(meters: Double, ascent: Double?) {
     }
 }
 
+/** Of a [BottomLens]: on a round screen its [lines] end where the chord is as wide as they are. */
+internal fun lensHeight(screen: Dp, isRound: Boolean, lines: Int): Dp {
+    val text = TEXT_TOP + LINE * lines
+    if (!isRound) return text + STRIP_BOTTOM
+    val radius = screen / 2
+    return text + radius * (1 - sqrt(1 - TEXT_WIDTH_SHARE * TEXT_WIDTH_SHARE))
+}
+
 // The bottom of the round screen under an arc bulging up, in the lens's own box.
 private val LENS =
     GenericShape { size, _ ->
@@ -93,10 +109,14 @@ private val LENS =
         addPath(Path.combine(PathOperation.Intersect, rim, cap))
     }
 
-// Its share of the screen's height; the radius of its upper arc in the screen's widths.
-private const val HEIGHT_SHARE = 0.21f
-private const val UPPER_RADIUS = 1.1f
-private const val TEXT_WIDTH_SHARE = 0.56f
+// The radius of its upper arc in the screen's widths.
+private const val UPPER_RADIUS = 0.8f
+private const val TEXT_WIDTH_SHARE = 0.52f
+private const val STRIP_TEXT_SHARE = 0.9f
 private const val ALPHA = 0.8f
 private const val MUTED_ALPHA = 0.75f
-private val TEXT_TOP = 7.dp
+private val TEXT_TOP = 5.dp
+
+// A little less than the lines themselves: what is under their letters may be beyond the rim.
+private val LINE = 16.dp
+private val STRIP_BOTTOM = 4.dp

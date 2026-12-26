@@ -143,7 +143,7 @@ internal fun BoxScope.WayPreviewBar(state: AppState, screen: Dp, onOpen: () -> U
     val way = state.trails.way ?: return
     val name = way.name.ifEmpty { stringResource(R.string.watch_workout) }
     val below = PlaceTexts.distance(way.meters) + way.ascent?.let { "  ↗ " + PlaceTexts.altitudeValue(it) }.orEmpty()
-    BottomLens(onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
+    BottomLens(screen, onOpen, Modifier.align(Alignment.BottomCenter), below = below) {
         Icon(
             painterResource(way.type.workoutIcon),
             contentDescription = null,

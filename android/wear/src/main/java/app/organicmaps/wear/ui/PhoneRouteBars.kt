@@ -37,7 +37,8 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
     val time = minutes?.let { PlaceTexts.interval(LocalContext.current, it) }
     // Guiding, its numbers are in the panel.
     if (!state.isPhoneGuiding) {
-        BottomLens({ state.model.showAll(route.latLons) }, Modifier.align(Alignment.BottomCenter), below = time) {
+        val showAll = { state.model.showAll(route.latLons) }
+        BottomLens(screen, showAll, Modifier.align(Alignment.BottomCenter), below = time) {
             val meters = details?.metersLeft
             if (meters != null) {
                 LensDistance(meters, null)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -64,6 +66,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -168,7 +171,8 @@ private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp
     if (state.model.picking.isActive) {
         PickPlate(state, maxWidth * (panel?.share ?: 0.0).toFloat(), maxWidth, maxHeight * CARD_BOTTOM_SHARE)
     } else {
-        BottomCards(state, missingMap, maxWidth, maxHeight, links)
+        val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
+        BottomCards(state, missingMap, panelWidth, DpSize(maxWidth, maxHeight), links)
     }
     // The card offers the map here; without it, where to get maps.
     if (missingMap == null) NoMapsOverlay(state, panel, maxWidth, maxHeight, links.maps)
@@ -179,17 +183,18 @@ private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp
 private fun BoxScope.BottomCards(
     state: AppState,
     missingMap: MissingMap?,
-    maxWidth: Dp,
-    maxHeight: Dp,
+    panelWidth: Dp,
+    screen: DpSize,
     links: MapLinks,
 ) {
     val card =
         Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = maxHeight * CARD_BOTTOM_SHARE)
-            .width(maxWidth * CARD_WIDTH_SHARE)
+            .padding(bottom = screen.height * CARD_BOTTOM_SHARE)
+            .width(screen.width * CARD_WIDTH_SHARE)
             .overMap()
     val navigator = state.navigator
+    val narrow = minOf(screen.width, screen.height)
     if (state.showsPlaceCard) {
         // Over the dial's main button. Kept under the open dial: without its frame the map would slide.
         PlaceCard(
@@ -197,29 +202,42 @@ private fun BoxScope.BottomCards(
             onOpen = links.place,
             modifier =
                 Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = touchTarget() + CARD_GAP)
-                    .width(maxWidth * CARD_WIDTH_SHARE)
+                    .placeCard(this, panelWidth, screen, bottom = touchTarget() + CARD_GAP)
                     .overMap()
                     .then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
         )
-        PlaceDial(state, minOf(maxWidth, maxHeight))
+        PlaceDial(state, narrow)
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
-        TrailPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
+        TrailPreviewBar(state, narrow, panelWidth, links.shownWay)
     } else if (navigator.wantedPoint != null) {
         RoutePointHint(navigator, state.model.hasLocationAccess, onSearch = links.search, modifier = card)
     } else if (navigator.phase == Navigator.Phase.PREVIEW) {
-        RoutePreviewBar(navigator, minOf(maxWidth, maxHeight), onOverview = links.route)
+        RoutePreviewBar(navigator, narrow, onOverview = links.route)
     } else if (navigator.workout.isRunning || navigator.phase == Navigator.Phase.NAVIGATING) {
         // An outing's numbers are in the panel: nothing at the bottom.
         Unit
     } else if (state.trails.way != null && navigator.phase == Navigator.Phase.IDLE) {
-        WayPreviewBar(state, minOf(maxWidth, maxHeight), links.shownWay)
+        WayPreviewBar(state, narrow, links.shownWay)
     } else if (state.showsPhoneRouteBar) {
-        PhoneRouteBar(state, minOf(maxWidth, maxHeight))
+        PhoneRouteBar(state, narrow)
     } else if (missingMap != null) {
         MissingMapCard(missingMap, state.maps, onClose = state::declineMissingMap, modifier = card)
     }
+}
+
+// In the middle; beside a panel over the whole seen part of the map, up to the rim at the card's lower edge.
+@Composable
+private fun Modifier.placeCard(scope: BoxScope, panelWidth: Dp, screen: DpSize, bottom: Dp): Modifier {
+    if (panelWidth == 0.dp) {
+        val width = screen.width * CARD_WIDTH_SHARE
+        return with(scope) { align(Alignment.BottomCenter) }.padding(bottom = bottom).width(width)
+    }
+    val isRound = LocalConfiguration.current.isScreenRound
+    val rim = if (isRound) rimInset((screen.height - bottom).value, screen.width.value).dp else 0.dp
+    // The panel is at the left in every language.
+    return with(scope) { align(AbsoluteAlignment.BottomRight) }
+        .absolutePadding(right = rim + PLACE_GAP, bottom = bottom)
+        .width(screen.width - panelWidth - rim - PLACE_GAP * 2)
 }
 
 // In the middle of the map between the panel and the zoom button with its + and -.
@@ -506,6 +524,7 @@ private const val QUARTER_TURN = 90f
 private const val CARD_WIDTH_SHARE = 0.70f
 private const val CARD_BOTTOM_SHARE = 0.15f
 private val CARD_GAP = 2.dp
+private val PLACE_GAP = 4.dp
 
 // A notice right under the clock and the buttons, where the round screen is nearly its full width.
 private const val GUIDANCE_TOP_SHARE = 0.28f

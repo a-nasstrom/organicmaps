@@ -131,8 +131,8 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - The large number is dimmed while it is not of now: the position lost, a pause.
 - A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
 - The heart is in its zone's color, as the zones count from the known maximum.
-- A place looked at, a point asked for or a trail's preview covers the numbers only: the panel stays, and its tap opens
-  the cards. A route being planned without a recording has no panel.
+- A point asked for or a trail's preview covers the numbers only: the panel stays, and its tap opens the cards. A place
+  looked at covers nothing of it, its card is beside it. A route being planned without a recording has no panel.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it
@@ -156,7 +156,8 @@ its two buttons, in the map's part.
 - During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
   the menu only ([Picking a point](#picking-a-point)); its card, with its buttons, keeps to the map's part beside the panel
-  (`PlaceCard.isBesidePanel`), at the screen's bottom. While a route is planned the taps work, also with a recording going on.
+  (`PlaceCard.isBesidePanel`; `placeCard` in `MapScreen.kt` on Wear OS), as also while the phone navigates. While a route
+  is planned the taps work, also with a recording going on.
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
   again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
 - Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
@@ -590,13 +591,17 @@ Rules:
 - The way to the track's first point: farther than 60 m, the approach (see
   [Approach to the start](#approach-to-the-start)), not part of the track's route; nearer, or without maps or
   a route found, straight from the user as the phone's.
+- Several trails under the finger are flipped through by the arrows at the sides of the map, between the buttons at the
+  top and those at the bottom, so that the card has its whole width for the name. The zoom button makes way for them.
 
 Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
 `FindTrails`, `BuildTrail`.
 
 watchOS: `Navigator.follow(track:...)`, trail previews in `MapScreen`.
 
-Wear OS: `TrailsState`, `TrailScreens.kt`, `Navigator.follow` (`Course`), `WearRouter::FollowTrail`, `FollowTrack`.
+Wear OS: the bar at the bottom of what is planned or shown (`BottomLens`) is a lens on a round screen, a strip of the full
+width on a square one, as high as its lines need inside the rim; the buttons around it are placed by `BottomPlaces`
+(`BottomPlacesTest`). `TrailsState`, `TrailScreens.kt`, `Navigator.follow` (`Course`), `WearRouter::FollowTrail`, `FollowTrack`.
 
 Tests: `RouteFollower_Track`, `trails_tests.cpp`, `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`.
 

@@ -95,7 +95,9 @@ internal enum class PanelShow { HIDDEN, WHOLE, NUMBERS_COVERED }
 internal val AppState.panelShow: PanelShow
     get() =
         with(navigator) {
-            val hasCard = showsPlaceCard || wantedPoint != null || trails.preview != null
+            // The place's card is beside the panel, but over the map with the mark.
+            val coversPlace = showsPlaceCard && settings.panelForm == PanelForm.MINIMAL
+            val hasCard = coversPlace || wantedPoint != null || trails.preview != null
             val show =
                 SidePanelNative.nativePanelShow(
                     phase.ordinal,
