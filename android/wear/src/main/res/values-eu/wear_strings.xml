@@ -339,6 +339,8 @@
     <string name="watch_compass">Iparrorratza</string>
     <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
     <string name="watch_compass_hint">Desaktibatuta: gezia mugitzean bakarrik biratzen da, bateria aurrezten du</string>
+    <!-- Watch apps: what the screen reader calls the button over the map that opens the + and the - (zoom_in, zoom_out); never on the screen. A noun, one short word. -->
+    <string name="watch_zoom">Zooma</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
     <string name="watch_to_start">Hasierara arte</string>
     <!-- Apple Watch app: in a trail's or track's overview, said when its start is far and its line passes much nearer: the route enters it at the point nearest to the user and goes on from there. -->
@@ -479,6 +481,8 @@
     <string name="watch_elapsed_time">Denbora</string>
     <!-- Apple Watch app: the current heart rate during a navigation, measured by the watch's workout. -->
     <string name="watch_heart_rate">Bihotz-maiztasuna</string>
+    <!-- Watch apps: the unit of the heart rate, only read aloud by the screen reader after the number, as "Heart rate 120 beats per minute"; never on the screen. In languages with cases as after a large number. -->
+    <string name="watch_beats_per_minute">taupada minutuko</string>
     <!-- Apple Watch app: the steps taken since the start of a navigation. -->
     <string name="watch_steps">Pausoak</string>
     <!-- Apple Watch app: the average speed since the start of a navigation. -->
