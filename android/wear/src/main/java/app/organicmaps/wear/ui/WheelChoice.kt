@@ -173,8 +173,8 @@ private val NUMBER_MARGIN = 10.dp
 
 // Beside it the list is scrolled.
 private const val FRAME_SHARE = 0.75f
-private val ROW_HEIGHT: Dp = 68.dp
-private val OPTION_HEIGHT = 34.dp
+private val ROW_HEIGHT: Dp = 50.dp
+private val OPTION_HEIGHT = 28.dp
 private val FRAME = RoundedCornerShape(18.dp)
 private const val IDLE_FRAME_ALPHA = 0.5f
 private const val OUTLINE = 0.03f

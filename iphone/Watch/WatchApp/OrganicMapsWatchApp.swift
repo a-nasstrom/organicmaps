@@ -153,7 +153,12 @@ final class AppModel: ObservableObject {
   /// Maps whose files the core could not read: not on the map, downloaded again from the list.
   @Published private(set) var brokenMaps = Set<String>()
   @Published private(set) var catalogVersion: Int64 = 0
-  @Published var path: [Screen] = []
+  @Published var path: [Screen] = [] {
+    didSet {
+      navigator.isMapSeen = path.isEmpty
+    }
+  }
+
   /// Phone maps and bookmark lists requested but not received yet.
   @Published private(set) var pendingMaps = Set<String>()
   @Published private(set) var pendingCollections = Set<UInt64>()
@@ -1018,7 +1023,7 @@ final class AppModel: ObservableObject {
   }
 
   /// The route is planned on the map, as the phone keeps its map with the planning under it; the route's
-  /// card opens its overview.
+  /// card opens its overview. After its change: that tells whether it was made on the map (Navigator.showsWhole).
   func closePlace() {
     selection = nil
     placeDetails = nil
@@ -1052,14 +1057,14 @@ final class AppModel: ObservableObject {
 
   /// The point is the route's new finish, the old one its last stop, as the phone's "Add destination".
   func appendDestination(name: String, latitude: Double, longitude: Double) {
-    closePlace()
     navigator.appendDestination(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+    closePlace()
   }
 
   /// Adds the point to the route on its way, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
-    closePlace()
     navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+    closePlace()
   }
 
   func findTrails() async {

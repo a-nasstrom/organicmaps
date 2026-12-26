@@ -637,9 +637,12 @@ final class Navigator: ObservableObject {
            reverse: !lastTrail.reverse, fromStart: followsFromStart, isNewWay: false)
   }
 
-  /// Whether the map shows the route being built whole: a new one, not a changed one (a point added, moved or taken out,
-  /// another way of travel), where the map stays as the user looks at it. Changed again while it is built, it is as it
-  /// was to be. As showsWhole on Wear OS.
+  /// The user looks at the map, not at a list over it.
+  var isMapSeen = true
+  /// Whether the map shows the route being built whole: a new one, or one changed in a list (a bookmark for its finish,
+  /// its points): that may be far from what the map shows. One changed on the map (a point added, moved or taken out)
+  /// leaves it as the user looks at it. Changed again while it is built, it is as it was to be. As showsWhole on Wear
+  /// OS.
   private(set) var showsWhole = true
 
   /// `missing` tells the maps the route needs when it cannot be built without them.
@@ -652,6 +655,11 @@ final class Navigator: ObservableObject {
       return
     }
     if isNewWay || phase == .idle {
+      showsWhole = true
+    } else if phase == .navigating {
+      // Followed at once.
+      showsWhole = false
+    } else if !isMapSeen {
       showsWhole = true
     } else if phase != .building {
       showsWhole = false

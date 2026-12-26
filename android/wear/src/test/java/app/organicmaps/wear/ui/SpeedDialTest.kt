@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import kotlin.math.abs
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -7,15 +8,38 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The dial's buttons on the round screens, 192 to 240 dp: whole on the screen, a finger's 48 dp for each. */
+/** The dial's buttons on the screens, round 192 to 240 dp, square 180: whole on them, a finger's 48 dp for each. */
 class SpeedDialTest {
     private val screens = listOf(192f, 204f, 213f, 225f, 240f)
 
     @Test
-    fun everyButtonIsWholeInsideTheRoundScreen() = forAll { screen, places ->
-        for (place in places.actions + places.main) {
-            assertTrue("$screen", hypot(place.x, place.y) + TARGET / 2 <= screen / 2 + EPS)
+    fun everyButtonIsWholeInsideTheRoundScreen() {
+        for (screen in screens) {
+            for (count in 2..4) {
+                val places = SpeedDialPlaces(screen, count)
+                for (place in places.actions + places.main) {
+                    assertTrue("$screen", hypot(place.x, place.y) + TARGET / 2 <= screen / 2 + EPS)
+                }
+            }
         }
+    }
+
+    @Test
+    fun everyButtonIsWholeOnTheSquareScreen() {
+        for (count in 2..4) {
+            val places = SpeedDialPlaces(SQUARE, count, isRound = false)
+            for (place in places.actions + places.main) {
+                assertTrue(maxOf(abs(place.x), abs(place.y)) + TARGET / 2 <= SQUARE / 2 + EPS)
+            }
+        }
+    }
+
+    // An outing has no more of them (GetPlaceActions). The panel is 0.38 of the width, the discs do not touch it.
+    @Test
+    fun threeAreBesideThePanelOnTheSquareScreen() {
+        val places = SpeedDialPlaces(SQUARE, 3, isRound = false)
+        for (place in places.actions + places.main) assertTrue(place.x - DISC / 2 >= SQUARE * (0.38f - 0.5f))
+        assertTrue(SpeedDialPlaces(SQUARE, 4, isRound = false).actions.last().x < 0)
     }
 
     @Test
@@ -68,9 +92,11 @@ class SpeedDialTest {
 
     private fun forAll(check: (Float, SpeedDialPlaces) -> Unit) {
         for (screen in screens) for (count in 2..4) check(screen, SpeedDialPlaces(screen, count))
+        for (count in 2..4) check(SQUARE, SpeedDialPlaces(SQUARE, count, isRound = false))
     }
 
     private companion object {
+        const val SQUARE = 180f
         const val TARGET = 48f
         const val DISC = 42f
         const val LINE = 23f
