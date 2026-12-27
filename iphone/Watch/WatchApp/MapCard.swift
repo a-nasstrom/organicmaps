@@ -328,18 +328,26 @@ struct OpenMapCard: View {
     let isLeaving = asked.card == nil
     Group {
       if let shown {
-        MapCard(content: shown.content, id: shown.id, isBesidePanel: shown.panelWidth != nil,
-                isMain: app.path.isEmpty && !isLeaving && !isPanelMain(over: shown.kind), share: share,
-                isLeaving: isLeaving, onOpen: onOpen(shown.kind),
-                openHint: L(shown.kind == .phoneRoute ? "search_show_on_map" : "details")) { onMain(shown.kind) }
-          .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
-          .padding(layoutDirection == .rightToLeft ? .trailing : .leading, shown.panelWidth ?? 0)
-          .overMap(!isLeaving)
-          .onGeometryChange(for: Place.self) {
-            Place(kind: shown.kind, panelWidth: shown.panelWidth, top: $0.frame(in: .global).minY)
-          } action: {
-            place = $0
+        Group {
+          if case .missedStop = shown.kind, TrialStopCard.isOn {
+            TrialStopCard(distance: shown.content.details?.text ?? "", isBesidePanel: shown.panelWidth != nil,
+                          isMain: app.path.isEmpty && !isLeaving) { onMain(shown.kind) }
+              .opacity(share)
+          } else {
+            MapCard(content: shown.content, id: shown.id, isBesidePanel: shown.panelWidth != nil,
+                    isMain: app.path.isEmpty && !isLeaving && !isPanelMain(over: shown.kind), share: share,
+                    isLeaving: isLeaving, onOpen: onOpen(shown.kind),
+                    openHint: L(shown.kind == .phoneRoute ? "search_show_on_map" : "details")) { onMain(shown.kind) }
           }
+        }
+        .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
+        .padding(layoutDirection == .rightToLeft ? .trailing : .leading, shown.panelWidth ?? 0)
+        .overMap(!isLeaving)
+        .onGeometryChange(for: Place.self) {
+          Place(kind: shown.kind, panelWidth: shown.panelWidth, top: $0.frame(in: .global).minY)
+        } action: {
+          place = $0
+        }
       }
     }
     .onChange(of: isLeaving ? nil : askedPlace, initial: true) { _, place in app.map.askedStop = place }
@@ -543,5 +551,70 @@ extension MapCardContent.Main {
   /// The guidance by this way of travel.
   static func start(_ type: WatchRouteType) -> Self {
     .start(systemImage: type.systemImage, label: L("p2p_start"))
+  }
+}
+
+/// TRIAL, for the owner's choice only: the letter and the distance on a dark plate, a wide button with the word.
+private struct TrialStopCard: View {
+  static var look: String { UserDefaults.standard.string(forKey: "TrialSkipLook") ?? "" }
+  static var isOn: Bool { look.hasPrefix("b") }
+
+  @Environment(\.palette) private var palette
+  let distance: String
+  let isBesidePanel: Bool
+  let isMain: Bool
+  let onSkip: () -> Void
+
+  var body: some View {
+    if isBesidePanel || Self.look == "b2" {
+      VStack(spacing: 4) {
+        place
+          .padding(.horizontal, 10)
+          .frame(height: 30)
+          .background(palette.panel, in: Capsule())
+        button(size: 13, inset: 2)
+      }
+      .padding(.leading, isBesidePanel ? 1 : 0)
+    } else {
+      HStack(spacing: 4) {
+        place
+          .frame(maxWidth: .infinity)
+        button(size: 12, inset: 8)
+          .fixedSize(horizontal: true, vertical: false)
+      }
+      .padding(.leading, 5)
+      .padding(.trailing, 5)
+      .frame(height: MapCardPlate.height)
+      .background(palette.panel, in: Capsule())
+    }
+  }
+
+  private var place: some View {
+    HStack(spacing: 4) {
+      Text("B")
+        .font(.system(size: 11, weight: .bold))
+        .foregroundStyle(.white)
+        .frame(width: 18, height: 18)
+        .background(Color(red: 1, green: 0.6, blue: 0), in: Circle())
+      Text(distance)
+        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+        .lineLimit(1)
+        .fixedSize()
+    }
+  }
+
+  private func button(size: CGFloat, inset: CGFloat) -> some View {
+    Button(action: onSkip) {
+      Text(SkipWords.skip)
+        .font(.system(size: size, weight: .semibold))
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .padding(.horizontal, inset)
+        .frame(maxWidth: .infinity)
+        .frame(height: 40)
+        .background(palette.action, in: Capsule())
+    }
+    .buttonStyle(.plain)
+    .mainAction(isMain)
   }
 }

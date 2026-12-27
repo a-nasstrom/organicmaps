@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.LocalReduceMotion
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
@@ -131,6 +132,7 @@ internal fun AppState.close(card: OpenCard) = when (card) {
  * The [card] of what is open over the map: it comes and goes, the lens rising and falling, at once where a place's
  * takes its place.
  */
+@Suppress("CyclomaticComplexMethod") // TRIAL
 @Composable
 internal fun BoxScope.OpenMapCard(state: AppState, card: OpenCard?, places: MapCardPlaces, links: MapLinks) {
     val last = remember { LastCard() }
@@ -151,6 +153,16 @@ internal fun BoxScope.OpenMapCard(state: AppState, card: OpenCard?, places: MapC
     val content = last.content ?: return
     // Leaving, it holds no place on the map any more.
     CompositionLocalProvider(LocalMapControls provides LocalMapControls.current.takeIf { card != null }) {
+        if (content.id is OpenCard.MissedStop && TrialStopCard.isOn()) {
+            val panelWidth = if (hasPanel) places.screen * state.model.panelWidth.toFloat() else 0.dp
+            val skip = actions(state, card, content.title.text, links).main
+            return@CompositionLocalProvider TrialStopCard(
+                content.below?.text.orEmpty(),
+                last.places ?: places,
+                panelWidth,
+                skip,
+            )
+        }
         MapCard(
             content,
             last.places ?: places,

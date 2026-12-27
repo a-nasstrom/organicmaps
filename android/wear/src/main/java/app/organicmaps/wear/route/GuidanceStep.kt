@@ -8,6 +8,7 @@ import app.organicmaps.wear.ui.daylightText
 /** Until the owner's choice of the card: then in data/strings. */
 internal object SkipWords {
     const val QUESTION = "Пропустить\u00A0B?"
+    const val SKIP = "Пропустить"
     const val SKIP_STOP = "Пропустить остановку B"
 }
 
