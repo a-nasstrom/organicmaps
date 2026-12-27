@@ -69,6 +69,19 @@ android {
         unitTests.includeAndroidResources = true
     }
 
+    buildTypes {
+        debug {
+            // A debug app with the core optimized, to look at how fast the map is: -PoptimizedCore. No asserts there.
+            if (project.hasProperty('optimizedCore')) {
+                externalNativeBuild {
+                    cmake {
+                        arguments '-DCMAKE_BUILD_TYPE=RelWithDebInfo'
+                    }
+                }
+            }
+        }
+    }
+
     flavorDimensions 'default'
 
     productFlavors {

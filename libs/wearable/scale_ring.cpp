@@ -5,6 +5,7 @@
 
 #include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
+#include "geometry/rect_intersect.hpp"
 
 #include "base/assert.hpp"
 #include "base/math.hpp"
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <numbers>
 #include <optional>
+#include <utility>
 
 namespace wearable
 {
@@ -20,71 +22,57 @@ namespace
 {
 using platform::Distance;
 
-// Of the screen's smaller side, the ring's diameter.
-double constexpr kMaxShare = 0.8;
-// Below it the shown ring gives way to a larger one. That is up to 2.5 times larger (2.6 from feet to miles), so it
-// comes well under kMaxShare, where it would give way back.
-double constexpr kMinShare = 0.28;
+// The ring's diameter, of the room around its center: on the smallest watches it goes between the buttons at the rim,
+// the open + and - too.
+double constexpr kShare = 0.52;
 
 // Of the screen's smaller side, the least room around the center: a position that glides back to its place may be at
 // the very edge, or off the screen.
 double constexpr kMinRoomShare = 0.3;
 
-size_t constexpr kLinePoints = 48;
-// Right of and below the center, away from an arrow that looks up.
-double constexpr kTextDegrees = 135;
+size_t constexpr kLinePoints = 72;
+// Right of and below the center, away from an arrow that looks up; clockwise from the right.
+double constexpr kTextDegrees = 45;
 // The text keeps this far off the controls and the screen's sides, off its top and bottom as a mark does, for the
 // rounded corners, and off the position's mark around the center.
 double constexpr kTextGapPoints = 4;
 double constexpr kMarkReachPoints = 12;
+// The line ends this far from the text.
+double constexpr kLineGapPoints = 2;
 
 double constexpr kHoldSeconds = 1.5;
 double constexpr kFadeSeconds = 0.4;
 
 double constexpr kMetersInKilometer = 1000;
-// From 0.5 miles on in miles.
-double constexpr kMaxFeet = 2000;
+// From here on in miles.
 double constexpr kMinMiles = 0.5;
-// Kilometers or miles: more than any screen shows.
-double constexpr kMaxHighUnits = 2000;
 
-struct Radius
+// By two digits, and how many of them are after the point.
+std::pair<double, int> RoundToTwoDigits(double value)
 {
-  double m_value;
-  Distance::Units m_units;
-
-  double GetMeters() const { return Distance(m_value, m_units).To(Distance::Units::Meters).GetDistance(); }
-};
-
-Radius GetFirst(measurement_utils::Units units)
-{
-  return {1, units == measurement_utils::Units::Metric ? Distance::Units::Meters : Distance::Units::Feet};
+  int const digits = static_cast<int>(std::floor(std::log10(value)));
+  double const step = std::pow(10, digits - 1);
+  double const rounded = std::round(value / step) * step;
+  // 9.96 is 10.
+  bool const isLonger = rounded >= std::pow(10, digits + 1);
+  return {rounded, std::max(1 - digits - (isLonger ? 1 : 0), 0)};
 }
 
-// 1, 2, 5, 10…: after 2, 20 or 200 2.5 times larger, after the others twice.
-Radius GetNext(Radius const & radius)
+std::string GetText(double meters, measurement_utils::Units units)
 {
-  if (radius.m_units == Distance::Units::Feet && radius.m_value == kMaxFeet)
-    return {kMinMiles, Distance::Units::Miles};
-  double leading = radius.m_value;
-  while (leading >= 10)
-    leading /= 10;
-  double const value = radius.m_value * (leading == 2 ? 2.5 : 2);
-  if (radius.m_units == Distance::Units::Meters && value == kMetersInKilometer)
-    return {1, Distance::Units::Kilometers};
-  return {value, radius.m_units};
-}
-
-bool IsLast(Radius const & radius)
-{
-  return Distance(radius.m_value, radius.m_units).IsHighUnits() && radius.m_value == kMaxHighUnits;
-}
-
-// Not Distance's own text: it writes "1.0 km".
-std::string GetText(Radius const & radius)
-{
-  return measurement_utils::ToStringPrecision(radius.m_value, radius.m_value < 1 ? 1 : 0) +
-         platform::kNarrowNonBreakingSpace + Distance(radius.m_value, radius.m_units).GetUnitsString();
+  bool const isMetric = units == measurement_utils::Units::Metric;
+  auto const getValue = [&](Distance::Units unit)
+  { return RoundToTwoDigits(Distance(meters, Distance::Units::Meters).To(unit).GetDistance()); };
+  auto unit = isMetric ? Distance::Units::Meters : Distance::Units::Feet;
+  auto value = getValue(unit);
+  auto const larger = isMetric ? Distance::Units::Kilometers : Distance::Units::Miles;
+  if (isMetric ? value.first >= kMetersInKilometer : getValue(larger).first >= kMinMiles)
+  {
+    unit = larger;
+    value = getValue(unit);
+  }
+  return measurement_utils::ToStringPrecision(value.first, value.second) + platform::kNarrowNonBreakingSpace +
+         Distance(value.first, unit).GetUnitsString();
 }
 
 bool IsTextWhole(m2::RectD const & text, screen::Screen const & screen)
@@ -104,69 +92,19 @@ bool IsTextClear(m2::RectD const & text, screen::Screen const & screen)
   return std::ranges::none_of(screen.m_controls, [&](m2::RectD const & control)
   { return !control.IsEmptyInterior() && control.IsIntersect(m2::Inflate(text, gap, gap)); });
 }
-}  // namespace
-
-double GetMetersPerPixel(double lat, double zoom, double tileSizePx)
+m2::RectD GetBox(m2::PointD const & middle, m2::PointD const & size)
 {
-  double const maxLat = mercator::YToLat(mercator::Bounds::kMaxY);
-  double const parallel =
-      2 * std::numbers::pi * ms::kEarthRadiusMeters * std::cos(math::DegToRad(std::clamp(lat, -maxLat, maxLat)));
-  return parallel / (tileSizePx * std::exp2(zoom));
+  return {middle - size / 2, middle + size / 2};
 }
 
-ScaleRing GetScaleRing(double metersPerPx, double smallerSidePx, measurement_utils::Units units, double shownMeters)
+m2::PointD GetTextPlace(std::vector<m2::PointD> const & line, m2::PointD const & center, m2::PointD const & textSize,
+                        screen::Screen const & screen)
 {
-  ASSERT_GREATER(metersPerPx, 0, ());
-  ASSERT_GREATER(smallerSidePx, 0, ());
-  double const sideMeters = metersPerPx * smallerSidePx;
-  auto const share = [&](double meters) { return 2 * meters / sideMeters; };
-
-  Radius radius = GetFirst(units);
-  while (!IsLast(radius))
-  {
-    double const meters = radius.GetMeters();
-    // One of other units is never met here.
-    if (meters == shownMeters && share(meters) >= kMinShare && share(meters) <= kMaxShare)
-      break;
-    auto const next = GetNext(radius);
-    if (share(next.GetMeters()) > kMaxShare)
-      break;
-    radius = next;
-  }
-  return {radius.GetMeters(), GetText(radius)};
-}
-
-std::vector<ms::LatLon> GetScaleRingLine(ms::LatLon const & center, double meters, double mapHeading)
-{
-  // The points this far along the great circles from the center.
-  double const angle = meters / ms::kEarthRadiusMeters;
-  double const lat = math::DegToRad(center.m_lat);
-  std::vector<ms::LatLon> line;
-  line.reserve(kLinePoints);
-  for (size_t i = 0; i < kLinePoints; ++i)
-  {
-    double const azimuth = math::DegToRad(mapHeading + kTextDegrees + i * 360.0 / kLinePoints);
-    double const sinLat = std::sin(lat) * std::cos(angle) + std::cos(lat) * std::sin(angle) * std::cos(azimuth);
-    double const lon =
-        std::atan2(std::sin(azimuth) * std::sin(angle) * std::cos(lat), std::cos(angle) - std::sin(lat) * sinLat);
-    line.emplace_back(math::RadToDeg(std::asin(sinLat)), center.m_lon + math::RadToDeg(lon));
-  }
-  return line;
-}
-
-m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::PointD const & center,
-                                 m2::PointD const & textSize, screen::Screen const & screen)
-{
-  ASSERT(!line.empty(), ());
-  auto const getBox = [&](m2::PointD const & middle)
-  { return m2::RectD(middle - textSize / 2, middle + textSize / 2); };
   auto const getPlace = [&](m2::PointD const & point)
   {
     m2::PointD place = point;
-    // At the map's edge by a pole the points beyond it are at the center.
-    m2::PointD const out = point.EqualDxDy(center, 1e-3) ? m2::PointD(1, 1) : point - center;
-    m2::PointD const step = out.Normalize() * screen.m_pxPerPoint;
-    while (!screen::IsNameClearOf(center, kMarkReachPoints * screen.m_pxPerPoint, getBox(place)))
+    m2::PointD const step = (point - center).Normalize() * screen.m_pxPerPoint;
+    while (!screen::IsNameClearOf(center, kMarkReachPoints * screen.m_pxPerPoint, GetBox(place, textSize)))
       place += step;
     return place;
   };
@@ -177,7 +115,7 @@ m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::Point
     {
       size_t const step = (i + 1) / 2;
       auto const place = getPlace(line[i % 2 == 1 ? step : (line.size() - step) % line.size()]);
-      if (fits(getBox(place)))
+      if (fits(GetBox(place, textSize)))
         return place;
     }
     return {};
@@ -189,6 +127,77 @@ m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::Point
   if (auto const place = find([&](m2::RectD const & box) { return IsTextWhole(box, screen); }))
     return *place;
   return getPlace(line.front());
+}
+
+// The closed line of these points without its part in the box.
+std::vector<m2::PointD> Interrupt(std::vector<m2::PointD> const & line, m2::RectD const & box)
+{
+  size_t const count = line.size();
+  auto const clip = [&](size_t i) -> std::optional<std::pair<m2::PointD, m2::PointD>>
+  {
+    m2::PointD from = line[i % count], to = line[(i + 1) % count];
+    if (!m2::Intersect(box, from, to))
+      return {};
+    return std::pair(from, to);
+  };
+  // The last segment in the box, the next one is out of it.
+  size_t last = 0;
+  while (last < count && !(clip(last) && !clip(last + 1)))
+    ++last;
+  std::vector<m2::PointD> rest;
+  if (last == count)
+  {
+    // Not in it, or, the ring as small as the text, all in it.
+    if (!clip(0))
+    {
+      rest = line;
+      rest.push_back(line.front());
+    }
+    return rest;
+  }
+  rest.push_back(clip(last)->second);
+  for (size_t i = last + 1;; ++i)
+  {
+    rest.push_back(line[i % count]);
+    if (auto const next = clip(i))
+    {
+      rest.push_back(next->first);
+      return rest;
+    }
+  }
+}
+}  // namespace
+
+double GetMetersPerPixel(double lat, double zoom, double tileSizePx)
+{
+  double const maxLat = mercator::YToLat(mercator::Bounds::kMaxY);
+  double const parallel =
+      2 * std::numbers::pi * ms::kEarthRadiusMeters * std::cos(math::DegToRad(std::clamp(lat, -maxLat, maxLat)));
+  return parallel / (tileSizePx * std::exp2(zoom));
+}
+
+ScaleRing GetScaleRing(double metersPerPx, double sidePx, measurement_utils::Units units)
+{
+  ASSERT_GREATER(metersPerPx, 0, ());
+  ASSERT_GREATER(sidePx, 0, ());
+  double const radius = kShare * sidePx / 2;
+  return {radius, GetText(metersPerPx * radius, units)};
+}
+
+ScaleRingShape GetScaleRingShape(m2::PointD const & center, double radiusPx, Tilt const & tilt,
+                                 m2::PointD const & anchor, m2::PointD const & textSize, screen::Screen const & screen)
+{
+  std::vector<m2::PointD> line;
+  line.reserve(kLinePoints + 1);
+  m2::PointD const ground = tilt.Unproject(center - anchor);
+  for (size_t i = 0; i < kLinePoints; ++i)
+  {
+    double const angle = math::DegToRad(kTextDegrees + i * 360.0 / kLinePoints);
+    line.push_back(anchor + tilt.Project(ground + m2::PointD(std::cos(angle), std::sin(angle)) * radiusPx));
+  }
+  auto const text = GetTextPlace(line, center, textSize, screen);
+  double const gap = kLineGapPoints * screen.m_pxPerPoint;
+  return {Interrupt(line, m2::Inflate(GetBox(text, textSize), gap, gap)), text};
 }
 
 ScaleRingRoom GetScaleRingRoom(m2::PointD const & sizePx, bool isRound, double panelWidth,

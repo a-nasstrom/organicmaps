@@ -12,8 +12,9 @@ import app.organicmaps.wear.core.WearMapNative
 import kotlin.math.hypot
 
 /**
- * The ring of scale while the user zooms ("Ring of scale" in docs/WEARABLES_FEATURES.md): it lies on the map, its
- * radius a round distance written on it; its room, line and text's place are the core's (wearable/scale_ring.hpp).
+ * The ring of scale while the user zooms ("Ring of scale" in docs/WEARABLES_FEATURES.md): it lies on the map,
+ * always as large, the distance to it written on it; its room, line and text's place are the core's
+ * (wearable/scale_ring.hpp).
  * Render thread only. While the ring holds it asks for no frames, while it fades for each, and for none once it is
  * gone.
  */
@@ -28,8 +29,8 @@ internal class ScaleRingPainter(
     private var lastStep = 0L
     private val tick = Runnable { tick() }
 
-    // The shown ring's meters, 0 for none, as nativeScaleRing takes and gives them.
-    private val meters = DoubleArray(1)
+    // Taken from nativeScaleRing.
+    private val radius = DoubleArray(1)
 
     private var lineColor = Color.Black
     private var edgeColor = Color.White
@@ -81,10 +82,7 @@ internal class ScaleRingPainter(
      */
     fun draw(canvas: Canvas, scene: MapScene, size: MapSize, position: FloatArray?, texts: List<RectF>) {
         val alpha = if (zoomedAt == 0L) 0.0 else WearMapNative.nativeRingFaderGet(fader)
-        if (alpha == 0.0) {
-            meters[0] = 0.0
-            return
-        }
+        if (alpha == 0.0) return
         val camera = scene.camera
         val panelWidth = 1.0 - scene.freeWidthPx / size.widthPx
         val (x, y, side) =
@@ -96,20 +94,9 @@ internal class ScaleRingPainter(
                 scene.followedPx,
             )
         val center = floatArrayOf(x.toFloat(), y.toFloat())
-        val (lat, lon) = camera.fromScreen(center[0], center[1], size.widthPx, size.heightPx, size.tileSizePx)
+        val (lat) = camera.fromScreen(center[0], center[1], size.widthPx, size.heightPx, size.tileSizePx)
         val metersPerPx = WearMapNative.nativeMetersPerPx(lat, camera.zoom, size.tileSizePx)
-        val name = WearMapNative.nativeScaleRing(metersPerPx, side, meters)
-        val points = toScreen(WearMapNative.nativeScaleRingLine(lat, lon, meters[0], camera.heading), camera, size)
-
-        ring.rewind()
-        ring.moveTo(points[0], points[1])
-        for (i in 2 until points.size step 2) ring.lineTo(points[i], points[i + 1])
-        ring.close()
-        line.color = lineColor.faded(alpha)
-        edge.color = edgeColor.faded(alpha)
-        canvas.drawPath(ring, edge)
-        canvas.drawPath(ring, line)
-
+        val name = WearMapNative.nativeScaleRing(metersPerPx, side, radius)
         text.setLarge(size.isLargeFont)
         val screen =
             floatArrayOf(
@@ -118,27 +105,30 @@ internal class ScaleRingPainter(
                 if (scene.isRoundScreen) 1f else 0f,
                 density,
             )
-        val (textX, textY) =
-            WearMapNative.nativeScaleRingTextPlace(
-                points,
-                center[0],
-                center[1],
+        val shape =
+            WearMapNative.nativeScaleRingShape(
+                x,
+                y,
+                radius[0],
+                camera.tilt.degrees,
+                size.widthPx / 2.0 + camera.centerOffsetXPx,
+                size.heightPx / 2.0 + camera.centerOffsetYPx,
                 text.width(name),
                 text.height,
                 scene.controls + obstacles(size, center, position, texts),
                 screen,
             )
-        text.setColors(line.color, edge.color)
-        text.draw(canvas, name, textX, textY)
-    }
 
-    // The latitudes and longitudes in turn to the screen's pixels.
-    private fun toScreen(ground: DoubleArray, camera: MapCamera, size: MapSize): FloatArray {
-        val points = FloatArray(ground.size)
-        for (i in ground.indices step 2) {
-            camera.toScreen(ground[i], ground[i + 1], size.widthPx, size.heightPx, size.tileSizePx).copyInto(points, i)
+        ring.rewind()
+        for (i in 2 until shape.size step 2) {
+            if (i == 2) ring.moveTo(shape[i], shape[i + 1]) else ring.lineTo(shape[i], shape[i + 1])
         }
-        return points
+        line.color = lineColor.faded(alpha)
+        edge.color = edgeColor.faded(alpha)
+        canvas.drawPath(ring, edge)
+        canvas.drawPath(ring, line)
+        text.setColors(line.color, edge.color)
+        text.draw(canvas, name, shape[0], shape[1])
     }
 
     // Besides the controls, as fours of left, top, right, bottom: the clock, the other texts, and the position when the

@@ -29,6 +29,7 @@
 #include <os/signpost.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <list>
 #include <map>
@@ -244,8 +245,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   // Most recently used first.
   std::list<cpu_render::TileKey> _tileOrder;
   std::map<cpu_render::TileKey, CGImageRef> _tileImages;
-  // Missing tiles of the last frame, the closest to the screen center first.
-  std::vector<cpu_render::TileKey> _pendingTiles;
+  // Set on any thread: the tiles being rendered may not be the ones needed.
+  std::atomic<bool> _isInterrupted;
   cpu_render::ColorArgb _background;
 
   double _headingDegrees;
@@ -693,6 +694,16 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::GetAutoZoom(zoom, isBicycle, speedMps, seconds);
 }
 
++ (double)glideZoomFrom:(double)shown to:(double)target seconds:(NSTimeInterval)seconds
+{
+  return wearable::screen::GlideZoom(shown, target, seconds);
+}
+
++ (double)frameZoomFrom:(double)shown to:(double)target last:(nullable NSNumber *)last
+{
+  return wearable::screen::GetFrameZoom(shown, target, last ? std::optional<double>(last.doubleValue) : std::nullopt);
+}
+
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole
 {
   return wearable::screen::GetDoubleTapZoom(zoom, isRouteWhole);
@@ -797,7 +808,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                             zoom:(double)zoom
                           sizePx:(CGSize)sizePx
                         marginPx:(double)marginPx
-                    pendingTiles:(NSInteger *)pendingTiles
 {
   wearable::Frame const frame = wearable::WearableFramework::GetFrame(
       MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, _tiltDegrees, sizePx),
@@ -805,11 +815,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   wearable::Viewport const & ground = frame.m_ground;
   // Nothing new to show: the frame on the screen stays, as drape stops drawing when idle.
   if (!_needsFrame && !_hasMovedLabels && SameView(frame, _lastFrame))
-  {
-    if (pendingTiles)
-      *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
     return nullptr;
-  }
   _needsFrame = NO;
   os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
   os_signpost_interval_begin(SignpostLog(), signpost, "Frame");
@@ -827,8 +833,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   CGContextTranslateCTM(context, space.m_anchor.x, space.m_anchor.y);
   CGContextRotateCTM(context, -space.m_heading);
   CGContextTranslateCTM(context, -screenCenter.x, -screenCenter.y);
-  _pendingTiles.clear();
-  _isFrameWhole = YES;
   for (auto const & tile : tiles)
   {
     // Whole pixels, so that neighbour tiles share edges without seams.
@@ -836,23 +840,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     CGFloat const x0 = std::round(r.minX()), y0 = std::round(r.minY());
     CGRect const rect = CGRectMake(x0, y0, std::round(r.maxX()) - x0, std::round(r.maxY()) - y0);
     CGImageRef const image = [self tileImage:tile.m_key];
-    if (!image)
-    {
-      _pendingTiles.push_back(tile.m_key);
-      if (![self drawFallbackOf:tile.m_key inRect:rect context:context])
-        _isFrameWhole = NO;
-      continue;
-    }
-    DrawImage(context, image, rect);
+    if (image)
+      DrawImage(context, image, rect);
+    else
+      [self drawFallbackOf:tile.m_key inRect:rect context:context];
   }
   CGContextRestoreGState(context);
-  auto const distance = [&](cpu_render::TileKey const & key)
-  {
-    auto const it = std::find_if(tiles.begin(), tiles.end(), [&](auto const & t) { return t.m_key == key; });
-    return it->m_screenRect.Center().SquaredLength(screenCenter);
-  };
-  std::sort(_pendingTiles.begin(), _pendingTiles.end(),
-            [&](auto const & l, auto const & r) { return distance(l) < distance(r); });
 
   wearable::UserFrame const user = _framework->GetUserFrame(frame);
   watch::DrawUserFrame(context, user);
@@ -862,8 +855,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
   CGImageRef const image = CGBitmapContextCreateImage(context);
   CGContextRelease(context);
-  if (pendingTiles)
-    *pendingTiles = static_cast<NSInteger>(_pendingTiles.size());
   os_signpost_interval_end(SignpostLog(), signpost, "Frame");
   return image;
 }
@@ -901,15 +892,12 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 }
 
 /// Until a tile is rendered, the cached tiles of the zooms around it, as the phone keeps the previous zoom's
-/// tiles: a coarser one stretched, then finer ones shrunk over it. Whether they cover the square: zoomed far at once,
-/// there may be none.
-- (BOOL)drawFallbackOf:(cpu_render::TileKey const &)key inRect:(CGRect)rect context:(CGContextRef)context
+/// tiles: a coarser one stretched, if only one of the cover, then finer ones shrunk over it.
+- (void)drawFallbackOf:(cpu_render::TileKey const &)key inRect:(CGRect)rect context:(CGContextRef)context
 {
-  int constexpr kMaxLevelsUp = 3;
-  BOOL isCovered = NO;
   CGContextSaveGState(context);
   CGContextClipToRect(context, rect);
-  for (int up = 1; up <= kMaxLevelsUp && key.m_zoom - up >= 0; ++up)
+  for (int up = 1; up <= key.m_zoom; ++up)
   {
     cpu_render::TileKey const parent{key.m_x >> up, key.m_y >> up, key.m_zoom - up};
     CGImageRef const image = [self tileImage:parent];
@@ -920,11 +908,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     DrawImage(context, image,
               CGRectMake(rect.origin.x - (key.m_x - (parent.m_x << up)) * w,
                          rect.origin.y - (key.m_y - (parent.m_y << up)) * h, w * count, h * count));
-    isCovered = YES;
     break;
   }
   CGFloat const w = rect.size.width / 2, h = rect.size.height / 2;
-  int children = 0;
   for (int i = 0; i < 4; ++i)
   {
     cpu_render::TileKey const child{key.m_x * 2 + i % 2, key.m_y * 2 + i / 2, key.m_zoom + 1};
@@ -932,10 +918,8 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     if (!image)
       continue;
     DrawImage(context, image, CGRectMake(rect.origin.x + (i % 2) * w, rect.origin.y + (i / 2) * h, w, h));
-    ++children;
   }
   CGContextRestoreGState(context);
-  return isCovered || children == 4;
 }
 
 - (void)evictTilesOver:(size_t)limit
@@ -967,26 +951,41 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return _hasMovedLabels;
 }
 
-- (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds
+- (void)interruptTiles
 {
-  base::Timer timer;
-  NSInteger rendered = 0;
-  // At least one, then as many as fit: each frame composed costs as much as a simple tile.
-  while (!_pendingTiles.empty() && (rendered == 0 || timer.ElapsedSeconds() < seconds))
-    if ([self renderPendingTile])
-      ++rendered;
-  return rendered;
+  _isInterrupted = true;
 }
 
-- (BOOL)renderPendingTile
+- (BOOL)renderTilesWithCenter:(CLLocationCoordinate2D)center
+                         zoom:(double)zoom
+                       sizePx:(CGSize)sizePx
+                     marginPx:(double)marginPx
+                         step:(MWMWatchTileStep)step
+                      seconds:(NSTimeInterval)seconds
 {
-  if (_pendingTiles.empty())
-    return NO;
-  cpu_render::TileKey const key = _pendingTiles.front();
-  _pendingTiles.erase(_pendingTiles.begin());
-  if (_tileImages.contains(key))
-    return NO;
-  [self setNeedsPlacement];
+  base::Timer timer;
+  _isInterrupted = false;
+  auto const plan =
+      _framework->GetTilePlan(MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, _tiltDegrees, sizePx),
+                              static_cast<uint32_t>(marginPx), static_cast<wearable::TileStep>(step),
+                              [self](cpu_render::TileKey const & key) { return _tileImages.contains(key); });
+  // They become the most recent: the cover goes before the view when the memory is short.
+  for (auto const & key : plan.m_kept)
+    [self tileImage:key];
+  for (size_t i = 0; i < plan.m_toRender.size(); ++i)
+  {
+    // At least one, then as many as fit: each frame composed costs as much as a simple tile.
+    if (i > 0 && (_isInterrupted || timer.ElapsedSeconds() >= seconds))
+      return YES;
+    [self renderTile:plan.m_toRender[i] kept:plan.m_kept.size()];
+    if (i < plan.m_awaited)
+      [self setNeedsPlacement];
+  }
+  return !plan.m_toRender.empty();
+}
+
+- (void)renderTile:(cpu_render::TileKey const &)key kept:(size_t)kept
+{
   os_signpost_id_t const signpost = os_signpost_id_generate(SignpostLog());
   os_signpost_interval_begin(SignpostLog(), signpost, "Tile");
 
@@ -1000,10 +999,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                "ms,", list.m_geometry.size(), "primitives"));
   _tileOrder.push_front(key);
   CGImageRef const image = _tileImages[key];
-  // Never fewer than the frame shows, or the missing ones would be rendered over and over.
-  size_t const visible = _framework->GetVisibleTiles(_lastFrame).size();
-  [self evictTilesOver:std::max(visible, GetTileImagesLimit(CGImageGetBytesPerRow(image) * CGImageGetHeight(image)))];
-  return YES;
+  // Never fewer than needed, or the missing ones would be rendered over and over.
+  size_t const limit = GetTileImagesLimit(CGImageGetBytesPerRow(image) * CGImageGetHeight(image));
+  [self evictTilesOver:std::max(kept, limit)];
 }
 
 - (CLLocationCoordinate2D)centerByDragging:(CLLocationCoordinate2D)center
@@ -1030,19 +1028,43 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @implementation MWMWatchScaleRing
 
-- (instancetype)initWithMetersPerPx:(double)metersPerPx
-                      smallerSidePx:(double)smallerSidePx
-                        shownMeters:(double)shownMeters
+- (instancetype)initWithMetersPerPx:(double)metersPerPx sidePx:(double)sidePx
 {
   self = [super init];
   if (self)
   {
-    auto const ring =
-        wearable::GetScaleRing(metersPerPx, smallerSidePx, measurement_utils::GetMeasurementUnits(), shownMeters);
-    _meters = ring.m_meters;
+    auto const ring = wearable::GetScaleRing(metersPerPx, sidePx, measurement_utils::GetMeasurementUnits());
+    _radiusPx = ring.m_radiusPx;
     _text = @(ring.m_text.c_str());
   }
   return self;
+}
+
+@end
+
+@implementation MWMWatchTilePacer
+{
+  wearable::TilePacer _pacer;
+}
+
+- (void)onZoomAt:(NSTimeInterval)now
+{
+  _pacer.OnZoom(now);
+}
+
+- (void)onDragAt:(NSTimeInterval)now
+{
+  _pacer.OnDrag(now);
+}
+
+- (MWMWatchTileStep)stepAt:(NSTimeInterval)now saving:(BOOL)isSaving
+{
+  return static_cast<MWMWatchTileStep>(_pacer.GetStep(now, isSaving));
+}
+
+- (NSTimeInterval)secondsToNextAt:(NSTimeInterval)now saving:(BOOL)isSaving
+{
+  return _pacer.GetSecondsToNext(now, isSaving);
 }
 
 @end
@@ -1076,13 +1098,30 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 
 @implementation MWMWatchScaleRingShape
 
-- (instancetype)initWithLine:(CGPathRef)line textCenter:(CGPoint)textCenter
+- (instancetype)initWithRadiusPx:(double)radiusPx
+                        centerPx:(CGPoint)centerPx
+                      textSizePx:(CGSize)textSizePx
+                        controls:(NSArray<NSNumber *> *)controls
+                      pxPerPoint:(double)pxPerPoint
+                  centerOffsetPx:(CGPoint)centerOffsetPx
+                            tilt:(double)tiltDegrees
+                          sizePx:(CGSize)sizePx
 {
   self = [super init];
   if (self)
   {
-    _line = CGPathRetain(line);
-    _textCenter = textCenter;
+    m2::PointD const anchor(sizePx.width / 2 + centerOffsetPx.x, sizePx.height / 2 + centerOffsetPx.y);
+    auto const shape = wearable::GetScaleRingShape(
+        m2::PointD(centerPx.x, centerPx.y), radiusPx, wearable::MakeTilt(tiltDegrees, sizePx.height), anchor,
+        m2::PointD(textSizePx.width, textSizePx.height), MakeScreen(controls, sizePx, pxPerPoint));
+    CGMutablePathRef const line = CGPathCreateMutable();
+    for (auto const & point : shape.m_line)
+      if (CGPathIsEmpty(line))
+        CGPathMoveToPoint(line, nullptr, point.x, point.y);
+      else
+        CGPathAddLineToPoint(line, nullptr, point.x, point.y);
+    _line = line;
+    _textCenter = CGPointMake(shape.m_textCenter.x, shape.m_textCenter.y);
   }
   return self;
 }
@@ -1090,44 +1129,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 - (void)dealloc
 {
   CGPathRelease(_line);
-}
-
-@end
-
-@implementation MWMWatchMap (ScaleRing)
-
-- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
-                                       around:(CLLocationCoordinate2D)ringCenter
-                                   textSizePx:(CGSize)textSizePx
-                                     controls:(NSArray<NSNumber *> *)controls
-                                   pxPerPoint:(double)pxPerPoint
-                                       center:(CLLocationCoordinate2D)center
-                                         zoom:(double)zoom
-                                      heading:(double)heading
-                               centerOffsetPx:(CGPoint)centerOffsetPx
-                                         tilt:(double)tiltDegrees
-                                       sizePx:(CGSize)sizePx
-{
-  wearable::Viewport const viewport = MakeViewport(center, zoom, heading, centerOffsetPx, tiltDegrees, sizePx);
-  auto const toScreen = [&](ms::LatLon const & latLon)
-  { return m2::PointD(self.framework.ToScreen(viewport, mercator::FromLatLon(latLon))); };
-  ms::LatLon const around(ringCenter.latitude, ringCenter.longitude);
-  std::vector<m2::PointD> points;
-  std::vector<CGPoint> line;
-  for (auto const & latLon : wearable::GetScaleRingLine(around, meters, heading))
-  {
-    points.push_back(toScreen(latLon));
-    line.push_back(CGPointMake(points.back().x, points.back().y));
-  }
-  auto const text =
-      wearable::GetScaleRingTextPlace(points, toScreen(around), m2::PointD(textSizePx.width, textSizePx.height),
-                                      MakeScreen(controls, sizePx, pxPerPoint));
-  CGMutablePathRef const path = CGPathCreateMutable();
-  CGPathAddLines(path, nullptr, line.data(), line.size());
-  CGPathCloseSubpath(path);
-  auto * shape = [[MWMWatchScaleRingShape alloc] initWithLine:path textCenter:CGPointMake(text.x, text.y)];
-  CGPathRelease(path);
-  return shape;
 }
 
 @end
@@ -1160,6 +1161,9 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 @end
 
 #define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchTileStep, wearable::TileStep, Cover);
+SAME_NUMBER(MWMWatchTileStep, wearable::TileStep, View);
+SAME_NUMBER(MWMWatchTileStep, wearable::TileStep, Ahead);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Point);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Place);
 SAME_NUMBER(MWMWatchPickedKind, wearable::PickedPoint::Kind, Junction);
