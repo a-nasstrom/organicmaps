@@ -6,6 +6,7 @@
     <string name="cancel">בטל</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">מחק</string>
+    <string name="download_maps">הורד מפות</string>
     <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">מוריד…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
@@ -327,6 +328,8 @@
     <string name="watch_gps_wait">ממתין ל-GPS</string>
     <!-- Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. -->
     <string name="watch_tap_map">הקישו על המפה</string>
+    <!-- Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. -->
+    <string name="watch_no_maps">אין מפות</string>
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
     <string name="watch_rerouting">מחשב מסלול מחדש…</string>
     <!-- Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. -->
@@ -501,6 +504,8 @@
     <string name="watch_calories">קלוריות</string>
     <!-- Wear OS app: the paired phone cannot be reached, where the user was to allow something. -->
     <string name="watch_phone_not_connected">הטלפון אינו מחובר.</string>
+    <!-- Watch apps: a row of the menu while the phone navigates, and a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. -->
+    <string name="watch_go_on_with_watch">להמשיך עם השעון</string>
     <!-- Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. -->
     <string name="watch_stop_navigation_question">לעצור את הניווט?</string>
     <!-- Apple Watch app: the title of the summary of a navigation stopped before the destination. -->
@@ -607,9 +612,9 @@
     <string name="watch_download_waiting_network">ממתין לרשת…</string>
     <!-- Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known -->
     <string name="watch_download_on_map">על המפה</string>
-    <!-- Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
+    <!-- Watch apps: a choice when Stop is tapped in the menu while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. -->
     <string name="watch_hide_on_watch">הסתרה בשעון</string>
-    <!-- Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating. -->
+    <!-- Wear OS app: a choice when Stop is tapped in the menu while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">עצירה בטלפון</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
     <string name="choose_start_location">נקודת התחלה</string>
