@@ -74,7 +74,7 @@ internal fun BoxScope.Lens(
 internal fun LensBelow(text: String, color: Color? = null) {
     val style = MaterialTheme.typography.bodySmall.inLens()
     val shown = color ?: palette.primaryText.copy(alpha = MUTED_ALPHA)
-    Box(Modifier.lineHeight(style)) { FittingMarquee(text, style, shown, drawsClimb = true) }
+    Box(Modifier.lineHeight(style)) { ClimbMarquee(text, style, shown) }
 }
 
 /** In the direction of its own words: the map around is from the left to the right in every language. */

@@ -117,7 +117,7 @@ private fun Navigator.climbAndTime(): String {
     return listOfNotNull(climb, time).joinToString(SEPARATOR)
 }
 
-/** "↗ 46 m", the sign drawn as ours in the card (FittingMarquee). */
+/** "↗ 46 m", the sign drawn as ours in the card (ClimbMarquee). */
 internal fun climbText(ascent: Double): String = "↗ " + PlaceTexts.altitudeValue(ascent)
 
 internal fun minutesOf(seconds: Double): Int = (seconds / SECONDS_PER_MINUTE).roundToInt()

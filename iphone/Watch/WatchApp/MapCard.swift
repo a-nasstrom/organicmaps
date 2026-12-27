@@ -131,11 +131,10 @@ struct MapCard: View, Animatable {
   private var lines: some View {
     ZStack(alignment: .leading) {
       VStack(alignment: .leading, spacing: 0) {
-        line(content.title, fitScale: 0.7)
+        line(content.title)
           .font(content.isNumber ? .title3.weight(.bold) : .footnote.weight(.semibold))
         if let details = content.details {
-          // Under a number other numbers, most often too long: of one size, they run.
-          line(details, fitScale: content.isNumber ? 1 : 0.7)
+          line(details)
             .font(content.isNumber ? .footnote : .caption2.monospacedDigit())
             .foregroundStyle(details.isError ? AnyShapeStyle(palette.danger) : AnyShapeStyle(.secondary))
         }
@@ -146,8 +145,9 @@ struct MapCard: View, Animatable {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func line(_ line: MapCardContent.Line, fitScale: CGFloat) -> some View {
-    MarqueeText(text: line.text, fitScale: fitScale, spoken: line.spoken)
+  /// Of one size however long, as a place's name on the same plate: too long, it runs.
+  private func line(_ line: MapCardContent.Line) -> some View {
+    MarqueeText(text: line.text, spoken: line.spoken)
   }
 
   private var button: some View {

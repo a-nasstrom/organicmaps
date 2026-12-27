@@ -543,7 +543,13 @@ final class AppModel: ObservableObject {
     selection = nil
     dropShown()
     isShowingPhoneRoute = true
-    showOnMap(polyline.latLons)
+    if isPhoneGuiding {
+      // The map follows the position, as on an outing of the watch's own.
+      path.removeAll()
+      map.showMyPosition()
+    } else {
+      showOnMap(polyline.latLons)
+    }
   }
 
   func showWholePhoneRoute() {

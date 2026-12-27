@@ -157,7 +157,7 @@ finish's flag, one stroke), `AppModel.notice` (`NavigationNotices.swift`), `MapM
 metric: two digits for the speed (smaller with a decimal), three for a distance. A tap on the panel, a swipe
 over it or Double Tap opens the [cards](#cards) and the metric pages after them (`MapScreen.openFromPanel`); the small
 chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. The menu button
-is there only without the panel; the phone's route keeps its two buttons, in the map's part.
+is there only without the panel.
 
 - During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
@@ -401,12 +401,13 @@ Rules:
 - The arrows to the other trails under the finger stay at the sides.
 - Wear OS: the swipe back begins at the left edge (15 % of the width, as over the lists) and is the map's own: the system
   gives none over it. Only while there is something to close, a dial too; elsewhere, or then, the finger moves the map.
+- A line too long runs, in the size of the short ones: a name is as large as on a place's card.
 - The words cross-fade when another thing takes the card, not when only its numbers change.
 
 watchOS: `MapCard.swift` (`MapCardKind`, `AppModel.card`, `close`, `OpenMapCard`), `TrailFlipButtons`.
 
 Wear OS: `OpenCard.kt` (`Openable.card` the order, `close`, `OpenMapCard`), `MapCard.kt`; the climb's sign in the line
-is our icon (`FittingMarquee`, `drawsClimb`), the font's is too small. Tests: `OpenCardTest`.
+is our icon (`ClimbMarquee`), the font's is too small. Tests: `OpenCardTest`.
 
 By hand: a place over the phone's route; a point chosen over a trail; the phone's route moved to where there is no map.
 
@@ -2222,6 +2223,8 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
+- While the phone navigates the map follows the position, whether its route came so or was shown whole before the
+  start.
 - The phone's route goes when the phone closes it; a route of the watch's own is drawn instead, the phone's back
   when it ends. The line is simplified to 1 m (MWMWatchDataSource). A turn is close as the watch's own (60 m on
   foot, 150 m by bicycle). The phone's guidance is old after 5 s without news.

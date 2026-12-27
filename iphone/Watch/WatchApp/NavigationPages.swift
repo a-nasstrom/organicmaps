@@ -211,19 +211,12 @@ struct NavigationStatsScreen: View {
   /// A row under the cards, of their surface; as high and with the margins of a list's, which are larger on the larger
   /// watches. No color of its own: red is Stop's here.
   private func row(_ title: String, _ image: String, below: String? = nil, color: Color? = nil) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarqueeLabel(L(title), systemImage: image)
-      if let below {
-        MarqueeText(text: L(below))
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-      }
-    }
-    .foregroundStyle(color ?? palette.primaryText)
-    .scenePadding(.horizontal)
-    .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
-    .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
-    .contentShape(RoundedRectangle(cornerRadius: 14))
+    MarqueeLabel(L(title), systemImage: image, below: below.map { L($0) })
+      .foregroundStyle(color ?? palette.primaryText)
+      .scenePadding(.horizontal)
+      .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+      .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))
+      .contentShape(RoundedRectangle(cornerRadius: 14))
   }
 
   /// Not measured: asked again while the system can ask.

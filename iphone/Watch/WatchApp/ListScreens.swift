@@ -45,26 +45,13 @@ struct MenuScreen: View {
     case .stop:
       StopNavigationButton { ask in
         Button(role: .destructive, action: ask) {
-          VStack(alignment: .leading) {
-            MarqueeLabel(L(stopKey), systemImage: "xmark.circle")
-            if let name = navigator.destination?.name, !name.isEmpty {
-              MarqueeText(text: name)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
-          }
+          MarqueeLabel(L(stopKey), systemImage: "xmark.circle", below: navigator.destination?.name)
         }
       }
     case .phoneRoute:
       Button(action: app.showPhoneRoute) {
-        VStack(alignment: .leading) {
-          MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-          if let remaining = phone.details?.remainingDistance {
-            Text(remaining.formatted)
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-          }
-        }
+        MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath",
+                     below: phone.details?.remainingDistance?.formatted)
       }
     case .goOnWithWatch:
       Button(action: app.goOnWithWatch) {
@@ -73,12 +60,7 @@ struct MenuScreen: View {
     case .stopPhone:
       StopPhoneButton { ask in
         Button(role: .destructive, action: ask) {
-          VStack(alignment: .leading) {
-            MarqueeLabel(L("navigation_stop_button"), systemImage: "xmark.circle")
-            MarqueeText(text: L("watch_route_from_iphone"))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-          }
+          MarqueeLabel(L("navigation_stop_button"), systemImage: "xmark.circle", below: L("watch_route_from_iphone"))
         }
       }
     case .clearDirection:

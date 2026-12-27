@@ -132,63 +132,55 @@ internal fun Marquee(
 
 /**
  * As [Marquee], a line too long first in a smaller size, down to the last of [FIT_SCALES], then running: a title of a
- * tile (S15), as on watchOS. With [drawsClimb] its "↗" is our sign of the climb, the font's is too small.
+ * tile (S15), as on watchOS.
  */
 @Composable
-internal fun FittingMarquee(
-    text: String,
-    style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified,
-    drawsClimb: Boolean = false,
-) {
+internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
     // The width it is given, read after layout: no SubcomposeLayout (BoxWithConstraints), which a button's label,
     // measured by its intrinsics, cannot hold.
     var available by remember { mutableIntStateOf(0) }
     val measurer = rememberTextMeasurer()
-    val line = if (drawsClimb) rememberClimbLine(text, color) else remember(text) { SignedLine(AnnotatedString(text)) }
     // Measured in every size tried: neither the letter spacing nor the rounding scales, and a pixel over would run.
-    val fitted = remember(line, style, available) {
+    val fitted = remember(text, style, available) {
         val sizes = FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }
         if (available == 0) return@remember style
-        val width = { size: TextStyle ->
-            measurer.measure(line.text, size, maxLines = 1, placeholders = line.places).size.width
-        }
-        sizes.firstOrNull { width(it) <= available } ?: sizes.last()
+        sizes.firstOrNull { measurer.measure(text, it, maxLines = 1).size.width <= available } ?: sizes.last()
     }
-    Text(
-        line.text,
-        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width }.marquee().saidInWords(text),
+    Marquee(
+        text,
+        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width },
         style = fitted,
         color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        inlineContent = line.signs,
     )
 }
 
-/** A line with drawn signs in it, each at its place. */
-private class SignedLine(
-    val text: AnnotatedString,
-    val signs: Map<String, InlineTextContent> = emptyMap(),
-    val places: List<AnnotatedString.Range<Placeholder>> = emptyList(),
-)
-
+/** As [Marquee], across its width; its "↗" is our sign of the climb, the font's is too small. */
 @Composable
-private fun rememberClimbLine(text: String, color: Color): SignedLine = remember(text, color) {
-    val at = text.indexOf(CLIMB)
-    if (at < 0) return@remember SignedLine(AnnotatedString(text))
-    val line =
-        buildAnnotatedString {
-            append(text.substring(0, at))
-            appendInlineContent(CLIMB, CLIMB)
-            append(text.substring(at + CLIMB.length))
-        }
-    val place = Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)
+internal fun ClimbMarquee(text: String, style: TextStyle, color: Color) {
+    val line = remember(text) { withClimbSign(text) }
     val sign =
-        InlineTextContent(place) {
+        InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
             Icon(painterResource(R.drawable.ic_climb), contentDescription = null, Modifier.fillMaxSize(), tint = color)
         }
-    SignedLine(line, mapOf(CLIMB to sign), listOf(AnnotatedString.Range(place, at, at + CLIMB.length)))
+    Text(
+        line,
+        modifier = Modifier.fillMaxWidth().marquee().saidInWords(text),
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        inlineContent = mapOf(CLIMB to sign),
+    )
+}
+
+private fun withClimbSign(text: String): AnnotatedString {
+    val at = text.indexOf(CLIMB)
+    if (at < 0) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text.substring(0, at))
+        appendInlineContent(CLIMB, CLIMB)
+        append(text.substring(at + CLIMB.length))
+    }
 }
 
 private const val CLIMB = "↗"

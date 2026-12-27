@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -96,7 +97,7 @@ internal fun BoxScope.MapCard(
             content.below?.let { below ->
                 val color = if (below.isError) palette.danger else MaterialTheme.colorScheme.onSurfaceVariant
                 Box(Modifier.spokenAs(below)) {
-                    FittingMarquee(below.text, MaterialTheme.typography.bodyExtraSmall, color, drawsClimb = true)
+                    ClimbMarquee(below.text, MaterialTheme.typography.bodyExtraSmall, color)
                 }
             }
         }
@@ -137,7 +138,10 @@ private fun LensWords(content: MapCardContent) {
         Modifier.offset(y = if (content.below == null) LENS_LINE / 2 else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.lineHeight(title).spokenAs(content.title)) { FittingMarquee(content.title.text, title) }
+        // Of one size however long, as a place's name: too long, it runs.
+        Box(Modifier.lineHeight(title).spokenAs(content.title)) {
+            Marquee(content.title.text, Modifier.fillMaxWidth(), title)
+        }
         content.below?.let { below ->
             Box(Modifier.spokenAs(below)) { LensBelow(below.text, palette.danger.takeIf { below.isError }) }
         }
