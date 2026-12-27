@@ -651,18 +651,10 @@ struct RoutePointHint: View {
   private static let waitingKey = "watch_waiting_for_gps"
 
   private var key: String? {
-    if navigator.waitingDestination != nil {
-      // No position will come: only a start on the map helps.
-      return model.isLocationDenied ? "choose_start_location" : Self.waitingKey
-    }
-    // The points are added one after another, the route rebuilt after each.
-    if navigator.isAppending, navigator.destination != nil {
-      return "choose_destination"
-    }
-    if navigator.startPoint != nil, navigator.destination == nil, navigator.phase == .idle {
-      return "choose_destination"
-    }
-    return nil
+    guard let point = navigator.wantedPoint else { return nil }
+    guard point == .start else { return "choose_destination" }
+    // No position will come: only a start on the map helps.
+    return model.isLocationDenied ? "choose_start_location" : Self.waitingKey
   }
 }
 

@@ -139,6 +139,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls, LocalNoticeSeen provides isOnTop) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
+                PlanningPanels(state.navigator, panel, maxWidth)
                 panel?.let { OutingPanelView(state, it, links) }
                 state.longPressAt?.let { LongPressRing(it) }
                 MapCards(state, panel, maxWidth, maxHeight, links)
@@ -177,7 +178,19 @@ private fun BackFromMap(state: AppState, links: MapLinks) {
     }
 }
 
-// The cards over the bottom of the map and the planning in its middle.
+// The planning in the middle of the map. The raised mark lies over its empty corner, beside the ring.
+@Composable
+private fun BoxScope.PlanningPanels(navigator: Navigator, panel: OutingPanel?, maxWidth: Dp) {
+    val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
+    val center = Modifier.align(Alignment.Center).offset(x = panelWidth / 2)
+    if (navigator.phase == Navigator.Phase.BUILDING) {
+        PlanningPanel(navigator, center)
+    } else if (navigator.phase == Navigator.Phase.PREVIEW && navigator.isWaitingForPosition) {
+        PositionWaitPanel(navigator, center)
+    }
+}
+
+// The cards over the bottom of the map.
 @Composable
 private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
     // As AppModel.updateMissingMap: a map to download is offered with no route on the way.
@@ -284,7 +297,7 @@ private fun BoxScope.NoMapsOverlay(
     )
 }
 
-// Over the top of the map's part one notice of the outing; the planning in its middle.
+// Over the top of the map's part one notice of the outing.
 @Composable
 private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp, maxHeight: Dp) {
     val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
@@ -296,12 +309,6 @@ private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp,
             .width(maxWidth * NOTICE_RIGHT_SHARE - left)
             .overMap()
     OutingNotice(state, panel, rememberRouteNotRestored(state.navigator), notice)
-    val center = Modifier.align(Alignment.Center).offset(x = panelWidth / 2)
-    if (state.navigator.phase == Navigator.Phase.BUILDING) {
-        PlanningPanel(state.navigator, center)
-    } else if (state.navigator.phase == Navigator.Phase.PREVIEW && state.navigator.isWaitingForPosition) {
-        PositionWaitPanel(state.navigator, center)
-    }
 }
 
 // Continue of a navigation whose route could not be read back: a recording now, told once for a while (review 7

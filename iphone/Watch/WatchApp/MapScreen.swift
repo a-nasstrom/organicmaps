@@ -203,6 +203,7 @@ struct MapScreen: View {
   /// the left. What is told over the map keeps this direction.
   @Environment(\.layoutDirection) private var layoutDirection
   @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var lastDrag: CGSize = .zero
   /// The route of a recovered navigation could not be restored: told for a while.
   @State private var isTellingRouteNotRestored = false
@@ -212,15 +213,14 @@ struct MapScreen: View {
 
   /// Double Tap is the panel's: nothing over the map has an action of its own.
   private var isPanelMain: Bool {
-    app.path.isEmpty && !isPanelLowerCovered && !model.isPicking
+    app.path.isEmpty && panelShow == .whole && !model.isPicking
   }
 
   /// A card over the bottom of the map: the place, a trail, a way or a map to download.
   private var showsBottomCard: Bool {
     guard !model.isPicking else { return false }
     return (app.selection != nil && navigator.phase != .building)
-      || (app.trailPreview != nil && navigator.phase == .idle)
-      || (app.wayPreview != nil && navigator.phase == .idle && navigator.activity == nil)
+      || app.isPreviewing
       || (app.missingMap != nil && app.selection == nil)
   }
 
@@ -231,13 +231,15 @@ struct MapScreen: View {
 
   var body: some View {
     let panel = app.sidePanel
-    let minimalPanel = panelForm == .minimal ? app.minimalPanel : nil
+    let minimalPanel = isPanelMark ? app.minimalPanel : nil
     // The panel's part of the screen, in points: none of the small form's.
     let panelShare = minimalPanel?.share ?? panel?.share ?? 0
-    let panelWidth = (WKInterfaceDevice.current().screenBounds.width * panelShare).rounded()
+    let panelWidth = Self.width(ofShare: panelShare)
     let minimalFrame = minimalPanel.map { _ in
-      MinimalPanelView.frame(isRaised: showsBottomCard || navigator.phase == .building || navigator.phase == .preview)
+      MinimalPanelView.frame(isRaised: isMarkRaised)
     }
+    // Under the raised mark, as far from it as it is from the screen's edge.
+    let underMark = isMarkRaised ? minimalFrame.map { $0.maxY + $0.minX } : nil
     let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
     GeometryReader { geometry in
       ZStack {
@@ -372,26 +374,7 @@ struct MapScreen: View {
                    app.path.isEmpty, app.placeDetails != nil]) {
       model.isZoomDialOpen = false
     }
-    .overlay(alignment: .topLeading) {
-      if let minimalPanel, let minimalFrame, !isLuminanceReduced {
-        MinimalPanelView(panel: minimalPanel, details: app.navigationDetails, isDarkMap: model.isDarkMap,
-                         hasCards: navigator.activity != nil, isMain: isPanelMain,
-                         onOpen: openFromPanel)
-          .overMap()
-          .padding(.leading, minimalFrame.minX)
-          .padding(.top, minimalFrame.minY)
-          .ignoresSafeArea()
-      }
-    }
-    .overlay(alignment: .leading) {
-      if let panel, minimalPanel == nil, !isLuminanceReduced {
-        SidePanel(panel: panel, details: app.navigationDetails, width: panelWidth, isLowerCovered: isPanelLowerCovered,
-                  hasCards: navigator.activity != nil, isMain: isPanelMain,
-                  onOpen: openFromPanel)
-          .overMap()
-          .ignoresSafeArea()
-      }
-    }
+    .overlay(alignment: .topLeading) { panels(usual: panel, minimal: minimalPanel, frame: minimalFrame) }
     .onChange(of: app.selection != nil, initial: true) { _, isCardOpen in
       model.scaleRing.isCovered = isCardOpen
     }
@@ -409,7 +392,8 @@ struct MapScreen: View {
           NoticePanel(notice: notice)
             .environment(\.layoutDirection, layoutDirection)
             .padding(.leading, panelWidth)
-        } else if panel?.turn == nil {
+        } else if underMark == nil || !model.isPicking {
+          // Under the mark it would reach the point being chosen, on the smallest screen.
           RoutePointHint()
             .environment(\.layoutDirection, layoutDirection)
         }
@@ -418,7 +402,8 @@ struct MapScreen: View {
       // Below the top buttons and the clock: the safe area's top is under the bar of the buttons on every watch
       // (the Ultra's sits lower than a fixed offset).
       .padding(.horizontal, 4)
-      .ignoresSafeArea(edges: [.horizontal, .bottom])
+      .padding(.top, underMark ?? 0)
+      .ignoresSafeArea(edges: underMark == nil ? [.horizontal, .bottom] : .all)
     }
     .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && app.placeDetails == nil)
     .environment(\.layoutDirection, .leftToRight)
@@ -501,11 +486,11 @@ struct MapScreen: View {
       // the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
-          // It takes the taps over the panel's top, not over the map.
+          // It takes the taps over the panel's top or the raised mark, not over the map.
           Color.clear
             .contentShape(Rectangle())
             .onTapGesture(perform: openFromPanel)
-            .allowsHitTesting(panelForm == .usual)
+            .allowsHitTesting(hasSidePanel || isMarkRaised)
             .accessibilityHidden(true)
         } else if model.isPicking {
           // The menu's place is kept, for the clock.
@@ -730,9 +715,51 @@ struct MapScreen: View {
     return bands
   }
 
-  /// A card or the buttons of a route being planned lie over the panel's lower part.
-  private var isPanelLowerCovered: Bool {
-    app.panelShow(hasCard: showsBottomCard && !isPlaceBesidePanel) == .numbersCovered
+  private var panelShow: WatchPanelShow {
+    // The place's card is beside the usual panel, but over the map with the mark.
+    let isPlaceBeside = panelForm == .usual && showsPlaceCard
+    return app.panelShow(hasCard: navigator.wantedPoint != nil || app.isPreviewing || (showsBottomCard && !isPlaceBeside))
+  }
+
+  /// The panel is in its small form: by the setting, or as the core has it under a card.
+  private var isPanelMark: Bool {
+    panelForm == .minimal || panelShow == .mark
+  }
+
+  private var isMarkRaised: Bool {
+    panelShow != .whole
+  }
+
+  /// Where the mark is only for a while, the usual panel slides out of the screen and back as the map's followed position
+  /// goes to its new place.
+  private func panels(usual: WatchSidePanel?, minimal: WatchMinimalPanel?, frame: CGRect?) -> some View {
+    let screen = WKInterfaceDevice.current().screenBounds.size
+    return ZStack(alignment: .topLeading) {
+      if let minimal, let frame, !isLuminanceReduced {
+        MinimalPanelView(panel: minimal, details: app.navigationDetails, isDarkMap: model.isDarkMap,
+                         hasCards: navigator.activity != nil, isMain: isPanelMain, onOpen: openFromPanel)
+          .overMap()
+          .padding(.leading, frame.minX)
+          .padding(.top, frame.minY)
+          // The usual panel comes back over its place.
+          .transition(.asymmetric(insertion: .opacity, removal: .identity))
+      }
+      if let usual, minimal == nil, !isLuminanceReduced {
+        SidePanel(panel: usual, details: app.navigationDetails, width: Self.width(ofShare: usual.share),
+                  isLowerCovered: panelShow == .numbersCovered, hasCards: navigator.activity != nil, isMain: isPanelMain,
+                  onOpen: openFromPanel)
+          .overMap()
+          .transition(.move(edge: .leading))
+      }
+    }
+    // The screen's own size: a panel that comes as the bottom bar goes would keep the height without the bar.
+    .frame(width: screen.width, height: screen.height, alignment: .topLeading)
+    .ignoresSafeArea()
+    .animation(reduceMotion ? nil : .smooth(duration: MapModel.glideSeconds), value: isPanelMark)
+  }
+
+  private static func width(ofShare share: Double) -> CGFloat {
+    (WKInterfaceDevice.current().screenBounds.width * share).rounded()
   }
 
   /// The place has no bar: its dial is there.
@@ -747,7 +774,7 @@ struct MapScreen: View {
   }
 
   private var hasSidePanel: Bool {
-    app.sidePanel != nil && panelForm == .usual
+    app.sidePanel != nil && !isPanelMark
   }
 
   private var showsTrailCard: Bool {

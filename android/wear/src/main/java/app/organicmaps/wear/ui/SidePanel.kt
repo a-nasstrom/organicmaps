@@ -89,15 +89,17 @@ internal data class SidePanelInput(
 }
 
 /** The panel beside the map (wearable::screen::PanelShow). */
-internal enum class PanelShow { HIDDEN, WHOLE, NUMBERS_COVERED }
+internal enum class PanelShow { HIDDEN, WHOLE, NUMBERS_COVERED, MARK }
 
-/** Whether the panel is beside the map, and whether what is looked at covers its numbers: the core's choice. */
+/** Whether the panel is beside the map, and what is looked at covers of it or puts in its place: the core's choice. */
 internal val AppState.panelShow: PanelShow
     get() =
         with(navigator) {
             // The place's card is beside the panel, but over the map with the mark.
             val coversPlace = showsPlaceCard && settings.panelForm == PanelForm.MINIMAL
-            val hasCard = coversPlace || wantedPoint != null || trails.preview != null
+            // As the cards are shown (BottomCards): the way of a past workout outside a recording only.
+            val hasWay = trails.preview != null || (trails.way != null && !workout.isRunning)
+            val hasCard = coversPlace || wantedPoint != null || (hasWay && phase == Navigator.Phase.IDLE)
             val show =
                 SidePanelNative.nativePanelShow(
                     phase.ordinal,
