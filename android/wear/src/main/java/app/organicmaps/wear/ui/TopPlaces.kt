@@ -38,6 +38,9 @@ internal data class TopPlaces(
     val rightShift: DpOffset = at(circleReach) - right
     val leftShift = DpOffset(-rightShift.x, rightShift.y)
 
+    /** Right under what is drawn at the right. */
+    val under: Dp = right.y + rightShift.y + circle / 2 + UNDER_GAP
+
     private fun at(reach: Float): DpOffset {
         if (!isRound) return DpOffset(width - (radius - reach).dp, (radius - reach).dp)
         val step = 2 * asin(target.value / 2 / targetReach)
@@ -45,6 +48,8 @@ internal data class TopPlaces(
         return DpOffset(width / 2 + (reach * sin(angle)).dp, height / 2 - (reach * cos(angle)).dp)
     }
 }
+
+private val UNDER_GAP = 2.dp
 
 @Composable
 internal fun rememberTopPlaces(width: Dp, height: Dp): TopPlaces {

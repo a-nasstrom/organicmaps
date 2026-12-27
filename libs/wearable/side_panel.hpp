@@ -47,7 +47,7 @@ enum class PanelShow : uint8_t
 {
   Hidden,
   Whole,
-  // The minimal one (PanelForm), raised beside the clock, whatever the user's setting.
+  // The minimal one (PanelForm), whatever the user's setting.
   Mark,
 };
 

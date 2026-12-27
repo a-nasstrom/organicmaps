@@ -339,7 +339,7 @@ struct PanelValue {
   }
 
   /// In one line; together smaller where a rare long one, as "1234 m", has no room.
-  func line(font: Font, unitFont: Font) -> some View {
+  func line(font: Font, unitFont: Font, minScale: CGFloat = 0.7) -> some View {
     var text = AttributedString(number)
     text.font = font
     if !unit.isEmpty {
@@ -347,7 +347,7 @@ struct PanelValue {
       end.font = unitFont
       text += end
     }
-    return Text(text).minimumScaleFactor(0.7)
+    return Text(text).minimumScaleFactor(minScale)
   }
 }
 

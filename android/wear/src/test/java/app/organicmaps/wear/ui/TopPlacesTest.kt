@@ -39,6 +39,17 @@ class TopPlacesTest {
         }
     }
 
+    // A notice there, of two lines (38 dp), leaves the arrow of a position in the middle seen.
+    @Test
+    fun whatIsUnderTheButtonsLeavesTheMiddleFree() {
+        for (size in rounds) {
+            val places = round(size)
+            val bottom = (places.right + places.rightShift).y.value + CIRCLE / 2
+            assertTrue("$size", places.under.value > bottom)
+            assertTrue("$size", places.under.value + NOTICE < size / 2f - ARROW)
+        }
+    }
+
     // The menu's and the position's targets share nothing, and three more fit after the position down the rim.
     @Test
     fun threeMoreFitDownTheRim() {
@@ -62,5 +73,7 @@ class TopPlacesTest {
         const val CIRCLE = 32f
         const val GAP = 4f
         const val EPS = 0.01f
+        const val NOTICE = 38f
+        const val ARROW = 8f
     }
 }

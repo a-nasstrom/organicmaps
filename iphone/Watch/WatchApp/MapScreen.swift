@@ -228,11 +228,7 @@ struct MapScreen: View {
     // The panel's part of the screen, in points: none of the small form's.
     let panelShare = minimalPanel?.share ?? panel?.share ?? 0
     let panelWidth = Self.width(ofShare: panelShare)
-    let minimalFrame = minimalPanel.map { _ in
-      MinimalPanelView.frame(isRaised: isMarkRaised)
-    }
-    // Under the raised mark, as far from it as it is from the screen's edge.
-    let underMark = isMarkRaised ? minimalFrame.map { $0.maxY + $0.minX } : nil
+    let minimalFrame = minimalPanel.map { _ in MinimalPanelView.frame }
     let notice = app.notice(beside: panel, isRouteNotRestored: isTellingRouteNotRestored)
     GeometryReader { geometry in
       ZStack {
@@ -374,18 +370,17 @@ struct MapScreen: View {
     .overlay(alignment: .top) {
       Group {
         if notice != .none {
-          // One at a time, over the map's part.
+          // One at a time, over the map's part, beside the mark.
           NoticePanel(notice: notice)
             .environment(\.layoutDirection, layoutDirection)
             .overMap()
-            .padding(.leading, panelWidth)
+            .padding(.leading, minimalFrame?.maxX ?? panelWidth)
         }
       }
       // Below the top buttons and the clock: the safe area's top is under the bar of the buttons on every watch
       // (the Ultra's sits lower than a fixed offset).
       .padding(.horizontal, 4)
-      .padding(.top, underMark ?? 0)
-      .ignoresSafeArea(edges: underMark == nil ? [.horizontal, .bottom] : .all)
+      .ignoresSafeArea(edges: [.horizontal, .bottom])
     }
     .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && app.placeDetails == nil)
     .environment(\.layoutDirection, .leftToRight)
@@ -461,11 +456,10 @@ struct MapScreen: View {
       // the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
-          // It takes the taps over the panel's top or the raised mark, not over the map.
+          // It takes the taps over the panel's top or the mark, not over the map.
           Color.clear
             .contentShape(Rectangle())
             .onTapGesture(perform: openFromPanel)
-            .allowsHitTesting(hasSidePanel || isMarkRaised)
             .accessibilityHidden(true)
         } else if model.isPicking {
           // The menu's place is kept, for the clock.
@@ -591,10 +585,6 @@ struct MapScreen: View {
   /// The panel is in its small form: by the setting, or as the core has it under a card.
   private var isPanelMark: Bool {
     panelForm == .minimal || panelShow == .mark
-  }
-
-  private var isMarkRaised: Bool {
-    panelShow != .whole
   }
 
   /// Where the mark is only for a while, the usual panel slides out of the screen and back as the map's followed position

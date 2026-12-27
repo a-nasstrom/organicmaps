@@ -1844,7 +1844,6 @@ final class MapModel: NSObject, ObservableObject {
   var minimalPanelFrame: CGRect? {
     didSet {
       if minimalPanelFrame != oldValue {
-        updateOuting()
         cameraDidMove()
       }
     }
@@ -2418,9 +2417,7 @@ final class MapModel: NSObject, ObservableObject {
   private func updateOuting() {
     let core = core, isOuting = isOuting
     let position = shownCoordinate ?? resumedAt ?? kCLLocationCoordinate2DInvalid
-    // The way's name is beside the minimal panel too, but for a low position: there it is under the panel.
-    let takenPx = isPositionLow ? 0 : (minimalPanelFrame?.maxX ?? 0) * scale
-    let sizePx = sizePx, freeWidthPx = sizePx.width - max(sizePx.width * panelWidth, takenPx)
+    let sizePx = sizePx, freeWidthPx = sizePx.width * (1 - panelWidth)
     queue.async { [weak self] in
       guard core.map?.setOuting(isOuting, position: position, freeWidthPx: freeWidthPx,
                                 screenPx: sizePx) == true else { return }
