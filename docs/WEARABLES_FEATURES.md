@@ -104,7 +104,8 @@ turn, a bare thick arrow over its distance, both larger and brighter when it is 
 speed, the largest text of the screen, with its unit; two warm lines, the climb and the distance left, each beside its
 sign. One pale line parts the panel from the map; the progress along the route fills it from the bottom, brighter
 than the route. A tap opens the outing's
-[cards](#cards), with the phone's route the menu. One notice at a time is told over the map's part.
+[cards](#cards), with the phone's route the menu. One notice at a time is told over the map's part, in a capsule as wide
+as its words, in the middle.
 
 Rules: the core's, one for both watches: which numbers, the panel's width, the notice of those that wait.
 - On Wear OS every row ends at the line on the right (the owner's choice of 2026-12-23), 3% of the screen's width from it
@@ -165,10 +166,16 @@ is there only without the panel.
   (`PlaceCard.isBesidePanel`; `placeCard` in `MapScreen.kt` on Wear OS), as also while the phone navigates. While a route
   is planned the taps work, also with a recording going on.
 - Over the cards the same notice is told in one line above them, the cards stay in reach. On Wear OS a route planned
-  again is a round sign of the warning's color there, without words: they did not fit and ran, for half a second.
-- Beside the panel a notice has two lines of whole words, in a smaller size where they need it, and runs only when that is
-  not enough; the waiting mark's has no sign there, on Wear OS over the cards neither. So has the finish after the sunset
-  on both watches, told without the sunset's time where only the warning fits.
+  again is the sign alone there, in a capsule of the same color: its words did not fit and ran, for half a second.
+- A notice's plate is one on each watch (`StatusPanel`), never wider than its words: a full capsule in one line; two
+  lines keep its corners, the sign and the number in the middle of their height. Too long for the map's part it is
+  tried in this order: a line down to 0.9 of its size, two lines, smaller, a shorter text, the sign and the number over
+  the words, the words alone; it runs last.
+- The number has a place of its own, the widest it becomes, with digits of one width: the plate does not change as the
+  distance to the route does. A tap on the plate stays there, beside it the map is touched as ever; the position does not
+  move for a notice.
+- The waiting mark's has no sign in two lines, on Wear OS over the cards neither. So has the finish after the sunset on
+  both watches, told without the sunset's time where only the warning fits.
 - In a right-to-left language the panel and the map are not mirrored, or the panel would lie over the position; the
   texts and the notices keep the language's direction.
 - Back's card has a neutral sign, only Stop has the color of danger; on the light fills (Go, Continue) the signs are
@@ -178,9 +185,11 @@ Wear OS: `SidePanelView.kt`. A tap on the panel, the main action or a swipe up f
 (`Modifier.swipeUpFromBottom`, `MapScreen.kt`) opens the outing's cards, its pages under them and the settings last; a small
 handle under the panel's lines tells of them. With the phone's route, which has none, a tap opens the menu. A screen
 reader has each number with its metric's title and the turn as the voice says it (`VoiceNotices::GetDirectionText`).
-Over the cards the same notices (`OutingNotice`) are told in one line in the title's place.
+Over the cards the same notices (`OutingNotice`) are told in one line in the title's place; their plate is in
+`NoticePlate.kt`.
 
-Tests: `side_panel_tests.cpp`, the parity fixtures `side_panel.expected` and `enums.expected`.
+Tests: `side_panel_tests.cpp`, `NoticePlateTest.kt` (how a notice is laid out in its room), the parity fixtures
+`side_panel.expected` and `enums.expected`.
 
 ## The minimal panel
 
@@ -220,9 +229,9 @@ beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
 keeps the setting. The dimmed screen is the same with both forms. In a pause the arrow of a roundabout is smaller: the
 exit's number, the arrow and the pause's sign are beside each other.
 
-watchOS: the mark is a little under the middle of the screen (0.6 of the height): the notices go over it at the whole
-width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock, under the bar
-of the top buttons, whose empty place takes its taps; the notices are told under it.
+watchOS: the mark is a little under the middle of the screen (0.6 of the height): the notices go over it in the
+middle of the width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock,
+under the bar of the top buttons, whose empty place takes its taps; the notices are told under it.
 `MinimalPanelView.swift`, `MapScreen`, `MapModel` (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as
 "WatchPanelForm". The dimmed screen is the same with both forms.
 
@@ -706,8 +715,8 @@ Core: `RouteFollower::Update`: `State::m_offRoute`, `m_rejoinPoint`, `m_rejoinDi
 `PersonalPace::GetFlatSecondsPerMeter`; both apps show these, and take the way done from `m_distanceToEndMeters`.
 
 watchOS: `MWMWatchNavigationState.offRoute`, `rejoinCoordinate`, `rejoinDistanceMeters`, `rejoinCourse`;
-`Navigator.rejoinCourse`, `playNotice` (haptics), `didUpdate` (rebuild); `MapScreen` (`StatusPanel` with the
-rotated `location.north.fill`).
+`Navigator.rejoinCourse`, `playNotice` (haptics), `didUpdate` (rebuild); `NavigationNotices.swift` (`StatusPanel` with
+the rotated `location.north.fill`).
 
 Wear OS: the same state; the arrow turned by the compass.
 
@@ -2331,7 +2340,8 @@ Rules:
   permissions, the notices beside the [side panel](#the-side-panel), the row of the version; and what is read whole on a
   place's page, in two lines: its coordinates and whether it is open (`WrappingText`).
 - On a place's card over the map the title is one running line too, the coordinates of an unnamed point included: in two
-  lines they made the card too high (the owner's choice of 2026-12-25).
+  lines they made the card too high (the owner's choice of 2026-12-25). So is the line under it, the height and the
+  distance, in its full size.
 - A found place's distance and "Closed" have a line of their own that does not run.
 - On Wear OS a running line fades out over 6 dp at its ends, and at the rim of a round screen where the rim comes first,
   rather than being cut there. A line that fits is not faded.

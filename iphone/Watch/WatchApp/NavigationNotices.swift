@@ -109,10 +109,11 @@ struct NoticePanel: View {
       // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of the route
       // ahead to rejoin it as the compass shows the north.
       let course = navigator.rejoinCourse
+      let distance = app.navigationDetails?.distanceToRoute
       StatusPanel(text: L("watch_off_route"),
                   systemImage: course == nil ? "exclamationmark.triangle.fill" : "location.north.fill",
                   color: palette.dangerSurface, imageRotation: course.map { $0 + model.northOnScreen } ?? 0,
-                  value: app.navigationDetails?.distanceToRoute?.formatted)
+                  value: distance?.formatted, widestValues: distance?.widest.map(\.formatted) ?? [])
     case .routeStart:
       StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: palette.goodSurface)
     case .stopReached:
@@ -127,14 +128,14 @@ struct NoticePanel: View {
         // Dark, not of the laps' yellow: Pause is yellow too.
         let time = Duration.seconds(lap.seconds)
           .formatted(.time(pattern: lap.seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
-        StatusPanel(text: "\(L("watch_lap")) \(lap.number)", systemImage: "flag.2.crossed.fill",
+        StatusPanel(text: "\(L("watch_lap"))\u{00A0}\(lap.number)", systemImage: "flag.2.crossed.fill",
                     color: palette.noticeSurface, imageColor: palette.pause, value: time)
       }
     case .mark:
       // The one dropped, or the one already at this spot.
       if let mark = navigator.markNotice {
         let isWaiting = navigator.waitingMark == mark
-        StatusPanel(text: isWaiting ? waitingText(ofMark: mark) : "\(L("watch_mark")) \(mark)",
+        StatusPanel(text: isWaiting ? waitingText(ofMark: mark) : "\(L("watch_mark"))\u{00A0}\(mark)",
                     systemImage: "mappin", color: palette.noticeSurface, imageColor: palette.accent,
                     isWrapped: isWaiting)
       }
@@ -161,7 +162,7 @@ struct NoticePanel: View {
   }
 }
 
-/// A notice (WatchNotice): off the route, recalculating.
+/// The plate of a notice (WatchNotice), as wide as its words: a capsule in one line, with its corners in two.
 struct StatusPanel: View {
   @Environment(\.palette) private var palette
   @Environment(\.isNoticeOneLine) private var isOneLine
@@ -175,59 +176,77 @@ struct StatusPanel: View {
   var imageRotation: Double = 0
   /// A number after the text, never running with it nor cut (V-45): the distance back to the route.
   var value: String?
-  /// A sentence, too long for one line beside the side panel: in two instead of the sign, whose meaning it says.
+  /// The widest that number becomes: its place, or the plate would change with each position.
+  var widestValues: [String] = []
+  /// A sentence: in two lines instead of the sign, whose meaning it says.
   var isWrapped = false
   /// Where the whole does not fit.
   var shorterText: String?
 
   private static let font = UIFont.systemFont(ofSize: 13, weight: .semibold)
-  private static let smallFont = font.withSize(font.pointSize * 0.7)
-  private var texts: [String] { [text, shorterText].compactMap { $0 } }
 
-  var body: some View {
-    Group {
-      if isOneLine {
-        HStack(spacing: 6) {
-          sign
-          if shorterText == nil {
-            MarqueeText(text: text, fitScale: 0.75)
-          } else {
-            RowText(texts, font: Self.font, lineLimits: [1])
-          }
-          number
+  /// How the words, the sign and the number are laid out.
+  private struct Form: Hashable {
+    enum Place {
+      /// Beside each other, the sign and the number in the middle of the height.
+      case row
+      /// The sign and the number over the words: beside the side panel there is seldom room for all in a row.
+      case over
+    }
+
+    let text: String
+    var scale: CGFloat = 1
+    var lines = 1
+    var place = Place.row
+    var hasSign = true
+    var runs = false
+
+    var isLow: Bool { lines == 1 && place == .row }
+  }
+
+  /// A line smaller than this is worse than two.
+  private static let oneLineScale = 0.9
+
+  /// In the order they are tried: in a row; the sign and the number over the words; the words alone; running. In a row
+  /// and alone a slightly smaller line comes before two, then the largest words first.
+  private var forms: [Form] {
+    let texts = [text, shorterText].compactMap { $0 }
+    let large = RowTextFit.scales.filter { $0 >= Self.oneLineScale }
+    let small = RowTextFit.scales.filter { $0 < Self.oneLineScale }
+    func sized(hasSign: (Int) -> Bool) -> [Form] {
+      texts.flatMap { text in
+        func form(_ scale: CGFloat, _ lines: Int) -> Form {
+          Form(text: text, scale: scale, lines: lines, hasSign: hasSign(lines))
         }
-        .frame(height: 24)
-      } else {
-        // Beside the side panel one line seldom has room for all: the text has the second one for itself.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 6) {
-            sign
-            Text(text)
-              .lineLimit(1)
-            number
-            Spacer(minLength: 0)
-          }
-          .frame(height: 28)
-          // The number stays with the sign; without one a text too long under the sign has both lines.
-          if !isWrapped {
-            VStack(alignment: .leading, spacing: 1) {
-              HStack(spacing: 6) {
-                sign
-                number
-              }
-              MarqueeText(text: text, fitScale: 0.7)
-            }
-            .frame(idealWidth: value == nil ? RowTextFit.width(of: text, font: Self.smallFont, maxLines: 1) : 0)
-            .frame(height: 40)
-          }
-          RowText(texts, font: Self.font)
-            .frame(height: 40)
-        }
+        guard !isOneLine, wraps(text) else { return RowTextFit.scales.map { form($0, 1) } }
+        return large.map { form($0, 1) } + large.map { form($0, 2) } + small.flatMap { [form($0, 1), form($0, 2)] }
       }
     }
-    .font(Font(Self.font as CTFont))
+    var forms = sized { $0 == 1 || !isWrapped }
+    if !isOneLine, !isWrapped {
+      forms += texts.flatMap { text in RowTextFit.scales.map { Form(text: text, scale: $0, place: .over) } }
+      if value == nil {
+        forms += sized { _ in false }
+      }
+    }
+    return forms + [Form(text: texts.last ?? "", place: isOneLine || value == nil ? .row : .over,
+                         hasSign: !isWrapped || isOneLine, runs: true)]
+  }
+
+  /// Not of one word.
+  private func wraps(_ text: String) -> Bool {
+    RowTextFit.width(of: text, font: Self.font, maxLines: 2) < RowTextFit.width(of: text, font: Self.font, maxLines: 1)
+  }
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      ForEach(forms, id: \.self) { form in
+        laidOut(form)
+          .frame(height: isOneLine ? 24 : form.isLow ? 28 : 40)
+          .padding(.horizontal, form.isLow ? 10 : 6)
+      }
+    }
     .foregroundStyle(palette.noticeText)
-    .padding(.horizontal, isOneLine ? 8 : 5)
     .background(color, in: shape)
     .overlay {
       // The dark one melts into a dark map and into the cards.
@@ -236,18 +255,60 @@ struct StatusPanel: View {
       }
     }
     // A tap on it is of the notice, not of the map under it, where it dropped a pin.
+    .contentShape(shape)
     .onTapGesture {}
     // One element of the text: hidden, the symbol was still read by its own name ("Location North") before it.
     .told([text, value].compactMap { $0 }.joined(separator: ", ").signsInWords)
   }
 
+  /// Of one line's height: in two lines the corners stay.
   private var shape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: 12)
+    RoundedRectangle(cornerRadius: isOneLine ? 12 : 14)
+  }
+
+  @ViewBuilder private func laidOut(_ form: Form) -> some View {
+    switch form.place {
+    case .row:
+      HStack(spacing: 6) {
+        if form.hasSign {
+          sign
+        }
+        words(form)
+        // Above the cards the only line has to hold all.
+        number(alignment: .trailing, scale: isOneLine ? form.scale : 1)
+      }
+    case .over:
+      VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 6) {
+          sign
+          number(alignment: .leading)
+        }
+        words(form)
+      }
+    }
+  }
+
+  @ViewBuilder private func words(_ form: Form) -> some View {
+    let font = Self.font.withSize(Self.font.pointSize * form.scale)
+    if form.runs {
+      // Under the number a little smaller yet, before it runs: beside the panel of the smallest watch that is enough.
+      MarqueeText(text: form.text, fitScale: form.place == .over ? 0.7 : 1)
+        .font(Font(font as CTFont))
+    } else {
+      Text(form.text)
+        .font(Font(font as CTFont))
+        // As RowText: chosen by the counted lines, one more is better than a cut text.
+        .lineLimit(form.lines == 1 ? 1 : nil)
+        .typesettingLanguage(.init(languageCode: .english))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: RowTextFit.width(of: form.text, font: font, maxLines: form.lines), alignment: .leading)
+    }
   }
 
   @ViewBuilder private var sign: some View {
     if let systemImage {
       Image(systemName: systemImage)
+        .font(Font(Self.font as CTFont))
         .rotationEffect(.degrees(imageRotation))
         // A way on the map is not mirrored right to left, a sign of its own is.
         .environment(\.layoutDirection, imageRotation == 0 ? layoutDirection : .leftToRight)
@@ -258,12 +319,15 @@ struct StatusPanel: View {
     }
   }
 
-  @ViewBuilder private var number: some View {
+  @ViewBuilder private func number(alignment: HorizontalAlignment, scale: CGFloat = 1) -> some View {
     if let value {
-      Text(value)
-        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
-        .lineLimit(1)
-        .fixedSize()
+      ZStack(alignment: Alignment(horizontal: alignment, vertical: .center)) {
+        ForEach(widestValues, id: \.self) { Text($0).hidden() }
+        Text(value)
+      }
+      .font(.system(size: 15 * scale, weight: .bold, design: .rounded).monospacedDigit())
+      .lineLimit(1)
+      .fixedSize()
     }
   }
 }

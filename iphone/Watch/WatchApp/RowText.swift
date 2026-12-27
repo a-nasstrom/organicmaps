@@ -116,7 +116,9 @@ enum RowTextFit {
     let string = text as NSString, all = CFRange(location: 0, length: string.length)
     let tokenizer = CFStringTokenizerCreate(nil, string, all, kCFStringTokenizerUnitLineBreak, nil)
     func measure(_ part: String) -> CGFloat {
-      NSAttributedString(string: part, attributes: [.font: font]).size().width
+      // Of the line itself: the size of an attributed string leaves out the space after an Arabic word.
+      let line = CTLineCreateWithAttributedString(NSAttributedString(string: part, attributes: [.font: font]))
+      return CTLineGetTypographicBounds(line, nil, nil, nil)
     }
     var words: [Word] = []
     while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {

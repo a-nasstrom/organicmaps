@@ -233,7 +233,6 @@ private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp,
             .align(Alignment.TopStart)
             .padding(start = left, top = maxHeight * GUIDANCE_TOP_SHARE)
             .width(maxWidth * NOTICE_RIGHT_SHARE - left)
-            .overMap()
     OutingNotice(state, panel, rememberRouteNotRestored(state.navigator), notice)
 }
 
