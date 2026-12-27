@@ -80,6 +80,8 @@ struct MinimalPanelView: View {
         if pause == nil {
           Text(value.unit)
             .font(.system(size: 9 * scale, weight: .semibold, design: .rounded))
+            // As the distance under the turn: a longer one gets smaller, the number stays where it is.
+            .frame(maxWidth: 26 * scale, minHeight: UIFont.systemFont(ofSize: 9 * scale).lineHeight)
             .foregroundStyle(color ?? palette.secondaryText)
         }
       }
