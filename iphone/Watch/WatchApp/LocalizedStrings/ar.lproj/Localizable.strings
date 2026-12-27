@@ -885,8 +885,14 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "صعب جدًا";
 
-/* Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. */
-"watch_routes" = "مسارات ورحلات دائرية";
+/* Watch apps: the header of the last group of the main menu: the other things (history, maps, settings). Not "more details". */
+"watch_menu_more" = "المزيد";
+
+/* Watch apps: the header of the first group of the main menu: the ways to start an outing (record a track, a round trip). Not "start moving". */
+"watch_menu_start" = "ابدأ";
+
+/* Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. */
+"watch_route_to_place" = "مسار إلى مكان";
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. */
 "watch_stop_earlier" = "تقديم";

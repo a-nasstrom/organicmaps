@@ -175,8 +175,7 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
     var isAskingStop by remember { mutableStateOf(false) }
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val navigator = state.navigator
-    // The core's entries in its order, the same as on watchOS (wearable::screen::GetMenu): the two ways to start an
-    // outing first, what is set up once last.
+    // The core's entries in its order, the same as on watchOS (wearable::screen::GetMenu).
     val entries =
         ScreenLists.menu(
             isActive = navigator.phase != Navigator.Phase.IDLE || navigator.workout.isRunning,
@@ -197,7 +196,7 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
 
 /** The menu's rows wanted during an outing, after its cards. */
 @Composable
-private fun outingMenu(state: AppState, navController: NavHostController): List<MenuItem> {
+private fun outingMenu(state: AppState, navController: NavHostController): List<MenuRow> {
     val myPosition = stringResource(R.string.core_my_position)
     val iAmHere = stringResource(R.string.share_my_position)
     // The position is no state of Compose's: looked at again as the outing's values come.
@@ -227,6 +226,7 @@ private class MenuLinks(
     val askStop: () -> Unit,
 )
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun menuItem(
     entry: ScreenLists.MenuEntry,
@@ -234,7 +234,7 @@ private fun menuItem(
     links: MenuLinks,
     myPosition: String,
     iAmHere: String,
-): MenuItem? {
+): MenuRow? {
     val go = links.go
     return when (entry) {
         ScreenLists.MenuEntry.STOP,
@@ -243,19 +243,20 @@ private fun menuItem(
         ScreenLists.MenuEntry.STOP_PHONE,
         -> firstMenuItem(entry, state, links)
 
+        ScreenLists.MenuEntry.START_GROUP -> MenuHeader(stringResource(R.string.watch_menu_start))
+
         ScreenLists.MenuEntry.RECORD ->
             MenuItem(R.drawable.ic_record, R.string.start_track_recording, onClick = go(Screen.START_WORKOUT))
 
-        ScreenLists.MenuEntry.TRAILS -> MenuItem(
-            R.drawable.ic_hiking,
-            R.string.watch_routes,
-            onClick = go(Screen.TRAILS),
-        )
+        ScreenLists.MenuEntry.ROUND_TRIP ->
+            MenuItem(R.drawable.ic_loop, R.string.watch_loop_title, onClick = go(Screen.LOOP))
+
+        ScreenLists.MenuEntry.PLACE_GROUP -> MenuHeader(stringResource(R.string.watch_route_to_place))
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
 
         ScreenLists.MenuEntry.PICK_POINT ->
-            MenuItem(R.drawable.ic_pick_point, R.string.watch_pick_point) {
+            MenuItem(R.drawable.ic_pick_point, R.string.core_placepage_unknown_place) {
                 state.startPicking()
                 links.toMap()
             }
@@ -268,6 +269,11 @@ private fun menuItem(
 
         ScreenLists.MenuEntry.BOOKMARKS ->
             MenuItem(R.drawable.ic_bookmarks, R.string.bookmarks_and_tracks, onClick = go(Screen.BOOKMARKS))
+
+        ScreenLists.MenuEntry.TRAILS ->
+            MenuItem(R.drawable.ic_hiking, R.string.watch_trails_nearby, onClick = go(Screen.TRAILS))
+
+        ScreenLists.MenuEntry.MORE_GROUP -> MenuHeader(stringResource(R.string.watch_menu_more))
 
         ScreenLists.MenuEntry.HISTORY -> MenuItem(
             R.drawable.ic_history,
@@ -403,7 +409,7 @@ private fun NavGraphBuilder.searchScreens(state: AppState, history: SearchHistor
 private fun NavGraphBuilder.trailScreens(state: AppState, navController: NavHostController) {
     val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
     composable(Screen.TRAILS) {
-        TrailsScreen(state, onLoop = { navController.navigate(Screen.LOOP) }) { trail ->
+        TrailsScreen(state) { trail ->
             state.openTrail = trail
             navController.navigate(Screen.TRAIL)
         }
