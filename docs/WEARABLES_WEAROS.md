@@ -273,8 +273,8 @@ How every step goes:
   and zooms it by the speed; moved by the finger, the map comes back after 10 s, and the position button keeps it
   north up. The next turn and the numbers are in the panel at the left (`SidePanelView`, of the core's `GetSidePanel`),
   whose edge is the way done; one notice at a time is told beside it (`OutingNotice`, by `GetNotice`), and a tap on the
-  panel opens the outing's cards. What is planned is in `BottomLens`, a lens along the round screen's rim, with the cross and the start
-  along the rim beside it. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
+  panel opens the outing's cards. What is planned is in `MapCard`, a lens along the round screen's rim with the start by the rim
+  beside it; the cross is at the top right. Behind it `NavigationScreen` has the distance, the time, the arrival, the time to the
   sunset, the stop (asked about first, by the setting) and the heights with the position; Back leads there, not out
   of the app. `TurnTaps` tells the side of a turn by its rhythm: left two pairs of taps, right a steady row. The user
   is the arrow where they go; without an outing a dot with the arrow's tip beside it where the watch looks

@@ -39,7 +39,7 @@ struct MapState
   // The phone navigates and its route is on the map.
   bool m_isPhoneGuiding = false;
   // A card lies over the map where the panel is: a trail's or a way's to go, a point asked for, a map to download. The
-  // place's only with the mark: it is beside the usual panel.
+  // place's and that of the phone's route taken over only with the mark: they are beside the usual panel.
   bool m_hasCard = false;
 };
 
@@ -47,9 +47,6 @@ enum class PanelShow : uint8_t
 {
   Hidden,
   Whole,
-  // The phone's route is taken over, its plate over the lower part: the numbers make way, the top row and the turn
-  // stay.
-  NumbersCovered,
   // The minimal one (PanelForm), raised beside the clock, whatever the user's setting.
   Mark,
 };

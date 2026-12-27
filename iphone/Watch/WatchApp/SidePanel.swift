@@ -11,8 +11,6 @@ struct SidePanel: View {
   let details: WatchNavigationDetails?
   /// In points.
   let width: CGFloat
-  /// A card with its buttons lies over the lower part: the numbers there make way, the turn stays seen.
-  let isLowerCovered: Bool
   /// A workout on the watch: a swipe and Double Tap open its cards too.
   let hasCards: Bool
   /// Double Tap is the panel's.
@@ -49,15 +47,11 @@ struct SidePanel: View {
           offRouteSign(meters)
           gap
         }
-        Group {
-          mainNumber
-          if !panel.lines.isEmpty {
-            gap
-            lines
-          }
+        mainNumber
+        if !panel.lines.isEmpty {
+          gap
+          lines
         }
-        .opacity(isLowerCovered ? 0 : 1)
-        .accessibilityHidden(isLowerCovered)
         Spacer(minLength: Self.cornerGap * scale)
       }
       .lineLimit(1)

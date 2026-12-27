@@ -34,6 +34,8 @@ enum class MarkShape
   Heart,
   // The selected object: a translucent halo around its icon, the icon seen through.
   Halo,
+  // The finish of a route being built, without its line yet: the route's own flag. Of a route point only.
+  Finish,
 };
 
 std::string DebugPrint(MarkShape shape);

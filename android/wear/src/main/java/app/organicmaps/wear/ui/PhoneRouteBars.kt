@@ -41,7 +41,7 @@ internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
         BottomLens(screen, showAll, time, R.string.search_show_on_map) {
             val meters = details?.metersLeft
             if (meters != null) {
-                LensDistance(meters, null)
+                LensDistance(meters)
             } else {
                 Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
             }

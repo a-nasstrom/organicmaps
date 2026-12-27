@@ -90,6 +90,7 @@ internal class Navigator(
 
     // The route being built is shown whole once it is (showsWhole).
     private var isShownWhole = true
+    private val plan = PlanOnMap(model)
 
     private val positionWait =
         PositionWait(model::awaitPosition) { errorMessage = R.string.unknown_current_position }
@@ -257,16 +258,6 @@ internal class Navigator(
 
     /** The marks of the route's points and the route changed: the map's marks follow. */
     var onPointsChanged: (() -> Unit)? = null
-
-    /** The end of the route to choose while the other is chosen, or the next destination while they are added. */
-    val wantedPoint: PointKind?
-        get() =
-            when {
-                waitingDestination != null -> PointKind.START
-                isAppending && canAppendDestination -> PointKind.FINISH
-                startPoint != null && destination == null && phase == Phase.IDLE -> PointKind.FINISH
-                else -> null
-            }
 
     val canAddStop: Boolean get() = phase == Phase.PREVIEW && destination != null && !isFollowingTrack
     val canAppendDestination: Boolean get() = canAddStop
@@ -758,6 +749,7 @@ internal class Navigator(
     fun cancel() {
         onNextStart = null
         dropRoute()
+        plan.leave()
         // The route is no longer followed: a recovery does not take it again.
         followedFile.delete()
         updateActive()
@@ -809,6 +801,7 @@ internal class Navigator(
         val number = ++buildNumber
         val buildType = type
         val points = listOf(start) + via.map { it.lat to it.lon } + (finish.lat to finish.lon)
+        if (plannedFinish != null && isShownWhole) plan.show(points) else plan.end()
         val user = if (startPoint != null) model.myPosition() else null
         router.run({ router ->
             when (by) {
@@ -835,6 +828,7 @@ internal class Navigator(
             phase = Phase.IDLE
             updateActive()
             destination = null
+            plan.leave()
             if (result.code == RouteResult.NEED_MORE_MAPS && result.missing.isNotEmpty()) {
                 missingMaps = MissingMaps(result.missing, blocksRoute = true)
             } else if (result.code != RouteResult.CANCELLED) {
@@ -847,6 +841,7 @@ internal class Navigator(
         val line = data.line
         destination = destination?.copy(lat = line[line.size - 2].toDouble(), lon = line[line.size - 1].toDouble())
         route = data
+        plan.end()
         // Its route drawn instead from here.
         recoveredLine = null
         entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
@@ -893,6 +888,48 @@ internal class Navigator(
         stops = emptyList()
         course = Course.Roads
         phase = Phase.IDLE
+    }
+}
+
+/** The end of the route to choose while the other is chosen, or the next destination while they are added. */
+internal val Navigator.wantedPoint: Navigator.PointKind?
+    get() =
+        when {
+            waitingDestination != null -> Navigator.PointKind.START
+            isAppending && canAppendDestination -> Navigator.PointKind.FINISH
+            startPoint != null && destination == null && phase == Navigator.Phase.IDLE -> Navigator.PointKind.FINISH
+            else -> null
+        }
+
+/**
+ * The finish of a route by the roads while it is built. A trail, a track and a recovered line are on the map already.
+ */
+internal val Navigator.plannedFinish: Navigator.Point?
+    get() =
+        destination.takeIf {
+            phase == Navigator.Phase.BUILDING && !isFollowingTrack && recoveredLine == null
+        }
+
+/** The points of a route being built on the map, as MapModel.setPlanned on watchOS. */
+private class PlanOnMap(private val model: MapModel) {
+    // The map followed the user before: without a route it does again.
+    private var followsAfter = false
+
+    /** One move of the map: the line comes where the points are. */
+    fun show(points: List<Pair<Double, Double>>) {
+        followsAfter = model.isFollowing || followsAfter
+        model.showAll(points.flatMap { (lat, lon) -> listOf(lat.toFloat(), lon.toFloat()) }.toFloatArray())
+    }
+
+    fun end() {
+        followsAfter = false
+    }
+
+    /** No route to come. */
+    fun leave() {
+        // Unless the user moved the map.
+        if (followsAfter && model.fit.isShowing) model.showMyPosition()
+        end()
     }
 }
 

@@ -458,10 +458,15 @@ final class AppModel: ObservableObject {
       }
       .store(in: &subscriptions)
     navigator.$stops
-      .combineLatest(navigator.$startPoint, navigator.$waitingDestination)
-      .sink { [weak self] stops, start, finish in
-        self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate, finish: finish?.coordinate)
+      .combineLatest(navigator.$startPoint, navigator.$waitingDestination, navigator.$plannedPoints)
+      .sink { [weak self] stops, start, finish, planned in
+        self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate, finish: finish?.coordinate,
+                           planned: planned.last)
       }
+      .store(in: &subscriptions)
+    navigator.$plannedPoints
+      .dropFirst()
+      .sink { [weak self, navigator] in self?.map.setPlanned($0, isWhole: navigator.showsWhole) }
       .store(in: &subscriptions)
     map.pickStops = { [navigator] in
       guard navigator.canRemoveStop else { return [] }

@@ -19,6 +19,7 @@ std::string DebugPrint(MarkShape shape)
   case MarkShape::Dot: return "Dot";
   case MarkShape::Heart: return "Heart";
   case MarkShape::Halo: return "Halo";
+  case MarkShape::Finish: return "Finish";
   }
   return "Unknown";
 }
@@ -437,6 +438,7 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       frame.m_marks.push_back({center, kHaloRadius * vs, kHaloEdgeWidth * vs,
                                (mark.m_color & 0x00FFFFFF) | kHaloFillAlpha, mark.m_color, MarkShape::Halo});
       break;
+    case MarkShape::Finish: return false;
     }
     return true;
   };
@@ -490,30 +492,10 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
                                m_hasPlainMarks ? m_look.m_chevron : kRouteStartFillColor, m_look.m_route});
   }
 
-  // Over the route and the other marks, their names inside whatever the names setting.
-  for (auto const & mark : m_bookmarks)
-  {
-    if (!mark.m_routePoint)
-      continue;
-    m2::PointF const center = toScreen(mark.m_point);
-    if (!markRect.IsPointInside(m2::PointD(center)))
-      continue;
-    cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_route : mark.m_color;
-    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color,
-                             m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor});
-    auto & label = frame.m_labels.emplace_back();
-    label.m_position = center;
-    label.m_text = mark.m_name;
-    label.m_textStyle = {kRoutePointFontSize * vs, m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor, color};
-    label.m_priority = kRoutePointPriority;
-    label.m_isTarget = false;
-    label.m_kind = cpu_render::OverlayKind::RoutePoint;
-  }
-
-  if (!m_route.empty())
+  auto const addFinish = [&](m2::PointF const & position)
   {
     auto & finish = frame.m_labels.emplace_back();
-    finish.m_position = toScreen(m_route.back());
+    finish.m_position = position;
     if (m_hasPlainMarks)
     {
       finish.m_form = cpu_render::OverlayForm::Badge;
@@ -527,7 +509,35 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     }
     finish.m_priority = kRouteFinishPriority;
     finish.m_kind = cpu_render::OverlayKind::RoutePoint;
+  };
+
+  // Over the route and the other marks, their names inside whatever the names setting.
+  for (auto const & mark : m_bookmarks)
+  {
+    if (!mark.m_routePoint)
+      continue;
+    m2::PointF const center = toScreen(mark.m_point);
+    if (!markRect.IsPointInside(m2::PointD(center)))
+      continue;
+    if (mark.m_shape == MarkShape::Finish)
+    {
+      addFinish(center);
+      continue;
+    }
+    cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_route : mark.m_color;
+    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color,
+                             m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor});
+    auto & label = frame.m_labels.emplace_back();
+    label.m_position = center;
+    label.m_text = mark.m_name;
+    label.m_textStyle = {kRoutePointFontSize * vs, m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor, color};
+    label.m_priority = kRoutePointPriority;
+    label.m_isTarget = false;
+    label.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
+
+  if (!m_route.empty())
+    addFinish(toScreen(m_route.back()));
   return frame;
 }
 }  // namespace wearable

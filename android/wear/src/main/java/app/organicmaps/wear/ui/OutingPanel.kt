@@ -20,12 +20,7 @@ import app.organicmaps.wear.route.Navigator
  * one: [minimal], or without it [usual], which tells the notices. The mark is raised beside the clock out of the way of
  * a card.
  */
-internal class OutingPanel(
-    val usual: SidePanel,
-    val minimal: MinimalPanel?,
-    val areNumbersCovered: Boolean,
-    val isMarkRaised: Boolean,
-) {
+internal class OutingPanel(val usual: SidePanel, val minimal: MinimalPanel?, val isMarkRaised: Boolean) {
     /** Of the map's width, taken by it. */
     val share: Double get() = minimal?.share ?: usual.share
 
@@ -44,7 +39,6 @@ internal fun AppState.outingPanel(isRound: Boolean): OutingPanel? {
     return OutingPanel(
         SidePanel.of(input),
         minimal = if (isMark) MinimalPanel.of(input, isRerouting) else null,
-        areNumbersCovered = show == PanelShow.NUMBERS_COVERED,
         isMarkRaised = show != PanelShow.WHOLE,
     )
 }
@@ -72,7 +66,7 @@ internal fun BoxScope.OutingPanelView(state: AppState, panel: OutingPanel, links
                 }
             }
         CompositionLocalProvider(LocalMapControls provides controls) {
-            Box(aside) { SidePanelView(state, panel.usual, panel.areNumbersCovered, links) }
+            Box(aside) { SidePanelView(state, panel.usual, links) }
         }
     }
     if (minimal != null) MinimalPanelView(state, minimal, panel.isMarkRaised, links, alpha = { 1 - shown })

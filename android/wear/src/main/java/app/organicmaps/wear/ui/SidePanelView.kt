@@ -68,7 +68,7 @@ import kotlin.math.sqrt
  * done along the route.
  */
 @Composable
-internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered: Boolean, links: MapLinks) {
+internal fun SidePanelView(state: AppState, panel: SidePanel, links: MapLinks) {
     val configuration = LocalConfiguration.current
     val edge = palette.panelEdge
     val done = palette.progressDone
@@ -105,11 +105,9 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, areNumbersCovered:
             StateRow(panel, place)
             if (turn != null && shownTurn != null) TurnRows(turn, shownTurn, place)
             panel.metersToRoute?.let { OffRouteRows(it, place) }
-            if (!areNumbersCovered) {
-                MainRows(state, panel, place)
-                LineRows(state, panel, place)
-                if (hasPages) Handle(place)
-            }
+            MainRows(state, panel, place)
+            LineRows(state, panel, place)
+            if (hasPages) Handle(place)
         }
     }
 }

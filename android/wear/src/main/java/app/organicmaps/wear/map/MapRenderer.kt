@@ -81,7 +81,7 @@ internal data class MapMark(
     val isRoutePoint: Boolean = false,
 ) {
     /** wearable::MarkShape order. */
-    enum class Shape { DOT, HEART, HALO }
+    enum class Shape { DOT, HEART, HALO, FINISH }
 }
 
 /**
