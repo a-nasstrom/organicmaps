@@ -78,6 +78,8 @@ typedef NS_ENUM(NSInteger, MWMWatchMarkShape) {
   MWMWatchMarkShapeHeart,
   /// The selected object: a halo around its icon.
   MWMWatchMarkShapeHalo,
+  /// The finish of a route being built: its flag.
+  MWMWatchMarkShapeFinish,
 } NS_SWIFT_NAME(WatchMarkShape);
 
 NS_SWIFT_NAME(WatchMapBookmark)

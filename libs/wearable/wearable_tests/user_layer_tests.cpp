@@ -377,6 +377,29 @@ UNIT_TEST(UserLayer_RoutePoints)
   TEST_EQUAL(plain.m_labels[0].m_textStyle.m_color, look.m_chevron, ());
 }
 
+// While the route is built its finish is already the flag the built one has.
+UNIT_TEST(UserLayer_FinishOfRouteBuilt)
+{
+  UserLayer layer(2);
+  layer.SetTracksAndBookmarks({}, {{{30, 30}, 0, "", true /* routePoint */, MarkShape::Finish}});
+  for (auto const view : {View::Light, View::Roadster})
+  {
+    layer.SetView(view);
+    layer.SetRoute({});
+    auto const building = layer.Project(kScreen, ToScreen);
+    TEST(building.m_marks.empty(), (view));
+    TEST_EQUAL(building.m_labels.size(), 1, (view));
+
+    layer.SetRoute({{10, 10}, {30, 30}});
+    auto const built = layer.Project(kScreen, ToScreen);
+    auto const & flag = built.m_labels.back();
+    TEST(building.m_labels[0].m_position.EqualDxDy(flag.m_position, 1e-5f), (view));
+    TEST_EQUAL(building.m_labels[0].m_symbol, flag.m_symbol, (view));
+    TEST_EQUAL(building.m_labels[0].m_isDot, flag.m_isDot, (view));
+    TEST_EQUAL(building.m_labels[0].m_priority, flag.m_priority, (view));
+  }
+}
+
 UNIT_TEST(UserLayer_Regions)
 {
   UserLayer layer(2);

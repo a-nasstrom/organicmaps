@@ -321,6 +321,12 @@
     <string name="watch_prefer_paved">Prefero rrugë të asfaltuara</string>
     <!-- Apple Watch app: shown while a route is being planned on the watch. -->
     <string name="watch_route_calculating">Duke planifikuar rrugën…</string>
+    <!-- Watch apps: the title of the narrow card at the bottom of the map while a route is built, the name of its finish under it. At most about 12 letters. -->
+    <string name="watch_route_building">Po krijohet…</string>
+    <!-- Watch apps: the title of the narrow card at the bottom of the map while a start waits for the first GPS position. At most about 13 letters. See watch_waiting_for_gps. -->
+    <string name="watch_gps_wait">Në pritje të GPS</string>
+    <!-- Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. -->
+    <string name="watch_tap_map">prekni hartën</string>
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
     <string name="watch_rerouting">Duke rillogaritur rrugën…</string>
     <!-- Watch apps, a notice on the map: the mark dropped ("Mark 3", as watch_mark with its number) has no position yet and gets one once the GPS finds it (tunnel, lost signal). %d is the mark's number. Keep it very short. -->

@@ -382,24 +382,15 @@ private struct ExpandableText: View {
 /// how far it is; a tap opens its details, the cross at the screen's top closes it. What can be done with it is in the
 /// dial at the capsule's end (PlaceDial).
 struct PlaceCard: View {
-  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
   @EnvironmentObject private var navigator: Navigator
   /// Of an outing, in the map's part: too narrow for the dial beside the text, it is under it.
   let isBesidePanel: Bool
 
-  /// Around the dial's button, 5 points from it.
-  static let height: CGFloat = 50
-
   var body: some View {
     info
-      .padding(.leading, isBesidePanel ? 10 : 16)
-      .padding(.trailing, isBesidePanel ? 6 : Self.height)
-      .padding(.vertical, 5)
-      .frame(minHeight: isBesidePanel ? 0 : Self.height)
-      // Opaque: a label of the map showed through its small second line.
-      .background(palette.panel, in: RoundedRectangle(cornerRadius: isBesidePanel ? 14 : Self.height / 2))
+      .modifier(MapCardPlate(isBesidePanel: isBesidePanel))
   }
 
   @ViewBuilder private var info: some View {
@@ -598,63 +589,6 @@ extension AppModel {
     case .removeFromMarks: library.unsave(latitude, longitude)
     @unknown default: break
     }
-  }
-}
-
-/// While one end of the route is chosen, the other is asked for, as the phone's planning shows its empty
-/// point; and the next point while they are added from the route's overview. The point is chosen on the map or found by
-/// the search; the cross ends it. A finish chosen first is not asked about: its route starts at the user, once the
-/// position is known.
-struct RoutePointHint: View {
-  @Environment(\.palette) private var palette
-  @EnvironmentObject private var app: AppModel
-  @EnvironmentObject private var navigator: Navigator
-  @EnvironmentObject private var model: MapModel
-
-  var body: some View {
-    if let key {
-      HStack(spacing: 6) {
-        (key == "choose_start_location" ? RouteIcon.start : RouteIcon.finish).image(size: 20)
-        MarqueeText(text: L(key))
-          .font(.headline)
-        Spacer(minLength: 0)
-        if key != Self.waitingKey {
-          hintButton("magnifyingglass", leading: 15, trailing: 3) { app.path = [.search] }
-            .accessibilityLabel(L("search"))
-        }
-        hintButton("xmark", leading: 3, trailing: 14) {
-          if navigator.isAppending {
-            navigator.isAppending = false
-          } else {
-            navigator.cancel()
-          }
-        }
-        .accessibilityLabel(L("close"))
-      }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 6)
-      .background(palette.panel.opacity(0.8), in: RoundedRectangle(cornerRadius: 14))
-    }
-  }
-
-  private func hintButton(_ image: String, leading: CGFloat, trailing: CGFloat,
-                          action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: image)
-        .font(.footnote.weight(.semibold))
-        .frame(width: 26, height: 26)
-        .background(palette.primaryText.opacity(0.15), in: Circle())
-    }
-    .buttonStyle(.touchTarget(top: 9, leading: leading, bottom: 9, trailing: trailing))
-  }
-
-  private static let waitingKey = "watch_waiting_for_gps"
-
-  private var key: String? {
-    guard let point = navigator.wantedPoint else { return nil }
-    guard point == .start else { return "choose_destination" }
-    // No position will come: only a start on the map helps.
-    return model.isLocationDenied ? "choose_start_location" : Self.waitingKey
   }
 }
 

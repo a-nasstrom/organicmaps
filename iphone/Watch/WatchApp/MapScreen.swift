@@ -369,8 +369,8 @@ struct MapScreen: View {
       }
     }
     // Another card, route, place or screen over the map: folded.
-    .onChange(of: [showsBottomCard, app.isPlaceDialOpen, model.isPicking, navigator.phase == .building,
-                   navigator.phase == .preview, navigator.phase == .navigating, navigator.activity != nil,
+    .onChange(of: [showsBottomCard, app.isPlaceDialOpen, model.isPicking,
+                   routeStep != nil, navigator.phase == .navigating, navigator.activity != nil,
                    app.path.isEmpty, app.placeDetails != nil]) {
       model.isZoomDialOpen = false
     }
@@ -392,10 +392,6 @@ struct MapScreen: View {
           NoticePanel(notice: notice)
             .environment(\.layoutDirection, layoutDirection)
             .padding(.leading, panelWidth)
-        } else if underMark == nil || !model.isPicking {
-          // Under the mark it would reach the point being chosen, on the smallest screen.
-          RoutePointHint()
-            .environment(\.layoutDirection, layoutDirection)
         }
       }
       .overMap()
@@ -407,13 +403,6 @@ struct MapScreen: View {
     }
     .seenNotice(notice, on: .map, isOnTop: app.path.isEmpty && app.placeDetails == nil)
     .environment(\.layoutDirection, .leftToRight)
-    .overlay {
-      if navigator.phase == .building {
-        PlanningPanel()
-      } else if navigator.phase == .preview, navigator.isWaitingForPosition, !isLuminanceReduced {
-        PositionWaitPanel()
-      }
-    }
     .overlay {
       GeometryReader { geometry in
         Group {
@@ -430,8 +419,8 @@ struct MapScreen: View {
               .opacity(app.isPlaceDialOpen ? 0 : 1)
               .accessibilityHidden(app.isPlaceDialOpen)
               .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
-          } else if showsTrailCard {
-            // Below, with its arrows over it.
+          } else if showsTrailCard || routeStep != nil {
+            // Below: a trail's with its arrows over it, the route's as it comes and goes.
             EmptyView()
           } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
             WayPreviewCard()
@@ -444,6 +433,15 @@ struct MapScreen: View {
         .padding(.horizontal, 6)
         .padding(.bottom, cardBottom(safeArea: geometry.safeAreaInsets.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+      }
+    }
+    .overlay {
+      GeometryReader { geometry in
+        RouteCard(step: routeStep, other: showsPlaceCard ? .place : model.isPicking || showsTrailCard ? .card : nil,
+                  panelWidth: hasSidePanel ? panelWidth : nil, inset: placeInset - 6)
+          .padding(.horizontal, 6)
+          .padding(.bottom, placeInset - geometry.safeAreaInsets.bottom)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
       }
     }
     .overlay {
@@ -519,6 +517,13 @@ struct MapScreen: View {
               Image(systemName: "xmark")
             }
             .accessibilityLabel(L("close"))
+          } else if let routeStep {
+            Button {
+              navigator.goBack(from: routeStep)
+            } label: {
+              Image(systemName: "xmark")
+            }
+            .accessibilityLabel(L("cancel"))
           } else {
             locationButton
           }
@@ -554,47 +559,36 @@ struct MapScreen: View {
 
   /// From the capsule of a place to the screen's edges.
   private var placeInset: CGFloat {
-    SpeedDialPlaces.inset(width: WKInterfaceDevice.current().screenBounds.width) - PlaceCard.height / 2
+    SpeedDialPlaces.inset(width: WKInterfaceDevice.current().screenBounds.width) - MapCardPlate.height / 2
   }
 
   /// Under a card: around the dial's main button or over it, or without anything there, clear of the screen's round
   /// corners: the safe area is taller for the system's bar.
   private func cardBottom(safeArea: CGFloat) -> CGFloat {
     if showsPlaceCard, !model.isPicking {
-      return placeInset + (isPlaceBesidePanel ? PlaceCard.height : 0) - safeArea
+      return placeInset + (isPlaceBesidePanel ? MapCardPlate.height : 0) - safeArea
     }
     return bottomBarContent == nil ? -safeArea * 0.7 : 6
   }
 
   /// What the bar at the bottom holds; nothing on the plain map, where no bar is laid out.
   private enum BottomBar {
-    case building, preview, trail, way, phoneRoute
+    case trail, way, phoneRoute
   }
 
   private var bottomBarContent: BottomBar? {
     switch navigator.phase {
-    case _ where model.isPicking || showsPlaceCard: nil
-    case .building: .building
-    case .preview: .preview
+    case _ where model.isPicking || showsPlaceCard || routeStep != nil: nil
     case .idle where app.trailPreview != nil: .trail
     case .idle where app.wayPreview != nil && navigator.activity == nil: .way
     case .idle where showsPhoneRouteButtons: .phoneRoute
-    // The panel tells the outing.
-    case .navigating, .idle: nil
+    // The panel tells the outing, a card the route planned.
+    case .navigating, .building, .preview, .idle: nil
     }
   }
 
   @ViewBuilder private func bottomBar(_ content: BottomBar) -> some View {
     switch content {
-    case .building:
-      ProgressView()
-      Spacer()
-      Button(role: .cancel, action: navigator.cancel) {
-        Image(systemName: "xmark")
-      }
-      .accessibilityLabel(L("cancel"))
-    case .preview:
-      RoutePreview()
     case .trail:
       TrailPreviewButtons()
     case .way:
@@ -692,14 +686,10 @@ struct MapScreen: View {
     .mainAction(app.path.isEmpty && !hasMainAction)
   }
 
-  /// Double Tap is taken: by the bottom bar's button (a place's route, a start) or by the panel.
+  /// Double Tap is taken: by a card's or the bottom bar's button or by the panel.
   private var hasMainAction: Bool {
-    switch navigator.phase {
-    case .preview, .navigating: true
-    case .building: false
-    case .idle: app.selection != nil || app.trailPreview != nil || app.wayPreview != nil || navigator.activity != nil
-      || app.isShowingPhoneRoute
-    }
+    navigator.phase != .idle || app.selection != nil || app.trailPreview != nil || app.wayPreview != nil
+      || navigator.activity != nil || app.isShowingPhoneRoute
   }
 
   /// The bands of the screen above and below its safe area, where the system puts the bars of buttons.
@@ -716,9 +706,10 @@ struct MapScreen: View {
   }
 
   private var panelShow: WatchPanelShow {
-    // The place's card is beside the usual panel, but over the map with the mark.
-    let isPlaceBeside = panelForm == .usual && showsPlaceCard
-    return app.panelShow(hasCard: navigator.wantedPoint != nil || app.isPreviewing || (showsBottomCard && !isPlaceBeside))
+    // The place's card and a route's being built are beside the usual panel, but over the map with the mark.
+    let isUsual = panelForm == .usual
+    return app.panelShow(hasCard: navigator.wantedPoint != nil || app.isPreviewing
+      || (showsBottomCard && !(isUsual && showsPlaceCard)) || (!isUsual && navigator.phase == .building))
   }
 
   /// The panel is in its small form: by the setting, or as the core has it under a card.
@@ -746,8 +737,7 @@ struct MapScreen: View {
       }
       if let usual, minimal == nil, !isLuminanceReduced {
         SidePanel(panel: usual, details: app.navigationDetails, width: Self.width(ofShare: usual.share),
-                  isLowerCovered: panelShow == .numbersCovered, hasCards: navigator.activity != nil, isMain: isPanelMain,
-                  onOpen: openFromPanel)
+                  hasCards: navigator.activity != nil, isMain: isPanelMain, onOpen: openFromPanel)
           .overMap()
           .transition(.move(edge: .leading))
       }
@@ -775,6 +765,12 @@ struct MapScreen: View {
 
   private var hasSidePanel: Bool {
     app.sidePanel != nil && !isPanelMark
+  }
+
+  /// What the card at the bottom asks or tells of the way to go; the last opened, a place or a trail, is over it.
+  private var routeStep: RouteStep? {
+    guard !model.isPicking, !showsPlaceCard, !showsTrailCard else { return nil }
+    return navigator.step(canLocate: !model.isLocationDenied)
   }
 
   private var showsTrailCard: Bool {
@@ -1244,10 +1240,10 @@ struct MapControlFrames: PreferenceKey {
 
 extension View {
   /// Lies over the map: what must stay seen keeps clear of it.
-  func overMap() -> some View {
+  func overMap(_ isOver: Bool = true) -> some View {
     background {
       GeometryReader { geometry in
-        Color.clear.preference(key: MapControlFrames.self, value: [geometry.frame(in: .global)])
+        Color.clear.preference(key: MapControlFrames.self, value: isOver ? [geometry.frame(in: .global)] : [])
       }
     }
   }

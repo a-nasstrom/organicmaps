@@ -10,18 +10,24 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -43,62 +49,84 @@ internal fun BoxScope.BottomLens(
     label: Int = R.string.details,
     content: @Composable RowScope.() -> Unit,
 ) {
+    Lens(LensPlace(screen, lines = if (below == null) 1 else 2), onClick, label) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SPACING),
+                content = content,
+            )
+            below?.let { LensBelow(it) }
+        }
+    }
+}
+
+/**
+ * For so many [lines]; [share] of it has risen from the screen's lower edge, its place for the map is the whole one.
+ */
+internal class LensPlace(val screen: Dp, val lines: Int, val share: () -> Float = { 1f })
+
+/** The bar itself; without [onClick] a touch on it stays there. */
+@Composable
+internal fun BoxScope.Lens(
+    place: LensPlace,
+    onClick: (() -> Unit)?,
+    label: Int = R.string.details,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val isRound = LocalConfiguration.current.isScreenRound
+    val shape = if (isRound) LENS else RectangleShape
+    val touches =
+        if (onClick == null) Modifier.clip(shape).keepTouches() else Modifier.barTarget(shape, label, onClick = onClick)
     Box(
         modifier =
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .barTarget(if (isRound) LENS else RectangleShape, label, onClick = onClick)
-                .height(lensHeight(screen, isRound, lines = if (below == null) 1 else 2))
+                .then(touches)
+                .height(lensHeight(place.screen, isRound, place.lines))
                 .overMap()
-                .background(palette.panel.copy(alpha = ALPHA)),
+                .graphicsLayer {
+                    translationY = (1 - place.share()) * size.height
+                    clip = true
+                    this.shape = shape
+                }.background(palette.panel.copy(alpha = ALPHA)),
         contentAlignment = Alignment.TopCenter,
     ) {
-        val textShare = if (isRound) TEXT_WIDTH_SHARE else STRIP_TEXT_SHARE
-        Column(
-            modifier = Modifier.padding(top = TEXT_TOP).fillMaxWidth(textShare),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                content = content,
-            )
-            below?.let {
-                FittingMarquee(
-                    it,
-                    MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
-                    palette.primaryText.copy(alpha = MUTED_ALPHA),
-                )
-            }
-        }
-    }
-}
-
-/** A distance and, smaller, the climbing on it. */
-@Composable
-internal fun LensDistance(meters: Double, ascent: Double?) {
-    Text(
-        PlaceTexts.distance(meters),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-    )
-    if (ascent != null && ascent > 0) {
-        val climb = "↗ " + PlaceTexts.altitudeValue(ascent)
-        Text(
-            climb,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.saidInWords(climb),
-            maxLines = 1,
+        Box(
+            Modifier.padding(top = TEXT_TOP).fillMaxWidth(if (isRound) TEXT_WIDTH_SHARE else STRIP_TEXT_SHARE),
+            contentAlignment = Alignment.TopCenter,
+            content = content,
         )
     }
 }
 
+/** The line under the first, paler. */
+@Composable
+internal fun LensBelow(text: String) {
+    val style = MaterialTheme.typography.bodySmall.inLens()
+    Box(Modifier.lineHeight(style)) { FittingMarquee(text, style, palette.primaryText.copy(alpha = MUTED_ALPHA)) }
+}
+
+/** In the direction of its own words: the map around is from the left to the right in every language. */
+internal fun TextStyle.inLens() = copy(textAlign = TextAlign.Center, textDirection = TextDirection.Content)
+
+/** As high as the [style] says: the letters of some languages are higher, the line under them would leave the lens. */
+@Composable
+internal fun Modifier.lineHeight(style: TextStyle): Modifier =
+    height(with(LocalDensity.current) { style.lineHeight.toDp() }).wrapContentHeight(unbounded = true)
+
+@Composable
+internal fun LensDistance(meters: Double) = Text(
+    PlaceTexts.distance(meters),
+    style = MaterialTheme.typography.titleSmall,
+    fontWeight = FontWeight.SemiBold,
+    maxLines = 1,
+)
+
 /** Of a [BottomLens]: on a round screen its [lines] end where the chord is as wide as they are. */
 internal fun lensHeight(screen: Dp, isRound: Boolean, lines: Int): Dp {
-    val text = TEXT_TOP + LINE * lines
+    val text = TEXT_TOP + LENS_LINE * lines
     if (!isRound) return text + STRIP_BOTTOM
     val radius = screen / 2
     return text + radius * (1 - sqrt(1 - TEXT_WIDTH_SHARE * TEXT_WIDTH_SHARE))
@@ -123,5 +151,6 @@ private const val MUTED_ALPHA = 0.75f
 private val TEXT_TOP = 5.dp
 
 // A little less than the lines themselves: what is under their letters may be beyond the rim.
-private val LINE = 16.dp
+internal val LENS_LINE = 16.dp
+private val SPACING = 6.dp
 private val STRIP_BOTTOM = 4.dp

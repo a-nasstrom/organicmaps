@@ -1,51 +1,172 @@
 import SwiftUI
 
-/// The built route before the start: its length and time, opening its overview, start and cancel.
-struct RoutePreview: View {
-  @Environment(\.palette) private var palette
+/// The way to go, each step told by the one card at the bottom of the map, as RouteStep on Wear OS; the cross takes one
+/// step back.
+enum RouteStep: Equatable {
+  /// An end of the route is asked for, while the other is chosen or while points are added after the finish: it is
+  /// chosen on the map or found by the search.
+  case ask(Navigator.PointKind)
+  /// The finish is chosen: its route starts at the user, once the position is known.
+  case locating
+  case building
+  case ready
+  /// Go waits for a recent position.
+  case starting
+}
+
+extension Navigator {
+  /// Without the location access no position will come: only a start on the map helps.
+  func step(canLocate: Bool) -> RouteStep? {
+    if phase == .building {
+      return .building
+    }
+    if phase == .preview, isWaitingForPosition {
+      return .starting
+    }
+    if let wantedPoint {
+      return wantedPoint == .start && canLocate ? .locating : .ask(wantedPoint)
+    }
+    return phase == .preview ? .ready : nil
+  }
+
+  func goBack(from step: RouteStep) {
+    switch step {
+    case .starting: cancelWaitingForPosition()
+    case .ask where isAppending: isAppending = false
+    case .ask, .locating, .building, .ready: cancel()
+    }
+  }
+}
+
+/// The card of a step of the way to go, over the map without one too: it grows out of its button and goes back into it.
+struct RouteCard: View {
+  /// What else is at the bottom of the map.
+  enum Other: Equatable {
+    /// The same plate in the same place: the one becomes the other.
+    case place
+    case card
+  }
+
+  private struct Shown: Equatable {
+    let step: RouteStep
+    let content: MapCardContent
+    /// The panel beside, nil without it.
+    let panelWidth: CGFloat?
+  }
+
+  private struct Asked: Equatable {
+    let card: Shown?
+    let other: Other?
+  }
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.layoutDirection) private var layoutDirection
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
+  let step: RouteStep?
+  let other: Other?
+  let panelWidth: CGFloat?
+  /// From the screen's sides without a panel.
+  let inset: CGFloat
+
+  /// On the screen: the last one while it goes.
+  @State private var shown: Shown?
+  @State private var share = 0.0
 
   var body: some View {
-    Button(role: .cancel, action: navigator.cancel) {
-      Image(systemName: "xmark")
-    }
-    .accessibilityLabel(L("cancel"))
-    Button {
-      app.path.append(.routeOverview)
-    } label: {
-      VStack(spacing: 0) {
-        Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
-          .font(.headline)
-        if let elevation = navigator.elevation {
-          Text("↗ \(Measurement.altitude(elevation.ascent))")
-            .accessibilityLabel(Spoken.named("elevation_profile_ascent", Measurement.altitude(elevation.ascent)))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        } else if navigator.destination?.type != .ruler {
-          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
+    let asked = Asked(card: step.map { Shown(step: $0, content: content(of: $0), panelWidth: panelWidth) }, other: other)
+    let isLeaving = asked.card == nil
+    Group {
+      if let shown {
+        MapCard(content: shown.content, isBesidePanel: shown.panelWidth != nil, isMain: app.path.isEmpty && !isLeaving,
+                share: share, isLeaving: isLeaving, onOpen: onOpen(at: shown.step)) { onMain(at: shown.step) }
+          .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
+          .padding(layoutDirection == .rightToLeft ? .trailing : .leading, shown.panelWidth ?? 0)
+          .overMap(!isLeaving)
       }
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-      .padding(.horizontal, 8)
-      .padding(.vertical, 4)
-      .background(palette.panel.opacity(0.75), in: Capsule())
     }
-    .buttonStyle(.plain)
-    .accessibilityHint(L("details"))
-    // The way of travel the route is built for, in green: it starts the guidance. The ruler only measures.
-    let type = navigator.destination?.type ?? navigator.preferredType
-    Button(action: navigator.start) {
-      Image(systemName: type.systemImage)
-        .foregroundStyle(palette.fillText)
+    .onChange(of: asked, initial: true, change)
+    .onChange(of: step == .building, initial: true) { _, isBuilding in
+      if isBuilding {
+        AccessibilityNotification.Announcement(L("watch_route_calculating")).post()
+      }
     }
-    .tint(type.isNavigable ? palette.good : .gray)
-    .disabled(!type.isNavigable)
-    .accessibilityLabel(L("p2p_start"))
-    .mainAction(app.path.isEmpty && type.isNavigable)
+  }
+
+  private func change(from old: Asked, to new: Asked) {
+    if let card = new.card {
+      // From one step to the next the words and the button cross-fade.
+      let isNext = old.card != nil && old.card?.panelWidth == card.panelWidth
+      withAnimation(isNext && !reduceMotion ? .easeInOut(duration: 0.2) : nil) { shown = card }
+      move(to: 1, atOnce: old.other == .place || card.panelWidth != nil)
+    } else if let shown {
+      // Beside a panel its button is not in the plate, for a moment only; the panel of a way begun comes at once.
+      move(to: 0, atOnce: new.other != nil || (panelWidth ?? shown.panelWidth) != nil)
+    }
+  }
+
+  private func move(to share: Double, atOnce: Bool) {
+    guard share != self.share else { return }
+    let isGoing = share == 0
+    if atOnce || reduceMotion {
+      self.share = share
+      shown = isGoing ? nil : shown
+      return
+    }
+    // As a dial's buttons out of its main one.
+    withAnimation(.spring(duration: 0.3, bounce: 0.2)) {
+      self.share = share
+    } completion: {
+      if isGoing, self.share == 0 {
+        shown = nil
+      }
+    }
+  }
+
+  private func onOpen(at step: RouteStep) -> (() -> Void)? {
+    step == .ready || step == .starting ? { app.path.append(.routeOverview) } : nil
+  }
+
+  private func onMain(at step: RouteStep) {
+    if step == .ready {
+      navigator.start()
+    } else {
+      app.path = [.search]
+    }
+  }
+
+  private func content(of step: RouteStep) -> MapCardContent {
+    switch step {
+    case .ask(let kind):
+      return MapCardContent(title: .init(text: L(kind == .start ? "choose_start_location" : "choose_destination")),
+                            details: .init(text: L("watch_tap_map")),
+                            main: .goOn(systemImage: "magnifyingglass", label: L("search")))
+    case .locating:
+      return MapCardContent(title: waiting, main: .wait)
+    case .building:
+      let name = navigator.destination?.name ?? ""
+      return MapCardContent(title: .init(text: L("watch_route_building"), spoken: L("watch_route_calculating")),
+                            details: name.isEmpty ? nil : .init(text: name), main: .wait)
+    case .starting:
+      return MapCardContent(title: waiting, details: .init(text: length), main: .wait)
+    case .ready:
+      let climb = navigator.elevation.flatMap { $0.ascent > 0 ? "↗ " + Measurement.altitude($0.ascent) : nil }
+      let time = Duration.seconds(navigator.timeSeconds).formattedForRoute
+      // The ruler only measures: neither a time nor a start.
+      let type = navigator.destination?.type ?? navigator.preferredType
+      return MapCardContent(title: .init(text: length), isNumber: true,
+                            details: type == .ruler ? nil
+                              : .init(text: [climb, time].compactMap { $0 }.joined(separator: " · ")),
+                            main: type.isNavigable ? .start(systemImage: type.systemImage) : nil)
+    }
+  }
+
+  private var waiting: MapCardContent.Line {
+    .init(text: L("watch_gps_wait"), spoken: L("watch_waiting_for_gps"))
+  }
+
+  private var length: String {
+    WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted
   }
 }
 

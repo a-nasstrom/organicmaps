@@ -11,6 +11,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Turn
 import app.organicmaps.wear.route.Workout
+import app.organicmaps.wear.route.wantedPoint
 
 /** What the side panel is told of the outing (wearable::screen::SidePanelInput); null for what is not known. */
 internal data class SidePanelInput(
@@ -89,14 +90,15 @@ internal data class SidePanelInput(
 }
 
 /** The panel beside the map (wearable::screen::PanelShow). */
-internal enum class PanelShow { HIDDEN, WHOLE, NUMBERS_COVERED, MARK }
+internal enum class PanelShow { HIDDEN, WHOLE, MARK }
 
-/** Whether the panel is beside the map, and what is looked at covers of it or puts in its place: the core's choice. */
+/** Whether the panel is beside the map, and what is looked at puts in its place: the core's choice. */
 internal val AppState.panelShow: PanelShow
     get() =
         with(navigator) {
-            // The place's card is beside the panel, but over the map with the mark.
-            val coversPlace = showsPlaceCard && settings.panelForm == PanelForm.MINIMAL
+            // The place's card and a route's being built are beside the panel, but over the map with the mark.
+            val coversPlace =
+                settings.panelForm == PanelForm.MINIMAL && (showsPlaceCard || phase == Navigator.Phase.BUILDING)
             // As the cards are shown (BottomCards): the way of a past workout outside a recording only.
             val hasWay = trails.preview != null || (trails.way != null && !workout.isRunning)
             val hasCard = coversPlace || wantedPoint != null || (hasWay && phase == Navigator.Phase.IDLE)

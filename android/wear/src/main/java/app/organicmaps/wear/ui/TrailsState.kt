@@ -40,6 +40,9 @@ internal class TrailsState(
     /** Of the trails seen on the screens, as they are read; one that cannot be read stays without. */
     private val shapes = mutableStateMapOf<String, TrailShape>()
 
+    /** A trail or a way walked is on the map with its buttons. */
+    val isShowing: Boolean get() = preview != null || way != null
+
     var preview by mutableStateOf<Preview?>(null)
         private set
 

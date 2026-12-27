@@ -64,7 +64,7 @@ PanelShow GetPanelShow(MapState const & state)
   bool const isPlanning = state.m_phase == OutingPhase::Building || state.m_phase == OutingPhase::Preview;
   if (state.m_hasCard || (isPlanning && !isPhoneShown))
     return PanelShow::Mark;
-  return isPlanning ? PanelShow::NumbersCovered : PanelShow::Whole;
+  return PanelShow::Whole;
 }
 
 SidePanel GetSidePanel(SidePanelInput const & input)
@@ -211,7 +211,6 @@ std::string DebugPrint(PanelShow show)
   {
   case PanelShow::Hidden: return "Hidden";
   case PanelShow::Whole: return "Whole";
-  case PanelShow::NumbersCovered: return "NumbersCovered";
   case PanelShow::Mark: return "Mark";
   }
   UNREACHABLE();

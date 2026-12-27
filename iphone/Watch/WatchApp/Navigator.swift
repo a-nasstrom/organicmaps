@@ -339,6 +339,9 @@ final class Navigator: ObservableObject {
     if phase == .building {
       self.stops = stops
       startsWhenBuilt = wasNavigating
+      if let location, recoveredLine == nil {
+        plannedPoints = [location.coordinate] + stops.map(\.coordinate) + [destination.coordinate]
+      }
     }
   }
 
@@ -656,6 +659,9 @@ final class Navigator: ObservableObject {
   /// leaves it as the user looks at it. Changed again while it is built, it is as it was to be. As showsWhole on Wear
   /// OS.
   private(set) var showsWhole = true
+  /// The start, the stops and the finish of a route by the roads while it is built: the map shows them, the line comes
+  /// there. A trail, a track and a recovered line are on the map already.
+  @Published private(set) var plannedPoints = [CLLocationCoordinate2D]()
 
   /// `missing` tells the maps the route needs when it cannot be built without them.
   private func build(_ destination: Destination, isTrack: Bool, isNewWay: Bool = false, from location: CLLocation?,
@@ -681,6 +687,9 @@ final class Navigator: ObservableObject {
     missingMaps = nil
     self.destination = destination
     isFollowingTrack = isTrack
+    if isTrack {
+      plannedPoints = []
+    }
     phase = .building
     let start = location.coordinate
     queue.async {
@@ -1895,6 +1904,7 @@ final class Navigator: ObservableObject {
     // rebuild of a recovered one (review 2 R3-10: a second kill then lost it).
     try? FileManager.default.removeItem(at: Self.followedURL)
     dropRoute()
+    plannedPoints = []
     dismissMissingMaps()
     startPoint = nil
     waitingDestination = nil
@@ -2032,6 +2042,7 @@ final class Navigator: ObservableObject {
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
+    defer { plannedPoints = [] }
     let resumed = resumingRoute
     resumingRoute = nil
     if isRetryingResume {

@@ -1198,6 +1198,20 @@ final class MapModel: NSObject, ObservableObject {
     show(latLons, ends: [first.0, first.1, last.0, last.1])
   }
 
+  /// The points of a route being built: one move of the map, the line comes where they are. Empty once it is built or
+  /// not to be: without a line the map goes back to following, unless the user moved it.
+  func setPlanned(_ points: [CLLocationCoordinate2D], isWhole: Bool) {
+    if !points.isEmpty, isWhole {
+      followsAfterPlan = isFollowing || followsAfterPlan
+      showRoute(points.map { ($0.latitude, $0.longitude) })
+      return
+    }
+    if points.isEmpty, followsAfterPlan, shownRoute == nil, fitted != nil {
+      showMyPosition()
+    }
+    followsAfterPlan = false
+  }
+
   /// Shows bookmarks, a track or a trail whole, all of it clear of the controls (review 6 P1-8).
   func show(_ latLons: [(Double, Double)]) {
     show(latLons, ends: [])
@@ -1262,6 +1276,8 @@ final class MapModel: NSObject, ObservableObject {
   /// The area last shown whole, until the map is moved or zoomed: shown again when the controls change right after,
   /// never later (wearable::screen::FollowsControls).
   private var fitted: Fitted?
+  /// The map followed the user before it showed the points of a route being built (setPlanned).
+  private var followsAfterPlan = false
   private var isFitting = false
   /// The selected place or the pin, until the user moves the map: clear of the controls that come with it.
   private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
@@ -1519,7 +1535,6 @@ final class MapModel: NSObject, ObservableObject {
     updateTracks()
   }
 
-  /// The stops of the route, numbered in their order as on the phone, and its start when it is not the user.
   /// The regions of the maps on the watch, shown zoomed out.
   func setRegions(_ rings: [Data]) {
     let core = core
@@ -1527,8 +1542,10 @@ final class MapModel: NSObject, ObservableObject {
     requestRender()
   }
 
+  /// The stops of the route, numbered in their order as on the phone, its start when it is not the user and its finish
+  /// while it waits for a start; the `planned` one has the flag before its route is built.
   func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?,
-                finish: CLLocationCoordinate2D? = nil) {
+                finish: CLLocationCoordinate2D?, planned: CLLocationCoordinate2D?) {
     // The phone's colors of intermediate and start route points.
     let stopColor: UInt32 = 0xFFFF_9800
     let startColor: UInt32 = 0xFF1E_96F0
@@ -1536,7 +1553,10 @@ final class MapModel: NSObject, ObservableObject {
     stopMarks = coordinates.enumerated().map {
       WatchMapBookmark(coordinate: $1, argb: stopColor, name: Navigator.letter(ofStop: $0), routePoint: true)
     } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) },
-         finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) }].compactMap { $0 }
+         finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) },
+         planned.map {
+           WatchMapBookmark(coordinate: $0, argb: finishColor, name: "", routePoint: true, shape: .finish)
+         }].compactMap { $0 }
     updateTracks()
   }
 
