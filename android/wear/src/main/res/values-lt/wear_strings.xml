@@ -180,6 +180,7 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="placepage_more_button">Išsamiau</string>
     <string name="navigation_stop_button">Stabdyti</string>
     <!-- For the first routing -->
     <string name="accept">Priimti</string>
@@ -592,6 +593,8 @@
     <string name="watch_loop_grade_5">Labai sunkus</string>
     <!-- Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. -->
     <string name="watch_routes">Takai ir žiediniai maršrutai</string>
+    <!-- Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. -->
+    <string name="watch_route_to_place">Maršrutas į vietą</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Anksčiau</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->

@@ -180,6 +180,7 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
+    <string name="placepage_more_button">Más</string>
     <string name="navigation_stop_button">Detener</string>
     <!-- For the first routing -->
     <string name="accept">Aceptar</string>
@@ -592,6 +593,8 @@
     <string name="watch_loop_grade_5">Muy difícil</string>
     <!-- Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. -->
     <string name="watch_routes">Senderos y rutas circulares</string>
+    <!-- Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. -->
+    <string name="watch_route_to_place">Ruta a un lugar</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Antes</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->

@@ -180,6 +180,7 @@
     <string name="hour">ч</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">мин</string>
+    <string name="placepage_more_button">Ещё</string>
     <string name="navigation_stop_button">Стоп</string>
     <!-- For the first routing -->
     <string name="accept">Принять</string>
@@ -289,7 +290,7 @@
     <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
     <string name="watch_route_from_phone">Маршрут с телефона</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
-    <string name="watch_trails_nearby">Маршруты рядом</string>
+    <string name="watch_trails_nearby">Тропы рядом</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Рельеф</string>
     <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
@@ -592,6 +593,8 @@
     <string name="watch_loop_grade_5">Очень сложный</string>
     <!-- Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. -->
     <string name="watch_routes">Маршруты и кольцевые</string>
+    <!-- Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. -->
+    <string name="watch_route_to_place">Маршрут к месту</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->
     <string name="watch_stop_earlier">Раньше</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place later in the order of the points. -->

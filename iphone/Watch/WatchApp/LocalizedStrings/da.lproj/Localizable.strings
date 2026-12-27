@@ -256,6 +256,7 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "min";
+"placepage_more_button" = "Mere";
 "navigation_stop_button" = "Stop";
 
 /* For the first routing */
@@ -887,6 +888,9 @@
 
 /* Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. */
 "watch_routes" = "Ruter og rundture";
+
+/* Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. */
+"watch_route_to_place" = "Rute til et sted";
 
 /* Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. */
 "watch_stop_earlier" = "Tidligere";
