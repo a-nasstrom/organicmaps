@@ -108,9 +108,9 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                 .fillMaxSize()
                 .onRotaryScrollEvent { event ->
                     // Clockwise zooms in, as the Digital Crown does; a quarter level per step of the crown.
-                    val before = state.model.zoom
+                    val before = state.model.zoomTarget
                     state.model.zoomBy((event.verticalScrollPixels / scrollFactor * ZOOM_PER_ROTARY_STEP).toDouble())
-                    if (floor(state.model.zoom / TICK_ZOOM) != floor(before / TICK_ZOOM)) {
+                    if (floor(state.model.zoomTarget / TICK_ZOOM) != floor(before / TICK_ZOOM)) {
                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
                     true

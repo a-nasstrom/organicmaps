@@ -124,9 +124,6 @@ final class MapModel: NSObject, ObservableObject {
     /// Frames are composed this many points bigger on each side, so that the last one, moved, still fills the
     /// screen; a new one is composed when less than half of it is left (our choice).
     static let frameMarginPoints = 48.0
-    /// The view waits this long at most for a frame zoomed out to, with all its tiles, then shows what there is: longer,
-    /// the map would seem stuck (our choice).
-    static let frameWaitSeconds: TimeInterval = 1.5
     /// Back to the position as the phone's camera moves (drape's animation_constants): 7 screens a second,
     /// farther than 1.5 s at once; at least 0.35 s, as the panning here.
     static let returnScreensPerSecond = 7.0
@@ -611,6 +608,7 @@ final class MapModel: NSObject, ObservableObject {
     guard let map, sizePx.width > 0 else { return }
     stopSlide()
     isDragging = true
+    tilePacer.onDrag(at: ProcessInfo.processInfo.systemUptime)
     fitted = nil
     focus = nil
     stopFollowing()
@@ -841,29 +839,38 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  /// The zoom the crown turns, set at once.
+  /// The zoom the crown turns: the map follows it smoothly (wearable::screen::GlideZoom), with Reduce Motion at once.
   var crownZoom: Double {
-    get { zoom }
+    get { zoomEnd }
     set {
       // The crown may tell the zoom it has: not the user's.
-      guard newValue != zoom else { return }
+      guard newValue != zoomEnd else { return }
       userZooms()
-      zoomAnimation?.cancel()
-      zoomAnimation = nil
-      zoom = newValue
+      glideZoom(to: newValue)
     }
   }
+
+  /// The crown clicks this often; the zoom goes on between the clicks too.
+  static let crownClickZoom = 0.1
+
+  /// The last click, or the zoom itself where it was not the crown that brought it.
+  var crownClick: Double {
+    get { abs(lastCrownClick - zoomEnd) < Self.crownClickZoom ? lastCrownClick : zoomEnd }
+    set { lastCrownClick = newValue }
+  }
+
+  private var lastCrownClick = 0.0
 
   /// The + button: one level in, smoothly, as the phone's buttons zoom.
   func zoomIn() {
     userZooms()
-    animateZoom(to: min((zoomAnimation == nil ? zoom : zoomTarget).rounded() + 1, MWMWatchMap.maxZoom))
+    animateZoom(to: min(zoomEnd.rounded() + 1, MWMWatchMap.maxZoom))
   }
 
   /// The − button: one level out.
   func zoomOut() {
     userZooms()
-    animateZoom(to: max((zoomAnimation == nil ? zoom : zoomTarget).rounded() - 1, MWMWatchMap.minZoom))
+    animateZoom(to: max(zoomEnd.rounded() - 1, MWMWatchMap.minZoom))
   }
 
   /// A double tap at a point of the screen, in points, toggles the two zooms (wearable::screen::GetDoubleTapZoom), as
@@ -871,7 +878,7 @@ final class MapModel: NSObject, ObservableObject {
   /// around the position, or to the overview of a route shown and not followed here.
   func doubleTap(at point: CGPoint) {
     userZooms()
-    let from = zoomAnimation == nil ? zoom : zoomTarget
+    let from = zoomEnd
     let target = MWMWatchMap.doubleTapZoom(from: from, isRouteWhole: shownRoute != nil && fitted != nil)
     if isPicking, target <= from {
       // Around the mark.
@@ -973,12 +980,57 @@ final class MapModel: NSObject, ObservableObject {
       // The way's name stays by the position: the ring's text keeps off it as off a control.
       controls += pixels(of: [name])
     }
-    scaleRing.update(around: center, map: map, camera: camera, sizePx: sizePx, sidePx: room.sidePx,
-                     controls: controls, scale: scale)
+    scaleRing.update(metersPerPx: map.metersPerPx(latitude: center.latitude, zoom: camera.zoom), room: room,
+                     camera: camera, sizePx: sizePx, controls: controls, scale: scale)
   }
 
-  private var zoomAnimation: Task<Void, Never>?
-  private var zoomTarget = 0.0
+  private var zoomAnimation: Task<Void, Never>? {
+    didSet { isZoomGliding = false }
+  }
+
+  private var zoomTarget = 0.0 {
+    didSet {
+      guard zoomTarget != oldValue || zoomAnimation == nil else { return }
+      tilePacer.onZoom(at: ProcessInfo.processInfo.systemUptime)
+      map?.interruptTiles()
+    }
+  }
+
+  /// The zoom the map goes to: where the animation or the crown's glide ends while one runs.
+  private var zoomEnd: Double { zoomAnimation == nil ? zoom : zoomTarget }
+  /// The center it goes to with the zoom.
+  private var zoomCenter: CLLocationCoordinate2D?
+  /// The running animation follows the crown.
+  private var isZoomGliding = false
+
+  /// After the crown, which goes on turning meanwhile.
+  private func glideZoom(to target: Double) {
+    zoomTarget = target
+    zoomCenter = nil
+    guard fliesCamera else {
+      zoomAnimation?.cancel()
+      zoomAnimation = nil
+      zoom = target
+      return
+    }
+    guard !isZoomGliding else { return }
+    zoomAnimation?.cancel()
+    zoomAnimation = Task { @MainActor [weak self] in
+      var last = ProcessInfo.processInfo.systemUptime - Constants.animationStep
+      while let self, !Task.isCancelled {
+        let now = ProcessInfo.processInfo.systemUptime
+        zoom = MWMWatchMap.glideZoom(from: zoom, to: zoomTarget, seconds: now - last)
+        last = now
+        if zoom == zoomTarget {
+          zoomAnimation = nil
+          pickMoved()
+          break
+        }
+        try? await Task.sleep(for: .seconds(Constants.animationStep))
+      }
+    }
+    isZoomGliding = true
+  }
 
   /// Smoothly, as the phone's buttons zoom: frames come as fast as they are drawn, with the tiles of the
   /// zooms around until the new ones are ready.
@@ -986,6 +1038,7 @@ final class MapModel: NSObject, ObservableObject {
   private func animateZoom(to target: Double, center centerTarget: CLLocationCoordinate2D? = nil) {
     zoomAnimation?.cancel()
     zoomTarget = target
+    zoomCenter = centerTarget
     let from = zoom
     if centerTarget != nil {
       stopSlide()
@@ -1876,7 +1929,7 @@ final class MapModel: NSObject, ObservableObject {
   private func zoomOut(for asked: AskedStop) {
     guard isFollowing, let map, let position = shownCoordinate, sizePx.width > 0 else { return }
     askedAt = ProcessInfo.processInfo.systemUptime
-    let from = zoomAnimation == nil ? zoom : zoomTarget
+    let from = zoomEnd
     let target = map.askedZoom(from: from, position: position, stop: asked.coordinate, heading: followedView.heading,
                                sizePx: sizePx, panelWidth: panelWidth, cardTopPx: asked.cardTop * scale,
                                isBicycle: zoomsAsBicycle, tiltSetting: tiltSetting, secondsAfterZoom: askedAt - zoomedAt)
@@ -2208,19 +2261,11 @@ final class MapModel: NSObject, ObservableObject {
                      tilt: shownTilt)
   }
 
-  /// What the next frame is composed for: the camera now, but what a glide shows next. Zooming out, that is a level
-  /// ahead of it at most: there is nothing around the last frame until the next one comes, and from farther out the
-  /// lines would first be shown many times wider.
+  /// What the next frame is composed for: the camera now, but what a glide shows next (wearable::screen::GetFrameZoom).
   private var frameCamera: MapCamera {
     var camera = camera
-    if zoomAnimation != nil, zoomTarget < zoom {
-      if let last = layer.frame?.camera.zoom, last == zoomTarget || zoom - last > 0.5, last < zoom, last >= zoomTarget {
-        // It is still ahead.
-        camera.zoom = last
-      } else {
-        // With the last frame kept meanwhile, nothing is shown wide: the end at once.
-        camera.zoom = keepsFrame ? zoomTarget : max(zoomTarget, zoom - 1)
-      }
+    camera.zoom = MWMWatchMap.frameZoom(from: zoom, to: zoomEnd, last: layer.frame.map { $0.camera.zoom as NSNumber })
+    if camera.zoom < zoom {
       camera.tilt = tilt
     } else if animation != nil {
       // Leaned back it sees farther.
@@ -2229,10 +2274,20 @@ final class MapModel: NSObject, ObservableObject {
     return camera
   }
 
+  /// The view the map goes to: the tiles are rendered for it.
+  private var cameraEnd: MapCamera {
+    var camera = camera
+    camera.zoom = zoomEnd
+    camera.tilt = tilt
+    if zoomAnimation != nil, let zoomCenter, !isDragging, !isFollowing {
+      camera.center = zoomCenter
+    }
+    return camera
+  }
+
   /// The angle the map goes to: on an outing always, by the zoom (wearable::GetTiltDegrees).
   private var tilt: Double {
-    let zoom = zoomAnimation == nil ? zoom : zoomTarget
-    return MWMWatchMap.tilt(isOuting: isOuting, isBicycle: zoomsAsBicycle, zoom: zoom, setting: tiltSetting)
+    MWMWatchMap.tilt(isOuting: isOuting, isBicycle: zoomsAsBicycle, zoom: zoomEnd, setting: tiltSetting)
   }
 
   /// For trials, in debug builds only: the tilt's degrees, 0 for none, negative for the core's own.
@@ -2256,7 +2311,10 @@ final class MapModel: NSObject, ObservableObject {
   /// The camera moved: the last frame follows it, a new one is composed when it no longer fills the screen.
   private func cameraDidMove() {
     updateLayer()
-    if !isRendering, !frameCoversScreen {
+    guard !frameCoversScreen else { return }
+    if isRendering {
+      map?.interruptTiles()
+    } else {
       requestRender()
     }
   }
@@ -2282,32 +2340,6 @@ final class MapModel: NSObject, ObservableObject {
                               marginPx: Constants.frameMarginPoints * scale, sparePx: sparePx)
   }
 
-  /// Since when the view waits for a frame, nil when it does not.
-  private var waitsSince: TimeInterval?
-  /// Zooming out, the next frame had empty squares and was not shown: its tiles are being rendered.
-  private var keepsFrame = false
-
-  /// Whether the last frame stays while the next one's tiles are rendered: zooming out, as long as the view waits.
-  private var mayKeepFrame: Bool {
-    guard let frame = layer.frame, camera.zoom < frame.camera.zoom, !isDragging else { return false }
-    guard let waitsSince else { return true }
-    return ProcessInfo.processInfo.systemUptime - waitsSince < Constants.frameWaitSeconds
-  }
-
-  /// Zoomed out by a glide or at once, the last frame would be a small picture in the middle: what is seen stays until
-  /// the next one comes, for a moment at most.
-  private func waitsForFrame(_ camera: MapCamera, map: MWMWatchMap) -> Bool {
-    guard let frame = layer.frame, camera.zoom < frame.camera.zoom, !isDragging, powerPlan.drawsMap,
-          !fills(frame, map: map, camera: camera, sparePx: 0) else {
-      waitsSince = nil
-      return false
-    }
-    let now = ProcessInfo.processInfo.systemUptime
-    let since = waitsSince ?? now
-    waitsSince = since
-    return now - since < Constants.frameWaitSeconds
-  }
-
   /// The frame's pixels to the screen's: moved, turned and scaled on the ground around the center's point, which the
   /// tilt then leans back.
   private func projection(of frame: MapLayer.Frame, map: MWMWatchMap, camera: MapCamera,
@@ -2331,8 +2363,6 @@ final class MapModel: NSObject, ObservableObject {
     updateTilt()
     updateMark()
     let camera = camera
-    scaleRing.isWaiting = waitsForFrame(camera, map: map)
-    guard !scaleRing.isWaiting else { return }
     if let frame = layer.frame {
       let shown = frame.camera
       // The frame is centered on the screen; its center's point goes where the camera shows it now.
@@ -2402,15 +2432,17 @@ final class MapModel: NSObject, ObservableObject {
 
   private func requestRender() {
     updateLayer()
-    guard map != nil, sizePx.width > 0, powerPlan.drawsMap else { return }
+    guard let map, sizePx.width > 0, powerPlan.drawsMap else { return }
     if isRendering {
       needsRender = true
+      map.interruptTiles()
       return
     }
     let now = ProcessInfo.processInfo.systemUptime
     // While dragging, gliding or zooming the last frame follows the finger, the position or the crown (MapLayer):
-    // fewer frames are composed.
-    let isMoving = isDragging || animation != nil || now - lastZoomChange < Constants.dragFrameInterval * 2
+    // fewer frames are composed, unless there is something to see around it.
+    let isMoving = (isDragging || animation != nil || now - lastZoomChange < Constants.dragFrameInterval * 2)
+      && layer.frame.map { fills($0, map: map, camera: camera, sparePx: 0) } == true
     let interval = max(powerPlan.minFrameIntervalSeconds, isMoving ? Constants.dragFrameInterval : 0)
     let wait = lastFrameTime + interval - now
     if wait > 0 {
@@ -2422,6 +2454,7 @@ final class MapModel: NSObject, ObservableObject {
           self?.requestRender()
         }
       }
+      renderTiles()
       return
     }
     lastFrameTime = now
@@ -2433,22 +2466,12 @@ final class MapModel: NSObject, ObservableObject {
     queue.async { [weak self] in
       guard let map = core.map else { return }
       map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt)
-      var pendingTiles = 0
-      let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: sizePx, marginPx: marginPx,
-                               pendingTiles: &pendingTiles)
+      let frame = map.newFrame(withCenter: camera.center, zoom: camera.zoom, sizePx: sizePx, marginPx: marginPx)
       let labels = map.labels
       let hasMovedLabels = map.hasMovedLabels
-      let isWhole = map.isFrameWhole
       let background = map.backgroundArgb
       DispatchQueue.main.async {
         guard let self else { return }
-        // One not kept any more is shown even when it has empty squares.
-        self.keepsFrame = !isWhole && pendingTiles > 0 && self.mayKeepFrame
-        if self.keepsFrame {
-          self.needsRender = false
-          self.renderPendingTiles()
-          return
-        }
         if let frame, let labels {
           // Placed for the camera now: the map moved on while it was composed.
           var ground = camera
@@ -2465,10 +2488,11 @@ final class MapModel: NSObject, ObservableObject {
         if self.needsRender || !self.frameCoversScreen {
           self.needsRender = false
           self.requestRender()
-        } else if pendingTiles > 0 {
-          self.renderPendingTiles()
-        } else if hasMovedLabels {
-          self.placeLabelsLater()
+        } else {
+          if hasMovedLabels {
+            self.placeLabelsLater()
+          }
+          self.renderTiles()
         }
       }
     }
@@ -2497,18 +2521,46 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  private func renderPendingTiles() {
+  private let tilePacer = WatchTilePacer()
+  private var delayedTiles: Task<Void, Never>?
+  /// No tiles ahead of the ones needed, as fewer frames.
+  private var savesTiles: Bool { powerPlan.minFrameIntervalSeconds > 0 }
+
+  /// The tiles still missing where the map goes, if it is time for them; then a frame with them.
+  private func renderTiles() {
+    guard !isRendering, sizePx.width > 0, powerPlan.drawsMap else { return }
     isRendering = true
-    let core = core
+    let camera = cameraEnd, sizePx = sizePx, core = core
+    let step = tilePacer.step(at: ProcessInfo.processInfo.systemUptime, saving: savesTiles)
+    let marginPx = Constants.frameMarginPoints * scale
     queue.async { [weak self] in
+      guard let map = core.map else { return }
+      map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt)
       // A frame after each batch of tiles, not after each tile: a frame costs as much as a simple tile.
-      _ = core.map?.renderPendingTiles(for: Constants.tilesBatchSeconds)
+      let hasRendered = map.renderTiles(withCenter: camera.center, zoom: camera.zoom, sizePx: sizePx,
+                                        marginPx: marginPx, step: step, seconds: Constants.tilesBatchSeconds)
       DispatchQueue.main.async {
         guard let self else { return }
         self.isRendering = false
-        self.needsRender = false
-        self.requestRender()
+        if hasRendered || self.needsRender || !self.frameCoversScreen {
+          self.needsRender = false
+          self.requestRender()
+        } else {
+          self.renderTilesLater()
+        }
       }
+    }
+  }
+
+  /// The next ones when it is time for them.
+  private func renderTilesLater() {
+    delayedTiles?.cancel()
+    let wait = tilePacer.secondsToNext(at: ProcessInfo.processInfo.systemUptime, saving: savesTiles)
+    guard wait > 0 else { return }
+    delayedTiles = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(wait))
+      guard !Task.isCancelled else { return }
+      self?.renderTiles()
     }
   }
 
@@ -2542,7 +2594,7 @@ final class MapModel: NSObject, ObservableObject {
       let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
       // Not while the card shows where the stop is.
       if isOuting, autoZoom, askedStop == nil {
-        let from = zoomAnimation == nil ? zoom : zoomTarget
+        let from = zoomEnd
         let target = MWMWatchMap.autoZoom(from: from, isBicycle: zoomsAsBicycle, speed: speed,
                                           secondsAfterZoom: sinceZoom)
         if target != from {

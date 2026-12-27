@@ -63,6 +63,8 @@ set(SRC
   route_generator.hpp
   start_countdown.cpp
   start_countdown.hpp
+  tile_plan.cpp
+  tile_plan.hpp
   tilt.cpp
   tilt.hpp
   user_layer.cpp

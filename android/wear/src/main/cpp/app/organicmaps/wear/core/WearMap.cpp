@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <set>
 #include <variant>
 
 namespace wear
@@ -360,6 +361,21 @@ std::vector<float> WearMap::GetVisibleTiles(View const & view) const
     out.insert(out.end(), {static_cast<float>(tile.m_key.m_x), static_cast<float>(tile.m_key.m_y),
                            static_cast<float>(tile.m_key.m_zoom), r.minX(), r.minY(), r.maxX(), r.maxY()});
   }
+  return out;
+}
+
+std::vector<int32_t> WearMap::GetTilePlan(View const & end, wearable::TileStep step,
+                                          std::vector<int32_t> const & rendered) const
+{
+  std::set<cpu_render::TileKey> keys;
+  for (size_t i = 0; i + 2 < rendered.size(); i += 3)
+    keys.insert({rendered[i], rendered[i + 1], rendered[i + 2]});
+  auto const plan = m_framework.GetTilePlan(MakeViewport(end), end.m_marginPx, step,
+                                            [&](cpu_render::TileKey const & key) { return keys.contains(key); });
+  std::vector<int32_t> out = {static_cast<int32_t>(plan.m_awaited), static_cast<int32_t>(plan.m_toRender.size())};
+  for (auto const * tiles : {&plan.m_toRender, &plan.m_kept})
+    for (auto const & key : *tiles)
+      out.insert(out.end(), {key.m_x, key.m_y, key.m_zoom});
   return out;
 }
 

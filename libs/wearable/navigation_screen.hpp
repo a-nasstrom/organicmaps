@@ -120,6 +120,15 @@ double constexpr kDoubleTapOverviewZoom = 13;
 // overview at any zoom: the tap goes in from it, a level nearer at least (a short one is shown at the close zoom).
 double GetDoubleTapZoom(double zoom, bool isRouteWhole);
 
+// The shown zoom after the seconds, on its way to where the crown or the bezel asks: the rest falls as e^(-t/τ) with τ
+// of 0.07 s (our choice), so that the steps of the crown are not seen and the map does not lag behind the finger.
+double GlideZoom(double shown, double target, double seconds);
+
+// The zoom the next frame is composed for, from the one shown now, the one it goes to and that of the last frame (none
+// at first). Zooming out there is nothing around the last frame: the next one is ahead, a level at most, as from
+// farther out the lines would first be shown many times wider; while the last one is still ahead it stays.
+double GetFrameZoom(double shown, double target, std::optional<double> const & last);
+
 // The auto zoom of the navigation waits this long after any zoom of the user's (the crown, a +/- button, a double tap),
 // as the moved map comes back to the position: else the zoom asked for goes with the next position.
 double constexpr kAutoZoomWaitSeconds = 10;

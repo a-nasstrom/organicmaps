@@ -1,10 +1,10 @@
 #pragma once
 
 #include "wearable/navigation_screen.hpp"
+#include "wearable/tilt.hpp"
 
 #include "platform/measurement_utils.hpp"
 
-#include "geometry/latlon.hpp"
 #include "geometry/point2d.hpp"
 
 #include <optional>
@@ -14,36 +14,36 @@
 namespace wearable
 {
 // The ring of scale around the position, or around the middle of the seen map once it is moved, while the user zooms
-// (docs/WEARABLES_FEATURES.md, "Ring of scale"): its radius is a round distance, written on it.
+// (docs/WEARABLES_FEATURES.md, "Ring of scale"): it stays as large as it is, the distance to it, written on it,
+// changes.
 
 // Meters on the ground in a pixel of the flat map at the latitude; the poles' as at the map's edge.
 double GetMetersPerPixel(double lat, double zoom, double tileSizePx);
 
 struct ScaleRing
 {
-  // The radius on the ground.
-  double m_meters = 0;
-  // As written on the ring: "200 m", "1 km", "500 ft", "0.5 mi".
+  // Of the flat map.
+  double m_radiusPx = 0;
+  // The distance to the ring by two digits, within 5 %: "85 m", "340 m", "1.2 km", "900 ft", "0.75 mi".
   std::string m_text;
 };
 
-// The ring for a screen of this smaller side, or for the room around its center (GetScaleRingRoom): the largest radius
-// of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of it. `shownMeters` is the radius of the ring shown now, 0
-// for none: it stays while it fits and is not too small, so that the ring does not flicker where two radii meet.
-ScaleRing GetScaleRing(double metersPerPx, double smallerSidePx, measurement_utils::Units units,
-                       double shownMeters = 0);
+// The ring in the room of this side around its center (GetScaleRingRoom): always the same share of it.
+ScaleRing GetScaleRing(double metersPerPx, double sidePx, measurement_utils::Units units);
 
-// The closed line of the ring on the ground, for the map's own projection: drawn so it is right in every direction, on
-// the leaned map too. `mapHeading` is the direction at the top of the screen, degrees clockwise from the north. The
-// first point is right of and below the center on the screen, the others follow clockwise. The longitudes go on past
-// 180°.
-std::vector<ms::LatLon> GetScaleRingLine(ms::LatLon const & center, double meters, double mapHeading);
+// The ring on the screen, pixels.
+struct ScaleRingShape
+{
+  // Clockwise; open where the text interrupts it, else the last point is the first one.
+  std::vector<m2::PointD> m_line;
+  m2::PointD m_textCenter;
+};
 
-// The middle of the ring's text, a box of this size in pixels, for the line and its center on the screen. It is on the
-// line, or as far out of it as it needs to leave the position's mark alone: at the first point, or at the nearest one
-// to it along the line where the text is whole on the screen and clear of the controls.
-m2::PointD GetScaleRingTextPlace(std::vector<m2::PointD> const & line, m2::PointD const & center,
-                                 m2::PointD const & textSize, screen::Screen const & screen);
+// The ring around the center lies on the map, leaned back with it around the anchor. The text, a box of this size, is
+// on the line, or as far out of it as it needs to leave the position's mark alone: right of and below the center, or
+// at the nearest point to it along the line where it is whole on the screen and clear of the controls.
+ScaleRingShape GetScaleRingShape(m2::PointD const & center, double radiusPx, Tilt const & tilt,
+                                 m2::PointD const & anchor, m2::PointD const & textSize, screen::Screen const & screen);
 
 // Where the ring is on the screen, pixels.
 struct ScaleRingRoom

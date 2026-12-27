@@ -70,6 +70,16 @@ typedef NS_ENUM(NSInteger, MWMWatchNamePlacement) {
   MWMWatchNamePlacementHidden,
 } NS_SWIFT_NAME(WatchNamePlacement);
 
+/// Which tiles it is time to render (wearable::TileStep).
+typedef NS_ENUM(NSInteger, MWMWatchTileStep) {
+  /// Only what leaves no empty squares.
+  MWMWatchTileStepCover,
+  /// The view's.
+  MWMWatchTileStepView,
+  /// And the cover, to zoom out from here later.
+  MWMWatchTileStepAhead,
+} NS_SWIFT_NAME(WatchTileStep);
+
 /// How a mark looks on the map (wearable::MarkShape).
 typedef NS_ENUM(NSInteger, MWMWatchMarkShape) {
   /// A bookmark of the phone's lists.
@@ -236,6 +246,16 @@ NS_SWIFT_SENDABLE
                                  shown:(double)sinceShown
     NS_SWIFT_NAME(followsControls(secondsAfterFit:secondsAfterShown:));
 
+/// The shown zoom after the seconds on its way to where the crown asks (wearable::screen::GlideZoom).
++ (double)glideZoomFrom:(double)shown
+                     to:(double)target
+                seconds:(NSTimeInterval)seconds NS_SWIFT_NAME(glideZoom(from:to:seconds:));
+
+/// The zoom the next frame is composed for, from that of the last one, nil at first (wearable::screen::GetFrameZoom).
++ (double)frameZoomFrom:(double)shown
+                     to:(double)target
+                   last:(nullable NSNumber *)last NS_SWIFT_NAME(frameZoom(from:to:last:));
+
 /// The zoom a double tap on the map goes to from this one: two zooms, each tap the other one
 /// (wearable::screen::GetDoubleTapZoom); in from a route shown whole.
 + (double)doubleTapZoomFrom:(double)zoom routeWhole:(BOOL)isRouteWhole NS_SWIFT_NAME(doubleTapZoom(from:isRouteWhole:));
@@ -354,13 +374,12 @@ NS_SWIFT_SENDABLE
                     name:(NSString *)name NS_SWIFT_NAME(shareURL(at:zoom:name:));
 
 /// Draws the frame for a screen of `sizePx` pixels (+frameShapeForSizePx:), flat, from cached tiles; NULL when it would
-/// be the last one again. Tiles that are not rendered yet are left empty and counted in `pendingTiles`; render them
-/// with -renderPendingTilesFor: and draw the frame again.
+/// be the last one again. Where the tiles are not rendered yet it shows those of the zooms around; render them with
+/// -renderTilesWithCenter: and draw the frame again.
 - (nullable CGImageRef)newFrameWithCenter:(CLLocationCoordinate2D)center
                                      zoom:(double)zoom
                                    sizePx:(CGSize)sizePx
-                                 marginPx:(double)marginPx
-                             pendingTiles:(NSInteger *)pendingTiles CF_RETURNS_RETAINED;
+                                 marginPx:(double)marginPx CF_RETURNS_RETAINED;
 /// The labels of the last frame, not in its image.
 @property(nonatomic, readonly, nullable) MWMWatchMapLabels * labels;
 /// The last frame moved the labels of an earlier one with the map instead of placing them: draw a frame
@@ -368,11 +387,16 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) BOOL hasMovedLabels;
 /// The ground's color of the last frame.
 @property(nonatomic, readonly) uint32_t backgroundArgb;
-/// The last frame shows the ground everywhere, if only by the tiles of the zooms around: no empty squares.
-@property(nonatomic, readonly) BOOL isFrameWhole;
-/// Renders the tiles missing in the last frame, the nearest to the center first, at least one and more for
-/// up to `seconds`. Returns how many were rendered.
-- (NSInteger)renderPendingTilesFor:(NSTimeInterval)seconds NS_SWIFT_NAME(renderPendingTiles(for:));
+/// Renders the tiles still missing for the view the map goes to (wearable::GetTilePlan), turned and tilted as told
+/// last: at least one and more for up to `seconds` or until -interruptTiles. NO when none was: all are there.
+- (BOOL)renderTilesWithCenter:(CLLocationCoordinate2D)center
+                         zoom:(double)zoom
+                       sizePx:(CGSize)sizePx
+                     marginPx:(double)marginPx
+                         step:(MWMWatchTileStep)step
+                      seconds:(NSTimeInterval)seconds;
+/// The map goes elsewhere or wants a frame: no more tiles after the one being rendered. From any thread.
+- (void)interruptTiles;
 
 /// Frees the rendered tiles but the last frame's, when the app goes to the background or runs low on
 /// memory.
@@ -393,15 +417,26 @@ NS_SWIFT_SENDABLE
 NS_SWIFT_NAME(WatchScaleRing)
 NS_SWIFT_SENDABLE
 @interface MWMWatchScaleRing : NSObject
-/// The radius on the ground.
-@property(nonatomic, readonly) double meters;
-/// As written on the ring: "200 m", "1 km", "500 ft", "0.5 mi".
+/// Of the flat map.
+@property(nonatomic, readonly) double radiusPx;
+/// The distance to the ring: "85 m", "1.2 km", "900 ft", "0.75 mi".
 @property(nonatomic, readonly) NSString * text;
-/// For a screen of this smaller side; `shownMeters` of the ring shown now, 0 for none: it stays while it fits.
-- (instancetype)initWithMetersPerPx:(double)metersPerPx
-                      smallerSidePx:(double)smallerSidePx
-                        shownMeters:(double)shownMeters NS_DESIGNATED_INITIALIZER;
+/// In the room of this side around its center.
+- (instancetype)initWithMetersPerPx:(double)metersPerPx sidePx:(double)sidePx NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// Which tiles it is time to render as the user zooms and drags the map, as on Wear OS (wearable::TilePacer); the times
+/// are of the system's uptime.
+NS_SWIFT_NAME(WatchTilePacer)
+@interface MWMWatchTilePacer : NSObject
+/// The zoom the map goes to is another one.
+- (void)onZoomAt:(NSTimeInterval)now NS_SWIFT_NAME(onZoom(at:));
+- (void)onDragAt:(NSTimeInterval)now NS_SWIFT_NAME(onDrag(at:));
+/// Saving the battery nothing is rendered ahead.
+- (MWMWatchTileStep)stepAt:(NSTimeInterval)now saving:(BOOL)isSaving NS_SWIFT_NAME(step(at:saving:));
+/// To the next step, 0 when none comes by itself.
+- (NSTimeInterval)secondsToNextAt:(NSTimeInterval)now saving:(BOOL)isSaving NS_SWIFT_NAME(secondsToNext(at:saving:));
 @end
 
 /// How much of the ring of scale is seen, as on Wear OS (wearable::ScaleRingFader): whole for 1.5 s after the last
@@ -418,31 +453,23 @@ NS_SWIFT_NAME(WatchScaleRingFader)
 @property(nonatomic, readonly) double opacity;
 @end
 
-/// The ring of scale on the screen, in pixels.
+/// The ring of scale on the screen, in pixels (wearable::GetScaleRingShape).
 NS_SWIFT_NAME(WatchScaleRingShape)
 @interface MWMWatchScaleRingShape : NSObject
-/// Closed.
+/// Interrupted by the text.
 @property(nonatomic, readonly) CGPathRef line;
-/// The middle of its text (wearable::GetScaleRingTextPlace).
 @property(nonatomic, readonly) CGPoint textCenter;
+/// Of this radius on the flat map, lying on the tilted one around the point of the screen; the text of this size is
+/// clear of the controls (as +freeAreaWithControls:).
+- (instancetype)initWithRadiusPx:(double)radiusPx
+                        centerPx:(CGPoint)centerPx
+                      textSizePx:(CGSize)textSizePx
+                        controls:(NSArray<NSNumber *> *)controls
+                      pxPerPoint:(double)pxPerPoint
+                  centerOffsetPx:(CGPoint)centerOffsetPx
+                            tilt:(double)tiltDegrees
+                          sizePx:(CGSize)sizePx NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
-@end
-
-@interface MWMWatchMap (ScaleRing)
-/// The ring of this radius lying on the ground around the point, on a screen showing the map as -pointAtCoordinate:
-/// tells; its text, of this size, clear of the controls (as +freeAreaWithControls:). Pure.
-- (MWMWatchScaleRingShape *)scaleRingOfMeters:(double)meters
-                                       around:(CLLocationCoordinate2D)ringCenter
-                                   textSizePx:(CGSize)textSizePx
-                                     controls:(NSArray<NSNumber *> *)controls
-                                   pxPerPoint:(double)pxPerPoint
-                                       center:(CLLocationCoordinate2D)center
-                                         zoom:(double)zoom
-                                      heading:(double)heading
-                               centerOffsetPx:(CGPoint)centerOffsetPx
-                                         tilt:(double)tiltDegrees
-                                       sizePx:(CGSize)sizePx
-    NS_SWIFT_NAME(scaleRing(meters:around:textSizePx:controls:pxPerPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
 @end
 
 /// Where the ring of scale is on the screen and the room around it, as on Wear OS (wearable::GetScaleRingRoom).
@@ -451,7 +478,7 @@ NS_SWIFT_SENDABLE
 @interface MWMWatchScaleRingRoom : NSObject
 /// The ring's center, pixels.
 @property(nonatomic, readonly) CGPoint centerPx;
-/// `smallerSidePx` of WatchScaleRing.
+/// `sidePx` of WatchScaleRing.
 @property(nonatomic, readonly) double sidePx;
 /// Around the position the map follows, at its place on the screen.
 - (instancetype)initWithSizePx:(CGSize)sizePx panelWidth:(double)panelWidth followedPx:(CGPoint)followedPx;

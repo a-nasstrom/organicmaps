@@ -86,6 +86,51 @@ internal object WearMapNative {
         marginPx: Int,
     ): FloatArray
 
+    /**
+     * What to render for the view the map goes to (wearable::GetTilePlan) at a [step] of [nativeTilePacerStep]:
+     * [rendered] are x, y, zoom of every tile there is. How many of them the screen waits for, how many there are, then
+     * x, y, zoom of each in the order to render them, and of those the cache keeps.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeTilePlan(
+        map: Long,
+        lat: Double,
+        lon: Double,
+        zoom: Double,
+        widthPx: Int,
+        heightPx: Int,
+        headingDegrees: Double,
+        centerOffsetXPx: Float,
+        centerOffsetYPx: Float,
+        tiltDegrees: Double,
+        marginPx: Int,
+        step: Int,
+        rendered: IntArray,
+    ): IntArray
+
+    /**
+     * Which tiles it is time to render as the user zooms and drags the map (wearable::TilePacer), by the seconds of the
+     * uptime; never freed.
+     */
+    @JvmStatic
+    external fun nativeTilePacerCreate(): Long
+
+    /** The zoom the map goes to is another one, now. */
+    @JvmStatic
+    external fun nativeTilePacerOnZoom(pacer: Long, now: Double)
+
+    @JvmStatic
+    external fun nativeTilePacerOnDrag(pacer: Long, now: Double)
+
+    /** wearable::TileStep. */
+    @JvmStatic
+    external fun nativeTilePacerStep(pacer: Long, now: Double, isSaving: Boolean): Int
+
+    /** To the next step, 0 when none comes by itself. */
+    @JvmStatic
+    external fun nativeTilePacerSecondsToNext(pacer: Long, now: Double, isSaving: Boolean): Double
+
     /** True when the style changed: its symbols then differ too. */
     @JvmStatic
     external fun nativeSetStyle(map: Long, outdoors: Boolean, view: Int): Boolean
@@ -737,6 +782,17 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeFollowsControls(sinceFit: Double, sinceShown: Double): Boolean
 
+    /** The shown zoom after the seconds on its way to where the crown asks (wearable::screen::GlideZoom). */
+    @JvmStatic
+    external fun nativeGlideZoom(shown: Double, target: Double, seconds: Double): Double
+
+    /**
+     * The zoom the next frame is composed for, from that of the last one, NaN at first
+     * (wearable::screen::GetFrameZoom).
+     */
+    @JvmStatic
+    external fun nativeFrameZoom(shown: Double, target: Double, last: Double): Double
+
     /**
      * The zoom a double tap on the map goes to from this one: two zooms (wearable::screen::GetDoubleTapZoom); in from a
      * route shown whole.
@@ -852,12 +908,11 @@ internal object WearMapNative {
     external fun nativeMetersPerPx(lat: Double, zoom: Double, tileSizePx: Int): Double
 
     /**
-     * The ring of scale while the user zooms, for a screen of this smaller side (wearable::GetScaleRing): its text in
-     * the units set, "200 m". [radius] holds one number: the meters of the ring shown now, 0 for none, which stays
-     * while it fits; replaced with the radius on the ground of the ring to show.
+     * The ring of scale while the user zooms, in the room of this side (wearable::GetScaleRing): the distance to it in
+     * the units set, "340 m". [radiusPx], one number, gets its radius on the flat map.
      */
     @JvmStatic
-    external fun nativeScaleRing(metersPerPx: Double, smallerSidePx: Double, radius: DoubleArray): String
+    external fun nativeScaleRing(metersPerPx: Double, sidePx: Double, radiusPx: DoubleArray): String
 
     /**
      * How much of the ring of scale is seen (wearable::ScaleRingFader): whole for 1.5 s after the last zoom by hand,
@@ -883,22 +938,19 @@ internal object WearMapNative {
     external fun nativeRingFaderGet(fader: Long): Double
 
     /**
-     * The closed line of the ring of scale on the ground, for the map's own projection: latitudes and longitudes in
-     * turn (wearable::GetScaleRingLine). `mapHeading` is the direction at the top of the screen.
-     */
-    @JvmStatic
-    external fun nativeScaleRingLine(lat: Double, lon: Double, meters: Double, mapHeading: Double): DoubleArray
-
-    /**
-     * The middle of the ring's text of this size, for its line and its center on the screen, x and y in pixels
-     * (wearable::GetScaleRingTextPlace); the controls and the screen as in [nativeFreeArea].
+     * The ring of scale on the screen, x and y in pixels: of the middle of its text of this size, then of the points of
+     * its line, which the text interrupts (wearable::GetScaleRingShape). The map is leaned around the anchor; the
+     * controls and the screen as in [nativeFreeArea].
      */
     @Suppress("LongParameterList")
     @JvmStatic
-    external fun nativeScaleRingTextPlace(
-        line: FloatArray,
-        centerX: Float,
-        centerY: Float,
+    external fun nativeScaleRingShape(
+        centerX: Double,
+        centerY: Double,
+        radiusPx: Double,
+        tiltDegrees: Double,
+        anchorX: Double,
+        anchorY: Double,
         textWidth: Float,
         textHeight: Float,
         controls: FloatArray,

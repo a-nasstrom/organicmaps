@@ -445,6 +445,27 @@ double GetAutoZoom(double zoom, bool isBicycle, double speedMps, double secondsS
   return std::round(target / kAutoZoomStep) * kAutoZoomStep;
 }
 
+double GlideZoom(double shown, double target, double seconds)
+{
+  double constexpr kSmoothingSeconds = 0.07;
+  // A pixel at the edge of the largest screen.
+  double constexpr kDoneLevels = 0.005;
+  double const left = (shown - target) * std::exp(-seconds / kSmoothingSeconds);
+  return std::abs(left) < kDoneLevels ? target : target + left;
+}
+
+double GetFrameZoom(double shown, double target, std::optional<double> const & last)
+{
+  double constexpr kMaxAhead = 1;
+  if (target >= shown)
+    return shown;
+  // Not one gone to before, farther out than the target.
+  bool const isAhead = last && *last >= target && *last < shown;
+  if (isAhead && (*last == target || shown - *last > kMaxAhead / 2))
+    return *last;
+  return std::max(target, shown - kMaxAhead);
+}
+
 double GetDoubleTapZoom(double zoom, bool isRouteWhole)
 {
   if (isRouteWhole)

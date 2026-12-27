@@ -7,6 +7,7 @@
 #include "wearable/map_labels.hpp"
 #include "wearable/pick_point.hpp"
 #include "wearable/point_direction.hpp"
+#include "wearable/tile_plan.hpp"
 #include "wearable/tilt.hpp"
 #include "wearable/user_layer.hpp"
 
@@ -16,6 +17,7 @@
 #include "geometry/rect2d.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
@@ -156,6 +158,9 @@ public:
   {
     return GetVisibleTiles(GetFrame(viewport, 0));
   }
+  // What to render for the screen the map goes to, drawn by frames with this margin (wearable::GetTilePlan).
+  TilePlan GetTilePlan(Viewport const & target, uint32_t marginPx, TileStep step,
+                       std::function<bool(cpu_render::TileKey const &)> const & isRendered) const;
 
   // Renders a tile and keeps its overlays for PlaceOverlays.
   cpu_render::DisplayList RenderTile(cpu_render::TileKey const & key);
@@ -227,6 +232,7 @@ public:
   UserFrame GetUserFrame(Viewport const & viewport) const { return GetUserFrame(GetFrame(viewport, 0)); }
 
 private:
+  std::vector<VisibleTile> GetVisibleTiles(Frame const & frame, int tileZoom) const;
   void LoadSymbols();
   void UpdateRelations();
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);

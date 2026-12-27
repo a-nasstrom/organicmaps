@@ -397,17 +397,18 @@ internal class MapModel(
         if (outing.isGuided && !picking.isActive) handler.postDelayed(returnToPosition, RETURN_DELAY_MS)
     }
 
-    /** The crown sets the zoom at once, as the Digital Crown does. */
+    /** The crown turns: the map follows it smoothly, with reduced motion at once, as after the Digital Crown. */
     fun zoomBy(delta: Double) {
         fit.dropAll()
-        zooming.turn(delta)
+        zooming.turn(delta, fliesCamera())
+        if (zooming.isAnimating) startAnimating()
         publish()
         // When the crown stops, the frame is composed for the zoom it ended at.
         handler.removeCallbacks(settle)
         handler.postDelayed(settle, MapZooming.SETTLE_MS)
     }
 
-    /** The zoom the map goes to: the animation's end while one runs. */
+    /** The zoom the map goes to: where the animation or the crown's glide ends while one runs. */
     val zoomTarget: Double get() = zooming.target
 
     /** An area (a route, a track) is shown whole, the map not moved since. */
@@ -684,7 +685,8 @@ internal class MapModel(
         positionHeading.update()
         val target = shownCoordinate()
         if (!smoothsMovement() || target == null || shownPosition.isFarFrom(target)) {
-            stopAnimating()
+            // Without a position the zoom goes on.
+            if (!smoothsMovement()) stopAnimating()
             returning = null
             target?.let(shownPosition::jumpTo)
             shownMapHeading = turning.heading
@@ -705,6 +707,7 @@ internal class MapModel(
     private fun stopAnimating() {
         if (!isAnimating) return
         isAnimating = false
+        zooming.end()
         choreographer.removeFrameCallback(animationStep)
     }
 
@@ -715,16 +718,13 @@ internal class MapModel(
         val glided = stepShown(seconds)
         lastStep = now
         // All stepped every frame: the zoom, the slide and the tilt go on together.
-        val zoomedAndSlid = zooming.step(now) and stepSlide(now) and tilt.step(seconds)
+        val zoomedAndSlid = zooming.step(now, seconds) and stepSlide(now) and tilt.step(seconds)
         val returned = (returning?.share ?: 1.0) >= 1.0
         val shown = shownPosition.place
         if (isFollowing && shown != null) centerOn(returning?.center(shown.first, shown.second) ?: shown)
         if (returned) returning = null
-        if (glided && returned && zoomedAndSlid) {
-            isAnimating = false
-        } else {
-            choreographer.postFrameCallback(animationStep)
-        }
+        isAnimating = !(glided && returned && zoomedAndSlid)
+        if (isAnimating) choreographer.postFrameCallback(animationStep)
         publish()
     }
 
@@ -877,15 +877,14 @@ internal class MapModel(
         }
         val moving = isDragging || isAnimating || zooming.isSettling
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
-        val freeWidthPx = (widthPx * (1 - panelWidth)).toFloat()
         val isMapSeen = plan.drawsMap && power.isVisible && power.isMapShown
         if (!isMapSeen || isPlaceOpen) zooming.hideRing()
         renderer.setScene(
             scene.copy(
                 isOuting = outing.isOuting,
-                freeWidthPx = freeWidthPx,
+                freeWidthPx = (widthPx * (1 - panelWidth)).toFloat(),
                 isRoundScreen = isRoundScreen,
-                zoomTarget = zoomTarget,
+                cameraEnd = camera.goingTo(slide?.to, zoomTarget, tilt.endOn(heightPx)),
                 isDragging = isDragging,
                 zoomedByHandAt = zooming.ringAt,
                 followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
