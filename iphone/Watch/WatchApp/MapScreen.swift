@@ -211,9 +211,14 @@ struct MapScreen: View {
   /// The crown zooms the map: it gets the focus from the first frame's view (RootScreen).
   @FocusState private var hasCrown: Bool
 
+  /// Double Tap is the card's, beside either form of the panel.
+  private var isStopAsked: Bool {
+    if case .missedStop = card { true } else { false }
+  }
+
   /// Double Tap is the panel's: nothing over the map has an action of its own.
   private var isPanelMain: Bool {
-    app.path.isEmpty && panelShow == .whole
+    app.path.isEmpty && panelShow == .whole && !isStopAsked
   }
 
   /// The system mirrors the bars, not the map under them: the menu, over the panel, stays at the left.
@@ -576,9 +581,9 @@ struct MapScreen: View {
   }
 
   private var panelShow: WatchPanelShow {
-    // The place's card, a route's being built and the one without maps are beside the usual panel, but over the map with
-    // the mark.
-    let isBesideUsual = card.map { $0 == .step(.building) || $0 == .noMaps } ?? app.showsPlaceCard
+    // The place's card, a route's being built, the question of a stop and the one without maps are beside the usual
+    // panel, but over the map with the mark.
+    let isBesideUsual = card.map { $0 == .step(.building) || $0 == .noMaps || isStopAsked } ?? app.showsPlaceCard
     return app.panelShow(hasCard: isBesideUsual ? panelForm != .usual : card != nil)
   }
 

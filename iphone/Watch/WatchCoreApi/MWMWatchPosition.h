@@ -29,6 +29,7 @@ typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
   MWMWatchMenuEntryGoOnWithWatch,
   MWMWatchMenuEntryStopPhone,
   MWMWatchMenuEntryClearDirection,
+  MWMWatchMenuEntrySkipStop,
   MWMWatchMenuEntryStartGroup,
   MWMWatchMenuEntryRecord,
   MWMWatchMenuEntryRoundTrip,
@@ -140,7 +141,8 @@ NS_SWIFT_NAME(WatchLists)
 + (NSArray<NSNumber *> *)outingMenuWhenPhoneGuiding:(BOOL)isPhoneGuiding
                                         hasPosition:(BOOL)hasPosition
                                        hasDirection:(BOOL)hasDirection
-    NS_SWIFT_NAME(outingMenu(isPhoneGuiding:hasPosition:hasDirection:));
+                                        canSkipStop:(BOOL)canSkipStop
+    NS_SWIFT_NAME(outingMenu(isPhoneGuiding:hasPosition:hasDirection:canSkipStop:));
 /// What can be done with the place chosen on the map, each at once (wearable::screen::GetPlaceActions).
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
                                    recording:(BOOL)isRecording

@@ -159,8 +159,35 @@ bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned);
 // free. Down, the middle; low (IsPositionLow), kAheadHeight, but on a round screen no lower than leaves the way's name
 // under it whole (kWayNameRoom) beside the panel.
 double constexpr kAheadHeight = 0.75;
+// Turned or north up, while the card asks whether to skip a stop passed by (MissedStop::IsAsked): the middle of what
+// the cross and the card leave free. The card is not over the position, and what is behind it is seen.
+double constexpr kAskedHeight = 0.45;
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow);
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow,
+                             bool isStopAsked = false);
+
+// The zoom once that card comes, the map following the position: from the one shown out, at most so many levels, until
+// the stop is seen over the card, this share farther too, as the user goes on. The one shown when that is not enough,
+// or when the user zoomed lately (MayAutoZoom): the card tells the distance. The auto zoom waits while the card stands.
+struct AskedView
+{
+  ms::LatLon m_position;
+  ms::LatLon m_stop;
+  // Of the map, degrees.
+  double m_heading = 0;
+  m2::PointD m_sizePx;
+  bool m_isRound = false;
+  double m_panelWidth = 0;
+  // The card's upper edge.
+  double m_cardTopPx = 0;
+  double m_tileSizePx = 0;
+};
+
+double constexpr kAskedZoomLevels = 2;
+double constexpr kAskedSpare = 0.3;
+
+double GetAskedZoom(double zoom, AskedView const & view, double secondsSinceZoom,
+                    std::function<double(double zoom)> const & getTilt = {});
 
 // The zoom while an outing goes (a navigation or a recording): close on foot, a level farther by bicycle, up to
 // kGuidedZoomBaseMps; faster, one level less for each doubling of the speed, never below kGuidedZoomMin. The speed is

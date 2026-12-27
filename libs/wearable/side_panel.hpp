@@ -238,8 +238,6 @@ enum class Notice : uint8_t
   RouteNotRestored,
   Rerouting,
   PositionLost,
-  // Whether to skip the stop passed by (MissedStop): the ones that would lead back to it, Rerouting too, wait.
-  StopMissed,
   WrongWay,
   OffRoute,
   // An emphasised turn comes here: nothing below is told over it.
@@ -257,8 +255,10 @@ enum class Notice : uint8_t
 };
 
 // The one to tell of those that wait, with the panel's turn; None when there is none or the turn is not to be
-// disturbed.
-Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn);
+// disturbed. isStopAsked: the card asks whether to skip a stop passed by (MissedStop::IsAsked), what would lead back to
+// it (Rerouting, WrongWay, OffRoute) is not told, the rest is as always.
+Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn,
+                 bool isStopAsked = false);
 
 // Whether the notice shown tells the mark (WorkoutSession::OnMarkTold): its own, or the lost position's, which says of
 // a mark that waits for a position (WorkoutSession::IsMarkWaiting) that it does.

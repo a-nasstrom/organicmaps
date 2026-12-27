@@ -5,6 +5,7 @@
 #include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
+#include "base/math.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -373,7 +374,7 @@ bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned)
   return isOuting && isFollowing && isMapTurned;
 }
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow)
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow, bool isStopAsked)
 {
   ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
   ASSERT_LESS(panelWidth, 1, ());
@@ -384,6 +385,8 @@ m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double pan
             0.5 + std::floor((down - 0.5) * sizePx.y) / sizePx.y};
   };
   double const across = 0.5 + panelWidth / 2;
+  if (isStopAsked)
+    return at(across, kAskedHeight);
   if (!isLow)
     return at(across, 0.5);
   if (!isRound)
@@ -395,6 +398,34 @@ m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double pan
   double const bottom = 0.5 + std::sqrt(std::max(0.25 - reach * reach, 0.0));
   double const name = bottom - (kWayNameGap + kWayNameHeight / 2) * kWayNameFont;
   return at(across, std::clamp(name - kWayNameOffset, 0.5, kAheadHeight));
+}
+
+double GetAskedZoom(double zoom, AskedView const & view, double secondsSinceZoom,
+                    std::function<double(double zoom)> const & getTilt)
+{
+  if (!MayAutoZoom(secondsSinceZoom))
+    return zoom;
+  m2::PointD const & size = view.m_sizePx;
+  auto const anchor =
+      GetFollowedAnchor(size, view.m_isRound, view.m_panelWidth, false /* isLow */, true /* isStopAsked */);
+  m2::PointD const position(anchor.x * size.x, anchor.y * size.y);
+  m2::PointD const way = mercator::FromLatLon(view.m_stop) - mercator::FromLatLon(view.m_position);
+  // On the flat map turned as shown, y down.
+  double const heading = math::DegToRad(view.m_heading);
+  m2::PointD const turned(way.x * std::cos(heading) - way.y * std::sin(heading),
+                          -way.x * std::sin(heading) - way.y * std::cos(heading));
+  auto const isSeen = [&](double z)
+  {
+    Tilt const tilt = MakeTilt(getTilt ? getTilt(z) : 0, size.y);
+    double const pxPerUnit = view.m_tileSizePx * std::exp2(z) / mercator::Bounds::kRangeX;
+    m2::PointD const stop = position + tilt.Project(turned * (pxPerUnit * (1 + kAskedSpare)));
+    return stop.x > view.m_panelWidth * size.x && stop.x < size.x && stop.y > 0 && stop.y < view.m_cardTopPx &&
+           (!view.m_isRound || stop.Length(size / 2) < size.x / 2);
+  };
+  for (double z = zoom; z >= zoom - kAskedZoomLevels; z -= kAutoZoomStep)
+    if (isSeen(z))
+      return z;
+  return zoom;
 }
 
 double GetGuidedZoom(bool isBicycle, double speedMps)

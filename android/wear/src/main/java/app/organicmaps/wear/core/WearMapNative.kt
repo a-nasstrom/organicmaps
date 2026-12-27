@@ -546,7 +546,12 @@ internal object WearMapNative {
 
     /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
-    external fun nativeOutingMenu(isPhoneGuiding: Boolean, hasPosition: Boolean, hasDirection: Boolean): IntArray
+    external fun nativeOutingMenu(
+        isPhoneGuiding: Boolean,
+        hasPosition: Boolean,
+        hasDirection: Boolean,
+        canSkipStop: Boolean,
+    ): IntArray
 
     /**
      * What can be done with the selected place (wearable::screen::GetPlaceActions), as ScreenLists.PlaceAction; `phase`
@@ -776,8 +781,10 @@ internal object WearMapNative {
 
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
-     * this share of the width at the left edge, or low (wearable::screen::GetFollowedAnchor).
+     * this share of the width at the left edge, or low, or over the card that asks about a stop
+     * (wearable::screen::GetFollowedAnchor).
      */
+    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFollowedAnchor(
         widthPx: Int,
@@ -785,7 +792,32 @@ internal object WearMapNative {
         isRound: Boolean,
         panelWidth: Double,
         isLow: Boolean,
+        isStopAsked: Boolean,
     ): DoubleArray
+
+    /**
+     * The zoom once that card comes, for the stop to be seen over its upper edge; `zoom` itself for none
+     * (wearable::screen::GetAskedZoom).
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeAskedZoom(
+        zoom: Double,
+        lat: Double,
+        lon: Double,
+        stopLat: Double,
+        stopLon: Double,
+        heading: Double,
+        widthPx: Int,
+        heightPx: Int,
+        isRound: Boolean,
+        panelWidth: Double,
+        cardTopPx: Double,
+        tileSizePx: Int,
+        isBicycle: Boolean,
+        tiltSetting: Double,
+        secondsSinceZoom: Double,
+    ): Double
 
     /** The angle the map is leaned back to; `setting` is MapSettings.tiltDegrees (wearable::GetTiltDegrees). */
     @JvmStatic

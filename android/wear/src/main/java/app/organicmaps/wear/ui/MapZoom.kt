@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapCamera
 import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.coordinateAt
 import kotlin.math.roundToInt
 
 /** The +/- buttons: one level in or out, smoothly, as the phone's buttons zoom. */

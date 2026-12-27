@@ -28,6 +28,7 @@ class NavigationTest {
             },
         )
         assertEquals(NavigationState.Snap(42.5, 1.5, 90.0), state.snap)
+        assertEquals(TO_STOP, state.metersToStop!!, 0.0)
         assertEquals("Carrer de la Cúria", state.nextStreet)
         assertEquals("Turn left.", state.voiceText)
         // To the finish with the rests, last.
@@ -132,6 +133,7 @@ class NavigationTest {
                 listOf(flags, Notice.TURN.ordinal, Turn.LEFT.ordinal, Turn.SHARP_RIGHT.ordinal, 2).forEach(::putInt)
                 listOf(120.0, 900.0, 700.0, 850.0, 0.25, 42.5, 1.5, 90.0, 60.0, 270.0).forEach(::putDouble)
                 putDouble(if (flags and ON_ROUTE == 0) 60.0 else Double.NaN)
+                putDouble(if (flags and ON_ROUTE == 0) Double.NaN else TO_STOP)
                 putInt(text.size)
                 put(text)
                 putInt(VOICE.size)
@@ -142,8 +144,9 @@ class NavigationTest {
 
     private companion object {
         const val INTS = 7
-        const val DOUBLES = 12
+        const val DOUBLES = 13
         const val ARRIVAL = 840.0
+        const val TO_STOP = 330.0
         val VOICE = "Turn left.".toByteArray()
         const val ON_ROUTE = 1
         const val WRONG_WAY = 1 shl 3

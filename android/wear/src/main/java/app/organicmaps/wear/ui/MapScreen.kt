@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -78,8 +79,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.map.AskedStop
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
+import app.organicmaps.wear.map.coordinateAt
+import app.organicmaps.wear.route.MissedStop
 import app.organicmaps.wear.route.Navigator
 import kotlin.math.abs
 import kotlin.math.floor
@@ -137,12 +141,13 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         // The panel's part of the width also with the wrist down: the map is not moved by it.
         val panel = state.outingPanel(isRound)
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
+        val onCard = tellAskedStop(state, panel?.share)
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls, LocalNoticeSeen provides isOnTop) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
                 panel?.let { OutingPanelView(state, it, links) }
                 state.longPressAt?.let { LongPressRing(it) }
-                MapCards(state, panel, maxWidth, maxHeight, links)
+                MapCards(state, panel, DpSize(maxWidth, maxHeight), links, onCard)
             }
         }
     }
@@ -153,6 +158,24 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     val isLeft = state.navigator.phase == Navigator.Phase.BUILDING || state.navigator.arrival != null
     LaunchedEffect(isLeft) { if (isLeft) state.model.cancelPicking() }
     BackFromMap(state, links, stepBack)
+}
+
+// Its card is shown, not waiting under what the user opened.
+private val AppState.askedStop: MissedStop.Asked?
+    get() = navigator.guide.missedStop.asked?.takeIf { openCard is OpenCard.MissedStop }
+
+// Tells the map of the stop with the card's place, which the modifier takes: in the map, which moves as a whole while a
+// screen over it goes. Kept as the panel's part is, with the wrist down.
+@Composable
+private fun tellAskedStop(state: AppState, panelShare: Double?): Modifier {
+    val asked = state.askedStop
+    var top by remember(asked?.id, panelShare) { mutableStateOf<Float?>(null) }
+    SideEffect {
+        val edge = top
+        state.model.askedStop =
+            if (asked != null && edge != null) AskedStop(asked.stop.lat, asked.stop.lon, edge.toDouble()) else null
+    }
+    return Modifier.onGloballyPositioned { if (asked != null) top = it.positionInParent().y }
 }
 
 // The cross's step, or the dial's: what a swipe from the left edge does over the map, as over the other screens. Null
@@ -186,11 +209,16 @@ private fun BackFromMap(state: AppState, links: MapLinks, stepBack: (() -> Unit)
 
 // The cards over the bottom of the map: the place's own, with its dial, or the one of what else is open.
 @Composable
-private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp, maxHeight: Dp, links: MapLinks) {
-    TopPanels(state, panel?.beside, maxWidth, maxHeight)
-    val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
-    val screen = DpSize(maxWidth, maxHeight)
-    val narrow = minOf(maxWidth, maxHeight)
+private fun BoxScope.MapCards(
+    state: AppState,
+    panel: OutingPanel?,
+    screen: DpSize,
+    links: MapLinks,
+    onCard: Modifier,
+) {
+    TopPanels(state, panel?.beside, screen.width, screen.height)
+    val panelWidth = screen.width * (panel?.share ?: 0.0).toFloat()
+    val narrow = minOf(screen.width, screen.height)
     val overButton = Modifier.placeCard(this, panelWidth, screen, bottom = touchTarget() + CARD_GAP).overMap()
     val card = state.openCard
     if (state.showsPlaceCard && card == null) {
@@ -203,7 +231,7 @@ private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp
         )
         PlaceDial(state, narrow)
     }
-    OpenMapCard(state, card, MapCardPlaces(narrow, overButton.takeIf { panelWidth > 0.dp }), links)
+    OpenMapCard(state, card, MapCardPlaces(narrow, overButton.takeIf { panelWidth > 0.dp }, onCard), links)
     if (card is OpenCard.OfTrail) TrailFlipButtons(state, narrow, panelWidth)
     PhoneRouteNews(state)
 }

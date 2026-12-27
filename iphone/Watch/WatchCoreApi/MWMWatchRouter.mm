@@ -7,6 +7,7 @@
 #include "wearable/elevation_profile.hpp"
 #include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
+#include "wearable/missed_stop.hpp"
 #include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
@@ -357,6 +358,7 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
     _rejoinDistanceMeters = state.m_rejoinDistanceMeters;
     _rejoinCourse = state.m_rejoinBearing;
     _metersToRoute = state.m_metersToRouteShown ? @(*state.m_metersToRouteShown) : nil;
+    _metersToStop = state.m_metersToStop ? @(*state.m_metersToStop) : nil;
     _wrongWay = state.m_wrongWay;
     _snapped = state.m_snapped;
     ms::LatLon const shown = mercator::ToLatLon(state.m_shownPoint);
@@ -587,17 +589,20 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
                                   via:(NSArray<CLLocation *> *)stops
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type
+                              goingOn:(BOOL)isGoingOn
 {
   std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude)};
   for (CLLocation * stop in stops)
     checkpoints.push_back(mercator::FromLatLon(stop.coordinate.latitude, stop.coordinate.longitude));
   checkpoints.push_back(mercator::FromLatLon(finish.latitude, finish.longitude));
+  std::optional<double> course;
+  if (_guidance)
+    course = isGoingOn ? _guidance->GetLastCourse() : _guidance->GetOffRouteCourse();
   std::shared_ptr<routing::Route> route;
-  MWMWatchRouteResult const result = ToResult(
-      type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
-                                     : _builder->Build(ToVehicle(type), std::move(checkpoints), route,
-                                                       wearable::RouteBuilder::kBuildTimeoutSeconds,
-                                                       _guidance ? _guidance->GetOffRouteCourse() : std::nullopt));
+  MWMWatchRouteResult const result =
+      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
+                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route,
+                                                                wearable::RouteBuilder::kBuildTimeoutSeconds, course));
   [self keepRoute:std::move(route) type:type];
   return result;
 }
@@ -1505,6 +1510,47 @@ NSDate * ToDate(int64_t wallMs)
 - (BOOL)noMap
 {
   return _rebuild.GetReason() == wearable::RouteRebuild::Reason::NoMap;
+}
+@end
+
+@implementation MWMWatchMissedStop
+{
+  wearable::MissedStop _missed;
+}
+
+- (BOOL)onLocation:(CLLocation *)location stop:(nullable CLLocation *)stop state:(MWMWatchNavigationState *)state
+{
+  wearable::MissedStop::Position position;
+  position.m_latLon = {location.coordinate.latitude, location.coordinate.longitude};
+  position.m_accuracyMeters = location.horizontalAccuracy;
+  if (stop)
+    position.m_stop = ms::LatLon(stop.coordinate.latitude, stop.coordinate.longitude);
+  if (state.metersToStop)
+    position.m_metersToStop = state.metersToStop.doubleValue;
+  // By the roads, where alone there are stops, off the route for sure.
+  position.m_offRoute = state.rebuilds;
+  return _missed.OnPosition(position);
+}
+
+- (BOOL)isAsked
+{
+  return _missed.IsAsked();
+}
+
+- (void)close
+{
+  _missed.Close();
+}
+
+- (void)reset
+{
+  _missed.Reset();
+}
+
+- (BOOL)mutes:(MWMWatchTurnNotice)notice
+{
+  static_assert(MWMWatchTurnNoticeRouteStart == static_cast<NSInteger>(wearable::RouteFollower::Notice::RouteStart));
+  return _missed.Mutes(static_cast<wearable::RouteFollower::Notice>(notice));
 }
 @end
 

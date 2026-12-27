@@ -93,7 +93,8 @@ internal fun BoxScope.MapCard(
     val start = rememberBottomPlaces(places.screen).start
     val open = actions.open.takeIf { content.isKnown }
     if (places.besidePanel != null) {
-        BottomCard(content.title.text, places.besidePanel.then(told), open, spoken = content.title.spoken) {
+        val card = places.besidePanel.then(places.onCard).then(told)
+        BottomCard(content.title.text, card, open, spoken = content.title.spoken) {
             content.below?.let { below ->
                 val color = if (below.isError) palette.danger else MaterialTheme.colorScheme.onSurfaceVariant
                 Box(Modifier.spokenAs(below)) {
@@ -102,7 +103,7 @@ internal fun BoxScope.MapCard(
             }
         }
     } else {
-        Lens(LensPlace(places.screen, lines = 2, growth.share), open, actions.openLabel) {
+        Lens(LensPlace(places.screen, lines = 2, growth.share), open, actions.openLabel, places.onCard) {
             val words = told.then(growth.fading(WORDS_FROM, to = 1f))
             updateTransition(content, label = "words").Crossfade(words, fade, { it.id }) { LensWords(it) }
         }
@@ -122,8 +123,8 @@ internal fun BoxScope.MapCard(
 @Composable
 private fun Modifier.spokenAs(line: MapCardContent.Line) = if (line.spoken == line.text) this else said(line.spoken)
 
-/** A [screen] so wide; [besidePanel] is the card's place there, null without a panel. */
-internal class MapCardPlaces(val screen: Dp, val besidePanel: Modifier? = null)
+/** A [screen] so wide; [besidePanel] is the card's place there, null without a panel; [onCard] is on either form. */
+internal class MapCardPlaces(val screen: Dp, val besidePanel: Modifier? = null, val onCard: Modifier = Modifier)
 
 @Composable
 private fun LensWords(content: MapCardContent) {

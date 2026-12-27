@@ -32,6 +32,7 @@ import app.organicmaps.wear.map.Palette
 import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.SkipWords
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
 @Composable
@@ -213,7 +214,8 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
             updateMaps = null,
             askStop = {},
         )
-    return ScreenLists.outingMenu(state.isPhoneGuiding, hasPosition, state.direction.isSet).mapNotNull {
+    val canSkip = state.navigator.guide.stopToSkip != null
+    return ScreenLists.outingMenu(state.isPhoneGuiding, hasPosition, state.direction.isSet, canSkip).mapNotNull {
         menuItem(it, state, links, myPosition, iAmHere)
     }
 }
@@ -254,6 +256,12 @@ private fun menuItem(
         ScreenLists.MenuEntry.PLACE_GROUP -> MenuHeader(stringResource(R.string.watch_route_to_place))
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
+
+        ScreenLists.MenuEntry.SKIP_STOP ->
+            MenuItem(R.drawable.ic_skip_stop, R.string.placepage_remove_stop, words = SkipWords.SKIP_STOP) {
+                state.navigator.guide.skipStop()
+                links.toMap()
+            }
 
         ScreenLists.MenuEntry.PICK_POINT ->
             MenuItem(R.drawable.ic_pick_point, R.string.core_placepage_unknown_place) {

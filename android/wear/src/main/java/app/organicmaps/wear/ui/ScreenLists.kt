@@ -15,6 +15,7 @@ internal object ScreenLists {
         GO_ON_WITH_WATCH,
         STOP_PHONE,
         CLEAR_DIRECTION,
+        SKIP_STOP,
         START_GROUP,
         RECORD,
         ROUND_TRIP,
@@ -105,8 +106,13 @@ internal object ScreenLists {
     ).map { MenuEntry.entries[it] }
 
     /** What of the menu is wanted during an outing, rows after its cards. */
-    fun outingMenu(isPhoneGuiding: Boolean, hasPosition: Boolean, hasDirection: Boolean): List<MenuEntry> =
-        WearMapNative.nativeOutingMenu(isPhoneGuiding, hasPosition, hasDirection).map { MenuEntry.entries[it] }
+    fun outingMenu(
+        isPhoneGuiding: Boolean,
+        hasPosition: Boolean,
+        hasDirection: Boolean,
+        canSkipStop: Boolean,
+    ): List<MenuEntry> = WearMapNative.nativeOutingMenu(isPhoneGuiding, hasPosition, hasDirection, canSkipStop)
+        .map { MenuEntry.entries[it] }
 
     /** What can be done with the selected place now: the rules and their order are the core's. */
     @Suppress("LongParameterList")

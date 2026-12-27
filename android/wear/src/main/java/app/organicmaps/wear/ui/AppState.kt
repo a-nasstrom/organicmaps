@@ -25,7 +25,9 @@ import app.organicmaps.wear.map.PickedPoint
 import app.organicmaps.wear.map.PlaceInfo
 import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.map.View
+import app.organicmaps.wear.map.coordinateAt
 import app.organicmaps.wear.map.pickPoint
+import app.organicmaps.wear.map.slideAbove
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.LocationLack

@@ -266,7 +266,12 @@ RouteFollower::RouteFollower(std::shared_ptr<routing::Route> route, routing::Veh
 
 std::optional<double> RouteFollower::GetOffRouteCourse() const
 {
-  return m_offRouteConfirmed && m_lastCourse >= 0 ? std::optional(m_lastCourse) : std::nullopt;
+  return m_offRouteConfirmed ? GetLastCourse() : std::nullopt;
+}
+
+std::optional<double> RouteFollower::GetLastCourse() const
+{
+  return m_lastCourse >= 0 ? std::optional(m_lastCourse) : std::nullopt;
 }
 
 double RouteFollower::GetLeadMeters(double speedMps) const

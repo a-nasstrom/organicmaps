@@ -829,14 +829,13 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeM
                                                     .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
-JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingMenu(JNIEnv * env, jclass,
-                                                                                          jboolean isPhoneGuiding,
-                                                                                          jboolean hasPosition,
-                                                                                          jboolean hasDirection)
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingMenu(
+    JNIEnv * env, jclass, jboolean isPhoneGuiding, jboolean hasPosition, jboolean hasDirection, jboolean canSkipStop)
 {
   return ToIntArray(env, wearable::screen::GetOutingMenu({.m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
                                                           .m_hasPosition = static_cast<bool>(hasPosition),
-                                                          .m_hasDirection = static_cast<bool>(hasDirection)}));
+                                                          .m_hasDirection = static_cast<bool>(hasDirection),
+                                                          .m_canSkipStop = static_cast<bool>(canSkipStop)}));
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceActions(
@@ -1184,11 +1183,32 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
 
 // The position's place while the map follows it, as fractions of the screen (wearable::screen::GetFollowedAnchor).
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFollowedAnchor(
-    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean isLow)
+    JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean isLow,
+    jboolean isStopAsked)
 {
   m2::PointD const anchor = wearable::screen::GetFollowedAnchor(
-      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isLow);
+      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isLow, isStopAsked);
   return ToDoubles(env, {anchor.x, anchor.y});
+}
+
+// The zoom once the card asks about a stop passed by, for it to be seen over the card (wearable::screen::GetAskedZoom);
+// the tilt is nativeTiltDegrees' on an outing.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeAskedZoom(
+    JNIEnv *, jclass, jdouble zoom, jdouble lat, jdouble lon, jdouble stopLat, jdouble stopLon, jdouble heading,
+    jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jdouble cardTopPx, jint tileSizePx,
+    jboolean isBicycle, jdouble tiltSetting, jdouble secondsSinceZoom)
+{
+  return wearable::screen::GetAskedZoom(zoom,
+                                        {.m_position = {lat, lon},
+                                         .m_stop = {stopLat, stopLon},
+                                         .m_heading = heading,
+                                         .m_sizePx = {static_cast<double>(widthPx), static_cast<double>(heightPx)},
+                                         .m_isRound = static_cast<bool>(isRound),
+                                         .m_panelWidth = panelWidth,
+                                         .m_cardTopPx = cardTopPx,
+                                         .m_tileSizePx = static_cast<double>(tileSizePx)},
+                                        secondsSinceZoom, [&](double z)
+  { return wearable::GetTiltDegrees(true /* isOuting */, isBicycle, z, tiltSetting); });
 }
 
 // The angle the map is leaned back to, degrees (wearable::GetTiltDegrees).

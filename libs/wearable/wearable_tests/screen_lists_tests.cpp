@@ -77,6 +77,8 @@ UNIT_TEST(ScreenLists_OutingMenu)
   TEST_EQUAL(GetOutingMenu({}), (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
   TEST_EQUAL(GetOutingMenu({.m_hasPosition = true, .m_hasDirection = true}),
              (std::vector<MenuEntry>{ClearDirection, PickPoint, Layers, ShareLocation, Settings}), ());
+  TEST_EQUAL(GetOutingMenu({.m_hasPosition = true, .m_canSkipStop = true}),
+             (std::vector<MenuEntry>{SkipStop, PickPoint, Layers, ShareLocation, Settings}), ());
   // The watch records while the phone guides; its route alone, not on the map, waits for the outing's end.
   TEST_EQUAL(GetOutingMenu({.m_hasPhoneRoute = true, .m_isPhoneGuiding = true, .m_isRecording = true}),
              (std::vector<MenuEntry>{GoOnWithWatch, StopPhone, PickPoint, Layers, Settings}), ());

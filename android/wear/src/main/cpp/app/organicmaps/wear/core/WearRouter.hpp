@@ -58,9 +58,10 @@ public:
   }
 
   // Through the checkpoints: the start, the stops, the finish. With a user position, the approach from it. The
-  // route kept before stays when none is built: the guidance goes on along it.
+  // route kept before stays when none is built: the guidance goes on along it. isGoingOn: the user goes on the way they
+  // go, a stop skipped, and is not turned around where the way on is about as short.
   routing::RouterResultCode Build(RouteType type, std::vector<m2::PointD> checkpoints,
-                                  std::optional<m2::PointD> const & user);
+                                  std::optional<m2::PointD> const & user, bool isGoingOn = false);
   // Along a trail of the map data (its map's name and the relation's number there), from the tapped entry when given,
   // in its direction or reversed; along a track from its first point. Both with the approach from the user.
   // Far from its start and much nearer one of its lines (wearable::ChooseTrailEntry, ChooseTrackEntry), entered at

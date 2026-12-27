@@ -199,12 +199,22 @@ struct MapCard: View, Animatable {
   }
 }
 
+/// Until the owner's choice of the card: then in data/strings.
+@MainActor
+enum SkipWords {
+  static var question: String { "Пропустить\u{00A0}B?" }
+  static var skip: String { "Пропустить" }
+  static var skipStop: String { "Пропустить остановку B" }
+}
+
 /// What the one card at the bottom of the map is of, as MapCardKind on Wear OS; a place has its own, with a dial.
 enum MapCardKind: Hashable {
   /// Under the mark, while a point is chosen.
   case point
   case trail(ObjectIdentifier)
   case step(RouteStep)
+  /// Passed by and left behind: whether to skip it.
+  case missedStop(UUID)
   /// Of a past workout.
   case way
   /// The iPhone's before the start; while it guides, the panel and the menu have it.
@@ -231,6 +241,9 @@ extension AppModel {
     if let step = navigator.step(canLocate: !map.isLocationDenied) {
       return .step(step)
     }
+    if let asked = navigator.askedStop {
+      return .missedStop(asked.stop.id)
+    }
     if isIdle, navigator.activity == nil, !isPhoneGuiding {
       if wayPreview != nil {
         return .way
@@ -256,6 +269,7 @@ extension AppModel {
     case .point: map.cancelPicking()
     case .trail: trailPreview = nil
     case .step(let step): navigator.goBack(from: step)
+    case .missedStop: navigator.keepAskedStop()
     case .way: hideShownWay()
     case .phoneRoute: hidePhoneRoute()
     case .missingMap: declineMissingMap()
@@ -280,6 +294,12 @@ struct OpenMapCard: View {
     let isPlaceShown: Bool
   }
 
+  private struct Place: Equatable {
+    let kind: MapCardKind
+    let panelWidth: CGFloat?
+    let top: CGFloat
+  }
+
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.layoutDirection) private var layoutDirection
   @EnvironmentObject private var app: AppModel
@@ -297,6 +317,8 @@ struct OpenMapCard: View {
   /// On the screen: the last one while it goes.
   @State private var shown: Shown?
   @State private var share = 0.0
+  /// Of the card on the screen, with what it is of: another card's place is not taken for this one's.
+  @State private var place: Place?
   /// What the download brings: the world maps and the terrain with the first map too (the core's, as on Wear OS).
   @State private var missingMapSize: Int64?
 
@@ -313,8 +335,14 @@ struct OpenMapCard: View {
           .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
           .padding(layoutDirection == .rightToLeft ? .trailing : .leading, shown.panelWidth ?? 0)
           .overMap(!isLeaving)
+          .onGeometryChange(for: Place.self) {
+            Place(kind: shown.kind, panelWidth: shown.panelWidth, top: $0.frame(in: .global).minY)
+          } action: {
+            place = $0
+          }
       }
     }
+    .onChange(of: isLeaving ? nil : askedPlace, initial: true) { _, place in app.map.askedStop = place }
     .onChange(of: asked, initial: true, change)
     .onChange(of: kind == .step(.building), initial: true) { _, isBuilding in
       if isBuilding {
@@ -327,6 +355,13 @@ struct OpenMapCard: View {
         missingMapSize = await app.shownSizes([id])[id]
       }
     }
+  }
+
+  /// The stop the card asks about: the map shows it over the card.
+  private var askedPlace: MapModel.AskedStop? {
+    guard let place, let shown, place.kind == shown.kind, place.panelWidth == shown.panelWidth,
+          let asked = navigator.askedStop, shown.kind == .missedStop(asked.stop.id) else { return nil }
+    return MapModel.AskedStop(coordinate: asked.stop.coordinate, cardTop: place.top)
   }
 
   /// The one card that stays beside the usual panel for a whole outing.
@@ -368,7 +403,7 @@ struct OpenMapCard: View {
     case .point: app.takePicked
     case .trail: { app.trailPreview.map { app.path = [.trail($0.index)] } }
     case .step(.ready), .step(.starting): { app.path.append(.routeOverview) }
-    case .step, .missingMap: nil
+    case .step, .missedStop, .missingMap: nil
     case .way: { app.wayPreview.map { app.path = [.navigation($0.summary.id)] } }
     case .phoneRoute: app.showWholePhoneRoute
     case .noMaps: openMaps
@@ -381,6 +416,7 @@ struct OpenMapCard: View {
     case .trail: app.trailPreview.map { app.follow($0.trail, type: $0.trail.kind.routeType) }
     case .step(.ready): navigator.start()
     case .step: app.path = [.search]
+    case .missedStop: navigator.skipStop()
     case .way: app.followShownWay()
     case .phoneRoute: app.followPhoneRoute()
     case .missingMap: download()
@@ -408,6 +444,7 @@ struct OpenMapCard: View {
     case .point: point
     case .trail: trail
     case .step(let step): navigator.cardContent(of: step)
+    case .missedStop: missedStop
     case .way: way
     case .phoneRoute: phoneRoute
     case .missingMap: missingMap
@@ -435,6 +472,13 @@ struct OpenMapCard: View {
     let facts = meters.map { facts(meters: $0, ascent: elevation?.ascent) } ?? " "
     return MapCardContent(title: .init(text: preview?.name ?? ""), details: .init(text: facts),
                           main: (preview?.kind.routeType).map { .start($0) })
+  }
+
+  private var missedStop: MapCardContent {
+    let distance = navigator.askedStop.map { WatchDistance(value: $0.meters, unit: .meters).formatted } ?? ""
+    return MapCardContent(title: .init(text: SkipWords.question),
+                          details: .init(text: distance, spoken: Spoken.named("placepage_distance", distance)),
+                          main: .goOn(systemImage: "checkmark", label: SkipWords.skip))
   }
 
   private var way: MapCardContent {

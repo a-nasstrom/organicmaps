@@ -49,6 +49,7 @@ SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, GoOnWithWatch);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, StopPhone);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ClearDirection);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, SkipStop);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, StartGroup);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, RoundTrip);
@@ -151,10 +152,12 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 + (NSArray<NSNumber *> *)outingMenuWhenPhoneGuiding:(BOOL)isPhoneGuiding
                                         hasPosition:(BOOL)hasPosition
                                        hasDirection:(BOOL)hasDirection
+                                        canSkipStop:(BOOL)canSkipStop
 {
   return Numbers(wearable::screen::GetOutingMenu({.m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
                                                   .m_hasPosition = static_cast<bool>(hasPosition),
-                                                  .m_hasDirection = static_cast<bool>(hasDirection)}));
+                                                  .m_hasDirection = static_cast<bool>(hasDirection),
+                                                  .m_canSkipStop = static_cast<bool>(canSkipStop)}));
 }
 
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase

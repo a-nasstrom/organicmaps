@@ -164,6 +164,8 @@ internal class MenuItem(
     val subtitle: String? = null,
     /** Red, as the watchOS menu's destructive stop. */
     val isStop: Boolean = false,
+    /** In place of the [title]. */
+    val words: String? = null,
     val onClick: () -> Unit,
 ) : MenuRow
 
@@ -188,7 +190,7 @@ private fun ListRows.menuItem(item: MenuItem) {
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-            label = { Marquee(stringResource(item.title)) },
+            label = { Marquee(item.words ?: stringResource(item.title)) },
             secondaryLabel = item.subtitle?.let { { Marquee(it) } },
             colors =
                 if (item.isStop) {

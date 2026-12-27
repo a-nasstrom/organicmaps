@@ -50,8 +50,10 @@ public:
   // Another route, by the user.
   void Reset() { *this = MissedStop(); }
 
-  // While the question stands, what would call the user back to the stop keeps quiet, its tap and voice too.
-  bool Mutes(RouteFollower::Notice notice) const;
+  // Told of each notice of the guidance: while the question stands, those that would call the user back to the stop
+  // keep quiet, the tap and the voice alike, and so does "back on the route" after an "off the route" that was not
+  // told.
+  bool Mutes(RouteFollower::Notice notice);
 
 private:
   std::optional<ms::LatLon> m_stop;
@@ -66,5 +68,7 @@ private:
   double m_mostAlongMeters = 0;
   double m_farthestMeters = 0;
   int m_awayPositions = 0;
+  // An "off the route" kept quiet since the last one told.
+  bool m_isOffRouteMuted = false;
 };
 }  // namespace wearable

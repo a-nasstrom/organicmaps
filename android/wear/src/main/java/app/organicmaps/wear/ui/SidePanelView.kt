@@ -74,7 +74,7 @@ internal fun SidePanelView(state: AppState, panel: SidePanel, links: MapLinks) {
     val done = palette.progressDone
     val hasPages = state.navigator.workout.isRunning
     // Choosing a point, the plate has it.
-    val hasMain = hasPages && !state.model.picking.isActive
+    val hasMain = hasPages && !state.model.picking.isActive && state.openCard !is OpenCard.MissedStop
     val main = if (hasMain) rememberMainAction(R.string.details, links.route).modifier else Modifier
     val place =
         PanelPlace(

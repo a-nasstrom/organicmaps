@@ -400,6 +400,7 @@ too.
 | The way of a past workout | its name; its length and climb | green: follows it | its summary |
 | The [phone's route](#the-phones-route) before the start | its length, large; where it goes and the time, else "Route from phone" | green: starts it on the watch | the whole route on the map |
 | A map to download, zoomed in where there is none | its name; its size, the progress or why it failed | green: downloads, again after a failure | nothing |
+| A stop [passed by](#stops-while-navigating) | whether to skip it; how far it is | blue: skips it | nothing |
 | Without maps on the watch | "No maps", "Download maps" | blue: opens Maps | the same |
 | A [way to a route](#the-way-to-a-route) | by its step | by its step | the route's overview |
 
@@ -490,7 +491,9 @@ Garmin "Skip", Kurviger "Skip waypoints"); none skips automatically reliably.
 Core: `MayRemoveStop` (`pick_point.hpp`: a route by the roads, planned or followed); `RouteBuilder::Build` with the
 remaining checkpoints.
 
-A stop passed by (in the core only, `wearable::MissedStop`; no watch asks yet): one question whether to skip it.
+A stop passed by (`wearable::MissedStop`): one tap, no voice, and
+[the one card over the map](#the-one-card-over-the-map) asks whether to skip it, with how far it is, straight. The card
+stands until answered or until the question goes by itself.
 - When all is true for 3 positions in a row: the user is farther from the stop in a straight line than the nearest they
   came since they left the way to it, by 40 m, 40 % of that nearest distance or twice the GPS's accuracy, the largest;
   and they are off the route for sure, or the way along it, the rebuilt one's too, got 50 m longer than it was. So a
@@ -499,8 +502,17 @@ A stop passed by (in the core only, `wearable::MissedStop`; no watch asks yet): 
   route, and 50 m and 20 % nearer in a straight line. Closed by the user, this stop is not asked about any more. A
   rebuild changes nothing in it: it lives beside `RouteRebuild`.
 - Only the next stop of a route by the roads: not the finish, the approach, a trail, a track or the phone's route.
-- While it stands, "Turn around", "Off route" and "Recalculating" are not shown (`Notice::StopMissed`, `GetNotice`) nor
-  tapped (`MissedStop::Mutes`): they lead back to the stop. A lost position is.
+- While it stands, "Turn around", "Off route" and "Recalculating" are not shown (`GetNotice`), nor are they and "Back on
+  the route" tapped or said (`MissedStop::Mutes`): they lead back to the stop. The turns, a lost position, a lap, a mark
+  and the sunset are told as ever.
+- Yes, by the card's button, Double Tap or "Skip the stop" of the outing's menu (there without the question too):
+  `Navigator.skipStop`, `Guide.skipStop`. A route on through the rest, the way the user goes, not back; the old one is
+  followed until it is there and stays when none is found, the question with it. The cross and the swipe back: no.
+- What the user opened (a point being chosen, a place's card, a list, the menu) is over it: it waits under. With the
+  wrist down it is told without buttons.
+- The map meanwhile: the followed position at 0.45 of the height (`GetFollowedAnchor`), without the name of its way, and
+  zoomed out once for the stop to be seen over the card with 30 % to spare; not where more than two levels are needed,
+  nor soon after a zoom by the user (`GetAskedZoom`). Both go back with the answer; no auto zoom meanwhile.
 - Our choice of the numbers, by walks simulated over Carinthia on foot and by bicycle: never asked in 2800 walks along
   the line; asked in the median 130-230 m (100-175 s) past a stop 30-200 m aside on foot, 160-310 m (36-68 s) by
   bicycle.
@@ -512,7 +524,9 @@ Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`,
 `AppState.takePicked`.
 
 Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; `missed_stop_tests.cpp`
-(`MissedStop_RealMap` on the real map), `SidePanel_Notice`; the rest are regression checks.
+(`MissedStop_RealMap` on the real map), `SidePanel_Notice`, `NavigationScreen_StopAskedAnchor`,
+`NavigationScreen_AskedZoom`, `WatchBridge_MissedStop`, `WearBridge_MissedStop`, `OpenCardTest`; the rest are
+regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
 mark is offered; pick a stop: removing it rebuilds the route and the navigation goes on.

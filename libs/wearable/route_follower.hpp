@@ -139,6 +139,8 @@ public:
   uint32_t GetOffRouteCount() const { return m_offRouteCount; }
   // The direction the user goes off the route for sure, degrees clockwise from the north; none on it or not known.
   std::optional<double> GetOffRouteCourse() const;
+  // The same on the route too.
+  std::optional<double> GetLastCourse() const;
 
 private:
   Notice GetNotice(routing::turns::TurnItem const & turn, double distanceMeters, double speedMps);

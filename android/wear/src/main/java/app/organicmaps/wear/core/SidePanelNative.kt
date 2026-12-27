@@ -134,9 +134,17 @@ internal object SidePanelNative {
     @JvmStatic
     external fun nativeCards(session: Long, backSetting: Int, countsLaps: Boolean): IntArray
 
-    /** wearable::screen::GetNotice, as [PanelNotice]; the panel's turn, NaN without one. */
+    /**
+     * wearable::screen::GetNotice, as [PanelNotice]; the panel's turn, NaN without one; [isStopAsked]: the card asks
+     * whether to skip a stop.
+     */
     @JvmStatic
-    external fun nativeNotice(waiting: IntArray, metersToTurn: Double, isTurnEmphasised: Boolean): Int
+    external fun nativeNotice(
+        waiting: IntArray,
+        metersToTurn: Double,
+        isTurnEmphasised: Boolean,
+        isStopAsked: Boolean,
+    ): Int
 
     /** wearable::screen::GetMinimalPanel, by [Input] and [Minimal]. */
     @JvmStatic

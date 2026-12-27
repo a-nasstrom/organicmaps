@@ -258,9 +258,27 @@ UNIT_TEST(MissedStop_MutesTheWayBack)
   TEST(missed.Mutes(Notice::TurnAround), ());
   TEST(missed.Mutes(Notice::OffRoute), ());
   TEST(!missed.Mutes(Notice::Turn), ());
-  TEST(!missed.Mutes(Notice::BackOnRoute), ());
+  TEST(!missed.Mutes(Notice::Approaching), ());
+  TEST(missed.Mutes(Notice::BackOnRoute), ());
   missed.Close();
   TEST(!missed.Mutes(Notice::TurnAround), ());
+  TEST(!missed.Mutes(Notice::BackOnRoute), ());
+
+  // "Off the route" not told, so "back on the route" is not either, the question closed meanwhile; the next ones are.
+  missed.Reset();
+  TEST(PassBy(missed, 50, 300), ());
+  TEST(missed.Mutes(Notice::OffRoute), ());
+  missed.Close();
+  TEST(missed.Mutes(Notice::BackOnRoute), ());
+  TEST(!missed.Mutes(Notice::OffRoute), ());
+  TEST(!missed.Mutes(Notice::BackOnRoute), ());
+  // Told again after the question, off the route all the while: back on it is told.
+  missed.Reset();
+  TEST(PassBy(missed, 50, 300), ());
+  TEST(missed.Mutes(Notice::OffRoute), ());
+  missed.Close();
+  TEST(!missed.Mutes(Notice::OffRoute), ());
+  TEST(!missed.Mutes(Notice::BackOnRoute), ());
 }
 
 struct RealWalk

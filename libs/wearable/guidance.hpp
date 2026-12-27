@@ -120,6 +120,8 @@ public:
   uint32_t GetOffRouteCount() const;
   // Of the same, for the way built anew from there (RouteBuilder::Build).
   std::optional<double> GetOffRouteCourse() const;
+  // On the route too: for the one without a stop the user skips and goes on, which should not turn them around.
+  std::optional<double> GetLastCourse() const;
 
   // The user's pace on the route's grades: the route's time to its end is the user's, learned on the way.
   void SetPace(PersonalPace && pace) { m_pace = std::move(pace); }

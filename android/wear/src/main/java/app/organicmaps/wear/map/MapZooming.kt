@@ -1,6 +1,7 @@
 package app.organicmaps.wear.map
 
 import android.os.SystemClock
+import app.organicmaps.wear.core.WearMapNative
 
 /** The map's zoom: the animation to another, and when it changed last, by the user's hand too. */
 internal class MapZooming {
@@ -25,6 +26,10 @@ internal class MapZooming {
     val isSettling: Boolean get() = SystemClock.uptimeMillis() - changedAt < SETTLE_MS
 
     val secondsSinceByHand: Double get() = (SystemClock.uptimeMillis() - byHandAt) / MS_PER_S
+
+    /** The zoom an outing asks for; null to stay. */
+    fun auto(isBicycle: Boolean, speed: Double): Double? =
+        WearMapNative.nativeAutoZoom(target, isBicycle, speed, secondsSinceByHand).takeIf { it != target }
 
     /** The auto zoom waits, the ring of scale is shown. */
     fun byHand() {

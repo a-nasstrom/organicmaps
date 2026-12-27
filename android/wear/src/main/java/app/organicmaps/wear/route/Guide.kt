@@ -53,6 +53,19 @@ internal class Guide(
         private set
     private var nearPoint: AheadPoint? = null
 
+    /** The next stop, passed by and left behind: the map's card asks whether to skip it. */
+    val missedStop = MissedStop(navigator)
+
+    // The route on without the next stop is being built: the old one is followed until it is there.
+    private var isSkipping = false
+
+    /** The next stop, only while going: the finish is never skipped. */
+    val stopToSkip: Navigator.Point?
+        get() =
+            navigator.stops.firstOrNull()?.takeIf {
+                navigator.phase == Navigator.Phase.NAVIGATING && navigator.canRemoveStop && !isSkipping
+            }
+
     /** Meters of the route done; null on the approach and before the first position. */
     val passedMeters: Double?
         get() {
@@ -83,10 +96,13 @@ internal class Guide(
     fun step(): GuidanceStep? {
         val now = state
         val told = passingStep()
+        val asked = missedStop.asked
         return when {
-            isRerouting -> GuidanceStep.Rerouting
+            isRerouting && asked == null -> GuidanceStep.Rerouting
 
             told == GuidanceStep.RouteStart || told == GuidanceStep.StopReached -> told
+
+            asked != null -> GuidanceStep.StopMissed(asked.meters)
 
             now == null -> null
 
@@ -175,6 +191,8 @@ internal class Guide(
         main.removeCallbacks(restTick)
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
+        missedStop.reset()
+        isSkipping = false
         toldLight = Navigator.Light.DAY
         isDaylightPending = false
         ahead = Ahead()
@@ -250,13 +268,31 @@ internal class Guide(
         newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }
         showPendingDaylight()
         model.setRouteSnap(newState.snap)
-        // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
-        taps.play(newState.notice, newState.turn)
-        voice.say(newState.voiceText)
+        tell(newState, location)
         if (!newState.isOnApproach) {
             checkEachMinute()
             tellNearAhead()
         }
+        if (!isSkipping) rebuildWhenLost(newState, location)
+        onProgress?.invoke()
+    }
+
+    // The taps and the voice. A stop passed by: one tap, no voice, and nothing of the way back to it until the user
+    // answers.
+    private fun tell(newState: NavigationState, location: Location) {
+        val isAskedNow = missedStop.onPosition(newState, location)
+        val isMuted = missedStop.mutes(newState.notice)
+        if (isAskedNow) {
+            taps.play(Notice.OFF_ROUTE, Turn.NONE)
+        } else if (!isMuted) {
+            // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
+            taps.play(newState.notice, newState.turn)
+        }
+        if (!isMuted) voice.say(newState.voiceText)
+        missedStop.show(location, isSkipping)
+    }
+
+    private fun rebuildWhenLost(newState: NavigationState, location: Location) {
         // Off it for sure where the core builds anew (Guidance: the approach, a route by the roads; a trail or a track
         // is followed, the panel leads back to it), as the phone rebuilds, when the core's pauses allow
         // (wearable::RouteRebuild).
@@ -285,7 +321,54 @@ internal class Guide(
         }
         couldNotRebuild = RouterNative.nativeRebuildCouldNot(rebuild)
         isNoMapToRebuild = couldNotRebuild && RouterNative.nativeRebuildNoMap(rebuild)
-        onProgress?.invoke()
+    }
+
+    /**
+     * On from where the user is, the way they go, through the rest of the stops. The old route is followed until the
+     * new one is there, and stays when none is found: the question then stands again.
+     */
+    fun skipStop() {
+        val stop = stopToSkip ?: return
+        val finish = navigator.destination ?: return
+        val location = model.lastLocation ?: return
+        if (state?.isOnApproach == true) return navigator.removeStop(stop)
+        isSkipping = true
+        missedStop.hide()
+        isRerouting = true
+        val number = session
+        val points = pointsFrom(location, navigator.stops.drop(1), finish)
+        val type = navigator.type
+        router.run({ handle ->
+            val code = buildRoute(handle, type, points, user = null, isGoingOn = true)
+            code to if (code == RouteResult.SUCCESS) RouteData.of(handle) else null
+        }) { result ->
+            // Another route meanwhile, by the user.
+            if (number != session) return@run
+            isSkipping = false
+            isRerouting = false
+            val (code, route) = result ?: (RouteResult.ERROR to null)
+            if (route == null) {
+                if (code != RouteResult.CANCELLED) navigator.errorMessage = code.messageKey
+                missedStop.show(model.lastLocation ?: location, isHidden = false)
+                return@run
+            }
+            missedStop.reset()
+            if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
+            // Not when it was reached meanwhile.
+            if (navigator.stops.firstOrNull()?.id == stop.id) navigator.passStop()
+            follow(route, location)
+        }
+    }
+
+    private fun pointsFrom(location: Location, stops: List<Navigator.Point>, finish: Navigator.Point) =
+        listOf(location.latitude to location.longitude) + stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
+
+    private fun follow(route: RouteData, location: Location, hasNewLine: Boolean = true) {
+        navigator.didRebuild(route)
+        if (hasNewLine) findAhead()
+        // The latest position, not the one from before the build: an old one would begin the quiet seconds after
+        // the new route in the past (review 5, P2-1).
+        update(model.lastLocation ?: location)
     }
 
     /**
@@ -325,11 +408,11 @@ internal class Guide(
             }
         isRerouting = true
         // A new approach quietly: the route is not entered yet, nothing is said off it (run G2), as on watchOS; nor
-        // in a break of a way back, where the way was only a proposal.
-        if (!onlyApproach && !isInBreak) voice.say(router.recalculatingText)
+        // in a break of a way back, where the way was only a proposal; nor while the user is asked about a stop.
+        if (!onlyApproach && !isInBreak && !missedStop.isAsked) voice.say(router.recalculatingText)
         val number = session
         val start = location.latitude to location.longitude
-        val points = listOf(start) + navigator.stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
+        val points = pointsFrom(location, navigator.stops, finish)
         val type = navigator.type
         router.run({ handle ->
             val code =
@@ -346,14 +429,9 @@ internal class Guide(
             if (code == RouteResult.SUCCESS) RouteData.of(handle) else null
         }) { route ->
             if (number != session) return@run
-            isRerouting = false
+            isRerouting = isSkipping
             RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), route != null)
-            if (route == null) return@run
-            navigator.didRebuild(route)
-            if (!onlyApproach) findAhead()
-            // The latest position, not the one from before the build: an old one would begin the quiet seconds after
-            // the new route in the past (review 5, P2-1).
-            update(model.lastLocation ?: location)
+            if (route != null) follow(route, location, hasNewLine = !onlyApproach)
         }
     }
 

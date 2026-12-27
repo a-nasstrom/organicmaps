@@ -42,13 +42,13 @@ struct AlwaysOnScreen: View {
     guard navigator.phase == .navigating else { return 60 }
     let isNear = details?.distanceToTurn.map { WatchPosition.isTurnNear($0.meters) } ?? false
     let tellsState = navigator.isRerouting || navigator.isRouteStarted || navigator.reached != nil
-      || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
+      || navigator.askedStop != nil || navigator.isWrongWay || navigator.isPositionLost || details?.distanceToRoute != nil
     return isNear || tellsState ? 1 : 10
   }
 
   /// As the panel at the top of the map, without the arrow back to the route: the compass is off.
   @ViewBuilder private var step: some View {
-    if navigator.isRerouting {
+    if navigator.isRerouting, navigator.askedStop == nil {
       state(L("watch_rerouting"), "arrow.triangle.2.circlepath", palette.accent)
     } else if navigator.isPositionLost {
       state(L("watch_waiting_for_gps"), "location.slash.fill", palette.accent)
@@ -56,6 +56,9 @@ struct AlwaysOnScreen: View {
       state(L("watch_route_start"), "flag.fill", palette.good)
     } else if let reached = navigator.reached {
       state(L(reached.rawValue), "checkmark.circle.fill", palette.good)
+    } else if let asked = navigator.askedStop {
+      state("\(SkipWords.question) · \(WatchDistance(value: asked.meters, unit: .meters).formatted)", "forward.end.fill",
+            palette.accent)
     } else if navigator.isWrongWay {
       state(L("watch_turn_around"), "arrow.uturn.backward", palette.accent)
     } else if let details, let distance = details.distanceToRoute {

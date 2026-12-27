@@ -16,8 +16,10 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.SkipWords
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.WorkoutSummary
+import java.util.UUID
 
 /**
  * What the one card at the bottom of the map is of, as MapCardKind in the watchOS app; a place has its own, with a
@@ -30,6 +32,9 @@ internal sealed interface OpenCard {
     data class OfTrail(val trail: Trail) : OpenCard
 
     data class Step(val step: RouteStep) : OpenCard
+
+    /** Passed by and left behind: whether to skip it. */
+    data class MissedStop(val id: UUID) : OpenCard
 
     /** Of a past workout. */
     data class Way(val way: WorkoutSummary) : OpenCard
@@ -58,6 +63,7 @@ internal data class Openable(
     val hasPlace: Boolean = false,
     val trail: Trail? = null,
     val step: RouteStep? = null,
+    val askedStop: UUID? = null,
     val way: WorkoutSummary? = null,
     val hasPhoneRoute: Boolean = false,
     val isPhoneGuiding: Boolean = false,
@@ -78,6 +84,7 @@ internal data class Openable(
                 hasPlace -> null
                 isIdle && trail != null -> OpenCard.OfTrail(trail)
                 step != null -> OpenCard.Step(step)
+                askedStop != null -> OpenCard.MissedStop(askedStop)
                 else -> shownCard.takeIf { isIdle && !isRecording && !isPhoneGuiding } ?: noMaps
             }
         }
@@ -99,6 +106,7 @@ internal val AppState.openCard: OpenCard?
             // Without the location access or with the location off no position will come: only a start on the map
             // helps.
             step = navigator.step(canLocate = locationLack == null),
+            askedStop = navigator.guide.missedStop.asked?.id,
             way = trails.way,
             hasPhoneRoute = isShowingPhoneRoute,
             isPhoneGuiding = isPhoneGuiding,
@@ -113,6 +121,7 @@ internal fun AppState.close(card: OpenCard) = when (card) {
     OpenCard.Point -> model.cancelPicking()
     is OpenCard.OfTrail, is OpenCard.Way -> trails.show(null)
     is OpenCard.Step -> navigator.goBack(card.step)
+    is OpenCard.MissedStop -> navigator.guide.missedStop.close()
     OpenCard.PhoneRoute -> hidePhoneRoute()
     is OpenCard.MapToGet -> declineMissingMap()
     OpenCard.NoMaps -> Unit
@@ -173,6 +182,8 @@ private fun actions(state: AppState, card: OpenCard?, title: String, links: MapL
 
         is OpenCard.Step -> stepActions(state.navigator, card.step, links)
 
+        is OpenCard.MissedStop -> MapCardActions(open = null, main = state.navigator.guide::skipStop)
+
         is OpenCard.Way -> MapCardActions(links.shownWay, { trails.followWay(title) })
 
         OpenCard.PhoneRoute -> {
@@ -201,6 +212,8 @@ private fun cardContent(state: AppState, card: OpenCard): MapCardContent = when 
     is OpenCard.OfTrail -> trailContent(state, card)
 
     is OpenCard.Step -> state.navigator.cardContent(card.step, card)
+
+    is OpenCard.MissedStop -> missedStopContent(state, card)
 
     is OpenCard.Way -> wayContent(card)
 
@@ -245,6 +258,17 @@ private fun trailContent(state: AppState, card: OpenCard.OfTrail): MapCardConten
         MapCardContent.Line(card.trail.name),
         below = MapCardContent.Line(facts),
         main = MapCardContent.Main.Start(card.trail.kind.routeType.icon),
+    )
+}
+
+@Composable
+private fun missedStopContent(state: AppState, card: OpenCard.MissedStop): MapCardContent {
+    val distance = PlaceTexts.distance(state.navigator.guide.missedStop.asked?.meters ?: 0.0)
+    return MapCardContent(
+        card,
+        MapCardContent.Line(SkipWords.QUESTION),
+        below = MapCardContent.Line(distance, LocalContext.current.named(R.string.placepage_distance, distance)),
+        main = MapCardContent.Main.GoOn(R.drawable.ic_check, R.string.placepage_remove_stop),
     )
 }
 

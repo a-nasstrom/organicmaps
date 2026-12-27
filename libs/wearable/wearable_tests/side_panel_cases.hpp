@@ -44,11 +44,13 @@ parity::Line ToLine(wearable::screen::MapState const & state);
 wearable::screen::MapState ToMapState(parity::Line const & line);
 parity::Line ToLine(wearable::screen::PanelShow show);
 
-// "notice_in": the turn's meters and emphasis, then the notices that wait; "notice": the one told.
+// "notice_in": the turn's meters and emphasis, whether the card asks about a stop, then the notices that wait;
+// "notice": the one told.
 struct NoticeInput
 {
   std::optional<wearable::screen::SidePanel::Turn> m_turn;
   std::vector<wearable::screen::Notice> m_waiting;
+  bool m_isStopAsked = false;
 };
 parity::Line ToLine(NoticeInput const & input);
 NoticeInput ToNoticeInput(parity::Line const & line);

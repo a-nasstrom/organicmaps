@@ -72,6 +72,46 @@ internal object RouterNative {
      */
     const val REBUILD_COULD_NOT = 2
 
+    /** Whether to ask about the next stop passed by (wearable::MissedStop); destroyed by [nativeMissedDestroy]. */
+    @JvmStatic
+    external fun nativeMissedCreate(): Long
+
+    @JvmStatic
+    external fun nativeMissedDestroy(missed: Long)
+
+    /**
+     * A position while guided; the stop NaN without one that may be taken out, the meters along the route to it NaN
+     * when not known. True when the question comes with it.
+     */
+    @JvmStatic
+    @Suppress("LongParameterList")
+    external fun nativeMissedOnPosition(
+        missed: Long,
+        lat: Double,
+        lon: Double,
+        accuracy: Double,
+        stopLat: Double,
+        stopLon: Double,
+        metersToStop: Double,
+        offRoute: Boolean,
+    ): Boolean
+
+    /** The question stands. */
+    @JvmStatic
+    external fun nativeMissedIsAsked(missed: Long): Boolean
+
+    /** By the user: this stop is not asked about any more. */
+    @JvmStatic
+    external fun nativeMissedClose(missed: Long)
+
+    /** Another route, by the user. */
+    @JvmStatic
+    external fun nativeMissedReset(missed: Long)
+
+    /** Asked of each [app.organicmaps.wear.route.Notice] by its ordinal: neither its tap nor its voice. */
+    @JvmStatic
+    external fun nativeMissedMutes(missed: Long, notice: Int): Boolean
+
     /** On the map's data (WearMapNative.nativeCreate's handle). */
     @JvmStatic
     external fun nativeCreate(map: Long): Long
@@ -89,7 +129,7 @@ internal object RouterNative {
 
     /**
      * Through the points: the start, the stops, the finish (RouteType ordinal); with the user's position, the approach
-     * from it to a chosen start. A RouteResult ordinal.
+     * from it to a chosen start; [isGoingOn]: a stop skipped, the user goes on the way they go. A RouteResult ordinal.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -101,6 +141,7 @@ internal object RouterNative {
         hasUser: Boolean,
         userLat: Double,
         userLon: Double,
+        isGoingOn: Boolean,
     ): Int
 
     /** A new approach from where the user is to the route's start, the route kept. A RouteResult ordinal. */

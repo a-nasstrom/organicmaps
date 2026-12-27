@@ -2,6 +2,7 @@
 
 #include "wearable/navigation_screen.hpp"
 #include "wearable/position_heading.hpp"
+#include "wearable/scale_ring.hpp"
 #include "wearable/tilt.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -453,6 +454,94 @@ UNIT_TEST(NavigationScreen_FollowedAnchor)
   }
   // A panel so wide that no height is left on the circle: the middle, not a broken number.
   testPx({384, 384}, GetFollowedAnchor({384, 384}, true, 0.6, true), 0.8, 0.5);
+}
+
+// While the card asks about a stop: up to where the cross and the card leave the map free, turned or not.
+UNIT_TEST(NavigationScreen_StopAskedAnchor)
+{
+  for (auto const & [size, isRound] : {std::pair{m2::PointD(384, 384), true}, {m2::PointD(324, 394), false}})
+  {
+    for (double const panel : {0.0, 0.32})
+    {
+      auto const anchor = GetFollowedAnchor(size, isRound, panel, true /* isLow */, true /* isStopAsked */);
+      TEST_EQUAL(anchor, GetFollowedAnchor(size, isRound, panel, false, true), (size));
+      TEST_ALMOST_EQUAL_ABS(anchor.y, kAskedHeight, 1 / size.y, (size));
+      TEST_EQUAL(anchor.x, GetFollowedAnchor(size, isRound, panel, true).x, (size));
+    }
+  }
+}
+
+UNIT_TEST(NavigationScreen_AskedZoom)
+{
+  double constexpr kTile = 384, kLongAgo = 1e9;
+  m2::PointD const size(324, 394);
+  double const cardTop = 286;
+  ms::LatLon const position(46.62, 14.30);
+  auto const at = [&](double north, double east)
+  { return mercator::ToLatLon(mercator::GetSmPoint(mercator::FromLatLon(position), east, north)); };
+  auto const flat = [](double) { return 0.0; };
+  auto const walk = [](double zoom) { return wearable::GetTiltDegrees(true, false /* isBicycle */, zoom); };
+  auto const zoomTo = [&](ms::LatLon const & stop, double heading, auto const & tilt)
+  {
+    return GetAskedZoom(18,
+                        {.m_position = position,
+                         .m_stop = stop,
+                         .m_heading = heading,
+                         .m_sizePx = size,
+                         .m_cardTopPx = cardTop,
+                         .m_tileSizePx = kTile},
+                        kLongAgo, tilt);
+  };
+  double const pxPerMeter = 1 / wearable::GetMetersPerPixel(position.m_lat, 18, kTile);
+  double const below = cardTop - kAskedHeight * size.y;
+  // Behind the user, whichever way they go: so far as fits with the spare, the zoom stays; twice as far, a level out.
+  double const fits = below / (1 + kAskedSpare) / pxPerMeter - 1;
+  for (auto const & [stop, heading] : {std::pair{at(-fits, 0), 0.0}, {at(0, -fits), 90.0}, {at(fits, 0), 180.0}})
+    TEST_EQUAL(zoomTo(stop, heading, flat), 18, (heading));
+  TEST_EQUAL(zoomTo(at(0, -2 * fits), 90, flat), 17, ());
+  TEST_EQUAL(zoomTo(at(-3.9 * fits, 0), 0, flat), 16, ());
+  // Two levels are not enough: untouched.
+  TEST_EQUAL(zoomTo(at(-4.2 * fits, 0), 0, flat), 18, ());
+  // Leaned back, more is seen ahead.
+  TEST_LESS(zoomTo(at(1.8 * fits, 0), 0, flat), 18, ());
+  TEST_EQUAL(zoomTo(at(1.8 * fits, 0), 0, walk), 18, ());
+  // Ahead of the user or aside there is more room.
+  TEST_EQUAL(zoomTo(at(1.4 * fits, 0), 0, flat), 18, ());
+  double const aside = size.x / 2 / (1 + kAskedSpare) / pxPerMeter - 1;
+  TEST_EQUAL(zoomTo(at(0, aside), 0, flat), 18, ());
+  // Out of the rim of a round screen, though not of its square.
+  for (bool const isRound : {false, true})
+  {
+    auto const px = [&](double pixels) { return pixels / (1 + kAskedSpare) / pxPerMeter; };
+    double const zoom = GetAskedZoom(18,
+                                     {.m_position = position,
+                                      .m_stop = at(-px(95), px(185)),
+                                      .m_sizePx = {384, 384},
+                                      .m_isRound = isRound,
+                                      .m_cardTopPx = 286,
+                                      .m_tileSizePx = kTile},
+                                     kLongAgo, flat);
+    TEST_EQUAL(zoom < 18, isRound, (zoom));
+  }
+  // Beside a panel not under it.
+  TEST_LESS(GetAskedZoom(18,
+                         {.m_position = position,
+                          .m_stop = at(0, -aside),
+                          .m_sizePx = size,
+                          .m_panelWidth = 0.38,
+                          .m_cardTopPx = cardTop,
+                          .m_tileSizePx = kTile},
+                         kLongAgo, flat),
+            18, ());
+  // The zoom of the user's own is left.
+  TEST_EQUAL(GetAskedZoom(18,
+                          {.m_position = position,
+                           .m_stop = at(-2 * fits, 0),
+                           .m_sizePx = size,
+                           .m_cardTopPx = cardTop,
+                           .m_tileSizePx = kTile},
+                          kAutoZoomWaitSeconds - 1, flat),
+             18, ());
 }
 
 UNIT_TEST(NavigationScreen_NameIsWholeOrHidden)
