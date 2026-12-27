@@ -850,8 +850,8 @@ Rules: the core's, one for both watches.
 
 Core: `screen_lists.*` (`GetMenu`, `MenuEntry`: `StartGroup`, `PlaceGroup`, `MoreGroup`).
 
-watchOS: `MenuScreen` and `TrailsScreen` (`ListScreens.swift`), `RowGroup`, of the settings too. String
-`watch_route_to_place`.
+watchOS: `MenuScreen` and `TrailsScreen` (`ListScreens.swift`), `RowGroup`, of the settings too. Strings
+`watch_menu_start`, `watch_route_to_place`, `watch_menu_more`.
 
 Wear OS: `MainMenu` (`WearApp.kt`), `MenuScreen`, `MenuHeader` (`ListScreens.kt`), `TrailsScreen` (`TrailScreens.kt`).
 

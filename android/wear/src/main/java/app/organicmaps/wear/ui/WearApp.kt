@@ -243,7 +243,7 @@ private fun menuItem(
         ScreenLists.MenuEntry.STOP_PHONE,
         -> firstMenuItem(entry, state, links)
 
-        ScreenLists.MenuEntry.START_GROUP -> MenuHeader(stringResource(R.string.p2p_start))
+        ScreenLists.MenuEntry.START_GROUP -> MenuHeader(stringResource(R.string.watch_menu_start))
 
         ScreenLists.MenuEntry.RECORD ->
             MenuItem(R.drawable.ic_record, R.string.start_track_recording, onClick = go(Screen.START_WORKOUT))
@@ -273,7 +273,7 @@ private fun menuItem(
         ScreenLists.MenuEntry.TRAILS ->
             MenuItem(R.drawable.ic_hiking, R.string.watch_trails_nearby, onClick = go(Screen.TRAILS))
 
-        ScreenLists.MenuEntry.MORE_GROUP -> MenuHeader(stringResource(R.string.placepage_more_button))
+        ScreenLists.MenuEntry.MORE_GROUP -> MenuHeader(stringResource(R.string.watch_menu_more))
 
         ScreenLists.MenuEntry.HISTORY -> MenuItem(
             R.drawable.ic_history,

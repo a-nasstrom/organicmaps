@@ -21007,7 +21007,7 @@ zh-Hans = 秒
 zh-Hant = 秒
 
 [placepage_more_button]
-tags = android-app,android-wear,apple-maps,qt,apple-watch
+tags = android-app,apple-maps,qt
 en = More
 af = Meer
 ar = المزيد

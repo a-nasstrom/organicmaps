@@ -52,9 +52,9 @@ struct MenuScreen: View {
   /// Nil for a row that is no group's header.
   private func title(of header: WatchMenuEntry) -> String? {
     switch header {
-    case .startGroup: L("p2p_start")
+    case .startGroup: L("watch_menu_start")
     case .placeGroup: L("watch_route_to_place")
-    case .moreGroup: L("placepage_more_button")
+    case .moreGroup: L("watch_menu_more")
     default: nil
     }
   }
