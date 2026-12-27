@@ -3,6 +3,7 @@
 #include "wearable/navigation_screen.hpp"
 
 #include "base/assert.hpp"
+#include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
@@ -177,9 +178,10 @@ std::string GetArrivalText(time_t arrival, int32_t utcOffsetSeconds, bool is24Ho
 
 Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::Turn> const & turn)
 {
+  bool const isStopMissed = base::IsExist(waiting, Notice::StopMissed);
   auto notice = Notice::None;
   for (auto const w : waiting)
-    if (w != Notice::None && (notice == Notice::None || w < notice))
+    if (w != Notice::None && !(isStopMissed && w == Notice::Rerouting) && (notice == Notice::None || w < notice))
       notice = w;
   if (notice > Notice::OffRoute && turn && turn->m_isEmphasised)
     return Notice::None;
@@ -261,6 +263,7 @@ std::string DebugPrint(Notice notice)
   case Notice::RouteNotRestored: return "RouteNotRestored";
   case Notice::Rerouting: return "Rerouting";
   case Notice::PositionLost: return "PositionLost";
+  case Notice::StopMissed: return "StopMissed";
   case Notice::WrongWay: return "WrongWay";
   case Notice::OffRoute: return "OffRoute";
   case Notice::RouteStart: return "RouteStart";

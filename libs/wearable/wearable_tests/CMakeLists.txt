@@ -9,6 +9,7 @@ set(SRC
   look_tests.cpp
   map_labels_tests.cpp
   maps_catalog_tests.cpp
+  missed_stop_tests.cpp
   navigation_screen_tests.cpp
   pick_point_tests.cpp
   place_info_tests.cpp

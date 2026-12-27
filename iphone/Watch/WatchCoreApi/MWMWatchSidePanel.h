@@ -27,6 +27,7 @@ typedef NS_ENUM(NSInteger, MWMWatchNotice) {
   MWMWatchNoticeRouteNotRestored,
   MWMWatchNoticeRerouting,
   MWMWatchNoticePositionLost,
+  MWMWatchNoticeStopMissed,
   MWMWatchNoticeWrongWay,
   MWMWatchNoticeOffRoute,
   MWMWatchNoticeRouteStart,

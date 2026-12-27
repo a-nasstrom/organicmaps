@@ -36,6 +36,7 @@ SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, None);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteNotRestored);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Rerouting);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, PositionLost);
+SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, StopMissed);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, WrongWay);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, OffRoute);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteStart);

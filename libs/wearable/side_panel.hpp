@@ -238,6 +238,8 @@ enum class Notice : uint8_t
   RouteNotRestored,
   Rerouting,
   PositionLost,
+  // Whether to skip the stop passed by (MissedStop): the ones that would lead back to it, Rerouting too, wait.
+  StopMissed,
   WrongWay,
   OffRoute,
   // An emphasised turn comes here: nothing below is told over it.

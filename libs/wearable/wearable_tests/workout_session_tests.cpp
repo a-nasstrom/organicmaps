@@ -8,6 +8,7 @@
 #include "indexer/data_source.hpp"
 #include "platform/platform.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
 #include "geometry/mercator.hpp"
 
 #include <cmath>

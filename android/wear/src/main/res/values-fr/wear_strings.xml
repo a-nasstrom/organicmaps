@@ -289,7 +289,7 @@
     <!-- Wear OS app: the route planned or followed on the phone, shown on the watch's map from the menu; also the name of that route when the watch follows it. -->
     <string name="watch_route_from_phone">Itinéraire du téléphone</string>
     <!-- Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. -->
-    <string name="watch_trails_nearby">Itinéraires à proximité</string>
+    <string name="watch_trails_nearby">Sentiers à proximité</string>
     <!-- Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. -->
     <string name="watch_terrain">Relief</string>
     <!-- Apple Watch app settings: taps on the wrist before turns while navigating, instead of the phone's voice instructions. -->
