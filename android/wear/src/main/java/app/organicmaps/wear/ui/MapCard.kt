@@ -168,8 +168,8 @@ private fun MainButton(main: MapCardContent.Main, isEnabled: Boolean, onClick: (
 @Composable
 private fun Ring(ring: @Composable (Modifier) -> Unit) {
     Box(Modifier.size(touchTarget()).keepTouches(), Alignment.Center) {
-        val plate = palette.panel.copy(alpha = PANEL_ALPHA)
-        Box(Modifier.size(RIM_BUTTON).overMap().background(plate, CircleShape), Alignment.Center) {
+        // Opaque: the map's names were read through the thin ring.
+        Box(Modifier.size(RIM_BUTTON).overMap().background(palette.panel, CircleShape), Alignment.Center) {
             ring(Modifier.size(RING))
         }
     }
