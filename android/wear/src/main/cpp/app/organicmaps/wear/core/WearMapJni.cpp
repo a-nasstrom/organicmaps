@@ -9,6 +9,7 @@
 #include "wearable/power_policy.hpp"
 #include "wearable/scale_ring.hpp"
 #include "wearable/screen_lists.hpp"
+#include "wearable/tile_plan.hpp"
 #include "wearable/wearable_framework.hpp"
 
 #include "wearable/place_info.hpp"
@@ -215,6 +216,53 @@ JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativ
   jfloatArray array = env->NewFloatArray(static_cast<jsize>(tiles.size()));
   env->SetFloatArrayRegion(array, 0, static_cast<jsize>(tiles.size()), tiles.data());
   return array;
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTilePlan(
+    JNIEnv * env, jclass, jlong handle, jdouble lat, jdouble lon, jdouble zoom, jint width, jint height,
+    jdouble heading, jfloat centerOffsetXPx, jfloat centerOffsetYPx, jdouble tiltDegrees, jint marginPx, jint step,
+    jintArray rendered)
+{
+  std::vector<int32_t> keys(env->GetArrayLength(rendered));
+  env->GetIntArrayRegion(rendered, 0, static_cast<jsize>(keys.size()), keys.data());
+  std::vector<int32_t> const plan = Map(handle).GetTilePlan(
+      MakeView(lat, lon, zoom, width, height, heading, centerOffsetXPx, centerOffsetYPx, tiltDegrees, marginPx),
+      static_cast<wearable::TileStep>(step), keys);
+  jintArray array = env->NewIntArray(static_cast<jsize>(plan.size()));
+  env->SetIntArrayRegion(array, 0, static_cast<jsize>(plan.size()), plan.data());
+  return array;
+}
+
+// Which tiles it is time for (wearable::TilePacer); never freed.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTilePacerCreate(JNIEnv *, jclass)
+{
+  return reinterpret_cast<jlong>(new wearable::TilePacer());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTilePacerOnZoom(JNIEnv *, jclass, jlong pacer,
+                                                                                          jdouble now)
+{
+  reinterpret_cast<wearable::TilePacer *>(pacer)->OnZoom(now);
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTilePacerOnDrag(JNIEnv *, jclass, jlong pacer,
+                                                                                          jdouble now)
+{
+  reinterpret_cast<wearable::TilePacer *>(pacer)->OnDrag(now);
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTilePacerStep(JNIEnv *, jclass, jlong pacer,
+                                                                                        jdouble now, jboolean isSaving)
+{
+  return static_cast<jint>(reinterpret_cast<wearable::TilePacer *>(pacer)->GetStep(now, isSaving));
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeTilePacerSecondsToNext(JNIEnv *, jclass,
+                                                                                                    jlong pacer,
+                                                                                                    jdouble now,
+                                                                                                    jboolean isSaving)
+{
+  return reinterpret_cast<wearable::TilePacer *>(pacer)->GetSecondsToNext(now, isSaving);
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRenderTile(JNIEnv * env, jclass,
@@ -1256,6 +1304,19 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeAut
   return wearable::screen::GetAutoZoom(zoom, isBicycle, speedMps, secondsSinceZoom);
 }
 
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeGlideZoom(JNIEnv *, jclass, jdouble shown,
+                                                                                       jdouble target, jdouble seconds)
+{
+  return wearable::screen::GlideZoom(shown, target, seconds);
+}
+
+// `last` is NaN before the first frame.
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFrameZoom(JNIEnv *, jclass, jdouble shown,
+                                                                                       jdouble target, jdouble last)
+{
+  return wearable::screen::GetFrameZoom(shown, target, std::isnan(last) ? std::nullopt : std::optional(last));
+}
+
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDoubleTapZoom(JNIEnv *, jclass,
                                                                                            jdouble zoom,
                                                                                            jboolean isRouteWhole)
@@ -1294,14 +1355,11 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMet
 // `radius` holds one number: the meters of the ring shown now, 0 for none, then of the one to show.
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRing(JNIEnv * env, jclass,
                                                                                        jdouble metersPerPx,
-                                                                                       jdouble smallerSidePx,
-                                                                                       jdoubleArray radius)
+                                                                                       jdouble sidePx,
+                                                                                       jdoubleArray radiusPx)
 {
-  double meters = 0;
-  env->GetDoubleArrayRegion(radius, 0, 1, &meters);
-  auto const ring =
-      wearable::GetScaleRing(metersPerPx, smallerSidePx, measurement_utils::GetMeasurementUnits(), meters);
-  env->SetDoubleArrayRegion(radius, 0, 1, &ring.m_meters);
+  auto const ring = wearable::GetScaleRing(metersPerPx, sidePx, measurement_utils::GetMeasurementUnits());
+  env->SetDoubleArrayRegion(radiusPx, 0, 1, &ring.m_radiusPx);
   return env->NewStringUTF(ring.m_text.c_str());
 }
 
@@ -1333,34 +1391,27 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeRin
   return reinterpret_cast<wearable::ScaleRingFader *>(fader)->Get();
 }
 
-// The ring's line on the ground (wearable::GetScaleRingLine).
-JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRingLine(
-    JNIEnv * env, jclass, jdouble lat, jdouble lon, jdouble meters, jdouble mapHeading)
+// The ring on the screen (wearable::GetScaleRingShape): x and y of its text's middle, then of its line's points.
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRingShape(
+    JNIEnv * env, jclass, jdouble centerX, jdouble centerY, jdouble radiusPx, jdouble tiltDegrees, jdouble anchorX,
+    jdouble anchorY, jfloat textWidth, jfloat textHeight, jfloatArray controls, jfloatArray screenArray)
 {
-  std::vector<double> values;
-  for (auto const & point : wearable::GetScaleRingLine({lat, lon}, meters, mapHeading))
+  auto const screen = MakeScreen(env, controls, screenArray);
+  auto const shape =
+      wearable::GetScaleRingShape({centerX, centerY}, radiusPx, wearable::MakeTilt(tiltDegrees, screen.m_rect.SizeY()),
+                                  {anchorX, anchorY}, m2::PointD(textWidth, textHeight), screen);
+  std::vector<float> values;
+  values.reserve(2 * shape.m_line.size() + 2);
+  auto const add = [&](m2::PointD const & point)
   {
-    values.push_back(point.m_lat);
-    values.push_back(point.m_lon);
-  }
-  return ToDoubles(env, values);
-}
-
-// Where the ring's text goes on the screen (wearable::GetScaleRingTextPlace).
-JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeScaleRingTextPlace(
-    JNIEnv * env, jclass, jfloatArray line, jfloat centerX, jfloat centerY, jfloat textWidth, jfloat textHeight,
-    jfloatArray controls, jfloatArray screen)
-{
-  std::vector<float> values(env->GetArrayLength(line));
-  env->GetFloatArrayRegion(line, 0, static_cast<jsize>(values.size()), values.data());
-  std::vector<m2::PointD> points;
-  for (size_t i = 0; i + 1 < values.size(); i += 2)
-    points.emplace_back(values[i], values[i + 1]);
-  auto const place = wearable::GetScaleRingTextPlace(
-      points, m2::PointD(centerX, centerY), m2::PointD(textWidth, textHeight), MakeScreen(env, controls, screen));
-  float const result[] = {static_cast<float>(place.x), static_cast<float>(place.y)};
-  jfloatArray array = env->NewFloatArray(2);
-  env->SetFloatArrayRegion(array, 0, 2, result);
+    values.push_back(static_cast<float>(point.x));
+    values.push_back(static_cast<float>(point.y));
+  };
+  add(shape.m_textCenter);
+  for (auto const & point : shape.m_line)
+    add(point);
+  jfloatArray array = env->NewFloatArray(static_cast<jsize>(values.size()));
+  env->SetFloatArrayRegion(array, 0, static_cast<jsize>(values.size()), values.data());
   return array;
 }
 

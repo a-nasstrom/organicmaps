@@ -81,6 +81,10 @@ internal class TiltGlide {
         return degrees == target
     }
 
+    /** Where it goes. */
+    fun endOn(screenHeightPx: Int): MapTilt =
+        if (degrees == target) on(screenHeightPx) else MapTilt.of(target, screenHeightPx)
+
     fun on(screenHeightPx: Int): MapTilt {
         if (tilt.degrees != degrees || heightPx != screenHeightPx) {
             tilt = MapTilt.of(degrees, screenHeightPx)

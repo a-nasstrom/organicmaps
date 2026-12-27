@@ -59,6 +59,10 @@ public:
   // The tile space and the tiles of a frame: anchor x, y, heading in radians, square width, height, then
   // x, y, zoom, minX, minY, maxX, maxY of every tile.
   std::vector<float> GetVisibleTiles(View const & view) const;
+  // What to render for the view the map goes to (wearable::GetTilePlan), `rendered` are x, y, zoom of every tile there
+  // is: how many the screen waits for, how many to render, then x, y, zoom of these and of those to keep.
+  std::vector<int32_t> GetTilePlan(View const & end, wearable::TileStep step,
+                                   std::vector<int32_t> const & rendered) const;
   // A tile's geometry, see WriteDisplayList.
   std::vector<uint8_t> RenderTile(int x, int y, int zoom);
   // Icons and labels of the frame. While the map only moves, the last ones move with it for a short time

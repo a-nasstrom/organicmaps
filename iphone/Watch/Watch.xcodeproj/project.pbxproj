@@ -34,6 +34,7 @@
 		4D180193502A78E5F1D05CE8 /* tilt.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 02651B35BE283B5732EA26D4 /* tilt.cpp */; };
 		D0D0EAD1A1F0C0DE00000011 /* screen_lists.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D0D0EAD1A1F0C0DE00000012 /* screen_lists.cpp */; };
 		5CA1E8196000000000000001 /* scale_ring.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CA1E8196000000000000002 /* scale_ring.cpp */; };
+		71CE9A410000000000000001 /* tile_plan.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 71CE9A410000000000000002 /* tile_plan.cpp */; };
 		5C0D32100000000000000001 /* start_countdown.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32100000000000000002 /* start_countdown.cpp */; };
 		51C4901A7000000000000001 /* pick_point.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A7000000000000002 /* pick_point.cpp */; };
 		51C4901A8000000000000001 /* point_direction.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 51C4901A8000000000000002 /* point_direction.cpp */; };
@@ -616,9 +617,11 @@
 		02651B35BE283B5732EA26D4 /* tilt.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = tilt.cpp; path = ../../libs/wearable/tilt.cpp; sourceTree = "<group>"; };
 		D0D0EAD1A1F0C0DE00000012 /* screen_lists.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = screen_lists.cpp; path = ../../libs/wearable/screen_lists.cpp; sourceTree = "<group>"; };
 		5CA1E8196000000000000002 /* scale_ring.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = scale_ring.cpp; path = ../../libs/wearable/scale_ring.cpp; sourceTree = "<group>"; };
+		71CE9A410000000000000002 /* tile_plan.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = tile_plan.cpp; path = ../../libs/wearable/tile_plan.cpp; sourceTree = "<group>"; };
 		5C0D32100000000000000002 /* start_countdown.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = start_countdown.cpp; path = ../../libs/wearable/start_countdown.cpp; sourceTree = "<group>"; };
 		D0D0EAD1A1F0C0DE00000013 /* screen_lists.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = screen_lists.hpp; path = ../../libs/wearable/screen_lists.hpp; sourceTree = "<group>"; };
 		5CA1E8196000000000000003 /* scale_ring.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = scale_ring.hpp; path = ../../libs/wearable/scale_ring.hpp; sourceTree = "<group>"; };
+		71CE9A410000000000000003 /* tile_plan.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = tile_plan.hpp; path = ../../libs/wearable/tile_plan.hpp; sourceTree = "<group>"; };
 		5C0D32100000000000000003 /* start_countdown.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = start_countdown.hpp; path = ../../libs/wearable/start_countdown.hpp; sourceTree = "<group>"; };
 		51C4901A7000000000000002 /* pick_point.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pick_point.cpp; path = ../../libs/wearable/pick_point.cpp; sourceTree = "<group>"; };
 		51C4901A8000000000000002 /* point_direction.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = point_direction.cpp; path = ../../libs/wearable/point_direction.cpp; sourceTree = "<group>"; };
@@ -1099,6 +1102,7 @@
 				AED13096C155C3C94648AC0A /* tilt.hpp */,
 				D0D0EAD1A1F0C0DE00000013 /* screen_lists.hpp */,
 				5CA1E8196000000000000003 /* scale_ring.hpp */,
+				71CE9A410000000000000003 /* tile_plan.hpp */,
 				5C0D32100000000000000003 /* start_countdown.hpp */,
 				51C4901A7000000000000003 /* pick_point.hpp */,
 				51C4901A8000000000000003 /* point_direction.hpp */,
@@ -1111,6 +1115,7 @@
 				02651B35BE283B5732EA26D4 /* tilt.cpp */,
 				D0D0EAD1A1F0C0DE00000012 /* screen_lists.cpp */,
 				5CA1E8196000000000000002 /* scale_ring.cpp */,
+				71CE9A410000000000000002 /* tile_plan.cpp */,
 				5C0D32100000000000000002 /* start_countdown.cpp */,
 				51C4901A7000000000000002 /* pick_point.cpp */,
 				51C4901A8000000000000002 /* point_direction.cpp */,
@@ -1890,6 +1895,7 @@
 				4D180193502A78E5F1D05CE8 /* tilt.cpp in Sources */,
 				D0D0EAD1A1F0C0DE00000011 /* screen_lists.cpp in Sources */,
 				5CA1E8196000000000000001 /* scale_ring.cpp in Sources */,
+				71CE9A410000000000000001 /* tile_plan.cpp in Sources */,
 				5C0D32100000000000000001 /* start_countdown.cpp in Sources */,
 				51C4901A7000000000000001 /* pick_point.cpp in Sources */,
 				51C4901A8000000000000001 /* point_direction.cpp in Sources */,

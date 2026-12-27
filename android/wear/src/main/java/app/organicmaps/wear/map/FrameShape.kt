@@ -102,25 +102,3 @@ internal class FrameShape private constructor(
         private const val OFFSET_X = 2
     }
 }
-
-/**
- * Zoomed out, the last frame would be a small picture in the middle: what is seen stays until the next one has no empty
- * squares, as MapModel.waitsForFrame on watchOS, but not longer than the map would seem stuck.
- */
-internal class FrameWait {
-    // When the screen began to wait, null when it does not.
-    private var since: Long? = null
-
-    fun mayWait(nowMs: Long): Boolean = since.let { it == null || nowMs - it < MAX_MS }
-
-    /** Whether the screen waits, told at each picture whether the last frame is too small for it. */
-    fun waits(isTooSmall: Boolean, nowMs: Long): Boolean {
-        since = if (isTooSmall) since ?: nowMs else null
-        return isTooSmall && mayWait(nowMs)
-    }
-
-    private companion object {
-        // MapModel.swift, frameWaitSeconds.
-        const val MAX_MS = 1500L
-    }
-}
