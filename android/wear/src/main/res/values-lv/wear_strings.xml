@@ -591,8 +591,6 @@
     <string name="watch_loop_grade_4">Grūts</string>
     <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
     <string name="watch_loop_grade_5">Ļoti grūts</string>
-    <!-- Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. -->
-    <string name="watch_routes">Takas un apļveida maršruti</string>
     <!-- Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. -->
     <string name="watch_route_to_place">Maršruts uz vietu</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->

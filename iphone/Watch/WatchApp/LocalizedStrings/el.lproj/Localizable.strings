@@ -886,9 +886,6 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "Πολύ δύσκολη";
 
-/* Watch apps: a main menu item and a screen title: the hiking, walking and cycling trails of the map nearby and the round trip finder. Says what is behind it: trails, not a route to a place. */
-"watch_routes" = "Μονοπάτια και κυκλικές διαδρομές";
-
 /* Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. */
 "watch_route_to_place" = "Διαδρομή προς μέρος";
 
