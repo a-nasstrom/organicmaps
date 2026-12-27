@@ -490,13 +490,29 @@ Garmin "Skip", Kurviger "Skip waypoints"); none skips automatically reliably.
 Core: `MayRemoveStop` (`pick_point.hpp`: a route by the roads, planned or followed); `RouteBuilder::Build` with the
 remaining checkpoints.
 
+A stop passed by (in the core only, `wearable::MissedStop`; no watch asks yet): one question whether to skip it.
+- When all is true for 3 positions in a row: the user is farther from the stop in a straight line than the nearest they
+  came since they left the way to it, by 40 m, 40 % of that nearest distance or twice the GPS's accuracy, the largest;
+  and they are off the route for sure, or the way along it, the rebuilt one's too, got 50 m longer than it was. So a
+  trail winding away from the stop on its way to it never asks.
+- It goes by itself when the stop is reached or taken out, or the user is on the way to it again: 50 m less along the
+  route, and 50 m and 20 % nearer in a straight line. Closed by the user, this stop is not asked about any more. A
+  rebuild changes nothing in it: it lives beside `RouteRebuild`.
+- Only the next stop of a route by the roads: not the finish, the approach, a trail, a track or the phone's route.
+- While it stands, "Turn around", "Off route" and "Recalculating" are not shown (`Notice::StopMissed`, `GetNotice`) nor
+  tapped (`MissedStop::Mutes`): they lead back to the stop. A lost position is.
+- Our choice of the numbers, by walks simulated over Carinthia on foot and by bicycle: never asked in 2800 walks along
+  the line; asked in the median 130-230 m (100-175 s) past a stop 30-200 m aside on foot, 160-310 m (36-68 s) by
+  bicycle.
+
 watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveStop`, `removeStop`, `routePoint(near:)`;
 [the place's actions](#what-to-do-with-a-place); `ListScreens` (no "Route to" or "Follow" while navigating).
 
 Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`, `PointPicking.stops`,
 `AppState.takePicked`.
 
-Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; the rest are regression checks.
+Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; `missed_stop_tests.cpp`
+(`MissedStop_RealMap` on the real map), `SidePanel_Notice`; the rest are regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
 mark is offered; pick a stop: removing it rebuilds the route and the navigation goes on.
@@ -1139,9 +1155,22 @@ Rules:
 - Wear OS: a picture without the map (the black one of the dimmed screen) drops the frame's recording, as the system
   drops any `RenderNode`'s that is not drawn: the next picture with the map composes it at once
   (`MapRenderer.isComposeDue`, `RenderNode.hasDisplayList`).
-- Zoomed out far at once (a double tap) no cached tile covers the new frame: with empty squares in it, it is not shown;
-  what is seen stays until its tiles are there, 1.5 s at most (our choice; watchOS: `MWMWatchMap.isFrameWhole`,
-  `MapModel.keepsFrame`, `waitsForFrame`; Wear OS: `MapRenderer.keepsFrame`, `waitsForFrame`, `FrameWait`).
+- Zooming, the map always goes with the finger: first blurred, then sharp. The blurred picture where nothing sharper
+  is ready is the cover: 1 to 4 tiles (up to 7 on a turned or leaned map) of a level 3 to 5 levels out, which show the
+  screen as if zoomed out by 3 more levels. They are rendered at rest, 0.3 s after the last zoom or drag, not while
+  the battery is saved, and the cache keeps them, and the tiles of the view, whatever its limit. The level is the same
+  for three in a row, so that zooming on needs no new cover each time (`GetCoverZoom`).
+- The tiles are rendered in one queue for the view the map goes to, not for the one shown: first the cover's where a
+  square has nothing to draw, then the view's from the middle, then the cover ahead. Another view: the rest of the
+  queue is dropped after the tile being rendered. The first change of the zoom from rest tells where it goes, so its
+  tiles are rendered at once; after changes in a row (less than 0.3 s apart: quick taps, the crown) only empty squares
+  are filled until 0.15 s of quiet, the levels between would come too late to be seen.
+- Zooming out, a frame is composed up to a level ahead of the shown zoom, by the crown as by the buttons: there is
+  nothing around the last one. Where it ends inside the screen all the same, the next one is composed at once, not
+  after 1/15 s.
+- The crown and the bezel set where the zoom goes; the shown one goes there each 1/60 s by 1 − e^(−t/τ), τ 0.07 s,
+  done within 0.005 of a level (our choice). With Reduce Motion at once. The clicks felt are those of the crown's own
+  place.
 - Back to the position as the phone's camera (drape's `animation_constants.hpp`): 7 screens a second, at
   least 0.35 s (as the panning here), eased out; farther than 1.5 s at once.
 - Jumps over 300 m (a position fixed anew) and a screen not bright: the latest at once, a frame composed for
@@ -1152,29 +1181,36 @@ Measured in the simulator, the same 20 m-step walk with a drag (before → after
 navigation of 40 s with turns: 20 frames, most at its start and after the map's turns. A frame of the screen
 with its margin takes about as long as one of the screen did (7–11 ms on a Mac).
 
-Core: none (`MWMWatchMap`'s conversions between points and the map take the camera, so they are pure).
+Core: `tile_plan.*` (`GetCoverZoom`, `TilePacer`, `GetTilePlan`), `WearableFramework::GetTilePlan`, in
+`navigation_screen.*` `GlideZoom` and `GetFrameZoom`; both apps only ask. `MWMWatchMap`'s conversions between points and
+the map take the camera, so they are pure.
 
-watchOS: `MapLayer` (the frame with its `MapCamera`, its `Placement`, the `Position`), `MapModel`
-(`camera`, `frameSizePx`, `cameraDidMove`, `frameCoversScreen`, `updateLayer`, `requestRender`;
-`shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`, `startAnimating`, `stepShown`, `turn`;
-`showMyPosition`, `Returning`, `followedCenter`; `Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`,
-`animationStep`, `frameMarginPoints`, `returnScreensPerSecond`, `returnMinSeconds`, `returnMaxSeconds`,
-`smoothingMaxJumpMeters`), `MapScreen` (`MapLayerView`, `MyPositionMark`, `PositionArrow`). Taps select from the
-labels of the last frame, the point taken to its pixels.
+watchOS: `MapLayer` (the frame with its `MapCamera`, its `Placement`, the `Position`), `MapModel` (`camera`,
+`frameCamera`, `cameraEnd`, `frameSizePx`, `cameraDidMove`, `frameCoversScreen`, `updateLayer`, `requestRender`,
+`renderTiles`, `crownZoom`, `glideZoom`; `shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`,
+`startAnimating`, `stepShown`, `turn`; `showMyPosition`, `Returning`, `followedCenter`;
+`Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`, `animationStep`, `frameMarginPoints`,
+`returnScreensPerSecond`, `returnMinSeconds`, `returnMaxSeconds`, `smoothingMaxJumpMeters`), `MapScreen`
+(`MapLayerView`, `MyPositionMark`, `PositionArrow`). Taps select from the labels of the last frame, the point taken to
+its pixels.
 
 Wear OS: done, the same rules and constants: the frame of the CPU renderer, 48 dp bigger on each side, is recorded
 into a `RenderNode` (no bitmap: the replay stays sharp) and replayed on the surface's hardware canvas, moved, turned
 and scaled to the camera, at each Choreographer frame only while anything moves; the position is drawn over it on
-the same canvas (`MapRenderer.kt`: `isComposeDue`, `frameCoversScreen`, `drawScene`; `MapModel.kt`: `moveShown`,
-`stepShown`, `showMyPosition`, `Returning`). Evicted tiles are not recycled while a recorded frame may draw them.
+the same canvas (`MapRenderer.kt`: `isComposeDue`, `frameCoversScreen`, `drawScene`; `MapTiles.kt`: the tiles,
+one for each picture while the map moves; `MapZooming.kt`; `MapModel.kt`: `moveShown`, `stepShown`,
+`showMyPosition`, `Returning`). Evicted tiles are not recycled while a recorded frame may draw them.
 
-Tests: none in the core; regression checks.
+Tests: `tile_plan_tests.cpp` (the cover's level, the steps of taps, the crown, a drag and of saving, the order, how many
+tiles the cover and quick taps take), `navigation_screen_tests.cpp` (`NavigationScreen_GlideZoom*`,
+`NavigationScreen_FrameZoom`); regression checks.
 
 Regression checks: walk with 20 m steps (`wearable_gps_simulator --step 20`, `simctl location start`): the map
-follows, the arrow stays at the center, few frames composed (signposts "Frame"); drag fast: no empty edges
-until the finger outruns the margin; navigating with turns: the map turns without jumps or empty corners, its
-labels upright once it stops; the position button after a drag: the map glides back; long tap: the object
-under the finger is selected; wrist up after Always On: the map at the position at once.
+follows, the arrow stays at the center, few frames composed (signposts "Frame"); drag fast: no empty edges until the
+finger outruns the margin; tap − quickly eight times and turn the crown there and back: the map goes with the finger,
+no empty squares, the ring of scale as large; navigating with turns: the map turns without jumps or empty corners, its
+labels upright once it stops; the position button after a drag: the map glides back; long tap: the object under the
+finger is selected; wrist up after Always On: the map at the position at once.
 
 History: after step 2 of the plan; then the frames moved by the compositor and the gliding return.
 
@@ -1825,8 +1861,8 @@ What the user sees: Menu → Start → Round trip: the way of travel, the length
 the crown, as only numbers are (the owner's choice of 2026-12-23). The difficulty is a stepper, on Wear OS the
 direction too:
 0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
-rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find" gives up to 3 loops from the
-user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
+rising scale in the grades' colors (green to red), its name only told by the screen reader; "Find" gives up to 3 loops
+from the user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
 (where it goes from the user at a glance), its real length and climbing. A tap opens it as any route.
 
 Rules:
@@ -1853,9 +1889,8 @@ Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`;
 
 watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
 `LoopScreen` (the direction picker, `LoopOutline`, `GradeScale`; the length on one line, as "10 km" broke into
-letters on 40 mm; the grade's name in the header, as the stepper's middle is too narrow on 40 mm; the stepper kept
-within its bounds, as the watch's stepper on a stored value let the grade reach 6; the wheel on an offered value);
-strings
+letters on 40 mm; the stepper kept within its bounds, as the watch's stepper on a stored value let the grade reach 6;
+the wheel on an offered value); strings
 `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
 `watch_loop_grade_auto`.
 
@@ -1986,58 +2021,51 @@ free beside the panel, a notice, a card), `TopPlacesTest.kt`.
 ## Ring of scale
 
 What the user sees: while the zoom is changed by hand (the crown or the bezel, a +/- button, a double tap), a thin ring
-around the position, or around the middle of the seen map once it is moved, with its radius written on it: "200 m",
-"1 km", "500 ft", "0.5 mi". It is gone soon after the last change. Done on both watches.
+around the position, or around the middle of the seen map once it is moved. It is always as large; the distance to it,
+written on it, runs with the zoom: "85 m", "340 m", "1.2 km", "12 km". It is gone soon after the last change. Done on
+both watches.
 
 Rules:
-- The radius is the largest of 1, 2, 5, 10, 20, 50… whose ring is not wider than 80 % of the room around its center, so
-  the written number is always round (WristTopo's "0.3 mi" is hard to lay along the map). Meters, from 1000 m
-  kilometers; feet up to 2000 ft, then 0.5, 1, 2, 5… miles; at most 2000 km or 2000 mi, more than any screen shows.
-  At the nearest zoom from some 60° of latitude on 5 m and less too: 10 m does not fit there.
-- While the zoom moves the ring grows or shrinks with the map. The one shown stays until it is wider than 80 % or
-  narrower than 28 % of the room, so that it does not flicker where two radii meet: the next one is up to 2.5 times
-  larger (2.6 from feet to miles) and comes at 74 % at most (our choice).
-- One of other units, or of a zoom far from this one, does not stay.
+- The ring is 52 % of the room around its center wide (our choice: clear of the buttons on the smallest watches, the
+  open + and - too). It is the number that changes, with each picture, also while the next frame of the map is not
+  ready.
+- The number is the distance on the ground to the ring by two digits, so it is at most 5 % off. Meters, from 1000 m
+  kilometers; feet, from half a mile on miles: "900 ft", "0.75 mi", "1.2 mi".
 - The scale is the flat map's at the latitude of the ring's center; the poles' is that of the map's edge.
 - Whole at once with a change, for 1.5 s after the last one, then it fades in 0.4 s (our choice, to be checked on real
   watches). A change while it fades shows it whole again.
-- The text is the core's own, as `platform::Distance` writes "1.0 km"; the unit's word and the space before it are
-  the same as in the other distances.
-- It lies on the ground: a closed line of 48 points through the map's own projection, so it is an ellipse on the leaned
-  map.
+- The text is the core's own; the unit's word and the space before it are the same as in the other distances.
+- It lies on the ground: a circle of the flat map, leaned back with it.
 - The room is what is seen of the map around the ring's center: twice the way to the nearest edge, the screen's, the rim
   of a round one or the panel's, so that the ring is whole around a low position too. Once the map is moved the center is
   the middle of the map beside the panel. At least 30 % of the smaller side, for a position gliding back from the edge.
   One rule for both watches.
-- The text is on the line right of and below the center. When it is not whole there (4 points from the sides
-  or the rim, 14 from the top and the bottom) or not clear of what lies over the map (the panel, the buttons, the bars,
-  the clock on Wear OS, the name of the way under the position, the position itself on a moved map) by 4 points, it goes to the nearest point of the line where it is. With no
-  such point it lies over a control, and with none on the screen right below. A small ring's text goes out of the ring,
-  off the position's mark.
+- The text is on the line right of and below the center, and the line is interrupted under it. When it is not whole
+  there (4 points from the sides or the rim, 14 from the top and the bottom) or not clear of what lies over the map (the
+  panel, the buttons, the bars, the clock on Wear OS, the name of the way under the position, the position itself on a
+  moved map) by 4 points, it goes to the nearest point of the line where it is. With no such point it lies over a
+  control, and with none on the screen right below. A small ring's text goes out of the ring, off the position's mark.
 - Only by hand: the auto zoom, the way back to the position and a route shown whole do not show it; a double tap back to
   a shown route does. Gone at once when the screen is dimmed, the map is hidden or a place's card opens; not shown under
   that card, and it does not come back after them.
 - Over the map and its labels, under the name of the way and the position's mark.
 - Drawn on demand: no frames while it holds, those of the fade, then none (Wear OS).
 
-Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (given the shown ring's meters),
-`GetScaleRingRoom`, `GetScaleRingLine`, `GetScaleRingTextPlace`, `ScaleRingFader` (`Aim` with each change by hand, `Step`, `IsSettled`,
-`Get`; an infinite step: gone at once).
+Core: `libs/wearable/scale_ring.*`: `GetMetersPerPixel`, `GetScaleRing` (the radius and the text), `GetScaleRingRoom`,
+`GetScaleRingShape` (the line and the text's place on the screen), `ScaleRingFader` (`Aim` with each change by hand,
+`Step`, `IsSettled`, `Get`; an infinite step: gone at once).
 
 watchOS: `ScaleRingView.swift` (`ScaleRing` the state, `ScaleRingView` in `MapLabelsView`), `MapModel.userZooms`,
-`updateScaleRing`; the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `scaleRing(meters:around:…)`,
-`WatchScaleRing`, `WatchScaleRingRoom`, `WatchScaleRingFader` (`MWMWatchMap.h`). While the last frame waits for one zoomed out to, the ring
-waits too.
+`updateScaleRing`; the bridge: `MWMWatchMap.metersPerPx(latitude:zoom:)`, `WatchScaleRing`, `WatchScaleRingShape`,
+`WatchScaleRingRoom`, `WatchScaleRingFader` (`MWMWatchMap.h`).
 
 Wear OS: `ScaleRingPainter` draws it in `MapRenderer.drawScene`, between the labels and the position.
 `MapModel.zoomedByHand` starts it, `MapScene.zoomedByHandAt` carries it to the render thread. The bridge:
-`WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeScaleRingRoom`, `nativeScaleRingLine`,
-`nativeScaleRingTextPlace`, `nativeRingFader*`.
+`WearMapNative.nativeMetersPerPx`, `nativeScaleRing`, `nativeScaleRingRoom`, `nativeScaleRingShape`, `nativeRingFader*`.
 
-Tests: `scale_ring_tests.cpp`: the scale against the map's own projection, both series, the border
-(`ScaleRing_Border`), the shown ring staying while zoomed on (`ScaleRing_StaysWhileItFits`), other units, a ring that
-fits at every latitude, zoom and screen (`ScaleRing_FitsEverywhere`), the line on the ground and on the turned screen
-(`ScaleRing_Line*`), the text's place (`ScaleRing_Text*`), the room on a round and a square screen, beside the
+Tests: `scale_ring_tests.cpp`: the scale against the map's own projection, one size at every zoom
+(`ScaleRing_OneSize`), the texts and how far off they are (`ScaleRing_Texts`, `ScaleRing_Error`), the line, flat and
+leaned (`ScaleRing_Shape*`), the text's place (`ScaleRing_Text*`), the room on a round and a square screen, beside the
 panel, around a low position (`ScaleRing_Room*`), the fader's times.
 
 Regression checks: turn the crown while a track is recorded, north up and with the map turned (the position low), with
@@ -2524,7 +2552,7 @@ What the user hears: VoiceOver and TalkBack say the same words on both watches, 
 
 Rules:
 - A number is told with what it is and its unit, unless the unit says it: "1.2 km, 14 min".
-- What only decorates is hidden: the chevrons, the icons beside their words, the scale of a difficulty beside its name.
+- What only decorates is hidden: the chevrons, the icons beside their words.
 - Nothing of it is seen: the screens are the same with and without it.
 - On watchOS an element is framed as it is seen (`told`): a running line is wider than the screen, and took the frame of
   its button out of it.

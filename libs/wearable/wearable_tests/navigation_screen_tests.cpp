@@ -611,4 +611,54 @@ UNIT_TEST(NavigationScreen_ZoomDialUnderPosition)
     }
   }
 }
+// The crown's steps are not seen: the rest falls evenly and is gone soon.
+UNIT_TEST(NavigationScreen_GlideZoom)
+{
+  double shown = 16;
+  int frames = 0;
+  for (; shown != 15; ++frames)
+  {
+    double const next = GlideZoom(shown, 15, 1.0 / 60);
+    TEST_LESS(next, shown, (frames));
+    TEST_GREATER_OR_EQUAL(next, 15, (frames));
+    shown = next;
+  }
+  TEST_LESS(frames, 25, ());
+  // The same whatever the frames' rate.
+  TEST_ALMOST_EQUAL_ABS(GlideZoom(GlideZoom(16, 15, 0.02), 15, 0.05), GlideZoom(16, 15, 0.07), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GlideZoom(16, 15, 0.07), 15.368, 1e-3, ());
+  TEST_EQUAL(GlideZoom(15, 15, 0.01), 15, ());
+  TEST_EQUAL(GlideZoom(14, 15, 10), 15, ());
+}
+
+// Turned by steps of 0.1 at 30 a second, the map changes its scale by no more than 4 % a frame.
+UNIT_TEST(NavigationScreen_GlideZoomEvenly)
+{
+  double target = 16, shown = 16;
+  for (int frame = 0; frame < 60; ++frame)
+  {
+    if (frame % 2 == 0)
+      target -= 0.1;
+    double const next = GlideZoom(shown, target, 1.0 / 60);
+    TEST_LESS(std::exp2(shown - next), 1.04, (frame));
+    shown = next;
+  }
+}
+
+UNIT_TEST(NavigationScreen_FrameZoom)
+{
+  // At rest and zooming in it is the shown one.
+  TEST_EQUAL(GetFrameZoom(15, 15, {}), 15, ());
+  TEST_EQUAL(GetFrameZoom(15.3, 16, 15), 15.3, ());
+  // Zooming out it is ahead, a level at most, not past the end.
+  TEST_EQUAL(GetFrameZoom(16, 15, 16), 15, ());
+  TEST_EQUAL(GetFrameZoom(16, 12, 16), 15, ());
+  TEST_EQUAL(GetFrameZoom(16, 12, {}), 15, ());
+  // The last one is ahead enough.
+  TEST_EQUAL(GetFrameZoom(15.8, 12, 15), 15, ());
+  TEST_EQUAL(GetFrameZoom(15.4, 12, 15), 14.4, ());
+  TEST_EQUAL(GetFrameZoom(12.2, 12, 12), 12, ());
+  // It went farther out than now asked.
+  TEST_EQUAL(GetFrameZoom(12.7, 12.5, 12), 12.5, ());
+}
 }  // namespace navigation_screen_tests

@@ -363,6 +363,7 @@ RouteFollower::State Guidance::Follow(location::GpsInfo const & info)
       if (m_pace)
         m_pace->Interrupt();
       state.m_onApproach = true;
+      state.m_metersToStop.reset();
       // On the route itself the user is about to join it, not off the way (run G2).
       if (near.m_meters)
       {

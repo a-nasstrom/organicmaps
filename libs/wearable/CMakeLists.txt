@@ -42,6 +42,8 @@ set(SRC
   route_builder.cpp
   map_matching.cpp
   map_matching.hpp
+  missed_stop.cpp
+  missed_stop.hpp
   navigation_screen.cpp
   navigation_screen.hpp
   route_composition.cpp
@@ -61,6 +63,8 @@ set(SRC
   route_generator.hpp
   start_countdown.cpp
   start_countdown.hpp
+  tile_plan.cpp
+  tile_plan.hpp
   tilt.cpp
   tilt.hpp
   user_layer.cpp

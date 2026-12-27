@@ -406,7 +406,7 @@
 "watch_route_from_iphone" = "Route vom iPhone";
 
 /* Apple Watch app: a menu item and a list title for hiking, walking and cycling routes of the map near the user. */
-"watch_trails_nearby" = "Routen in der Nähe";
+"watch_trails_nearby" = "Wege in der Nähe";
 
 /* Apple Watch app: the map layer of contour lines and hill shading from the terrain files, and a terrain file being downloaded. */
 "watch_terrain" = "Gelände";

@@ -9,6 +9,7 @@ set(SRC
   look_tests.cpp
   map_labels_tests.cpp
   maps_catalog_tests.cpp
+  missed_stop_tests.cpp
   navigation_screen_tests.cpp
   pick_point_tests.cpp
   place_info_tests.cpp
@@ -41,6 +42,7 @@ set(SRC
   route_composition_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
+  tile_plan_tests.cpp
   tilt_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp

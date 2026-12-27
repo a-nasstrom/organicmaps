@@ -10,10 +10,13 @@
 
 #include "base/math.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace scale_ring_tests
@@ -21,36 +24,11 @@ namespace scale_ring_tests
 using namespace wearable;
 using measurement_utils::Units;
 
-// The smallest watch, pixels.
-double constexpr kSide = 324;
-
-std::string Text(std::string const & number, std::string const & units)
+std::string Text(std::string number, std::string const & units)
 {
+  if (auto const point = number.find('.'); point != std::string::npos)
+    number.replace(point, 1, platform::GetCurrentLocale().m_decimalSeparator);
   return number + platform::kNarrowNonBreakingSpace + units;
-}
-
-// The scale at which a ring of the radius takes this share of the screen's smaller side.
-double ScaleAt(double meters, double share)
-{
-  return 2 * meters / (share * kSide);
-}
-
-double GetShare(ScaleRing const & ring, double metersPerPx)
-{
-  return 2 * ring.m_meters / (metersPerPx * kSide);
-}
-
-// Zoomed out from the nearest, the texts in their order, each once.
-std::vector<std::string> GetTexts(Units units, double maxMetersPerPx)
-{
-  std::vector<std::string> texts;
-  for (double scale = 0.05; scale < maxMetersPerPx; scale *= 1.01)
-  {
-    auto const ring = GetScaleRing(scale, kSide, units);
-    if (texts.empty() || texts.back() != ring.m_text)
-      texts.push_back(ring.m_text);
-  }
-  return texts;
 }
 
 UNIT_TEST(ScaleRing_MetersPerPixel)
@@ -82,126 +60,63 @@ UNIT_TEST(ScaleRing_MetersPerPixelAsTheMap)
   }
 }
 
-UNIT_TEST(ScaleRing_SeriesInMeters)
+// The ring stays, the distance changes.
+UNIT_TEST(ScaleRing_OneSize)
 {
-  std::vector<std::string> const expected = {
-      Text("5", "m"),    Text("10", "m"),    Text("20", "m"),   Text("50", "m"),   Text("100", "m"),
-      Text("200", "m"),  Text("500", "m"),   Text("1", "km"),   Text("2", "km"),   Text("5", "km"),
-      Text("10", "km"),  Text("20", "km"),   Text("50", "km"),  Text("100", "km"), Text("200", "km"),
-      Text("500", "km"), Text("1000", "km"), Text("2000", "km")};
-  TEST_EQUAL(GetTexts(Units::Metric, 1e6), expected, ());
+  for (double const side : {120.0, 324.0, 480.0})
+    for (double scale = 0.05; scale < 10'000; scale *= 1.01)
+      TEST_EQUAL(GetScaleRing(scale, side, Units::Metric).m_radiusPx, 0.26 * side, (side, scale));
 }
 
-UNIT_TEST(ScaleRing_SeriesInFeet)
+UNIT_TEST(ScaleRing_Texts)
 {
-  std::vector<std::string> const expected = {
-      Text("20", "ft"),   Text("50", "ft"),
-      Text("100", "ft"),  Text("200", "ft"),
-      Text("500", "ft"),  Text("1000", "ft"),
-      Text("2000", "ft"), Text(measurement_utils::ToStringPrecision(0.5, 1), "mi"),
-      Text("1", "mi"),    Text("2", "mi"),
-      Text("5", "mi"),    Text("10", "mi"),
-      Text("20", "mi"),   Text("50", "mi"),
-      Text("100", "mi"),  Text("200", "mi"),
-      Text("500", "mi"),  Text("1000", "mi"),
-      Text("2000", "mi")};
-  TEST_EQUAL(GetTexts(Units::Imperial, 1e6), expected, ());
-}
-
-UNIT_TEST(ScaleRing_Meters)
-{
-  TEST_EQUAL(GetScaleRing(ScaleAt(200, 0.6), kSide, Units::Metric).m_meters, 200, ());
-  TEST_EQUAL(GetScaleRing(ScaleAt(1000, 0.6), kSide, Units::Metric).m_meters, 1000, ());
-  TEST_ALMOST_EQUAL_ABS(GetScaleRing(ScaleAt(152.4, 0.6), kSide, Units::Imperial).m_meters, 152.4, 1e-6, ());
-  TEST_ALMOST_EQUAL_ABS(GetScaleRing(ScaleAt(804.672, 0.6), kSide, Units::Imperial).m_meters, 804.672, 1e-6, ());
-}
-
-// The largest that is not wider than 80 % of the screen's smaller side.
-UNIT_TEST(ScaleRing_Border)
-{
-  TEST_EQUAL(GetScaleRing(ScaleAt(200, 0.799), kSide, Units::Metric).m_meters, 200, ());
-  TEST_EQUAL(GetScaleRing(ScaleAt(200, 0.801), kSide, Units::Metric).m_meters, 100, ());
-  // The same map on a larger screen.
-  TEST_EQUAL(GetScaleRing(ScaleAt(200, 0.801), kSide * 1.3, Units::Metric).m_meters, 200, ());
-}
-
-// Zoomed on and on, the shown ring grows or shrinks with the map before it gives way.
-UNIT_TEST(ScaleRing_StaysWhileItFits)
-{
-  for (auto const units : {Units::Metric, Units::Imperial})
+  auto const getText = [](double meters, Units units)
   {
-    std::string const name(DebugPrint(units));
-    for (double const step : {1.003, 1 / 1.003})
+    double constexpr kSidePx = 300;
+    auto const ring = GetScaleRing(meters / GetScaleRing(1, kSidePx, units).m_radiusPx, kSidePx, units);
+    return ring.m_text;
+  };
+  for (auto const & [meters, number, unit] :
+       std::vector<std::tuple<double, std::string, std::string>>{{8.46, "8.5", "m"},
+                                                                 {9.96, "10", "m"},
+                                                                 {84.7, "85", "m"},
+                                                                 {99.6, "100", "m"},
+                                                                 {343, "340", "m"},
+                                                                 {994, "990", "m"},
+                                                                 {996, "1.0", "km"},
+                                                                 {1240, "1.2", "km"},
+                                                                 {12'400, "12", "km"},
+                                                                 {1'240'000, "1200", "km"}})
+    TEST_EQUAL(getText(meters, Units::Metric), Text(number, unit), (meters));
+
+  double constexpr kFoot = 0.3048, kMile = 1609.344;
+  for (auto const & [meters, number, unit] :
+       std::vector<std::tuple<double, std::string, std::string>>{{84.7 * kFoot, "85", "ft"},
+                                                                 {1240 * kFoot, "1200", "ft"},
+                                                                 {0.49 * kMile, "2600", "ft"},
+                                                                 {0.501 * kMile, "0.50", "mi"},
+                                                                 {0.746 * kMile, "0.75", "mi"},
+                                                                 {1.24 * kMile, "1.2", "mi"},
+                                                                 {124 * kMile, "120", "mi"}})
+    TEST_EQUAL(getText(meters, Units::Imperial), Text(number, unit), (meters));
+}
+
+// The number is the distance within 5 % at every place and zoom.
+UNIT_TEST(ScaleRing_Error)
+{
+  for (double const lat : {0.0, 46.62, 60.0, 85.0, 90.0, -90.0})
+  {
+    for (double zoom = WearableFramework::kMinZoom; zoom <= WearableFramework::kMaxZoom; zoom += 0.01)
     {
-      double const from = step > 1 ? 0.15 : 19'000;
-      double const to = step > 1 ? 19'000 : 0.15;
-      double shown = 0;
-      size_t changes = 0;
-      for (double scale = from; step > 1 ? scale < to : scale > to; scale *= step)
-      {
-        auto const ring = GetScaleRing(scale, kSide, units, shown);
-        TEST_LESS_OR_EQUAL(GetShare(ring, scale), 0.8, (name, scale, ring.m_text));
-        TEST_GREATER_OR_EQUAL(GetShare(ring, scale), 0.28, (name, scale, ring.m_text));
-        if (shown != 0 && ring.m_meters != shown)
-        {
-          ++changes;
-          TEST_EQUAL(ring.m_meters > shown, step > 1, (name, scale, ring.m_text));
-          // Back a little at the border, and the new one stays.
-          TEST_EQUAL(GetScaleRing(scale / 1.05, kSide, units, ring.m_meters).m_meters, ring.m_meters, (name, scale));
-          TEST_EQUAL(GetScaleRing(scale * 1.05, kSide, units, ring.m_meters).m_meters, ring.m_meters, (name, scale));
-        }
-        shown = ring.m_meters;
-      }
-      TEST_GREATER(changes, 14, (name, step));
+      double const scale = GetMetersPerPixel(lat, zoom, 512);
+      TEST_GREATER(scale, 0, (lat, zoom));
+      auto const ring = GetScaleRing(scale, 324, Units::Metric);
+      std::string text = ring.m_text;
+      std::ranges::replace(text, ',', '.');
+      double const meters = std::stod(text) * (text.ends_with("km") ? 1000 : 1);
+      TEST_LESS_OR_EQUAL(std::abs(meters / (scale * ring.m_radiusPx) - 1), 0.0501, (lat, zoom, ring.m_text));
     }
   }
-}
-
-UNIT_TEST(ScaleRing_OtherUnitsDoNotKeepTheShownOne)
-{
-  double const scale = ScaleAt(200, 0.6);
-  TEST_EQUAL(GetScaleRing(scale, kSide, Units::Imperial, 200).m_text, Text("500", "ft"), ());
-  // Nor does one of another place, far from this scale.
-  TEST_EQUAL(GetScaleRing(scale, kSide, Units::Metric, 5000).m_meters, 200, ());
-  TEST_EQUAL(GetScaleRing(scale, kSide, Units::Metric, 10).m_meters, 200, ());
-}
-
-// Every place and zoom of the map on every screen has a ring that fits.
-UNIT_TEST(ScaleRing_FitsEverywhere)
-{
-  for (auto const units : {Units::Metric, Units::Imperial})
-  {
-    std::string const name(DebugPrint(units));
-    for (double const lat : {0.0, 46.62, 60.0, 85.0, 90.0, -90.0})
-    {
-      for (double const zoom : {WearableFramework::kMinZoom, 16.0, WearableFramework::kMaxZoom})
-      {
-        for (double const side : {324.0, 422.0, 480.0})
-        {
-          double const scale = GetMetersPerPixel(lat, zoom, 512);
-          TEST_GREATER(scale, 0, (lat, zoom));
-          auto const ring = GetScaleRing(scale, side, units);
-          double const share = 2 * ring.m_meters / (scale * side);
-          TEST_LESS_OR_EQUAL(share, 0.8, (name, lat, zoom, side, ring.m_text));
-          TEST_GREATER(share, 0.28, (name, lat, zoom, side, ring.m_text));
-        }
-      }
-    }
-  }
-  TEST_EQUAL(GetScaleRing(GetMetersPerPixel(0, 2, 512), kSide, Units::Metric).m_text, Text("2000", "km"), ());
-  TEST_EQUAL(GetScaleRing(GetMetersPerPixel(0, 19, 512), kSide, Units::Metric).m_text, Text("10", "m"), ());
-}
-
-// The points of a ring on the screen, from right below its center on clockwise, as GetScaleRingLine's on the flat map.
-std::vector<m2::PointD> MakeLine(m2::PointD const & center, double radius)
-{
-  std::vector<m2::PointD> line;
-  for (int i = 0; i < 48; ++i)
-  {
-    double const angle = math::DegToRad(45 + i * 7.5);
-    line.emplace_back(center.x + radius * std::cos(angle), center.y + radius * std::sin(angle));
-  }
-  return line;
 }
 
 m2::RectD GetBox(m2::PointD const & middle, m2::PointD const & size)
@@ -209,62 +124,73 @@ m2::RectD GetBox(m2::PointD const & middle, m2::PointD const & size)
   return m2::RectD(middle - size / 2, middle + size / 2);
 }
 
-UNIT_TEST(ScaleRing_Line)
+ScaleRingShape GetFlatShape(m2::PointD const & center, double radius, m2::PointD const & text,
+                            screen::Screen const & screen)
 {
-  for (ms::LatLon const center : {ms::LatLon(0, 0), ms::LatLon(46.62, 14.3), ms::LatLon(-80, 179.9)})
-  {
-    for (double const meters : {10.0, 500.0, 200'000.0})
-    {
-      auto const line = GetScaleRingLine(center, meters, 0);
-      TEST_EQUAL(line.size(), 48, ());
-      for (auto const & point : line)
-      {
-        TEST_ALMOST_EQUAL_ABS(ms::DistanceOnEarth(center, point) / meters, 1.0, 1e-3, (center, meters, point));
-        // Not on the other side of the map.
-        TEST_LESS(std::abs(point.m_lon - center.m_lon), 90, (center, meters, point));
-      }
-    }
-  }
+  return GetScaleRingShape(center, radius, {}, {162, 197}, text, screen);
 }
 
-// The first point is right of and below the center however the map is turned, and the line is as wide as told.
-UNIT_TEST(ScaleRing_LineOnTheScreen)
-{
-  WearableFramework const framework({});
-  ms::LatLon const center(46.62, 14.3);
-  double constexpr kMeters = 200;
-  for (double const heading : {0.0, 90.0, 200.0})
-  {
-    Viewport viewport{mercator::FromLatLon(center), 16, 324, 394};
-    viewport.m_heading = math::DegToRad(heading);
-    double const radius = kMeters / GetMetersPerPixel(center.m_lat, 16, framework.GetTileSizePx());
-    std::vector<m2::PointD> points;
-    for (auto const & point : GetScaleRingLine(center, kMeters, heading))
-      points.emplace_back(framework.ToScreen(viewport, mercator::FromLatLon(point)));
-    auto const expected = MakeLine({162, 197}, radius);
-    for (size_t i = 0; i < points.size(); ++i)
-      TEST_LESS(points[i].Length(expected[i]), 0.5, (heading, i, points[i], expected[i]));
-  }
-}
-
-UNIT_TEST(ScaleRing_TextRightBelow)
+// A circle with a gap for the text, the text in its middle.
+UNIT_TEST(ScaleRing_Shape)
 {
   screen::Screen const watch{m2::RectD(0, 0, 324, 394), false, {}, 2};
-  m2::PointD const center(162, 197), text(70, 30);
-  auto const line = MakeLine(center, 80);
-  TEST_EQUAL(GetScaleRingTextPlace(line, center, text, watch), line.front(), ());
+  for (m2::PointD const & center : {m2::PointD(162, 197), m2::PointD(200, 150)})
+  {
+    double constexpr kRadius = 80;
+    m2::PointD const text(70, 30);
+    auto const shape = GetFlatShape(center, kRadius, text, watch);
+    double const diagonal = kRadius / std::numbers::sqrt2;
+    TEST(shape.m_textCenter.EqualDxDy(center + m2::PointD(diagonal, diagonal), 1e-6), (shape.m_textCenter));
+    // The gap of 2 points.
+    auto const box = m2::Inflate(GetBox(shape.m_textCenter, text), 4.0, 4.0);
+    for (auto const & point : shape.m_line)
+    {
+      TEST_ALMOST_EQUAL_ABS(point.Length(center), kRadius, 0.1, (point));
+      TEST(!m2::Inflate(box, -1e-6, -1e-6).IsPointInside(point), (point, box));
+    }
+    // It goes to the box and from it.
+    for (auto const & end : {shape.m_line.front(), shape.m_line.back()})
+      TEST(m2::Inflate(box, 1e-6, 1e-6).IsPointInside(end), (end, box));
+    // The other side is whole.
+    TEST(std::ranges::any_of(shape.m_line, [&](m2::PointD const & point)
+    { return point.EqualDxDy(center - m2::PointD(diagonal, diagonal), 1e-6); }),
+         ());
+  }
 }
 
-// A small ring: the text goes out of it, the same way, off the position's mark.
+// It lies on the leaned map: lower, nearer, it is wider; around the anchor as wide as on the flat one.
+UNIT_TEST(ScaleRing_ShapeOnTheLeanedMap)
+{
+  screen::Screen const watch{m2::RectD(0, 0, 324, 394), false, {}, 2};
+  Tilt const tilt = MakeTilt(25, 394);
+  m2::PointD const anchor(162, 280);
+  double constexpr kRadius = 80;
+  auto const shape = GetScaleRingShape(anchor, kRadius, tilt, anchor, {60, 30}, watch);
+  double top = 1e9, left = 1e9;
+  for (auto const & point : shape.m_line)
+  {
+    TEST_ALMOST_EQUAL_ABS(tilt.Unproject(point - anchor).Length(), kRadius, 0.5, (point));
+    top = std::min(top, point.y);
+    left = std::min(left, point.x);
+  }
+  TEST_LESS(anchor.y - top, kRadius * std::cos(math::DegToRad(25.0)), ());
+  TEST_ALMOST_EQUAL_ABS(anchor.x - left, kRadius, 2.0, ());
+}
+
+// A small ring: the text goes out of it, the same way, off the position's mark, and the line is whole.
 UNIT_TEST(ScaleRing_TextLeavesTheMarkAlone)
 {
   screen::Screen const watch{m2::RectD(0, 0, 324, 394), false, {}, 2};
   m2::PointD const center(162, 197), text(70, 30);
-  auto const line = MakeLine(center, 28);
-  auto const place = GetScaleRingTextPlace(line, center, text, watch);
+  auto const [line, place] = GetFlatShape(center, 28, text, watch);
   TEST(screen::IsNameClearOf(center, 24, GetBox(place, text)), (place));
   TEST_ALMOST_EQUAL_ABS(place.x - center.x, place.y - center.y, 1e-6, ());
-  TEST_LESS(place.Length(line.front()), 30, (place));
+  auto const whole = GetFlatShape(center, 28, text, {m2::RectD(0, 0, 0, 0), false, {}, 2}).m_line;
+  TEST(!line.empty() && !whole.empty(), ());
+
+  // The mark takes the middle of the ring, the text is far out of it.
+  auto const small = GetFlatShape(center, 10, text, watch).m_line;
+  TEST(small.front().EqualDxDy(small.back(), 1e-9), ());
 }
 
 // Wherever the ring is, its text is whole on the screen and clear of what lies over the map, on the line.
@@ -282,7 +208,7 @@ UNIT_TEST(ScaleRing_TextOnTheSeenPart)
       for (double const radius : {40.0, 60.0, 80.0})
       {
         m2::PointD const center(224, y * height);
-        auto const place = GetScaleRingTextPlace(MakeLine(center, radius), center, text, watch);
+        auto const place = GetFlatShape(center, radius, text, watch).m_textCenter;
         auto const box = GetBox(place, text);
         TEST_GREATER(place.Length(center), radius - 1e-6, (isRound, y, box));
         TEST_GREATER(box.minX(), 124, (isRound, y, radius, box));
@@ -304,7 +230,7 @@ UNIT_TEST(ScaleRing_TextBesideThePanel)
   m2::PointD const center(224, 296), text(76, 31);
   for (double const radius : {40.0, 45.0, 50.0})
   {
-    auto const place = GetScaleRingTextPlace(MakeLine(center, radius), center, text, watch);
+    auto const place = GetFlatShape(center, radius, text, watch).m_textCenter;
     TEST_GREATER(place.x, center.x, (radius));
     TEST_GREATER(place.y, center.y, (radius));
   }
@@ -312,7 +238,7 @@ UNIT_TEST(ScaleRing_TextBesideThePanel)
   watch.m_controls.push_back(name);
   for (double const radius : {40.0, 50.0, 80.0})
   {
-    auto const place = GetScaleRingTextPlace(MakeLine(center, radius), center, text, watch);
+    auto const place = GetFlatShape(center, radius, text, watch).m_textCenter;
     TEST_GREATER(place.x, center.x, (radius));
     TEST_LESS(GetBox(place, text).maxY(), name.minY(), (radius));
   }
@@ -323,13 +249,13 @@ UNIT_TEST(ScaleRing_TextWithoutPlace)
 {
   m2::PointD const center(162, 197), text(70, 30);
   screen::Screen const covered{m2::RectD(0, 0, 324, 394), false, {{0, 0, 324, 394}}, 2};
-  auto const line = MakeLine(center, 80);
-  TEST_EQUAL(GetScaleRingTextPlace(line, center, text, covered), line.front(), ());
-  auto const wide = MakeLine(center, 1000);
-  TEST_EQUAL(GetScaleRingTextPlace(wide, center, text, covered), wide.front(), ());
-  // Points at the center itself, as beyond the map's edge.
-  auto const place = GetScaleRingTextPlace(MakeLine(center, 0), center, text, covered);
-  TEST(screen::IsNameClearOf(center, 24, GetBox(place, text)), (place));
+  for (double const radius : {80.0, 1000.0})
+  {
+    double const diagonal = radius / std::numbers::sqrt2;
+    TEST(GetFlatShape(center, radius, text, covered)
+             .m_textCenter.EqualDxDy(center + m2::PointD(diagonal, diagonal), 1e-6),
+         (radius));
+  }
 }
 
 UNIT_TEST(ScaleRing_RoomOfTheWholeScreen)
@@ -367,7 +293,7 @@ UNIT_TEST(ScaleRing_RoomOfALowPosition)
   TEST_ALMOST_EQUAL_ABS(GetScaleRingRoom({384, 384}, false, kPanel, low).m_sidePx, 224.0, 1e-6, ());
 }
 
-// Wherever the map follows the position, the largest ring is whole beside the panel, and there is always one to show.
+// Wherever the map follows the position, its room is whole beside the panel, and there is always one to show.
 UNIT_TEST(ScaleRing_RoomHoldsTheRing)
 {
   for (bool const isRound : {false, true})
@@ -384,8 +310,11 @@ UNIT_TEST(ScaleRing_RoomHoldsTheRing)
           auto const room = GetScaleRingRoom(size, isRound, panel, position);
           TEST_EQUAL(room.m_center, position, ());
           TEST_GREATER(position.x - room.m_sidePx / 2, panel * size.x - 1e-6, (isRound, panel, isLow));
-          for (auto const & point : MakeLine(position, room.m_sidePx / 2 - 1e-6))
+          for (int degrees = 0; degrees < 360; degrees += 5)
           {
+            double const angle = math::DegToRad(static_cast<double>(degrees));
+            m2::PointD const point =
+                position + m2::PointD(std::cos(angle), std::sin(angle)) * (room.m_sidePx / 2 - 1e-6);
             TEST(m2::RectD({0, 0}, size).IsPointInside(point), (isRound, panel, isLow, point));
             if (isRound)
               TEST_LESS(point.Length(size / 2), size.x / 2, (panel, isLow, point));

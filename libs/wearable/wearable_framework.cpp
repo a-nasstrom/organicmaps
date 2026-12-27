@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <set>
@@ -51,6 +52,13 @@ float constexpr kMaxCapsuleShare = 0.75f;
 int GetTileZoom(double zoom)
 {
   return static_cast<int>(std::lround(WearableFramework::ClampZoom(zoom)));
+}
+
+// Clockwise.
+std::vector<m2::PointF> GetCorners(Viewport const & viewport)
+{
+  float const w = viewport.m_widthPx, h = viewport.m_heightPx;
+  return {{0, 0}, {w, 0}, {w, h}, {0, h}};
 }
 
 double GetPxPerUnit(double tileSizePx, double zoom)
@@ -551,10 +559,7 @@ bool WearableFramework::IsSeen(Frame const & frame, std::vector<m2::PointF> cons
 {
   auto seen = frame.m_seen;
   if (seen.empty())
-  {
-    float const w = frame.m_ground.m_widthPx, h = frame.m_ground.m_heightPx;
-    seen = {{0, 0}, {w, 0}, {w, h}, {0, h}};
-  }
+    seen = GetCorners(frame.m_ground);
   // Convex and clockwise on the screen: inside is on the right of each side.
   for (size_t i = 0; i < seen.size(); ++i)
   {
@@ -624,13 +629,17 @@ TileSpace WearableFramework::GetTileSpace(Viewport const & viewport)
 
 std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Frame const & frame) const
 {
+  return GetVisibleTiles(frame, GetTileZoom(frame.m_ground.m_zoom));
+}
+
+std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Frame const & frame, int zoom) const
+{
   TileSpace const space = GetTileSpace(frame.m_ground);
   Viewport const & viewport = space.m_viewport;
   std::vector<m2::PointD> seen;
   for (auto const & point : frame.m_seen)
     seen.push_back(m2::PointD(GetAnchor(viewport)) +
                    FromHeadingUp(m2::PointD(point - space.m_anchor), space.m_heading));
-  int const zoom = GetTileZoom(viewport.m_zoom);
   int const maxIndex = (1 << zoom) - 1;
   double const tileSize = mercator::Bounds::kRangeX / (1 << zoom);
 
@@ -658,6 +667,33 @@ std::vector<VisibleTile> WearableFramework::GetVisibleTiles(Frame const & frame)
     }
   }
   return tiles;
+}
+
+TilePlan WearableFramework::GetTilePlan(Viewport const & target, uint32_t marginPx, TileStep step,
+                                        std::function<bool(cpu_render::TileKey const &)> const & isRendered) const
+{
+  Frame const frame = GetFrame(target, marginPx);
+  auto view = GetVisibleTiles(frame);
+  TileSpace const space = GetTileSpace(frame.m_ground);
+  m2::PointF const middle(space.m_viewport.m_widthPx / 2.0f, space.m_viewport.m_heightPx / 2.0f);
+  std::ranges::stable_sort(view, {},
+                           [&](VisibleTile const & tile) { return tile.m_screenRect.Center().SquaredLength(middle); });
+
+  Viewport farther = target;
+  farther.m_zoom = ClampZoom(target.m_zoom - kCoverLevels);
+  Frame cover = GetFrame(farther, 0 /* marginPx */);
+  // Turned as it is now only: a square for any heading would take twice as many.
+  if (cover.m_seen.empty())
+    cover.m_seen = GetCorners(cover.m_ground);
+
+  auto const getKeys = [](std::vector<VisibleTile> const & tiles)
+  {
+    std::vector<cpu_render::TileKey> keys;
+    std::ranges::transform(tiles, std::back_inserter(keys), &VisibleTile::m_key);
+    return keys;
+  };
+  int const coverZoom = GetCoverZoom(ClampZoom(target.m_zoom));
+  return wearable::GetTilePlan(getKeys(view), getKeys(GetVisibleTiles(cover, coverZoom)), coverZoom, step, isRendered);
 }
 
 cpu_render::DisplayList WearableFramework::RenderTile(cpu_render::TileKey const & key)

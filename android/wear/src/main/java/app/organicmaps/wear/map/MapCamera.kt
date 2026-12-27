@@ -84,6 +84,10 @@ internal data class MapCamera(
         return copy(lat = point.first, lon = point.second).dragged(dx.toFloat(), dy.toFloat(), tileSizePx)
     }
 
+    /** Where it goes: the center, null when it stays, latitude and longitude, the zoom and the tilt. */
+    fun goingTo(center: Pair<Double, Double>?, zoom: Double, tilt: MapTilt): MapCamera =
+        copy(lat = center?.first ?: lat, lon = center?.second ?: lon, zoom = zoom, tilt = tilt)
+
     /** Not following the position any more: the center in the screen's middle, turned and leaned as it was. */
     fun centered(): MapCamera = copy(centerOffsetXPx = 0f, centerOffsetYPx = 0f)
 

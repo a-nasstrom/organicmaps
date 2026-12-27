@@ -26,14 +26,10 @@ final class ScaleRing: ObservableObject {
     }
   }
 
-  /// The view waits for a frame zoomed out to and shows the last one: the ring's time begins with that frame.
-  var isWaiting = false
   /// It is drawn with each move of the camera meanwhile.
   var isShown: Bool { !fader.isSettled }
 
   private let fader = WatchScaleRingFader()
-  /// Of the ring shown, 0 for none.
-  private var meters = 0.0
   private var text = ""
   private var textSize = CGSize.zero
   private var fading: Task<Void, Never>?
@@ -50,9 +46,7 @@ final class ScaleRing: ObservableObject {
         try? await Task.sleep(for: .seconds(Self.step))
         guard let self, !Task.isCancelled else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if !isWaiting {
-          fader.step(seconds: now - last)
-        }
+        fader.step(seconds: now - last)
         last = now
         // Set only when it changes: each set draws the ring anew.
         if opacity != fader.opacity {
@@ -74,24 +68,20 @@ final class ScaleRing: ObservableObject {
     fader.step(seconds: .infinity)
     opacity = 0
     drawing = nil
-    meters = 0
   }
 
-  /// The ring for the camera; `sidePx` is its room (WatchScaleRingRoom), `controls` lie over the map.
-  func update(around center: CLLocationCoordinate2D, map: MWMWatchMap, camera: MapCamera, sizePx: CGSize,
-              sidePx: CGFloat, controls: [NSNumber], scale: CGFloat) {
-    let ring = WatchScaleRing(metersPerPx: map.metersPerPx(latitude: center.latitude, zoom: camera.zoom),
-                              smallerSidePx: sidePx, shownMeters: meters)
-    meters = ring.meters
+  /// The ring for the camera in its room; `controls` lie over the map.
+  func update(metersPerPx: Double, room: WatchScaleRingRoom, camera: MapCamera, sizePx: CGSize, controls: [NSNumber],
+              scale: CGFloat) {
+    let ring = WatchScaleRing(metersPerPx: metersPerPx, sidePx: room.sidePx)
     if ring.text != text {
       text = ring.text
       textSize = NSAttributedString(string: text, attributes: [.font: Self.font]).size()
     }
-    let shape = map.scaleRing(meters: meters, around: center,
-                              textSizePx: CGSize(width: textSize.width * scale, height: textSize.height * scale),
-                              controls: controls, pxPerPoint: scale, center: camera.center, zoom: camera.zoom,
-                              heading: camera.heading, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt,
-                              sizePx: sizePx)
+    let shape = WatchScaleRingShape(radiusPx: ring.radiusPx, centerPx: room.centerPx,
+                                    textSizePx: CGSize(width: textSize.width * scale, height: textSize.height * scale),
+                                    controls: controls, pxPerPoint: scale, centerOffsetPx: camera.centerOffsetPx,
+                                    tilt: camera.tilt, sizePx: sizePx)
     let toPoints = CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)
     let next = Drawing(line: Path(shape.line).applying(toPoints), text: text,
                        textCenter: shape.textCenter.applying(toPoints))

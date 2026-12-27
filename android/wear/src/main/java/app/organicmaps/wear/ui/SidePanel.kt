@@ -275,6 +275,7 @@ internal enum class PanelNotice {
     ROUTE_NOT_RESTORED,
     REROUTING,
     POSITION_LOST,
+    STOP_MISSED,
     WRONG_WAY,
     OFF_ROUTE,
     ROUTE_START,

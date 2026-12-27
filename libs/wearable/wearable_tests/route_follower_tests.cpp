@@ -158,6 +158,14 @@ UNIT_TEST(RouteFollower_Stops)
   auto state = follower.Update(Gps(kStart + m2::PointD(0, kStep / 2)));
   TEST(state.m_onRoute, ());
   TEST(!state.m_stopReached, ());
+  // To the stop, not to the end.
+  double const step = mercator::DistanceOnEarth(kGeometry[1], kGeometry[2]);
+  TEST(state.m_metersToStop, ());
+  TEST_ALMOST_EQUAL_ABS(*state.m_metersToStop, step / 2, 1.0, ());
+  // Off the route it stays.
+  auto const aside = follower.Update(Gps(kStart + m2::PointD(kStep, kStep / 2)));
+  TEST(!aside.m_onRoute, ());
+  TEST_EQUAL(aside.m_metersToStop, state.m_metersToStop, ());
 
   state = follower.Update(Gps(kGeometry[2]));
   TEST(state.m_stopReached, ());
@@ -168,6 +176,8 @@ UNIT_TEST(RouteFollower_Stops)
   TEST(state.m_onRoute, ());
   TEST(!state.m_stopReached, ());
   TEST_LESS(state.m_distanceToEndMeters, 120, ());
+  // The finish is not a stop.
+  TEST(!state.m_metersToStop, ());
 
   state = follower.Update(Gps(kGeometry[4]));
   TEST(state.m_finished, ());
