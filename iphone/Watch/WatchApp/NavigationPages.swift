@@ -187,7 +187,7 @@ struct NavigationStatsScreen: View {
       }
     case .pickPoint:
       Button(action: app.startPicking) {
-        row("watch_pick_point", "mappin.and.ellipse")
+        row("core_placepage_unknown_place", "mappin.and.ellipse")
       }
     case .layers:
       NavigationLink(value: Screen.layers) {

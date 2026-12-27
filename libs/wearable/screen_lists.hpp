@@ -15,7 +15,8 @@ namespace wearable::screen
 // the workout's controls and pages, the search's categories. The lists live here once so that the apps cannot drift
 // apart; each app only draws the entries in its own look.
 
-// The main menu: what is done on the way first (the two ways to start an outing), what is set up once last.
+// The main menu in three groups by what the user wants, each group's header a row of its own, as in the settings. What
+// goes on now is above them, without a header.
 enum class MenuEntry : uint8_t
 {
   // Stopping what goes on (a recording, a navigation; a route not started is only dropped).
@@ -28,14 +29,19 @@ enum class MenuEntry : uint8_t
   StopPhone,
   // Of the direction to a point (point_direction.hpp), while one is shown.
   ClearDirection,
+  StartGroup,
   // A walk or a ride without a route.
   Record,
-  // The trails nearby and the round trips.
-  Trails,
+  RoundTrip,
+  // The ways to choose where to go.
+  PlaceGroup,
   Search,
   // A point of the map under the mark in its middle (pick_point.hpp).
   PickPoint,
   Bookmarks,
+  // The trails nearby.
+  Trails,
+  MoreGroup,
   // The outings done.
   History,
   // The maps on the watch and the catalog.
@@ -62,7 +68,7 @@ struct MenuState
 
 std::vector<MenuEntry> GetMenu(MenuState const & state);
 
-// The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
+// The menu's entries wanted during an outing, rows after its cards, without groups: the rest waits for its end.
 std::vector<MenuEntry> GetOutingMenu(MenuState const & state);
 
 // What can be done with the place chosen on the map, the rows of one list: each acts at once and closes it.

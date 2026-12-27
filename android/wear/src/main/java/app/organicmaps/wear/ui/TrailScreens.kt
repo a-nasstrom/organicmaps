@@ -38,27 +38,16 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Where to go, as TrailsScreen in the watchOS app: a round trip, and the trails around, each with its shape, its
- * length with how hard it is, and how far it is.
+ * The trails around, as TrailsScreen in the watchOS app: each with its shape, its length with how hard it is, and how
+ * far it is.
  */
 @Composable
-internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) -> Unit) {
+internal fun TrailsScreen(state: AppState, onTrail: (Trail) -> Unit) {
     val trails = state.trails
     val settings = state.settings
-    val nearbyTitle = stringResource(R.string.watch_trails_nearby)
     LaunchedEffect(Unit) { trails.find() }
-    ListScreen(stringResource(R.string.watch_routes)) {
-        // The trails' layers are in Layers only (S3). Where no trail fits: one of the length and difficulty asked.
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = onLoop,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { IconSlot(THUMBNAIL) { Icon(painterResource(R.drawable.ic_loop), contentDescription = null) } },
-                label = { Marquee(stringResource(R.string.watch_loop_title)) },
-            )
-        }
-        section(nearbyTitle)
+    ListScreen(stringResource(R.string.watch_trails_nearby)) {
+        // The trails' layers are in Layers only (S3).
         val nearby = trails.nearby
         if (nearby == null) {
             plain { Waiting(Modifier.size(SPINNER)) }
@@ -68,7 +57,7 @@ internal fun TrailsScreen(state: AppState, onLoop: () -> Unit, onTrail: (Trail) 
         val isAll = !settings.hikingTrails && !settings.cyclingTrails
         val seen = nearby.filter { isAll || if (it.kind.isCycling) settings.cyclingTrails else settings.hikingTrails }
         if (seen.isEmpty()) {
-            plain { Text(stringResource(R.string.search_not_found), style = MaterialTheme.typography.bodySmall) }
+            plain { PlainText(stringResource(R.string.search_not_found)) }
         }
         seen.forEach { trailRow(trails, it, onTrail) }
     }

@@ -153,6 +153,11 @@ internal fun ListLayout(
     }
 }
 
+internal sealed interface MenuRow
+
+/** Of a group of the menu, as those of the settings. */
+internal class MenuHeader(val title: String) : MenuRow
+
 internal class MenuItem(
     val icon: Int,
     val title: Int,
@@ -160,18 +165,23 @@ internal class MenuItem(
     /** Red, as the watchOS menu's destructive stop. */
     val isStop: Boolean = false,
     val onClick: () -> Unit,
-)
+) : MenuRow
 
 /** The map's menu (MenuScreen in ListScreens.swift); its other rows come with their steps. */
 @Composable
-internal fun MenuScreen(items: List<MenuItem>) {
+internal fun MenuScreen(rows: List<MenuRow>) {
     // As the watchOS menu: the app's name, not translated.
     ListScreen(stringResource(R.string.app_name)) {
-        items.forEach { menuRow(it) }
+        rows.forEach { menuRow(it) }
     }
 }
 
-internal fun ListRows.menuRow(item: MenuItem) {
+internal fun ListRows.menuRow(row: MenuRow) = when (row) {
+    is MenuHeader -> section(row.title)
+    is MenuItem -> menuItem(row)
+}
+
+private fun ListRows.menuItem(item: MenuItem) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = item.onClick,

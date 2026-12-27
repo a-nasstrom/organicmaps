@@ -18,8 +18,7 @@ struct MenuScreen: View {
     navigator.activity == nil ? "watch_cancel_route" : "navigation_stop_button"
   }
 
-  /// The core's entries in its order, the same as on Wear OS (wearable::screen::GetMenu): the two ways to start an
-  /// outing first, what is set up once last.
+  /// The core's entries in its order, the same as on Wear OS (wearable::screen::GetMenu).
   private var entries: [WatchMenuEntry] {
     WatchLists.menu(isActive: navigator.phase != .idle || navigator.activity != nil,
                     hasPhoneRoute: phone.routeState.polyline != nil,
@@ -32,11 +31,31 @@ struct MenuScreen: View {
 
   var body: some View {
     List {
-      ForEach(entries, id: \.self) { entry($0) }
+      ForEach(RowGroup.groups(of: entries, isHeader: { title(of: $0) != nil })) { group in
+        if let title = group.header.flatMap(title(of:)) {
+          Section(title) { rows(group) }
+        } else {
+          rows(group)
+        }
+      }
     }
     .screenTitle("Organic Maps")
     .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
       hasUpdates = await !app.mapUpdates().isEmpty
+    }
+  }
+
+  private func rows(_ group: RowGroup<WatchMenuEntry>) -> some View {
+    ForEach(group.rows, id: \.self) { entry($0) }
+  }
+
+  /// Nil for a row that is no group's header.
+  private func title(of header: WatchMenuEntry) -> String? {
+    switch header {
+    case .startGroup: L("watch_menu_start")
+    case .placeGroup: L("watch_route_to_place")
+    case .moreGroup: L("watch_menu_more")
+    default: nil
     }
   }
 
@@ -71,9 +90,9 @@ struct MenuScreen: View {
       NavigationLink(value: Screen.startWorkout) {
         MarqueeLabel(L("start_track_recording"), systemImage: "record.circle")
       }
-    case .trails:
-      NavigationLink(value: Screen.trails) {
-        MarqueeLabel(L("watch_routes"), systemImage: "figure.hiking")
+    case .roundTrip:
+      NavigationLink(value: Screen.loop) {
+        MarqueeLabel(L("watch_loop_title"), systemImage: "arrow.triangle.capsulepath")
       }
     case .search:
       NavigationLink(value: Screen.search) {
@@ -81,11 +100,15 @@ struct MenuScreen: View {
       }
     case .pickPoint:
       Button(action: app.startPicking) {
-        MarqueeLabel(L("watch_pick_point"), systemImage: "mappin.and.ellipse")
+        MarqueeLabel(L("core_placepage_unknown_place"), systemImage: "mappin.and.ellipse")
       }
     case .bookmarks:
       NavigationLink(value: Screen.bookmarks) {
         MarqueeLabel(L("bookmarks_and_tracks"), systemImage: "bookmark")
+      }
+    case .trails:
+      NavigationLink(value: Screen.trails) {
+        MarqueeLabel(L("watch_trails_nearby"), systemImage: "figure.hiking")
       }
     case .history:
       NavigationLink(value: Screen.navigations) {
@@ -120,6 +143,28 @@ struct MenuScreen: View {
     @unknown default:
       EmptyView()
     }
+  }
+}
+
+/// The core's flat list as sections: each header with the rows after it; without one what is above the first.
+struct RowGroup<Row: Hashable>: Identifiable {
+  let header: Row?
+  var rows: [Row] = []
+
+  var id: Row? { header }
+
+  static func groups(of list: [Row], isHeader: (Row) -> Bool) -> [RowGroup] {
+    var groups: [RowGroup] = []
+    for row in list {
+      if isHeader(row) {
+        groups.append(RowGroup(header: row))
+      } else if groups.isEmpty {
+        groups.append(RowGroup(header: nil, rows: [row]))
+      } else {
+        groups[groups.count - 1].rows.append(row)
+      }
+    }
+    return groups
   }
 }
 
@@ -1259,29 +1304,23 @@ struct TrailsScreen: View {
 
   var body: some View {
     List {
-      // The trails' layers are in Layers only (S3). Where no trail fits: one of the length and difficulty asked.
-      NavigationLink(value: Screen.loop) {
-        MarqueeLabel(L("watch_loop_title"), systemImage: "arrow.triangle.capsulepath")
-      }
-      Section(L("watch_trails_nearby")) {
-        if let trails = shownTrails {
-          if trails.isEmpty {
-            Text(L("search_not_found"))
-              .foregroundStyle(.secondary)
-          }
-          ForEach(trails, id: \.offset) { index, trail in
-            NavigationLink(value: Screen.trail(index)) {
-              TrailRow(trail: trail)
-            }
-          }
-        } else {
-          ProgressView()
-            .frame(maxWidth: .infinity)
+      // The trails' layers are in Layers only (S3).
+      if let trails = shownTrails {
+        if trails.isEmpty {
+          Text(L("search_not_found"))
+            .foregroundStyle(.secondary)
         }
+        ForEach(trails, id: \.offset) { index, trail in
+          NavigationLink(value: Screen.trail(index)) {
+            TrailRow(trail: trail)
+          }
+        }
+      } else {
+        ProgressView()
+          .frame(maxWidth: .infinity)
       }
     }
-    // As the menu item; the trails nearby are a section of it.
-    .screenTitle(L("watch_routes"))
+    .screenTitle(L("watch_trails_nearby"))
     .task { await app.findTrails() }
   }
 

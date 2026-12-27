@@ -17,7 +17,7 @@ struct SettingsScreen: View {
   var body: some View {
     List {
       // The core's groups, the same as on Wear OS (wearable::screen::GetSettings).
-      ForEach(Self.groups, id: \.header) { group in
+      ForEach(Self.groups) { group in
         Section(title(of: group.header)) {
           ForEach(group.rows, id: \.self) { row($0) }
         }
@@ -34,24 +34,12 @@ struct SettingsScreen: View {
     .screenTitle(L("settings"))
   }
 
-  private struct Group {
-    let header: WatchSettingsRow
-    var rows: [WatchSettingsRow] = []
-  }
+  private static let groups = RowGroup.groups(
+    of: WatchLists.settings().compactMap { WatchSettingsRow(rawValue: $0.intValue) },
+    isHeader: { [.outingScreenGroup, .mapGroup, .outingGroup, .systemGroup].contains($0) }
+  )
 
-  /// The core's settings as sections: each header with its rows.
-  private static let groups: [Group] = {
-    var groups: [Group] = []
-    for row in WatchLists.settings().compactMap({ WatchSettingsRow(rawValue: $0.intValue) }) {
-      switch row {
-      case .outingScreenGroup, .mapGroup, .outingGroup, .systemGroup: groups.append(Group(header: row))
-      default: groups[groups.count - 1].rows.append(row)
-      }
-    }
-    return groups
-  }()
-
-  private func title(of header: WatchSettingsRow) -> String {
+  private func title(of header: WatchSettingsRow?) -> String {
     switch header {
     case .outingScreenGroup: L("watch_outing_screen")
     case .outingGroup: L("watch_outing")
