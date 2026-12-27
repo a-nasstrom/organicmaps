@@ -1,9 +1,9 @@
 import SwiftUI
 import WatchKit
 
-/// The panel's small form (wearable::screen::MinimalPanel): a round mark at the left over the map with one number, or
-/// the next turn as it comes near. The way done fills its rim; with something wrong all of it takes the state's color.
-/// It opens the same cards as the panel.
+/// The panel's small form (wearable::screen::MinimalPanel): a round mark at the top left over the map with one number,
+/// or the next turn as it comes near. The way done fills its rim; with something wrong all of it takes the state's
+/// color. It opens the same cards as the panel.
 struct MinimalPanelView: View {
   @Environment(\.palette) private var palette
   let panel: WatchMinimalPanel
@@ -16,18 +16,15 @@ struct MinimalPanelView: View {
 
   /// The sizes are of the smallest screen (SE 40 mm), all larger alike with the others.
   private static let baseScreenWidth: CGFloat = 162
-  private static let diameter: CGFloat = 48
+  private static let diameter: CGFloat = 44
   private static let rim: CGFloat = 3
 
   private static var scale: CGFloat { WKInterfaceDevice.current().screenBounds.width / baseScreenWidth }
   private var scale: CGFloat { Self.scale }
 
-  /// On the screen, in points: at the left, a little under the middle, where no notice reaches; `isRaised`: a card lies
-  /// there, the mark is beside the clock, clear of the roundest corner.
-  static func frame(isRaised: Bool) -> CGRect {
-    let size = diameter * scale
-    let low = 0.6 * WKInterfaceDevice.current().screenBounds.height - size / 2
-    return CGRect(x: 4 * scale, y: isRaised ? 12 * scale : low, width: size, height: size)
+  /// On the screen, in points: in the menu button's place, beside the clock, clear of the roundest corner.
+  static var frame: CGRect {
+    CGRect(x: 6 * scale, y: 12 * scale, width: diameter * scale, height: diameter * scale)
   }
 
   var body: some View {

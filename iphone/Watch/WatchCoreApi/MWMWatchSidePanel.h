@@ -9,7 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, MWMWatchPanelShow) {
   MWMWatchPanelShowHidden,
   MWMWatchPanelShowWhole,
-  /// The minimal one, raised beside the clock, whatever the user's setting.
+  /// The minimal one, whatever the user's setting.
   MWMWatchPanelShowMark,
 } NS_SWIFT_NAME(WatchPanelShow);
 

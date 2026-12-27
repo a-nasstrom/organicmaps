@@ -134,7 +134,7 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - The heart is in its zone's color, as the zones count from the known maximum.
 - While a route is built or shown before the start during an outing, or a [card](#the-one-card-over-the-map) lies over
   the map (a trail, a point chosen or asked for), the panel would be empty or under the card: it gives way to the mark
-  of the [minimal panel](#the-minimal-panel), raised beside the clock, whatever the setting, and the map has the whole
+  of the [minimal panel](#the-minimal-panel), beside the clock, whatever the setting, and the map has the whole
   width (`PanelShow::Mark`). After the start or the cross the chosen panel is back. It slides out and in as the followed
   position goes to its new place; what was in the middle of a map left there goes aside with the panel that comes, so
   that the user is not under it. At once with reduced motion.
@@ -193,12 +193,14 @@ Tests: `side_panel_tests.cpp`, `NoticePlateTest.kt` (how a notice is laid out in
 
 ## The minimal panel
 
-What the user sees: with the panel's setting (Settings, Outing screen) on "Minimal", a small round mark at the left over the
-map in the panel's place, with one number, or the next turn as it comes near, and a rim that fills along the route. A tap
-on it opens the cards, as on the panel. The usual panel is the default.
+What the user sees: with the panel's setting (Settings, Outing screen) on "Minimal", a small round mark at the top left
+over the map, with one number, or the next turn as it comes near, and a rim that fills along the route. A tap on it
+opens the cards, as on the panel. The usual panel is the default.
 
 Rules: the core's, one for both watches.
 - Either the usual panel or the minimal one: the guidance is never hidden altogether.
+- The mark has one place, beside the clock, where the menu's button is without an outing: a card lies lower, so the mark
+  does not move as one comes and goes. By the setting and under a card it is the same.
 - The number is the usual panel's large one: the average speed, along the phone's route not measured on the watch the
   distance left; a dash without its value.
 - The turn takes the number's place while the usual panel emphasises it: from 60 m on foot, 150 m by bicycle, or just told
@@ -215,39 +217,40 @@ Rules: the core's, one for both watches.
 - The rim is the part of the route done; without a route there is none.
 - The map has the panel's width back (`GetPanelShare` is 0): the followed position is in the middle of the screen, low
   while the map is turned along the way, and the names and the ring of scale have the whole screen. The names of places
-  and the ring's text keep clear of the mark; the name of the way followed is beside it, but under it when the position
-  is low.
-- The notices are the usual panel's, asked with its turn: a far one puts some of them off too.
+  and the ring's text keep clear of the mark.
+- The notices are the usual panel's, asked with its turn: a far one puts some of them off too. They are told beside the
+  mark, at the same height as beside the usual panel: the position in the middle of the screen stays seen.
 - The section of the outing's screen is the first in the settings, one list for both: the panel, the compass, the zoom
   buttons, the appearance, the [countdown](#countdown-before-the-start). The compass, the zoom buttons and the
   appearance were in the map's section before.
 
-Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), at the middle of the height, where the
-circle is the widest. While a card lies over the map or a route is planned it is raised beside the clock, the notices
-beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
-`MapModel.panelMark` keeps the names off it (`MapScene.capsulesWidthPx` for those in capsules), `MapSettings.panelForm`
-keeps the setting. The dimmed screen is the same with both forms. In a pause the arrow of a roundabout is smaller: the
-exit's number, the arrow and the pause's sign are beside each other.
+Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), as far from the left as from the
+top, by the rim of the circle (`MARK_PLACE`). `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
+`MapModel.panelMark` keeps the names off it, `MapSettings.panelForm` keeps the setting. The dimmed screen is the same
+with both forms. In a pause the arrow of a roundabout is smaller: the exit's number, the arrow and the pause's sign are
+beside each other.
 
-watchOS: the mark is a little under the middle of the screen (0.6 of the height): the notices go over it in the
-middle of the width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock,
-under the bar of the top buttons, whose empty place takes its taps; the notices are told under it.
-`MinimalPanelView.swift`, `MapScreen`, `MapModel` (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as
-"WatchPanelForm". The dimmed screen is the same with both forms.
+watchOS: the mark is 44 points on the 40 mm, larger with the screen, clear of the roundest corner, the Ultra's. It is
+under the bar of the top buttons, whose empty place takes its taps. `MinimalPanelView.swift`, `MapScreen`, `MapModel`
+(`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as "WatchPanelForm". The dimmed screen is the same with both
+forms.
 
 Core: `side_panel.*` (`PanelForm`, `GetMinimalPanel`, `GetMinimalColor`, `GetPanelShare`), `GetSettings`
 (`screen_lists.*`). Bridges: `WatchMinimalPanel`; `MinimalPanel` (`SidePanel.kt`).
 
 Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in `side_panel.expected`.
 
-Regression checks of the minimal panel, light and dark: free and on a route; a turn near and here; against the route, off
-it, built again; no GPS; a pause by the user and an auto-pause (stand for half a minute); a point picked from the menu (the card under the raised mark); a route planned on the way.
+Regression checks of the minimal panel, light and dark: free and on a route; a turn near and here; against the route,
+off it, built again; no GPS; a pause by the user and an auto-pause (stand for half a minute); a point picked from the
+menu and a place opened from the search, with their cross: the mark stays where it is; a route planned on the way; a
+notice of two lines without a route: the position is seen under it; a tap on the mark's middle and edges opens the
+cards, one on the map beside and under it moves nothing and opens nothing; the clock with the sign of no iPhone, Arabic.
 
 Regression checks: a route planned, a trail and a point asked for during a recording: the mark, its tap, the cross (the position
 is seen beside the panel), the start, all without a jump of the map; on the 40 mm and the Ultra: a walk and a ride, on a
 route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap and a long
-press on the map (nothing, no ring), a point picked from the menu (the card under the raised mark); the same with
+press on the map (nothing, no ring), a point picked from the menu (the card under the mark); the same with
 `-AppleLanguages "(ar)"`.
 
 History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
@@ -452,7 +455,7 @@ Rules:
 - The ruler has its length alone, neither a time nor a start. Without a name "Building…" is alone, in the middle of the
   height.
 - Beside the usual panel, only while the phone's route is taken over, the card is narrow and the button under it, as the
-  place's card. The panel goes on with its numbers; with the small one the mark is raised beside the clock.
+  place's card. The panel goes on with its numbers; with the small one the mark is beside the clock.
 - The main action is the card's button, none while it waits.
 - The screen readers say the whole phrases ("Planning the route…", "Waiting for GPS…") and once that the building began.
 - In a language written from right to left the words and the button are as those of the place's card of that watch.

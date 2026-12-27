@@ -17,16 +17,15 @@ import app.organicmaps.wear.route.Navigator
 
 /**
  * The panel over the map in the form of the settings, or under a card and while a route is planned always the small
- * one: [minimal], or without it [usual], which tells the notices. The mark is raised beside the clock out of the way of
- * a card.
+ * one: [minimal], or without it [usual], which tells the notices.
  */
-internal class OutingPanel(val usual: SidePanel, val minimal: MinimalPanel?, val isMarkRaised: Boolean) {
+internal class OutingPanel(val usual: SidePanel, val minimal: MinimalPanel?) {
     /** Of the map's width, taken by it. */
     val share: Double get() = minimal?.share ?: usual.share
 
     /** What the notices are told by and stay beside: the mark too, though it takes nothing of the map. */
     val beside: SidePanel
-        get() = if (minimal == null) usual else usual.copy(share = (markLeft(isMarkRaised) + MARK_SIZE).toDouble())
+        get() = if (minimal == null) usual else usual.copy(share = (MARK_PLACE + MARK_SIZE).toDouble())
 }
 
 /** The panel now, null when there is none. */
@@ -39,7 +38,6 @@ internal fun AppState.outingPanel(isRound: Boolean): OutingPanel? {
     return OutingPanel(
         SidePanel.of(input),
         minimal = if (isMark) MinimalPanel.of(input, isRerouting) else null,
-        isMarkRaised = show != PanelShow.WHOLE,
     )
 }
 
@@ -51,7 +49,7 @@ internal fun AppState.outingPanel(isRound: Boolean): OutingPanel? {
 internal fun BoxScope.OutingPanelView(state: AppState, panel: OutingPanel, links: MapLinks) {
     val minimal = panel.minimal
     if (state.settings.panelForm == PanelForm.MINIMAL) {
-        if (minimal != null) MinimalPanelView(state, minimal, panel.isMarkRaised, links)
+        if (minimal != null) MinimalPanelView(state, minimal, links)
         return
     }
     val slide = if (LocalMovesOn.current) tween<Float>(Returning.MIN_MS) else snap()
@@ -69,5 +67,5 @@ internal fun BoxScope.OutingPanelView(state: AppState, panel: OutingPanel, links
             Box(aside) { SidePanelView(state, panel.usual, links) }
         }
     }
-    if (minimal != null) MinimalPanelView(state, minimal, panel.isMarkRaised, links, alpha = { 1 - shown })
+    if (minimal != null) MinimalPanelView(state, minimal, links, alpha = { 1 - shown })
 }

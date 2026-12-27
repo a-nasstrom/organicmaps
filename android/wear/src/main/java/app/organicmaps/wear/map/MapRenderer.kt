@@ -58,17 +58,7 @@ internal data class MapScene(
     val panelMark: RectF? = null,
     /** The mark of the point being chosen. */
     val pickMark: PickMark? = null,
-) {
-    /**
-     * What the names in capsules keep to of the width (wearable::Outing): the way's is beside the mark too, but for a
-     * position lower than it.
-     */
-    fun capsulesWidthPx(widthPx: Int): Float {
-        val mark = panelMark ?: return freeWidthPx
-        val isUnder = followedPx != null && followedPx[1] > mark.bottom
-        return if (isUnder) freeWidthPx else widthPx - mark.right
-    }
-}
+)
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
 internal data class MapMark(
@@ -613,7 +603,7 @@ internal class MapRenderer(
             position != null,
             position?.lat ?: 0.0,
             position?.lon ?: 0.0,
-            current.capsulesWidthPx(widthPx),
+            current.freeWidthPx,
             current.isRoundScreen,
             widthPx,
             heightPx,
