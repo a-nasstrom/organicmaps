@@ -591,6 +591,10 @@
     <string name="watch_loop_grade_4">Trudna</string>
     <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
     <string name="watch_loop_grade_5">Bardzo trudna</string>
+    <!-- Watch apps: the header of the last group of the main menu: the other things (history, maps, settings). Not "more details". -->
+    <string name="watch_menu_more">Więcej</string>
+    <!-- Watch apps: the header of the first group of the main menu: the ways to start an outing (record a track, a round trip). Not "start moving". -->
+    <string name="watch_menu_start">Start</string>
     <!-- Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. -->
     <string name="watch_route_to_place">Trasa do miejsca</string>
     <!-- Apple Watch app: a swipe action on an intermediate point of a planned route: move it one place earlier in the order of the points. -->

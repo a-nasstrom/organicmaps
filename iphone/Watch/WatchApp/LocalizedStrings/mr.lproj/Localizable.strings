@@ -886,6 +886,12 @@
 /* Apple Watch app: the hardest of five difficulty grades of a route. */
 "watch_loop_grade_5" = "खूप कठीण";
 
+/* Watch apps: the header of the last group of the main menu: the other things (history, maps, settings). Not "more details". */
+"watch_menu_more" = "अधिक";
+
+/* Watch apps: the header of the first group of the main menu: the ways to start an outing (record a track, a round trip). Not "start moving". */
+"watch_menu_start" = "सुरू करा";
+
 /* Watch apps: the header of a group of the main menu: the ways to choose a place to go to: search, a point on the map, bookmarks and tracks, trails nearby. Short, for a small round screen. */
 "watch_route_to_place" = "ठिकाणापर्यंत मार्ग";
 
