@@ -1,7 +1,9 @@
 package app.organicmaps.wear.ui
 
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -12,10 +14,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.AheadKind
@@ -42,7 +47,18 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
     val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })
     TellTheCore(told, state)
-    Box(modifier, contentAlignment = Alignment.TopCenter) { NoticePlate(told, state, now, passing) }
+    Box(modifier, contentAlignment = Alignment.TopCenter) {
+        CompositionLocalProvider(LocalLayoutDirection provides languageDirection()) {
+            NoticePlate(told, state, now, passing)
+        }
+    }
+}
+
+// The app is laid out from left to right in every language, a notice is a sentence.
+@Composable
+private fun languageDirection(): LayoutDirection {
+    val isRtl = LocalConfiguration.current.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    return if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 }
 
 @Composable

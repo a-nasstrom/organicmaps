@@ -27,8 +27,16 @@ class NoticePlateTest {
     }
 
     @Test
-    fun twoFullLinesComeBeforeASmallerOne() {
-        assertEquals(NoticeForm("Drinking water", 1f, width = 80, lines = 2), form(120, "Drinking water"))
+    fun slightlySmallerLineComesBeforeTwoFullOnes() {
+        // The room of the words in one line: 126 of their 140, then a pixel less.
+        assertEquals(NoticeForm("Drinking water", 0.9f, width = 126), form(166, "Drinking water"))
+        assertEquals(NoticeForm("Drinking water", 1f, width = 80, lines = 2), form(165, "Drinking water"))
+    }
+
+    @Test
+    fun longTextInTwoLinesComesBeforeTheShorterInOne() {
+        val whole = NoticeForm("Arrival after sunset", 1f, width = 130, lines = 2)
+        assertEquals(whole, form(170, "Arrival after sunset", "Late"))
     }
 
     @Test

@@ -169,8 +169,8 @@ is there only without the panel.
   again is the sign alone there, in a capsule of the same color: its words did not fit and ran, for half a second.
 - A notice's plate is one on each watch (`StatusPanel`), never wider than its words: a full capsule in one line; two
   lines keep its corners, the sign and the number in the middle of their height. Too long for the map's part it is
-  tried in this order: two lines, smaller, a shorter text, the sign and the number over the words, the words alone; it
-  runs last.
+  tried in this order: a line down to 0.9 of its size, two lines, smaller, a shorter text, the sign and the number over
+  the words, the words alone; it runs last.
 - The number has a place of its own, the widest it becomes, with digits of one width: the plate does not change as the
   distance to the route does. A tap on the plate stays there, beside it the map is touched as ever; the position does not
   move for a notice.

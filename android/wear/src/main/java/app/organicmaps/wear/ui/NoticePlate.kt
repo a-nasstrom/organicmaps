@@ -76,28 +76,24 @@ internal class NoticeRoom(
     }
 
     /**
-     * As on watchOS (StatusPanel), the largest words first: in a row, in one line before two; the sign and the number
-     * over the words, as beside the panel there is seldom room for all in a row; the words alone; running.
+     * As on watchOS (StatusPanel): in a row; the sign and the number over the words, as beside the panel there is
+     * seldom room for all in a row; the words alone; running. In a row and alone a slightly smaller line comes before
+     * two, then the largest words first.
      */
     fun form(texts: List<String>, isOneLine: Boolean, words: Words): NoticeForm {
-        val sizes = texts.flatMap { text -> FIT_SCALES.map { text to it } }
         val hasOver = !isOneLine && sign > 0
-        val ways =
-            buildList<(String, Float) -> NoticeForm?> {
-                if (isOneLine) {
-                    // The only line has to hold all: the number too gets smaller.
-                    add { text, scale -> inRow(text, scale, 1, scale, words) }
-                } else {
-                    add { text, scale -> inRow(text, scale, 1, 1f, words) ?: inRow(text, scale, 2, 1f, words) }
-                }
-                if (hasOver) add { text, scale -> under(text, scale, words) }
-                if (hasOver && number == 0) add { text, scale -> alone(text, scale, words) }
-            }
-        return ways.firstNotNullOfOrNull { way -> sizes.firstNotNullOfOrNull { (text, scale) -> way(text, scale) } }
+        val sizes = if (isOneLine) FIT_SCALES.map { Size(it, 1) } else SIZES
+        fun first(sizes: List<Size>, form: (String, Size) -> NoticeForm?) =
+            texts.firstNotNullOfOrNull { text -> sizes.firstNotNullOfOrNull { form(text, it) } }
+        // The only line has to hold all: the number too gets smaller.
+        return first(sizes) { text, size -> inRow(text, size, if (isOneLine) size.scale else 1f, words) }
+            ?: first(FIT_SCALES.map { Size(it, 1) }) { text, size -> under(text, size.scale, words) }.takeIf { hasOver }
+            ?: first(sizes) { text, size -> alone(text, size, words) }.takeIf { hasOver && number == 0 }
             ?: NoticeForm(texts.last(), 1f, width = null, isSignOver = hasOver && number > 0)
     }
 
-    private fun inRow(text: String, scale: Float, lines: Int, numberScale: Float, words: Words): NoticeForm? {
+    private fun inRow(text: String, size: Size, numberScale: Float, words: Words): NoticeForm? {
+        val (scale, lines) = size
         val room = room(lines) - withGap(sign) - withGap(ceil(number * numberScale).toInt())
         return words.width(text, scale, room, lines)?.let { NoticeForm(text, scale, it, lines) }
     }
@@ -107,13 +103,28 @@ internal class NoticeRoom(
         return words.width(text, scale, room(2), 1)?.let { NoticeForm(text, scale, it, isSignOver = true) }
     }
 
-    private fun alone(text: String, scale: Float, words: Words): NoticeForm? = (1..2).firstNotNullOfOrNull { lines ->
-        words.width(text, scale, room(lines), lines)?.let { NoticeForm(text, scale, it, lines, hasSign = false) }
+    private fun alone(text: String, size: Size, words: Words): NoticeForm? {
+        val (scale, lines) = size
+        return words.width(text, scale, room(lines), lines)
+            ?.let { NoticeForm(text, scale, it, lines, hasSign = false) }
     }
 
     private fun withGap(part: Int) = if (part > 0) part + gap else 0
 
     private fun room(lines: Int) = width - 2 * if (lines == 1) lowMargin else margin
+
+    private data class Size(val scale: Float, val lines: Int)
+
+    private companion object {
+        /** A line smaller than this is worse than two. */
+        const val ONE_LINE_SCALE = 0.9f
+
+        val SIZES =
+            FIT_SCALES.partition { it >= ONE_LINE_SCALE }.let { (large, small) ->
+                large.map { Size(it, 1) } + large.map { Size(it, 2) } +
+                    small.flatMap { listOf(Size(it, 1), Size(it, 2)) }
+            }
+    }
 }
 
 /**

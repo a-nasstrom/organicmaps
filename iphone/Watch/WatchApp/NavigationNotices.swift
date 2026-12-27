@@ -204,26 +204,29 @@ struct StatusPanel: View {
     var isLow: Bool { lines == 1 && place == .row }
   }
 
-  /// In the order they are tried, the largest words first: in a row, in one line before two; the sign and the number
-  /// over the words; the words alone; running.
+  /// A line smaller than this is worse than two.
+  private static let oneLineScale = 0.9
+
+  /// In the order they are tried: in a row; the sign and the number over the words; the words alone; running. In a row
+  /// and alone a slightly smaller line comes before two, then the largest words first.
   private var forms: [Form] {
     let texts = [text, shorterText].compactMap { $0 }
-    let sized = texts.flatMap { text in RowTextFit.scales.map { Form(text: text, scale: $0) } }
-    func with(lines: [Int], hasSign: (Int) -> Bool) -> [Form] {
-      sized.flatMap { form in
-        lines.filter { $0 == 1 || wraps(form.text) }.map { lines in
-          var form = form
-          form.lines = lines
-          form.hasSign = hasSign(lines)
-          return form
+    let large = RowTextFit.scales.filter { $0 >= Self.oneLineScale }
+    let small = RowTextFit.scales.filter { $0 < Self.oneLineScale }
+    func sized(hasSign: (Int) -> Bool) -> [Form] {
+      texts.flatMap { text in
+        func form(_ scale: CGFloat, _ lines: Int) -> Form {
+          Form(text: text, scale: scale, lines: lines, hasSign: hasSign(lines))
         }
+        guard !isOneLine, wraps(text) else { return RowTextFit.scales.map { form($0, 1) } }
+        return large.map { form($0, 1) } + large.map { form($0, 2) } + small.flatMap { [form($0, 1), form($0, 2)] }
       }
     }
-    var forms = with(lines: isOneLine ? [1] : [1, 2]) { $0 == 1 || !isWrapped }
+    var forms = sized { $0 == 1 || !isWrapped }
     if !isOneLine, !isWrapped {
-      forms += sized.map { Form(text: $0.text, scale: $0.scale, place: .over) }
+      forms += texts.flatMap { text in RowTextFit.scales.map { Form(text: text, scale: $0, place: .over) } }
       if value == nil {
-        forms += with(lines: [1, 2]) { _ in false }
+        forms += sized { _ in false }
       }
     }
     return forms + [Form(text: texts.last ?? "", place: isOneLine || value == nil ? .row : .over,
