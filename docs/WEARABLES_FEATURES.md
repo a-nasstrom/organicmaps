@@ -435,6 +435,7 @@ one round button, and one cross at the top right, in the place of "my position",
 
 Rules:
 - A tap on the words of a built route opens its overview; at the other steps the words take the tap, not the map.
+- The disc under the spinner and under a download's ring is opaque: the map's names are not read through it.
 - From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
 - It comes and goes as a dial does, for 0.3 s (watchOS) or 0.25 s (Wear OS), at once with Reduce Motion. watchOS: the
   plate grows out of the round button to the left, then the words fade in; the cross takes it back into the button,
