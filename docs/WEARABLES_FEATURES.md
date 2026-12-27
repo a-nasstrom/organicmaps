@@ -1861,8 +1861,8 @@ What the user sees: Menu → Start → Round trip: the way of travel, the length
 the crown, as only numbers are (the owner's choice of 2026-12-23). The difficulty is a stepper, on Wear OS the
 direction too:
 0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
-rising scale in the grades' colors (green to red), its name in the header on the right in its color; "Find" gives up to 3 loops from the
-user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
+rising scale in the grades' colors (green to red), its name only told by the screen reader; "Find" gives up to 3 loops
+from the user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
 (where it goes from the user at a glance), its real length and climbing. A tap opens it as any route.
 
 Rules:
@@ -1889,9 +1889,8 @@ Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`;
 
 watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
 `LoopScreen` (the direction picker, `LoopOutline`, `GradeScale`; the length on one line, as "10 km" broke into
-letters on 40 mm; the grade's name in the header, as the stepper's middle is too narrow on 40 mm; the stepper kept
-within its bounds, as the watch's stepper on a stored value let the grade reach 6; the wheel on an offered value);
-strings
+letters on 40 mm; the stepper kept within its bounds, as the watch's stepper on a stored value let the grade reach 6;
+the wheel on an offered value); strings
 `watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
 `watch_loop_grade_auto`.
 
@@ -2553,7 +2552,7 @@ What the user hears: VoiceOver and TalkBack say the same words on both watches, 
 
 Rules:
 - A number is told with what it is and its unit, unless the unit says it: "1.2 km, 14 min".
-- What only decorates is hidden: the chevrons, the icons beside their words, the scale of a difficulty beside its name.
+- What only decorates is hidden: the chevrons, the icons beside their words.
 - Nothing of it is seen: the screens are the same with and without it.
 - On watchOS an element is framed as it is seen (`told`): a running line is wider than the screen, and took the frame of
   its button out of it.

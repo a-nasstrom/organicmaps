@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +86,8 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
         }
         plain { LengthWheel(asked, unit, isWheelActive, show) }
         plain {
-            Stepper(gradeTitle(asked.grade), { gradeTitle(asked.harder(it).grade, " ") }, { change { harder(it) } }) {
+            val difficulty = stringResource(R.string.elevation_profile_difficulty)
+            Stepper(difficulty, { "$difficulty ${gradeName(asked.harder(it).grade)}" }, { change { harder(it) } }) {
                 GradeScale(asked.grade)
             }
         }
@@ -241,17 +243,21 @@ private fun Stepper(
 }
 
 @Composable
-private fun gradeTitle(grade: Int, separator: String = " • "): String =
-    stringResource(R.string.elevation_profile_difficulty) + separator + stringResource(GRADES[grade])
+private fun gradeName(grade: Int): String = stringResource(GRADES[grade])
 
 @Composable
 private fun directionName(direction: Int): String =
     stringResource(if (direction < 0) R.string.watch_direction_any else DIRECTIONS[direction])
 
-// Five bars rising from easy to very hard, lit up to the grade; none for any difficulty.
+// Five bars rising from easy to very hard, lit up to the grade, its name only told; none for any difficulty.
 @Composable
 private fun GradeScale(grade: Int) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val name = gradeName(grade)
+    Row(
+        modifier = Modifier.semantics { contentDescription = name },
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         for (bar in 1..LoopSettings.HARDEST) {
             val color = if (bar <= grade) gradeColor(bar) else palette.primaryText.copy(alpha = 0.2f)
             Box(Modifier.width(8.dp).height((6 + bar * 5).dp).background(color, RoundedCornerShape(2.dp)))
