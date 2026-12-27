@@ -724,6 +724,13 @@ RouteFollower::State RouteFollower::Update(location::GpsInfo const & info)
 
   state.m_distanceToEndMeters = m_route->GetCurrentDistanceToEndMeters();
   state.m_timeToEndSeconds = m_route->GetCurrentTimeToEndSec();
+  if (!m_route->IsTrack() && m_route->GetCurrentSubrouteIdx() + 1 < m_route->GetSubrouteCount())
+  {
+    size_t const end = m_route->GetSubrouteAttrs(m_route->GetCurrentSubrouteIdx()).GetEndSegmentIdx();
+    // No way at all to a stop at the start.
+    double const stopMeters = end > 0 ? m_route->GetSegDistanceMeters()[end - 1] : 0;
+    state.m_metersToStop = std::max(stopMeters - m_route->GetCurrentDistanceFromBeginMeters(), 0.0);
+  }
   double const total = m_route->GetTotalDistanceMeters();
   state.m_completion = total > 0 ? std::clamp(1 - state.m_distanceToEndMeters / total, 0.0, 1.0) : 0;
   state.m_finished = state.m_onRoute && state.m_distanceToEndMeters < kFinishMeters;

@@ -65,7 +65,8 @@ private fun languageDirection(): LayoutDirection {
 private fun NoticePlate(told: PanelNotice, state: AppState, now: NavigationState?, passing: GuidanceStep?) {
     val events = state.navigator.workout.events
     when (told) {
-        PanelNotice.NONE -> Unit
+        // Not asked yet by the app.
+        PanelNotice.NONE, PanelNotice.STOP_MISSED -> Unit
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel()
 

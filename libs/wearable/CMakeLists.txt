@@ -42,6 +42,8 @@ set(SRC
   route_builder.cpp
   map_matching.cpp
   map_matching.hpp
+  missed_stop.cpp
+  missed_stop.hpp
   navigation_screen.cpp
   navigation_screen.hpp
   route_composition.cpp

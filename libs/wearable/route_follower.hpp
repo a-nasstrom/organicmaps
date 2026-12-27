@@ -65,6 +65,8 @@ public:
     bool m_isTurnPanelDue = false;
     double m_distanceToEndMeters = 0;
     double m_timeToEndSeconds = 0;
+    // Along a route by the roads to its next stop; none without one, and on the approach (Guidance).
+    std::optional<double> m_metersToStop;
     // Of the route passed, from 0 to 1; after a kill of the whole of it (Guidance::SetDoneMeters).
     double m_completion = 0;
     // Off the route: how far it is, to get back to it.

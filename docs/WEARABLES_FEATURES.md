@@ -490,13 +490,29 @@ Garmin "Skip", Kurviger "Skip waypoints"); none skips automatically reliably.
 Core: `MayRemoveStop` (`pick_point.hpp`: a route by the roads, planned or followed); `RouteBuilder::Build` with the
 remaining checkpoints.
 
+A stop passed by (in the core only, `wearable::MissedStop`; no watch asks yet): one question whether to skip it.
+- When all is true for 3 positions in a row: the user is farther from the stop in a straight line than the nearest they
+  came since they left the way to it, by 40 m, 40 % of that nearest distance or twice the GPS's accuracy, the largest;
+  and they are off the route for sure, or the way along it, the rebuilt one's too, got 50 m longer than it was. So a
+  trail winding away from the stop on its way to it never asks.
+- It goes by itself when the stop is reached or taken out, or the user is on the way to it again: 50 m less along the
+  route, and 50 m and 20 % nearer in a straight line. Closed by the user, this stop is not asked about any more. A
+  rebuild changes nothing in it: it lives beside `RouteRebuild`.
+- Only the next stop of a route by the roads: not the finish, the approach, a trail, a track or the phone's route.
+- While it stands, "Turn around", "Off route" and "Recalculating" are not shown (`Notice::StopMissed`, `GetNotice`) nor
+  tapped (`MissedStop::Mutes`): they lead back to the stop. A lost position is.
+- Our choice of the numbers, by walks simulated over Carinthia on foot and by bicycle: never asked in 2800 walks along
+  the line; asked in the median 130-230 m (100-175 s) past a stop 30-200 m aside on foot, 160-310 m (36-68 s) by
+  bicycle.
+
 watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveStop`, `removeStop`, `routePoint(near:)`;
 [the place's actions](#what-to-do-with-a-place); `ListScreens` (no "Route to" or "Follow" while navigating).
 
 Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`, `PointPicking.stops`,
 `AppState.takePicked`.
 
-Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; the rest are regression checks.
+Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; `missed_stop_tests.cpp`
+(`MissedStop_RealMap` on the real map), `SidePanel_Notice`; the rest are regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
 mark is offered; pick a stop: removing it rebuilds the route and the navigation goes on.
