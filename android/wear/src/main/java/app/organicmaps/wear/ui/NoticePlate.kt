@@ -134,7 +134,7 @@ internal class NoticeRoom(
 @Composable
 internal fun StatusPanel(texts: List<String>, sign: Sign?, color: Color, value: NoticeValue? = null) {
     val isOneLine = LocalNoticeOneLine.current
-    val style = MaterialTheme.typography.labelMedium
+    val style = MaterialTheme.typography.labelMedium.copy(color = palette.noticeText)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints {
