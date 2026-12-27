@@ -49,10 +49,10 @@ struct MinimalPanelView: View {
       TurnGlyph(turn: .uTurnLeft, size: 25 * scale)
         .foregroundStyle(color ?? palette.turnArrow)
     } else if let turn = panel.turn {
-      VStack(spacing: 1 * scale) {
+      VStack(spacing: -1 * scale) {
         HStack(spacing: 1 * scale) {
           TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
-                    size: (turn.isDistanceShown ? 20 : 27) * scale)
+                    size: (turn.isDistanceShown ? 19 : 27) * scale)
             .foregroundStyle(color ?? palette.turnArrow)
           if let pause {
             OutingStateSign(state: pause, size: 10 * scale)
@@ -60,10 +60,14 @@ struct MinimalPanelView: View {
         }
         if turn.isDistanceShown {
           PanelValue(distance: turn.meters)
-            .line(font: digits(12), unitFont: digits(10))
+            .line(font: digits(10.5), unitFont: digits(9), minScale: 0.5)
+            // The chord inside the rim there; a longer one gets smaller.
+            .frame(maxWidth: 27 * scale)
             .foregroundStyle(color ?? palette.primaryText)
         }
       }
+      // The distance a little higher, where the circle is wider.
+      .padding(.bottom, turn.isDistanceShown ? 2 * scale : 0)
     } else {
       let value = PanelValue(panel.mainField)
       VStack(spacing: -1 * scale) {
