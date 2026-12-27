@@ -3,6 +3,7 @@
 #include "wearable/screen_lists.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -14,32 +15,58 @@ using namespace wearable::screen;
 UNIT_TEST(ScreenLists_Menu)
 {
   using enum MenuEntry;
-  // Nothing goes on: the two ways to start an outing first, what is set up once last.
+  using Entries = std::vector<MenuEntry>;
+  // Nothing goes on: the three groups alone.
   TEST_EQUAL(GetMenu({.m_hasPosition = true}),
-             (std::vector<MenuEntry>{Record, Trails, Search, PickPoint, Bookmarks, History, Maps, Layers, ShareLocation,
-                                     Settings}),
+             (Entries{StartGroup, Record, RoundTrip, PlaceGroup, Search, PickPoint, Bookmarks, Trails, MoreGroup,
+                      History, Maps, Layers, ShareLocation, Settings}),
              ());
-  // A recording runs: Stop on top, no second recording; no position, nothing to share.
+  // A recording runs: Stop on top, no second recording, the round trip stays; no position, nothing to share.
   TEST_EQUAL(GetMenu({.m_isActive = true, .m_hasPhoneRoute = true, .m_isRecording = true}),
-             (std::vector<MenuEntry>{Stop, Trails, Search, PickPoint, Bookmarks, History, Maps, Layers, Settings}), ());
-  // The phone navigates and nothing goes on here: its route on top.
-  TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
-  // On the map already, guided by the phone: gone on with or ended from here, not opened again.
-  TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true, .m_isPhoneGuiding = true, .m_hasDirection = true}),
-             (std::vector<MenuEntry>{GoOnWithWatch, StopPhone, ClearDirection, Record, Trails, Search, PickPoint,
-                                     Bookmarks, History, Maps, Layers, Settings}),
+             (Entries{Stop, StartGroup, RoundTrip, PlaceGroup, Search, PickPoint, Bookmarks, Trails, MoreGroup, History,
+                      Maps, Layers, Settings}),
              ());
-  // A route planned on the watch over it: its own Stop only.
-  TEST_EQUAL(GetMenu({.m_isActive = true, .m_hasPhoneRoute = true, .m_isPhoneGuiding = true}).at(1), Record, ());
 
-  // Ended after what goes on, before anything is started.
-  TEST_EQUAL(GetMenu({.m_hasDirection = true}),
-             (std::vector<MenuEntry>{ClearDirection, Record, Trails, Search, PickPoint, Bookmarks, History, Maps,
-                                     Layers, Settings}),
-             ());
-  auto const active = GetMenu({.m_isActive = true, .m_isRecording = true, .m_hasDirection = true});
-  TEST_EQUAL(active[0], Stop, ());
-  TEST_EQUAL(active[1], ClearDirection, ());
+  // What goes on now, above the groups.
+  auto const above = [](MenuState const & state)
+  {
+    auto const entries = GetMenu(state);
+    return Entries(entries.begin(), std::find(entries.begin(), entries.end(), StartGroup));
+  };
+  TEST_EQUAL(above({}), Entries{}, ());
+  // The phone navigates and nothing goes on here: its route on top.
+  TEST_EQUAL(above({.m_hasPhoneRoute = true}), Entries{PhoneRoute}, ());
+  // On the map already, guided by the phone: gone on with or ended from here, not opened again.
+  TEST_EQUAL(above({.m_hasPhoneRoute = true, .m_isPhoneGuiding = true, .m_hasDirection = true}),
+             (Entries{GoOnWithWatch, StopPhone, ClearDirection}), ());
+  // A route planned on the watch over it: its own Stop only.
+  TEST_EQUAL(above({.m_isActive = true, .m_hasPhoneRoute = true, .m_isPhoneGuiding = true}), Entries{Stop}, ());
+  TEST_EQUAL(above({.m_hasDirection = true}), Entries{ClearDirection}, ());
+  TEST_EQUAL(above({.m_isActive = true, .m_isRecording = true, .m_hasDirection = true}),
+             (Entries{Stop, ClearDirection}), ());
+}
+
+// In every state: each group once, in one order, and none without a row.
+UNIT_TEST(ScreenLists_MenuGroups)
+{
+  using enum MenuEntry;
+  auto const isGroup = [](MenuEntry entry) { return entry == StartGroup || entry == PlaceGroup || entry == MoreGroup; };
+  for (int bits = 0; bits < 64; ++bits)
+  {
+    auto const entries = GetMenu({.m_isActive = (bits & 1) != 0,
+                                  .m_hasPhoneRoute = (bits & 2) != 0,
+                                  .m_isPhoneGuiding = (bits & 4) != 0,
+                                  .m_isRecording = (bits & 8) != 0,
+                                  .m_hasPosition = (bits & 16) != 0,
+                                  .m_hasDirection = (bits & 32) != 0});
+    std::vector<MenuEntry> groups;
+    std::copy_if(entries.begin(), entries.end(), std::back_inserter(groups), isGroup);
+    TEST_EQUAL(groups, (std::vector<MenuEntry>{StartGroup, PlaceGroup, MoreGroup}), (bits));
+    TEST(!isGroup(entries.back()), (bits));
+    TEST(std::adjacent_find(entries.begin(), entries.end(), [&](auto l, auto r) { return isGroup(l) && isGroup(r); }) ==
+             entries.end(),
+         (bits, entries));
+  }
 }
 
 UNIT_TEST(ScreenLists_OutingMenu)

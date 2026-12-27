@@ -35,10 +35,12 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
     entries.push_back(MenuEntry::PhoneRoute);
   if (state.m_hasDirection)
     entries.push_back(MenuEntry::ClearDirection);
+  entries.push_back(MenuEntry::StartGroup);
   if (!state.m_isRecording)
     entries.push_back(MenuEntry::Record);
-  entries.insert(entries.end(), {MenuEntry::Trails, MenuEntry::Search, MenuEntry::PickPoint, MenuEntry::Bookmarks,
-                                 MenuEntry::History, MenuEntry::Maps, MenuEntry::Layers});
+  entries.insert(entries.end(), {MenuEntry::RoundTrip, MenuEntry::PlaceGroup, MenuEntry::Search, MenuEntry::PickPoint,
+                                 MenuEntry::Bookmarks, MenuEntry::Trails, MenuEntry::MoreGroup, MenuEntry::History,
+                                 MenuEntry::Maps, MenuEntry::Layers});
   if (state.m_hasPosition)
     entries.push_back(MenuEntry::ShareLocation);
   entries.push_back(MenuEntry::Settings);
@@ -208,11 +210,15 @@ std::string DebugPrint(MenuEntry entry)
   case MenuEntry::GoOnWithWatch: return "GoOnWithWatch";
   case MenuEntry::StopPhone: return "StopPhone";
   case MenuEntry::ClearDirection: return "ClearDirection";
+  case MenuEntry::StartGroup: return "StartGroup";
   case MenuEntry::Record: return "Record";
-  case MenuEntry::Trails: return "Trails";
+  case MenuEntry::RoundTrip: return "RoundTrip";
+  case MenuEntry::PlaceGroup: return "PlaceGroup";
   case MenuEntry::Search: return "Search";
   case MenuEntry::PickPoint: return "PickPoint";
   case MenuEntry::Bookmarks: return "Bookmarks";
+  case MenuEntry::Trails: return "Trails";
+  case MenuEntry::MoreGroup: return "MoreGroup";
   case MenuEntry::History: return "History";
   case MenuEntry::Maps: return "Maps";
   case MenuEntry::Layers: return "Layers";

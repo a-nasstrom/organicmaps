@@ -42,7 +42,7 @@ internal fun NavigationScreen(
     state: AppState,
     onAhead: () -> Unit,
     onField: (Metric) -> Unit,
-    menu: List<MenuItem>,
+    menu: List<MenuRow>,
     onMap: () -> Unit,
 ) {
     val navigator = state.navigator

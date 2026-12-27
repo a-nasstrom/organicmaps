@@ -22,7 +22,7 @@ History: the commits that changed the behavior, newest first.
 Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Arrival, stops and loops](#arrival-stops-and-loops), [Stops while navigating](#stops-while-navigating),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
-[Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [Cards](#cards), [Back to start](#back-to-start),
+[Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [The main menu](#the-main-menu), [Cards](#cards), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
 [Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
@@ -480,7 +480,7 @@ a route of over 20 km through the mountains, its second line.
 
 What the user sees: while navigating, places on the map or in the lists do not change the route (no
 "Route from", "Add stop", "Route to", no route to a bookmark or along a track); their card offers only
-saving. To skip a stop it is chosen with [Pick a point](#picking-a-point): its card offers to remove it (a red bin); the
+saving. To skip a stop it is chosen with [Map Point](#picking-a-point) of the menu: its card offers to remove it (a red bin); the
 route is rebuilt from the position through the other stops and the guidance goes on.
 
 Rules: to change the route otherwise, stop the navigation and plan again (the user's decision,
@@ -829,6 +829,38 @@ approach along the streets, "To the start 860 m" at the bottom.
 History: after step 2 of the plan.
 
 
+
+## The main menu
+
+What the user sees: what goes on now first, without a header and only when there is something: Stop, or the phone's
+route, or "Go on with the watch" and the phone's Stop, then "Clear the direction". Under it three groups:
+- Start: Record Track, Round trip.
+- Route to a place: Search, Map Point, Bookmarks and Tracks, Trails nearby.
+- More: History, Maps, Map Styles and Layers, Share My Location, Settings.
+
+Rules: the core's, one for both watches.
+- The groups come as rows of the flat list, each before its own rows, as in the settings: a new row or group is added in
+  the core, the platforms only name and draw it.
+- While a recording runs there is no "Record Track"; Round trip stays, so no group is ever without a row. Without a
+  position there is no "Share My Location".
+- "Map Point" is called as the card it opens. The button with the check mark and the screen reader's action stay "Pick a
+  point": there it is what is done.
+- "Trails nearby" lists only the trails; the round trip is a row of the menu, not of that screen.
+- During an outing its [cards](#cards) take the menu's place, with a few of its rows, without groups.
+
+Core: `screen_lists.*` (`GetMenu`, `MenuEntry`: `StartGroup`, `PlaceGroup`, `MoreGroup`).
+
+watchOS: `MenuScreen` and `TrailsScreen` (`ListScreens.swift`), `RowGroup`, of the settings too. String
+`watch_route_to_place`.
+
+Wear OS: `MainMenu` (`WearApp.kt`), `MenuScreen`, `MenuHeader` (`ListScreens.kt`), `TrailsScreen` (`TrailScreens.kt`).
+
+Tests: `screen_lists_tests.cpp` (`ScreenLists_Menu`, `ScreenLists_MenuGroups`: every state), the entries' names in
+`enum_names_tests.cpp` and `EnumNamesTest.kt`.
+
+Regression checks: on the smallest round watch and on 40 mm: the menu opens at its beginning, the crown or the bezel goes
+over the headers to Settings; every row opens its own screen and "back" returns to the same place of the menu; Round trip
+builds a loop and starts it; recording, the first row is Stop and "Start" has Round trip alone.
 
 ## Cards
 
@@ -1788,7 +1820,7 @@ recoveries in `guidance_simulation_tests.cpp`.
 
 ## Round trip variants
 
-What the user sees: Menu → Routes → Round trip: the way of travel, the length, the difficulty and the direction
+What the user sees: Menu → Start → Round trip: the way of travel, the length, the difficulty and the direction
 ("Any", or one of eight: North … Northwest, each with its arrow). The length is a wheel, turned by a swipe or
 the crown, as only numbers are (the owner's choice of 2026-12-23). The difficulty is a stepper, on Wear OS the
 direction too:
@@ -2016,7 +2048,7 @@ SurfaceFlinger --latency` of the map's surface tells no new frames after the fad
 
 ## Picking a point
 
-What the user sees: a long press under the finger is not exact. "Pick a point" in the menu, during an outing too, or
+What the user sees: a long press under the finger is not exact. "Map Point" in the menu, during an outing too, or
 without an outing moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
 under it by the finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The
 [card](#the-one-card-over-the-map) tells what is under the mark (an object, a summit, a junction, else "Map Point") and
@@ -2104,7 +2136,7 @@ Rules:
   panel, a card and the position. A point under a button counts as out of the seen map.
 - The mark is taken before what is under it, within a fingertip (22 points, as a point of the route). So is the one at
   the edge: the map does not go to the point then, it may be far away.
-- During an outing a tap on the map opens no card: the way there is "Pick a point" in the menu, the mark beside the
+- During an outing a tap on the map opens no card: the way there is "Map Point" in the menu, the mark beside the
   point settles on it.
 - The card has no pin: the point has its mark. Cleared from the menu meanwhile, it is the card of a usual place.
 - The distance goes around its mark to the first place clear of the buttons, the position and the way's name; where a
