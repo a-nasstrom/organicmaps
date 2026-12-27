@@ -363,6 +363,18 @@ final class Navigator: ObservableObject {
   /// the user is done.
   @Published var isAppending = false
 
+  /// The end of the route to choose while the other is chosen, or the next destination while they are added.
+  var wantedPoint: PointKind? {
+    if waitingDestination != nil {
+      return .start
+    }
+    // The points are added one after another, the route rebuilt after each.
+    if isAppending, destination != nil {
+      return .finish
+    }
+    return startPoint != nil && destination == nil && phase == .idle ? .finish : nil
+  }
+
   func appendDestination(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAppendDestination, let destination else { return }
     build(to: Destination(name: name, coordinate: coordinate, type: destination.type), from: planningStart,

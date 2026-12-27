@@ -131,8 +131,15 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - The large number is dimmed while it is not of now: the position lost, a pause.
 - A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
 - The heart is in its zone's color, as the zones count from the known maximum.
-- A point asked for or a trail's preview covers the numbers only: the panel stays, and its tap opens the cards. A place
-  looked at covers nothing of it, its card is beside it. A route being planned without a recording has no panel.
+- While a route is built or shown before the start during an outing, or a card lies over the map (a trail's preview, with
+  the phone's route also the way of a past workout, a point asked for, a map to download), the panel would be empty: it
+  gives way to the mark of the [minimal panel](#the-minimal-panel), raised beside the clock, whatever the setting, and
+  the map has the whole width (`PanelShow::Mark`). After the start or the cross the chosen panel is back. It slides out and in as the
+  followed position goes to its new place; what was in the middle of a map left there goes aside with the panel that
+  comes, so that the user is not under it. At once with reduced motion.
+- The phone's route taken over starts by itself in a moment: the panel stays, its turn seen, its numbers covered.
+- A place looked at covers nothing of the panel, its card is beside it; it stays too while a point is chosen, but for one
+  that was asked for. A route being planned without a recording has neither panel nor mark.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it
@@ -149,9 +156,8 @@ watchOS: `SidePanel.swift` (`AppModel.sidePanel` tells the core of the outing), 
 finish's flag, one stroke), `AppModel.notice` (`NavigationNotices.swift`), `MapModel.panelWidth`. The large number's size goes by its
 metric: two digits for the speed (smaller with a decimal), three for a distance. A tap on the panel, a swipe
 over it or Double Tap opens the [cards](#cards) and the metric pages after them (`MapScreen.openFromPanel`); the small
-chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. Under the planning of a route
-the panel's numbers make way, the turn stays. The menu button is there only without the panel; the phone's route keeps
-its two buttons, in the map's part.
+chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. The menu button
+is there only without the panel; the phone's route keeps its two buttons, in the map's part.
 
 - During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
@@ -208,14 +214,16 @@ Rules: the core's, one for both watches.
   appearance were in the map's section before.
 
 Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), at the middle of the height, where the
-circle is the widest. While a card lies over the map or a planned route is shown it is raised beside the clock; the
-planning in the middle and the notices are beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
+circle is the widest. While a card lies over the map or a route is planned it is raised beside the clock: over the empty
+corner of the planning's plate, the notices beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
 `MapModel.panelMark` keeps the names off it (`MapScene.capsulesWidthPx` for those in capsules), `MapSettings.panelForm`
 keeps the setting. The dimmed screen is the same with both forms. In a pause the arrow of a roundabout is smaller: the
 exit's number, the arrow and the pause's sign are beside each other.
 
 watchOS: the mark is a little under the middle of the screen (0.6 of the height): the notices go over it at the whole
-width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock.
+width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock, under the bar
+of the top buttons, whose empty place takes its taps; a point asked for and the notices are told under it. The point
+asked for is not told while it is chosen: on the 40 mm it would reach the ring.
 `MinimalPanelView.swift`, `MapScreen`, `MapModel` (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as
 "WatchPanelForm". The dimmed screen is the same with both forms.
 
@@ -227,7 +235,9 @@ Tests: `side_panel_tests.cpp` (`MinimalPanel_*`), `minimal_in` and `minimal` in 
 Regression checks of the minimal panel, light and dark: free and on a route; a turn near and here; against the route, off
 it, built again; no GPS; a pause by the user and an auto-pause (stand for half a minute); a point picked from the menu (the card under the raised mark); a route planned on the way.
 
-Regression checks: on the 40 mm and the Ultra: a walk and a ride, on a route and free; pause; leave the route (its
+Regression checks: a route planned, a trail and a point asked for during a recording: the mark, its tap, the cross (the position
+is seen beside the panel), the start, all without a jump of the map; on the 40 mm and the Ultra: a walk and a ride, on a
+route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap and a long
 press on the map (nothing, no ring), a point picked from the menu (the card beside the panel); the same with
 `-AppleLanguages "(ar)"`.

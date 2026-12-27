@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRectF
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +46,13 @@ import app.organicmaps.wear.route.NavigationState
  * color. It opens what the panel does. [isRaised] beside the clock, out of the way of what lies over the map lower.
  */
 @Composable
-internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, isRaised: Boolean, links: MapLinks) {
+internal fun MinimalPanelView(
+    state: AppState,
+    panel: MinimalPanel,
+    isRaised: Boolean,
+    links: MapLinks,
+    alpha: () -> Float = { 1f },
+) {
     val configuration = LocalConfiguration.current
     val hasPages = state.navigator.workout.isRunning
     // Choosing a point, the plate has it.
@@ -68,6 +75,7 @@ internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, isRaised: Bo
                 .then(main)
                 .size(width * MARK_SIZE)
                 .overMap()
+                .graphicsLayer { this.alpha = alpha() }
                 .clip(CircleShape)
                 .background(surface)
                 .drawBehind { drawRim(panel.progress?.toFloat(), track, done) }

@@ -19,6 +19,7 @@ SAME_NUMBER(MWMWatchOutingPhase, wearable::screen::OutingPhase, Navigating);
 SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, Hidden);
 SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, Whole);
 SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, NumbersCovered);
+SAME_NUMBER(MWMWatchPanelShow, wearable::screen::PanelShow, Mark);
 SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, Current);
 SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, PositionLost);
 SAME_NUMBER(MWMWatchOutingState, wearable::screen::OutingState, Paused);

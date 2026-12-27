@@ -38,8 +38,8 @@ struct MapState
   bool m_isRecording = false;
   // The phone navigates and its route is on the map.
   bool m_isPhoneGuiding = false;
-  // Something looked at has its card or its buttons over the lower part of the map: a place, a trail or a way, a point
-  // to choose, a map to download.
+  // A card lies over the map where the panel is: a trail's or a way's to go, a point asked for, a map to download. The
+  // place's only with the mark: it is beside the usual panel.
   bool m_hasCard = false;
 };
 
@@ -47,12 +47,18 @@ enum class PanelShow : uint8_t
 {
   Hidden,
   Whole,
-  // What is looked at lies over its lower part: the numbers make way, the top row and the turn stay.
+  // The phone's route is taken over, its plate over the lower part: the numbers make way, the top row and the turn
+  // stay.
   NumbersCovered,
+  // The minimal one (PanelForm), raised beside the clock, whatever the user's setting.
+  Mark,
 };
 
-// The panel stays through the whole outing, also while another route or a trail is looked at on the way: a tap on it
-// opens the cards, and the position does not move aside and back.
+// The panel stays through the whole outing, also beside a place looked at and while a point is chosen: a tap on it
+// opens the outing's cards, and the position does not move aside and back. But a card over it, or a route built or
+// shown before the start, would leave it empty, and what is chosen needs the whole width of the map: the mark tells of
+// the outing and of the turn then, until the start or the cross. The phone's route taken over is told on by the panel:
+// it starts by itself in a moment.
 PanelShow GetPanelShow(MapState const & state);
 
 // How much of the panel there is, the user's setting; never none at all. Both apps keep it by its number.
