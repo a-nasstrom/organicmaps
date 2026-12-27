@@ -414,7 +414,7 @@ struct PlaceCard: View {
                 let facts = [app.selectionElevation.map { "▲ " + Measurement.altitude(Int($0.rounded())) },
                              distance].compactMap { $0 }
                 if !facts.isEmpty {
-                  MarqueeText(text: facts.joined(separator: " · "), fitScale: 0.7,
+                  MarqueeText(text: facts.joined(separator: " · "),
                               spoken: Spoken.placeFacts(types: nil, distance: distance,
                                                         elevation: app.selectionElevation))
                     .font(.caption2)

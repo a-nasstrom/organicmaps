@@ -24,6 +24,7 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import kotlin.math.abs
@@ -100,9 +101,9 @@ private class MarqueeFadeNode :
     override fun ContentDrawScope.draw() {
         if (!isRunning) return drawContent()
         val fade = FADE.toPx()
-        // The app is laid out from left to right in every language.
-        val left = if (rimLeft == 0f) 0f else fade + rimLeft
-        val right = size.width - fade - rimRight
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val left = if (rimLeft == 0f && !isRtl) 0f else fade + rimLeft
+        val right = size.width - if (rimRight == 0f && isRtl) 0f else fade + rimRight
         val canvas = drawContext.canvas
         canvas.saveLayer(Rect(Offset.Zero, size), Paint())
         drawContent()
