@@ -377,10 +377,10 @@ struct MapScreen: View {
           // One at a time, over the map's part.
           NoticePanel(notice: notice)
             .environment(\.layoutDirection, layoutDirection)
+            .overMap()
             .padding(.leading, panelWidth)
         }
       }
-      .overMap()
       // Below the top buttons and the clock: the safe area's top is under the bar of the buttons on every watch
       // (the Ultra's sits lower than a fixed offset).
       .padding(.horizontal, 4)
@@ -709,6 +709,14 @@ extension WatchDistance {
     case .kilometers: value * 1000
     case .feet: value * 0.3048
     case .miles: value * 1609.344
+    }
+  }
+
+  /// A distance to a route in each unit it is told in, as wide as it becomes, its digits all of one width.
+  var widest: [WatchDistance] {
+    switch unit {
+    case .meters, .kilometers: [250, 8800].map { WatchDistance(value: $0, unit: .meters) }
+    case .feet, .miles: [WatchDistance(value: 888, unit: .feet), WatchDistance(value: 8.8, unit: .miles)]
     }
   }
 
