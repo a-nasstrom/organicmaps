@@ -84,9 +84,8 @@ internal class AppState(
     /** Something at the bottom of the map has the main action, not the position button. */
     val hasBottomAction: Boolean
         get() =
-            model.picking.isActive || selection != null || trails.preview != null || trails.way != null ||
-                navigator.workout.isRunning ||
-                navigator.phase != Navigator.Phase.IDLE || showsPhoneRouteBar
+            openCard != null || selection != null || navigator.workout.isRunning ||
+                navigator.phase != Navigator.Phase.IDLE || isShowingPhoneRoute
 
     /** The app's note before the system asks for the sensors. */
     var isAskingSensors by mutableStateOf(false)
@@ -321,7 +320,7 @@ internal class AppState(
     /** Choosing a point under the mark in the middle of the map; after a long tap, from what it selected. */
     fun startPicking() {
         val start = selection?.takeIf { it.isLongTapped }?.let { it.lat to it.lon }
-        trails.show(null)
+        // A trail or a way shown stays: the cross goes back to it.
         select(null)
         model.startPicking(start)
     }
@@ -352,6 +351,7 @@ internal class AppState(
     /** Which way the place, called so on its card or by its coordinates, is and how far, from where the user is. */
     fun showDirection(place: SelectedPlace, title: String) {
         select(null)
+        dropShown()
         direction.show(place.lat, place.lon, title)
         if (locationLack == null) model.showMyPosition() else needLocation(model::showMyPosition)
     }
@@ -371,10 +371,17 @@ internal class AppState(
         isOfferingPhoneRoute = false
         direction.clear()
         isShowingPhoneRoute = true
+        // It is what is looked at now.
         clearSelection()
+        dropShown()
         phoneRouteShown()
         // Guided by the phone, the map follows the position.
         if (!isPhoneGuiding) model.showAll(route.latLons)
+    }
+
+    /** A trail or a way of a past workout looked at before what the user goes on to: not shown again after it. */
+    fun dropShown() {
+        if (trails.isShowing) trails.show(null)
     }
 
     /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
@@ -423,7 +430,7 @@ internal class AppState(
         private set
 
     /**
-     * The cross while the phone navigates asks first: hidden on the watch, or stopped on the phone. A phone that cannot
+     * Stop while the phone navigates asks first: hidden on the watch, or stopped on the phone. A phone that cannot
      * stop from the watch (an older app) is not asked.
      */
     var isAskingPhoneStop by mutableStateOf(false)

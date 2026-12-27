@@ -16,6 +16,12 @@ std::vector<int> GetNumbers(int first, int last, int step)
     numbers.push_back(number);
   return numbers;
 }
+
+// Nothing of the phone's guidance is over the map: here it is gone on with and ended.
+void AddPhoneGuidance(std::vector<MenuEntry> & entries)
+{
+  entries.insert(entries.end(), {MenuEntry::GoOnWithWatch, MenuEntry::StopPhone});
+}
 }  // namespace
 
 std::vector<MenuEntry> GetMenu(MenuState const & state)
@@ -23,6 +29,8 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   std::vector<MenuEntry> entries;
   if (state.m_isActive)
     entries.push_back(MenuEntry::Stop);
+  else if (state.m_isPhoneGuiding)
+    AddPhoneGuidance(entries);
   else if (state.m_hasPhoneRoute)
     entries.push_back(MenuEntry::PhoneRoute);
   if (state.m_hasDirection)
@@ -37,13 +45,15 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   return entries;
 }
 
-std::vector<MenuEntry> GetOutingMenu(bool hasPosition, bool hasDirection)
+std::vector<MenuEntry> GetOutingMenu(MenuState const & state)
 {
   std::vector<MenuEntry> entries;
-  if (hasDirection)
+  if (state.m_isPhoneGuiding)
+    AddPhoneGuidance(entries);
+  if (state.m_hasDirection)
     entries.push_back(MenuEntry::ClearDirection);
   entries.insert(entries.end(), {MenuEntry::PickPoint, MenuEntry::Layers});
-  if (hasPosition)
+  if (state.m_hasPosition)
     entries.push_back(MenuEntry::ShareLocation);
   entries.push_back(MenuEntry::Settings);
   return entries;
@@ -195,6 +205,8 @@ std::string DebugPrint(MenuEntry entry)
   {
   case MenuEntry::Stop: return "Stop";
   case MenuEntry::PhoneRoute: return "PhoneRoute";
+  case MenuEntry::GoOnWithWatch: return "GoOnWithWatch";
+  case MenuEntry::StopPhone: return "StopPhone";
   case MenuEntry::ClearDirection: return "ClearDirection";
   case MenuEntry::Record: return "Record";
   case MenuEntry::Trails: return "Trails";

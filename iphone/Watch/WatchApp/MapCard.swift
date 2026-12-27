@@ -29,18 +29,27 @@ struct MapCardPlate: ViewModifier {
   }
 }
 
-/// What a card tells and its one button: blue goes on, green starts, a wait shows the system's spinner in its place.
+/// What a card tells and its one button: blue goes on, green starts, a wait shows the system's spinner in its place, a
+/// download its progress.
 struct MapCardContent: Hashable {
   struct Line: Hashable {
     let text: String
     /// Said by VoiceOver in its place.
     var spoken: String?
+    var isError = false
   }
 
   enum Main: Hashable {
     case wait
+    /// From 0 to 1.
+    case progress(Double)
     case goOn(systemImage: String, label: String)
-    case start(systemImage: String)
+    case start(systemImage: String, label: String)
+
+    /// The same while only the progress changes.
+    var face: Main {
+      if case .progress = self { .progress(0) } else { self }
+    }
   }
 
   let title: Line
@@ -49,6 +58,8 @@ struct MapCardContent: Hashable {
   /// Without it the title is in the middle of the height.
   var details: Line?
   var main: Main?
+  /// Not until it is known what the button acts on; the button is there.
+  var isKnown = true
 }
 
 /// Two lines of words and one round main button, in the place of the dial of a place's card; the cross is at the
@@ -58,6 +69,8 @@ struct MapCard: View, Animatable {
   @Environment(\.palette) private var palette
   @Environment(\.layoutDirection) private var layoutDirection
   let content: MapCardContent
+  /// Of what it tells: the words of another cross-fade, those of the same change in place.
+  let id: AnyHashable
   /// Too narrow for the button beside the words, it is under them.
   let isBesidePanel: Bool
   /// Whether Double Tap is the card's.
@@ -66,8 +79,9 @@ struct MapCard: View, Animatable {
   var share: Double
   /// Nothing of it is pressed or read any more; the button goes last.
   let isLeaving: Bool
-  /// A tap on the words.
+  /// A tap on the words, and what it does.
   var onOpen: (() -> Void)?
+  let openHint: String
   let onMain: () -> Void
 
   nonisolated var animatableData: Double {
@@ -103,7 +117,8 @@ struct MapCard: View, Animatable {
       if let onOpen {
         Button(action: onOpen) { lines }
           .buttonStyle(.touchTarget(top: 6, leading: 10, bottom: 6))
-          .accessibilityHint(L("details"))
+          .accessibilityHint(openHint)
+          .disabled(!content.isKnown)
       } else {
         lines
       }
@@ -116,30 +131,30 @@ struct MapCard: View, Animatable {
   private var lines: some View {
     ZStack(alignment: .leading) {
       VStack(alignment: .leading, spacing: 0) {
-        line(content.title, fitScale: 0.7)
+        line(content.title)
           .font(content.isNumber ? .title3.weight(.bold) : .footnote.weight(.semibold))
         if let details = content.details {
-          // Under a number other numbers, most often too long: of one size, they run.
-          line(details, fitScale: content.isNumber ? 1 : 0.7)
-            .font(content.isNumber ? .footnote : .caption2)
-            .foregroundStyle(.secondary)
+          line(details)
+            .font(content.isNumber ? .footnote : .caption2.monospacedDigit())
+            .foregroundStyle(details.isError ? AnyShapeStyle(palette.danger) : AnyShapeStyle(.secondary))
         }
       }
-      .id(content)
+      .id(id)
       .transition(.opacity)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func line(_ line: MapCardContent.Line, fitScale: CGFloat) -> some View {
-    MarqueeText(text: line.text, fitScale: fitScale, spoken: line.spoken)
+  /// Of one size however long, as a place's name on the same plate: too long, it runs.
+  private func line(_ line: MapCardContent.Line) -> some View {
+    MarqueeText(text: line.text, spoken: line.spoken)
   }
 
   private var button: some View {
     ZStack {
       if let main = content.main {
         face(main)
-          .id(main)
+          .id(main.face)
           .transition(.opacity)
       }
     }
@@ -157,10 +172,17 @@ struct MapCard: View, Animatable {
         .background(palette.panel, in: Circle())
         // The words tell it.
         .accessibilityHidden(true)
+    case .progress(let share):
+      ProgressView(value: share)
+        .progressViewStyle(.circular)
+        .tint(palette.good)
+        .frame(width: 40, height: 40)
+        .background(palette.panel, in: Circle())
+        .accessibilityHidden(true)
     case .goOn(let systemImage, let label):
       button(systemImage, label: label, tint: palette.action)
-    case .start(let systemImage):
-      button(systemImage, label: L("p2p_start"), tint: palette.goodSurface)
+    case .start(let systemImage, let label):
+      button(systemImage, label: label, tint: palette.goodSurface)
     }
   }
 
@@ -172,6 +194,310 @@ struct MapCard: View, Animatable {
     }
     .buttonStyle(RoundButtonStyle(tint: tint))
     .accessibilityLabel(label)
-    .mainAction(isMain)
+    .disabled(!content.isKnown)
+    .mainAction(isMain && content.isKnown)
+  }
+}
+
+/// What the one card at the bottom of the map is of, as MapCardKind on Wear OS; a place has its own, with a dial.
+enum MapCardKind: Hashable {
+  /// Under the mark, while a point is chosen.
+  case point
+  case trail(ObjectIdentifier)
+  case step(RouteStep)
+  /// Of a past workout.
+  case way
+  /// The iPhone's before the start; while it guides, the panel and the menu have it.
+  case phoneRoute
+  case missingMap(id: String)
+  case noMaps
+}
+
+@MainActor
+extension AppModel {
+  /// The last opened is over the rest, its cross brings back the one before. A map is offered by itself: only without
+  /// anything the user opened.
+  var card: MapCardKind? {
+    if map.isPicking {
+      return .point
+    }
+    if showsPlaceCard {
+      return nil
+    }
+    let isIdle = navigator.phase == .idle
+    if isIdle, let trail = trailPreview?.trail {
+      return .trail(ObjectIdentifier(trail))
+    }
+    if let step = navigator.step(canLocate: !map.isLocationDenied) {
+      return .step(step)
+    }
+    if isIdle, navigator.activity == nil, !isPhoneGuiding {
+      if wayPreview != nil {
+        return .way
+      }
+      if isShowingPhoneRoute {
+        return .phoneRoute
+      }
+      // Downloaded, it is no longer offered at once.
+      if let missingMap, !hasMap(missingMap.nodeId) {
+        return .missingMap(id: missingMap.nodeId)
+      }
+    }
+    return map.hasMaps ? nil : .noMaps
+  }
+
+  var showsPlaceCard: Bool {
+    selection != nil && navigator.phase != .building
+  }
+
+  /// One step back.
+  func close(_ card: MapCardKind) {
+    switch card {
+    case .point: map.cancelPicking()
+    case .trail: trailPreview = nil
+    case .step(let step): navigator.goBack(from: step)
+    case .way: hideShownWay()
+    case .phoneRoute: hidePhoneRoute()
+    case .missingMap: declineMissingMap()
+    case .noMaps: break
+    }
+  }
+}
+
+/// The card of what is open over the map: it grows out of its button and goes back into it.
+struct OpenMapCard: View {
+  private struct Shown: Equatable {
+    let kind: MapCardKind
+    let content: MapCardContent
+    /// The panel beside, nil without it.
+    let panelWidth: CGFloat?
+
+    var id: [AnyHashable] { [kind, content.main?.face] }
+  }
+
+  private struct Asked: Equatable {
+    let card: Shown?
+    let isPlaceShown: Bool
+  }
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.layoutDirection) private var layoutDirection
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var phone: PhoneLink
+  @EnvironmentObject private var downloader: MapDownloader
+  @ObservedObject var pick: PointPick
+  let kind: MapCardKind?
+  /// Its card is the same plate in the same place: the one becomes the other.
+  let isPlaceShown: Bool
+  let panelWidth: CGFloat?
+  /// From the screen's sides without a panel.
+  let inset: CGFloat
+
+  /// On the screen: the last one while it goes.
+  @State private var shown: Shown?
+  @State private var share = 0.0
+  /// What the download brings: the world maps and the terrain with the first map too (the core's, as on Wear OS).
+  @State private var missingMapSize: Int64?
+
+  var body: some View {
+    let asked = Asked(card: kind.map { Shown(kind: $0, content: content(of: $0), panelWidth: panelWidth) },
+                      isPlaceShown: isPlaceShown)
+    let isLeaving = asked.card == nil
+    Group {
+      if let shown {
+        MapCard(content: shown.content, id: shown.id, isBesidePanel: shown.panelWidth != nil,
+                isMain: app.path.isEmpty && !isLeaving && !isPanelMain(over: shown.kind), share: share,
+                isLeaving: isLeaving, onOpen: onOpen(shown.kind),
+                openHint: L(shown.kind == .phoneRoute ? "search_show_on_map" : "details")) { onMain(shown.kind) }
+          .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
+          .padding(layoutDirection == .rightToLeft ? .trailing : .leading, shown.panelWidth ?? 0)
+          .overMap(!isLeaving)
+      }
+    }
+    .onChange(of: asked, initial: true, change)
+    .onChange(of: kind == .step(.building), initial: true) { _, isBuilding in
+      if isBuilding {
+        AccessibilityNotification.Announcement(L("watch_route_calculating")).post()
+      }
+    }
+    .task(id: app.missingMap?.nodeId) {
+      missingMapSize = nil
+      if let id = app.missingMap?.nodeId {
+        missingMapSize = await app.shownSizes([id])[id]
+      }
+    }
+  }
+
+  /// The one card that stays beside the usual panel for a whole outing.
+  private func isPanelMain(over kind: MapCardKind) -> Bool {
+    kind == .noMaps && panelWidth != nil
+  }
+
+  private func change(from old: Asked, to new: Asked) {
+    if let card = new.card {
+      let isNext = old.card != nil && old.card?.id != card.id && old.card?.panelWidth == card.panelWidth
+      withAnimation(isNext && !reduceMotion ? .easeInOut(duration: 0.2) : nil) { shown = card }
+      move(to: 1, atOnce: old.isPlaceShown || card.panelWidth != nil)
+    } else if let shown {
+      // Beside a panel its button is not in the plate, for a moment only; the panel of a way begun comes at once.
+      move(to: 0, atOnce: new.isPlaceShown || (panelWidth ?? shown.panelWidth) != nil)
+    }
+  }
+
+  private func move(to share: Double, atOnce: Bool) {
+    guard share != self.share else { return }
+    let isGoing = share == 0
+    if atOnce || reduceMotion {
+      self.share = share
+      shown = isGoing ? nil : shown
+      return
+    }
+    // As a dial's buttons out of its main one.
+    withAnimation(.spring(duration: 0.3, bounce: 0.2)) {
+      self.share = share
+    } completion: {
+      if isGoing, self.share == 0 {
+        shown = nil
+      }
+    }
+  }
+
+  private func onOpen(_ kind: MapCardKind) -> (() -> Void)? {
+    switch kind {
+    case .point: app.takePicked
+    case .trail: { app.trailPreview.map { app.path = [.trail($0.index)] } }
+    case .step(.ready), .step(.starting): { app.path.append(.routeOverview) }
+    case .step, .missingMap: nil
+    case .way: { app.wayPreview.map { app.path = [.navigation($0.summary.id)] } }
+    case .phoneRoute: app.showWholePhoneRoute
+    case .noMaps: openMaps
+    }
+  }
+
+  private func onMain(_ kind: MapCardKind) {
+    switch kind {
+    case .point: app.takePicked()
+    case .trail: app.trailPreview.map { app.follow($0.trail, type: $0.trail.kind.routeType) }
+    case .step(.ready): navigator.start()
+    case .step: app.path = [.search]
+    case .way: app.followShownWay()
+    case .phoneRoute: app.followPhoneRoute()
+    case .missingMap: download()
+    case .noMaps: openMaps()
+    }
+  }
+
+  private func openMaps() {
+    // During an outing the menu is not on the way back.
+    app.path = navigator.activity == nil ? [.menu, .maps] : [.maps]
+  }
+
+  /// The same download set as its size, and the same free-space check, as the catalog's rows.
+  private func download() {
+    guard let node = app.missingMap else { return }
+    Task {
+      if let missing = await app.downloadIfFits([node]) {
+        downloader.refuse([node.nodeId], missingBytes: missing)
+      }
+    }
+  }
+
+  private func content(of kind: MapCardKind) -> MapCardContent {
+    switch kind {
+    case .point: point
+    case .trail: trail
+    case .step(let step): navigator.cardContent(of: step)
+    case .way: way
+    case .phoneRoute: phoneRoute
+    case .missingMap: missingMap
+    case .noMaps:
+      MapCardContent(title: .init(text: L("watch_no_maps"), spoken: L("downloader_no_downloaded_maps_title")),
+                     details: .init(text: L("download_maps")), main: .goOn(systemImage: "map", label: L("watch_maps")))
+    }
+  }
+
+  private var point: MapCardContent {
+    let detail = pick.picked?.detail
+    // Without the position the coordinates; the line is kept until the first answer.
+    let spoken = app.map.myLocation == nil ? detail : detail.map { Spoken.named("placepage_distance", $0) }
+    return MapCardContent(title: .init(text: AppModel.title(of: pick.picked)),
+                          details: .init(text: detail ?? " ", spoken: spoken),
+                          main: .goOn(systemImage: "checkmark", label: L("watch_pick_point")),
+                          isKnown: pick.picked != nil)
+  }
+
+  private var trail: MapCardContent {
+    let preview = app.trailPreview?.trail
+    let elevation = app.previewElevation
+    let meters = elevation?.distances.last?.doubleValue
+    // The line is kept until the heights are read.
+    let facts = meters.map { facts(meters: $0, ascent: elevation?.ascent) } ?? " "
+    return MapCardContent(title: .init(text: preview?.name ?? ""), details: .init(text: facts),
+                          main: (preview?.kind.routeType).map { .start($0) })
+  }
+
+  private var way: MapCardContent {
+    let preview = app.wayPreview
+    let summary = preview?.summary
+    return MapCardContent(title: .init(text: preview?.name ?? ""),
+                          details: summary.map {
+                            .init(text: facts(meters: $0.distanceMeters, ascent: $0.ascentMeters))
+                          },
+                          main: (preview?.followedType).map { .start($0) })
+  }
+
+  private func facts(meters: Double, ascent: Int?) -> String {
+    [WatchDistance(value: meters, unit: .meters).formatted, ascent.map { "↗ " + Measurement.altitude($0) }]
+      .compactMap(\.self).joined(separator: " · ")
+  }
+
+  /// As a route ready to start: chosen by its length.
+  private var phoneRoute: MapCardContent {
+    let state = phone.routeState
+    let time = phone.details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute }
+    let known = [state.destination, time].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+    return MapCardContent(title: .init(text: WatchDistance(value: state.polyline?.meters ?? 0, unit: .meters).formatted),
+                          isNumber: true,
+                          details: .init(text: known.isEmpty ? L("watch_route_from_iphone") : known),
+                          main: .start(state.watchType))
+  }
+
+  private var missingMap: MapCardContent {
+    guard let node = app.missingMap else { return MapCardContent(title: .init(text: "")) }
+    let id = node.nodeId
+    let size = (missingMapSize ?? node.sizeBytes).formatted(.byteCount(style: .file))
+    var details = MapCardContent.Line(text: size)
+    var main: MapCardContent.Main?
+    // Not when the servers have no such file.
+    if downloader.tap(on: id) == .download {
+      main = .start(systemImage: "arrow.down",
+                    label: L(downloader.states[id] == .failed ? "downloader_retry" : "downloader_download_map"))
+    }
+    switch downloader.coreState(of: id) {
+    case .downloading:
+      if case .downloading(let progress) = downloader.states[id] {
+        details = .init(text: "\(downloader.statusText(of: id)) • \(size)")
+        main = .progress(progress)
+      }
+    case .waiting:
+      details = .init(text: downloader.statusText(of: id))
+      main = .wait
+    case .checking:
+      main = .wait
+    case .failed:
+      // The button beside it retries.
+      details = .init(text: downloader.statusText(of: id, tellsRetry: false), isError: true)
+    default:
+      break
+    }
+    return MapCardContent(title: .init(text: node.name), details: details, main: main)
+  }
+}
+
+extension MapCardContent.Main {
+  /// The guidance by this way of travel.
+  static func start(_ type: WatchRouteType) -> Self {
+    .start(systemImage: type.systemImage, label: L("p2p_start"))
   }
 }

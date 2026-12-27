@@ -377,11 +377,6 @@ extension Navigator {
 
 @MainActor
 extension AppModel {
-  /// A trail, or outside a recording the way of a past workout, is shown with its buttons to be followed.
-  var isPreviewing: Bool {
-    navigator.phase == .idle && (trailPreview != nil || (wayPreview != nil && navigator.activity == nil))
-  }
-
   /// Whether the panel is beside the map, the core's choice; `hasCard`: a card lies over the map where it is.
   func panelShow(hasCard: Bool) -> WatchPanelShow {
     WatchSidePanel.show(phase: navigator.outingPhase, isStartingAtOnce: navigator.isStartingAtOnce,

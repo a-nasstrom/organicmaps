@@ -1,19 +1,14 @@
 package app.organicmaps.wear.ui
 
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.wear.compose.material3.MaterialTheme
 import app.organicmaps.wear.R
 import app.organicmaps.wear.protocol.WearNavigationDetails
@@ -21,40 +16,12 @@ import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Notice
 import app.organicmaps.wear.route.Turn
-import kotlin.math.roundToInt
 
-/**
- * The phone's route taken to the watch, as PhoneRouteButtons in the watchOS app: the cross hides it on the watch (while
- * the phone navigates it asks whether to stop there too), what is left when the phone navigates, and the green way of
- * travel guides it on the watch.
- */
+/** What tells of the phone while its route is shown: a new send, and the phone gone quiet. */
 @Composable
-internal fun BoxScope.PhoneRouteBar(state: AppState, screen: Dp) {
-    val route = state.phoneRoute.route ?: return
-    val details = state.phoneRoute.details
-    val name = stringResource(R.string.watch_route_from_phone)
-    val minutes = details?.remainingTimeSeconds?.let { (it / SECONDS_PER_MINUTE).roundToInt() }
-    val time = minutes?.let { PlaceTexts.interval(LocalContext.current, it) }
-    // Guiding, its numbers are in the panel.
-    if (!state.isPhoneGuiding) {
-        val showAll = { state.model.showAll(route.latLons) }
-        BottomLens(screen, showAll, time, R.string.search_show_on_map) {
-            val meters = details?.metersLeft
-            if (meters != null) {
-                LensDistance(meters)
-            } else {
-                Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-    RimButtons(
-        screen,
-        close = RimClose(R.string.watch_hide_on_watch, state::closePhoneRoute),
-        startIcon = state.phoneRoute.type.icon,
-        onStart = { state.followPhoneRoute(name) },
-        isBesidePanel = state.isPhoneGuiding,
-    )
-    PhoneLostDialog(state, name)
+internal fun PhoneRouteNews(state: AppState) {
+    if (!state.isShowingPhoneRoute || state.navigator.phase != Navigator.Phase.IDLE) return
+    if (state.isPhoneGuiding) PhoneLostDialog(state, stringResource(R.string.watch_route_from_phone))
     ArrivalTap(state.phoneRoute.arrivals)
 }
 
@@ -101,7 +68,7 @@ private fun PhoneLostDialog(state: AppState, name: String) {
     }
 }
 
-/** The cross while the phone navigates: hidden on the watch, the phone going on, or stopped on the phone. */
+/** Stop of the menu while the phone navigates: hidden on the watch, the phone going on, or stopped on the phone. */
 @Composable
 internal fun PhoneStopDialog(state: AppState) {
     AnswerDialog(
@@ -144,10 +111,6 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
 internal fun phoneRouteSummary(destination: String?, distance: String): String =
     if (destination.isNullOrBlank()) distance else "$destination · $distance"
 
-/** The phone's route is shown and the watch has none of its own going. */
-internal val AppState.showsPhoneRouteBar: Boolean
-    get() = isShowingPhoneRoute && navigator.phase == Navigator.Phase.IDLE
-
 /** The phone navigates and its route is shown, the watch's own route aside. */
 internal val AppState.isPhoneGuiding: Boolean
     get() = isShowingPhoneRoute && navigator.route == null && phoneRoute.isNavigating
@@ -188,5 +151,3 @@ internal fun WearNavigationDetails.asState(): NavigationState? {
         voiceText = "",
     )
 }
-
-private const val SECONDS_PER_MINUTE = 60.0

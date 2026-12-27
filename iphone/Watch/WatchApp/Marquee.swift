@@ -118,19 +118,29 @@ struct MarqueeText: View {
   }
 }
 
-/// A list row's icon and title, the title in one running line.
+/// A list row's icon and title, the title in one running line; what is `below` it starts under the title, not under
+/// the icon.
 struct MarqueeLabel: View {
   let title: String
   let systemImage: String
+  let below: String?
 
-  init(_ title: String, systemImage: String) {
+  init(_ title: String, systemImage: String, below: String? = nil) {
     self.title = title
     self.systemImage = systemImage
+    self.below = below
   }
 
   var body: some View {
     Label {
-      MarqueeText(text: title)
+      VStack(alignment: .leading, spacing: 0) {
+        MarqueeText(text: title)
+        if let below, !below.isEmpty {
+          MarqueeText(text: below)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+      }
     } icon: {
       Image(systemName: systemImage)
     }

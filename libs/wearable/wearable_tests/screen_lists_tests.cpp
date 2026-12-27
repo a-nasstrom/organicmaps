@@ -24,6 +24,13 @@ UNIT_TEST(ScreenLists_Menu)
              (std::vector<MenuEntry>{Stop, Trails, Search, PickPoint, Bookmarks, History, Maps, Layers, Settings}), ());
   // The phone navigates and nothing goes on here: its route on top.
   TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true}).front(), PhoneRoute, ());
+  // On the map already, guided by the phone: gone on with or ended from here, not opened again.
+  TEST_EQUAL(GetMenu({.m_hasPhoneRoute = true, .m_isPhoneGuiding = true, .m_hasDirection = true}),
+             (std::vector<MenuEntry>{GoOnWithWatch, StopPhone, ClearDirection, Record, Trails, Search, PickPoint,
+                                     Bookmarks, History, Maps, Layers, Settings}),
+             ());
+  // A route planned on the watch over it: its own Stop only.
+  TEST_EQUAL(GetMenu({.m_isActive = true, .m_hasPhoneRoute = true, .m_isPhoneGuiding = true}).at(1), Record, ());
 
   // Ended after what goes on, before anything is started.
   TEST_EQUAL(GetMenu({.m_hasDirection = true}),
@@ -38,12 +45,16 @@ UNIT_TEST(ScreenLists_Menu)
 UNIT_TEST(ScreenLists_OutingMenu)
 {
   using enum MenuEntry;
-  TEST_EQUAL(GetOutingMenu(true /* hasPosition */, false /* hasDirection */),
+  TEST_EQUAL(GetOutingMenu({.m_hasPosition = true}),
              (std::vector<MenuEntry>{PickPoint, Layers, ShareLocation, Settings}), ());
-  TEST_EQUAL(GetOutingMenu(false /* hasPosition */, false /* hasDirection */),
-             (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
-  TEST_EQUAL(GetOutingMenu(true /* hasPosition */, true /* hasDirection */),
+  TEST_EQUAL(GetOutingMenu({}), (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
+  TEST_EQUAL(GetOutingMenu({.m_hasPosition = true, .m_hasDirection = true}),
              (std::vector<MenuEntry>{ClearDirection, PickPoint, Layers, ShareLocation, Settings}), ());
+  // The watch records while the phone guides; its route alone, not on the map, waits for the outing's end.
+  TEST_EQUAL(GetOutingMenu({.m_hasPhoneRoute = true, .m_isPhoneGuiding = true, .m_isRecording = true}),
+             (std::vector<MenuEntry>{GoOnWithWatch, StopPhone, PickPoint, Layers, Settings}), ());
+  TEST_EQUAL(GetOutingMenu({.m_hasPhoneRoute = true, .m_isRecording = true}),
+             (std::vector<MenuEntry>{PickPoint, Layers, Settings}), ());
 }
 
 UNIT_TEST(ScreenLists_PlaceActions)

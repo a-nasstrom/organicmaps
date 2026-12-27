@@ -181,6 +181,7 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
         ScreenLists.menu(
             isActive = navigator.phase != Navigator.Phase.IDLE || navigator.workout.isRunning,
             hasPhoneRoute = state.phoneRoute.route != null,
+            isPhoneGuiding = state.isPhoneGuiding,
             isRecording = navigator.workout.isRunning,
             hasPosition = state.model.myPosition() != null,
             hasDirection = state.direction.isSet,
@@ -213,7 +214,7 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
             updateMaps = null,
             askStop = {},
         )
-    return ScreenLists.outingMenu(hasPosition, state.direction.isSet).mapNotNull {
+    return ScreenLists.outingMenu(state.isPhoneGuiding, hasPosition, state.direction.isSet).mapNotNull {
         menuItem(it, state, links, myPosition, iAmHere)
     }
 }
@@ -236,11 +237,11 @@ private fun menuItem(
 ): MenuItem? {
     val go = links.go
     return when (entry) {
-        ScreenLists.MenuEntry.STOP, ScreenLists.MenuEntry.PHONE_ROUTE -> firstMenuItem(
-            state,
-            links.toMap,
-            links.askStop,
-        )
+        ScreenLists.MenuEntry.STOP,
+        ScreenLists.MenuEntry.PHONE_ROUTE,
+        ScreenLists.MenuEntry.GO_ON_WITH_WATCH,
+        ScreenLists.MenuEntry.STOP_PHONE,
+        -> firstMenuItem(entry, state, links)
 
         ScreenLists.MenuEntry.RECORD ->
             MenuItem(R.drawable.ic_record, R.string.start_track_recording, onClick = go(Screen.START_WORKOUT))
@@ -299,12 +300,31 @@ private fun menuItem(
     }
 }
 
+/** While the phone navigates: nothing of it is over the map. */
+@Composable
+private fun phoneMenuItem(entry: ScreenLists.MenuEntry, state: AppState, toMap: () -> Unit): MenuItem {
+    val name = stringResource(R.string.watch_route_from_phone)
+    if (entry == ScreenLists.MenuEntry.GO_ON_WITH_WATCH) {
+        return MenuItem(state.phoneRoute.type.icon, R.string.watch_go_on_with_watch) {
+            state.followPhoneRoute(name)
+            toMap()
+        }
+    }
+    return MenuItem(R.drawable.ic_close, R.string.navigation_stop_button, name, isStop = true) {
+        state.closePhoneRoute()
+        toMap()
+    }
+}
+
 /**
  * The menu's first row, as the watchOS menu's: stopping what goes on, with where it leads (a route not started yet is
  * only dropped); else the phone's route, with what is left of it.
  */
 @Composable
-private fun firstMenuItem(state: AppState, toMap: () -> Unit, askStop: () -> Unit): MenuItem? {
+private fun firstMenuItem(entry: ScreenLists.MenuEntry, state: AppState, links: MenuLinks): MenuItem? {
+    if (entry == ScreenLists.MenuEntry.GO_ON_WITH_WATCH || entry == ScreenLists.MenuEntry.STOP_PHONE) {
+        return phoneMenuItem(entry, state, links.toMap)
+    }
     val navigator = state.navigator
     val isRunning = navigator.workout.isRunning
     val destination = navigator.destination?.name?.ifEmpty { null }
@@ -316,14 +336,14 @@ private fun firstMenuItem(state: AppState, toMap: () -> Unit, askStop: () -> Uni
                 when {
                     !isRunning -> {
                         navigator.cancel()
-                        toMap()
+                        links.toMap()
                     }
 
-                    state.settings.stopConfirmation -> askStop()
+                    state.settings.stopConfirmation -> links.askStop()
 
                     else -> {
                         navigator.stop()
-                        toMap()
+                        links.toMap()
                     }
                 }
             }
@@ -333,7 +353,7 @@ private fun firstMenuItem(state: AppState, toMap: () -> Unit, askStop: () -> Uni
             val left = state.phoneRoute.details?.metersLeft?.let(PlaceTexts::distance)
             MenuItem(R.drawable.ic_phone, R.string.watch_route_from_phone, left) {
                 state.showPhoneRoute()
-                toMap()
+                links.toMap()
             }
         }
 
@@ -542,7 +562,7 @@ private fun AccessNotes(state: AppState): Boolean {
     return true
 }
 
-// The question under the cross while the phone navigates, and the phone's answers.
+// The question of Stop while the phone navigates, and the phone's answers.
 @Composable
 private fun PhoneDialogs(state: AppState) {
     PhoneStopDialog(state)
