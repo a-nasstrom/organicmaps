@@ -23,6 +23,7 @@ struct MenuScreen: View {
   private var entries: [WatchMenuEntry] {
     WatchLists.menu(isActive: navigator.phase != .idle || navigator.activity != nil,
                     hasPhoneRoute: phone.routeState.polyline != nil,
+                    isPhoneGuiding: app.isPhoneGuiding,
                     isRecording: navigator.activity != nil,
                     hasPosition: app.myLocationShareURL != nil,
                     hasDirection: app.hasDirection)
@@ -44,25 +45,22 @@ struct MenuScreen: View {
     case .stop:
       StopNavigationButton { ask in
         Button(role: .destructive, action: ask) {
-          VStack(alignment: .leading) {
-            MarqueeLabel(L(stopKey), systemImage: "xmark.circle")
-            if let name = navigator.destination?.name, !name.isEmpty {
-              MarqueeText(text: name)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
-          }
+          MarqueeLabel(L(stopKey), systemImage: "xmark.circle", below: navigator.destination?.name)
         }
       }
     case .phoneRoute:
       Button(action: app.showPhoneRoute) {
-        VStack(alignment: .leading) {
-          MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-          if let remaining = phone.details?.remainingDistance {
-            Text(remaining.formatted)
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-          }
+        MarqueeLabel(L("watch_route_from_iphone"), systemImage: "point.topleft.down.to.point.bottomright.curvepath",
+                     below: phone.details?.remainingDistance?.formatted)
+      }
+    case .goOnWithWatch:
+      Button(action: app.goOnWithWatch) {
+        MarqueeLabel(L("watch_go_on_with_watch"), systemImage: phone.routeState.watchType.systemImage)
+      }
+    case .stopPhone:
+      StopPhoneButton { ask in
+        Button(role: .destructive, action: ask) {
+          MarqueeLabel(L("navigation_stop_button"), systemImage: "xmark.circle", below: L("watch_route_from_iphone"))
         }
       }
     case .clearDirection:
@@ -414,15 +412,13 @@ struct DownloadLine: View {
   @Environment(\.palette) private var palette
   let id: String
   let sizeBytes: Int64
-  /// Where a tap on the line retries.
-  let tellsRetry: Bool
   @EnvironmentObject private var downloader: MapDownloader
 
   var body: some View {
     let state = downloader.coreState(of: id)
     switch state {
     case .waiting, .failed:
-      let text = downloader.statusText(of: id, tellsRetry: tellsRetry)
+      let text = downloader.statusText(of: id)
       MarqueeText(text: text)
         // Another text is read from its start, not from where the last one had run to.
         .id(text)

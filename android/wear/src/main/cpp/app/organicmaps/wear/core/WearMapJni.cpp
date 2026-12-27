@@ -818,22 +818,25 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
 
 // What both watch apps list and in which order (wearable/screen_lists.hpp): numbers of the core's enums.
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMenu(
-    JNIEnv * env, jclass, jboolean isActive, jboolean hasPhoneRoute, jboolean isRecording, jboolean hasPosition,
-    jboolean hasDirection)
+    JNIEnv * env, jclass, jboolean isActive, jboolean hasPhoneRoute, jboolean isPhoneGuiding, jboolean isRecording,
+    jboolean hasPosition, jboolean hasDirection)
 {
   return ToIntArray(env, wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
                                                     .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                                    .m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
                                                     .m_isRecording = static_cast<bool>(isRecording),
                                                     .m_hasPosition = static_cast<bool>(hasPosition),
                                                     .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeOutingMenu(JNIEnv * env, jclass,
+                                                                                          jboolean isPhoneGuiding,
                                                                                           jboolean hasPosition,
                                                                                           jboolean hasDirection)
 {
-  return ToIntArray(env,
-                    wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition), static_cast<bool>(hasDirection)));
+  return ToIntArray(env, wearable::screen::GetOutingMenu({.m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
+                                                          .m_hasPosition = static_cast<bool>(hasPosition),
+                                                          .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceActions(

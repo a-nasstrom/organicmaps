@@ -227,7 +227,7 @@ How every step goes:
   phone with W5.1; the route buttons came with routes (W3.2).
 - W1.5 done: the edge of the maps. The regions of the country maps on the watch filled zoomed out and their outer
   edge dashed at every zoom (`MapsCatalog::GetBorders` into `UserLayer::SetRegions`), "You haven't downloaded any
-  maps" without them, `MissingMapCard` with the name and size of the map in the middle of the screen from zoom 10
+  maps" without them, a card with the name and size of the map from zoom 10
   when it is not on the watch, closed for the session by its cross; its download button and the long tap on a
   region zoomed out came with W2.1.
 
@@ -310,13 +310,13 @@ How every step goes:
   silenced as the navigation ended, and is said after it now.
 - W3.7 done: trails, round trips and the way back. `TrailsScreen` (Menu, Routes) has the trails around with their
   shape, length, difficulty and distance, `TrailScreen` one of them with its heights; a long tap on a trail drawn on
-  the map shows it in its color with `TrailPreviewBar` along the rim, others under the finger flipped through, and
+  the map shows it in its color with its card along the rim, others under the finger flipped through, and
   follows it from the tapped point. [Round trips](WEARABLES_FEATURES.md#round-trip-variants) are looked for on
   `LoopScreen`. `Navigator.Course` tells what a route goes by: the roads, a trail or a track; the latter are followed,
   not built again, with the way back to them. Navigating farther than 50 m from its beginning,
   [back to start](WEARABLES_FEATURES.md#back-to-start) the way done (`WayDone`, the core's `WorkoutRouteFilter`) or by
   the shortest route; the arrival tells the way measured. Tracks of the phone come with W5, a workout's way
-  (`WayPreviewCard`) with W4.
+  with W4.
 - After W3.7, as the user asked: the next turn is told larger only shortly before it (60 m on foot, 150 m by bicycle:
   some half a minute) and for 8 s with the voice; since stage H in the side panel, always there. Labels and titles never wrap: they run along their line as
   long as they are seen (`Modifier.marquee()`; Compose's own stops after three rounds).
@@ -339,7 +339,7 @@ How every step goes:
   heights (`WorkoutCharts`, drawn on a Canvas: no chart library), the zones, the surfaces and ways matched to the roads
   (`WearRouter::GetTrackComposition`), laps and splits. `WorkoutHistory` keeps the last 30, a JSON file each;
   `WorkoutsScreen` (Menu, Workouts) lists them with their shapes, and the way of one is shown on the map with
-  `WayPreviewBar` and followed from its end nearer to the user. Saving a way as a track comes with the tracks (W5).
+  its card and followed from its end nearer to the user. Saving a way as a track comes with the tracks (W5).
   Found on the way: an exercise of Health Services outlives a process that is gone, and the next one went on with its
   steps and calories; ours is ended first now.
 - W4.3 done: the [workout's route](WEARABLES_FEATURES.md#workout-route) in Health Connect, through the phone. On Wear

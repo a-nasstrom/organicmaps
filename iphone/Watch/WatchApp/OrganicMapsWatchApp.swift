@@ -454,6 +454,8 @@ final class AppModel: ObservableObject {
         self?.map.hideDirection(phase != .idle)
         if phase == .navigating {
           self?.dropDirection()
+          // Looked at before it: not shown again after it.
+          self?.dropShown()
         }
       }
       .store(in: &subscriptions)
@@ -537,8 +539,27 @@ final class AppModel: ObservableObject {
     guard let polyline = phone.routeState.polyline else { return }
     isOfferingPhoneRoute = false
     dropDirection()
+    // It is what is looked at now.
+    selection = nil
+    dropShown()
     isShowingPhoneRoute = true
-    showOnMap(polyline.latLons)
+    if isPhoneGuiding {
+      // The map follows the position, as on an outing of the watch's own.
+      path.removeAll()
+      map.showMyPosition()
+    } else {
+      showOnMap(polyline.latLons)
+    }
+  }
+
+  func showWholePhoneRoute() {
+    phone.routeState.polyline.map { showOnMap($0.latLons) }
+  }
+
+  /// The iPhone navigates and its route is shown, the watch's own aside: its numbers are in the panel, going on with
+  /// the watch and the stop in the menus.
+  var isPhoneGuiding: Bool {
+    isShowingPhoneRoute && navigator.phase == .idle && phone.routeState.isNavigating
   }
 
   /// The route the iPhone sent that the watch took in last, by its key (WatchRouteState.navigationKey), kept across
@@ -648,6 +669,12 @@ final class AppModel: ObservableObject {
       navigator.onNextStart = nil
       isShowingPhoneRoute = false
     }
+  }
+
+  /// By the menus' row, back to the map.
+  func goOnWithWatch() {
+    path.removeAll()
+    followPhoneRoute()
   }
 
   /// Runs a request to the phone; failures are logged, the lists show what was received.
@@ -870,8 +897,7 @@ final class AppModel: ObservableObject {
   func startPicking() {
     let start = selection.flatMap { $0.isLongTapped ? $0.coordinate : nil }
     path.removeAll()
-    trailPreview = nil
-    wayPreview = nil
+    // A trail or a way shown stays: the cross goes back to it.
     selection = nil
     map.startPicking(at: start)
   }
@@ -946,6 +972,14 @@ final class AppModel: ObservableObject {
 
   @Published private(set) var wayPreview: WayPreview?
 
+  /// A trail or a way of a past workout looked at before what the user goes on to: not shown again after it.
+  private func dropShown() {
+    trailPreview = nil
+    if wayPreview != nil {
+      hideShownWay()
+    }
+  }
+
   func hideShownWay() {
     shownLines = nil
   }
@@ -979,6 +1013,7 @@ final class AppModel: ObservableObject {
                                                                                              longitude: longitude),
                                                           type: type ?? navigator.destination?.type
                                                             ?? navigator.preferredType))
+    dropShown()
     closePlace()
   }
 
@@ -990,6 +1025,7 @@ final class AppModel: ObservableObject {
 
   /// The name is empty for a point told by its coordinates.
   func showDirection(to name: String, latitude: Double, longitude: Double) {
+    dropShown()
     closePlace()
     forgetPointReached()
     map.setDirection(to: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), name: name)
@@ -1058,18 +1094,21 @@ final class AppModel: ObservableObject {
   func route(from name: String, latitude: Double, longitude: Double) {
     navigator.setStart(Navigator.Stop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude,
                                                                                      longitude: longitude)))
+    dropShown()
     closePlace()
   }
 
   /// The point is the route's new finish, the old one its last stop, as the phone's "Add destination".
   func appendDestination(name: String, latitude: Double, longitude: Double) {
     navigator.appendDestination(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+    dropShown()
     closePlace()
   }
 
   /// Adds the point to the route on its way, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
     navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+    dropShown()
     closePlace()
   }
 

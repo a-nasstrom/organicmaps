@@ -22,6 +22,10 @@ enum class MenuEntry : uint8_t
   Stop,
   // The phone's route, when the phone navigates and nothing goes on here.
   PhoneRoute,
+  // Shown and guided by the phone: the watch follows it by itself.
+  GoOnWithWatch,
+  // The same: hidden on the watch or stopped on the phone, as asked then.
+  StopPhone,
   // Of the direction to a point (point_direction.hpp), while one is shown.
   ClearDirection,
   // A walk or a ride without a route.
@@ -46,6 +50,8 @@ struct MenuState
   // A navigation, a planned route or a recording goes on.
   bool m_isActive = false;
   bool m_hasPhoneRoute = false;
+  // The phone's route is on the watch's map and the phone guides along it.
+  bool m_isPhoneGuiding = false;
   // A workout runs: no second one is started.
   bool m_isRecording = false;
   // A position to share.
@@ -57,7 +63,7 @@ struct MenuState
 std::vector<MenuEntry> GetMenu(MenuState const & state);
 
 // The menu's entries wanted during an outing, rows after its cards: the rest waits for its end.
-std::vector<MenuEntry> GetOutingMenu(bool hasPosition, bool hasDirection);
+std::vector<MenuEntry> GetOutingMenu(MenuState const & state);
 
 // What can be done with the place chosen on the map, the rows of one list: each acts at once and closes it.
 enum class PlaceAction : uint8_t

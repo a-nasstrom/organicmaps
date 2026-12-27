@@ -1361,7 +1361,7 @@ final class MapModel: NSObject, ObservableObject {
     else { return nil }
     let target = SpeedDialPlaces.step
     let beside = CGPoint(x: sizePx.width - target / 2 * scale, y: (bar - target / 2) * scale)
-    let dial = MWMWatchMap.zoomDial(controls: pixels(of: seenControls), sizePx: sizePx, pxPerPoint: scale,
+    let dial = MWMWatchMap.zoomDial(controls: pixels(of: controlFrames), sizePx: sizePx, pxPerPoint: scale,
                                     besidePx: beside, targetPx: target * scale, circlePx: MapCircleStyle.size * scale,
                                     ownPlacePx: ownPlacePx)
     guard dial.hasRoom else { return nil }
@@ -1386,26 +1386,9 @@ final class MapModel: NSObject, ObservableObject {
     pixels(of: controlFrames + zoomFrames)
   }
 
-  /// No buttons are at the bottom: the map is seen in the band of their bar, which is among the controls.
-  var isBottomBarEmpty = false {
-    didSet {
-      if isBottomBarEmpty != oldValue {
-        updateFreeArea()
-        updateLayer()
-      }
-    }
-  }
-
   /// What the marks of the direction to a point keep off.
   private var directionControlsPx: [NSNumber] {
-    pixels(of: seenControls + zoomFrames)
-  }
-
-  /// Without the band of an empty bar at the bottom.
-  private var seenControls: [CGRect] {
-    guard isBottomBarEmpty else { return controlFrames }
-    let screen = CGSize(width: sizePx.width / scale, height: sizePx.height / scale)
-    return controlFrames.filter { $0.minY <= 0 || $0.maxY < screen.height || $0.width < screen.width }
+    pixels(of: controlFrames + zoomFrames)
   }
 
   private func pixels(of frames: [CGRect]) -> [NSNumber] {

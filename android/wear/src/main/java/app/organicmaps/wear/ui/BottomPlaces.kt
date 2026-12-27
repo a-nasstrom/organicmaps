@@ -12,8 +12,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The places of the buttons around the bar at the bottom ([BottomLens]), from the middle of a [screen] so wide: the
- * start at the right, the cross at the left alike, and midway between them and the buttons at the top ([TopPlaces]) the
+ * The places of the buttons around the bar at the bottom ([Lens]), from the middle of a [screen] so wide: the
+ * main button at the right, and midway between them and the buttons at the top ([TopPlaces]) the
  * arrows to the trails beside. Along the rim of a round watch; over the strip and at the sides of a square one.
  */
 internal data class BottomPlaces(
@@ -28,7 +28,7 @@ internal data class BottomPlaces(
 
     private val radius = screen / 2
 
-    /** The middle of the start; the cross is across. */
+    /** The middle of the main button. */
     val start: DpOffset = (radius - RIM_BUTTON / 2 - RIM_GAP).let { reach ->
         if (isRound) {
             along(START_ANGLE, reach)
@@ -76,3 +76,6 @@ internal fun rememberBottomPlaces(screen: Dp): BottomPlaces {
     val target = touchTarget()
     return remember(screen, isRound, target) { BottomPlaces(screen, isRound, target) }
 }
+
+/** A [Lens] for so many [lines]; [share] of it has risen from the screen's edge, its place for the map is whole. */
+internal class LensPlace(val screen: Dp, val lines: Int, val share: () -> Float = { 1f })

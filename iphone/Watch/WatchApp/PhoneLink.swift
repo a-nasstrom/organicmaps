@@ -113,6 +113,11 @@ final class PhoneLink: NSObject, ObservableObject {
     routeState.summary { WatchDistance(value: $0, unit: .meters).formatted } ?? ""
   }
 
+  /// The iPhone navigates and ends it on the watch's word; an older iPhone app does not.
+  var canStopOnPhone: Bool {
+    routeState.isNavigating && routeState.navigationId != nil
+  }
+
   func answerLostPhone() {
     isLostAnswered = true
   }

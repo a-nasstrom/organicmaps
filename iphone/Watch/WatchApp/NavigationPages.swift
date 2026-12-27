@@ -164,12 +164,23 @@ struct NavigationStatsScreen: View {
 
   /// The core's choice and order, the same as on Wear OS (wearable::screen::GetOutingMenu).
   private var menuEntries: [WatchMenuEntry] {
-    WatchLists.outingMenu(hasPosition: app.myLocationShareURL != nil, hasDirection: app.hasDirection)
+    WatchLists.outingMenu(isPhoneGuiding: app.isPhoneGuiding, hasPosition: app.myLocationShareURL != nil,
+                          hasDirection: app.hasDirection)
       .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
   }
 
   @ViewBuilder private func menuRow(_ entry: WatchMenuEntry) -> some View {
     switch entry {
+    case .goOnWithWatch:
+      Button(action: app.goOnWithWatch) {
+        row("watch_go_on_with_watch", app.phone.routeState.watchType.systemImage)
+      }
+    case .stopPhone:
+      StopPhoneButton { ask in
+        Button(role: .destructive, action: ask) {
+          row("navigation_stop_button", "xmark.circle", below: "watch_route_from_iphone", color: palette.danger)
+        }
+      }
     case .clearDirection:
       Button(action: app.clearDirection) {
         row("watch_clear_direction", "line.diagonal.arrow")
@@ -198,10 +209,10 @@ struct NavigationStatsScreen: View {
   }
 
   /// A row under the cards, of their surface; as high and with the margins of a list's, which are larger on the larger
-  /// watches. No color: red is Stop's here.
-  private func row(_ title: String, _ image: String) -> some View {
-    MarqueeLabel(L(title), systemImage: image)
-      .foregroundStyle(palette.primaryText)
+  /// watches. No color of its own: red is Stop's here.
+  private func row(_ title: String, _ image: String, below: String? = nil, color: Color? = nil) -> some View {
+    MarqueeLabel(L(title), systemImage: image, below: below.map { L($0) })
+      .foregroundStyle(color ?? palette.primaryText)
       .scenePadding(.horizontal)
       .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
       .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 14))

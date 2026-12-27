@@ -815,15 +815,18 @@ UNIT_TEST(WatchBridge_MinimalPanelColor)
 
 UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
 {
-  for (bool const hasPosition : {false, true})
+  for (int flags = 0; flags < 8; ++flags)
   {
-    for (bool const hasDirection : {false, true})
-    {
-      std::vector<wearable::screen::MenuEntry> entries;
-      for (NSNumber * entry in [MWMWatchLists outingMenuWithPosition:hasPosition direction:hasDirection])
-        entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
-      TEST_EQUAL(entries, wearable::screen::GetOutingMenu(hasPosition, hasDirection), ());
-    }
+    bool const isPhoneGuiding = flags & 1, hasPosition = flags & 2, hasDirection = flags & 4;
+    std::vector<wearable::screen::MenuEntry> entries;
+    for (NSNumber * entry in [MWMWatchLists outingMenuWhenPhoneGuiding:isPhoneGuiding
+                                                           hasPosition:hasPosition
+                                                          hasDirection:hasDirection])
+      entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
+    TEST_EQUAL(entries,
+               wearable::screen::GetOutingMenu(
+                   {.m_isPhoneGuiding = isPhoneGuiding, .m_hasPosition = hasPosition, .m_hasDirection = hasDirection}),
+               ());
   }
 }
 

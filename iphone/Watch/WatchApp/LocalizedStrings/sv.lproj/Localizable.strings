@@ -8,6 +8,7 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Ta bort";
+"download_maps" = "Ladda ner kartor";
 
 /* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "Laddar ner…";
@@ -464,6 +465,9 @@
 /* Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. */
 "watch_tap_map" = "tryck på kartan";
 
+/* Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. */
+"watch_no_maps" = "Inga kartor";
+
 /* Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. */
 "watch_rerouting" = "Beräknar om rutten…";
 
@@ -740,7 +744,7 @@
 /* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
 "watch_iphone_not_connected" = "iPhone är inte ansluten.";
 
-/* Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
+/* Watch apps: a row of the menu while the phone navigates, and a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind. */
 "watch_go_on_with_watch" = "Fortsätt med klockan";
 
 /* Apple Watch app: asked before a navigation stops, as the watch's Workout app asks before a workout ends. */
@@ -914,7 +918,7 @@
 /* Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known */
 "watch_download_on_map" = "På kartan";
 
-/* Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
+/* Watch apps: a choice when Stop is tapped in the menu while the phone navigates: the phone's route goes from the watch, the phone goes on navigating. */
 "watch_hide_on_watch" = "Dölj på klockan";
 
 /* Apple Watch app: a choice when the cross is tapped while the iPhone navigates: the iPhone stops navigating. */

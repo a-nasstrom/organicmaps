@@ -172,6 +172,8 @@ internal class TrailsState(
 
     /** The planned route is drawn, or gone: its trail is not highlighted any more. */
     fun routeChanged() {
+        // One looked at before the navigation is not shown again after it.
+        if (isShowing && navigator.phase == Navigator.Phase.NAVIGATING) show(null)
         if (planned == null || navigator.phase == Navigator.Phase.BUILDING) return
         planned = null
         updateHighlight()

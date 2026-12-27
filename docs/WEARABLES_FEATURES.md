@@ -131,15 +131,15 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
 - The large number is dimmed while it is not of now: the position lost, a pause.
 - A pause that may be the GPS's has the lost position's sign alone; "Waiting for GPS" comes once it is lost.
 - The heart is in its zone's color, as the zones count from the known maximum.
-- While a route is built or shown before the start during an outing, or a card lies over the map (a trail's preview, with
-  the phone's route also the way of a past workout, a point asked for, a map to download), the panel would be empty: it
-  gives way to the mark of the [minimal panel](#the-minimal-panel), raised beside the clock, whatever the setting, and
-  the map has the whole width (`PanelShow::Mark`). After the start or the cross the chosen panel is back. It slides out and in as the
-  followed position goes to its new place; what was in the middle of a map left there goes aside with the panel that
-  comes, so that the user is not under it. At once with reduced motion.
+- While a route is built or shown before the start during an outing, or a [card](#the-one-card-over-the-map) lies over
+  the map (a trail, a point chosen or asked for), the panel would be empty or under the card: it gives way to the mark
+  of the [minimal panel](#the-minimal-panel), raised beside the clock, whatever the setting, and the map has the whole
+  width (`PanelShow::Mark`). After the start or the cross the chosen panel is back. It slides out and in as the followed
+  position goes to its new place; what was in the middle of a map left there goes aside with the panel that comes, so
+  that the user is not under it. At once with reduced motion.
 - The phone's route taken over starts by itself in a moment: the panel stays, the card of its building beside it.
-- A place looked at covers nothing of the panel, its card is beside it; it stays too while a point is chosen, but for one
-  that was asked for. A route being planned without a recording has neither panel nor mark.
+- A place looked at covers nothing of the panel, its card is beside it, so is the one of a watch without maps. A route
+  being planned without a recording has neither panel nor mark.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
 - Nearer than 10 m the turn has no distance ("0 m" told nothing): its arrow alone, emphasised.
 - Off the route the turn's place has the warning's sign over the distance to the route, from the first position off it
@@ -157,7 +157,7 @@ finish's flag, one stroke), `AppModel.notice` (`NavigationNotices.swift`), `MapM
 metric: two digits for the speed (smaller with a decimal), three for a distance. A tap on the panel, a swipe
 over it or Double Tap opens the [cards](#cards) and the metric pages after them (`MapScreen.openFromPanel`); the small
 chevron at the panel's bottom tells of it. With the phone's route, which has none, a tap opens the menu. The menu button
-is there only without the panel; the phone's route keeps its two buttons, in the map's part.
+is there only without the panel.
 
 - During an outing, on a route or free, neither a tap nor a long press on the map opens a card, whatever is under the finger
   (the owner's decision, 2026-12-25; `screen::MayMapTapOpenCard`): a touch by the way covered the map. A point is chosen from
@@ -238,7 +238,7 @@ Regression checks: a route planned, a trail and a point asked for during a recor
 is seen beside the panel), the start, all without a jump of the map; on the 40 mm and the Ultra: a walk and a ride, on a
 route and free; pause; leave the route (its
 notice beside the panel, then over the cards); a tap on the panel, a swipe over it; a tap and a long
-press on the map (nothing, no ring), a point picked from the menu (the card beside the panel); the same with
+press on the map (nothing, no ring), a point picked from the menu (the card under the raised mark); the same with
 `-AppleLanguages "(ar)"`.
 
 History: stage H, proposal 2 of [WEARABLES_PLAN_H.md](WEARABLES_PLAN_H.md).
@@ -372,6 +372,45 @@ Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `P
 Regression checks: every state of the table; two stops, the second nearer to the start: it is B; "Route to" before the
 first position.
 
+## The one card over the map
+
+What the user sees: whatever is open over the map has one card at its bottom, two lines of words and one round button,
+and one cross at the top right, in the place of "my position". The cross goes one step back, on Wear OS the swipe back
+too.
+
+| Open | Words | Button | A tap on the words |
+|---|---|---|---|
+| A point being [chosen](#picking-a-point) | what is under the mark; the distance, without a position the coordinates | blue: takes it | the same |
+| A [trail](#tracks-and-trails) | its name; its length and climb | green, its way of travel: follows it | its page |
+| The way of a past workout | its name; its length and climb | green: follows it | its summary |
+| The [phone's route](#the-phones-route) before the start | its length, large; where it goes and the time, else "Route from phone" | green: starts it on the watch | the whole route on the map |
+| A map to download, zoomed in where there is none | its name; its size, the progress or why it failed | green: downloads, again after a failure | nothing |
+| Without maps on the watch | "No maps", "Download maps" | blue: opens Maps | the same |
+| A [way to a route](#the-way-to-a-route) | by its step | by its step | the route's overview |
+
+Rules:
+- Of two things open the last opened has the card; its cross brings back the one before: a place or a point over a trail
+  or over the phone's route. A map is offered by itself only without anything opened by the user.
+- What the user goes on to from a place (a route, a direction), a navigation and the phone's route shown close the trail
+  or the way looked at before: it is not back after them.
+- While a map downloads the system's ring in the button's place shows the progress, and waits for a network or the check
+  as every wait. A file the servers do not have has no button.
+- The button is there but takes no tap until what is under the mark is known; the height does not change.
+- Without maps there is no cross: the menu and "my position" stay. Beside the usual panel this card is narrow.
+- While the phone guides nothing of it is over the map, see [The phone's route](#the-phones-route).
+- The arrows to the other trails under the finger stay at the sides.
+- Wear OS: the swipe back begins at the left edge (15 % of the width, as over the lists) and is the map's own: the system
+  gives none over it. Only while there is something to close, a dial too; elsewhere, or then, the finger moves the map.
+- A line too long runs, in the size of the short ones: a name is as large as on a place's card.
+- The words cross-fade when another thing takes the card, not when only its numbers change.
+
+watchOS: `MapCard.swift` (`MapCardKind`, `AppModel.card`, `close`, `OpenMapCard`), `TrailFlipButtons`.
+
+Wear OS: `OpenCard.kt` (`Openable.card` the order, `close`, `OpenMapCard`), `MapCard.kt`; the climb's sign in the line
+is our icon (`ClimbMarquee`), the font's is too small. Tests: `OpenCardTest`.
+
+By hand: a place over the phone's route; a point chosen over a trail; the phone's route moved to where there is no map.
+
 ## The way to a route
 
 What the user sees: from the place chosen to the start one card stays at the bottom of the map, two lines of words and
@@ -387,7 +426,6 @@ one round button, and one cross at the top right, in the place of "my position",
 
 Rules:
 - A tap on the words of a built route opens its overview; at the other steps the words take the tap, not the map.
-- The last opened is over the card: a point being chosen, a place, a trail. Its cross closes it, and the card is back.
 - From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
 - It comes and goes as a dial does, for 0.3 s (watchOS) or 0.25 s (Wear OS), at once with Reduce Motion. watchOS: the
   plate grows out of the round button to the left, then the words fade in; the cross takes it back into the button,
@@ -396,7 +434,7 @@ Rules:
   place's one becomes it on watchOS, and beside a panel nothing grows.
 - The climb and the time are one line, "↗ 1240 m · 7 h 45 min": too long, it runs as every line, with Reduce Motion it
   ends in an ellipsis. The large length stands still. Without heights the time is alone.
-- Over the phone's route, shown or guiding, the card and its cross are alone: the route's own buttons are back after it.
+- Over the phone's route before its start the card is alone: the route's own is back after it.
 - A route by the roads shows its start, stops and finish as soon as it is built, the finish with its flag: the map moves
   once, and the line comes where they are. Only where the route would be shown whole: one changed on the map leaves the
   map as it is. Not built, by the cross or a failure, the map goes back to following, unless the user moved it.
@@ -413,10 +451,10 @@ Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is 
 `UserLayer_FinishOfRouteBuilt`.
 
 watchOS: `MapCard.swift` (`MapCardPlate`, the place's card too; `MapCardContent`, `MapCard`), `NavigationRoute.swift`
-(`RouteStep`, `Navigator.step`, `goBack`, `RouteCard`: its growth), `Navigator.plannedPoints`, `MapModel.setPlanned`.
+(`RouteStep`, `Navigator.step`, `goBack`, `cardContent`), `Navigator.plannedPoints`, `MapModel.setPlanned`.
 
 Wear OS: `MapCard.kt` (`MapCardContent`, `MapCard`: the lens and the button at its end by the rim; `CardGrowth`),
-`RouteBars.kt` (`RouteStep`, `routeStep`, `goBack`, `RouteCard`), `Navigator.plannedFinish`, `PlanOnMap`. Tests:
+`RouteBars.kt` (`RouteStep`, `routeStep`, `goBack`, `cardContent`), `Navigator.plannedFinish`, `PlanOnMap`. Tests:
 `RouteStepTest`.
 
 By hand: "Route from" on a place, then the search or a tap on another one; "Route to" with the location cleared;
@@ -708,9 +746,9 @@ Rules:
 Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
 `FindTrails`, `BuildTrail`.
 
-watchOS: `Navigator.follow(track:...)`, `TrailPreviewCard` and `TrailFlipButtons` in `NavigationPreviews.swift`.
+watchOS: `Navigator.follow(track:...)`, `TrailFlipButtons` in `NavigationPreviews.swift`.
 
-Wear OS: the bar at the bottom of what is planned or shown (`BottomLens`) is a lens on a round screen, a strip of the full
+Wear OS: the [card](#the-one-card-over-the-map) at the bottom (`Lens`) is a lens on a round screen, a strip of the full
 width on a square one, as high as its lines need inside the rim; the buttons around it are placed by `BottomPlaces`
 (`BottomPlacesTest`). `TrailsState`, `TrailScreens.kt`, `Navigator.follow` (`Course`), `WearRouter::FollowTrail`, `FollowTrack`.
 
@@ -1293,7 +1331,7 @@ button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartWorkoutIntent`,
 `MarkPlaceIntent`, `View.mainAction`), `AppModel.shared`, `startRecording`, `markPlace`,
 `Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `SpeedDial`,
-`MapCard`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
+`MapCard`, `RouteOverviewScreen`,
 the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_place`
 (cycling: `button_layer_cycling`).
 
@@ -1894,9 +1932,6 @@ Wear OS: `ZoomDial.kt`, a dial that stays open (`DialLook.staysOpen` in `SpeedDi
 12 o'clock or nearer to it where the watch is small, so that three more targets of 48 dp fit after the position; in the
 corners of a square watch. The system's back folds the zoom button first.
 
-The hint that the watch has no maps stands beside the button, clear of the outing's panel too. On the Apple Watch the
-panel leaves no room there: the hint is under the button then, and away while + and - are open.
-
 Tests: `navigation_screen_tests.cpp` (`NavigationScreen_ZoomDial*`: every size, the targets whole and apart, the arrow
 free beside the panel, a notice, a card), `TopPlacesTest.kt`.
 
@@ -1967,35 +2002,36 @@ SurfaceFlinger --latency` of the map's surface tells no new frames after the fad
 
 What the user sees: a long press under the finger is not exact. "Pick a point" in the menu, during an outing too, or
 without an outing moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
-under it by the finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The plate at the bottom tells what is under the
-mark (an object, a summit, a junction, else "Map Point") and how far it is from the user. A tap on the plate opens the
-usual card of a place: the route there, the heart, the rest. The cross at the top leaves. On both watches.
+under it by the finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The
+[card](#the-one-card-over-the-map) tells what is under the mark (an object, a summit, a junction, else "Map Point") and
+how far it is from the user. The blue check, or a tap on the words, opens the usual card of a place: the route there,
+the heart, the rest. The cross at the top leaves. On both watches.
 
 Rules:
 - The mark is drawn to what is within 12 points of it on the screen (our choice), whatever the zoom: zoomed in, a point
-  beside it is chosen. While the map moves the plate and the mark's color tell the target already, asked every 0.15 s at
+  beside it is chosen. While the map moves the card and the mark's color tell the target already, asked every 0.15 s at
   most; once the map stands for 0.2 s it slides so that the mark is right on it, with a tap on the wrist.
 - Once on a target the mark stays on it while the zoom changes, until the map is moved by more than a pixel.
-- A place is what a long press would find there, the same search. It is called the same on the plate, its card and its
+- A place is what a long press would find there, the same search. It is called the same on the card, its card and its
   page, as a stop too: by its name; a house without one by its address, "Main Street, 7", not by the number on the map;
   else by its type.
 - A junction is a point from which the drawn ways lead in three directions or more: a way's bend and the border of two
   maps, where one road ends and goes on, are none, nor is a bridge over a road. From zoom 14 on: farther out the small
   ways are not drawn. Told by the names of its ways, two at most, or "Junction".
 - A place wins over a junction unless the junction is nearer by more than 4 points: a guidepost stands at the trails' meeting.
-- A stop of the route goes before the rest within the 12 points, its letter is drawn over them: the plate tells its name,
+- A stop of the route goes before the rest within the 12 points, its letter is drawn over them: the card tells its name,
   the card has the bin to take it out, navigating too ([Stops while navigating](#stops-while-navigating)). One passed
   meanwhile is not told any more. Not along a track or a trail.
 - The point the direction to which is shown goes the same way: its name, or "Direction" for one without, and the bin on
   the card ([Direction to a point](#direction-to-a-point)).
-- The plate's second line is the distance from the user, going on while they walk; the coordinates while the position is not
-  known.
+- The card's second line is the distance from the user, going on while they walk; the coordinates while the position is
+  not known.
 - A long press on an empty place gives its point, without an outing only; a drag then goes on from it: the point slides
   under the mark. The finger still down goes on as well, past 24 points, so that its tremble does not. Of a route's
   point and of a trail a drag only moves the map, as before. A tap in the mode brings what is under the finger under the mark.
-- The map does not come back to the position by itself while a point is picked, navigating either; the panel, its turn and
-  the notices stay. The mode ends with a dimmed screen, another screen, a route being built and the arrival. Opened from
-  the followed position it goes back there; navigating the map comes back in any case.
+- The map does not come back to the position by itself while a point is picked, navigating either; the panel is its mark
+  meanwhile, the notices stay. The mode ends with a dimmed screen, another screen, a route being built and the arrival.
+  Opened from the followed position it goes back there; navigating the map comes back in any case.
 - The mark is a thin ring with a dot, the owner's choice of four looks (a pin that rises while the map moves, the corners
   of a square and a crosshair were the others). Of `Look`'s colors with an edge of the map's opposite, so it is seen on
   any map; the accent color on a target.
@@ -2005,20 +2041,20 @@ Core: `libs/wearable/pick_point.*`: `GetNearestJunction`, `FindJunction`, `GetNe
 under the mark; `GetPlaceTitle` (`place_info.hpp`) what a place is called;
 `screen::MenuEntry::PickPoint`.
 
-watchOS: `PickPointView.swift` (`PickMarkView`, `PickPlate`), `AppModel.startPicking`, `takePicked`,
+watchOS: `PickPointView.swift` (`PickMarkView`, `pickedTitle`), `AppModel.startPicking`, `takePicked`,
 `MapModel.startPicking`, `pickMoved`, `pickStops`, `cancelPicking`; the bridge
 `MWMWatchMap.pick(at:zoom:position:stops:direction:)`, `resetPick`, `WatchPicked`, `WatchPickMarkPart`
 (`MWMWatchMap.h`).
 
 Wear OS: `map/PointPicking.kt` (when what is under the mark is asked, when the map slides to it), `map/PickPoint.kt`
 (`PickedPoint`, `MapRenderer.pickPoint`), `map/MarkPartsPainter.kt`, `MapModel.startPicking`, `cancelPicking`,
-`finishPicking`, `AppState.startPicking`, `takePicked`, the plate in `ui/PickPointView.kt`; the bridge
+`finishPicking`, `AppState.startPicking`, `takePicked`, `pickedTitle` in `ui/PickPointView.kt`; the bridge
 `WearMapNative.nativePick`, `nativeResetPick`, `nativePickMark`, `nativePickStepSeconds`.
 
 Wear OS differs in this:
 - The mark is drawn by the map's renderer, with the map's frame, not by a view over it.
 - The cross stands in the position button's place. The menu's button is away while a point is picked, so is the hint of
-  a route's point at the bottom; the core finds no room for the zoom button between the cross and the plate. Back leaves
+  a route's point at the bottom; the core finds no room for the zoom button between the cross and the card. Back leaves
   the mode too, and a swipe up from the bottom moves the map.
 - The mark and the ring of scale have one center, the middle of the seen map (`nativeScaleRingRoom`): the mark is the small
   ring inside, the ring of scale the wide one with its text, for a moment after a zoom.
@@ -2027,7 +2063,7 @@ Tests: `pick_point_tests.cpp` (`PickPoint_*`), `wear_bridge_tests.cpp` (`WearBri
 mark is on it), the menus in `screen_lists_tests.cpp`; Wear OS: `PointPickingTest`, the slides in `MapCameraTest`.
 
 Regression checks: at a trail's fork in Klagenfurt (46.63838, 14.28765), zoom 15.5: a long press beside it, a drag: the mark
-settles on the fork, "Junction"; the crown keeps it there; the plate opens the card at that point. The summit
+settles on the fork, "Junction"; the crown keeps it there; a tap on the words opens the place's card there. The summit
 Predigtstuhl (46.595, 14.35): its name, its height on the card. Record a track: the same from the workout's menu, the
 distance goes on while walking; navigating, the map stays under the mark for longer than 10 s; dim the screen: the map
 is back at the position.
@@ -2158,14 +2194,15 @@ History: W5.1.
 
 ## The phone's route
 
-What the user sees: nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
-button of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when
-a watch with the app is there and the route is on foot or by bicycle). Then the watch's menu has "Route from phone": its route on the watch's map, the
-cross, and the green way of travel that follows it with the watch's own guidance. While the phone navigates what it
-sent, its next turn comes as the watch's own does (the sign far, the panel close) and what is left at the bottom.
-Maps > From phone lists the maps downloaded on the phone with their sizes: a tap brings one, marked on its way, then
-on the watch. A track or a bookmark list opened on the phone goes over with the list's "Send to watch" (Bookmark
-lists).
+What the user sees: nothing comes to the watch by itself. The user plans a route on the phone and taps the watch button
+of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when a watch
+with the app is there and the route is on foot or by bicycle). Then the watch's menu has "Route from phone": its route
+on the watch's map and the [card](#the-one-card-over-the-map) whose green button follows it with the watch's own
+guidance. While the phone navigates what it sent, the panel has its next turn and what is left, and nothing else is over
+the map: a tap on the panel opens the menu, "Go on with the watch" and "Stop" at its top; while the watch records they
+are on the outing's pages. Maps > From phone lists the maps downloaded on the phone with their sizes: a tap brings one,
+marked on its way, then on the watch. A track or a bookmark list opened on the phone goes over with the list's "Send to
+watch" (Bookmark lists).
 
 Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
 - The phone publishes its route and navigation only after the send, until the route is closed on the phone: its
@@ -2182,9 +2219,12 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
   itself, only the menu's row; one already on the map stays there. After 12 h it is gone. A phone app that starts
   again clears what it left at once.
-- The cross: while the phone navigates what it sent, it asks "Hide on watch" or "Stop on phone"; the stop names the
+- Before the start the cross hides the route on the watch. Stop, while the phone navigates, asks "Hide on watch" or
+  "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
+- While the phone navigates the map follows the position, whether its route came so or was shown whole before the
+  start.
 - The phone's route goes when the phone closes it; a route of the watch's own is drawn instead, the phone's back
   when it ends. The line is simplified to 1 m (MWMWatchDataSource). A turn is close as the watch's own (60 m on
   foot, 150 m by bicycle). The phone's guidance is old after 5 s without news.
@@ -2200,11 +2240,11 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 
 watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation), `OrganicMapsWatchApp.swift`
-(`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`), `PhoneRouteButtons`, the question
+(`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`), `StopPhoneButton`, the question
 in `RootScreen`, `PhoneMapsScreen`; the iPhone's `WatchService.swift` (`sendRoute`) and the route preview's watch
 button (`NavigationDashboardViewController`).
 
-Wear OS: `PhoneRoute.kt`, `PhoneRouteMemory.kt`, `ui/PhoneRouteBars.kt` (the bar, the stop question, the arrival
+Wear OS: `PhoneRoute.kt`, `PhoneRouteMemory.kt`, `ui/PhoneRouteBars.kt` (the stop question, the arrival
 question), `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's `WearRoute`, `KEY_NAVIGATION_ID` and
 `PATH_STOP_NAVIGATION`, the details' `turn` and meters, `WearMaps` with `WearMapsCodec`. On the phone the SDK's
 `RoutingController.RouteListener`, `WearBridge` (the send and its gating), the app's `WatchRoute`, the route
@@ -2384,8 +2424,8 @@ by itself. The setting is followed at once, without a restart.
 | The map's flights: the zoom, back to the position, to a place, the tilt, the turn by the position button | at once | at once |
 | The position, and the map's turns along the way | glide on: it is the user who moves | glide on |
 | The place's dial, the zoom button | open and fold at once | fade in their places in 0.15 s |
-| From one step of the way to a route to the next | the card's words and button change at once | the same |
-| The card of the way to a route, as it comes and goes | at once | at once |
+| The card over the map, as another thing or step takes it | its words and button change at once | the same |
+| The card over the map, as it comes and goes | at once | at once |
 | The countdown | the number and the ring change each second | the numbers fade without the growth, the ring shortens |
 | The ring of a long tap | whole at once | fills: it tells how long to hold |
 | The details of a place, the found round trips, the first page of the metrics | the system's own: at once | at once |

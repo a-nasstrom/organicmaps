@@ -180,7 +180,7 @@ zh-Hans = 删除
 zh-Hant = 刪除
 
 [download_maps]
-tags = android-app,apple-maps,qt
+tags = android-app,android-wear,apple-maps,apple-watch,qt
 en = Download Maps
 af = Laai kaarte af
 ar = تنزيل الخرائط
@@ -48107,6 +48107,70 @@ vi = nhấn vào bản đồ
 zh-Hans = 轻点地图
 zh-Hant = 點一下地圖
 
+[watch_no_maps]
+comment = Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title.
+tags = android-wear,apple-watch
+en = No maps
+af = Geen kaarte
+ar = لا توجد خرائط
+ast = Ensin mapes
+az = Xəritə yoxdur
+be = Няма мап
+bg = Няма карти
+bn = কোনো মানচিত্র নেই
+ca = Cap mapa
+cs = Žádné mapy
+cy = Dim mapiau
+da = Ingen kort
+de = Keine Karten
+el = Χωρίς χάρτες
+es = Sin mapas
+es-MX = Sin mapas
+et = Kaarte pole
+eu = Maparik ez
+fa = نقشه‌ای نیست
+fi = Ei karttoja
+fr = Aucune carte
+gl = Sen mapas
+he = אין מפות
+hi = कोई नक्शा नहीं
+hr = Nema karata
+hu = Nincs térkép
+hy = Քարտեզներ չկան
+id = Tidak ada peta
+is = Engin kort
+it = Nessuna mappa
+ja = 地図なし
+ko = 지도 없음
+lo = ບໍ່ມີແຜນທີ່
+lt = Nėra žemėlapių
+lv = Nav karšu
+ml = മാപ്പുകളില്ല
+mr = नकाशे नाहीत
+mt = L-ebda mappa
+nb = Ingen kart
+nl = Geen kaarten
+oc = Cap de mapa
+pa = ਕੋਈ ਨਕਸ਼ਾ ਨਹੀਂ
+pl = Brak map
+pt = Sem mapas
+pt-BR = Sem mapas
+ro = Nicio hartă
+ru = Нет карт
+sk = Žiadne mapy
+sl = Ni zemljevidov
+sq = Asnjë hartë
+sr = Нема мапа
+sv = Inga kartor
+sw = Hakuna ramani
+te = మ్యాప్‌లు లేవు
+th = ไม่มีแผนที่
+tr = Harita yok
+uk = Немає мап
+vi = Không có bản đồ
+zh-Hans = 没有地图
+zh-Hant = 沒有地圖
+
 [watch_rerouting]
 comment = Apple Watch app: shown while navigating, when a new route is being planned after the user left the route.
 tags = android-wear,apple-watch
@@ -54316,8 +54380,8 @@ zh-Hans = iPhone 未连接。
 zh-Hant = iPhone 未連線。
 
 [watch_go_on_with_watch]
-comment = Watch apps: a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind.
-tags = apple-watch
+comment = Watch apps: a row of the menu while the phone navigates, and a button when the phone that sent its route is lost: the watch follows the same route by itself, with its own GPS, as a walk or a ride by the route's kind.
+tags = android-wear,apple-watch
 en = Go on with the watch
 af = Gaan voort met die horlosie
 ar = المتابعة بالساعة
@@ -58030,7 +58094,7 @@ zh-Hans = 地图上
 zh-Hant = 地圖上
 
 [watch_hide_on_watch]
-comment = Watch apps: a choice when the cross is tapped while the phone navigates: the phone's route goes from the watch, the phone goes on navigating.
+comment = Watch apps: a choice when Stop is tapped in the menu while the phone navigates: the phone's route goes from the watch, the phone goes on navigating.
 tags = android-wear,apple-watch
 en = Hide on watch
 af = Versteek op horlosie
@@ -58094,7 +58158,7 @@ zh-Hans = 在手表上隐藏
 zh-Hant = 在手錶上隱藏
 
 [watch_stop_on_phone]
-comment = Wear OS app: a choice when the cross is tapped while the phone navigates: the phone stops navigating.
+comment = Wear OS app: a choice when Stop is tapped in the menu while the phone navigates: the phone stops navigating.
 tags = android-wear
 en = Stop on phone
 af = Stop op die foon

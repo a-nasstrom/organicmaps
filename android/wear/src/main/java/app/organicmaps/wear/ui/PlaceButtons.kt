@@ -61,6 +61,7 @@ internal fun AppState.perform(action: PlaceAction) {
 
     fun route(change: Navigator.(String, Double, Double) -> Unit) {
         clearSelection()
+        dropShown()
         navigator.change(title, place.lat, place.lon)
     }
     when (action) {

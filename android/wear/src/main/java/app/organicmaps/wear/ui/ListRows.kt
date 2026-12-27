@@ -4,9 +4,12 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,11 +23,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
@@ -146,6 +153,37 @@ internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.curr
         color = color,
     )
 }
+
+/** As [Marquee], across its width; its "↗" is our sign of the climb, the font's is too small. */
+@Composable
+internal fun ClimbMarquee(text: String, style: TextStyle, color: Color) {
+    val line = remember(text) { withClimbSign(text) }
+    val sign =
+        InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+            Icon(painterResource(R.drawable.ic_climb), contentDescription = null, Modifier.fillMaxSize(), tint = color)
+        }
+    Text(
+        line,
+        modifier = Modifier.fillMaxWidth().marquee().saidInWords(text),
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        inlineContent = mapOf(CLIMB to sign),
+    )
+}
+
+private fun withClimbSign(text: String): AnnotatedString {
+    val at = text.indexOf(CLIMB)
+    if (at < 0) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text.substring(0, at))
+        appendInlineContent(CLIMB, CLIMB)
+        append(text.substring(at + CLIMB.length))
+    }
+}
+
+private const val CLIMB = "↗"
 
 /** What a choice in a row means: a sentence. */
 @Composable

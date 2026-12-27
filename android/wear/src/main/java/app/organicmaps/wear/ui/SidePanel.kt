@@ -96,12 +96,16 @@ internal enum class PanelShow { HIDDEN, WHOLE, MARK }
 internal val AppState.panelShow: PanelShow
     get() =
         with(navigator) {
-            // The place's card and a route's being built are beside the panel, but over the map with the mark.
-            val coversPlace =
-                settings.panelForm == PanelForm.MINIMAL && (showsPlaceCard || phase == Navigator.Phase.BUILDING)
-            // As the cards are shown (BottomCards): the way of a past workout outside a recording only.
-            val hasWay = trails.preview != null || (trails.way != null && !workout.isRunning)
-            val hasCard = coversPlace || wantedPoint != null || (hasWay && phase == Navigator.Phase.IDLE)
+            // The place's card, a route's being built and the one without maps are beside the usual panel, but over the
+            // map with the mark.
+            val card = openCard
+            val isBesideUsual =
+                when (card) {
+                    null -> showsPlaceCard
+                    is OpenCard.Step -> card.step == RouteStep.Building
+                    else -> card == OpenCard.NoMaps
+                }
+            val hasCard = if (isBesideUsual) settings.panelForm == PanelForm.MINIMAL else card != null
             val show =
                 SidePanelNative.nativePanelShow(
                     phase.ordinal,
