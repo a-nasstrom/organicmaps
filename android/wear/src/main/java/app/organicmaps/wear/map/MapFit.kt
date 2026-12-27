@@ -99,6 +99,9 @@ internal class MapFit(private val host: Host) {
     /** An area is shown whole, or waits to be: the first position does not take the map from it. */
     val isShowing: Boolean get() = fitted != null
 
+    // It goes on after the controls.
+    private val mayFitAgain: Boolean get() = fitted != null && (isFitPending || followsControls(fittedAt, fitShownAt))
+
     /** The user moved the camera: what was shown stays as it is now. */
     fun dropAll() {
         fitted = null
@@ -177,12 +180,25 @@ internal class MapFit(private val host: Host) {
         // layout still going on gets its time: the second starts again, up to 3 s after it was shown.
         if (fitted != null && isFitPending) {
             fit()
-        } else if (fitted != null && followsControls(fittedAt, fitShownAt)) {
+        } else if (mayFitAgain) {
             fittedAt = SystemClock.uptimeMillis()
             fit()
         } else if (focus != null && followsControls(focusAt, focusAt)) {
             keepFocusClear()
         }
+    }
+
+    /**
+     * A panel comes over the [share] of the width at the left: what was in the middle goes aside with it. An area just
+     * shown is fitted anew beside it.
+     */
+    fun makeWay(share: Double) {
+        if (share <= 0 || mayFitAgain) return
+        val tileSize = host.tileSizePx
+        if (host.widthPx == 0 || tileSize == 0) return
+        val x = (host.widthPx * (1 - share) / 2).toFloat()
+        val (lat, lon) = host.camera().fromScreen(x, host.heightPx / 2f, host.widthPx, host.heightPx, tileSize)
+        host.slideTo(lat, lon)
     }
 
     /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */

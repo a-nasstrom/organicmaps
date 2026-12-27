@@ -514,8 +514,7 @@ internal class MapModel(
     fun coordinateAt(x: Float, y: Float): Pair<Double, Double>? {
         val tileSize = renderer.tileSizePx
         if (tileSize == 0 || widthPx == 0) return null
-        val point = camera().fromScreen(x, y, widthPx, heightPx, tileSize)
-        return point[0] to point[1]
+        return camera().fromScreen(x, y, widthPx, heightPx, tileSize).let { (lat, lon) -> lat to lon }
     }
 
     /** The user's latitude and longitude, null without a position. */
@@ -647,12 +646,13 @@ internal class MapModel(
 
     /**
      * The share of the screen's width a panel at its left edge takes: the followed position is in the middle of the
-     * rest. None yet.
+     * rest, and what was in the middle of a map left there goes aside with a panel that comes. None yet.
      */
     var panelWidth = 0.0
         set(value) {
             if (field == value) return
             glideInPlace()
+            if (!isFollowing && !picking.isActive && slide == null) fit.makeWay(value - field)
             field = value
             // The mark is in the middle of the rest.
             if (picking.isActive && slide == null) centerInMiddle()

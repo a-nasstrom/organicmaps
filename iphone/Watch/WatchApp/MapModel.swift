@@ -90,6 +90,9 @@ final class UserPosition: ObservableObject {
 /// tiles missing in a frame are rendered one by one, each followed by a new frame.
 @MainActor
 final class MapModel: NSObject, ObservableObject {
+  /// The followed position goes to its new place on the screen for this long, and what makes way for it.
+  nonisolated static let glideSeconds = 0.35
+
   private enum Constants {
     static let defaultZoom = 15.0
     static let myPositionZoom = 16.0
@@ -127,7 +130,7 @@ final class MapModel: NSObject, ObservableObject {
     /// Back to the position as the phone's camera moves (drape's animation_constants): 7 screens a second,
     /// farther than 1.5 s at once; at least 0.35 s, as the panning here.
     static let returnScreensPerSecond = 7.0
-    static let returnMinSeconds = 0.35
+    static let returnMinSeconds = MapModel.glideSeconds
     static let returnMaxSeconds = 1.5
     static let slideSeconds = 0.35
     /// The card of a selected place is laid out within this: the map slides once it is known what the card covers, at
@@ -1287,10 +1290,9 @@ final class MapModel: NSObject, ObservableObject {
     controlFrames = frames
     updateFreeArea()
     let now = ProcessInfo.processInfo.systemUptime
-    if let fitted, fitted.isPending {
+    if fitted?.isPending == true {
       fit()
-    } else if var fitted,
-              MWMWatchMap.followsControls(secondsAfterFit: now - fitted.fitAt, secondsAfterShown: now - fitted.shownAt) {
+    } else if var fitted, mayFitAgain {
       // A layout still going on gets its time: the window starts again, within the cap.
       fitted.fitAt = now
       self.fitted = fitted
@@ -1299,6 +1301,14 @@ final class MapModel: NSObject, ObservableObject {
               MWMWatchMap.followsControls(secondsAfterFit: now - focus.setAt, secondsAfterShown: now - focus.setAt) {
       keepFocusClear()
     }
+  }
+
+  /// The area last shown goes on after the controls (wearable::screen::FollowsControls).
+  private var mayFitAgain: Bool {
+    guard let fitted else { return false }
+    let now = ProcessInfo.processInfo.systemUptime
+    return fitted.isPending
+      || MWMWatchMap.followsControls(secondsAfterFit: now - fitted.fitAt, secondsAfterShown: now - fitted.shownAt)
   }
 
   func setFocus(_ coordinate: CLLocationCoordinate2D?) {
@@ -1798,7 +1808,7 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// The share of the screen's width a panel at its left edge takes: the followed position is in the middle of the
-  /// rest. None yet.
+  /// rest, and what was in the middle of a map left there goes aside with a panel that comes. None yet.
   var panelWidth = 0.0 {
     willSet {
       if newValue != panelWidth {
@@ -1810,10 +1820,21 @@ final class MapModel: NSObject, ObservableObject {
         if isPicking, offsetGlide == nil {
           centerInMiddle()
         }
+        if !isFollowing, !isPicking, panelWidth > oldValue {
+          makeWay(forPanel: panelWidth - oldValue)
+        }
         updateOuting()
         cameraDidMove()
       }
     }
+  }
+
+  private func makeWay(forPanel share: Double) {
+    // An area just shown is fitted anew beside the panel.
+    guard let map, sizePx.width > 0, !mayFitAgain, slide == nil else { return }
+    fitted = nil
+    let center = CGPoint(x: sizePx.width * (1 - share) / 2, y: sizePx.height / 2)
+    startSlide(to: coordinate(atPointPx: center, map: map, camera: camera))
   }
 
   /// The minimal panel over the map, in points; nil without it.
