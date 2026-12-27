@@ -291,7 +291,7 @@ UNIT_TEST(SidePanel_HeartZone)
   test(131, {});
 }
 
-// The panel stays while something else is looked at on the way, on both watches.
+// The panel gives way to the mark while a way to go is chosen or a card lies over it.
 UNIT_TEST(SidePanel_Show)
 {
   using enum OutingPhase;
@@ -299,17 +299,17 @@ UNIT_TEST(SidePanel_Show)
   auto const test = [](MapState state, PanelShow show)
   {
     TEST_EQUAL(GetPanelShow(state), show, (state.m_phase, state.m_isRecording));
-    // A card alone brings no panel, and hides none.
+    // A card alone brings no panel, and puts the mark in the place of any.
     state.m_hasCard = true;
-    TEST_EQUAL(GetPanelShow(state), show == Hidden ? Hidden : NumbersCovered, ());
+    TEST_EQUAL(GetPanelShow(state), show == Hidden ? Hidden : Mark, (state.m_phase, state.m_isRecording));
   };
   test({.m_phase = Idle}, Hidden);
   test({.m_phase = Building}, Hidden);
   test({.m_phase = Preview}, Hidden);
   test({.m_phase = Navigating}, Whole);
   test({.m_phase = Idle, .m_isRecording = true}, Whole);
-  test({.m_phase = Building, .m_isRecording = true}, NumbersCovered);
-  test({.m_phase = Preview, .m_isRecording = true}, NumbersCovered);
+  test({.m_phase = Building, .m_isRecording = true}, Mark);
+  test({.m_phase = Preview, .m_isRecording = true}, Mark);
   test({.m_phase = Navigating, .m_isRecording = true}, Whole);
   // The phone's guidance: not while a route of the watch's own is planned, but for the phone's taken over.
   test({.m_phase = Idle, .m_isPhoneGuiding = true}, Whole);
@@ -317,6 +317,13 @@ UNIT_TEST(SidePanel_Show)
   test({.m_phase = Building, .m_isStartingAtOnce = true, .m_isPhoneGuiding = true}, NumbersCovered);
   test({.m_phase = Building, .m_isStartingAtOnce = true}, Hidden);
   test({.m_phase = Preview, .m_isPhoneGuiding = true}, Hidden);
+  // The same with a recording: a route of the watch's own, one that starts by itself, the phone's taken over.
+  test({.m_phase = Idle, .m_isRecording = true, .m_isPhoneGuiding = true}, Whole);
+  test({.m_phase = Building, .m_isRecording = true, .m_isPhoneGuiding = true}, Mark);
+  test({.m_phase = Preview, .m_isRecording = true, .m_isPhoneGuiding = true}, Mark);
+  test({.m_phase = Building, .m_isStartingAtOnce = true, .m_isRecording = true}, Mark);
+  test({.m_phase = Building, .m_isStartingAtOnce = true, .m_isRecording = true, .m_isPhoneGuiding = true},
+       NumbersCovered);
 }
 
 // Along the phone's route with nothing measured here there is no speed to show.

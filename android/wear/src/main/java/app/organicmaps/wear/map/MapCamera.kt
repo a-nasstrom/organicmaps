@@ -178,12 +178,14 @@ internal class Returning(val from: MapCamera, private val start: Long, private v
     companion object {
         private const val EASE_POWER = 3.0
         private const val SCREENS_PER_S = 7.0
-        private const val MIN_S = 0.35
         private const val MAX_S = 1.5
         private const val MS_PER_S = 1000
 
+        /** In place, and the least of any. */
+        const val MIN_MS = 350
+
         /** In place: only what the turned map changes. */
-        fun turning(from: MapCamera) = Returning(from, SystemClock.uptimeMillis(), (MIN_S * MS_PER_S).toLong())
+        fun turning(from: MapCamera) = Returning(from, SystemClock.uptimeMillis(), MIN_MS.toLong())
 
         /** To the point of the map, latitude and longitude; null when it is too far to glide there. */
         fun of(
@@ -196,7 +198,7 @@ internal class Returning(val from: MapCamera, private val start: Long, private v
             val point = from.toScreen(target.first, target.second, widthPx, heightPx, tileSizePx)
             val dx = point[0] - widthPx / 2.0 - from.centerOffsetXPx
             val dy = point[1] - heightPx / 2.0 - from.centerOffsetYPx
-            val seconds = max(MIN_S, hypot(dx, dy) / min(widthPx, heightPx) / SCREENS_PER_S)
+            val seconds = max(MIN_MS.toDouble() / MS_PER_S, hypot(dx, dy) / min(widthPx, heightPx) / SCREENS_PER_S)
             if (seconds > MAX_S) return null
             return Returning(from, SystemClock.uptimeMillis(), (seconds * MS_PER_S).toLong())
         }

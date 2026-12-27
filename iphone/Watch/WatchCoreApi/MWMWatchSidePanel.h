@@ -9,8 +9,10 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, MWMWatchPanelShow) {
   MWMWatchPanelShowHidden,
   MWMWatchPanelShowWhole,
-  /// What is looked at lies over its lower part: the numbers make way, the top row and the turn stay.
+  /// The phone's route is taken over: the numbers make way, the top row and the turn stay.
   MWMWatchPanelShowNumbersCovered,
+  /// The minimal one, raised beside the clock, whatever the user's setting.
+  MWMWatchPanelShowMark,
 } NS_SWIFT_NAME(WatchPanelShow);
 
 /// Whether the panel's numbers are of now (wearable::screen::OutingState).
@@ -133,8 +135,8 @@ NS_SWIFT_NAME(WatchSidePanel)
 /// Of the screen's width.
 @property(nonatomic, readonly) double share;
 
-/// One rule for both watches (wearable::screen::GetPanelShow). `hasCard`: something looked at has its card or its
-/// buttons over the lower part of the map.
+/// One rule for both watches (wearable::screen::GetPanelShow). `hasCard`: a card lies over the map where the
+/// panel is.
 + (MWMWatchPanelShow)showInPhase:(MWMWatchOutingPhase)phase
                   startingAtOnce:(BOOL)isStartingAtOnce
                        recording:(BOOL)isRecording
