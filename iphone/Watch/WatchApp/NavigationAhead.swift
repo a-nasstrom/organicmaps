@@ -15,9 +15,8 @@ extension NavigationStatsScreen {
           .font(.system(size: 14, weight: .semibold))
           .foregroundStyle(palette.good)
           .frame(maxWidth: .infinity, minHeight: AheadRow.titleHeight, alignment: .leading)
-          .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.touchTarget(top: 7, bottom: AheadRow.spacing / 2))
         let fitting = Int((geometry.size.height - AheadRow.titleHeight) / (AheadRow.height + AheadRow.spacing))
         ForEach(navigator.aheadHighlights(count: max(fitting, 1)), id: \.routeMeters) { point in
           AheadRow(point: point, way: navigator.way(to: point), stopName: navigator.stopName(of: point))
@@ -101,7 +100,7 @@ private struct AheadRow: View {
     } label: {
       row
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.touchTarget(top: Self.spacing / 2, bottom: Self.spacing / 2))
   }
 
   private var row: some View {
