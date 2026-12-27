@@ -207,15 +207,17 @@ private fun NoticeRow(content: @Composable RowScope.() -> Unit) = Row(
     content = content,
 )
 
+// As high as its lines in every language: a taller script's margins would lay the plate over the position.
 @Composable
 private fun Words(form: NoticeForm, style: TextStyle, modifier: Modifier = Modifier) {
-    val width = form.width ?: return Marquee(form.text, modifier, style)
-    Text(form.text, modifier.width(with(LocalDensity.current) { width.toDp() }), style = style, maxLines = form.lines)
+    val room = modifier.lineHeight(style, form.lines)
+    val width = form.width ?: return Marquee(form.text, room, style)
+    Text(form.text, room.width(with(LocalDensity.current) { width.toDp() }), style = style, maxLines = form.lines)
 }
 
 @Composable
 private fun Number(value: NoticeValue, style: TextStyle, alignment: Alignment) {
-    Box(contentAlignment = alignment) {
+    Box(Modifier.lineHeight(style), contentAlignment = alignment) {
         value.widest.forEach { Text(it, Modifier.alpha(0f).clearAndSetSemantics {}, style = style, maxLines = 1) }
         Text(value.text, style = style, maxLines = 1, softWrap = false)
     }
@@ -249,7 +251,7 @@ private fun Plate(color: Color, isLow: Boolean, modifier: Modifier = Modifier, c
             .then(height)
             .background(color, shape)
             .then(edge)
-            .padding(horizontal = if (isLow) LOW_MARGIN else MARGIN, vertical = 4.dp),
+            .padding(horizontal = if (isLow) LOW_MARGIN else MARGIN, vertical = VERTICAL_MARGIN),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -259,5 +261,6 @@ private val PANEL_HEIGHT = 32.dp
 private val ONE_LINE_HEIGHT = 28.dp
 private val LOW_MARGIN = 10.dp
 private val MARGIN = 8.dp
+private val VERTICAL_MARGIN = 3.dp
 private val GAP = 6.dp
 private val STATUS_ICON = 18.dp

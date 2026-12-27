@@ -223,7 +223,8 @@ private fun Modifier.placeCard(scope: BoxScope, panelWidth: Dp, screen: DpSize, 
         .width(screen.width - panelWidth - rim - PLACE_GAP * 2)
 }
 
-// Over the top of the map's part one notice of the outing.
+// Over the top of the map's part one notice of the outing, right under the position's button: two lines leave the
+// position in the middle of the screen seen.
 @Composable
 private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp, maxHeight: Dp) {
     val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
@@ -231,7 +232,7 @@ private fun BoxScope.TopPanels(state: AppState, panel: SidePanel?, maxWidth: Dp,
     val notice =
         Modifier
             .align(Alignment.TopStart)
-            .padding(start = left, top = maxHeight * GUIDANCE_TOP_SHARE)
+            .padding(start = left, top = rememberTopPlaces(maxWidth, maxHeight).under)
             .width(maxWidth * NOTICE_RIGHT_SHARE - left)
     OutingNotice(state, panel, rememberRouteNotRestored(state.navigator), notice)
 }
@@ -502,9 +503,6 @@ private const val QUARTER_TURN = 90f
 private const val CARD_WIDTH_SHARE = 0.70f
 private val CARD_GAP = 2.dp
 private val PLACE_GAP = 4.dp
-
-// A notice right under the clock and the buttons, where the round screen is nearly its full width.
-private const val GUIDANCE_TOP_SHARE = 0.28f
 
 private const val MS_PER_S = 1000.0
 

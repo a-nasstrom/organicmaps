@@ -172,6 +172,8 @@ is there only without the panel.
   tried in this order, the largest words first: in a row, a line down to 0.9 of its size, then two lines; with a number
   the sign and the number over the words, without one the words alone, a sign is never alone over them; the same
   smaller; the same with a shorter text; it runs last. Over the cards it is one line that gets smaller, then runs.
+- On Wear OS its top is right under the circle of the position's button (`TopPlaces.under`), on every size of the screen,
+  and it is as high as its lines in every language: two of them leave the arrow in the middle of the screen seen.
 - The number has a place of its own, the widest it becomes, with digits of one width: the plate does not change as the
   distance to the route does. A tap on the plate stays there, beside it the map is touched as ever; the position does not
   move for a notice.
