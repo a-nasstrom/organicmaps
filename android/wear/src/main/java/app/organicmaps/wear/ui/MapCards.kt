@@ -143,7 +143,8 @@ internal fun BottomCard(
 // A touch on a panel over the map stays there, rather than reach the map under it.
 internal fun Modifier.keepTouches() = pointerInput(Unit) {}
 
-// A long name and coordinates run along their line, rather than cut: a second one makes the card too high.
+// A long name, the coordinates and what is under them run along their line, rather than cut: a second one makes the
+// card too high.
 @Composable
 private fun Title(title: String, modifier: Modifier) {
     Text(
@@ -165,7 +166,7 @@ internal fun Subtitle(
     if (text.isEmpty()) return
     Text(
         text,
-        modifier = modifier,
+        modifier = Modifier.marquee().then(modifier),
         style = MaterialTheme.typography.bodyExtraSmall,
         color = color,
         maxLines = 1,

@@ -2340,7 +2340,8 @@ Rules:
   permissions, the notices beside the [side panel](#the-side-panel), the row of the version; and what is read whole on a
   place's page, in two lines: its coordinates and whether it is open (`WrappingText`).
 - On a place's card over the map the title is one running line too, the coordinates of an unnamed point included: in two
-  lines they made the card too high (the owner's choice of 2026-12-25).
+  lines they made the card too high (the owner's choice of 2026-12-25). So is the line under it, the height and the
+  distance, in its full size.
 - A found place's distance and "Closed" have a line of their own that does not run.
 - On Wear OS a running line fades out over 6 dp at its ends, and at the rim of a round screen where the rim comes first,
   rather than being cut there. A line that fits is not faded.
