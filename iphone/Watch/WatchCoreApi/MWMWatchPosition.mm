@@ -46,6 +46,8 @@ NSArray<NSNumber *> * Numbers(std::vector<T> const & values)
 #define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Stop);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, PhoneRoute);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, GoOnWithWatch);
+SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, StopPhone);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, ClearDirection);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Record);
 SAME_NUMBER(MWMWatchMenuEntry, wearable::screen::MenuEntry, Trails);
@@ -129,20 +131,26 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 
 + (NSArray<NSNumber *> *)menuWhenActive:(BOOL)isActive
                           hasPhoneRoute:(BOOL)hasPhoneRoute
+                         isPhoneGuiding:(BOOL)isPhoneGuiding
                             isRecording:(BOOL)isRecording
                             hasPosition:(BOOL)hasPosition
                            hasDirection:(BOOL)hasDirection
 {
   return Numbers(wearable::screen::GetMenu({.m_isActive = static_cast<bool>(isActive),
                                             .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                            .m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
                                             .m_isRecording = static_cast<bool>(isRecording),
                                             .m_hasPosition = static_cast<bool>(hasPosition),
                                             .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
-+ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition direction:(BOOL)hasDirection
++ (NSArray<NSNumber *> *)outingMenuWhenPhoneGuiding:(BOOL)isPhoneGuiding
+                                        hasPosition:(BOOL)hasPosition
+                                       hasDirection:(BOOL)hasDirection
 {
-  return Numbers(wearable::screen::GetOutingMenu(static_cast<bool>(hasPosition), static_cast<bool>(hasDirection)));
+  return Numbers(wearable::screen::GetOutingMenu({.m_isPhoneGuiding = static_cast<bool>(isPhoneGuiding),
+                                                  .m_hasPosition = static_cast<bool>(hasPosition),
+                                                  .m_hasDirection = static_cast<bool>(hasDirection)}));
 }
 
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase

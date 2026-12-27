@@ -51,8 +51,8 @@ enum class PanelShow : uint8_t
   Mark,
 };
 
-// The panel stays through the whole outing, also beside a place looked at and while a point is chosen: a tap on it
-// opens the outing's cards, and the position does not move aside and back. But a card over it, or a route built or
+// The panel stays through the whole outing, also beside a place looked at: a tap on it opens the outing's cards, and
+// the position does not move aside and back. But a card over it, or a route built or
 // shown before the start, would leave it empty, and what is chosen needs the whole width of the map: the mark tells of
 // the outing and of the turn then, until the start or the cross. The phone's route taken over is told on by the panel:
 // it starts by itself in a moment.

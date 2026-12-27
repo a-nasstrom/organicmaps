@@ -12,6 +12,8 @@ internal object ScreenLists {
     enum class MenuEntry {
         STOP,
         PHONE_ROUTE,
+        GO_ON_WITH_WATCH,
+        STOP_PHONE,
         CLEAR_DIRECTION,
         RECORD,
         TRAILS,
@@ -81,18 +83,26 @@ internal object ScreenLists {
         check(sizes == own) { "The lists' enums differ from the core's: $own, not $sizes" }
     }
 
+    @Suppress("LongParameterList")
     fun menu(
         isActive: Boolean,
         hasPhoneRoute: Boolean,
+        isPhoneGuiding: Boolean,
         isRecording: Boolean,
         hasPosition: Boolean,
         hasDirection: Boolean,
-    ): List<MenuEntry> = WearMapNative.nativeMenu(isActive, hasPhoneRoute, isRecording, hasPosition, hasDirection)
-        .map { MenuEntry.entries[it] }
+    ): List<MenuEntry> = WearMapNative.nativeMenu(
+        isActive,
+        hasPhoneRoute,
+        isPhoneGuiding,
+        isRecording,
+        hasPosition,
+        hasDirection,
+    ).map { MenuEntry.entries[it] }
 
     /** What of the menu is wanted during an outing, rows after its cards. */
-    fun outingMenu(hasPosition: Boolean, hasDirection: Boolean): List<MenuEntry> =
-        WearMapNative.nativeOutingMenu(hasPosition, hasDirection).map { MenuEntry.entries[it] }
+    fun outingMenu(isPhoneGuiding: Boolean, hasPosition: Boolean, hasDirection: Boolean): List<MenuEntry> =
+        WearMapNative.nativeOutingMenu(isPhoneGuiding, hasPosition, hasDirection).map { MenuEntry.entries[it] }
 
     /** What can be done with the selected place now: the rules and their order are the core's. */
     @Suppress("LongParameterList")

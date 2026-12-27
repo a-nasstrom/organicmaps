@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.FilledTonalButton
@@ -168,48 +167,14 @@ internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
     }
 }
 
-/**
- * A trail tapped on the map, as TrailPreviewCard in the watchOS app: its name, length and climbing at the bottom, a tap
- * opens it; at the lens's ends the cross, and following it from the tapped point; the other trails under the finger are
- * flipped through by the arrows at the sides of the map, right of a panel [panelWidth] wide.
- */
+/** The other trails under the finger, at the sides of the map over the card, right of a panel [panelWidth] wide. */
 @Composable
-internal fun BoxScope.TrailPreviewBar(state: AppState, screen: Dp, panelWidth: Dp, onOpen: () -> Unit) {
-    val trails = state.trails
-    val preview = trails.preview ?: return
-    val trail = preview.trail
-    val elevation = trails.previewShape?.elevation
-    val below =
-        elevation?.let {
-            PlaceTexts.distance(it.length.toDouble()) + "  ↗ " + PlaceTexts.altitudeValue(it.ascent)
-        }
-    BottomLens(screen, onOpen, below) {
-        Icon(
-            painterResource(trail.kind.icon),
-            contentDescription = null,
-            tint = trailColor(trail),
-            modifier = Modifier.size(KIND_ICON),
-        )
-        Text(
-            trail.name,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).marquee(),
-        )
-    }
-    if (preview.trails.size > 1) {
-        val places = rememberBottomPlaces(screen)
-        val show = { other: TrailsState.Preview -> trails.show(other) }
-        FlipButton(R.drawable.ic_chevron_left, places.previous(panelWidth), state.isDarkMap, preview.flipped(-1), show)
-        FlipButton(R.drawable.ic_chevron_right, places.next, state.isDarkMap, preview.flipped(1), show)
-    }
-    RimButtons(
-        screen,
-        close = RimClose { trails.show(null) },
-        startIcon = trail.kind.routeType.icon,
-        onStart = { trails.follow(trail, trail.kind.routeType) },
-    )
+internal fun BoxScope.TrailFlipButtons(state: AppState, screen: Dp, panelWidth: Dp) {
+    val preview = state.trails.preview?.takeIf { it.trails.size > 1 } ?: return
+    val places = rememberBottomPlaces(screen)
+    val show = { other: TrailsState.Preview -> state.trails.show(other) }
+    FlipButton(R.drawable.ic_chevron_left, places.previous(panelWidth), state.isDarkMap, preview.flipped(-1), show)
+    FlipButton(R.drawable.ic_chevron_right, places.next, state.isDarkMap, preview.flipped(1), show)
 }
 
 // Its color on the map, lighter when it is too dark for the screens.
@@ -279,7 +244,6 @@ private const val LIGHTER = 0.4f
 private val SPINNER = 24.dp
 private val THUMBNAIL = 30.dp
 private val TO_ICON = 10.dp
-private val KIND_ICON = 16.dp
 private val OUTLINE_INSET = 3.dp
 private val OUTLINE_WIDTH = 2.dp
 private val START_RADIUS = 3.dp

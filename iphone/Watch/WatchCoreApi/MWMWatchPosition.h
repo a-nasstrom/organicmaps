@@ -26,6 +26,8 @@ typedef struct NS_SWIFT_NAME(WatchPositionMark)
 typedef NS_ENUM(NSInteger, MWMWatchMenuEntry) {
   MWMWatchMenuEntryStop,
   MWMWatchMenuEntryPhoneRoute,
+  MWMWatchMenuEntryGoOnWithWatch,
+  MWMWatchMenuEntryStopPhone,
   MWMWatchMenuEntryClearDirection,
   MWMWatchMenuEntryRecord,
   MWMWatchMenuEntryTrails,
@@ -125,13 +127,16 @@ NS_SWIFT_NAME(WatchLists)
 
 + (NSArray<NSNumber *> *)menuWhenActive:(BOOL)isActive
                           hasPhoneRoute:(BOOL)hasPhoneRoute
+                         isPhoneGuiding:(BOOL)isPhoneGuiding
                             isRecording:(BOOL)isRecording
                             hasPosition:(BOOL)hasPosition
                            hasDirection:(BOOL)hasDirection
-    NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isRecording:hasPosition:hasDirection:));
+    NS_SWIFT_NAME(menu(isActive:hasPhoneRoute:isPhoneGuiding:isRecording:hasPosition:hasDirection:));
 /// The entries wanted during an outing, rows after its cards.
-+ (NSArray<NSNumber *> *)outingMenuWithPosition:(BOOL)hasPosition
-                                      direction:(BOOL)hasDirection NS_SWIFT_NAME(outingMenu(hasPosition:hasDirection:));
++ (NSArray<NSNumber *> *)outingMenuWhenPhoneGuiding:(BOOL)isPhoneGuiding
+                                        hasPosition:(BOOL)hasPosition
+                                       hasDirection:(BOOL)hasDirection
+    NS_SWIFT_NAME(outingMenu(isPhoneGuiding:hasPosition:hasDirection:));
 /// What can be done with the place chosen on the map, each at once (wearable::screen::GetPlaceActions).
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
                                    recording:(BOOL)isRecording

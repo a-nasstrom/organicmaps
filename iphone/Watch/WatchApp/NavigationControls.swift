@@ -36,6 +36,41 @@ struct StopNavigationButton<Label: View>: View {
   }
 }
 
+/// Stop of the iPhone's navigation: hidden on the watch or stopped on the iPhone, as answered; an iPhone that does not
+/// end it on the watch's word is not asked about.
+struct StopPhoneButton<Label: View>: View {
+  @ViewBuilder let label: (_ ask: @escaping () -> Void) -> Label
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var phone: PhoneLink
+  @State private var isAsking = false
+
+  var body: some View {
+    label {
+      if phone.canStopOnPhone {
+        isAsking = true
+      } else {
+        end(app.hidePhoneRoute)
+      }
+    }
+    // The iPhone ended it meanwhile: nothing left to ask.
+    .onChange(of: phone.canStopOnPhone) { _, canStop in
+      if !canStop {
+        isAsking = false
+      }
+    }
+    .confirmationDialog(L("watch_stop_navigation_question"), isPresented: $isAsking, titleVisibility: .visible) {
+      Button(L("watch_hide_on_watch")) { end(app.hidePhoneRoute) }
+      Button(L("watch_stop_on_iphone"), role: .destructive) { end(app.stopPhoneNavigation) }
+      Button(L("cancel"), role: .cancel) {}
+    }
+  }
+
+  private func end(_ action: () -> Void) {
+    app.path.removeAll()
+    action()
+  }
+}
+
 /// Records the way without a route, as the phone's track recording, measured as a workout: a walk or a ride;
 /// its start is kept to go back, and at the end the way may be saved as a track.
 struct StartWorkoutScreen: View {

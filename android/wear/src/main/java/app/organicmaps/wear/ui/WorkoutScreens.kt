@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -137,29 +136,6 @@ internal fun PausedSign(isAuto: Boolean, size: Dp = PAUSE_ICON) {
     )
 }
 
-/** The way of an earlier workout on the map, as WayPreviewCard in the watchOS app: hidden, opened or followed. */
-@Composable
-internal fun BoxScope.WayPreviewBar(state: AppState, screen: Dp, onOpen: () -> Unit) {
-    val way = state.trails.way ?: return
-    val name = way.name.ifEmpty { stringResource(R.string.watch_workout) }
-    val below = PlaceTexts.distance(way.meters) + way.ascent?.let { "  ↗ " + PlaceTexts.altitudeValue(it) }.orEmpty()
-    BottomLens(screen, onOpen, below) {
-        Icon(
-            painterResource(way.type.workoutIcon),
-            contentDescription = null,
-            tint = way.type.color,
-            modifier = Modifier.size(KIND_ICON),
-        )
-        Marquee(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium)
-    }
-    RimButtons(
-        screen,
-        close = RimClose { state.trails.show(null) },
-        startIcon = way.followedType.icon,
-        onStart = { state.trails.followWay(name) },
-    )
-}
-
 /** A recording came back to where it began: its end is offered. */
 @Composable
 internal fun BackAtStartDialog(navigator: Navigator) {
@@ -229,7 +205,6 @@ private fun DeleteRecoveredDialog(visible: Boolean, onDelete: () -> Unit, onDism
 
 private val HALF_PADDING = PaddingValues(horizontal = 10.dp)
 private val PAUSE_ICON = 14.dp
-private val KIND_ICON = 16.dp
 
 private val TYPE_BUTTON = 52.dp
 private val TYPE_ICON = 26.dp

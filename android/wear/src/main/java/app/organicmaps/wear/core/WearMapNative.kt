@@ -533,10 +533,12 @@ internal object WearMapNative {
     external fun nativeMaxHeartRates(): IntArray
 
     /** The main menu's entries in the core's order (wearable::screen::GetMenu), as ScreenLists.MenuEntry. */
+    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeMenu(
         isActive: Boolean,
         hasPhoneRoute: Boolean,
+        isPhoneGuiding: Boolean,
         isRecording: Boolean,
         hasPosition: Boolean,
         hasDirection: Boolean,
@@ -544,7 +546,7 @@ internal object WearMapNative {
 
     /** The entries wanted during an outing (wearable::screen::GetOutingMenu), as ScreenLists.MenuEntry. */
     @JvmStatic
-    external fun nativeOutingMenu(hasPosition: Boolean, hasDirection: Boolean): IntArray
+    external fun nativeOutingMenu(isPhoneGuiding: Boolean, hasPosition: Boolean, hasDirection: Boolean): IntArray
 
     /**
      * What can be done with the selected place (wearable::screen::GetPlaceActions), as ScreenLists.PlaceAction; `phase`

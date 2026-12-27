@@ -4,9 +4,12 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,11 +23,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
@@ -125,27 +132,66 @@ internal fun Marquee(
 
 /**
  * As [Marquee], a line too long first in a smaller size, down to the last of [FIT_SCALES], then running: a title of a
- * tile (S15), as on watchOS.
+ * tile (S15), as on watchOS. With [drawsClimb] its "↗" is our sign of the climb, the font's is too small.
  */
 @Composable
-internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
+internal fun FittingMarquee(
+    text: String,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    drawsClimb: Boolean = false,
+) {
     // The width it is given, read after layout: no SubcomposeLayout (BoxWithConstraints), which a button's label,
     // measured by its intrinsics, cannot hold.
     var available by remember { mutableIntStateOf(0) }
     val measurer = rememberTextMeasurer()
+    val line = if (drawsClimb) rememberClimbLine(text, color) else remember(text) { SignedLine(AnnotatedString(text)) }
     // Measured in every size tried: neither the letter spacing nor the rounding scales, and a pixel over would run.
-    val fitted = remember(text, style, available) {
+    val fitted = remember(line, style, available) {
         val sizes = FIT_SCALES.map { style.copy(fontSize = style.fontSize * it) }
         if (available == 0) return@remember style
-        sizes.firstOrNull { measurer.measure(text, it, maxLines = 1).size.width <= available } ?: sizes.last()
+        val width = { size: TextStyle ->
+            measurer.measure(line.text, size, maxLines = 1, placeholders = line.places).size.width
+        }
+        sizes.firstOrNull { width(it) <= available } ?: sizes.last()
     }
-    Marquee(
-        text,
-        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width },
+    Text(
+        line.text,
+        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width }.marquee().saidInWords(text),
         style = fitted,
         color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        inlineContent = line.signs,
     )
 }
+
+/** A line with drawn signs in it, each at its place. */
+private class SignedLine(
+    val text: AnnotatedString,
+    val signs: Map<String, InlineTextContent> = emptyMap(),
+    val places: List<AnnotatedString.Range<Placeholder>> = emptyList(),
+)
+
+@Composable
+private fun rememberClimbLine(text: String, color: Color): SignedLine = remember(text, color) {
+    val at = text.indexOf(CLIMB)
+    if (at < 0) return@remember SignedLine(AnnotatedString(text))
+    val line =
+        buildAnnotatedString {
+            append(text.substring(0, at))
+            appendInlineContent(CLIMB, CLIMB)
+            append(text.substring(at + CLIMB.length))
+        }
+    val place = Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)
+    val sign =
+        InlineTextContent(place) {
+            Icon(painterResource(R.drawable.ic_climb), contentDescription = null, Modifier.fillMaxSize(), tint = color)
+        }
+    SignedLine(line, mapOf(CLIMB to sign), listOf(AnnotatedString.Range(place, at, at + CLIMB.length)))
+}
+
+private const val CLIMB = "↗"
 
 /** What a choice in a row means: a sentence. */
 @Composable

@@ -1,6 +1,5 @@
 package app.organicmaps.wear.ui
 
-import android.text.format.Formatter
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,11 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -30,20 +26,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MarkPartsPainter
-import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.map.View
 import app.organicmaps.wear.map.distanceText
-import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.stopLetter
 
@@ -62,8 +54,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
     BottomCard(
-        CardTitle(title),
-        onClose = null,
+        title,
         modifier = modifier,
         onOpen = onOpen,
     ) {
@@ -117,94 +108,14 @@ private fun PointMark(kind: Navigator.PointKind, letter: String) {
     }
 }
 
-/**
- * A region without a map on the watch in the middle of the screen, as the phone offers the country seen
- * (MissingMapCard in the watchOS app): its name and size, and to download it; its progress while it downloads, and
- * in the words of the rows of Maps that it waits for a network or why it failed, with the button to download it again.
- * The cross closes it, and the map stays usable around it.
- */
-@Composable
-internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val download = maps.downloads.states[map.id]
-    val failure = maps.downloads.failures[map.id]
-    // What the download brings: the world maps and the terrain with the first map too (the core's).
-    val size = Formatter.formatShortFileSize(context, rememberShownSize(maps, map.id, map.sizeBytes))
-    BottomCard(CardTitle(map.name), onClose = onClose, modifier = modifier) {
-        Box(Modifier.weight(1f)) {
-            when {
-                download == null -> Subtitle(size)
-
-                download is MapDownloads.State.Downloading && !download.isWaiting -> Progress(download.progress)
-
-                download == MapDownloads.State.Checking -> Progress(1f)
-
-                // The button beside it retries.
-                else -> Subtitle(
-                    statusText(context, download, failure, tellsRetry = false),
-                    Modifier.marquee(),
-                    if (failure != null) palette.danger else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        // Not when the servers have no such file.
-        if (downloadTap(download, failure) == RowTap.DOWNLOAD) {
-            CardButton(
-                R.drawable.ic_download,
-                stringResource(if (download == null) R.string.downloader_download_map else R.string.downloader_retry),
-                palette.good,
-            ) { maps.download(map.id) }
-        }
-    }
-}
-
-@Composable
-private fun CardButton(icon: Int, description: String, tint: Color, onClick: () -> Unit) {
-    Box(
-        // Its target and the cross's one beside the other.
-        modifier = Modifier.padding(end = touchTarget() - CARD_BUTTON - CARD_SPACING).cardTarget(onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = description,
-            tint = tint,
-            modifier = Modifier.size(CARD_ICON),
-        )
-    }
-}
-
-/**
- * Without country maps on the watch, where to get them, in the middle of the map (NoMapsHint in the watchOS app): a
- * tap opens the maps.
- */
-@Composable
-internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
-    Text(
-        stringResource(R.string.downloader_no_downloaded_maps_title),
-        style = MaterialTheme.typography.bodySmall,
-        color = palette.primaryText,
-        textAlign = TextAlign.Center,
-        modifier =
-            modifier
-                .background(palette.panel.copy(alpha = HINT_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
-                .clickable(role = Role.Button, onClick = onMaps)
-                .heightIn(min = touchTarget())
-                .padding(10.dp)
-                .wrapContentHeight(),
-    )
-}
-
-internal class CardTitle(val text: String, val spoken: String = text)
-
-// A card over the bottom of the map, for the round screen: the title across its width, running along its line rather
-// than cut; under it what it tells, its actions and the cross, unless that is elsewhere.
+// A card over the bottom of the map beside a panel or over a place's dial: the title across its width, running along
+// its line rather than cut; under it what it tells.
 @Composable
 internal fun BottomCard(
-    title: CardTitle,
-    onClose: (() -> Unit)?,
+    title: String,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
+    spoken: String = title,
     details: @Composable RowScope.() -> Unit,
 ) {
     val open =
@@ -218,38 +129,16 @@ internal fun BottomCard(
             modifier
                 .background(palette.panel.copy(alpha = MAP_CARD_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
                 .then(open)
-                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = if (onClose == null) 6.dp else 0.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Title(title.text, if (title.spoken == title.text) Modifier else Modifier.said(title.spoken))
+        Title(title, if (spoken == title) Modifier else Modifier.said(spoken))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
-        ) {
-            details()
-            if (onClose == null) return@Row
-            Box(
-                modifier = Modifier.cardTarget(onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_close),
-                    contentDescription = stringResource(R.string.close),
-                    tint = palette.primaryText,
-                    modifier =
-                        Modifier
-                            .background(palette.primaryText.copy(alpha = CLOSE_ALPHA), CircleShape)
-                            .padding(5.dp)
-                            .size(16.dp),
-                )
-            }
-        }
+            content = details,
+        )
     }
 }
-
-// Larger than its place in the card: over the title and under the card.
-@Composable
-private fun Modifier.cardTarget(onClick: () -> Unit) =
-    size(CARD_BUTTON).requiredSize(touchTarget()).clickable(role = Role.Button, onClick = onClick)
 
 // A touch on a panel over the map stays there, rather than reach the map under it.
 internal fun Modifier.keepTouches() = pointerInput(Unit) {}
@@ -284,21 +173,7 @@ internal fun Subtitle(
     )
 }
 
-@Composable
-private fun Progress(progress: Float) {
-    LinearProgressIndicator(
-        progress = { progress },
-        modifier = Modifier.toldProgress(R.string.downloading, progress).padding(top = 6.dp, bottom = 2.dp),
-    )
-}
-
 internal const val MAP_CARD_ALPHA = 0.8f
-private const val HINT_ALPHA = 0.75f
-private const val CLOSE_ALPHA = 0.15f
 internal val MAP_CARD_CORNER = 12.dp
 private val MARK = 18.dp
-private val CARD_BUTTON = 36.dp
 private val CARD_SPACING = 2.dp
-private val CARD_ICON = 28.dp
-
-// The watchOS green of the download arrow.
