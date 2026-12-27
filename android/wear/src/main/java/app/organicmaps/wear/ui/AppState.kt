@@ -34,6 +34,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.canRemoveStop
+import app.organicmaps.wear.route.plannedFinish
 import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.route.stopLetter
 import app.organicmaps.wear.showsPhoneRouteAtOnce
@@ -652,6 +653,10 @@ internal class AppState(
         }
         navigator.startPoint?.let { marks.add(routeMark(it, START_COLOR, START_LETTER)) }
         navigator.waitingDestination?.let { marks.add(routeMark(it, FINISH_COLOR, FINISH_LETTER)) }
+        // Its flag before its route is built.
+        navigator.plannedFinish?.let {
+            marks.add(MapMark(it.lat, it.lon, FINISH_COLOR, "", MapMark.Shape.FINISH, isRoutePoint = true))
+        }
         renderer.setMarks(marks)
     }
 

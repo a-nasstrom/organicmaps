@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.ZOOM_PLACE_SIZE
+import app.organicmaps.wear.route.wantedPoint
 
 /**
  * The zoom button, a setting, next to "my position" ([top]): a tap opens the + and the - after it, which stay while the

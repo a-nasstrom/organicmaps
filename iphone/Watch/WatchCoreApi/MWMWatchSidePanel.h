@@ -9,8 +9,6 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, MWMWatchPanelShow) {
   MWMWatchPanelShowHidden,
   MWMWatchPanelShowWhole,
-  /// The phone's route is taken over: the numbers make way, the top row and the turn stay.
-  MWMWatchPanelShowNumbersCovered,
   /// The minimal one, raised beside the clock, whatever the user's setting.
   MWMWatchPanelShowMark,
 } NS_SWIFT_NAME(WatchPanelShow);

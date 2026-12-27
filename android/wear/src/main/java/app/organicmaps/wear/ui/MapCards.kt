@@ -62,7 +62,7 @@ internal fun PlaceCard(state: AppState, onOpen: () -> Unit, modifier: Modifier =
         ).joinToString(SEPARATOR)
     val title = state.selectionTitle
     BottomCard(
-        title,
+        CardTitle(title),
         onClose = null,
         modifier = modifier,
         onOpen = onOpen,
@@ -130,7 +130,7 @@ internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Uni
     val failure = maps.downloads.failures[map.id]
     // What the download brings: the world maps and the terrain with the first map too (the core's).
     val size = Formatter.formatShortFileSize(context, rememberShownSize(maps, map.id, map.sizeBytes))
-    BottomCard(map.name, onClose = onClose, modifier = modifier) {
+    BottomCard(CardTitle(map.name), onClose = onClose, modifier = modifier) {
         Box(Modifier.weight(1f)) {
             when {
                 download == null -> Subtitle(size)
@@ -155,44 +155,6 @@ internal fun MissingMapCard(map: MissingMap, maps: MapsState, onClose: () -> Uni
                 palette.good,
             ) { maps.download(map.id) }
         }
-    }
-}
-
-/**
- * While one end of the route is chosen, the other is asked for, and the next point while they are added from the
- * route's overview (RoutePointHint in the watchOS app). The point is chosen on the map or found by the search; the
- * cross ends it. A finish chosen first is not asked about: its route starts at the user, once the position is known;
- * without the location access or with the location off none will come, only a start on the map helps.
- */
-@Composable
-internal fun RoutePointHint(
-    navigator: Navigator,
-    canLocate: Boolean,
-    onSearch: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val asksStart = navigator.wantedPoint == Navigator.PointKind.START
-    val waits = asksStart && canLocate
-    val title =
-        when {
-            waits -> R.string.watch_waiting_for_gps
-            asksStart -> R.string.choose_start_location
-            else -> R.string.choose_destination
-        }
-    BottomCard(
-        stringResource(title),
-        onClose = navigator::stopAsking,
-        modifier = modifier,
-    ) {
-        Box(Modifier.weight(1f)) {
-            Icon(
-                painterResource(if (asksStart && !waits) R.drawable.ic_route_start else R.drawable.ic_route_finish),
-                contentDescription = null,
-                tint = palette.flagOfFinish,
-                modifier = Modifier.size(CARD_ICON),
-            )
-        }
-        if (!waits) CardButton(R.drawable.ic_search, stringResource(R.string.search), palette.primaryText, onSearch)
     }
 }
 
@@ -233,11 +195,13 @@ internal fun NoMapsHint(onMaps: () -> Unit, modifier: Modifier = Modifier) {
     )
 }
 
+internal class CardTitle(val text: String, val spoken: String = text)
+
 // A card over the bottom of the map, for the round screen: the title across its width, running along its line rather
 // than cut; under it what it tells, its actions and the cross, unless that is elsewhere.
 @Composable
-private fun BottomCard(
-    title: String,
+internal fun BottomCard(
+    title: CardTitle,
     onClose: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
@@ -256,7 +220,7 @@ private fun BottomCard(
                 .then(open)
                 .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = if (onClose == null) 6.dp else 0.dp),
     ) {
-        Title(title)
+        Title(title.text, if (title.spoken == title.text) Modifier else Modifier.said(title.spoken))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
@@ -292,19 +256,19 @@ internal fun Modifier.keepTouches() = pointerInput(Unit) {}
 
 // A long name and coordinates run along their line, rather than cut: a second one makes the card too high.
 @Composable
-private fun Title(title: String) {
+private fun Title(title: String, modifier: Modifier) {
     Text(
         title,
         // The watchOS footnote, 13 points.
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(end = 8.dp).marquee(),
+        modifier = Modifier.padding(end = 8.dp).marquee().then(modifier),
     )
 }
 
 @Composable
-private fun Subtitle(
+internal fun Subtitle(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,

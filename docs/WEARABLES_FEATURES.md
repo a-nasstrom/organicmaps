@@ -137,7 +137,7 @@ Rules: the core's, one for both watches: which numbers, the panel's width, the n
   the map has the whole width (`PanelShow::Mark`). After the start or the cross the chosen panel is back. It slides out and in as the
   followed position goes to its new place; what was in the middle of a map left there goes aside with the panel that
   comes, so that the user is not under it. At once with reduced motion.
-- The phone's route taken over starts by itself in a moment: the panel stays, its turn seen, its numbers covered.
+- The phone's route taken over starts by itself in a moment: the panel stays, the card of its building beside it.
 - A place looked at covers nothing of the panel, its card is beside it; it stays too while a point is chosen, but for one
   that was asked for. A route being planned without a recording has neither panel nor mark.
 - Along the phone's route the map is an outing's too: along the way, leaned, the position low.
@@ -214,16 +214,15 @@ Rules: the core's, one for both watches.
   appearance were in the map's section before.
 
 Wear OS: the mark is 25 % of the screen's width (48 dp of the smallest screen's 192), at the middle of the height, where the
-circle is the widest. While a card lies over the map or a route is planned it is raised beside the clock: over the empty
-corner of the planning's plate, the notices beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
+circle is the widest. While a card lies over the map or a route is planned it is raised beside the clock, the notices
+beside it. `OutingPanel.kt` chooses the form, `MinimalPanelView.kt` draws it,
 `MapModel.panelMark` keeps the names off it (`MapScene.capsulesWidthPx` for those in capsules), `MapSettings.panelForm`
 keeps the setting. The dimmed screen is the same with both forms. In a pause the arrow of a roundabout is smaller: the
 exit's number, the arrow and the pause's sign are beside each other.
 
 watchOS: the mark is a little under the middle of the screen (0.6 of the height): the notices go over it at the whole
 width and do not reach it. While a card lies over the map or a route is planned, it is beside the clock, under the bar
-of the top buttons, whose empty place takes its taps; a point asked for and the notices are told under it. The point
-asked for is not told while it is chosen: on the 40 mm it would reach the ring.
+of the top buttons, whose empty place takes its taps; the notices are told under it.
 `MinimalPanelView.swift`, `MapScreen`, `MapModel` (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as
 "WatchPanelForm". The dimmed screen is the same with both forms.
 
@@ -297,9 +296,9 @@ a tap beside the buttons fold it.
 | The point the direction to which is shown, taken by its mark | Clear the direction |
 
 Rules:
-- "Route to" without a start goes from the user at once. While no position is known "Waiting for GPS…" stands over the
-  map, and the first one builds the route; "Route from" on another place builds it too. Without the location access the
-  start is asked for: no position will come.
+- "Route to" without a start goes from the user at once. While no position is known the [card](#the-way-to-a-route)
+  tells that it is waited for, and the first one builds the route; "Route from" on another place builds it too. Without
+  the location access the start is asked for: no position will come.
 - What needs the position (its button, a route's or a recording's start, a direction) opens the note of the location
   access when none can come, and goes on by itself once it can. On Wear OS so does the location switched off for the
   whole watch (`LocationLack`): the same note, its Continue opens the watch's location settings. watchOS tells that as
@@ -333,12 +332,12 @@ Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex`, `FormatDis
 
 watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; the place's
 own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
-`waitingDestination`, `RoutePointHint`, `DistanceReader`, `UserPosition`; the bridge `WatchLists.placeActions`,
+`waitingDestination`, `DistanceReader`, `UserPosition`; the bridge `WatchLists.placeActions`,
 `index(ofStop:...)`, `MWMWatchMap.formattedDistance(from:to:)`.
 
 Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTest`), `PlaceButtons.kt` (`PlaceDial`,
 `placeActions`, `perform`; the place's own page has the same as icons), `Navigator.addStop`, `waitingDestination`,
-`RoutePointHint`, `MapModel.distanceText`; `WearMapNative.nativePlaceActions`, `nativeStopIndex`,
+`MapModel.distanceText`; `WearMapNative.nativePlaceActions`, `nativeStopIndex`,
 `nativeDistanceBetween`. The dial there differs by the round screen:
 - The main button is at the bottom in the middle, under the place's card, the actions go from it up along the right rim,
   the first at the top; what would come to the clock is at the left of the main button (on 192 dp the fourth).
@@ -372,6 +371,45 @@ Tests: `ScreenLists_PlaceActions`, `PickPoint_StopGoesWhereTheWayGrowsLeast`, `P
 
 Regression checks: every state of the table; two stops, the second nearer to the start: it is B; "Route to" before the
 first position.
+
+## The way to a route
+
+What the user sees: from the place chosen to the start one card stays at the bottom of the map, two lines of words and
+one round button, and one cross at the top right, in the place of "my position", as over a place's card.
+
+| Step | Words | Button | The cross, on Wear OS the swipe back too |
+|---|---|---|---|
+| An end is asked for | "Destination" or "Start point", "tap the map" | blue: the search | asks no more |
+| The position is waited for, to build from it | "Finding GPS" | the system's spinner | drops the finish |
+| The route is built | "Building…", the finish's name | the spinner | drops the route |
+| It is ready | its length and climb, its time | green, the way of travel: starts | drops the route |
+| Go waits for a recent position | "Finding GPS", the length | the spinner | ends the wait, the route stays |
+
+Rules:
+- A tap on the words of a built route opens its overview; at the other steps the words take the tap, not the map.
+- The last opened is over the card: a point being chosen, a place, a trail. Its cross closes it, and the card is back.
+- From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
+- A route by the roads shows its start, stops and finish as soon as it is built, the finish with its flag: the map moves
+  once, and the line comes where they are. Only where the route would be shown whole: one changed on the map leaves the
+  map as it is. Not built, by the cross or a failure, the map goes back to following, unless the user moved it.
+- A trail, a track and the phone's route are on the map already: it stays until the route is there.
+- The ruler has neither a time nor a start. Without a name "Building…" is alone, in the middle of the height.
+- Beside the usual panel, only while the phone's route is taken over, the card is narrow and the button under it, as the
+  place's card. The panel goes on with its numbers; with the small one the mark is raised beside the clock.
+- The main action is the card's button, none while it waits.
+- The screen readers say the whole phrases ("Planning the route…", "Waiting for GPS…") and once that the building began.
+- In a language written from right to left the words and the button are as those of the place's card of that watch.
+
+Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is a line. Tests:
+`UserLayer_FinishOfRouteBuilt`.
+
+watchOS: `MapCard.swift` (`MapCardPlate`, the place's card too; `MapCardContent`, `MapCard`), `NavigationRoute.swift`
+(`RouteStep`, `Navigator.step`, `goBack`, `RouteCard`), `Navigator.plannedPoints`, `MapModel.setPlanned`.
+
+Wear OS: `MapCard.kt` (`MapCardContent`, `MapCard`: the lens and the button at its end by the rim), `RouteBars.kt`
+(`RouteStep`, `routeStep`, `goBack`, `RouteCard`), `Navigator.plannedFinish`, `PlanOnMap`. Tests: `RouteStepTest`.
+
+By hand: "Route from" on a place, then the search or a tap on another one; "Route to" with the location cleared.
 
 ## Stops while navigating
 
@@ -1209,7 +1247,8 @@ What the user sees:
   |---|---|
   | The map, nothing selected | back to the position (then the compass's turns, as the button) |
   | A place's card | its actions; there, route to it |
-  | A route built (bottom bar) | start |
+  | An end of the route asked for (its card) | the search |
+  | A route built (its card) | start |
   | The route's overview | start |
   | A trail, a way walked, the phone's route | start along it |
   | Navigating, recording | open the outing's cards |
@@ -1225,7 +1264,7 @@ What the user sees:
 
 Rules:
 - One main action at a time (Apple: one per scene): the map's buttons take it only with no screen over the
-  map, the position button only when the bottom bar has none.
+  map, the position button only when neither a card nor the bottom bar has one.
 - The Action button's intents are in the watch app itself, not an extension (Apple's Action button article);
   the start opens the app (`openAppWhenRun`); the in-workout press is donated at each workout's start
   (`donate(result: .result(actionButtonIntent:))`), only the last one counts.
@@ -1243,7 +1282,7 @@ button's press too (`AppSession.recordOrMark`). Test: `MainActionsTest`; by hand
 watchOS: `WatchIntents.swift` (`WatchWorkoutStyle`, `RecordWorkoutIntent: StartWorkoutIntent`,
 `MarkPlaceIntent`, `View.mainAction`), `AppModel.shared`, `startRecording`, `markPlace`,
 `Navigator.beginActivity` (the donation), the `.mainAction` of `MapScreen.locationButton`, `SpeedDial`,
-`RoutePreview`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
+`MapCard`, `RouteOverviewScreen`, `WayPreviewButtons`, `TrailPreviewButtons`, `PhoneRouteButtons`,
 the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_place`
 (cycling: `button_layer_cycling`).
 
@@ -2069,8 +2108,9 @@ main one. A download over by itself under the question closes it.
   how much to free, no network, not on the server, interrupted). In a row a tap retries, told in the line; on the card
   the button beside the line does. A file the servers do not have is not offered again (`map_download::GetDownloadTap`,
   `GetFailureKey`).
-- A route being built, and a planned one, waits for the return: Back from the map on Wear OS only puts the app behind, as
-  the crown does on both watches, and the build goes on there; on the Apple Watch it goes on once the app is back.
+- A route being built, and a planned one, waits for the return after the crown on both watches: on Wear OS the build goes
+  on there, on the Apple Watch once the app is back. Back from the map on Wear OS is the cross's step
+  ([The way to a route](#the-way-to-a-route)).
 - A search of round trips ends as its screen is left: the router does one work at a time, others would wait for it. Its
   settings are kept. Stopped, it tells nothing, not "No round trip of this length here".
 
@@ -2333,6 +2373,7 @@ by itself. The setting is followed at once, without a restart.
 | The map's flights: the zoom, back to the position, to a place, the tilt, the turn by the position button | at once | at once |
 | The position, and the map's turns along the way | glide on: it is the user who moves | glide on |
 | The place's dial, the zoom button | open and fold at once | fade in their places in 0.15 s |
+| From one step of the way to a route to the next | the card's words and button change at once | the same |
 | The countdown | the number and the ring change each second | the numbers fade without the growth, the ring shortens |
 | The ring of a long tap | whole at once | fills: it tells how long to hold |
 | The details of a place, the found round trips, the first page of the metrics | the system's own: at once | at once |

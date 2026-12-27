@@ -1,51 +1,101 @@
 import SwiftUI
 
-/// The built route before the start: its length and time, opening its overview, start and cancel.
-struct RoutePreview: View {
-  @Environment(\.palette) private var palette
+/// The way to go, each step told by the one card at the bottom of the map, as RouteStep on Wear OS; the cross takes one
+/// step back.
+enum RouteStep: Equatable {
+  /// An end of the route is asked for, while the other is chosen or while points are added after the finish: it is
+  /// chosen on the map or found by the search.
+  case ask(Navigator.PointKind)
+  /// The finish is chosen: its route starts at the user, once the position is known.
+  case locating
+  case building
+  case ready
+  /// Go waits for a recent position.
+  case starting
+}
+
+extension Navigator {
+  /// Without the location access no position will come: only a start on the map helps.
+  func step(canLocate: Bool) -> RouteStep? {
+    if phase == .building {
+      return .building
+    }
+    if phase == .preview, isWaitingForPosition {
+      return .starting
+    }
+    if let wantedPoint {
+      return wantedPoint == .start && canLocate ? .locating : .ask(wantedPoint)
+    }
+    return phase == .preview ? .ready : nil
+  }
+
+  func goBack(from step: RouteStep) {
+    switch step {
+    case .starting: cancelWaitingForPosition()
+    case .ask where isAppending: isAppending = false
+    case .ask, .locating, .building, .ready: cancel()
+    }
+  }
+}
+
+struct RouteCard: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
+  let step: RouteStep
+  let isBesidePanel: Bool
 
   var body: some View {
-    Button(role: .cancel, action: navigator.cancel) {
-      Image(systemName: "xmark")
-    }
-    .accessibilityLabel(L("cancel"))
-    Button {
-      app.path.append(.routeOverview)
-    } label: {
-      VStack(spacing: 0) {
-        Text(WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted)
-          .font(.headline)
-        if let elevation = navigator.elevation {
-          Text("↗ \(Measurement.altitude(elevation.ascent))")
-            .accessibilityLabel(Spoken.named("elevation_profile_ascent", Measurement.altitude(elevation.ascent)))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        } else if navigator.destination?.type != .ruler {
-          Text(Duration.seconds(navigator.timeSeconds).formattedForRoute)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+    MapCard(content: content, isBesidePanel: isBesidePanel, isMain: app.path.isEmpty, onOpen: onOpen, onMain: onMain)
+      .onChange(of: step == .building, initial: true) { _, isBuilding in
+        if isBuilding {
+          AccessibilityNotification.Announcement(L("watch_route_calculating")).post()
         }
       }
-      .lineLimit(1)
-      .minimumScaleFactor(0.7)
-      .padding(.horizontal, 8)
-      .padding(.vertical, 4)
-      .background(palette.panel.opacity(0.75), in: Capsule())
+  }
+
+  private var onOpen: (() -> Void)? {
+    step == .ready || step == .starting ? { app.path.append(.routeOverview) } : nil
+  }
+
+  private func onMain() {
+    if step == .ready {
+      navigator.start()
+    } else {
+      app.path = [.search]
     }
-    .buttonStyle(.plain)
-    .accessibilityHint(L("details"))
-    // The way of travel the route is built for, in green: it starts the guidance. The ruler only measures.
-    let type = navigator.destination?.type ?? navigator.preferredType
-    Button(action: navigator.start) {
-      Image(systemName: type.systemImage)
-        .foregroundStyle(palette.fillText)
+  }
+
+  private var content: MapCardContent {
+    switch step {
+    case .ask(let kind):
+      return MapCardContent(title: .init(text: L(kind == .start ? "choose_start_location" : "choose_destination")),
+                            details: .init(text: L("watch_tap_map")),
+                            main: .goOn(systemImage: "magnifyingglass", label: L("search")))
+    case .locating:
+      return MapCardContent(title: waiting, main: .wait)
+    case .building:
+      let name = navigator.destination?.name ?? ""
+      return MapCardContent(title: .init(text: L("watch_route_building"), spoken: L("watch_route_calculating")),
+                            details: name.isEmpty ? nil : .init(text: name), main: .wait)
+    case .starting:
+      return MapCardContent(title: waiting, details: .init(text: length), main: .wait)
+    case .ready:
+      let climb = navigator.elevation.flatMap { $0.ascent > 0 ? "  ↗ " + Measurement.altitude($0.ascent) : nil }
+      // The ruler only measures: neither a time nor a start.
+      let type = navigator.destination?.type ?? navigator.preferredType
+      return MapCardContent(title: .init(text: length + (climb ?? "")),
+                            details: type == .ruler ? nil
+                              : .init(text: Duration.seconds(navigator.timeSeconds).formattedForRoute),
+                            main: type.isNavigable ? .start(systemImage: type.systemImage) : nil)
     }
-    .tint(type.isNavigable ? palette.good : .gray)
-    .disabled(!type.isNavigable)
-    .accessibilityLabel(L("p2p_start"))
-    .mainAction(app.path.isEmpty && type.isNavigable)
+  }
+
+  private var waiting: MapCardContent.Line {
+    .init(text: L("watch_gps_wait"), spoken: L("watch_waiting_for_gps"))
+  }
+
+  private var length: String {
+    WatchDistance(value: navigator.distanceMeters, unit: .meters).formatted
   }
 }
 

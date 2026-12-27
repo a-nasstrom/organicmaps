@@ -139,7 +139,6 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls, LocalNoticeSeen provides isOnTop) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
-                PlanningPanels(state.navigator, panel, maxWidth)
                 panel?.let { OutingPanelView(state, it, links) }
                 state.longPressAt?.let { LongPressRing(it) }
                 MapCards(state, panel, maxWidth, maxHeight, links)
@@ -155,40 +154,30 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     BackFromMap(state, links)
 }
 
-// Leaves the choice of a point or closes the card first; navigating, it leads to what is left and the stop, not out of
-// the app. A route planned or not yet built stays for the return, as after the crown: the app only goes behind.
+// The cross's step first: leaves the choice of a point, closes the card, goes back on the way to a route; navigating,
+// it leads to what is left and the stop, not out of the app.
 @Composable
 private fun BackFromMap(state: AppState, links: MapLinks) {
-    val picking = state.model.picking
     val isNavigating = state.navigator.workout.isRunning
-    val hasTrail = state.trails.preview != null || state.trails.way != null
-    val hasPlan = state.navigator.phase != Navigator.Phase.IDLE
+    val step = state.routeStep
+    val isBusy = state.navigator.phase != Navigator.Phase.IDLE
     val activity = LocalActivity.current
-    val hasOwn = picking.isActive || state.isZoomDialOpen || state.selection != null || hasTrail
-    BackHandler(enabled = hasOwn || isNavigating || hasPlan) {
+    BackHandler(enabled = state.hasOverMap || step != null || isNavigating || isBusy) {
         when {
-            picking.isActive -> state.model.cancelPicking()
+            state.model.picking.isActive -> state.model.cancelPicking()
             state.isPlaceDialOpen -> state.openPlaceDial(false)
             state.isZoomDialOpen -> state.openZoomDial(false)
-            state.selection != null -> state.clearSelection()
-            hasTrail -> state.trails.show(null)
+            state.showsPlaceCard -> state.clearSelection()
+            step != null -> state.navigator.goBack(step)
+            state.trails.isShowing -> state.trails.show(null)
             isNavigating -> links.route()
             else -> activity?.moveTaskToBack(true)
         }
     }
 }
 
-// The planning in the middle of the map. The raised mark lies over its empty corner, beside the ring.
-@Composable
-private fun BoxScope.PlanningPanels(navigator: Navigator, panel: OutingPanel?, maxWidth: Dp) {
-    val panelWidth = maxWidth * (panel?.share ?: 0.0).toFloat()
-    val center = Modifier.align(Alignment.Center).offset(x = panelWidth / 2)
-    if (navigator.phase == Navigator.Phase.BUILDING) {
-        PlanningPanel(navigator, center)
-    } else if (navigator.phase == Navigator.Phase.PREVIEW && navigator.isWaitingForPosition) {
-        PositionWaitPanel(navigator, center)
-    }
-}
+private val AppState.hasOverMap: Boolean
+    get() = model.picking.isActive || isZoomDialOpen || showsPlaceCard || trails.isShowing
 
 // The cards over the bottom of the map.
 @Composable
@@ -206,7 +195,7 @@ private fun BoxScope.MapCards(state: AppState, panel: OutingPanel?, maxWidth: Dp
     if (missingMap == null) NoMapsOverlay(state, panel, maxWidth, maxHeight, links.maps)
 }
 
-// One at a time: the place, the planned route, a map to download.
+// One at a time: the place, a step of the way to go, a map to download.
 @Composable
 private fun BoxScope.BottomCards(
     state: AppState,
@@ -223,24 +212,21 @@ private fun BoxScope.BottomCards(
             .overMap()
     val navigator = state.navigator
     val narrow = minOf(screen.width, screen.height)
+    val overButton = Modifier.placeCard(this, panelWidth, screen, bottom = touchTarget() + CARD_GAP).overMap()
+    val step = state.routeStep
     if (state.showsPlaceCard) {
         // Over the dial's main button. Kept under the open dial: without its frame the map would slide.
         PlaceCard(
             state,
             onOpen = links.place,
             modifier =
-                Modifier
-                    .placeCard(this, panelWidth, screen, bottom = touchTarget() + CARD_GAP)
-                    .overMap()
-                    .then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
+                overButton.then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
         )
         PlaceDial(state, narrow)
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
         TrailPreviewBar(state, narrow, panelWidth, links.shownWay)
-    } else if (navigator.wantedPoint != null) {
-        RoutePointHint(navigator, canLocate = state.locationLack == null, onSearch = links.search, modifier = card)
-    } else if (navigator.phase == Navigator.Phase.PREVIEW) {
-        RoutePreviewBar(navigator, narrow, onOverview = links.route)
+    } else if (step != null) {
+        RouteCard(navigator, step, MapCardPlaces(narrow, overButton.takeIf { panelWidth > 0.dp }), links)
     } else if (navigator.workout.isRunning || navigator.phase == Navigator.Phase.NAVIGATING) {
         // An outing's numbers are in the panel: nothing at the bottom.
         Unit
@@ -507,13 +493,19 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
         )
     }
     val right = placeAt(top.right, top.rightShift)
-    if (isPicking || state.showsPlaceCard) {
+    val step = state.routeStep
+    if (isPicking || state.showsPlaceCard || step != null) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_close),
-            description = stringResource(R.string.close),
+            description = stringResource(if (step == null) R.string.close else R.string.cancel),
             isDarkMap = state.isDarkMap,
             place = right,
-            onClick = if (isPicking) state.model::cancelPicking else state::clearSelection,
+            onClick =
+                when {
+                    isPicking -> state.model::cancelPicking
+                    step != null -> ({ state.navigator.goBack(step) })
+                    else -> state::clearSelection
+                },
         )
     } else {
         PositionButton(state, right)
