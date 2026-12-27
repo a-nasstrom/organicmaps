@@ -1,9 +1,9 @@
 import SwiftUI
 import WatchKit
 
-/// The panel's small form (wearable::screen::MinimalPanel): a round mark at the left over the map with one number, or
-/// the next turn as it comes near. The way done fills its rim; with something wrong all of it takes the state's color.
-/// It opens the same cards as the panel.
+/// The panel's small form (wearable::screen::MinimalPanel): a round mark at the top left over the map with one number,
+/// or the next turn as it comes near. The way done fills its rim; with something wrong all of it takes the state's
+/// color. It opens the same cards as the panel.
 struct MinimalPanelView: View {
   @Environment(\.palette) private var palette
   let panel: WatchMinimalPanel
@@ -16,18 +16,15 @@ struct MinimalPanelView: View {
 
   /// The sizes are of the smallest screen (SE 40 mm), all larger alike with the others.
   private static let baseScreenWidth: CGFloat = 162
-  private static let diameter: CGFloat = 48
+  private static let diameter: CGFloat = 44
   private static let rim: CGFloat = 3
 
   private static var scale: CGFloat { WKInterfaceDevice.current().screenBounds.width / baseScreenWidth }
   private var scale: CGFloat { Self.scale }
 
-  /// On the screen, in points: at the left, a little under the middle, where no notice reaches; `isRaised`: a card lies
-  /// there, the mark is beside the clock, clear of the roundest corner.
-  static func frame(isRaised: Bool) -> CGRect {
-    let size = diameter * scale
-    let low = 0.6 * WKInterfaceDevice.current().screenBounds.height - size / 2
-    return CGRect(x: 4 * scale, y: isRaised ? 12 * scale : low, width: size, height: size)
+  /// On the screen, in points: in the menu button's place, beside the clock, clear of the roundest corner.
+  static var frame: CGRect {
+    CGRect(x: 6 * scale, y: 12 * scale, width: diameter * scale, height: diameter * scale)
   }
 
   var body: some View {
@@ -52,10 +49,10 @@ struct MinimalPanelView: View {
       TurnGlyph(turn: .uTurnLeft, size: 25 * scale)
         .foregroundStyle(color ?? palette.turnArrow)
     } else if let turn = panel.turn {
-      VStack(spacing: 1 * scale) {
+      VStack(spacing: -1 * scale) {
         HStack(spacing: 1 * scale) {
           TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
-                    size: (turn.isDistanceShown ? 20 : 27) * scale)
+                    size: (turn.isDistanceShown ? 19 : 27) * scale)
             .foregroundStyle(color ?? palette.turnArrow)
           if let pause {
             OutingStateSign(state: pause, size: 10 * scale)
@@ -63,10 +60,14 @@ struct MinimalPanelView: View {
         }
         if turn.isDistanceShown {
           PanelValue(distance: turn.meters)
-            .line(font: digits(12), unitFont: digits(10))
+            .line(font: digits(10.5), unitFont: digits(9), minScale: 0.5)
+            // The chord inside the rim there; a longer one gets smaller.
+            .frame(maxWidth: 27 * scale)
             .foregroundStyle(color ?? palette.primaryText)
         }
       }
+      // The distance a little higher, where the circle is wider.
+      .padding(.bottom, turn.isDistanceShown ? 2 * scale : 0)
     } else {
       let value = PanelValue(panel.mainField)
       VStack(spacing: -1 * scale) {
@@ -79,6 +80,8 @@ struct MinimalPanelView: View {
         if pause == nil {
           Text(value.unit)
             .font(.system(size: 9 * scale, weight: .semibold, design: .rounded))
+            // As the distance under the turn: a longer one gets smaller, the number stays where it is.
+            .frame(maxWidth: 26 * scale, minHeight: UIFont.systemFont(ofSize: 9 * scale).lineHeight)
             .foregroundStyle(color ?? palette.secondaryText)
         }
       }

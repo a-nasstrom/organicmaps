@@ -41,18 +41,12 @@ import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.route.NavigationState
 
 /**
- * The panel's small form (wearable::screen::MinimalPanel): a round mark at the left over the map with one number, or
- * the next turn as it comes near; its rim fills by the way done. With something wrong all of it takes the state's
- * color. It opens what the panel does. [isRaised] beside the clock, out of the way of what lies over the map lower.
+ * The panel's small form (wearable::screen::MinimalPanel): a round mark at the top left over the map, in the menu
+ * button's place, with one number, or the next turn as it comes near; its rim fills by the way done. With something
+ * wrong all of it takes the state's color. It opens what the panel does.
  */
 @Composable
-internal fun MinimalPanelView(
-    state: AppState,
-    panel: MinimalPanel,
-    isRaised: Boolean,
-    links: MapLinks,
-    alpha: () -> Float = { 1f },
-) {
+internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, links: MapLinks, alpha: () -> Float = { 1f }) {
     val configuration = LocalConfiguration.current
     val hasPages = state.navigator.workout.isRunning
     // Choosing a point, the plate has it.
@@ -66,12 +60,11 @@ internal fun MinimalPanelView(
     // The sizes are shares of the screen, as the usual panel's.
     InDensity(Density(configuration.densityDpi / DPI_PER_DP, 1f)) {
         val width = configuration.screenWidthDp.dp
-        val left = width * markLeft(isRaised)
-        val top = if (isRaised) left else (configuration.screenHeightDp.dp - width * MARK_SIZE) / 2
-        KeepNamesOff(state, DpRect(DpOffset(left, top), DpSize(width * MARK_SIZE, width * MARK_SIZE)))
+        val place = width * MARK_PLACE
+        KeepNamesOff(state, DpRect(DpOffset(place, place), DpSize(width * MARK_SIZE, width * MARK_SIZE)))
         Box(
             Modifier
-                .absoluteOffset(left, top)
+                .absoluteOffset(place, place)
                 .then(main)
                 .size(width * MARK_SIZE)
                 .overMap()
@@ -221,11 +214,8 @@ private fun Dp.text(share: Float): TextUnit = with(LocalDensity.current) { (this
 /** Of the screen's width: the least finger's target, 48 dp of the smallest screen's 192. */
 internal const val MARK_SIZE = 0.25f
 
-/** Of the screen's width: at the middle of the height, where the circle is the widest, or raised, within it too. */
-internal fun markLeft(isRaised: Boolean): Float = if (isRaised) RAISED_LEFT else LEFT
-
-private const val LEFT = 0.02f
-private const val RAISED_LEFT = 0.125f
+/** Of the screen's width: from its left and its top, by the circle's rim beside the clock. */
+internal const val MARK_PLACE = 0.125f
 
 // Darker than the buttons: the red of off the route has to be read on it.
 private const val LIGHT_ALPHA = 0.8f

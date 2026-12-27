@@ -82,8 +82,8 @@ internal fun TextStyle.inLens() = copy(textAlign = TextAlign.Center, textDirecti
 
 /** As high as the [style] says: the letters of some languages are higher, the line under them would leave the lens. */
 @Composable
-internal fun Modifier.lineHeight(style: TextStyle): Modifier =
-    height(with(LocalDensity.current) { style.lineHeight.toDp() }).wrapContentHeight(unbounded = true)
+internal fun Modifier.lineHeight(style: TextStyle, lines: Int = 1): Modifier =
+    height(with(LocalDensity.current) { style.lineHeight.toDp() } * lines).wrapContentHeight(unbounded = true)
 
 /** Of a [Lens]: on a round screen its [lines] end where the chord is as wide as they are. */
 internal fun lensHeight(screen: Dp, isRound: Boolean, lines: Int): Dp {

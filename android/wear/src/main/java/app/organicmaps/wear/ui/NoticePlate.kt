@@ -76,20 +76,25 @@ internal class NoticeRoom(
     }
 
     /**
-     * As on watchOS (StatusPanel): in a row; the sign and the number over the words, as beside the panel there is
-     * seldom room for all in a row; the words alone; running. In a row and alone a slightly smaller line comes before
-     * two, then the largest words first.
+     * As on watchOS (StatusPanel), the largest words first: in a row, in one line, then in two; with a number it and
+     * the sign over the words, without one the words alone; the same smaller; running.
      */
-    fun form(texts: List<String>, isOneLine: Boolean, words: Words): NoticeForm {
-        val hasOver = !isOneLine && sign > 0
-        val sizes = if (isOneLine) FIT_SCALES.map { Size(it, 1) } else SIZES
-        fun first(sizes: List<Size>, form: (String, Size) -> NoticeForm?) =
-            texts.firstNotNullOfOrNull { text -> sizes.firstNotNullOfOrNull { form(text, it) } }
-        // The only line has to hold all: the number too gets smaller.
-        return first(sizes) { text, size -> inRow(text, size, if (isOneLine) size.scale else 1f, words) }
-            ?: first(FIT_SCALES.map { Size(it, 1) }) { text, size -> under(text, size.scale, words) }.takeIf { hasOver }
-            ?: first(sizes) { text, size -> alone(text, size, words) }.takeIf { hasOver && number == 0 }
-            ?: NoticeForm(texts.last(), 1f, width = null, isSignOver = hasOver && number > 0)
+    fun form(texts: List<String>, isOneLine: Boolean, words: Words): NoticeForm = texts.firstNotNullOfOrNull { text ->
+        if (isOneLine) {
+            // The only line has to hold all: the number too gets smaller.
+            FIT_SCALES.firstNotNullOfOrNull { inRow(text, Size(it, 1), it, words) }
+        } else {
+            sized(text, LARGE, words) ?: SMALL.firstNotNullOfOrNull { sized(text, listOf(it), words) }
+        }
+    } ?: NoticeForm(texts.last(), 1f, width = null, isSignOver = !isOneLine && sign > 0 && number > 0)
+
+    private fun sized(text: String, scales: List<Float>, words: Words): NoticeForm? {
+        val sizes = scales.map { Size(it, 1) } + scales.map { Size(it, 2) }
+        return sizes.firstNotNullOfOrNull { inRow(text, it, numberScale = 1f, words) } ?: when {
+            sign == 0 -> null
+            number > 0 -> scales.firstNotNullOfOrNull { under(text, it, words) }
+            else -> sizes.firstNotNullOfOrNull { alone(text, it, words) }
+        }
     }
 
     private fun inRow(text: String, size: Size, numberScale: Float, words: Words): NoticeForm? {
@@ -119,11 +124,8 @@ internal class NoticeRoom(
         /** A line smaller than this is worse than two. */
         const val ONE_LINE_SCALE = 0.9f
 
-        val SIZES =
-            FIT_SCALES.partition { it >= ONE_LINE_SCALE }.let { (large, small) ->
-                large.map { Size(it, 1) } + large.map { Size(it, 2) } +
-                    small.flatMap { listOf(Size(it, 1), Size(it, 2)) }
-            }
+        val LARGE = FIT_SCALES.filter { it >= ONE_LINE_SCALE }
+        val SMALL = FIT_SCALES.filter { it < ONE_LINE_SCALE }
     }
 }
 
@@ -205,15 +207,17 @@ private fun NoticeRow(content: @Composable RowScope.() -> Unit) = Row(
     content = content,
 )
 
+// As high as its lines in every language: a taller script's margins would lay the plate over the position.
 @Composable
 private fun Words(form: NoticeForm, style: TextStyle, modifier: Modifier = Modifier) {
-    val width = form.width ?: return Marquee(form.text, modifier, style)
-    Text(form.text, modifier.width(with(LocalDensity.current) { width.toDp() }), style = style, maxLines = form.lines)
+    val room = modifier.lineHeight(style, form.lines)
+    val width = form.width ?: return Marquee(form.text, room, style)
+    Text(form.text, room.width(with(LocalDensity.current) { width.toDp() }), style = style, maxLines = form.lines)
 }
 
 @Composable
 private fun Number(value: NoticeValue, style: TextStyle, alignment: Alignment) {
-    Box(contentAlignment = alignment) {
+    Box(Modifier.lineHeight(style), contentAlignment = alignment) {
         value.widest.forEach { Text(it, Modifier.alpha(0f).clearAndSetSemantics {}, style = style, maxLines = 1) }
         Text(value.text, style = style, maxLines = 1, softWrap = false)
     }
@@ -247,7 +251,7 @@ private fun Plate(color: Color, isLow: Boolean, modifier: Modifier = Modifier, c
             .then(height)
             .background(color, shape)
             .then(edge)
-            .padding(horizontal = if (isLow) LOW_MARGIN else MARGIN, vertical = 4.dp),
+            .padding(horizontal = if (isLow) LOW_MARGIN else MARGIN, vertical = VERTICAL_MARGIN),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -257,5 +261,6 @@ private val PANEL_HEIGHT = 32.dp
 private val ONE_LINE_HEIGHT = 28.dp
 private val LOW_MARGIN = 10.dp
 private val MARGIN = 8.dp
+private val VERTICAL_MARGIN = 3.dp
 private val GAP = 6.dp
 private val STATUS_ICON = 18.dp

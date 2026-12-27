@@ -2,6 +2,7 @@ package app.organicmaps.wear.ui
 
 import kotlin.math.ceil
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NoticePlateTest {
@@ -50,11 +51,44 @@ class NoticePlateTest {
         assertEquals(over, form(126, "Off the way", number = 60))
     }
 
+    // In a row its words would fit only smaller, in two lines.
     @Test
-    fun shorterTextIsTakenBeforeTheSignIsLeft() {
+    fun largeWordsUnderTheNumberComeBeforeSmallerOnesInARow() {
+        val over = NoticeForm("Off the way", 1f, width = 110, isSignOver = true)
+        assertEquals(over, form(142, "Off the way", number = 60))
+    }
+
+    @Test
+    fun wordsAloneComeBeforeSmallerOnesWithTheirSign() {
+        val line = NoticeForm("Turnaround", 0.95f, width = 95, hasSign = false)
+        assertEquals(line, form(115, "Turnaround"))
+        val two = NoticeForm("Recalculating route", 0.9f, width = 117, lines = 2, hasSign = false)
+        assertEquals(two, form(133, "Recalculating route", sign = 25))
+    }
+
+    // Where nothing is large enough the same order goes on, size by size.
+    @Test
+    fun smallerWordsKeepTheOrder() {
+        assertEquals(NoticeForm("Turnaround", 0.8f, width = 80, hasSign = false), form(100, "Turnaround"))
+        val over = NoticeForm("Off the way", 0.8f, width = 88, isSignOver = true)
+        assertEquals(over, form(105, "Off the way", number = 60))
+    }
+
+    @Test
+    fun withoutANumberTheSignIsNeverOverTheWords() {
+        for (width in 40..220) {
+            for (text in listOf("Turnaround", "Recalculating route", "Arrival after sunset")) {
+                assertFalse("$width $text", form(width, text).isSignOver)
+            }
+        }
+    }
+
+    @Test
+    fun shorterTextIsTakenWhereTheLongOneDoesNotFit() {
         assertEquals(NoticeForm("Late", 1f, width = 40), form(80, "Arrival after the sunset", "Late"))
-        val alone = NoticeForm("Recalculating route", 0.75f, width = 98, lines = 2, hasSign = false)
-        assertEquals(alone, form(118, "Recalculating route", sign = 25))
+        // Two smaller lines of the long one are still before it.
+        val whole = NoticeForm("Arrival after sunset", 0.8f, width = 96, lines = 2)
+        assertEquals(whole, form(114, "Arrival after sunset", "Late", sign = 0))
     }
 
     @Test

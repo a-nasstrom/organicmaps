@@ -190,7 +190,7 @@ struct StatusPanel: View {
     enum Place {
       /// Beside each other, the sign and the number in the middle of the height.
       case row
-      /// The sign and the number over the words: beside the side panel there is seldom room for all in a row.
+      /// The sign and the number over the words: beside the panel there is seldom room for all in a row.
       case over
     }
 
@@ -207,30 +207,31 @@ struct StatusPanel: View {
   /// A line smaller than this is worse than two.
   private static let oneLineScale = 0.9
 
-  /// In the order they are tried: in a row; the sign and the number over the words; the words alone; running. In a row
-  /// and alone a slightly smaller line comes before two, then the largest words first.
+  /// In the order they are tried, the largest words first: in a row, in one line, then in two; with a number it and the
+  /// sign over the words, without one the words alone; the same smaller; running.
   private var forms: [Form] {
     let texts = [text, shorterText].compactMap { $0 }
+    let running = Form(text: texts.last ?? "", place: isOneLine || value == nil ? .row : .over,
+                       hasSign: !isWrapped || isOneLine, runs: true)
+    guard !isOneLine else {
+      return texts.flatMap { text in RowTextFit.scales.map { Form(text: text, scale: $0) } } + [running]
+    }
     let large = RowTextFit.scales.filter { $0 >= Self.oneLineScale }
     let small = RowTextFit.scales.filter { $0 < Self.oneLineScale }
-    func sized(hasSign: (Int) -> Bool) -> [Form] {
-      texts.flatMap { text in
-        func form(_ scale: CGFloat, _ lines: Int) -> Form {
-          Form(text: text, scale: scale, lines: lines, hasSign: hasSign(lines))
-        }
-        guard !isOneLine, wraps(text) else { return RowTextFit.scales.map { form($0, 1) } }
-        return large.map { form($0, 1) } + large.map { form($0, 2) } + small.flatMap { [form($0, 1), form($0, 2)] }
+    return texts.flatMap { text in sized(text, large) + small.flatMap { sized(text, [$0]) } } + [running]
+  }
+
+  private func sized(_ text: String, _ scales: [CGFloat]) -> [Form] {
+    func inLines(hasSign: (Int) -> Bool) -> [Form] {
+      (wraps(text) ? [1, 2] : [1]).flatMap { lines in
+        scales.map { Form(text: text, scale: $0, lines: lines, hasSign: hasSign(lines)) }
       }
     }
-    var forms = sized { $0 == 1 || !isWrapped }
-    if !isOneLine, !isWrapped {
-      forms += texts.flatMap { text in RowTextFit.scales.map { Form(text: text, scale: $0, place: .over) } }
-      if value == nil {
-        forms += sized { _ in false }
-      }
+    let row = inLines { $0 == 1 || !isWrapped }
+    if value != nil {
+      return row + scales.map { Form(text: text, scale: $0, place: .over) }
     }
-    return forms + [Form(text: texts.last ?? "", place: isOneLine || value == nil ? .row : .over,
-                         hasSign: !isWrapped || isOneLine, runs: true)]
+    return isWrapped ? row : row + inLines { _ in false }
   }
 
   /// Not of one word.
