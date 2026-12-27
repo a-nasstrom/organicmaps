@@ -301,6 +301,12 @@ tile mode and the shared message fields.
   so renderer logic is tested on Linux and macOS CI without a watch.
 - **Wear OS:** `android/wear` builds `liborganicmaps_wear.so` (`android/wear/src/main/cpp`) from the
   same CMake targets, without `drape` and `map`, for `armeabi-v7a` and `arm64-v8a`.
+- **To see how fast the map is**, a debug app with the core optimized (a debug core draws a tile some 5 times slower;
+  its asserts are why it stays the default):
+  - watchOS, from `iphone`: `xcodebuild -workspace ../xcode/omim.xcworkspace -scheme OMapsWatch -destination
+    'generic/platform=watchOS Simulator' ARCHS=arm64 GCC_OPTIMIZATION_LEVEL=3 -derivedDataPath <a folder of its own>
+    build`;
+  - Wear OS, from `android`: `./gradlew :wear:assembleGoogleDebug -Parm64 -PoptimizedCore`.
 
 ## Changes to existing upstream files ("seams")
 
