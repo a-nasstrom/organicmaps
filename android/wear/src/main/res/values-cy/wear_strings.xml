@@ -180,7 +180,6 @@
     <string name="hour">awr</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">mun</string>
-    <string name="placepage_more_button">Mwy</string>
     <string name="navigation_stop_button">Stopio</string>
     <!-- For the first routing -->
     <string name="accept">Derbyn</string>

@@ -180,7 +180,6 @@
     <string name="hour">ժ</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">ր</string>
-    <string name="placepage_more_button">Ավելին</string>
     <string name="navigation_stop_button">Դադար</string>
     <!-- For the first routing -->
     <string name="accept">Ընդունել</string>

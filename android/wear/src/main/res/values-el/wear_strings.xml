@@ -180,7 +180,6 @@
     <string name="hour">ώ.</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">λεπ.</string>
-    <string name="placepage_more_button">Περισσότερα</string>
     <string name="navigation_stop_button">τέλος</string>
     <!-- For the first routing -->
     <string name="accept">Συμφωνώ</string>

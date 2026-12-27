@@ -109,7 +109,6 @@
     <string name="hour">h</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
-    <string name="placepage_more_button">Más</string>
     <!-- For the first routing -->
     <string name="accept">Aceutar</string>
     <string name="placepage_remove_stop">Desaniciar parada</string>

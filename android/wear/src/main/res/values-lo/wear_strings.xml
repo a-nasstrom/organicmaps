@@ -130,7 +130,6 @@
     <string name="hour">ຊມ</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">ນາທີ</string>
-    <string name="placepage_more_button">ເພີ່ມເຕີມ</string>
     <string name="navigation_stop_button">ຢຸດ</string>
     <!-- For the first routing -->
     <string name="accept">ຍອມຮັບ</string>

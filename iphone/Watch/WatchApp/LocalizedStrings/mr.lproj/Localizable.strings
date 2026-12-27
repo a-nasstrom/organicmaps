@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "मिनिट";
-"placepage_more_button" = "अधिक";
 "navigation_stop_button" = "थांबा";
 
 /* For the first routing */

@@ -180,7 +180,6 @@
     <string name="hour">st.</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min.</string>
-    <string name="placepage_more_button">Vairāk</string>
     <string name="navigation_stop_button">Apturēt</string>
     <!-- For the first routing -->
     <string name="accept">Pieņemt</string>

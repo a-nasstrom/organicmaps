@@ -180,7 +180,6 @@
     <string name="hour">ชม.</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">น.</string>
-    <string name="placepage_more_button">เพิ่มเติม</string>
     <string name="navigation_stop_button">หยุด</string>
     <!-- For the first routing -->
     <string name="accept">ยอมรับ</string>

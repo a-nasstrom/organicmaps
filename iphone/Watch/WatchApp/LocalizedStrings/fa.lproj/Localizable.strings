@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "دقیقه";
-"placepage_more_button" = "بیشتر";
 "navigation_stop_button" = "توقف";
 
 /* For the first routing */

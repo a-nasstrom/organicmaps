@@ -180,7 +180,6 @@
     <string name="hour">שע׳</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">דק׳</string>
-    <string name="placepage_more_button">עוד</string>
     <string name="navigation_stop_button">עצור</string>
     <!-- For the first routing -->
     <string name="accept">קבל</string>

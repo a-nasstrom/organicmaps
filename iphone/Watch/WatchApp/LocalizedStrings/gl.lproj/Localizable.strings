@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "min";
-"placepage_more_button" = "Más";
 "navigation_stop_button" = "Deter";
 
 /* For the first routing */

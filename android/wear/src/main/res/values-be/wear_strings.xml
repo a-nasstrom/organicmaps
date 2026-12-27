@@ -180,7 +180,6 @@
     <string name="hour">г</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">хв</string>
-    <string name="placepage_more_button">Яшчэ</string>
     <string name="navigation_stop_button">Спыніць</string>
     <!-- For the first routing -->
     <string name="accept">Прыняць</string>

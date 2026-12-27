@@ -180,7 +180,6 @@
     <string name="hour">小時</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">分鐘</string>
-    <string name="placepage_more_button">更多</string>
     <string name="navigation_stop_button">停止</string>
     <!-- For the first routing -->
     <string name="accept">接受</string>

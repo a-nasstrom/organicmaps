@@ -180,7 +180,6 @@
     <string name="hour">j</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">mnt</string>
-    <string name="placepage_more_button">Lainnya</string>
     <string name="navigation_stop_button">Berhenti</string>
     <!-- For the first routing -->
     <string name="accept">Terima</string>

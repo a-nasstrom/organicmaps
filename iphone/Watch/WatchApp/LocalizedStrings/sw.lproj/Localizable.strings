@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "dak";
-"placepage_more_button" = "Zaidi";
 "navigation_stop_button" = "Simama";
 
 /* For the first routing */

@@ -180,7 +180,6 @@
     <string name="hour">orë</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">min</string>
-    <string name="placepage_more_button">Më shumë</string>
     <string name="navigation_stop_button">Ndal</string>
     <!-- For the first routing -->
     <string name="accept">Prano</string>

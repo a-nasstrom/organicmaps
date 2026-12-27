@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "λεπ.";
-"placepage_more_button" = "Περισσότερα";
 "navigation_stop_button" = "τέλος";
 
 /* For the first routing */

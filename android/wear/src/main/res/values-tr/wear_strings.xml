@@ -180,7 +180,6 @@
     <string name="hour">sa</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">dk</string>
-    <string name="placepage_more_button">Diğer</string>
     <string name="navigation_stop_button">Dur</string>
     <!-- For the first routing -->
     <string name="accept">Kabul Et</string>

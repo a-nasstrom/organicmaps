@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "p";
-"placepage_more_button" = "Tovább";
 "navigation_stop_button" = "Megállítás";
 
 /* For the first routing */

@@ -180,7 +180,6 @@
     <string name="hour">ч</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">мин</string>
-    <string name="placepage_more_button">Ещё</string>
     <string name="navigation_stop_button">Стоп</string>
     <!-- For the first routing -->
     <string name="accept">Принять</string>

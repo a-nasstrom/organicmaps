@@ -180,7 +180,6 @@
     <string name="hour">ó</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">p</string>
-    <string name="placepage_more_button">Tovább</string>
     <string name="navigation_stop_button">Megállítás</string>
     <!-- For the first routing -->
     <string name="accept">Elfogadás</string>

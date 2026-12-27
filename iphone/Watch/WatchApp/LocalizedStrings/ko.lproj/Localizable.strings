@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "분";
-"placepage_more_button" = "자세히";
 "navigation_stop_button" = "중지";
 
 /* For the first routing */

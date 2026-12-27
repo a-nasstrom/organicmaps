@@ -256,7 +256,6 @@
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "น.";
-"placepage_more_button" = "เพิ่มเติม";
 "navigation_stop_button" = "หยุด";
 
 /* For the first routing */

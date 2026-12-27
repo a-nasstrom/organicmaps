@@ -180,7 +180,6 @@
     <string name="hour">तास</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">मिनिट</string>
-    <string name="placepage_more_button">अधिक</string>
     <string name="navigation_stop_button">थांबा</string>
     <!-- For the first routing -->
     <string name="accept">स्वीकारा</string>
