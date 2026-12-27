@@ -455,6 +455,15 @@
 /* Apple Watch app: shown while a route is being planned on the watch. */
 "watch_route_calculating" = "กำลังวางแผนเส้นทาง…";
 
+/* Watch apps: the title of the narrow card at the bottom of the map while a route is built, the name of its finish under it. At most about 12 letters. */
+"watch_route_building" = "กำลังสร้าง…";
+
+/* Watch apps: the title of the narrow card at the bottom of the map while a start waits for the first GPS position. At most about 13 letters. See watch_waiting_for_gps. */
+"watch_gps_wait" = "กำลังรอ GPS";
+
+/* Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. */
+"watch_tap_map" = "แตะแผนที่";
+
 /* Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. */
 "watch_rerouting" = "กำลังคำนวณเส้นทางใหม่…";
 
