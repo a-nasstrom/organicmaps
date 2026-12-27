@@ -11,32 +11,28 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.material3.MaterialTheme
 import app.organicmaps.wear.R
 
 /**
  * What the one card at the bottom of the map tells, as MapCardContent in the watchOS app: without what is [below] the
- * title is in the middle of the height; [spoken] is said in the title's place, [climb] is shown after it, smaller.
+ * title is in the middle of the height; [spoken] is said in the title's place; a title that [isNumber], what a route is
+ * chosen by, is large.
  */
 internal data class MapCardContent(
     val title: String,
     val spoken: String = title,
-    val climb: String? = null,
+    val isNumber: Boolean = false,
     val below: String? = null,
     val main: Main? = null,
 ) {
@@ -50,6 +46,14 @@ internal data class MapCardContent(
     }
 }
 
+/** How much of the card has come: the button is there first, then the lens rises. */
+internal class CardGrowth(val share: () -> Float) {
+    /** What comes or goes in this part of the card's way. */
+    fun fading(from: Float, to: Float) = Modifier.graphicsLayer {
+        alpha = ((share() - from) / (to - from)).coerceIn(0f, 1f)
+    }
+}
+
 /**
  * Two lines of words in the lens and one round main button at its right end by the rim; the cross is at the map's top
  * right. Beside a panel the words and the button are where a place's card and its dial are. From one content to the
@@ -59,6 +63,7 @@ internal data class MapCardContent(
 internal fun BoxScope.MapCard(
     content: MapCardContent,
     places: MapCardPlaces,
+    growth: CardGrowth,
     onOpen: (() -> Unit)?,
     onMain: () -> Unit,
 ) {
@@ -71,8 +76,9 @@ internal fun BoxScope.MapCard(
             content.below?.let { Subtitle(it, Modifier.marquee()) }
         }
     } else {
-        Lens(places.screen, lines = 2, onOpen) {
-            Crossfade(content, told, animationSpec = fade, label = "words") { LensWords(it) }
+        Lens(LensPlace(places.screen, lines = 2, growth.share), onOpen) {
+            val words = told.then(growth.fading(WORDS_FROM, to = 1f))
+            Crossfade(content, words, animationSpec = fade, label = "words") { LensWords(it) }
         }
     }
     val at =
@@ -81,7 +87,7 @@ internal fun BoxScope.MapCard(
         } else {
             Modifier.align(Alignment.Center).offset(start.x, start.y)
         }
-    Crossfade(content.main, at, animationSpec = fade, label = "button") { main ->
+    Crossfade(content.main, at.then(growth.fading(0f, BUTTON_TO)), animationSpec = fade, label = "button") { main ->
         if (main != null) MainButton(main, onMain)
     }
 }
@@ -91,26 +97,22 @@ internal class MapCardPlaces(val screen: Dp, val besidePanel: Modifier? = null)
 
 @Composable
 private fun LensWords(content: MapCardContent) {
-    val title = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    val typography = MaterialTheme.typography
+    val title =
+        if (content.isNumber) {
+            typography.titleLarge.inLens().copy(fontWeight = FontWeight.Bold)
+        } else {
+            typography.titleSmall.inLens().copy(fontWeight = FontWeight.SemiBold)
+        }
     Column(
         Modifier.offset(y = if (content.below == null) LENS_LINE / 2 else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FittingMarquee(
-            remember(content) { titleWithClimb(content) },
-            title,
-            spoken = if (content.climb == null) content.spoken else titleWithClimb(content).text,
-        )
+        val line = Modifier.lineHeight(title)
+        Box(if (content.spoken == content.title) line else line.said(content.spoken)) {
+            FittingMarquee(content.title, title)
+        }
         content.below?.let { LensBelow(it) }
-    }
-}
-
-// "4.2 km ↗ 202 m", the climb smaller.
-private fun titleWithClimb(content: MapCardContent) = buildAnnotatedString {
-    append(content.title)
-    content.climb?.let {
-        append("  ")
-        withStyle(SpanStyle(fontSize = CLIMB_SHARE.em, fontWeight = FontWeight.Medium)) { append(it) }
     }
 }
 
@@ -139,5 +141,6 @@ private fun MainButton(icon: Int, label: Int, fill: RoundLook.Fill, onClick: () 
 }
 
 private const val FADE_MS = 200
-private const val CLIMB_SHARE = 0.85f
+private const val WORDS_FROM = 0.5f
+private const val BUTTON_TO = 0.2f
 private val RING = 26.dp

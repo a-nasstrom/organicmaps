@@ -1,5 +1,9 @@
 package app.organicmaps.wear.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +18,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -88,19 +95,55 @@ internal fun Navigator.goBack(step: RouteStep) = when (step) {
 }
 
 /** "↗ 46 m", null without a climb. */
-@Composable
 private fun climbText(ascent: Double?): String? = ascent?.takeIf { it > 0 }?.let { "↗ " + PlaceTexts.altitudeValue(it) }
 
-/** The card of a [step]: its words open the route's overview once it is built. */
+/**
+ * The card of a step of the way to go, over the map without one too: it comes and goes, the lens rising and falling, at
+ * once where another card takes its place. Its words open the route's overview once it is built.
+ */
 @Composable
-internal fun BoxScope.RouteCard(navigator: Navigator, step: RouteStep, places: MapCardPlaces, links: MapLinks) {
-    val isBuilt = step == RouteStep.Ready || step == RouteStep.Starting
-    MapCard(
-        cardContent(navigator, step),
-        places,
-        onOpen = links.route.takeIf { isBuilt },
-        onMain = { if (step == RouteStep.Ready) navigator.start() else links.search() },
-    )
+internal fun BoxScope.RouteCard(state: AppState, places: MapCardPlaces, links: MapLinks) {
+    val navigator = state.navigator
+    val step = state.routeStep
+    val last = remember { LastCard() }
+    if (step != null) {
+        last.content = cardContent(navigator, step)
+        last.places = places
+    }
+    // Beside a panel the button is not over the lens, for a moment only; the panel of a way begun comes at once.
+    val hasPanel = (places.besidePanel ?: last.places?.besidePanel) != null
+    val isAtOnce = LocalReduceMotion.current || state.hasOverMap || hasPanel
+    val progress =
+        animateFloatAsState(
+            if (step != null) 1f else 0f,
+            if (isAtOnce) snap() else tween(OPEN_MS, easing = FastOutSlowInEasing),
+            label = "card",
+        )
+    if (step == null && (isAtOnce || progress.value == 0f)) return
+    // Leaving, it holds no place on the map any more.
+    CompositionLocalProvider(LocalMapControls provides LocalMapControls.current.takeIf { step != null }) {
+        MapCard(
+            last.content ?: return@CompositionLocalProvider,
+            last.places ?: return@CompositionLocalProvider,
+            CardGrowth { if (isAtOnce) 1f else progress.value },
+            onOpen = links.route.takeIf { step.isBuilt },
+            onMain = { step.act(navigator, links) },
+        )
+    }
+}
+
+private val RouteStep?.isBuilt: Boolean get() = this == RouteStep.Ready || this == RouteStep.Starting
+
+private fun RouteStep?.act(navigator: Navigator, links: MapLinks) = when (this) {
+    RouteStep.Ready -> navigator.start()
+    is RouteStep.Ask -> links.search()
+    else -> Unit
+}
+
+/** On the screen while it goes. */
+private class LastCard {
+    var content: MapCardContent? = null
+    var places: MapCardPlaces? = null
 }
 
 @Composable
@@ -137,8 +180,16 @@ private fun cardContent(navigator: Navigator, step: RouteStep): MapCardContent {
             val isRuler = navigator.type == RouteType.RULER
             MapCardContent(
                 length,
-                climb = climbText(navigator.route?.elevation?.ascent),
-                below = if (isRuler) null else PlaceTexts.interval(LocalContext.current, minutes),
+                isNumber = true,
+                below =
+                    if (isRuler) {
+                        null
+                    } else {
+                        listOfNotNull(
+                            climbText(navigator.route?.elevation?.ascent),
+                            PlaceTexts.interval(LocalContext.current, minutes),
+                        ).joinToString(SEPARATOR)
+                    },
                 main = if (navigator.canStart) MapCardContent.Main.Start(navigator.type.icon) else null,
             )
         }

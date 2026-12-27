@@ -5,6 +5,8 @@ import SwiftUI
 struct MapCardPlate: ViewModifier {
   @Environment(\.palette) private var palette
   let isBesidePanel: Bool
+  /// Of its width, from around the button alone; its place for the map is the whole one from the start.
+  var share = 1.0
 
   /// Around the button, 5 points from its disc.
   static let height: CGFloat = 50
@@ -15,7 +17,15 @@ struct MapCardPlate: ViewModifier {
       .padding(.trailing, isBesidePanel ? 6 : Self.height)
       .padding(.vertical, 5)
       .frame(minHeight: isBesidePanel ? 0 : Self.height)
-      .background(palette.panel, in: RoundedRectangle(cornerRadius: isBesidePanel ? 14 : Self.height / 2))
+      .background(alignment: .trailing) {
+        GeometryReader { geometry in
+          let width = geometry.size.width
+          RoundedRectangle(cornerRadius: isBesidePanel ? 14 : Self.height / 2)
+            .fill(palette.panel)
+            .frame(width: isBesidePanel ? width : Self.height + max(share, 0) * (width - Self.height))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }
   }
 }
 
@@ -34,25 +44,36 @@ struct MapCardContent: Hashable {
   }
 
   let title: Line
+  /// The title is what a route is chosen by, its length: large.
+  var isNumber = false
   /// Without it the title is in the middle of the height.
   var details: Line?
   var main: Main?
 }
 
 /// Two lines of words and one round main button, in the place of the dial of a place's card; the cross is at the
-/// screen's top. From one content to the next the card stays, they cross-fade.
-struct MapCard: View {
+/// screen's top. From one content to the next the card stays, they cross-fade. It grows out of its button and goes back
+/// into it: by `share` the plate, the words once there is room for them.
+struct MapCard: View, Animatable {
   @Environment(\.palette) private var palette
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.layoutDirection) private var layoutDirection
   let content: MapCardContent
   /// Too narrow for the button beside the words, it is under them.
   let isBesidePanel: Bool
   /// Whether Double Tap is the card's.
   let isMain: Bool
+  /// How much of the card has come.
+  var share: Double
+  /// Nothing of it is pressed or read any more; the button goes last.
+  let isLeaving: Bool
   /// A tap on the words.
   var onOpen: (() -> Void)?
   let onMain: () -> Void
+
+  nonisolated var animatableData: Double {
+    get { share }
+    set { share = newValue }
+  }
 
   var body: some View {
     Group {
@@ -67,11 +88,18 @@ struct MapCard: View {
         words.overlay(alignment: .trailing) { button }
       }
     }
-    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: content)
+    .allowsHitTesting(!isLeaving)
+    .accessibilityHidden(isLeaving)
+  }
+
+  /// Of what comes or goes in this part of the card's way.
+  private func opacity(from start: Double, to end: Double) -> Double {
+    min(max((share - start) / (end - start), 0), 1)
   }
 
   private var words: some View {
-    Group {
+    // Not a Group: the plate is one for both, it does not fade with the words.
+    ZStack {
       if let onOpen {
         Button(action: onOpen) { lines }
           .buttonStyle(.touchTarget(top: 6, leading: 10, bottom: 6))
@@ -80,17 +108,20 @@ struct MapCard: View {
         lines
       }
     }
-    .modifier(MapCardPlate(isBesidePanel: isBesidePanel))
+    .opacity(opacity(from: 0.5, to: 1))
+    .modifier(MapCardPlate(isBesidePanel: isBesidePanel, share: share))
+    .opacity(isLeaving ? opacity(from: 0, to: 0.2) : 1)
   }
 
   private var lines: some View {
     ZStack(alignment: .leading) {
       VStack(alignment: .leading, spacing: 0) {
-        line(content.title)
-          .font(.footnote.weight(.semibold))
+        line(content.title, fitScale: 0.7)
+          .font(content.isNumber ? .title3.weight(.bold) : .footnote.weight(.semibold))
         if let details = content.details {
-          line(details)
-            .font(.caption2)
+          // Under a number other numbers, most often too long: of one size, they run.
+          line(details, fitScale: content.isNumber ? 1 : 0.7)
+            .font(content.isNumber ? .footnote : .caption2)
             .foregroundStyle(.secondary)
         }
       }
@@ -100,8 +131,8 @@ struct MapCard: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func line(_ line: MapCardContent.Line) -> some View {
-    MarqueeText(text: line.text, fitScale: 0.7, spoken: line.spoken)
+  private func line(_ line: MapCardContent.Line, fitScale: CGFloat) -> some View {
+    MarqueeText(text: line.text, fitScale: fitScale, spoken: line.spoken)
   }
 
   private var button: some View {
@@ -113,6 +144,7 @@ struct MapCard: View {
       }
     }
     .frame(width: MapCardPlate.height, height: MapCardPlate.height)
+    .opacity(isLeaving ? opacity(from: 0, to: 0.2) : 1)
   }
 
   @ViewBuilder private func face(_ main: MapCardContent.Main) -> some View {

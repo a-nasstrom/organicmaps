@@ -38,26 +38,96 @@ extension Navigator {
   }
 }
 
+/// The card of a step of the way to go, over the map without one too: it grows out of its button and goes back into it.
 struct RouteCard: View {
-  @EnvironmentObject private var app: AppModel
-  @EnvironmentObject private var navigator: Navigator
-  let step: RouteStep
-  let isBesidePanel: Bool
-
-  var body: some View {
-    MapCard(content: content, isBesidePanel: isBesidePanel, isMain: app.path.isEmpty, onOpen: onOpen, onMain: onMain)
-      .onChange(of: step == .building, initial: true) { _, isBuilding in
-        if isBuilding {
-          AccessibilityNotification.Announcement(L("watch_route_calculating")).post()
-        }
-      }
+  /// What else is at the bottom of the map.
+  enum Other: Equatable {
+    /// The same plate in the same place: the one becomes the other.
+    case place
+    case card
   }
 
-  private var onOpen: (() -> Void)? {
+  private struct Shown: Equatable {
+    let step: RouteStep
+    let content: MapCardContent
+    /// The panel beside, nil without it.
+    let panelWidth: CGFloat?
+  }
+
+  private struct Asked: Equatable {
+    let card: Shown?
+    let other: Other?
+  }
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.layoutDirection) private var layoutDirection
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  let step: RouteStep?
+  let other: Other?
+  let panelWidth: CGFloat?
+  /// From the screen's sides without a panel.
+  let inset: CGFloat
+
+  /// On the screen: the last one while it goes.
+  @State private var shown: Shown?
+  @State private var share = 0.0
+
+  var body: some View {
+    let asked = Asked(card: step.map { Shown(step: $0, content: content(of: $0), panelWidth: panelWidth) }, other: other)
+    let isLeaving = asked.card == nil
+    Group {
+      if let shown {
+        MapCard(content: shown.content, isBesidePanel: shown.panelWidth != nil, isMain: app.path.isEmpty && !isLeaving,
+                share: share, isLeaving: isLeaving, onOpen: onOpen(at: shown.step)) { onMain(at: shown.step) }
+          .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
+          .padding(layoutDirection == .rightToLeft ? .trailing : .leading, shown.panelWidth ?? 0)
+          .overMap(!isLeaving)
+      }
+    }
+    .onChange(of: asked, initial: true, change)
+    .onChange(of: step == .building, initial: true) { _, isBuilding in
+      if isBuilding {
+        AccessibilityNotification.Announcement(L("watch_route_calculating")).post()
+      }
+    }
+  }
+
+  private func change(from old: Asked, to new: Asked) {
+    if let card = new.card {
+      // From one step to the next the words and the button cross-fade.
+      let isNext = old.card != nil && old.card?.panelWidth == card.panelWidth
+      withAnimation(isNext && !reduceMotion ? .easeInOut(duration: 0.2) : nil) { shown = card }
+      move(to: 1, atOnce: old.other == .place || card.panelWidth != nil)
+    } else if let shown {
+      // Beside a panel its button is not in the plate, for a moment only; the panel of a way begun comes at once.
+      move(to: 0, atOnce: new.other != nil || (panelWidth ?? shown.panelWidth) != nil)
+    }
+  }
+
+  private func move(to share: Double, atOnce: Bool) {
+    guard share != self.share else { return }
+    let isGoing = share == 0
+    if atOnce || reduceMotion {
+      self.share = share
+      shown = isGoing ? nil : shown
+      return
+    }
+    // As a dial's buttons out of its main one.
+    withAnimation(.spring(duration: 0.3, bounce: 0.2)) {
+      self.share = share
+    } completion: {
+      if isGoing, self.share == 0 {
+        shown = nil
+      }
+    }
+  }
+
+  private func onOpen(at step: RouteStep) -> (() -> Void)? {
     step == .ready || step == .starting ? { app.path.append(.routeOverview) } : nil
   }
 
-  private func onMain() {
+  private func onMain(at step: RouteStep) {
     if step == .ready {
       navigator.start()
     } else {
@@ -65,7 +135,7 @@ struct RouteCard: View {
     }
   }
 
-  private var content: MapCardContent {
+  private func content(of step: RouteStep) -> MapCardContent {
     switch step {
     case .ask(let kind):
       return MapCardContent(title: .init(text: L(kind == .start ? "choose_start_location" : "choose_destination")),
@@ -80,12 +150,13 @@ struct RouteCard: View {
     case .starting:
       return MapCardContent(title: waiting, details: .init(text: length), main: .wait)
     case .ready:
-      let climb = navigator.elevation.flatMap { $0.ascent > 0 ? "  ↗ " + Measurement.altitude($0.ascent) : nil }
+      let climb = navigator.elevation.flatMap { $0.ascent > 0 ? "↗ " + Measurement.altitude($0.ascent) : nil }
+      let time = Duration.seconds(navigator.timeSeconds).formattedForRoute
       // The ruler only measures: neither a time nor a start.
       let type = navigator.destination?.type ?? navigator.preferredType
-      return MapCardContent(title: .init(text: length + (climb ?? "")),
+      return MapCardContent(title: .init(text: length), isNumber: true,
                             details: type == .ruler ? nil
-                              : .init(text: Duration.seconds(navigator.timeSeconds).formattedForRoute),
+                              : .init(text: [climb, time].compactMap { $0 }.joined(separator: " · ")),
                             main: type.isNavigable ? .start(systemImage: type.systemImage) : nil)
     }
   }

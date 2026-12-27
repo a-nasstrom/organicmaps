@@ -112,13 +112,10 @@ internal fun Marquee(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
-) = Marquee(AnnotatedString(text), modifier, style, color)
-
-@Composable
-private fun Marquee(text: AnnotatedString, modifier: Modifier, style: TextStyle, color: Color) {
+) {
     Text(
         text,
-        modifier = modifier.marquee().saidInWords(text.text),
+        modifier = modifier.marquee().saidInWords(text),
         style = style,
         color = color,
         maxLines = 1,
@@ -131,21 +128,7 @@ private fun Marquee(text: AnnotatedString, modifier: Modifier, style: TextStyle,
  * tile (S15), as on watchOS.
  */
 @Composable
-internal fun FittingMarquee(
-    text: String,
-    style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified,
-    spoken: String = text,
-) = FittingMarquee(AnnotatedString(text), style, color, spoken)
-
-/** The sizes of its spans are relative to the line's. */
-@Composable
-internal fun FittingMarquee(
-    text: AnnotatedString,
-    style: TextStyle,
-    color: Color = Color.Unspecified,
-    spoken: String = text.text,
-) {
+internal fun FittingMarquee(text: String, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
     // The width it is given, read after layout: no SubcomposeLayout (BoxWithConstraints), which a button's label,
     // measured by its intrinsics, cannot hold.
     var available by remember { mutableIntStateOf(0) }
@@ -158,11 +141,7 @@ internal fun FittingMarquee(
     }
     Marquee(
         text,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .onSizeChanged { available = it.width }
-                .then(if (spoken == text.text) Modifier else Modifier.said(spoken)),
+        modifier = Modifier.fillMaxWidth().onSizeChanged { available = it.width },
         style = fitted,
         color = color,
     )

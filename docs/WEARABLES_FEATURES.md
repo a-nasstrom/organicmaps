@@ -382,18 +382,27 @@ one round button, and one cross at the top right, in the place of "my position",
 | An end is asked for | "Destination" or "Start point", "tap the map" | blue: the search | asks no more |
 | The position is waited for, to build from it | "Finding GPS" | the system's spinner | drops the finish |
 | The route is built | "Building…", the finish's name | the spinner | drops the route |
-| It is ready | its length and climb, its time | green, the way of travel: starts | drops the route |
+| It is ready | its length, large; its climb and time | green, the way of travel: starts | drops the route |
 | Go waits for a recent position | "Finding GPS", the length | the spinner | ends the wait, the route stays |
 
 Rules:
 - A tap on the words of a built route opens its overview; at the other steps the words take the tap, not the map.
 - The last opened is over the card: a point being chosen, a place, a trail. Its cross closes it, and the card is back.
 - From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
+- It comes and goes as a dial does, for 0.3 s (watchOS) or 0.25 s (Wear OS), at once with Reduce Motion. watchOS: the
+  plate grows out of the round button to the left, then the words fade in; the cross takes it back into the button,
+  which goes last. Wear OS: the button appears by the rim and the lens rises from the lower edge. The button takes taps
+  from the first frame, and the map keeps clear of the whole card at once. Where another card takes its place, or the
+  place's one becomes it on watchOS, and beside a panel nothing grows.
+- The climb and the time are one line, "↗ 1240 m · 7 h 45 min": too long, it runs as every line, with Reduce Motion it
+  ends in an ellipsis. The large length stands still. Without heights the time is alone.
+- Over the phone's route, shown or guiding, the card and its cross are alone: the route's own buttons are back after it.
 - A route by the roads shows its start, stops and finish as soon as it is built, the finish with its flag: the map moves
   once, and the line comes where they are. Only where the route would be shown whole: one changed on the map leaves the
   map as it is. Not built, by the cross or a failure, the map goes back to following, unless the user moved it.
 - A trail, a track and the phone's route are on the map already: it stays until the route is there.
-- The ruler has neither a time nor a start. Without a name "Building…" is alone, in the middle of the height.
+- The ruler has its length alone, neither a time nor a start. Without a name "Building…" is alone, in the middle of the
+  height.
 - Beside the usual panel, only while the phone's route is taken over, the card is narrow and the button under it, as the
   place's card. The panel goes on with its numbers; with the small one the mark is raised beside the clock.
 - The main action is the card's button, none while it waits.
@@ -404,12 +413,14 @@ Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is 
 `UserLayer_FinishOfRouteBuilt`.
 
 watchOS: `MapCard.swift` (`MapCardPlate`, the place's card too; `MapCardContent`, `MapCard`), `NavigationRoute.swift`
-(`RouteStep`, `Navigator.step`, `goBack`, `RouteCard`), `Navigator.plannedPoints`, `MapModel.setPlanned`.
+(`RouteStep`, `Navigator.step`, `goBack`, `RouteCard`: its growth), `Navigator.plannedPoints`, `MapModel.setPlanned`.
 
-Wear OS: `MapCard.kt` (`MapCardContent`, `MapCard`: the lens and the button at its end by the rim), `RouteBars.kt`
-(`RouteStep`, `routeStep`, `goBack`, `RouteCard`), `Navigator.plannedFinish`, `PlanOnMap`. Tests: `RouteStepTest`.
+Wear OS: `MapCard.kt` (`MapCardContent`, `MapCard`: the lens and the button at its end by the rim; `CardGrowth`),
+`RouteBars.kt` (`RouteStep`, `routeStep`, `goBack`, `RouteCard`), `Navigator.plannedFinish`, `PlanOnMap`. Tests:
+`RouteStepTest`.
 
-By hand: "Route from" on a place, then the search or a tap on another one; "Route to" with the location cleared.
+By hand: "Route from" on a place, then the search or a tap on another one; "Route to" with the location cleared;
+a route of over 20 km through the mountains, its second line.
 
 ## Stops while navigating
 
@@ -2374,6 +2385,7 @@ by itself. The setting is followed at once, without a restart.
 | The position, and the map's turns along the way | glide on: it is the user who moves | glide on |
 | The place's dial, the zoom button | open and fold at once | fade in their places in 0.15 s |
 | From one step of the way to a route to the next | the card's words and button change at once | the same |
+| The card of the way to a route, as it comes and goes | at once | at once |
 | The countdown | the number and the ring change each second | the numbers fade without the growth, the ring shortens |
 | The ring of a long tap | whole at once | fills: it tells how long to hold |
 | The details of a place, the found round trips, the first page of the metrics | the system's own: at once | at once |

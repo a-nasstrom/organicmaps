@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,9 +21,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -44,7 +49,7 @@ internal fun BoxScope.BottomLens(
     label: Int = R.string.details,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Lens(screen, lines = if (below == null) 1 else 2, onClick, label) {
+    Lens(LensPlace(screen, lines = if (below == null) 1 else 2), onClick, label) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -56,11 +61,15 @@ internal fun BoxScope.BottomLens(
     }
 }
 
-/** The bar itself, for so many [lines]; without [onClick] a touch on it stays there. */
+/**
+ * For so many [lines]; [share] of it has risen from the screen's lower edge, its place for the map is the whole one.
+ */
+internal class LensPlace(val screen: Dp, val lines: Int, val share: () -> Float = { 1f })
+
+/** The bar itself; without [onClick] a touch on it stays there. */
 @Composable
 internal fun BoxScope.Lens(
-    screen: Dp,
-    lines: Int,
+    place: LensPlace,
     onClick: (() -> Unit)?,
     label: Int = R.string.details,
     content: @Composable BoxScope.() -> Unit,
@@ -75,9 +84,13 @@ internal fun BoxScope.Lens(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .then(touches)
-                .height(lensHeight(screen, isRound, lines))
+                .height(lensHeight(place.screen, isRound, place.lines))
                 .overMap()
-                .background(palette.panel.copy(alpha = ALPHA)),
+                .graphicsLayer {
+                    translationY = (1 - place.share()) * size.height
+                    clip = true
+                    this.shape = shape
+                }.background(palette.panel.copy(alpha = ALPHA)),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(
@@ -90,11 +103,18 @@ internal fun BoxScope.Lens(
 
 /** The line under the first, paler. */
 @Composable
-internal fun LensBelow(text: String) = FittingMarquee(
-    text,
-    MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
-    palette.primaryText.copy(alpha = MUTED_ALPHA),
-)
+internal fun LensBelow(text: String) {
+    val style = MaterialTheme.typography.bodySmall.inLens()
+    Box(Modifier.lineHeight(style)) { FittingMarquee(text, style, palette.primaryText.copy(alpha = MUTED_ALPHA)) }
+}
+
+/** In the direction of its own words: the map around is from the left to the right in every language. */
+internal fun TextStyle.inLens() = copy(textAlign = TextAlign.Center, textDirection = TextDirection.Content)
+
+/** As high as the [style] says: the letters of some languages are higher, the line under them would leave the lens. */
+@Composable
+internal fun Modifier.lineHeight(style: TextStyle): Modifier =
+    height(with(LocalDensity.current) { style.lineHeight.toDp() }).wrapContentHeight(unbounded = true)
 
 @Composable
 internal fun LensDistance(meters: Double) = Text(

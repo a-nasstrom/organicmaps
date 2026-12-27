@@ -176,7 +176,7 @@ private fun BackFromMap(state: AppState, links: MapLinks) {
     }
 }
 
-private val AppState.hasOverMap: Boolean
+internal val AppState.hasOverMap: Boolean
     get() = model.picking.isActive || isZoomDialOpen || showsPlaceCard || trails.isShowing
 
 // The cards over the bottom of the map.
@@ -226,7 +226,8 @@ private fun BoxScope.BottomCards(
     } else if (state.trails.preview != null && navigator.phase == Navigator.Phase.IDLE) {
         TrailPreviewBar(state, narrow, panelWidth, links.shownWay)
     } else if (step != null) {
-        RouteCard(navigator, step, MapCardPlaces(narrow, overButton.takeIf { panelWidth > 0.dp }), links)
+        // Below, as it comes and goes.
+        Unit
     } else if (navigator.workout.isRunning || navigator.phase == Navigator.Phase.NAVIGATING) {
         // An outing's numbers are in the panel: nothing at the bottom.
         Unit
@@ -237,6 +238,7 @@ private fun BoxScope.BottomCards(
     } else if (missingMap != null) {
         MissingMapCard(missingMap, state.maps, onClose = state::declineMissingMap, modifier = card)
     }
+    RouteCard(state, MapCardPlaces(narrow, overButton.takeIf { panelWidth > 0.dp }), links)
 }
 
 // In the middle; beside a panel over the whole seen part of the map, up to the rim at the card's lower edge.

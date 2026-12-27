@@ -419,13 +419,9 @@ struct MapScreen: View {
               .opacity(app.isPlaceDialOpen ? 0 : 1)
               .accessibilityHidden(app.isPlaceDialOpen)
               .padding(isRightToLeft ? .trailing : .leading, isPlaceBesidePanel ? panelWidth : 0)
-          } else if showsTrailCard {
-            // Below, with its arrows over it.
+          } else if showsTrailCard || routeStep != nil {
+            // Below: a trail's with its arrows over it, the route's as it comes and goes.
             EmptyView()
-          } else if let routeStep {
-            RouteCard(step: routeStep, isBesidePanel: hasSidePanel)
-              .padding(.horizontal, hasSidePanel ? 0 : placeInset - 6)
-              .padding(isRightToLeft ? .trailing : .leading, hasSidePanel ? panelWidth : 0)
           } else if app.wayPreview != nil, navigator.phase == .idle, navigator.activity == nil {
             WayPreviewCard()
           } else if let node = app.missingMap, app.selection == nil {
@@ -437,6 +433,15 @@ struct MapScreen: View {
         .padding(.horizontal, 6)
         .padding(.bottom, cardBottom(safeArea: geometry.safeAreaInsets.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+      }
+    }
+    .overlay {
+      GeometryReader { geometry in
+        RouteCard(step: routeStep, other: showsPlaceCard ? .place : model.isPicking || showsTrailCard ? .card : nil,
+                  panelWidth: hasSidePanel ? panelWidth : nil, inset: placeInset - 6)
+          .padding(.horizontal, 6)
+          .padding(.bottom, placeInset - geometry.safeAreaInsets.bottom)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
       }
     }
     .overlay {
@@ -562,9 +567,6 @@ struct MapScreen: View {
   private func cardBottom(safeArea: CGFloat) -> CGFloat {
     if showsPlaceCard, !model.isPicking {
       return placeInset + (isPlaceBesidePanel ? MapCardPlate.height : 0) - safeArea
-    }
-    if routeStep != nil {
-      return placeInset - safeArea
     }
     return bottomBarContent == nil ? -safeArea * 0.7 : 6
   }
@@ -1238,10 +1240,10 @@ struct MapControlFrames: PreferenceKey {
 
 extension View {
   /// Lies over the map: what must stay seen keeps clear of it.
-  func overMap() -> some View {
+  func overMap(_ isOver: Bool = true) -> some View {
     background {
       GeometryReader { geometry in
-        Color.clear.preference(key: MapControlFrames.self, value: [geometry.frame(in: .global)])
+        Color.clear.preference(key: MapControlFrames.self, value: isOver ? [geometry.frame(in: .global)] : [])
       }
     }
   }
