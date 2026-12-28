@@ -208,6 +208,33 @@ public:
 
   RouteRelation() = default;
 
+  template <class TSink>
+  void Write(TSink & sink) const
+  {
+    RouteRelationBase::Write(sink);
+
+    WriteVarUint(sink, base::asserted_cast<uint32_t>(m_ftMembers.size()));
+    int32_t prev = 0;
+    for (uint32_t const id : m_ftMembers)
+    {
+      auto const curr = base::asserted_cast<int32_t>(id);
+      WriteVarInt(sink, curr - prev);
+      prev = curr;
+    }
+
+    uint8_t flags = 0;
+    if (!m_relMembers.empty())
+      flags |= HasRelationMembers;
+    if (!m_relParents.empty())
+      flags |= HasParents;
+    WriteToSink(sink, flags);
+
+    if (!m_relMembers.empty())
+      WriteVarUInt32SortedShortArray(m_relMembers, sink);
+    if (!m_relParents.empty())
+      WriteVarUInt32SortedShortArray(m_relParents, sink);
+  }
+
   /// @todo Use RecordReader + buffers?
   template <class TSource>
   void Read(TSource & src)
@@ -243,6 +270,8 @@ private:
   std::vector<uint32_t> m_ftMembers;
   ShortArray m_relMembers;
   ShortArray m_relParents;
+
+  friend class RelationBuilder;
 };
 
 }  // namespace feature

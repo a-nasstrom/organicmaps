@@ -21,6 +21,7 @@
 // #include "generator/node_mixer.hpp"
 #include "generator/restriction_writer.hpp"
 #include "generator/road_access_generator.hpp"
+#include "generator/route_relations.hpp"
 
 #include "platform/platform.hpp"
 
@@ -114,6 +115,8 @@ TranslatorCountry::TranslatorCountry(std::shared_ptr<FeatureProcessorInterface> 
                                                                cache->GetCache()));
   collectors->Append(std::make_shared<AddressesCollector>(info.GetIntermediateFileName(ADDR_INTERPOL_FILENAME)));
 
+  collectors->Append(std::make_shared<RouteRelationsCollector>(info.GetIntermediateFileName(ROUTE_RELATIONS_FILENAME)));
+
   if (affiliation)
     collectors->Append(std::make_shared<CrossMwmOsmWaysCollector>(info.m_intermediateDir, affiliation));
 
@@ -137,6 +140,9 @@ std::shared_ptr<TranslatorInterface> TranslatorCountry::Clone() const
 
 void TranslatorCountry::Preprocess(OsmElement & element)
 {
+  if (element.IsRelation())
+    m_collector->CollectRawRelation(element);
+
   // Here we can add new tags to the elements!
   m_tagReplacer->Process(element);
   m_tagAdmixer->Process(element);

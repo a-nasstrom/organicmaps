@@ -1468,4 +1468,12 @@ void GetNameAndType(OsmElement * p, FeatureBuilderParams & params, TypesFilterFn
   // hotel stars, opening hours, cuisine, ...
   ForEachTag(p, MetadataTagProcessor(params));
 }
+
+void GetNames(OsmElement const & element, FeatureBuilderParams & params)
+{
+  NamesExtractor namesExtractor(params);
+  for (auto const & tag : element.m_tags)
+    namesExtractor(std::string(tag.m_key), std::string(tag.m_value));
+  namesExtractor.Finish();
+}
 }  // namespace ftype

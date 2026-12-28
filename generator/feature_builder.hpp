@@ -40,6 +40,7 @@ public:
     uint32_t m_ptsSimpMask = 0;
     PointSeq m_innerPts;
     PointSeq m_innerTrg;
+    std::vector<uint32_t> m_relations;  // Sorted indices of relations.
     Buffer m_buffer;
   };
 

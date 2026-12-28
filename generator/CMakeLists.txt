@@ -186,6 +186,8 @@ set(SRC
   restriction_writer.hpp
   road_access_generator.cpp
   road_access_generator.hpp
+  route_relations.cpp
+  route_relations.hpp
   routing_city_boundaries_processor.cpp
   routing_city_boundaries_processor.hpp
   routing_helpers.cpp
@@ -249,6 +251,7 @@ target_link_libraries(${PROJECT_NAME}
     storage
     descriptions
     indexer
+    kml
     glaze::glaze
     expat::expat
     tess2

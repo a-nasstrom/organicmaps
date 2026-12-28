@@ -7,6 +7,7 @@
 #include "generator/gen_mwm_info.hpp"
 #include "generator/geometry_holder.hpp"
 #include "generator/region_meta.hpp"
+#include "generator/route_relations.hpp"
 #include "generator/search_index_builder.hpp"
 
 #include "routing/routing_helpers.hpp"
@@ -42,13 +43,15 @@ class FeaturesCollector2 : public FeaturesCollector
 {
 public:
   FeaturesCollector2(std::string const & name, feature::GenerateInfo const & info, DataHeader const & header,
-                     RegionData const & regionData, uint32_t versionDate)
+                     RegionData const & regionData, uint32_t versionDate,
+                     generator::RouteRelationsBuilder const & relations)
     : FeaturesCollector(info.GetTargetFileName(name, FEATURES_FILE_TAG))
     , m_filename(info.GetTargetFileName(name))
     , m_boundaryPostcodesEnricher(info.GetIntermediateFileName(BOUNDARY_POSTCODES_FILENAME))
     , m_header(header)
     , m_regionData(regionData)
     , m_versionDate(versionDate)
+    , m_relations(relations)
   {
     for (size_t i = 0; i < m_header.GetScalesCount(); ++i)
     {
@@ -137,6 +140,7 @@ public:
     {
       FileWriter osm2ftWriter(m_filename + OSM2FEATURE_FILE_EXTENSION);
       m_osm2ft.Write(osm2ftWriter);
+      m_relations.WriteSections(m_filename, m_osm2ft);
     }
   }
 
@@ -281,6 +285,7 @@ public:
     auto & buffer = holder.GetBuffer();
     if (fb.PreSerializeAndRemoveUselessNamesForMwm(buffer))
     {
+      buffer.m_relations = m_relations.GetRelations(fb);
       fb.SerializeForMwm(buffer, m_header.GetDefGeometryCodingParams());
 
       uint32_t const featureId = WriteFeatureBase(buffer.m_buffer, fb);
@@ -351,6 +356,7 @@ private:
   uint32_t m_versionDate;
 
   generator::OsmID2FeatureID m_osm2ft;
+  generator::RouteRelationsBuilder const & m_relations;
 
   indexer::SynonymsHolder m_synonyms;
 
@@ -366,7 +372,14 @@ bool GenerateFinalFeatures(feature::GenerateInfo const & info, std::string const
   LOG(LINFO, ("Calculating middle points"));
   // Store cellIds for middle points.
   CalculateMidPoints midPoints;
-  ForEachFeatureRawFormat(srcFilePath, [&midPoints](FeatureBuilder const & fb, uint64_t pos) { midPoints(fb, pos); });
+  generator::RouteRelationsBuilder relations(
+      mapType == DataHeader::MapType::Country ? info.GetIntermediateFileName(ROUTE_RELATIONS_FILENAME) : std::string());
+  ForEachFeatureRawFormat(srcFilePath, [&](FeatureBuilder const & fb, uint64_t pos)
+  {
+    midPoints(fb, pos);
+    relations.AddFeature(fb);
+  });
+  relations.Freeze();
 
   // Sort features by their middle point.
   midPoints.Sort();
@@ -406,7 +419,7 @@ bool GenerateFinalFeatures(feature::GenerateInfo const & info, std::string const
       SCOPE_GUARD(_, [&]() { Platform::RemoveFileIfExists(info.GetTargetFileName(name, FEATURES_FILE_TAG)); });
       LOG(LINFO, ("Simplifying and filtering geometry for all geom levels"));
 
-      FeaturesCollector2 collector(name, info, header, regionData, info.m_versionDate);
+      FeaturesCollector2 collector(name, info, header, regionData, info.m_versionDate, relations);
       for (auto const & point : midPoints.GetVector())
       {
         ReaderSource<FileReader> src(reader);

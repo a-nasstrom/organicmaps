@@ -19,4 +19,7 @@ using CalculateOriginFnT = std::function<std::optional<m2::PointD>(OsmElement co
 void GetNameAndType(OsmElement * p, FeatureBuilderParams & params,
                     TypesFilterFnT const & filterType = &feature::IsUsefulType,
                     CalculateOriginFnT const & calcOrg = {});
+
+/// Gets only names, for elements that are not features.
+void GetNames(OsmElement const & element, FeatureBuilderParams & params);
 }  // namespace ftype
