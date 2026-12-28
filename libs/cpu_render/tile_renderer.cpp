@@ -29,6 +29,7 @@
 #include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <limits>
@@ -70,8 +71,28 @@ ColorArgb Lighten(ColorArgb color, float fraction)
   return (color & 0xFF000000) | (mix((color >> 16) & 0xFF) << 16) | (mix((color >> 8) & 0xFF) << 8) | mix(color & 0xFF);
 }
 
-// The phone's contour lines are hardly seen on a watch screen, above all the dark style's on dark forest:
-// wider here, and in the dark styles mixed with white.
+// Outdoors every fifth contour line is an index one, bolder and with its height: their color is of the style, all the
+// rest is here. Nearer than some 6 points on a slope of 45 degrees the lines would run together.
+struct ContourSteps
+{
+  int m_minZoom;
+  int32_t m_meters;
+  int32_t m_feet;
+};
+std::array<ContourSteps, 5> constexpr kContourSteps = {
+    {{16, 10, 20}, {15, 20, 50}, {14, 50, 100}, {13, 100, 200}, {terrain::kMinIsolinesZoom, 200, 500}}};
+int32_t constexpr kIndexContour = 5;
+// Of the coarsest class both in meters and in feet (terrain::IsolinesStyle).
+int32_t constexpr kCoarsestContour = 2000;
+
+double constexpr kIndexContourWidth = 1.1;
+double constexpr kContourWidth = 0.7;
+
+ColorArgb constexpr kIndexContourAlpha = 0xB4;
+ColorArgb constexpr kContourAlpha = 0x5C;
+
+// The other styles, as the phone's, but its lines are hardly seen on a watch screen, above all the dark style's: wider
+// here, and in the dark style mixed with white.
 float constexpr kIsolineWidthScale = 1.5f;
 float constexpr kDarkIsolineLighten = 0.35f;
 // As drape: the contour lines just below the shading, which starts the foreground.
@@ -581,11 +602,20 @@ private:
     terrain::IsolinesStyle const style(m_params.m_style, m_zoom, units);
     if (style.GetStep() == 0)
       return;
+    bool const isRanked = MapStyleIsOutdoors(m_params.m_style);
+    auto const steps = std::find_if(kContourSteps.begin(), kContourSteps.end(),
+                                    [&](ContourSteps const & s) { return m_zoom >= s.m_minZoom; });
+    CHECK(steps != kContourSteps.end(), (m_zoom));
+    bool const isImperial = units == measurement_utils::Units::Imperial;
+    int32_t const step = !isRanked ? style.GetStep() : isImperial ? steps->m_feet : steps->m_meters;
     // As drape: feet are marked with the prime, meters go without a unit.
-    char const * const unitSuffix = units == measurement_utils::Units::Imperial ? "′" : "";
-    terrain::TraceIsolines(data, style.GetStep(), units, [&](terrain::Isoline && isoline)
+    char const * const unitSuffix = isImperial ? "′" : "";
+    terrain::TraceIsolines(data, step, units, [&](terrain::Isoline && isoline)
     {
-      auto const * lineRule = style.GetLineRule(isoline.m_altitude);
+      bool const isIndex = isoline.m_altitude % (step * kIndexContour) == 0;
+      // One color and one text of the style for all the ranked ones, those of its coarsest class.
+      int32_t const styled = isRanked ? kCoarsestContour : isoline.m_altitude;
+      auto const * lineRule = style.GetLineRule(styled);
       if (lineRule == nullptr)
         return;
       auto const parts =
@@ -597,13 +627,21 @@ private:
       bool const isDepth = isoline.m_altitude < 0;
       if (isDepth)
         line.m_color = (line.m_color & 0xFF000000) | (ToArgb(style.GetDepthLineColor()) & 0x00FFFFFF);
-      line.m_width *= kIsolineWidthScale;
-      if (MapStyleIsDark(m_params.m_style))
-        line.m_color = Lighten(line.m_color, kDarkIsolineLighten);
+      if (isRanked)
+      {
+        line.m_width = static_cast<float>((isIndex ? kIndexContourWidth : kContourWidth) * m_params.m_visualScale);
+        line.m_color = (line.m_color & 0xFFFFFF) | ((isIndex ? kIndexContourAlpha : kContourAlpha) << 24);
+      }
+      else
+      {
+        line.m_width *= kIsolineWidthScale;
+        if (MapStyleIsDark(m_params.m_style))
+          line.m_color = Lighten(line.m_color, kDarkIsolineLighten);
+      }
       for (auto const & part : parts)
         m_items.push_back({kIsolinesDepth, LinePrimitive{part.m_points, line}});
 
-      auto const * textRule = style.GetPathTextRule(isoline.m_altitude);
+      auto const * textRule = !isRanked || isIndex ? style.GetPathTextRule(styled) : nullptr;
       if (textRule == nullptr)
         return;
       TextStyle text = ToTextStyle(*textRule->primary, m_textScale);

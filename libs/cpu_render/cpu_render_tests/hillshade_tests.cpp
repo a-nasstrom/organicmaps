@@ -7,11 +7,21 @@
 #include "indexer/data_source.hpp"
 
 #include "terrain/terrain_data.hpp"
+#include "terrain/terrain_utils.hpp"
+
+#include "platform/measurement_utils.hpp"
+#include "platform/settings.hpp"
 
 #include "coding/point_coding.hpp"
 
+#include "base/scope_guard.hpp"
+
+#include <algorithm>
 #include <functional>
+#include <set>
+#include <string>
 #include <variant>
+#include <vector>
 
 namespace hillshade_tests
 {
@@ -73,38 +83,113 @@ UNIT_TEST(Hillshade_FlatAndEmpty)
   TEST(RenderHillshade(terrain::TerrainData(), GetTileRect(kTile), 64).m_rgba.empty(), ());
 }
 
+DisplayList RenderTerrain(MapStyle style, std::function<double(double x, double y)> const & height,
+                          measurement_utils::Units units = measurement_utils::Units::Metric)
+{
+  auto const before = measurement_utils::GetMeasurementUnits();
+  SCOPE_GUARD(restore, [before] { settings::Set(settings::kMeasurementUnits, before); });
+  settings::Set(settings::kMeasurementUnits, units);
+  classificator::EnsureStyleLoaded(style);
+  FrozenDataSource const dataSource;
+  TileRenderer::Params params;
+  params.m_style = style;
+  params.m_readTerrain = [&](m2::RectD const &, int, terrain::TerrainData & data) { data = MakeTerrain(height); };
+  return TileRenderer(dataSource, params).Render(kTile);
+}
+
+std::vector<LineStyle> GetLines(DisplayList const & list)
+{
+  std::vector<LineStyle> lines;
+  for (auto const & primitive : list.m_geometry)
+    if (auto const * line = std::get_if<LinePrimitive>(&primitive))
+      lines.push_back(line->m_style);
+  return lines;
+}
+
+std::set<std::string> GetHeights(DisplayList const & list)
+{
+  std::set<std::string> heights;
+  for (auto const & overlay : list.m_overlays)
+    if (overlay.m_kind == OverlayKind::ContourHeight)
+      heights.insert(overlay.m_text);
+  return heights;
+}
+
+// From some 190 m at the west edge of the tile to 810 m at the east one, and from 150 to 850 m with the margin drawn.
+double Slope(double x, double)
+{
+  return 1000 * x;
+}
+
+UNIT_TEST(Contours_ByRank)
+{
+  classificator::Load();
+  for (auto const style :
+       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  {
+    auto const list = RenderTerrain(style, Slope);
+    auto const lines = GetLines(list);
+    // Each 50 m, of them 250, 500 and 750 m are the index ones.
+    TEST_EQUAL(lines.size(), 15, (style));
+    auto const [thin, bold] = std::minmax_element(lines.begin(), lines.end(),
+                                                  [](auto const & a, auto const & b) { return a.m_width < b.m_width; });
+    TEST_LESS(thin->m_width, bold->m_width, (style));
+    TEST_LESS(thin->m_color >> 24, bold->m_color >> 24, (style));
+    TEST_EQUAL(thin->m_color & 0xFFFFFF, bold->m_color & 0xFFFFFF, (style));
+    TEST_EQUAL(std::count_if(lines.begin(), lines.end(), [&](auto const & l) { return l.m_width == bold->m_width; }), 3,
+               (style));
+    TEST_EQUAL(GetHeights(list), (std::set<std::string>{"250", "500", "750"}), (style));
+  }
+  // 623 to 2657 feet, each 100.
+  auto const feet = RenderTerrain(MapStyleOutdoorsLight, Slope, measurement_utils::Units::Imperial);
+  TEST_EQUAL(GetHeights(feet), (std::set<std::string>{"1000′", "1500′", "2000′", "2500′"}), ());
+}
+
+// With "Outdoors" off the lines are those of the phone.
+UNIT_TEST(Contours_OfTheDefaultStyle)
+{
+  classificator::Load();
+  for (auto const style : {MapStyleDefaultLight, MapStyleDefaultDark})
+  {
+    auto const list = RenderTerrain(style, Slope);
+    terrain::IsolinesStyle const isolines(style, kTile.m_zoom, measurement_utils::Units::Metric);
+    size_t count = 0;
+    std::set<std::string> heights;
+    for (int altitude = isolines.GetStep(); altitude < 1000; altitude += isolines.GetStep())
+    {
+      if (altitude < 150 || altitude > 850)
+        continue;
+      ++count;
+      if (isolines.GetPathTextRule(altitude))
+        heights.insert(std::to_string(altitude));
+    }
+    TEST_EQUAL(GetLines(list).size(), count, (style));
+    TEST_EQUAL(GetHeights(list), heights, (style));
+  }
+}
+
 UNIT_TEST(Terrain_WatchStyles)
 {
   classificator::Load();
-  FrozenDataSource const dataSource;
-  auto const render = [&](MapStyle style)
-  {
-    classificator::EnsureStyleLoaded(style);
-    TileRenderer::Params params;
-    params.m_style = style;
-    params.m_readTerrain = [](m2::RectD const &, int, terrain::TerrainData & data)
-    { data = MakeTerrain([](double x, double) { return 1000 * x; }); };
-    return TileRenderer(dataSource, params).Render(kTile);
-  };
-
-  auto const dark = render(MapStyleOutdoorsDark);
+  auto const dark = RenderTerrain(MapStyleOutdoorsDark, Slope);
   for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
   {
-    auto const list = render(style);
+    auto const list = RenderTerrain(style, Slope);
     TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style));
-    size_t shades = 0, contours = 0;
+    size_t shades = 0;
     for (size_t i = 0; i < list.m_geometry.size(); ++i)
     {
-      if (std::holds_alternative<ShadePrimitive>(list.m_geometry[i]))
+      if (auto const * shade = std::get_if<ShadePrimitive>(&list.m_geometry[i]))
+      {
         ++shades;
+        TEST(shade->m_rgba == std::get<ShadePrimitive>(dark.m_geometry[i]).m_rgba, (style));
+      }
       else if (auto const * line = std::get_if<LinePrimitive>(&list.m_geometry[i]))
       {
-        ++contours;
         TEST_NOT_EQUAL(line->m_style.m_color, std::get<LinePrimitive>(dark.m_geometry[i]).m_style.m_color, (style));
       }
     }
     TEST_EQUAL(shades, 1, (style));
-    TEST_GREATER(contours, 0, (style));
   }
 }
 }  // namespace hillshade_tests
