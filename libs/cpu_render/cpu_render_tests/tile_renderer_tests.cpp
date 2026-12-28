@@ -457,6 +457,57 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_CyclewaysOfTrails)
   }
 }
 
+// Cycleways are drawn from zoom 12 on, as the trails: at 11 they are but scraps, with the trails turned on too.
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_NoCyclewaysFromAfar)
+{
+  struct Counts
+  {
+    size_t m_cycleways = 0;
+    size_t m_lines = 0;
+    size_t m_trails = 0;
+  };
+  auto const count = [this](MapStyle style, int zoom, bool trails)
+  {
+    classificator::EnsureStyleLoaded(style);
+    TileRenderer::Params params;
+    params.m_style = style;
+    params.m_relations.cycling = trails;
+    TileRenderer const renderer(m_dataSource, params);
+    auto const cycleway = GetRoadColor(style, zoom, "cycleway");
+    TEST_NOT_EQUAL(cycleway, 0, ("In the style", style, zoom));
+    auto const center = TileAt(m_cityCenter, zoom);
+    Counts counts;
+    for (int dx = -1; dx <= 1; ++dx)
+    {
+      for (int dy = -1; dy <= 1; ++dy)
+      {
+        auto const list = renderer.Render({center.m_x + dx, center.m_y + dy, zoom});
+        counts.m_cycleways += CountLines(list, cycleway);
+        counts.m_lines += GetLineColors(list).size();
+        counts.m_trails += GetTrails(list) != nullptr;
+      }
+    }
+    return counts;
+  };
+  for (auto const style : kOutdoorStyles)
+  {
+    for (bool const trails : {false, true})
+    {
+      auto const far = count(style, 11, trails), near = count(style, 12, trails);
+      TEST_EQUAL(far.m_cycleways, 0, (style, trails));
+      TEST_GREATER(far.m_lines, 0, ("Streets stay", style, trails));
+      TEST_GREATER(near.m_cycleways, 0, (style, trails));
+      TEST_EQUAL(near.m_trails > 0, trails, (style));
+    }
+  }
+  // With "Outdoors" off the phone's style has none there either.
+  for (auto const style : {MapStyleDefaultLight, MapStyleDefaultDark})
+  {
+    classificator::EnsureStyleLoaded(style);
+    TEST_EQUAL(GetRoadColor(style, 11, "cycleway"), 0, (style));
+  }
+}
+
 // The bright dashes of Neon Blue's paths are translucent on a trail's band, and only there.
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_PathsOnTrails)
 {

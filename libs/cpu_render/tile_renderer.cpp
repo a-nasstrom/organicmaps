@@ -60,6 +60,8 @@ int constexpr kRelationsMinZoom = 12;
 // From here out the dashes of the paths and tracks of a forest run together into noise, and say nothing: only the
 // routes along them are drawn.
 int constexpr kNoPathsMaxZoom = 12;
+// From here out a town's cycleways are but scraps.
+int constexpr kNoCyclewaysMaxZoom = 11;
 // The terrain is read wider than the tile, as drape's GetTerrainReadRect: contour lines end on the edge
 // of the read mesh, and the shading needs the heights around the tile.
 double constexpr kTerrainReadScale = 1.6;
@@ -564,6 +566,8 @@ private:
       roadWidth = std::max(roadWidth, style.m_width);
       if (m_zoom <= kNoPathsMaxZoom && (isPath || isCalmed) && !style.m_dashes.empty())
         continue;
+      if (m_zoom <= kNoCyclewaysMaxZoom && types.HasWithSubclass(m_cycleway))
+        continue;
       for (auto const & part : parts)
         m_items.push_back({GetDepth(f, rule->priority, 0), LinePrimitive{part.m_points, style}});
     }
@@ -867,6 +871,7 @@ private:
   ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
   ftypes::IsPlaceChecker const & m_isPlace = ftypes::IsPlaceChecker::Instance();
   ftypes::IsSquareChecker const & m_isSquare = ftypes::IsSquareChecker::Instance();
+  uint32_t const m_cycleway = classif().GetTypeByPath({"highway", "cycleway"});
 };
 }  // namespace
 
