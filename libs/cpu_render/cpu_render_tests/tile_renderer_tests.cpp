@@ -297,9 +297,9 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_NoPathsFromAfar)
   TEST_GREATER(countLines(12, {}), 0, ());
 }
 
-// Of the phone and of the watches.
-MapStyle constexpr kOutdoorStyles[] = {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue,
-                                       MapStyleOutdoorsRoadster};
+// The phone's and the watches' own.
+MapStyle constexpr kOutdoorStyles[] = {MapStyleOutdoorsLight,    MapStyleOutdoorsDark,       MapStyleOutdoorsNeonBlue,
+                                       MapStyleOutdoorsRoadster, MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark};
 
 LineLayerPrimitive const * GetTrails(DisplayList const & list)
 {
@@ -329,7 +329,8 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
   for (int const zoom : {12, 14, 17})
   {
     auto const dark = render(MapStyleOutdoorsDark, true /* trails */, zoom);
-    for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+    for (auto const style :
+         {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster, MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark})
     {
       auto const list = render(style, true /* trails */, zoom);
       TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style, zoom));

@@ -63,6 +63,8 @@ int constexpr kNoPathsMaxZoom = 12;
 double constexpr kTerrainReadScale = 1.6;
 // The hill shading is smooth: a pixel per this many tile pixels is enough and four times cheaper.
 uint32_t constexpr kShadeDownscale = 2;
+// The phone's shadows turn the watch's dark ground black: a share of their opacity.
+double constexpr kDarkShadeStrength = 0.7;
 // Mixes the color with white by the fraction, keeping its alpha.
 ColorArgb Lighten(ColorArgb color, float fraction)
 {
@@ -88,8 +90,13 @@ int32_t constexpr kCoarsestContour = 2000;
 double constexpr kIndexContourWidth = 1.1;
 double constexpr kContourWidth = 0.7;
 
-ColorArgb constexpr kIndexContourAlpha = 0xB4;
-ColorArgb constexpr kContourAlpha = 0x5C;
+ColorArgb GetContourAlpha(MapStyle style, bool isIndex)
+{
+  // Its lines are of light sand, the brightest over their ground.
+  if (style == MapStyleOutdoorsWatchDark)
+    return isIndex ? 0x80 : 0x3A;
+  return isIndex ? 0xB4 : 0x5C;
+}
 
 // The other styles, as the phone's, but its lines are hardly seen on a watch screen, above all the dark style's: wider
 // here, and in the dark style mixed with white.
@@ -598,7 +605,8 @@ private:
   // Contour lines and hill shading from the terrain files, as drape's RuleDrawer::DrawTerrain.
   void AddTerrain(terrain::TerrainData const & data)
   {
-    auto shade = RenderHillshade(data, m_rect, m_list.m_tileSizePx / kShadeDownscale);
+    auto shade = RenderHillshade(data, m_rect, m_list.m_tileSizePx / kShadeDownscale,
+                                 m_params.m_style == MapStyleOutdoorsWatchDark ? kDarkShadeStrength : 1);
     if (!shade.m_rgba.empty())
       m_items.push_back({kShadeDepth, std::move(shade)});
 
@@ -634,7 +642,7 @@ private:
       if (isRanked)
       {
         line.m_width = static_cast<float>((isIndex ? kIndexContourWidth : kContourWidth) * m_params.m_visualScale);
-        line.m_color = (line.m_color & 0xFFFFFF) | ((isIndex ? kIndexContourAlpha : kContourAlpha) << 24);
+        line.m_color = (line.m_color & 0xFFFFFF) | (GetContourAlpha(m_params.m_style, isIndex) << 24);
       }
       else
       {

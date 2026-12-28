@@ -9,15 +9,20 @@
 
 #include "base/scope_guard.hpp"
 
+#include <iterator>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
-// The styles of the watches' views: outdoors dark in other colors, from a file that the phone apps do not have.
+// The styles of the watches' views: outdoors in other colors, from a file that the phone apps do not have.
 namespace watch_styles_tests
 {
 using namespace drule;
+
+MapStyle constexpr kWatchStyles[] = {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster, MapStyleOutdoorsWatchLight,
+                                     MapStyleOutdoorsWatchDark};
 
 void ClearColors(std::optional<CaptionRule> & rule)
 {
@@ -58,7 +63,8 @@ UNIT_TEST(WatchStyles_DifferFromOutdoorsOnlyInColors)
   auto const watch = DecodeRules(MapStyleOutdoorsNeonBlue);
   using StyleAndName = std::pair<MapStyle, std::string>;
   for (auto const & [style, name] :
-       {StyleAndName{MapStyleOutdoorsNeonBlue, "neon"}, StyleAndName{MapStyleOutdoorsRoadster, "roadster"}})
+       {StyleAndName{MapStyleOutdoorsNeonBlue, "neon"}, StyleAndName{MapStyleOutdoorsRoadster, "roadster"},
+        StyleAndName{MapStyleOutdoorsWatchLight, "light"}, StyleAndName{MapStyleOutdoorsWatchDark, "dark"}})
     TEST_EQUAL(watch.variants.at(GetStyleReader().GetDrawingRulesVariant(style)), name, (style));
 
   TEST(watch.ruleCounts == outdoors.ruleCounts, ());
@@ -76,17 +82,18 @@ UNIT_TEST(WatchStyles_LoadAloneAndOnlyWhenUsed)
 {
   SCOPE_GUARD(restore, [] { classificator::Load(); });
   classificator::Load();
-  TEST(!classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
-  TEST(!classificator::IsStyleLoaded(MapStyleOutdoorsRoadster), ());
-
-  classificator::EnsureStyleLoaded(MapStyleOutdoorsNeonBlue);
-  TEST(classificator::IsStyleLoaded(MapStyleOutdoorsNeonBlue), ());
-  TEST(!classificator::IsStyleLoaded(MapStyleOutdoorsRoadster), ());
-
-  classificator::EnsureStyleLoaded(MapStyleOutdoorsRoadster);
-  auto const background = [](MapStyle style) { return GetRules(style).GetBgColor(15); };
-  TEST_NOT_EQUAL(background(MapStyleOutdoorsNeonBlue), background(MapStyleOutdoorsRoadster), ());
-  TEST_NOT_EQUAL(background(MapStyleOutdoorsNeonBlue), background(MapStyleOutdoorsDark), ());
+  // Each with its own background, and none like the phone's.
+  std::set<uint32_t> backgrounds;
+  auto const addBackground = [&](MapStyle style) { return backgrounds.insert(GetRules(style).GetBgColor(15)).second; };
+  TEST(addBackground(MapStyleOutdoorsLight) && addBackground(MapStyleOutdoorsDark), ());
+  for (size_t i = 0; i < std::size(kWatchStyles); ++i)
+  {
+    for (size_t j = i; j < std::size(kWatchStyles); ++j)
+      TEST(!classificator::IsStyleLoaded(kWatchStyles[j]), (kWatchStyles[i], kWatchStyles[j]));
+    classificator::EnsureStyleLoaded(kWatchStyles[i]);
+    TEST(classificator::IsStyleLoaded(kWatchStyles[i]), ());
+    TEST(addBackground(kWatchStyles[i]), (kWatchStyles[i]));
+  }
 }
 
 UNIT_TEST(WatchStyles_FreedAndLoadedAgain)
@@ -133,16 +140,22 @@ UNIT_TEST(WatchStyles_FreedAndLoadedAgain)
 
 UNIT_TEST(WatchStyles_Kind)
 {
-  for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  for (auto const style : kWatchStyles)
   {
-    TEST(MapStyleIsDark(style), (style));
     TEST(MapStyleIsOutdoors(style), (style));
     TEST(!MapStyleIsVehicle(style), (style));
-    TEST_EQUAL(GetDarkMapStyleVariant(style), style, ());
-    TEST_EQUAL(GetLightMapStyleVariant(style), MapStyleOutdoorsLight, ());
     // The phones read their style from the settings and have no file for these.
     TEST_EQUAL(MapStyleFromSettings(MapStyleToString(style)), kDefaultMapStyle, ());
   }
+  for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  {
+    TEST(MapStyleIsDark(style), (style));
+    TEST_EQUAL(GetDarkMapStyleVariant(style), style, ());
+    TEST_EQUAL(GetLightMapStyleVariant(style), MapStyleOutdoorsLight, ());
+  }
+  TEST(MapStyleIsDark(MapStyleOutdoorsWatchDark) && !MapStyleIsDark(MapStyleOutdoorsWatchLight), ());
+  TEST_EQUAL(GetDarkMapStyleVariant(MapStyleOutdoorsWatchLight), MapStyleOutdoorsWatchDark, ());
+  TEST_EQUAL(GetLightMapStyleVariant(MapStyleOutdoorsWatchDark), MapStyleOutdoorsWatchLight, ());
   TEST(MapStyleIsOutdoors(MapStyleOutdoorsLight) && MapStyleIsOutdoors(MapStyleOutdoorsDark), ());
   TEST(!MapStyleIsOutdoors(MapStyleDefaultDark) && !MapStyleIsOutdoors(MapStyleVehicleDark), ());
 }

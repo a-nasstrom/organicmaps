@@ -2003,8 +2003,11 @@ Rules:
   violet line fights with the band. Without a trail they stay as they are. The phone's styles are not touched.
 - A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
 - The dashes of a path on a trail's band are translucent in Neon Blue: at full strength they hide the band.
-- Every fifth contour line is bolder and has its height, the rest are thin, pale and without one. A line each 200 m
-  at zoom 11 and 12, then 100, 50, 20 and from zoom 16 on 10 m; in feet 500, 200, 100, 50 and 20 (`kContourSteps`).
+- Every fifth contour line is bolder and has its height, the rest are thin, pale and without one: brown in the light
+  look, sand in the dark one, the hue of the map in the other two; sea depths are blue. A line each 200 m at zoom 11 and
+  12, then 100, 50, 20 and from zoom 16 on 10 m; in feet 500, 200, 100, 50 and 20 (`kContourSteps`).
+- Light and dark have colors of the watches' own: calmer greens, bluer water, an outline around every name, in the dark
+  one weaker shading (`kDarkShadeStrength`). With "Outdoors" off the map and its contour lines are the phone's.
 
 Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
 `outdoor_places.*` (`IsPath`), `LineLayerPrimitive`.
@@ -2016,7 +2019,7 @@ Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt
 Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
 `TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
 `TileRenderer_CyclewaysOfTrails`, `TileRenderer_PathsOnTrails`, `TileRenderer_LineChains`, `Contours_*`,
-`Terrain_WatchStyles`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`,
+`Terrain_WatchStyles`, `WatchStyles_*`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`,
 `TileRasterizerTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The
 trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15), a red
 one in red streets at 46.6600, 14.6280 (zoom 14), a blue one at 46.6120, 14.5900 (zoom 13).

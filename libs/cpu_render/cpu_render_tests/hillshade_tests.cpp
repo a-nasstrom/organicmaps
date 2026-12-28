@@ -83,6 +83,15 @@ UNIT_TEST(Hillshade_FlatAndEmpty)
   TEST(RenderHillshade(terrain::TerrainData(), GetTileRect(kTile), 64).m_rgba.empty(), ());
 }
 
+UNIT_TEST(Hillshade_Strength)
+{
+  auto const terrain = MakeTerrain([](double x, double) { return 1000 * (1 - x); });
+  auto const [fullValue, fullAlpha] = GetMiddle(RenderHillshade(terrain, GetTileRect(kTile), 64));
+  auto const [halfValue, halfAlpha] = GetMiddle(RenderHillshade(terrain, GetTileRect(kTile), 64, 0.5));
+  TEST_ALMOST_EQUAL_ABS(halfAlpha * 2, fullAlpha, 1, ());
+  TEST_EQUAL(halfValue, fullValue, ("Black"));
+}
+
 DisplayList RenderTerrain(MapStyle style, std::function<double(double x, double y)> const & height,
                           measurement_utils::Units units = measurement_utils::Units::Metric)
 {
@@ -125,7 +134,7 @@ UNIT_TEST(Contours_ByRank)
 {
   classificator::Load();
   for (auto const style :
-       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+       {MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
   {
     auto const list = RenderTerrain(style, Slope);
     auto const lines = GetLines(list);
@@ -141,8 +150,23 @@ UNIT_TEST(Contours_ByRank)
     TEST_EQUAL(GetHeights(list), (std::set<std::string>{"250", "500", "750"}), (style));
   }
   // 623 to 2657 feet, each 100.
-  auto const feet = RenderTerrain(MapStyleOutdoorsLight, Slope, measurement_utils::Units::Imperial);
+  auto const feet = RenderTerrain(MapStyleOutdoorsWatchLight, Slope, measurement_utils::Units::Imperial);
   TEST_EQUAL(GetHeights(feet), (std::set<std::string>{"1000′", "1500′", "2000′", "2500′"}), ());
+}
+
+UNIT_TEST(Contours_DepthsAreBlue)
+{
+  classificator::Load();
+  auto const isBlue = [](ColorArgb color) { return (color & 0xFF) > ((color >> 16) & 0xFF) + 0x30; };
+  for (auto const style : {MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark})
+  {
+    for (auto const & line : GetLines(RenderTerrain(style, Slope)))
+      TEST(!isBlue(line.m_color), (style));
+    auto const depths = GetLines(RenderTerrain(style, [](double x, double y) { return -Slope(x, y); }));
+    TEST(!depths.empty(), (style));
+    for (auto const & line : depths)
+      TEST(isBlue(line.m_color), (style));
+  }
 }
 
 // With "Outdoors" off the lines are those of the phone.
@@ -172,7 +196,8 @@ UNIT_TEST(Terrain_WatchStyles)
 {
   classificator::Load();
   auto const dark = RenderTerrain(MapStyleOutdoorsDark, Slope);
-  for (auto const style : {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  for (auto const style :
+       {MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster, MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark})
   {
     auto const list = RenderTerrain(style, Slope);
     TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style));
@@ -182,7 +207,9 @@ UNIT_TEST(Terrain_WatchStyles)
       if (auto const * shade = std::get_if<ShadePrimitive>(&list.m_geometry[i]))
       {
         ++shades;
-        TEST(shade->m_rgba == std::get<ShadePrimitive>(dark.m_geometry[i]).m_rgba, (style));
+        // Weaker on the dark ground of the watch.
+        TEST_EQUAL(shade->m_rgba == std::get<ShadePrimitive>(dark.m_geometry[i]).m_rgba,
+                   style != MapStyleOutdoorsWatchDark, (style));
       }
       else if (auto const * line = std::get_if<LinePrimitive>(&list.m_geometry[i]))
       {
