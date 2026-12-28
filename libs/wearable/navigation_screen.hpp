@@ -168,16 +168,17 @@ bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned);
 // free. Down, the middle; low (IsPositionLow), kAheadHeight, but on a round screen no lower than leaves the way's name
 // under it whole (kWayNameRoom) beside the panel.
 double constexpr kAheadHeight = 0.75;
-// Turned or north up, while the card asks whether to skip a stop passed by (MissedStop::IsAsked): the middle of what
-// the cross and the card leave free. The card is not over the position, and what is behind it is seen.
-double constexpr kAskedHeight = 0.45;
+// Turned or north up, while the card asks whether to skip a stop passed by (MissedStop::IsAsked): so high that what is
+// behind is seen over the card, as far from the cross at the top as the largest round screen needs.
+double constexpr kAskedHeight = 0.36;
 
 m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow,
                              bool isStopAsked = false);
 
 // The zoom once that card comes, the map following the position: from the one shown out, at most so many levels, until
-// the stop is seen over the card, this share farther too, as the user goes on. The one shown when that is not enough,
-// or when the user zoomed lately (MayAutoZoom): the card tells the distance. The auto zoom waits while the card stands.
+// the stop is seen over the card, this share farther too, as the user goes on; at the last level the least share will
+// do. The one shown when that is not enough, or when the user zoomed lately (MayAutoZoom): the card tells the distance.
+// The auto zoom waits while the card stands.
 struct AskedView
 {
   ms::LatLon m_position;
@@ -192,8 +193,9 @@ struct AskedView
   double m_tileSizePx = 0;
 };
 
-double constexpr kAskedZoomLevels = 2;
+double constexpr kAskedZoomLevels = 3;
 double constexpr kAskedSpare = 0.3;
+double constexpr kAskedLeastSpare = 0.1;
 
 double GetAskedZoom(double zoom, AskedView const & view, double secondsSinceZoom,
                     std::function<double(double zoom)> const & getTilt = {});

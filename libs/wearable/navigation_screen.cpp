@@ -414,18 +414,19 @@ double GetAskedZoom(double zoom, AskedView const & view, double secondsSinceZoom
   double const heading = math::DegToRad(view.m_heading);
   m2::PointD const turned(way.x * std::cos(heading) - way.y * std::sin(heading),
                           -way.x * std::sin(heading) - way.y * std::cos(heading));
-  auto const isSeen = [&](double z)
+  auto const isSeen = [&](double z, double spare)
   {
     Tilt const tilt = MakeTilt(getTilt ? getTilt(z) : 0, size.y);
     double const pxPerUnit = view.m_tileSizePx * std::exp2(z) / mercator::Bounds::kRangeX;
-    m2::PointD const stop = position + tilt.Project(turned * (pxPerUnit * (1 + kAskedSpare)));
+    m2::PointD const stop = position + tilt.Project(turned * (pxPerUnit * (1 + spare)));
     return stop.x > view.m_panelWidth * size.x && stop.x < size.x && stop.y > 0 && stop.y < view.m_cardTopPx &&
            (!view.m_isRound || stop.Length(size / 2) < size.x / 2);
   };
-  for (double z = zoom; z >= zoom - kAskedZoomLevels; z -= kAutoZoomStep)
-    if (isSeen(z))
+  double const last = zoom - kAskedZoomLevels;
+  for (double z = zoom; z >= last; z -= kAutoZoomStep)
+    if (isSeen(z, kAskedSpare))
       return z;
-  return zoom;
+  return isSeen(last, kAskedLeastSpare) ? last : zoom;
 }
 
 double GetGuidedZoom(bool isBicycle, double speedMps)

@@ -499,14 +499,15 @@ UNIT_TEST(NavigationScreen_AskedZoom)
   for (auto const & [stop, heading] : {std::pair{at(-fits, 0), 0.0}, {at(0, -fits), 90.0}, {at(fits, 0), 180.0}})
     TEST_EQUAL(zoomTo(stop, heading, flat), 18, (heading));
   TEST_EQUAL(zoomTo(at(0, -2 * fits), 90, flat), 17, ());
-  TEST_EQUAL(zoomTo(at(-3.9 * fits, 0), 0, flat), 16, ());
-  // Two levels are not enough: untouched.
-  TEST_EQUAL(zoomTo(at(-4.2 * fits, 0), 0, flat), 18, ());
+  TEST_EQUAL(zoomTo(at(-7.9 * fits, 0), 0, flat), 15, ());
+  // At the last level with less to spare; when that is not enough, untouched.
+  double const least = (1 + kAskedSpare) / (1 + kAskedLeastSpare);
+  TEST_EQUAL(zoomTo(at(-7.9 * least * fits, 0), 0, flat), 15, ());
+  TEST_EQUAL(zoomTo(at(-8.5 * least * fits, 0), 0, flat), 18, ());
   // Leaned back, more is seen ahead.
-  TEST_LESS(zoomTo(at(1.8 * fits, 0), 0, flat), 18, ());
-  TEST_EQUAL(zoomTo(at(1.8 * fits, 0), 0, walk), 18, ());
-  // Ahead of the user or aside there is more room.
-  TEST_EQUAL(zoomTo(at(1.4 * fits, 0), 0, flat), 18, ());
+  TEST_LESS(zoomTo(at(1.2 * fits, 0), 0, flat), 18, ());
+  TEST_EQUAL(zoomTo(at(1.2 * fits, 0), 0, walk), 18, ());
+  // Aside there is more room.
   double const aside = size.x / 2 / (1 + kAskedSpare) / pxPerMeter - 1;
   TEST_EQUAL(zoomTo(at(0, aside), 0, flat), 18, ());
   // Out of the rim of a round screen, though not of its square.
@@ -515,7 +516,7 @@ UNIT_TEST(NavigationScreen_AskedZoom)
     auto const px = [&](double pixels) { return pixels / (1 + kAskedSpare) / pxPerMeter; };
     double const zoom = GetAskedZoom(18,
                                      {.m_position = position,
-                                      .m_stop = at(-px(95), px(185)),
+                                      .m_stop = at(-px(140), px(180)),
                                       .m_sizePx = {384, 384},
                                       .m_isRound = isRound,
                                       .m_cardTopPx = 286,
@@ -542,6 +543,48 @@ UNIT_TEST(NavigationScreen_AskedZoom)
                            .m_tileSizePx = kTile},
                           kAutoZoomWaitSeconds - 1, flat),
              18, ());
+}
+
+// The smallest and the largest watches with the cards as high as they are there, beside the panel and with its mark: a
+// stop straight behind is seen where most of the questions come, 130 m past it on foot and 160 m by bicycle.
+UNIT_TEST(NavigationScreen_AskedStopIsSeen)
+{
+  struct Screen
+  {
+    m2::PointD m_size;
+    bool m_isRound;
+    double m_panel;
+    double m_cardTop;
+  };
+  ms::LatLon const position(46.62, 14.30);
+  auto const behind = [&](double meters)
+  { return mercator::ToLatLon(mercator::GetSmPoint(mercator::FromLatLon(position), 0, -meters)); };
+  for (auto const & screen : {Screen{{324, 394}, false, 0.38, 240},
+                              {{324, 394}, false, 0, 288},
+                              {{422, 514}, false, 0.38, 342},
+                              {{422, 514}, false, 0, 390},
+                              {{384, 384}, true, 0.32, 234},
+                              {{384, 384}, true, 0, 247},
+                              {{480, 480}, true, 0.32, 320},
+                              {{480, 480}, true, 0, 318}})
+  {
+    for (bool const isBicycle : {false, true})
+    {
+      double const zoom = GetGuidedZoom(isBicycle, isBicycle ? 4.5 : 1.3);
+      double const asked = GetAskedZoom(zoom,
+                                        {.m_position = position,
+                                         .m_stop = behind(isBicycle ? 160 : 130),
+                                         .m_sizePx = screen.m_size,
+                                         .m_isRound = screen.m_isRound,
+                                         .m_panelWidth = screen.m_panel,
+                                         .m_cardTopPx = screen.m_cardTop,
+                                         .m_tileSizePx = 512},
+                                        1e9, [&](double z) { return wearable::GetTiltDegrees(true, isBicycle, z); });
+      TEST_LESS(asked, zoom, (screen.m_size, screen.m_panel, isBicycle));
+      if (isBicycle)
+        TEST_GREATER_OR_EQUAL(asked, zoom - 2, (screen.m_size, screen.m_panel));
+    }
+  }
 }
 
 UNIT_TEST(NavigationScreen_NameIsWholeOrHidden)
