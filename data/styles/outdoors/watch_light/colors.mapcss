@@ -1,7 +1,7 @@
 @import("../light/colors.mapcss");
 
-/* The light outdoors style of the watches: the phone's, calmer. Greens less yellow, water softer, contour lines brown.
-   Only colors may differ from ../light. */
+/* The light outdoors style of the watches: the phone's, calmer. Greens less yellow, water softer, contour lines brown,
+   names darker to be read over the relief. Only colors may differ from ../light. */
 
 /* BASEMAP */
 
@@ -59,6 +59,17 @@
 
 @ferry: #6A9FBE;
 
+/* LABELS */
+
+@label_light: #333333;
+@label_medium: #2B2B2B;
+@city_label: #444444;
+@district_label: #4A4A46;
+@poi_label: #333333;
+@water_label: #2A6F96;
+@park_label: #35682A;
+@building_label: #55554F;
+
 /* CONTOUR LINES */
 
 @isoline1000: #8A6335;
@@ -66,4 +77,10 @@
 @isoline100: #8A6335;
 @isoline50: #8A6335;
 @isoline10: #8A6335;
+@label_isoline1000: #6E4A20;
+@label_isoline500: #6E4A20;
+@label_isoline100: #6E4A20;
+@label_isoline50: #6E4A20;
+@label_isoline10: #6E4A20;
 @isoline_depth: #2676C4;
+@label_isoline_depth: #1960A8;

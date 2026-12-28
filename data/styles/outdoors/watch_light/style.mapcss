@@ -7,3 +7,9 @@
 @import("../include/Icons.mapcss");
 @import("../include/Subways.mapcss");
 @import("../include/watch_colors.mapcss");
+
+/* Over the relief every name needs an outline, and the phone's style has none for many of them. */
+node::*,
+way::*,
+area::*
+{text-halo-radius: 1;text-halo-opacity: 0.7;text-halo-color: @label_halo_light;}

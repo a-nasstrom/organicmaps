@@ -1,7 +1,7 @@
 @import("../dark/colors.mapcss");
 
 /* The dark outdoors style of the watches: a cold dark gray ground, calm dark greens instead of olive, blue water instead
-   of teal, contour lines of sand, roads a little lighter. Only colors may differ from ../dark. */
+   of teal, contour lines of sand, names and roads a little lighter. Only colors may differ from ../dark. */
 
 /* BASEMAP */
 
@@ -103,6 +103,26 @@
 @tram: #6E706A;
 @ferry: #3F6F8F;
 
+/* LABELS */
+
+@label_dark: #DDE0E3;
+@label_medium: #CCD0D4;
+@label_light: #BEC3C8;
+@label_halo_medium: #0E1012;
+@label_halo_light: #0E1012;
+@water_label: #7DB4D8;
+@park_label: #8DBB87;
+@halo_park_label: #0E1012;
+@city_label: #DDE0E3;
+@country_label: #A4A9AE;
+@state_label: #A4A9AE;
+@district_label: #C4C9CD;
+@housenumber: #A5AAAF;
+@building_label: #A9AEB3;
+@poi_label: #CCD0D4;
+@subway_label: #DDE0E3;
+@indigenous_label: #A98C66;
+
 /* CONTOUR LINES */
 
 @isoline1000: #D9CDB8;
@@ -110,4 +130,10 @@
 @isoline100: #D9CDB8;
 @isoline50: #D9CDB8;
 @isoline10: #D9CDB8;
+@label_isoline1000: #D9CDB8;
+@label_isoline500: #D9CDB8;
+@label_isoline100: #D9CDB8;
+@label_isoline50: #D9CDB8;
+@label_isoline10: #D9CDB8;
 @isoline_depth: #7DB4D8;
+@label_isoline_depth: #7DB4D8;
