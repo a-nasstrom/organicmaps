@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map's look](#the-maps-look), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -1979,6 +1979,23 @@ dropped pin; the hearts are My places of `library/Library.kt`.
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 
 History: d89e94a, 90ab2c8, fd5f02b.
+
+## The map's look
+
+What the user sees: a new watch shows the outdoors style with contour lines and hill shading, where the terrain of the
+map is there (it comes with every map).
+
+Rules:
+- "Outdoors" and "Terrain" are on until the user turns them off (the owner's rule, 2026-12-28); the trails are off.
+- What the user chose stays. Updated from a version with both off, a watch where they were never set gets them on. watchOS
+  keeps each setting by itself, "Outdoors" with the appearance too; Wear OS keeps all of them at any change of one, so
+  there whoever changed any setting before keeps the plain map: no and never chosen are not told apart.
+
+watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`.
+
+Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`).
+
+Tests: `MapSettingsTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off.
 
 ## The map of an outing
 
