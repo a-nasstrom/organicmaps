@@ -2532,6 +2532,7 @@ final class MapModel: NSObject, ObservableObject {
     let camera = cameraEnd, sizePx = sizePx, core = core
     let step = tilePacer.step(at: ProcessInfo.processInfo.systemUptime, saving: savesTiles)
     let marginPx = Constants.frameMarginPoints * scale
+    map?.allowTiles()
     queue.async { [weak self] in
       guard let map = core.map else { return }
       map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt)

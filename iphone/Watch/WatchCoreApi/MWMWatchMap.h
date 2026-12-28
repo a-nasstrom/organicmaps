@@ -395,6 +395,8 @@ NS_SWIFT_SENDABLE
                      marginPx:(double)marginPx
                          step:(MWMWatchTileStep)step
                       seconds:(NSTimeInterval)seconds;
+/// Before -renderTiles… is sent to its queue: an interruption that comes until it begins counts. From any thread.
+- (void)allowTiles;
 /// The map goes elsewhere or wants a frame: no more tiles after the one being rendered. From any thread.
 - (void)interruptTiles;
 

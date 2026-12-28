@@ -977,6 +977,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return _hasMovedLabels;
 }
 
+- (void)allowTiles
+{
+  _isInterrupted = false;
+}
+
 - (void)interruptTiles
 {
   _isInterrupted = true;
@@ -990,7 +995,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                       seconds:(NSTimeInterval)seconds
 {
   base::Timer timer;
-  _isInterrupted = false;
   auto const plan =
       _framework->GetTilePlan(MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, _tiltDegrees, sizePx),
                               static_cast<uint32_t>(marginPx), static_cast<wearable::TileStep>(step),
