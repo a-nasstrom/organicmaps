@@ -49,6 +49,8 @@ double constexpr kMinFontSizePx = 8.0;
 double constexpr kClipMargin = 16.0;
 // Line points closer than this to the previous point are dropped.
 float constexpr kMinPointStep = 0.25f;
+// Of the contour lines from afar: their many small turns are not seen there.
+float constexpr kFarContourPointStep = 3.0f;
 // Text along a line is placed only on a nearly straight part of it.
 float constexpr kMinPathTextLength = 24.0f;
 float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::numbers::pi / 180.0));
@@ -527,7 +529,7 @@ private:
   void ProcessLine(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,
                    std::vector<ColorArgb> const & trails, MapStyle roadStyle)
   {
-    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); });
+    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); }, m_minPointStepPx);
     if (parts.empty())
       return;
 
@@ -598,9 +600,9 @@ private:
 
   // `forEachPoint` calls its argument with the mercator points of the line.
   template <typename ForEachPoint>
-  std::vector<LinePart> MakeParts(ForEachPoint && forEachPoint) const
+  std::vector<LinePart> MakeParts(ForEachPoint && forEachPoint, float minStepPx) const
   {
-    LineCutter cutter(m_rect, m_clipRect, m_pxPerUnit, m_minPointStepPx);
+    LineCutter cutter(m_rect, m_clipRect, m_pxPerUnit, minStepPx);
     forEachPoint([&](m2::PointD const & p) { cutter.Add(p); });
     return cutter.Finish();
   }
@@ -625,6 +627,8 @@ private:
     int32_t const step = !isRanked ? style.GetStep() : isImperial ? steps->m_feet : steps->m_meters;
     // As drape: feet are marked with the prime, meters go without a unit.
     char const * const unitSuffix = isImperial ? "′" : "";
+    float const minStepPx =
+        m_zoom > kFarContourZoom ? m_minPointStepPx : static_cast<float>(kFarContourPointStep * m_params.m_visualScale);
     terrain::TraceIsolines(data, step, units, [&](terrain::Isoline && isoline)
     {
       bool const isIndex = m_zoom > kFarContourZoom && isoline.m_altitude % (step * kIndexContour) == 0;
@@ -633,8 +637,8 @@ private:
       auto const * lineRule = style.GetLineRule(styled);
       if (lineRule == nullptr)
         return;
-      auto const parts =
-          MakeParts([&](auto const & fn) { std::for_each(isoline.m_points.begin(), isoline.m_points.end(), fn); });
+      auto const parts = MakeParts(
+          [&](auto const & fn) { std::for_each(isoline.m_points.begin(), isoline.m_points.end(), fn); }, minStepPx);
       if (parts.empty())
         return;
       LineStyle line = ToLineStyle(*lineRule, m_params.m_visualScale);

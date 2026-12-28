@@ -17,6 +17,7 @@
 #include "base/scope_guard.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <set>
 #include <string>
@@ -30,23 +31,25 @@ using namespace cpu_render;
 cpu_render::TileKey const kTile{8900, 5900, 14};
 cpu_render::TileKey const kFarTile{1112, 737, 11};
 
-// A grid of 4 x 4 nodes over the tile and around it with the heights of the function of the position:
+// A grid of `nodes` x `nodes` over the tile and around it with the heights of the function of the position:
 // x from 0 at the west to 1 at the east, y from 0 at the south to 1 at the north.
-terrain::TerrainData MakeTerrain(std::function<double(double x, double y)> const & height, TileKey const & key = kTile)
+terrain::TerrainData MakeTerrain(std::function<double(double x, double y)> const & height, TileKey const & key = kTile,
+                                 int nodes = 4)
 {
   m2::RectD rect = GetTileRect(key);
   rect.Scale(1.6);
   terrain::RasterPatch patch;
-  for (int i = 0; i < 4; ++i)
+  int const last = nodes - 1;
+  for (int i = 0; i < nodes; ++i)
   {
-    m2::PointD const p(rect.minX() + rect.SizeX() * i / 3, rect.minY() + rect.SizeY() * i / 3);
+    m2::PointD const p(rect.minX() + rect.SizeX() * i / last, rect.minY() + rect.SizeY() * i / last);
     m2::PointU const u = PointDToPointU(p, terrain::kTerrainCoordBits);
     patch.m_columns.push_back(u.x);
     patch.m_rows.push_back(u.y);
   }
-  for (int row = 0; row < 4; ++row)
-    for (int column = 0; column < 4; ++column)
-      patch.m_heights.push_back(static_cast<geometry::Altitude>(height(column / 3.0, row / 3.0)));
+  for (int row = 0; row < nodes; ++row)
+    for (int column = 0; column < nodes; ++column)
+      patch.m_heights.push_back(static_cast<geometry::Altitude>(height(double(column) / last, double(row) / last)));
   terrain::TerrainData data;
   data.m_rasterPatches.push_back(std::move(patch));
   return data;
@@ -95,7 +98,7 @@ UNIT_TEST(Hillshade_Strength)
 
 DisplayList RenderTerrain(MapStyle style, std::function<double(double x, double y)> const & height,
                           measurement_utils::Units units = measurement_utils::Units::Metric,
-                          TileKey const & key = kTile)
+                          TileKey const & key = kTile, int nodes = 4)
 {
   auto const before = measurement_utils::GetMeasurementUnits();
   SCOPE_GUARD(restore, [before] { settings::Set(settings::kMeasurementUnits, before); });
@@ -104,7 +107,8 @@ DisplayList RenderTerrain(MapStyle style, std::function<double(double x, double 
   FrozenDataSource const dataSource;
   TileRenderer::Params params;
   params.m_style = style;
-  params.m_readTerrain = [&](m2::RectD const &, int, terrain::TerrainData & data) { data = MakeTerrain(height, key); };
+  params.m_readTerrain = [&](m2::RectD const &, int, terrain::TerrainData & data)
+  { data = MakeTerrain(height, key, nodes); };
   return TileRenderer(dataSource, params).Render(key);
 }
 
@@ -180,6 +184,33 @@ UNIT_TEST(Contours_FromAfar)
     TEST_EQUAL(next.size(), 15, (style));
     TEST(std::any_of(next.begin(), next.end(), [&](auto const & l) { return l.m_width > next[0].m_width; }), (style));
   }
+}
+
+UNIT_TEST(Contours_FewPointsFromAfar)
+{
+  classificator::Load();
+  auto const waves = [](double x, double y) { return 4000 * x + 300 * std::sin(60 * y); };
+  double constexpr kFarStep = 3 * 2;  // pixels
+  // The shortest step of the points, but the last one of a line, which stays wherever it is.
+  auto const getShortest = [&](TileKey const & key)
+  {
+    double shortest = 1000;
+    size_t points = 0;
+    for (auto const & primitive :
+         RenderTerrain(MapStyleOutdoorsWatchLight, waves, measurement_utils::Units::Metric, key, 300).m_geometry)
+    {
+      if (auto const * line = std::get_if<LinePrimitive>(&primitive))
+      {
+        points += line->m_points.size();
+        for (size_t i = 1; i + 1 < line->m_points.size(); ++i)
+          shortest = std::min(shortest, line->m_points[i - 1].Length(line->m_points[i]));
+      }
+    }
+    TEST_GREATER(points, 100, (key));
+    return shortest;
+  };
+  TEST_GREATER(getShortest(kFarTile), kFarStep - 0.01, ());
+  TEST_LESS(getShortest({2224, 1474, 12}), kFarStep / 2, ());
 }
 
 UNIT_TEST(Contours_DepthsAreBlue)
