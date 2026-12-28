@@ -126,6 +126,12 @@ geometry::Altitude SrtmTile::GetHeight(ms::LatLon const & coord) const
   return ReverseByteOrder(Data()[ix]);
 }
 
+geometry::Altitude SrtmTile::GetHeightByIndex(size_t x, size_t y) const
+{
+  CHECK(IsValid() && x <= kArcSecondsInDegree && y <= kArcSecondsInDegree, (x, y));
+  return ReverseByteOrder(Data()[(kArcSecondsInDegree - y) * (kArcSecondsInDegree + 1) + x]);
+}
+
 // static
 std::string SrtmTile::GetPath(std::string const & dir, std::string const & base)
 {

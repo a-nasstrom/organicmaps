@@ -25,6 +25,8 @@ public:
   inline bool IsValid() const { return m_valid; }
   // Returns height in meters at |coord| or kInvalidAltitude.
   geometry::Altitude GetHeight(ms::LatLon const & coord) const;
+  // The same for a node of the tile, |x| from the west and |y| from the south.
+  geometry::Altitude GetHeightByIndex(size_t x, size_t y) const;
 
   static std::string GetBase(ms::LatLon const & coord);
   static ms::LatLon GetCenter(ms::LatLon const & coord);
