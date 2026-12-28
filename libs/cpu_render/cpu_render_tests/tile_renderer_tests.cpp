@@ -17,6 +17,7 @@
 #include <cmath>
 #include <map>
 #include <numbers>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -277,6 +278,18 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_NoPathsFromAfar)
   TEST_GREATER(countLines(12, {}), 0, ());
 }
 
+LineLayerPrimitive const * GetTrails(DisplayList const & list)
+{
+  LineLayerPrimitive const * trails = nullptr;
+  for (auto const & primitive : list.m_geometry)
+    if (auto const * layer = std::get_if<LineLayerPrimitive>(&primitive))
+    {
+      TEST(!trails, ("One layer for a tile"));
+      trails = layer;
+    }
+  return trails;
+}
+
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
 {
   auto const render = [this](MapStyle style, bool trails, int zoom)
@@ -289,7 +302,7 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
     return TileRenderer(m_dataSource, params).Render(TileAt(m_cityCenter, zoom));
   };
 
-  size_t stripes = 0;
+  size_t trails = 0;
   for (int const zoom : {12, 14, 17})
   {
     auto const dark = render(MapStyleOutdoorsDark, true /* trails */, zoom);
@@ -300,40 +313,154 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
       TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
       TEST_NOT_EQUAL(list.m_backgroundColor, dark.m_backgroundColor, (style, zoom));
 
-      // The roads under the trails keep the colors of the style: the trails only add their stripes.
+      // The roads over the trails keep the colors of the style: the trails only add their band.
       auto const roads = GetLineColors(render(style, false /* trails */, zoom));
       auto const all = GetLineColors(list);
       TEST(std::includes(all.begin(), all.end(), roads.begin(), roads.end()), (style, zoom));
-      stripes += all.size() - roads.size();
+      trails += GetTrails(list) != nullptr;
     }
   }
-  TEST_GREATER(stripes, 0, ("The test map has trails here"));
+  TEST_GREATER(trails, 0, ("The test map has trails here"));
 }
 
-UNIT_TEST(TileRenderer_OffsetPolyline)
+UNIT_TEST(TileRenderer_TrailColor)
 {
-  // A straight line going east moves down: to the right of its direction on the screen.
-  auto const straight = OffsetPolyline({{0, 0}, {10, 0}, {20, 0}}, 3);
-  TEST_EQUAL(straight.size(), 3, ());
-  for (auto const & p : straight)
-    TEST_ALMOST_EQUAL_ABS(p.y, 3.0f, 1e-4f, ());
+  using Type = feature::RouteRelationBase::Type;
+  auto constexpr kNone = feature::RouteRelationBase::kEmptyColor;
+  TEST_EQUAL(GetTrailColor(Type::Hiking, dp::Color(255, 0, 0)), dp::Color(255, 0, 0), ());
+  // On foot and by bicycle are told apart where the map has no color.
+  TEST_EQUAL(GetTrailColor(Type::Hiking, kNone), GetTrailColor(Type::Foot, kNone), ());
+  TEST_EQUAL(GetTrailColor(Type::Bicycle, kNone), GetTrailColor(Type::MTB, kNone), ());
+  TEST_NOT_EQUAL(GetTrailColor(Type::Hiking, kNone), GetTrailColor(Type::Bicycle, kNone), ());
+}
 
-  // A right angle keeps its corner on the miter, at the same distance from both legs.
-  auto const corner = OffsetPolyline({{0, 0}, {10, 0}, {10, 10}}, -2);
-  TEST_EQUAL(corner.size(), 3, ());
-  TEST_ALMOST_EQUAL_ABS(corner[1].x, 12.0f, 1e-4f, ());
-  TEST_ALMOST_EQUAL_ABS(corner[1].y, -2.0f, 1e-4f, ());
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_Trails)
+{
+  classificator::EnsureStyleLoaded(MapStyleOutdoorsLight);
+  int constexpr kZoom = 14;
+  TileRenderer::Params params;
+  params.m_visualScale = 2;
+  params.m_style = MapStyleOutdoorsLight;
+  auto const center = TileAt(m_cityCenter, kZoom);
+  TEST(!GetTrails(TileRenderer(m_dataSource, params).Render(center)), ("Trails are off"));
 
-  // A sharp corner: outside the turn it is cut instead of a long spike; inside, one point at the clamped
-  // miter instead of two that cross. The line turns back down, to its right.
-  auto const outer = OffsetPolyline({{0, 0}, {10, 0}, {0, 1}}, -2);
-  TEST_EQUAL(outer.size(), 4, ());
-  for (auto const & p : outer)
-    TEST_LESS(p.x, 13.0f, ());
-  auto const inner = OffsetPolyline({{0, 0}, {10, 0}, {0, 1}}, 2);
-  TEST_EQUAL(inner.size(), 3, ());
-  TEST_LESS(inner[1].x, 10.0f, ());
-  // A U-turn has no bisector: a bevel.
-  TEST_EQUAL(OffsetPolyline({{0, 0}, {10, 0}, {0, 0}}, 2).size(), 4, ());
+  params.m_relations.hiking = params.m_relations.cycling = true;
+  TileRenderer const renderer(m_dataSource, params);
+  size_t count = 0;
+  for (int dx = -2; dx <= 2; ++dx)
+  {
+    for (int dy = -2; dy <= 2; ++dy)
+    {
+      TileKey const key{center.m_x + dx, center.m_y + dy, kZoom};
+      auto const list = renderer.Render(key);
+      auto const * trails = GetTrails(list);
+      if (!trails)
+        continue;
+      // Under every road, pale, and only as large as the trails.
+      ++count;
+      TEST(!std::holds_alternative<LineLayerPrimitive>(list.m_geometry.back()), (key));
+      TEST_LESS(trails->m_opacity, 1, (key));
+      TEST(m2::RectF(0, 0, list.m_tileSizePx, list.m_tileSizePx).IsRectInside(trails->m_rect), (key));
+      for (auto const & line : trails->m_lines)
+      {
+        TEST_EQUAL(line.m_style.m_color >> 24, 0xFF, ("Pale as a layer, not by itself"));
+        TEST_GREATER_OR_EQUAL(line.m_style.m_width, 2 * 4.6f, (key));
+      }
+    }
+  }
+  TEST_GREATER(count, 0, ("The test map has trails here"));
+}
+
+// The color of the band at a length of the road; `drawn` from the bottom up.
+ColorArgb GetColorAt(std::vector<LinePrimitive> const & drawn, double length)
+{
+  ColorArgb color = 0;
+  for (auto const & line : drawn)
+  {
+    auto const & dashes = line.m_style.m_dashes;
+    if (dashes.empty() || std::fmod(line.m_style.m_dashPhase + length, dashes[0] + dashes[1]) < dashes[0])
+      color = line.m_style.m_color;
+  }
+  return color;
+}
+
+UNIT_TEST(TileRenderer_TrailBand)
+{
+  LinePart const part{{{0, 0}, {100, 0}}, 0};
+  auto const one = MakeTrailBand(part, {1}, 10, 9);
+  TEST_EQUAL(one.size(), 1, ());
+  TEST(one[0].m_style.m_dashes.empty(), ());
+
+  // The colors take equal turns, each at one place of the period.
+  for (size_t const count : {2, 3})
+  {
+    std::vector<ColorArgb> colors;
+    for (size_t i = 0; i < count; ++i)
+      colors.push_back(static_cast<ColorArgb>(i + 1));
+    auto const band = MakeTrailBand(part, colors, 10, 9);
+    std::vector<ColorArgb> turns;
+    for (size_t i = 0; i < 2 * count; ++i)
+    {
+      turns.push_back(GetColorAt(band, 9.0 * i + 1));
+      TEST_EQUAL(GetColorAt(band, 9.0 * i + 8), turns.back(), (count, i));
+    }
+    TEST(std::equal(turns.begin(), turns.begin() + count, turns.begin() + count), (turns));
+    std::sort(turns.begin(), turns.begin() + count);
+    TEST(std::equal(colors.begin(), colors.end(), turns.begin()), (turns));
+  }
+}
+
+// The dashes of the trails go on from a tile to its neighbour.
+UNIT_TEST(TileRenderer_DashesAcrossTiles)
+{
+  TileKey const left = {9000, 5000, 14}, right = {9001, 5000, 14};
+  double constexpr kSize = 512;
+  auto const leftRect = GetTileRect(left);
+  double const unit = leftRect.SizeX() / kSize;
+  // A winding way from the left tile to the right one, back and there again, with points too close to be kept.
+  std::vector<m2::PointD> way;
+  for (int i = 0; i <= 5000; ++i)
+  {
+    double const x = 512 + 400 * std::sin(i / 500.0), y = 256 + 60 * std::sin(i / 37.0);
+    way.emplace_back(leftRect.minX() + x * unit, leftRect.minY() + y * unit);
+  }
+  // The band's color at every kept point, by its place in the left tile's pixels.
+  auto const colors = [&](TileKey const & key)
+  {
+    auto const rect = GetTileRect(key);
+    auto clip = rect;
+    clip.Inflate(32 * unit, 32 * unit);
+    LineCutter cutter(rect, clip, 1 / unit, 0.5f);
+    for (auto const & p : way)
+      cutter.Add(p);
+    auto const parts = cutter.Finish();
+    TEST_GREATER(parts.size(), 1, ("Leaves the tile and comes back", key));
+    std::map<std::pair<int64_t, int64_t>, double> starts;
+    for (auto const & part : parts)
+    {
+      double const phase = MakeTrailBand(part, {1, 2}, 10, 18)[1].m_style.m_dashPhase;
+      double length = 0;
+      for (size_t i = 0; i < part.m_points.size(); ++i)
+      {
+        if (i > 0)
+          length += part.m_points[i - 1].Length(part.m_points[i]);
+        double const x = part.m_points[i].x + (key.m_x - left.m_x) * kSize;
+        starts[{std::llround(x * 50), std::llround(part.m_points[i].y * 50)}] = std::fmod(phase + length, 36);
+      }
+    }
+    return starts;
+  };
+  auto const inLeft = colors(left), inRight = colors(right);
+  size_t shared = 0;
+  for (auto const & [point, phase] : inLeft)
+  {
+    auto const it = inRight.find(point);
+    if (it == inRight.end())
+      continue;
+    ++shared;
+    double const d = std::abs(it->second - phase);
+    TEST_LESS(std::min(d, 36 - d), 0.05, (point));
+  }
+  TEST_GREATER(shared, 20, (inLeft.size(), inRight.size()));
 }
 }  // namespace tile_renderer_tests

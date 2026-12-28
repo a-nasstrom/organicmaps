@@ -4,7 +4,10 @@
 
 #include "drape_frontend/relations_draw_info.hpp"
 
+#include "drape/color.hpp"
+
 #include "indexer/map_style.hpp"
+#include "indexer/route_relation.hpp"
 
 #include "geometry/point2d.hpp"
 #include "geometry/rect2d.hpp"
@@ -12,6 +15,7 @@
 #include <compare>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,14 +41,51 @@ struct TileKey
 
 std::string DebugPrint(TileKey const & key);
 
-// The polyline moved sideways by `offset` pixels (to the right of its direction for a positive one,
-// screen y down), as MapLibre's line-offset: each point moves along the bisector of its segments'
-// normals by the miter length, and a corner sharper than a miter of 2 is cut by two points instead
-// of a long spike.
-std::vector<m2::PointF> OffsetPolyline(std::vector<m2::PointF> const & points, float offset);
-
 // Mercator rect of a tile.
 m2::RectD GetTileRect(TileKey const & key);
+
+// A part of a line in tile pixels, and the pixels from the start of the whole line to it.
+struct LinePart
+{
+  std::vector<m2::PointF> m_points;
+  double m_start = 0;
+};
+
+// Cuts a line, its mercator points added one by one, into the parts inside the clip rect. Points too close to the last
+// kept one are dropped along the whole line, not per part: neighbour tiles then keep the same points, and the dashes
+// counted along them go on across the border.
+class LineCutter
+{
+public:
+  LineCutter(m2::RectD const & tileRect, m2::RectD const & clipRect, double pxPerUnit, float minStepPx);
+
+  void Add(m2::PointD const & point);
+  std::vector<LinePart> Finish();
+
+private:
+  void AddSegment(m2::PointD const & to);
+  void Flush();
+  m2::PointF ToPx(m2::PointD const & p) const;
+
+  m2::RectD const m_tileRect;
+  m2::RectD const m_clipRect;
+  double const m_pxPerUnit;
+  float const m_minStepPx;
+  std::optional<m2::PointD> m_prev;
+  // Too close to the previous one: kept only if it is the last of the line.
+  std::optional<m2::PointD> m_pending;
+  double m_length = 0;
+  LinePart m_part;
+  std::vector<LinePart> m_parts;
+};
+
+// One band of a road's routes: the first color all along and the others in dashes over it, so that they take turns. The
+// dashes are counted from the start of the road, so every tile continues those of its neighbour.
+std::vector<LinePrimitive> MakeTrailBand(LinePart const & part, std::vector<ColorArgb> const & colors, float width,
+                                         float dash);
+
+// The color a hiking or a cycling route is marked with, else one of its kind.
+dp::Color GetTrailColor(feature::RouteRelationBase::Type type, dp::Color marked);
 
 // Turns the features of one tile into a DisplayList using the drules of the current style. Tile zoom is
 // the style zoom, the same as drape uses for a 256 * visualScale pixel tile.
@@ -59,7 +100,7 @@ public:
     // World coastlines of the countries this returns true for are skipped above the World zooms, as in
     // drape: the country map has its own, more detailed coastline.
     std::function<bool(std::string_view countryName)> m_isCountryLoaded;
-    // Hiking and cycling routes drawn over their roads as in the main apps; public transport is not.
+    // Hiking and cycling routes drawn as wide pale bands under their roads; public transport is not.
     df::RelationsDrawSettings m_relations;
     // Reads the terrain of a mercator rect for a zoom (terrain::TerrainProvider::ReadTerrain); contour
     // lines and hill shading are drawn from it as in the main apps. Empty when the layer is off.

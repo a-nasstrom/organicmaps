@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 
 /**
  * Rasterizes a tile's display list from the core (WriteDisplayList in WearMap.cpp) into an opaque bitmap, as the
@@ -20,6 +21,7 @@ internal class TileRasterizer {
     private val shadePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val shadeRect = RectF()
+    private val layerRect = RectF()
     private val lineStyles = LineStyleReader()
 
     fun rasterize(bytes: ByteArray): Bitmap {
@@ -33,6 +35,7 @@ internal class TileRasterizer {
             when (buffer.get().toInt()) {
                 AREA -> drawArea(canvas, buffer)
                 LINE -> drawLine(canvas, buffer)
+                LINE_LAYER -> drawLineLayer(canvas, buffer)
                 else -> drawShade(canvas, buffer, size)
             }
         }
@@ -72,6 +75,15 @@ internal class TileRasterizer {
         canvas.drawPath(path, stroke)
     }
 
+    // The lines are opaque among themselves and laid over the map as one, so their joints show no darker spots.
+    private fun drawLineLayer(canvas: Canvas, buffer: ByteBuffer) {
+        val alpha = (buffer.float * OPAQUE).roundToInt()
+        layerRect.set(buffer.float, buffer.float, buffer.float, buffer.float)
+        val saved = canvas.saveLayerAlpha(layerRect, alpha)
+        repeat(buffer.int) { drawLine(canvas, buffer) }
+        canvas.restoreToCount(saved)
+    }
+
     // Premultiplied RGBA rows, the memory layout of ARGB_8888, scaled smoothly over the whole tile.
     private fun drawShade(canvas: Canvas, buffer: ByteBuffer, tileSize: Int) {
         val width = buffer.int
@@ -91,10 +103,12 @@ internal class TileRasterizer {
     private companion object {
         const val AREA = 0
         const val LINE = 1
+        const val LINE_LAYER = 3
+        const val OPAQUE = 255
     }
 }
 
-/** Sets a stroke paint to a cpu_render::LineStyle written by the core: color, width, cap, join, dashes. */
+/** Sets a stroke paint to a cpu_render::LineStyle written by the core: color, width, cap, join, dashes, their phase. */
 internal class LineStyleReader {
     private val dashEffects = HashMap<List<Float>, DashPathEffect>()
 
@@ -109,7 +123,13 @@ internal class LineStyleReader {
                 null
             } else {
                 val intervals = List(dashes) { buffer.float }
-                dashEffects.getOrPut(intervals) { DashPathEffect(intervals.toFloatArray(), 0f) }
+                val phase = buffer.float
+                // The phases of the trails' dashes are all different: not kept.
+                if (phase == 0f) {
+                    dashEffects.getOrPut(intervals) { DashPathEffect(intervals.toFloatArray(), 0f) }
+                } else {
+                    DashPathEffect(intervals.toFloatArray(), phase)
+                }
             }
     }
 

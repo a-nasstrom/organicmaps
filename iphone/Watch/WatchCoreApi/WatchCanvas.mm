@@ -57,7 +57,7 @@ void SetLineStyle(CGContextRef context, cpu_render::LineStyle const & style)
   else
   {
     std::vector<CGFloat> const dashes(style.m_dashes.begin(), style.m_dashes.end());
-    CGContextSetLineDash(context, 0, dashes.data(), dashes.size());
+    CGContextSetLineDash(context, style.m_dashPhase, dashes.data(), dashes.size());
   }
 }
 
@@ -101,6 +101,18 @@ void DrawPolyline(CGContextRef context, std::vector<m2::PointF> const & p, cpu_r
 void DrawLine(CGContextRef context, cpu_render::LinePrimitive const & line)
 {
   DrawPolyline(context, line.m_points, line.m_style);
+}
+
+void DrawLineLayer(CGContextRef context, cpu_render::LineLayerPrimitive const & layer)
+{
+  auto const & r = layer.m_rect;
+  CGContextSaveGState(context);
+  CGContextSetAlpha(context, layer.m_opacity);
+  CGContextBeginTransparencyLayerWithRect(context, CGRectMake(r.minX(), r.minY(), r.SizeX(), r.SizeY()), nullptr);
+  for (auto const & line : layer.m_lines)
+    DrawLine(context, line);
+  CGContextEndTransparencyLayer(context);
+  CGContextRestoreGState(context);
 }
 
 CTFontRef GetFont(float size)
@@ -194,6 +206,8 @@ CGImageRef CreateTileImage(cpu_render::DisplayList const & list)
       DrawArea(context, *area);
     else if (auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive))
       DrawLine(context, *line);
+    else if (auto const * layer = std::get_if<cpu_render::LineLayerPrimitive>(&primitive))
+      DrawLineLayer(context, *layer);
     else
       DrawShade(context, std::get<cpu_render::ShadePrimitive>(primitive), list.m_tileSizePx);
   CGImageRef const image = CGBitmapContextCreateImage(context);

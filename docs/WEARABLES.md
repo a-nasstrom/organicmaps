@@ -85,12 +85,11 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Trails** (`RouteBuilder::FindTrails`, `BuildTrail`): hiking, walking and cycling routes of the
   map data (OSM route relations) with a road near the user, and their lines built by
   `RelationTrackBuilder` from `libs/map`, also across neighbour maps. Following a trail uses the
-  track guidance below. `cpu_render` draws these routes over their roads as drape does: their
-  roads take the outdoors rules and get a stripe per route color, side by side as drape's rainbow
-  lines (each stripe a line offset from the road, as MapLibre's line-offset: miters clamped at 2,
-  bevels outside sharp turns, one clamped point inside). The stripes keep one order on every road
-  (by color) and one side per road for all its tiles, and points are thinned along the whole road,
-  so stripes meet across tiles. A tap selects what is drawn, as on the phone: the placed icons and
+  track guidance below. `cpu_render` draws these routes under their roads, unlike drape's stripes
+  over them: the roads take the outdoors rules and get one wide pale band, up to three route colors
+  taking turns along it in one order on every road. All the bands of a tile are one layer with one
+  opacity (`LineLayerPrimitive`), so they show no darker spots where roads meet. Points are thinned
+  and the dashes counted along the whole road, so bands go on across tiles. A tap selects what is drawn, as on the phone: the placed icons and
   labels of the last frame, then the routes there, and the selected one is drawn bold over a casing.
 - **Maps catalog** (`maps_catalog.*`): the maps the watch downloads by itself, from the
   `countries.json` of the app's data version: the tree with localized names
@@ -335,7 +334,7 @@ commit that could be sent upstream on its own:
 9. `libs/map/relation_track.*` builds trail lines from route relations with `indexer` and `storage`
    only, apart from two drape-specific builders. `libs/wearable` compiles it until the geometry part
    moves out of `map`. Seam 1 also covers `drape_frontend/relations_draw_info.*` and the plain C++
-   `drape/color.cpp`, which `cpu_render` compiles for the route stripes.
+   `drape/color.cpp`, which `cpu_render` compiles for the settings and the colors of the routes.
 10. Done. `CMakeLists.txt`: `android/wear/src/main/cpp` next to the phone's JNI library for Android
     builds; its target is built only when the Wear OS app asks for it.
 

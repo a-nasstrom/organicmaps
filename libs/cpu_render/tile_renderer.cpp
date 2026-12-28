@@ -24,6 +24,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
@@ -40,7 +41,6 @@ namespace
 double constexpr kMinFontSizePx = 8.0;
 // Lengths in points, multiplied by the visual scale to get pixels.
 // Lines and area outlines that cross the tile border must still be drawn up to the border.
-// Also the half of the widest band of route stripes, so that their offset lines reach past the border.
 double constexpr kClipMargin = 16.0;
 // Line points closer than this to the previous point are dropped.
 float constexpr kMinPointStep = 0.25f;
@@ -118,10 +118,40 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
   return style;
 }
 
-// Hiking and cycling route stripes, points per route, and their depth over the road. Thinner than the
-// phone's 3: a watch shows the map smaller, where its stripes look heavy.
-double constexpr kRelationStripeWidth = 2;
-double constexpr kRelationDepthOffset = 10;
+// The band of the hiking and cycling routes along a road or a path, in points: wider than the road, which is drawn over
+// it with its own dashes, and pale, so that a band is never taken for the user's route. Several routes take turns along
+// one band; more than three are not told apart (our choice, as the numbers).
+double constexpr kTrailWidth = 4.6;
+double constexpr kTrailOverRoad = 3.2;
+double constexpr kTrailDash = 9;
+size_t constexpr kMaxTrailColors = 3;
+float constexpr kTrailsOpacity = 0.62f;
+// Over the relief, under every road.
+double constexpr kTrailsDepth = kShadeDepth + 0.5;
+
+// The marks' colors are pure and shout on a map: less saturated and of one lightness here; the blues, the yellows and
+// the greens each go to the one hue best seen on it (our choice, by eye).
+ColorArgb SoftenTrailColor(dp::Color color, bool isDark)
+{
+  auto hsl = dp::Color2HSL(color);
+  hsl.s *= 0.8f;
+  hsl.l = isDark ? 0.60f : 0.50f;
+  if (hsl.h > 200 && hsl.h < 250)
+  {
+    hsl.h = 226;
+  }
+  else if (hsl.h > 45 && hsl.h < 70)
+  {
+    hsl.h = 46;
+    hsl.l -= isDark ? 0 : 0.02f;
+  }
+  else if (hsl.h > 85 && hsl.h < 165)
+  {
+    hsl.h = 145;
+    hsl.l -= 0.08f;
+  }
+  return dp::HSL2Color(hsl).GetARGB();
+}
 
 LineStyle ToLineStyle(drule::LineDef const & def, double visualScale)
 {
@@ -262,13 +292,13 @@ public:
     feature::GeomType const geomType = f.GetGeomType();
     // As in drape: roads of hiking and cycling routes take the outdoors rules, so that a route stays
     // continuous where its roads are hidden in the base style.
-    df::RelationsDrawInfo relations(m_params.m_relations);
+    std::vector<ColorArgb> trails;
     MapStyle style = m_params.m_style;
     // As drape's ApplyFeatureParams::IsRelationRoutes.
     if (m_zoom >= kRelationsMinZoom && geomType == feature::GeomType::Line && !m_params.m_relations.IsEmpty())
     {
-      relations.Init(f);
-      if (relations.HasColors() && !MapStyleIsOutdoors(style))
+      trails = GetTrailColors(f);
+      if (!trails.empty() && !MapStyleIsOutdoors(style))
         style = MapStyleIsDark(style) ? MapStyleOutdoorsDark : MapStyleOutdoorsLight;
     }
 
@@ -293,7 +323,7 @@ public:
     if (geomType == feature::GeomType::Area)
       ProcessArea(f, s, types);
     else if (!s.m_lineRules.empty())
-      ProcessLine(f, s, types, relations);
+      ProcessLine(f, s, types, trails);
     else if (geomType == feature::GeomType::Point)
       AddPointOverlay(f, s, types, f.GetCenter());
   }
@@ -312,6 +342,11 @@ public:
 
   DisplayList Finish()
   {
+    if (!m_trails.m_lines.empty())
+    {
+      m_trails.m_opacity = kTrailsOpacity;
+      m_items.push_back({kTrailsDepth, std::move(m_trails)});
+    }
     std::stable_sort(m_items.begin(), m_items.end(),
                      [](Item const & l, Item const & r) { return l.m_depth < r.m_depth; });
     m_list.m_geometry.reserve(m_items.size());
@@ -478,35 +513,28 @@ private:
   }
 
   void ProcessLine(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,
-                   df::RelationsDrawInfo const & relations)
+                   std::vector<ColorArgb> const & trails)
   {
-    m2::PointD first, last;
-    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); }, &first, &last);
+    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); });
     if (parts.empty())
       return;
 
     bool const isFarPath = m_zoom <= kNoPathsMaxZoom && IsPath(types);
-    double topDepth = std::numeric_limits<double>::lowest();
-    LineStyle topStyle;
+    float roadWidth = 0;
     for (drule::LineRule const * rule : s.m_lineRules)
     {
       // Symbols along lines are not supported yet.
       if (rule->pathsym)
         continue;
       LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
-      double const depth = GetDepth(f, rule->priority, 0);
-      if (depth > topDepth)
-      {
-        topDepth = depth;
-        topStyle = style;
-      }
+      roadWidth = std::max(roadWidth, style.m_width);
       if (isFarPath && !style.m_dashes.empty())
         continue;
-      for (auto const & points : parts)
-        m_items.push_back({depth, LinePrimitive{points, style}});
+      for (auto const & part : parts)
+        m_items.push_back({GetDepth(f, rule->priority, 0), LinePrimitive{part.m_points, style}});
     }
-    if (relations.HasColors() && topDepth > std::numeric_limits<double>::lowest())
-      AddRelationStripes(relations, topDepth, topStyle, parts, first, last);
+    if (!trails.empty() && roadWidth > 0)
+      AddTrails(trails, roadWidth, parts);
 
     if (s.m_pathtextRule && s.m_pathtextRule->primary && s.m_captionDescriptor.IsNameExists())
     {
@@ -515,76 +543,13 @@ private:
     }
   }
 
-  // Parts of the line inside the clip rect, in tile pixels. `forEachPoint` calls its argument with the
-  // mercator points of the line.
+  // `forEachPoint` calls its argument with the mercator points of the line.
   template <typename ForEachPoint>
-  std::vector<std::vector<m2::PointF>> MakeParts(ForEachPoint && forEachPoint, m2::PointD * first = nullptr,
-                                                 m2::PointD * last = nullptr) const
+  std::vector<LinePart> MakeParts(ForEachPoint && forEachPoint) const
   {
-    std::vector<std::vector<m2::PointF>> parts;
-    std::vector<m2::PointF> part;
-    auto const flush = [&]()
-    {
-      if (part.size() >= 2)
-        parts.push_back(std::move(part));
-      part.clear();
-    };
-
-    // Points too close to the last kept one are dropped along the whole line, not per part: neighbour
-    // tiles then keep the same points and lines, the offset ones too, meet without a step.
-    float const minStep2 = m_minPointStepPx * m_minPointStepPx;
-    m2::PointD prev;
-    m2::PointF prevPx;
-    bool hasPrev = false;
-    m2::PointD pending;
-    bool hasPending = false;
-    auto const addSegment =
-        [&](m2::PointD const & a, m2::PointF const & aPx, m2::PointD const & b, m2::PointF const & bPx)
-    {
-      if (m_clipRect.IsIntersect(m2::RectD(a, b)))
-      {
-        if (part.empty())
-          part.push_back(aPx);
-        part.push_back(bPx);
-      }
-      else
-      {
-        flush();
-      }
-    };
-    forEachPoint([&](m2::PointD const & p)
-    {
-      if (!hasPrev)
-      {
-        prev = p;
-        prevPx = ToPx(p);
-        hasPrev = true;
-        if (first)
-          *first = p;
-        return;
-      }
-      m2::PointF const px = ToPx(p);
-      if (prevPx.SquaredLength(px) < minStep2)
-      {
-        // Kept only if it is the last point of the line.
-        pending = p;
-        hasPending = true;
-        return;
-      }
-      hasPending = false;
-      addSegment(prev, prevPx, p, px);
-      prev = p;
-      prevPx = px;
-    });
-    if (hasPending)
-    {
-      addSegment(prev, prevPx, pending, ToPx(pending));
-      prev = pending;
-    }
-    if (last && hasPrev)
-      *last = prev;
-    flush();
-    return parts;
+    LineCutter cutter(m_rect, m_clipRect, m_pxPerUnit, m_minPointStepPx);
+    forEachPoint([&](m2::PointD const & p) { cutter.Add(p); });
+    return cutter.Finish();
   }
 
   // Contour lines and hill shading from the terrain files, as drape's RuleDrawer::DrawTerrain.
@@ -617,8 +582,8 @@ private:
       line.m_width *= kIsolineWidthScale;
       if (MapStyleIsDark(m_params.m_style))
         line.m_color = Lighten(line.m_color, kDarkIsolineLighten);
-      for (auto const & points : parts)
-        m_items.push_back({kIsolinesDepth, LinePrimitive{points, line}});
+      for (auto const & part : parts)
+        m_items.push_back({kIsolinesDepth, LinePrimitive{part.m_points, line}});
 
       auto const * textRule = style.GetPathTextRule(isoline.m_altitude);
       if (textRule == nullptr)
@@ -631,46 +596,48 @@ private:
     });
   }
 
-  // A stripe per route color over the road, side by side as drape's rainbow lines: one line as wide as
-  // all the stripes, colored across.
-  void AddRelationStripes(df::RelationsDrawInfo const & relations, double roadDepth, LineStyle const & road,
-                          std::vector<std::vector<m2::PointF>> const & parts, m2::PointD const & first,
-                          m2::PointD const & last)
+  // The colors of the hiking and cycling routes along a road, in one order on every road.
+  std::vector<ColorArgb> GetTrailColors(FeatureType & f) const
   {
-    // The same order on every road of the routes, unlike drape's most frequent color first, so that the
-    // stripes do not swap places where the set of routes stays the same.
-    auto colors = relations.GetColors();
-    std::sort(colors.begin(), colors.end(), [](auto const & l, auto const & r) { return l.GetARGB() < r.GetARGB(); });
-    float const stripeWidth = static_cast<float>(kRelationStripeWidth * m_params.m_visualScale);
-    size_t const count = colors.size();
-    // The stripes keep their sides whichever way a road is drawn: the first one goes to the left looking
-    // east, or north for a road running north-south. Of the whole road, so that every tile agrees.
-    m2::PointD const d = last - first;
-    float const side = (d.x < 0 || (d.x == 0 && d.y < 0)) ? -1.0f : 1.0f;
-    for (auto const & points : parts)
+    std::vector<ColorArgb> colors;
+    for (uint32_t const id : f.GetRelations())
     {
-      for (size_t i = 0; i < count; ++i)
-      {
-        // As drape: the road's pattern, ends and joins, so the stripes are dashed over paths as the
-        // paths are, and meet the stripes of the next road without a gap.
-        LineStyle style = road;
-        style.m_color = colors[i].GetARGB();
-        style.m_width = stripeWidth;
-        float const offset = side * (static_cast<float>(i) - static_cast<float>(count - 1) / 2) * stripeWidth;
-        // As in drape: just over the road's own lines.
-        double const depth = roadDepth + kRelationDepthOffset + static_cast<double>(i) / count;
-        m_items.push_back({depth, LinePrimitive{offset == 0 ? points : OffsetPolyline(points, offset), style}});
-      }
+      auto relation = f.ReadRelation(id);
+      if (auto const type = relation.GetType(); m_params.m_relations.MatchHikingOrCycling(type))
+        colors.push_back(SoftenTrailColor(GetTrailColor(type, relation.GetColor()), MapStyleIsDark(m_params.m_style)));
+    }
+    base::SortUnique(colors);
+    if (colors.size() > kMaxTrailColors)
+      colors.resize(kMaxTrailColors);
+    return colors;
+  }
+
+  void AddTrails(std::vector<ColorArgb> const & colors, float roadWidth, std::vector<LinePart> const & parts)
+  {
+    double const scale = m_params.m_visualScale;
+    float const width =
+        std::max(static_cast<float>(kTrailWidth * scale), roadWidth + static_cast<float>(kTrailOverRoad * scale));
+    for (auto const & part : parts)
+    {
+      m2::RectF rect;
+      for (auto const & p : part.m_points)
+        rect.Add(p);
+      rect.Inflate(width / 2, width / 2);
+      if (!rect.Intersect(m2::RectF(0, 0, m_list.m_tileSizePx, m_list.m_tileSizePx)))
+        continue;
+      m_trails.m_rect.Add(rect);
+      for (auto & line : MakeTrailBand(part, colors, width, static_cast<float>(kTrailDash * scale)))
+        m_trails.m_lines.push_back(std::move(line));
     }
   }
 
   void AddPathText(OverlayKind kind, drule::PathTextRule const & rule, std::string const & text, uint8_t rank,
-                   TextStyle const & style, std::vector<std::vector<m2::PointF>> const & parts)
+                   TextStyle const & style, std::vector<LinePart> const & parts)
   {
     m2::PointF from, to;
     float length = 0;
-    for (auto const & points : parts)
-      FindStraightestPart(points, from, to, length);
+    for (auto const & part : parts)
+      FindStraightestPart(part.m_points, from, to, length);
     if (length < kMinPathTextLength * m_params.m_visualScale)
       return;
 
@@ -787,6 +754,7 @@ private:
 
   DisplayList m_list;
   std::vector<Item> m_items;
+  LineLayerPrimitive m_trails;
 
   ftypes::IsIsolineChecker const & m_isIsoline = ftypes::IsIsolineChecker::Instance();
   ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
@@ -799,45 +767,93 @@ private:
 };
 }  // namespace
 
-std::vector<m2::PointF> OffsetPolyline(std::vector<m2::PointF> const & points, float offset)
+LineCutter::LineCutter(m2::RectD const & tileRect, m2::RectD const & clipRect, double pxPerUnit, float minStepPx)
+  : m_tileRect(tileRect)
+  , m_clipRect(clipRect)
+  , m_pxPerUnit(pxPerUnit)
+  , m_minStepPx(minStepPx)
+{}
+
+void LineCutter::Add(m2::PointD const & point)
 {
-  float constexpr kMaxMiter = 2.0f;
-  auto const normal = [](m2::PointF const & a, m2::PointF const & b)
+  if (!m_prev)
   {
-    m2::PointF const d = b - a;
-    float const length = d.Length();
-    // Screen y goes down: (-dy, dx) is to the right of the direction.
-    return length > 0 ? m2::PointF(-d.y / length, d.x / length) : m2::PointF(0, 0);
-  };
-  std::vector<m2::PointF> result;
-  result.reserve(points.size() + 4);
-  size_t const n = points.size();
-  for (size_t i = 0; i < n; ++i)
-  {
-    m2::PointF const prev = i > 0 ? normal(points[i - 1], points[i]) : normal(points[i], points[i + 1]);
-    m2::PointF const next = i + 1 < n ? normal(points[i], points[i + 1]) : prev;
-    m2::PointF bisector = prev + next;
-    float const length = bisector.Length();
-    float const cosHalf = length / 2;  // of the angle between the normals
-    if (length < 1e-6f || 1 / cosHalf > kMaxMiter)
-    {
-      // A sharp corner or a U-turn. Inside the turn, two points would cross and leave a notch: one point
-      // at the clamped miter instead, as MapLibre does. Outside, a bevel.
-      m2::PointF const turn = i + 1 < n ? points[i + 1] - points[i] : m2::PointF(0, 0);
-      bool const inner = m2::DotProduct(turn, prev) * offset > 0;
-      if (inner && length >= 1e-6f)
-      {
-        result.push_back(points[i] + bisector / length * (offset * kMaxMiter));
-        continue;
-      }
-      result.push_back(points[i] + prev * offset);
-      result.push_back(points[i] + next * offset);
-      continue;
-    }
-    bisector = bisector / length;
-    result.push_back(points[i] + bisector * (offset / cosHalf));
+    m_prev = point;
+    return;
   }
-  return result;
+  m_pending.reset();
+  if (m_prev->SquaredLength(point) * m_pxPerUnit * m_pxPerUnit < m_minStepPx * m_minStepPx)
+    m_pending = point;
+  else
+    AddSegment(point);
+}
+
+std::vector<LinePart> LineCutter::Finish()
+{
+  if (m_pending)
+    AddSegment(*m_pending);
+  Flush();
+  return std::move(m_parts);
+}
+
+void LineCutter::AddSegment(m2::PointD const & to)
+{
+  if (m_clipRect.IsIntersect(m2::RectD(*m_prev, to)))
+  {
+    if (m_part.m_points.empty())
+      m_part = {{ToPx(*m_prev)}, m_length};
+    m_part.m_points.push_back(ToPx(to));
+  }
+  else
+  {
+    Flush();
+  }
+  m_length += m_prev->Length(to) * m_pxPerUnit;
+  m_prev = to;
+}
+
+void LineCutter::Flush()
+{
+  if (!m_part.m_points.empty())
+    m_parts.push_back(std::move(m_part));
+  m_part = {};
+}
+
+m2::PointF LineCutter::ToPx(m2::PointD const & p) const
+{
+  return {static_cast<float>((p.x - m_tileRect.minX()) * m_pxPerUnit),
+          static_cast<float>((m_tileRect.maxY() - p.y) * m_pxPerUnit)};
+}
+
+std::vector<LinePrimitive> MakeTrailBand(LinePart const & part, std::vector<ColorArgb> const & colors, float width,
+                                         float dash)
+{
+  float const period = static_cast<float>(colors.size()) * dash;
+  std::vector<LinePrimitive> lines;
+  for (size_t i = 0; i < colors.size(); ++i)
+  {
+    LineStyle style;
+    style.m_color = colors[i];
+    style.m_width = width;
+    if (i > 0)
+    {
+      // The last color is on top with one dash of the period, the one under it shows one more, and so on.
+      float const on = static_cast<float>(colors.size() - i) * dash;
+      style.m_cap = LineCap::Butt;
+      style.m_dashes = {on, period - on};
+      style.m_dashPhase = static_cast<float>(std::fmod(part.m_start, period));
+    }
+    lines.push_back({part.m_points, std::move(style)});
+  }
+  return lines;
+}
+
+dp::Color GetTrailColor(feature::RouteRelationBase::Type type, dp::Color marked)
+{
+  using Type = feature::RouteRelationBase::Type;
+  if (marked != feature::RouteRelationBase::kEmptyColor)
+    return marked;
+  return type == Type::Bicycle || type == Type::MTB ? dp::Color(0x8A, 0x4F, 0xE0) : dp::Color(0xE0, 0x6A, 0x1F);
 }
 
 std::string DebugPrint(TileKey const & key)

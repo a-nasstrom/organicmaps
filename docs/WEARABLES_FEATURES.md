@@ -1992,14 +1992,22 @@ Rules:
   there whoever changed any setting before keeps the plain map: no and never chosen are not told apart.
 - Paths and tracks are drawn from zoom 13 on. Farther their dashes run together into noise; the
   [trails](#tracks-and-trails) turned on stay from zoom 12 on, so do streets and cycleways.
+- A trail is a wide pale band under its road or path, whose own dashes stay seen on it (the owner's rule, 2026-12-28):
+  4.6 points wide at least and 3.2 wider than the road, the mark's color softened, opacity 0.62.
+- Two or three trails along one path take turns in the band, 9 points each; more than three are not told apart.
+- A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
 
-Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`), `outdoor_places.*` (`IsPath`).
+Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
+`outdoor_places.*` (`IsPath`), `LineLayerPrimitive`.
 
-watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`.
+watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchCanvas.mm` (`DrawLineLayer`).
 
-Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`).
+Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
 
-Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`; `MapSettingsTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off.
+Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
+`TileRenderer_TrailColor`, `TileRenderer_DashesAcrossTiles`; `MapSettingsTest.kt`. By hand on watchOS, which has no Swift
+tests: a fresh app, and one with each turned off. The trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route
+in a town at 46.6160, 13.8480 (zoom 15).
 
 ## The map of an outing
 
