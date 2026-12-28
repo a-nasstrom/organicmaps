@@ -90,30 +90,25 @@ UNIT_TEST(Trails_Drawn)
   auto const lines = builder.BuildTrail(trails.front().m_relation);
   TEST(!lines.empty() && lines.front().size() > 1, ());
 
-  // A tile on the trail has stripes in its color only when trails are shown.
+  // The tiles on the trail have its band only when trails are shown.
   m2::PointD const & point = lines.front()[lines.front().size() / 2].GetPoint();
-  Viewport const viewport{point, 15, 512, 512};
-  auto const key = framework.GetVisibleTiles(viewport).front().m_key;
-  auto const countStripes = [&](cpu_render::DisplayList const & list)
+  auto const countBands = [&](int zoom)
   {
-    return std::count_if(list.m_geometry.begin(), list.m_geometry.end(), [&](auto const & primitive)
-    {
-      auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive);
-      return line && line->m_style.m_color == trails.front().m_color;
-    });
+    size_t count = 0;
+    for (auto const & tile : framework.GetVisibleTiles(Viewport{point, static_cast<double>(zoom), 512, 512}))
+      for (auto const & primitive : framework.RenderTile(tile.m_key).m_geometry)
+        if (auto const * layer = std::get_if<cpu_render::LineLayerPrimitive>(&primitive))
+          count += layer->m_lines.size();
+    return count;
   };
-  auto const hidden = countStripes(framework.RenderTile(key));
+  TEST_EQUAL(countBands(15), 0, ());
   framework.SetTrailsVisible(true /* hiking */, true /* cycling */);
-  auto const shown = countStripes(framework.RenderTile(key));
-  TEST_GREATER(shown, hidden, (key));
-
+  TEST_GREATER(countBands(15), 0, ());
+  TEST_GREATER(countBands(12), 0, ());
   // As in drape, not below zoom 12.
-  auto const farKey = framework.GetVisibleTiles(Viewport{point, 11, 512, 512}).front().m_key;
-  framework.SetTrailsVisible(false /* hiking */, false /* cycling */);
-  auto const farHidden = countStripes(framework.RenderTile(farKey));
-  framework.SetTrailsVisible(true /* hiking */, true /* cycling */);
-  TEST_EQUAL(countStripes(framework.RenderTile(farKey)), farHidden, (farKey));
+  TEST_EQUAL(countBands(11), 0, ());
 }
+
 UNIT_TEST(Trails_UnderTap)
 {
   WearableFramework framework({});

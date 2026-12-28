@@ -4,7 +4,9 @@
 #include "indexer/feature_data.hpp"
 
 #include "base/assert.hpp"
+#include "base/stl_helpers.hpp"
 
+#include <algorithm>
 #include <map>
 #include <string_view>
 #include <vector>
@@ -91,5 +93,22 @@ bool IsPass(feature::TypesHolder const & types)
   static uint32_t const pass = classif().GetTypeByPath({"mountain_pass"});
   static uint32_t const saddle = classif().GetTypeByPath({"natural", "saddle"});
   return types.Has(pass) || types.Has(saddle);
+}
+
+bool IsPath(feature::TypesHolder const & types)
+{
+  static std::vector<uint32_t> const paths = []
+  {
+    std::vector<uint32_t> result;
+    for (auto const * way : {"bridleway", "footway", "ladder", "path", "steps", "track"})
+      result.push_back(classif().GetTypeByPath({"highway", way}));
+    result.push_back(classif().GetTypeByPath({"piste:type", "hike"}));
+    return result;
+  }();
+  return std::any_of(types.begin(), types.end(), [](uint32_t type)
+  {
+    ftype::TruncValue(type, 2);
+    return base::IsExist(paths, type);
+  });
 }
 }  // namespace cpu_render

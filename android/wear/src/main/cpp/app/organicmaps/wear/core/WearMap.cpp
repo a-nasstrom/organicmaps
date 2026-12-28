@@ -59,6 +59,8 @@ public:
     I32(static_cast<int32_t>(style.m_dashes.size()));
     for (float const d : style.m_dashes)
       F32(d);
+    if (!style.m_dashes.empty())
+      F32(style.m_dashPhase);
   }
   void F64(double v) { Raw(&v, sizeof(v)); }
   void Rect(m2::RectF const & r)
@@ -99,7 +101,8 @@ private:
 };
 
 // Background color, tile size, then the primitives in draw order: 0 area (fill, triangles, outline segments
-// and their style when there are any), 1 line (style, points), 2 shade (width, height, premultiplied RGBA).
+// and their style when there are any), 1 line (style, points), 2 shade (width, height, premultiplied RGBA), 3 line
+// layer (opacity, the rect covered, lines).
 std::vector<uint8_t> WriteDisplayList(cpu_render::DisplayList const & list)
 {
   Writer w;
@@ -122,6 +125,18 @@ std::vector<uint8_t> WriteDisplayList(cpu_render::DisplayList const & list)
       w.U8(1);
       w.Line(line->m_style);
       w.Points(line->m_points);
+    }
+    else if (auto const * layer = std::get_if<cpu_render::LineLayerPrimitive>(&primitive))
+    {
+      w.U8(3);
+      w.F32(layer->m_opacity);
+      w.Rect(layer->m_rect);
+      w.I32(static_cast<int32_t>(layer->m_lines.size()));
+      for (auto const & l : layer->m_lines)
+      {
+        w.Line(l.m_style);
+        w.Points(l.m_points);
+      }
     }
     else
     {

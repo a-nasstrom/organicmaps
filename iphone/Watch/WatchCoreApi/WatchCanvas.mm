@@ -57,7 +57,7 @@ void SetLineStyle(CGContextRef context, cpu_render::LineStyle const & style)
   else
   {
     std::vector<CGFloat> const dashes(style.m_dashes.begin(), style.m_dashes.end());
-    CGContextSetLineDash(context, 0, dashes.data(), dashes.size());
+    CGContextSetLineDash(context, style.m_dashPhase, dashes.data(), dashes.size());
   }
 }
 
@@ -101,6 +101,40 @@ void DrawPolyline(CGContextRef context, std::vector<m2::PointF> const & p, cpu_r
 void DrawLine(CGContextRef context, cpu_render::LinePrimitive const & line)
 {
   DrawPolyline(context, line.m_points, line.m_style);
+}
+
+// The lines are drawn opaque, then what was under them is mixed in: the same as a transparency layer of CoreGraphics,
+// which takes ten times longer, half of a simple tile's lines.
+void DrawLineLayer(CGContextRef tile, cpu_render::LineLayerPrimitive const & layer)
+{
+  auto const & r = layer.m_rect;
+  size_t constexpr kPixelBytes = 4;
+  size_t const rowBytes = CGBitmapContextGetBytesPerRow(tile);
+  size_t const left = static_cast<size_t>(std::max(0.0f, std::floor(r.minX())));
+  size_t const top = static_cast<size_t>(std::max(0.0f, std::floor(r.minY())));
+  size_t const right = std::min(static_cast<size_t>(std::ceil(r.maxX())), CGBitmapContextGetWidth(tile));
+  size_t const bottom = std::min(static_cast<size_t>(std::ceil(r.maxY())), CGBitmapContextGetHeight(tile));
+  if (left >= right || top >= bottom)
+    return;
+
+  CGContextFlush(tile);
+  uint8_t * const pixels = static_cast<uint8_t *>(CGBitmapContextGetData(tile)) + top * rowBytes;
+  // Kept: a tile's worth of new memory costs more than the copy. Tiles are drawn on one queue.
+  static std::vector<uint8_t> under;
+  under.assign(pixels, pixels + (bottom - top) * rowBytes);
+  for (auto const & line : layer.m_lines)
+    DrawLine(tile, line);
+  CGContextFlush(tile);
+
+  // Of 256, so that 16 bits are enough and the loop is vectorized; equal pixels stay as they are.
+  uint16_t const alpha = static_cast<uint16_t>(std::lround(layer.m_opacity * 256));
+  for (size_t y = 0; y < bottom - top; ++y)
+  {
+    uint8_t * const to = pixels + y * rowBytes;
+    uint8_t const * const from = under.data() + y * rowBytes;
+    for (size_t x = left * kPixelBytes; x < right * kPixelBytes; ++x)
+      to[x] = static_cast<uint8_t>(static_cast<uint16_t>(to[x] * alpha + from[x] * (256 - alpha) + 128) >> 8);
+  }
 }
 
 CTFontRef GetFont(float size)
@@ -194,6 +228,8 @@ CGImageRef CreateTileImage(cpu_render::DisplayList const & list)
       DrawArea(context, *area);
     else if (auto const * line = std::get_if<cpu_render::LinePrimitive>(&primitive))
       DrawLine(context, *line);
+    else if (auto const * layer = std::get_if<cpu_render::LineLayerPrimitive>(&primitive))
+      DrawLineLayer(context, *layer);
     else
       DrawShade(context, std::get<cpu_render::ShadePrimitive>(primitive), list.m_tileSizePx);
   CGImageRef const image = CGBitmapContextCreateImage(context);

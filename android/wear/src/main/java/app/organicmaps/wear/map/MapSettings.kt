@@ -20,12 +20,13 @@ internal enum class Appearance {
 
 /**
  * The map's layers and settings, as the watchOS app's (MapModel.swift, the Layers and Settings screens), with its
- * defaults: everything off but the compass, the appearance by the sun, the units of the watch's region.
+ * defaults: the outdoors style with the terrain where its files are, the appearance by the sun, the units of the
+ * watch's region.
  */
 internal data class MapSettings(
-    val outdoors: Boolean = false,
+    val outdoors: Boolean = true,
     val appearance: Appearance = Appearance.AUTO,
-    val terrain: Boolean = false,
+    val terrain: Boolean = true,
     val hikingTrails: Boolean = false,
     val cyclingTrails: Boolean = false,
     /** The +/- buttons over the map: off, the double tap and the crown or the bezel zoom. */

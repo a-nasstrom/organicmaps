@@ -29,7 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants),
-[Map marks](#map-marks), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
+[Map marks](#map-marks), [The map's look](#the-maps-look), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
 ## Turn notices
@@ -1979,6 +1979,43 @@ dropped pin; the hearts are My places of `library/Library.kt`.
 Tests: `user_layer_tests.cpp`: `UserLayer_MarkShapes`, `UserLayer_Bookmarks`, `UserLayer_RoutePoints`.
 
 History: d89e94a, 90ab2c8, fd5f02b.
+
+## The map's look
+
+What the user sees: a new watch shows the outdoors style with contour lines and hill shading, where the terrain of the
+map is there (it comes with every map).
+
+Rules:
+- "Outdoors" and "Terrain" are on until the user turns them off (the owner's rule, 2026-12-28); the trails are off.
+- What the user chose stays. Updated from a version with both off, a watch where they were never set gets them on. watchOS
+  keeps each setting by itself, "Outdoors" with the appearance too; Wear OS keeps all of them at any change of one, so
+  there whoever changed any setting before keeps the plain map: no and never chosen are not told apart.
+- Paths and tracks are drawn from zoom 13 on. Farther their dashes run together into noise; the
+  [trails](#tracks-and-trails) turned on stay from zoom 12 on, so do streets and cycleways.
+- A trail is a pale band under its road or path, whose own dashes stay seen on it: 3.6 points wide at least and 2.2
+  wider than the road, opacity 0.62 (the owner's choice of three looks, 2026-12-28). Thinner from afar, so that the
+  loops of a serpentine do not run together: 3.2 and 1.8 at zoom 13, 2.6 and 1.4 at zoom 12 (`GetTrailSize`).
+- The mark's color is softened (`SoftenTrailColor`), but not where the map around is of the same one: the yellow
+  everywhere and the blue in Neon Blue stay stronger, the red in Roadster is lighter than its red streets.
+- Two or three trails along one path take turns in the band, 15 points each, 13 at zoom 13 and 11 at zoom 12: shorter
+  ones flicker. More than three are not told apart.
+- A cycleway with a trail is drawn over the band as a footway, a path for bicycles by its own dashes alone: their blue or
+  violet line fights with the band. Without a trail they stay as they are. The phone's styles are not touched.
+- A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
+
+Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
+`outdoor_places.*` (`IsPath`), `LineLayerPrimitive`.
+
+watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchCanvas.mm` (`DrawLineLayer`).
+
+Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
+
+Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
+`TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
+`TileRenderer_CyclewaysOfTrails`, `TileRenderer_LineChains`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`,
+`TileRasterizerTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The
+trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15), a red
+one in red streets at 46.6600, 14.6280 (zoom 14), a blue one at 46.6120, 14.5900 (zoom 13).
 
 ## The map of an outing
 
