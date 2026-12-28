@@ -398,6 +398,15 @@ std::vector<uint8_t> WearRouter::GetTrail(std::string const & map, uint32_t rela
   return w.Take();
 }
 
+std::optional<wearable::TrailPoint> WearRouter::GetTrailPoint(std::string const & map, uint32_t relation,
+                                                              m2::PointD const & user)
+{
+  auto const id = GetRelation(map, relation);
+  if (!id)
+    return {};
+  return wearable::GetNearestTrailPoint(m_builder.BuildTrail(*id), user);
+}
+
 std::vector<uint8_t> WearRouter::FindLoops(RouteType type, m2::PointD const & start, double lengthMeters, int grade,
                                            double bearing, std::function<void(double)> const & onProgress)
 {

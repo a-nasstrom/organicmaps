@@ -127,7 +127,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     var isDeleting by remember { mutableStateOf(false) }
     var isShortKept by remember { mutableStateOf(false) }
     var composition by remember { mutableStateOf<Composition?>(null) }
-    LaunchedEffect(summary.id) { state.navigator.compositionOf(summary) { composition = it } }
+    LaunchedEffect(summary.id) { state.navigator.router.compositionOf(summary) { composition = it } }
     val isJustEnded = state.navigator.arrival?.id == summary.id
     val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(summaryTitle(summary))) {

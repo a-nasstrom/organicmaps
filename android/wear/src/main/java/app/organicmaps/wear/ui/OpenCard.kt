@@ -82,10 +82,16 @@ internal data class Openable(
             val isIdle = phase == Navigator.Phase.IDLE
             return when {
                 isPicking -> OpenCard.Point
+
                 hasPlace -> null
-                isIdle && trail != null -> OpenCard.OfTrail(trail)
+
+                // As a place's, over a planned route too.
+                trail != null && phase != Navigator.Phase.BUILDING -> OpenCard.OfTrail(trail)
+
                 step != null -> OpenCard.Step(step)
+
                 askedStop != null -> OpenCard.MissedStop(askedStop)
+
                 else -> shownCard.takeIf { isIdle && !isRecording && !isPhoneGuiding } ?: noMaps
             }
         }
@@ -191,7 +197,7 @@ private fun actions(state: AppState, card: OpenCard?, title: String, links: MapL
         }
 
         is OpenCard.OfTrail ->
-            MapCardActions(links.shownWay, { trails.follow(card.trail, card.trail.kind.routeType) })
+            MapCardActions(links.shownWay, { trails.routeTo(card.trail) })
 
         is OpenCard.Step -> stepActions(state.navigator, card.step, links)
 
@@ -263,6 +269,7 @@ private fun pointContent(state: AppState): MapCardContent {
     )
 }
 
+@Composable
 private fun trailContent(state: AppState, card: OpenCard.OfTrail): MapCardContent {
     // The line is kept until the heights are read.
     val facts = state.trails.previewShape?.elevation?.let { wayFacts(it.length.toDouble(), it.ascent) } ?: " "
@@ -270,7 +277,7 @@ private fun trailContent(state: AppState, card: OpenCard.OfTrail): MapCardConten
         card,
         MapCardContent.Line(card.trail.name),
         below = MapCardContent.Line(facts),
-        main = MapCardContent.Main.Start(card.trail.kind.routeType.icon),
+        main = state.trails.action?.look(pointKind = null)?.let { MapCardContent.Main.GoOn(it.icon, it.label) },
     )
 }
 

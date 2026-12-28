@@ -422,8 +422,8 @@ private fun NavGraphBuilder.trailScreens(state: AppState, navController: NavHost
     val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
     composable(Screen.TRAILS) {
         TrailsScreen(state) { trail ->
-            state.openTrail = trail
-            navController.navigate(Screen.TRAIL)
+            state.open(trail)
+            toMap()
         }
     }
     composable(Screen.TRAIL) { state.openTrail?.let { TrailScreen(state, it, toMap) } }

@@ -396,7 +396,7 @@ too.
 | Open | Words | Button | A tap on the words |
 |---|---|---|---|
 | A point being [chosen](#picking-a-point) | what is under the mark; the distance, without a position the coordinates | blue: takes it | the same |
-| A [trail](#tracks-and-trails) | its name; its length and climb | green, its way of travel: follows it | its page |
+| A [trail](#tracks-and-trails) | its name; its length and climb | the blue flag "To here", as on a place's dial: a route to it; none while a route is followed | its page |
 | The way of a past workout | its name; its length and climb | green: follows it | its summary |
 | The [phone's route](#the-phones-route) before the start | its length, large; where it goes and the time, else "Route from phone" | green: starts it on the watch | the whole route on the map |
 | A map to download, zoomed in where there is none | its name; its size, the progress or why it failed | green: downloads, again after a failure | nothing |
@@ -406,7 +406,8 @@ too.
 
 Rules:
 - Of two things open the last opened has the card; its cross brings back the one before: a place or a point over a trail
-  or over the phone's route. A map is offered by itself only without anything opened by the user.
+  or over the phone's route, a trail over a route planned (not while it is built). A map is offered by itself only
+  without anything opened by the user.
 - What the user goes on to from a place (a route, a direction), a navigation and the phone's route shown close the trail
   or the way looked at before: it is not back after them.
 - While a map downloads the system's ring in the button's place shows the progress, and waits for a network or the check
@@ -797,19 +798,35 @@ Rules:
 - The way to the track's first point: farther than 60 m, the approach (see
   [Approach to the start](#approach-to-the-start)), not part of the track's route; nearer, or without maps or
   a route found, straight from the user as the phone's.
+- A trail is a place on the map: its card's button is the blue flag "To here" (O2). The route goes by the roads to the
+  trail's point nearest to the user, or to the start chosen, straight and of all the trail's lines, those of the neighbour
+  maps too, not to the point tapped; the finish has the trail's name. By the trail's way of travel; with a route of points
+  planned, as any place: its finish moves, its stops and its way of travel stay, and while destinations are added the
+  trail is the next one, nearest to the finish before.
+- Nearer than 25 m the user is on it: "Already on the trail" for 6 s, no route, a planned one stays.
+- Without a position the route waits for one, or for a start chosen on the map, as to a place; the nearest point is of
+  where the way comes from then.
+- Along the trail only from its page: "To here", "Show on map" (the whole of it), then "Follow the trail" with the
+  direction and the way of travel, its heights.
+- A trail of "Trails nearby" opens on the map, whole, with the same card.
 - Several trails under the finger are flipped through by the arrows at the sides of the map, between the buttons at the
   top and those at the bottom, so that the card has its whole width for the name. The zoom button makes way for them.
 
 Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
-`FindTrails`, `BuildTrail`.
+`FindTrails`, `BuildTrail`; `GetNearestTrailPoint`, `kOnTrailMeters`, `Notice::OnTrail`.
 
-watchOS: `Navigator.follow(track:...)`, `TrailFlipButtons` in `NavigationPreviews.swift`.
+watchOS: `Navigator.follow(track:...)`, `changeDestination(to:at:)`, `buildWaiting`; `AppModel.route(to:)`, `open`,
+`showWhole`; `TrailScreen`, `TrailFlipButtons` in `NavigationPreviews.swift`.
 
 Wear OS: the [card](#the-one-card-over-the-map) at the bottom (`Lens`) is a lens on a round screen, a strip of the full
 width on a square one, as high as its lines need inside the rim; the buttons around it are placed by `BottomPlaces`
-(`BottomPlacesTest`). `TrailsState`, `TrailScreens.kt`, `Navigator.follow` (`Course`), `WearRouter::FollowTrail`, `FollowTrack`.
+(`BottomPlacesTest`). `TrailsState`, `TrailScreens.kt`, `Navigator.follow` (`Course`), `WearRouter::FollowTrail`,
+`FollowTrack`; `TrailGoal`, `Navigator.routeTo`.
 
-Tests: `RouteFollower_Track`, `trails_tests.cpp`, `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`.
+Tests: `RouteFollower_Track`, `trails_tests.cpp` (`Trails_NearestPoint`), `TrailGoalTest`, `OpenCardTest`,
+`route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`.
+
+By hand, in Klagenfurt (46.62128, 14.28600): "Trails nearby", "Wanderweg 34": 1.0 km to it; "Lendkanalweg": already on it.
 
 History: the approach apart after step 2, 0c7e1b7, 53347c8.
 
@@ -863,9 +880,9 @@ progress 0 and the way to the start shrinking, one "route start", then the route
 (no approach without maps or within 60 m; from 800 m an approach of 1.2 km by the streets, 49 points, the
 longest leg 118 m; the track's route its own length); `user_layer_tests.cpp`: `UserLayer_Approach`.
 
-Regression checks: in Klagenfurt (46.62128, 14.28600) a long tap on the trail "Wanderweg 34" to the west: the
-route 16.4 km (the trail), the overview "To the start 860 m • 11 min" and the switch; Start: the green dashed
-approach along the streets, "To the start 860 m" at the bottom.
+Regression checks: in Klagenfurt (46.62128, 14.28600) a long tap on the trail "Wanderweg 34" to the west, on its page
+"Follow the trail" on foot: the route 16.4 km (the trail), the overview "To the start 860 m • 11 min" and the switch;
+Start: the green dashed approach along the streets, "To the start 860 m" at the bottom.
 
 History: after step 2 of the plan.
 
@@ -1405,10 +1422,11 @@ What the user sees:
   |---|---|
   | The map, nothing selected | back to the position (then the compass's turns, as the button) |
   | A place's card | its actions; there, route to it |
+  | A trail's card | route to it |
   | An end of the route asked for (its card) | the search |
   | A route built (its card) | start |
   | The route's overview | start |
-  | A trail, a way walked, the phone's route | start along it |
+  | A way walked, the phone's route | start along it |
   | Navigating, recording | open the outing's cards |
   | 3, 2, 1 before the start | start at once |
   | Lists, the metrics, the summary | the system's: scroll |
@@ -2617,4 +2635,3 @@ android/wear/scripts/simulate_walk.sh emulator-5556 1.4 ${=P}
 The emulators' own `geo fix` gives every position a course of 0 and `geo nmea` gives none; the test provider's
 positions come without a course, so the app takes it from the last positions.
 
-History: ceba0be.

@@ -246,6 +246,8 @@ enum class Notice : uint8_t
   StopReached,
   // Of the direction to a point (PointDirection::OnPosition).
   PointReached,
+  // The answer to "To here" of a trail the user is on (TrailPoint::IsOnTrail).
+  OnTrail,
   Lap,
   // A mark dropped: the answer to the user's press.
   Mark,

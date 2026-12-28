@@ -280,6 +280,7 @@ internal enum class PanelNotice {
     ROUTE_START,
     STOP_REACHED,
     POINT_REACHED,
+    ON_TRAIL,
     LAP,
     MARK,
     DAYLIGHT,

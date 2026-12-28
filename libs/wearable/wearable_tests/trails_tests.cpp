@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/guidance.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -10,6 +11,8 @@
 #include "base/file_name_utils.hpp"
 
 #include <algorithm>
+#include <utility>
+#include <vector>
 
 namespace trails_tests
 {
@@ -169,5 +172,51 @@ UNIT_TEST(Trails_RouteFromTap)
   for (size_t i = 1; i < line.size(); ++i)
     length += mercator::DistanceOnEarth(line[i - 1].GetPoint(), line[i].GetPoint());
   TEST_LESS(forward->GetTotalDistanceMeters() + backward->GetTotalDistanceMeters(), length + 1000, ());
+}
+
+UNIT_TEST(Trails_NearestPoint)
+{
+  // Meters east and north of a point in the Alps.
+  auto const at = [](double east, double north)
+  { return mercator::GetSmPoint(mercator::FromLatLon(46.62, 14.3), east, north); };
+  auto const line = [&](std::vector<std::pair<double, double>> const & points)
+  {
+    kml::TrackGeometry result;
+    for (auto const & [east, north] : points)
+      result.emplace_back(at(east, north), geometry::kInvalidAltitude);
+    return result;
+  };
+  auto const check =
+      [&](std::vector<kml::TrackGeometry> const & lines, m2::PointD const & user, m2::PointD const & point)
+  {
+    auto const nearest = GetNearestTrailPoint(lines, user);
+    TEST(nearest, ());
+    TEST_LESS(mercator::DistanceOnEarth(nearest->m_point, point), 1, ());
+    TEST_ALMOST_EQUAL_ABS(nearest->m_meters, mercator::DistanceOnEarth(user, point), 1.0, ());
+    return nearest->IsOnTrail();
+  };
+
+  // In the middle of a long segment, not at its ends; beyond an end the end itself.
+  auto const straight = line({{0, 0}, {2000, 0}});
+  TEST(!check({straight}, at(700, 300), at(700, 0)), ());
+  TEST(!check({straight}, at(2300, 100), at(2000, 0)), ());
+
+  // Of the pieces the nearest one, not the longest nor the first.
+  auto const other = line({{2500, 0}, {2500, 500}});
+  TEST(!check({straight, other}, at(2400, 250), at(2500, 250)), ());
+  TEST(!check({other, straight}, at(2400, 250), at(2500, 250)), ());
+
+  // A round trail from inside and from its joint, where the line begins and ends.
+  auto const round = line({{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}, {0, 0}});
+  TEST(!check({round}, at(300, 500), at(0, 500)), ());
+  TEST(!check({round}, at(-100, -100), at(0, 0)), ());
+
+  // On it nearer than 25 m.
+  TEST(check({straight}, at(700, 24), at(700, 0)), ());
+  TEST(!check({straight}, at(700, 26), at(700, 0)), ());
+
+  // Nothing to go to.
+  TEST(!GetNearestTrailPoint({}, at(0, 0)), ());
+  TEST(!GetNearestTrailPoint({line({{0, 0}})}, at(0, 0)), ());
 }
 }  // namespace trails_tests

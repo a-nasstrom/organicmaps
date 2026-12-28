@@ -15,8 +15,6 @@ import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.TimeZone
 import java.util.UUID
 
@@ -50,6 +48,8 @@ internal class Navigator(
         val id: UUID = UUID.randomUUID(),
         val outingName: String? = null,
         val backMark: Int? = null,
+        /** "To here" of a trail while its start is not known: its nearest point then is the finish. */
+        val trail: Trail? = null,
     )
 
     // Empty: the workout's own, or where it began.
@@ -71,6 +71,8 @@ internal class Navigator(
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val app = context.applicationContext
     val router = RouterThread(context.applicationContext, renderer, prefs)
+
+    val trailGoal = TrailGoal(router)
 
     /** The guidance along the route once it is started. */
     val guide = Guide(this, router, model, taps, voice)
@@ -137,7 +139,7 @@ internal class Navigator(
         model.locationListeners += { location ->
             if (positionWait.isStillWaiting()) start(isByUser = false)
             pendingRoute?.let { resumeRoute(it) }
-            waitingDestination?.takeIf { phase == Phase.IDLE }?.let { build(it, emptyList()) }
+            if (phase == Phase.IDLE && !trailGoal.isLooking) waitingDestination?.let(::buildWaiting)
             failedResume?.let {
                 if (workout.isRunning && phase == Phase.IDLE && guide.retriesResume(location)) {
                     failedResume = null
@@ -282,6 +284,13 @@ internal class Navigator(
     /** A start chosen by the user, or the user's position. */
     private val planningStart: Pair<Double, Double>?
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
+
+    /**
+     * Where the way to the next place chosen comes from: the finish while destinations are added, else the start chosen
+     * or the user; null while it is not known.
+     */
+    val wayFrom: Pair<Double, Double>?
+        get() = if (isAppending) destination?.let { it.lat to it.lon } else planningStart
 
     /** 3, 2, 1 before a recording or a navigation the user starts. */
     val countdown = StartCountdown(app, taps)
@@ -535,24 +544,34 @@ internal class Navigator(
     }
 
     /** "Route to": the place becomes the finish; stops stay while they can be added. */
-    fun routeTo(name: String, lat: Double, lon: Double) {
+    fun routeTo(name: String, lat: Double, lon: Double) = routeTo(Point(name, lat, lon))
+
+    fun routeTo(finish: Point) {
         if (!canChangeRoute) return
-        val finish = Point(name, lat, lon)
         if (planningStart == null) {
             waitingDestination = finish
             onPointsChanged?.invoke()
             return
         }
-        build(finish, if (canAddStop) stops else emptyList())
+        build(finish.copy(trail = null), if (canAddStop) stops else emptyList())
+    }
+
+    // The finish that waited for the start; of a trail its point nearest from there.
+    private fun buildWaiting(waiting: Point) = trailGoal.findFinish(waiting, planningStart) { finish ->
+        if (waitingDestination?.id != waiting.id || phase != Phase.IDLE) return@findFinish
+        if (finish != null) return@findFinish build(finish, emptyList())
+        waitingDestination = null
+        trailGoal.tellOnTrail()
+        onPointsChanged?.invoke()
     }
 
     /** Guidance along a trail, from the tapped point of it or from its end nearer to the user. */
-    fun follow(trail: Trail, type: RouteType, entry: Pair<Double, Double>?) {
+    fun follow(trail: Trail, type: RouteType, entry: Pair<Double, Double>?, isReversed: Boolean = false) {
         if (!canChangeRoute) return
         startPoint = null
         keepType(type)
         // The finish is known once the route is built.
-        build(Point(trail.name, 0.0, 0.0), emptyList(), Course.OfTrail(trail, entry), isNewWay = true)
+        build(Point(trail.name, 0.0, 0.0), emptyList(), Course.OfTrail(trail, entry, isReversed), isNewWay = true)
     }
 
     /** A round trip through its points back to the start: the user's position, or the point it was looked for from. */
@@ -567,15 +586,6 @@ internal class Navigator(
                 Point(pointName, loop.points[i * 2].toDouble(), loop.points[i * 2 + 1].toDouble())
             }
         build(Point(name, request.lat, request.lon), via, isNewWay = true)
-    }
-
-    /** The surfaces and the ways an earlier workout went along; nothing off the roads. */
-    fun compositionOf(way: WorkoutSummary, onResult: (Composition?) -> Unit) {
-        if (!way.track.isShown) return
-        router.run({ handle ->
-            val bytes = RouterNative.nativeWayComposition(handle, way.track.latLons, way.track.starts)
-            Composition.read(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
-        }, onResult)
     }
 
     /** Along the way of an earlier workout, from its end nearer to the user. */
@@ -663,7 +673,7 @@ internal class Navigator(
         }
     }
 
-    private fun keepType(newType: RouteType) {
+    fun keepType(newType: RouteType) {
         type = newType
         prefs.edit().putInt(KEY_TYPE, newType.code).apply()
     }
@@ -678,7 +688,7 @@ internal class Navigator(
         val waiting = waitingDestination
         val current = destination
         when {
-            current == null && waiting != null -> build(waiting, emptyList())
+            current == null && waiting != null -> buildWaiting(waiting)
             current != null && phase != Phase.IDLE && !isFollowingTrack -> build(current, stops)
             else -> onPointsChanged?.invoke()
         }

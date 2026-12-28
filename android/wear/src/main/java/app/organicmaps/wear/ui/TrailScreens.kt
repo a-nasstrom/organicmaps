@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,14 +28,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
-import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.TrailShape
+import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -114,45 +116,50 @@ private fun TrailFacts(trail: Trail, shape: TrailShape?) {
     }
 }
 
-/** A trail: on the map, followed by a way of travel, its heights. Highlighted on the map while open. */
+/** A trail opened from its card on the map: a place to go to, or a way to follow; its heights. */
 @Composable
 internal fun TrailScreen(state: AppState, trail: Trail, onMap: () -> Unit) {
     val trails = state.trails
-    DisposableEffect(trail) {
-        trails.open(trail)
-        onDispose { trails.close(trail) }
-    }
-    val followTitle = stringResource(R.string.navigate_track)
+    val action = trails.action
+    val followTitle = stringResource(R.string.watch_follow_trail)
+    var isReversed by remember { mutableStateOf(false) }
     ListScreen(trail.name) {
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick = {
-                    trails.showOnMap(trail)
-                    onMap()
-                },
-                modifier = modifier,
-                transformation = transformation,
-                label = { Marquee(stringResource(R.string.search_show_on_map)) },
-            )
+        action?.let {
+            actionRow(it) {
+                trails.routeTo(trail)
+                onMap()
+            }
         }
-        section(followTitle)
-        plain {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                // The trail's own way of travel first.
-                val types = listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)
-                types.sortedByDescending { it == trail.kind.routeType }.forEach { type ->
-                    FilledTonalIconButton(
-                        onClick = {
-                            trails.follow(trail, type)
-                            onMap()
-                        },
-                    ) { Icon(painterResource(type.icon), contentDescription = stringResource(type.title)) }
+        showOnMapRow {
+            trails.showWhole(trail)
+            onMap()
+        }
+        if (state.navigator.canChangeRoute) {
+            section(followTitle)
+            toggle(R.string.reverse_route, isReversed) { isReversed = it }
+            plain {
+                TypeButtons(first = trail.kind.routeType) { type ->
+                    trails.follow(trail, type, isReversed)
+                    onMap()
                 }
             }
         }
         val previewed = trails.previewShape.takeIf { trail.isSame(trails.preview?.trail) }
         val shape = previewed ?: trails.shapeOf(trail)
         shape?.elevation?.let { lines { ElevationChart(it, trail.kind.routeType, passedMeters = shape.entryMeters) } }
+    }
+}
+
+private fun ListRows.actionRow(action: PlaceAction, onClick: () -> Unit) {
+    row { modifier, transformation ->
+        val look = action.look(pointKind = null)
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = { Icon(painterResource(look.icon), contentDescription = null, tint = look.tint) },
+            label = { Marquee(stringResource(look.label)) },
+        )
     }
 }
 

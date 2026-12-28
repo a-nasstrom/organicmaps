@@ -15,6 +15,8 @@ import app.organicmaps.wear.route.RouterThread
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.TrailShape
 import app.organicmaps.wear.route.WorkoutSummary
+import app.organicmaps.wear.route.routeTo
+import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
 /**
  * The hiking and cycling routes of the map data around, the one shown on the map and the round trips looked for, as
@@ -26,8 +28,11 @@ internal class TrailsState(
     private val model: MapModel,
     private val renderer: MapRenderer,
 ) {
-    /** The trails under a finger on the map, the shown one among them, and where it was tapped. */
-    data class Preview(val trails: List<Trail>, val index: Int, val entry: Pair<Double, Double>) {
+    /**
+     * The trails under a finger on the map, the shown one among them, and where it was tapped; one from the list was
+     * not.
+     */
+    data class Preview(val trails: List<Trail>, val index: Int = 0, val entry: Pair<Double, Double>? = null) {
         val trail: Trail get() = trails[index]
 
         fun flipped(by: Int) = copy(index = (index + by).mod(trails.size))
@@ -50,12 +55,8 @@ internal class TrailsState(
     var previewShape by mutableStateOf<TrailShape?>(null)
         private set
 
-    /** The trail whose screen is open, and the one whose route is being planned: on the map in their color. */
-    private var opened: Trail? = null
+    /** The one whose route is being planned: on the map in its color, as the previewed one. */
     private var planned: Trail? = null
-
-    // Told "View on map": stays until another is shown or a tap on the map.
-    private var shown: Trail? = null
     private var highlighted: Any? = null
 
     /** The way of an earlier workout, shown until a tap on the map. */
@@ -112,7 +113,6 @@ internal class TrailsState(
         preview = newPreview
         previewShape = null
         way = null
-        if (newPreview == null) shown = null
         updateHighlight()
         val trail = newPreview?.trail ?: return
         readShape(trail, newPreview.entry) { if (trail.isSame(preview?.trail)) previewShape = it }
@@ -132,20 +132,10 @@ internal class TrailsState(
         if (navigator.phase == Navigator.Phase.BUILDING) show(null)
     }
 
-    fun open(trail: Trail) {
-        opened = trail
-        updateHighlight()
-    }
-
-    fun close(trail: Trail) {
-        if (trail.isSame(opened)) opened = null
-        updateHighlight()
-    }
-
-    /** The whole trail on the map. */
-    fun showOnMap(trail: Trail) = loadShape(trail) { shape ->
-        shown = trail
-        updateHighlight()
+    /** The trail with the card on the screen from end to end. */
+    fun showWhole(trail: Trail) = loadShape(trail) { shape ->
+        // Not over what was opened meanwhile.
+        if (!trail.isSame(preview?.trail)) return@loadShape
         val size = shape.lines.sumOf { it.size }
         if (size == 0) return@loadShape
         val all = FloatArray(size)
@@ -157,17 +147,41 @@ internal class TrailsState(
         model.showArea(all)
     }
 
-    /** Guidance along the trail, from the tapped point when it was picked on the map. */
-    fun follow(trail: Trail, type: RouteType) {
-        val entry = preview?.takeIf { trail.isSame(it.trail) }?.entry
-        navigator.follow(trail, type, entry)
-        // Without a position the planning fails at once: the trail stays shown.
-        if (navigator.phase == Navigator.Phase.BUILDING) {
-            planned = trail
-            preview = null
-            shown = null
-            updateHighlight()
+    /**
+     * What the trail's main button does, as the first of a place's (wearable::screen::GetPlaceActions); null while the
+     * route is followed.
+     */
+    val action: PlaceAction?
+        get() =
+            when {
+                !navigator.canChangeRoute -> null
+                navigator.isAppending && navigator.canAppendDestination -> PlaceAction.ADD_DESTINATION
+                else -> PlaceAction.ROUTE_TO
+            }
+
+    /**
+     * "To here" of a trail, a place on the map: to its point nearest to where the way comes from. On it already, that
+     * is told and nothing changes.
+     */
+    fun routeTo(trail: Trail) {
+        navigator.trailGoal.find(trail, navigator.wayFrom ?: (model.lat to model.lon)) { goal ->
+            // Its card closed or another's meanwhile.
+            if (trail.isSame(preview?.trail) && navigator.routeTo(trail, goal)) planned(trail)
         }
+    }
+
+    /** Guidance along the trail, from the tapped point when it was picked on the map, in its direction or reversed. */
+    fun follow(trail: Trail, type: RouteType, isReversed: Boolean) {
+        val entry = preview?.takeIf { trail.isSame(it.trail) }?.entry
+        navigator.follow(trail, type, entry, isReversed)
+        // Without a position the planning fails at once: the trail stays shown.
+        if (navigator.phase == Navigator.Phase.BUILDING) planned(trail)
+    }
+
+    // The route's card in place of the trail's, the trail on the map until the route is drawn.
+    private fun planned(trail: Trail) {
+        planned = trail.takeIf { navigator.phase == Navigator.Phase.BUILDING }
+        show(null)
     }
 
     /** The planned route is drawn, or gone: its trail is not highlighted any more. */
@@ -236,7 +250,7 @@ internal class TrailsState(
     }
 
     private fun updateHighlight() {
-        val trail = preview?.trail ?: opened ?: planned ?: shown
+        val trail = preview?.trail ?: planned
         val line = way.takeIf { trail == null }
         if ((trail ?: line) == highlighted) return
         highlighted = trail ?: line

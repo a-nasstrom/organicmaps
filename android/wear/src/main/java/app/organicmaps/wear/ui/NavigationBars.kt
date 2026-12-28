@@ -87,6 +87,13 @@ private fun NoticePlate(told: PanelNotice, state: AppState, now: NavigationState
                 palette.goodSurface,
             )
 
+        PanelNotice.ON_TRAIL ->
+            StatusPanel(
+                listOf(stringResource(R.string.watch_on_trail)),
+                Sign(R.drawable.ic_check),
+                palette.goodSurface,
+            )
+
         PanelNotice.LAP, PanelNotice.MARK -> EventPanel(told, events)
 
         PanelNotice.ROUTE_START, PanelNotice.STOP_REACHED, PanelNotice.DAYLIGHT, PanelNotice.PLACE_AHEAD ->
@@ -130,6 +137,7 @@ private fun AppState.waitingNotices(
     PanelNotice.WRONG_WAY.takeIf { guide?.state?.isWrongWay == true },
     PanelNotice.OFF_ROUTE.takeIf { guide?.state?.isOffRoute == true },
     PanelNotice.POINT_REACHED.takeIf { direction.isReached },
+    PanelNotice.ON_TRAIL.takeIf { navigator.trailGoal.isToldOnTrail },
     PanelNotice.LAP.takeIf { navigator.workout.events.lapNotice != null },
     PanelNotice.MARK.takeIf { navigator.workout.events.markNotice != null },
     when (passing) {

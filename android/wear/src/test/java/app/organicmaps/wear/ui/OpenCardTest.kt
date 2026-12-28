@@ -66,6 +66,16 @@ class OpenCardTest {
         assertEquals(OpenCard.Step(asked), Openable(step = asked, hasPhoneRoute = true).card)
     }
 
+    // As a place: for its "To here" to move the finish, or to be looked at on the way.
+    @Test
+    fun aTrailOpenedIsOverTheRoute() {
+        val planned = Openable(trail = trail, step = RouteStep.Ready, phase = Phase.PREVIEW)
+        assertEquals(OpenCard.OfTrail(trail), planned.card)
+        assertEquals(OpenCard.Step(RouteStep.Ready), planned.copy(trail = null).card)
+        val onWay = Openable(trail = trail, askedStop = UUID.randomUUID(), phase = Phase.NAVIGATING, isRecording = true)
+        assertEquals(OpenCard.OfTrail(trail), onWay.card)
+    }
+
     @Test
     fun anOutingHasNoneByItself() {
         assertNull(Openable(way = way, missingMap = map, phase = Phase.NAVIGATING, isRecording = true).card)
