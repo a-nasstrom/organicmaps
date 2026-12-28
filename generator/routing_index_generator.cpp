@@ -26,6 +26,8 @@
 #include "indexer/classificator.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_processor.hpp"
+#include "indexer/features_vector.hpp"
+#include "indexer/ftypes_matcher.hpp"
 
 #include "coding/files_container.hpp"
 #include "coding/point_coding.hpp"
@@ -41,9 +43,13 @@
 #include "base/timer.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace routing_builder
@@ -368,11 +374,28 @@ void CalcCrossMwmConnectors(string const & path, string const & mwmFile, string 
   LOG(LINFO, ("Transitions count =", builder.GetTransitionsCount(), "elapsed:", timer.ElapsedSeconds(), "seconds"));
 }
 
+// Long routes cross the borders by these roads only. The weights of all the tracks and driveways make most of
+// the section and take hours.
+bool IsLeapRoad(FeatureType & feature)
+{
+  switch (ftypes::GetHighwayClass(feature::TypesHolder(feature)))
+  {
+    using enum ftypes::HighwayClass;
+  case Trunk:
+  case Primary:
+  case Secondary:
+  case Tertiary:
+  case Transported: return true;
+  default: return false;
+  }
+}
+
 template <typename CrossMwmId>
 void FillWeights(string const & path, string const & mwmFile, string const & country,
-                 CountryParentNameGetterFn const & countryParentNameGetterFn,
+                 CountryParentNameGetterFn const & countryParentNameGetterFn, uint32_t threadsCount,
                  CrossMwmConnectorBuilderEx<CrossMwmId> & builder)
 {
+  CHECK_GREATER(threadsCount, 0, ());
   base::Timer timer;
 
   // We use leaps for cars only. To use leaps for other vehicle types add weights generation
@@ -382,24 +405,40 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
       CarModelFactory(countryParentNameGetterFn).GetVehicleModelForCountry(country);
 
   MwmValue mwmValue(LocalCountryFile(path, platform::CountryFile(country), 0 /* version */));
-  uint32_t mwmNumRoads = DeserializeIndexGraphNumRoads(mwmValue, vhType);
-  IndexGraph graph(std::make_shared<Geometry>(GeometryLoader::CreateFromFile(mwmFile, vehicleModel), mwmNumRoads),
-                   EdgeEstimator::Create(vhType, *vehicleModel, nullptr /* trafficStash */, nullptr /* dataSource */,
-                                         nullptr /* numMvmIds */));
-  graph.SetCurrentTimeGetter([time = GetCurrentTimestamp()] { return time; });
-  DeserializeIndexGraph(mwmValue, vhType, graph);
-
-  std::map<Segment, std::map<Segment, RouteWeight>> weights;
+  uint32_t const mwmNumRoads = DeserializeIndexGraphNumRoads(mwmValue, vhType);
+  auto const makeGraph = [&, time = GetCurrentTimestamp()]
+  {
+    auto graph = std::make_unique<IndexGraph>(
+        std::make_shared<Geometry>(GeometryLoader::CreateFromFile(mwmFile, vehicleModel), mwmNumRoads),
+        EdgeEstimator::Create(vhType, *vehicleModel, nullptr /* trafficStash */, nullptr /* dataSource */,
+                              nullptr /* numMvmIds */));
+    graph->SetCurrentTimeGetter([time] { return time; });
+    DeserializeIndexGraph(mwmValue, vhType, *graph);
+    return graph;
+  };
 
   auto const & connector = builder.PrepareConnector(vhType);
-  uint32_t const numEnters = connector.GetNumEnters();
-  uint32_t i = 0;
+  std::unordered_set<uint32_t> leapRoads;
+  {
+    FeaturesVectorTest const features((FilesContainerR(mwmFile)));
+    auto const addRoad = [&](uint32_t, Segment const & segment)
+    {
+      if (IsLeapRoad(*features.GetVector().GetByIndex(segment.GetFeatureId())))
+        leapRoads.insert(segment.GetFeatureId());
+    };
+    connector.ForEachEnter(addRoad);
+    connector.ForEachExit(addRoad);
+  }
+
+  std::map<Segment, std::map<Segment, RouteWeight>> weights;
   connector.ForEachEnter([&](uint32_t, Segment const & enter)
   {
-    if (i % 10 == 0)
-      LOG(LINFO, ("Building leaps:", i, "/", numEnters, "waves passed"));
-    ++i;
+    if (leapRoads.contains(enter.GetFeatureId()))
+      weights.try_emplace(enter);
+  });
 
+  auto const buildLeaps = [&](IndexGraph & graph, Segment const & enter, std::map<Segment, RouteWeight> & exits)
+  {
     using Algorithm = AStarAlgorithm<JointSegment, JointEdge, RouteWeight>;
 
     Algorithm astar;
@@ -417,9 +456,10 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
         if (start.IsForward() != end.IsForward())
           return true;
 
-        visitedVertexes[end.GetFeatureId()].emplace_back(start, end);
+        if (leapRoads.contains(end.GetFeatureId()))
+          visitedVertexes[end.GetFeatureId()].emplace_back(start, end);
       }
-      else
+      else if (leapRoads.contains(vertex.GetFeatureId()))
       {
         visitedVertexes[vertex.GetFeatureId()].emplace_back(vertex);
       }
@@ -464,12 +504,44 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
             continue;
 
           weight += (*edge).GetWeight();
-          weights[enter][exit] = weight;
+          exits[exit] = weight;
           break;
         }
       }
     });
-  });
+  };
+
+  // The caches of a graph are not thread-safe, so every thread has its own one.
+  std::vector<std::unique_ptr<IndexGraph>> graphs(std::min<size_t>(threadsCount, std::max<size_t>(weights.size(), 1)));
+  for (auto & graph : graphs)
+    graph = makeGraph();
+
+  std::mutex mutex;
+  size_t passed = 0;
+  auto next = weights.begin();
+  auto const work = [&](IndexGraph & graph)
+  {
+    while (true)
+    {
+      decltype(next) it;
+      {
+        std::lock_guard const lock(mutex);
+        if (next == weights.end())
+          return;
+        it = next++;
+        if (passed++ % 10 == 0)
+          LOG(LINFO, ("Building leaps:", passed - 1, "/", weights.size(), "waves passed"));
+      }
+      buildLeaps(graph, it->first, it->second);
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (size_t i = 1; i < graphs.size(); ++i)
+    threads.emplace_back(work, std::ref(*graphs[i]));
+  work(*graphs[0]);
+  for (auto & thread : threads)
+    thread.join();
 
   uint32_t edgesCount = 0;
   uint32_t badWeightsCount = 0;
@@ -497,10 +569,10 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
 
   size_t pointsCount = 0;
   size_t roadsCount = 0;
-  graph.ForEachRoad([&](uint32_t featureID, RoadJointIds const &)
+  graphs[0]->ForEachRoad([&](uint32_t featureID, RoadJointIds const &)
   {
     ++roadsCount;
-    pointsCount += graph.GetRoadGeometry(featureID).GetPointsCount();
+    pointsCount += graphs[0]->GetRoadGeometry(featureID).GetPointsCount();
   });
 
   LOG(LINFO, ("Points count = ", pointsCount, "Roads count = ", roadsCount,
@@ -557,7 +629,7 @@ void SerializeCrossMwm(string const & mwmFile, string const & sectionName,
 void BuildRoutingCrossMwmSection(string const & path, string const & mwmFile, string const & country,
                                  string const & intermediateDir,
                                  CountryParentNameGetterFn const & countryParentNameGetterFn,
-                                 string const & osmToFeatureFile)
+                                 string const & osmToFeatureFile, uint32_t threadsCount)
 {
   LOG(LINFO, ("Building cross mwm section for", country));
   CrossMwmConnectorBuilderEx<base::GeoObjectId> builder;
@@ -566,7 +638,7 @@ void BuildRoutingCrossMwmSection(string const & path, string const & mwmFile, st
 
   // We use leaps for cars only. To use leaps for other vehicle types add weights generation
   // here and change WorldGraph mode selection rule in IndexRouter::CalculateSubroute.
-  FillWeights(path, mwmFile, country, countryParentNameGetterFn, builder);
+  FillWeights(path, mwmFile, country, countryParentNameGetterFn, threadsCount, builder);
 
   SerializeCrossMwm(mwmFile, CROSS_MWM_FILE_TAG, builder);
 }

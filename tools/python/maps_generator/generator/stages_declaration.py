@@ -247,6 +247,8 @@ class StageDescriptions(Stage):
 @country_stage
 class StageRouting(Stage):
     def apply(self, env: Env, country, **kwargs):
+        # Weights between the borders are long: a few maps share all the cores.
+        kwargs["threads_count"] = max(1, settings.THREADS_COUNT // len(env.get_tmp_mwm_names()))
         steps.step_routing(env, country, **kwargs)
 
 
