@@ -14,6 +14,8 @@ enum MapStyle
   // The outdoors style in the colors of the watches' views (wearable::View). Only the watch apps have their file.
   MapStyleOutdoorsNeonBlue = 7,
   MapStyleOutdoorsRoadster = 8,
+  MapStyleOutdoorsWatchLight = 9,
+  MapStyleOutdoorsWatchDark = 10,
   // Add new map style here
 
   // Specifies number of MapStyle enum values, must be last

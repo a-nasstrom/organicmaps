@@ -29,6 +29,7 @@
 #include "base/string_utils.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <limits>
@@ -48,6 +49,8 @@ double constexpr kMinFontSizePx = 8.0;
 double constexpr kClipMargin = 16.0;
 // Line points closer than this to the previous point are dropped.
 float constexpr kMinPointStep = 0.25f;
+// Of the contour lines from afar: their many small turns are not seen there.
+float constexpr kFarContourPointStep = 3.0f;
 // Text along a line is placed only on a nearly straight part of it.
 float constexpr kMinPathTextLength = 24.0f;
 float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::numbers::pi / 180.0));
@@ -57,11 +60,15 @@ int constexpr kRelationsMinZoom = 12;
 // From here out the dashes of the paths and tracks of a forest run together into noise, and say nothing: only the
 // routes along them are drawn.
 int constexpr kNoPathsMaxZoom = 12;
+// From here out a town's cycleways are but scraps.
+int constexpr kNoCyclewaysMaxZoom = 11;
 // The terrain is read wider than the tile, as drape's GetTerrainReadRect: contour lines end on the edge
 // of the read mesh, and the shading needs the heights around the tile.
 double constexpr kTerrainReadScale = 1.6;
 // The hill shading is smooth: a pixel per this many tile pixels is enough and four times cheaper.
 uint32_t constexpr kShadeDownscale = 2;
+// The phone's shadows turn the watch's dark ground black: a share of their opacity.
+double constexpr kDarkShadeStrength = 0.7;
 // Mixes the color with white by the fraction, keeping its alpha.
 ColorArgb Lighten(ColorArgb color, float fraction)
 {
@@ -70,8 +77,46 @@ ColorArgb Lighten(ColorArgb color, float fraction)
   return (color & 0xFF000000) | (mix((color >> 16) & 0xFF) << 16) | (mix((color >> 8) & 0xFF) << 8) | mix(color & 0xFF);
 }
 
-// The phone's contour lines are hardly seen on a watch screen, above all the dark style's on dark forest:
-// wider here, and in the dark styles mixed with white.
+// From here out the shading tells the shape of the mountains: a few pale contour lines, none of them an index one.
+int constexpr kFarContourZoom = terrain::kMinIsolinesZoom;
+
+// Outdoors every fourth or fifth contour line is an index one, bolder and with its height: their color is of the style,
+// all the rest is here. Nearer than some 6 points on a slope of 45 degrees the lines would run together.
+struct ContourSteps
+{
+  int32_t m_step;
+  // 0 for none.
+  int32_t m_index;
+};
+struct ContourZoom
+{
+  int m_minZoom;
+  ContourSteps m_meters;
+  ContourSteps m_feet;
+};
+// At zoom 14 each 200 m, not 250: rounder heights, and all of them are index lines at zoom 15 too.
+std::array<ContourZoom, 6> constexpr kContourSteps = {{{16, {10, 50}, {20, 100}},
+                                                       {15, {20, 100}, {50, 250}},
+                                                       {14, {50, 200}, {100, 500}},
+                                                       {13, {100, 500}, {200, 1000}},
+                                                       {12, {200, 1000}, {500, 2500}},
+                                                       {kFarContourZoom, {500, 0}, {2000, 0}}}};
+// Of the coarsest class both in meters and in feet (terrain::IsolinesStyle).
+int32_t constexpr kCoarsestContour = 2000;
+
+double constexpr kIndexContourWidth = 1.1;
+double constexpr kContourWidth = 0.7;
+
+ColorArgb GetContourAlpha(MapStyle style, bool isIndex)
+{
+  // Its lines are of light sand, the brightest over their ground.
+  if (style == MapStyleOutdoorsWatchDark)
+    return isIndex ? 0x80 : 0x3A;
+  return isIndex ? 0xB4 : 0x5C;
+}
+
+// The other styles, as the phone's, but its lines are hardly seen on a watch screen, above all the dark style's: wider
+// here, and in the dark style mixed with white.
 float constexpr kIsolineWidthScale = 1.5f;
 float constexpr kDarkIsolineLighten = 0.35f;
 // As drape: the contour lines just below the shading, which starts the foreground.
@@ -125,6 +170,8 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
 // Several routes take turns along one band; more than three are not told apart (our choice).
 size_t constexpr kMaxTrailColors = 3;
 float constexpr kTrailsOpacity = 0.62f;
+// The bright dashes of Neon Blue's paths would be seen before the band under them.
+ColorArgb constexpr kNeonPathOnTrailAlpha = 0x70;
 // Over the relief, under every road.
 double constexpr kTrailsDepth = kShadeDepth + 0.5;
 
@@ -494,7 +541,7 @@ private:
   void ProcessLine(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,
                    std::vector<ColorArgb> const & trails, MapStyle roadStyle)
   {
-    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); });
+    auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); }, m_minPointStepPx);
     if (parts.empty())
       return;
 
@@ -513,9 +560,13 @@ private:
           continue;
         rule = GetTrailRoads(roadStyle).m_footway;
       }
-      LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
+      LineStyle style = ToLineStyle(*rule, m_params.m_visualScale);
+      if (!trails.empty() && isPath && roadStyle == MapStyleOutdoorsNeonBlue)
+        style.m_color = (style.m_color & 0xFFFFFF) | (kNeonPathOnTrailAlpha << 24);
       roadWidth = std::max(roadWidth, style.m_width);
       if (m_zoom <= kNoPathsMaxZoom && (isPath || isCalmed) && !style.m_dashes.empty())
+        continue;
+      if (m_zoom <= kNoCyclewaysMaxZoom && types.HasWithSubclass(m_cycleway))
         continue;
       for (auto const & part : parts)
         m_items.push_back({GetDepth(f, rule->priority, 0), LinePrimitive{part.m_points, style}});
@@ -563,9 +614,9 @@ private:
 
   // `forEachPoint` calls its argument with the mercator points of the line.
   template <typename ForEachPoint>
-  std::vector<LinePart> MakeParts(ForEachPoint && forEachPoint) const
+  std::vector<LinePart> MakeParts(ForEachPoint && forEachPoint, float minStepPx) const
   {
-    LineCutter cutter(m_rect, m_clipRect, m_pxPerUnit, m_minPointStepPx);
+    LineCutter cutter(m_rect, m_clipRect, m_pxPerUnit, minStepPx);
     forEachPoint([&](m2::PointD const & p) { cutter.Add(p); });
     return cutter.Finish();
   }
@@ -573,7 +624,8 @@ private:
   // Contour lines and hill shading from the terrain files, as drape's RuleDrawer::DrawTerrain.
   void AddTerrain(terrain::TerrainData const & data)
   {
-    auto shade = RenderHillshade(data, m_rect, m_list.m_tileSizePx / kShadeDownscale);
+    auto shade = RenderHillshade(data, m_rect, m_list.m_tileSizePx / kShadeDownscale,
+                                 m_params.m_style == MapStyleOutdoorsWatchDark ? kDarkShadeStrength : 1);
     if (!shade.m_rgba.empty())
       m_items.push_back({kShadeDepth, std::move(shade)});
 
@@ -581,15 +633,27 @@ private:
     terrain::IsolinesStyle const style(m_params.m_style, m_zoom, units);
     if (style.GetStep() == 0)
       return;
+    bool const isRanked = MapStyleIsOutdoors(m_params.m_style);
+    auto const zoom = std::find_if(kContourSteps.begin(), kContourSteps.end(),
+                                   [&](ContourZoom const & z) { return m_zoom >= z.m_minZoom; });
+    CHECK(zoom != kContourSteps.end(), (m_zoom));
+    bool const isImperial = units == measurement_utils::Units::Imperial;
+    ContourSteps const & steps = isImperial ? zoom->m_feet : zoom->m_meters;
+    int32_t const step = isRanked ? steps.m_step : style.GetStep();
     // As drape: feet are marked with the prime, meters go without a unit.
-    char const * const unitSuffix = units == measurement_utils::Units::Imperial ? "′" : "";
-    terrain::TraceIsolines(data, style.GetStep(), units, [&](terrain::Isoline && isoline)
+    char const * const unitSuffix = isImperial ? "′" : "";
+    float const minStepPx =
+        m_zoom > kFarContourZoom ? m_minPointStepPx : static_cast<float>(kFarContourPointStep * m_params.m_visualScale);
+    terrain::TraceIsolines(data, step, units, [&](terrain::Isoline && isoline)
     {
-      auto const * lineRule = style.GetLineRule(isoline.m_altitude);
+      bool const isIndex = steps.m_index != 0 && isoline.m_altitude % steps.m_index == 0;
+      // One color and one text of the style for all the ranked ones, those of its coarsest class.
+      int32_t const styled = isRanked ? kCoarsestContour : isoline.m_altitude;
+      auto const * lineRule = style.GetLineRule(styled);
       if (lineRule == nullptr)
         return;
-      auto const parts =
-          MakeParts([&](auto const & fn) { std::for_each(isoline.m_points.begin(), isoline.m_points.end(), fn); });
+      auto const parts = MakeParts(
+          [&](auto const & fn) { std::for_each(isoline.m_points.begin(), isoline.m_points.end(), fn); }, minStepPx);
       if (parts.empty())
         return;
       LineStyle line = ToLineStyle(*lineRule, m_params.m_visualScale);
@@ -597,13 +661,21 @@ private:
       bool const isDepth = isoline.m_altitude < 0;
       if (isDepth)
         line.m_color = (line.m_color & 0xFF000000) | (ToArgb(style.GetDepthLineColor()) & 0x00FFFFFF);
-      line.m_width *= kIsolineWidthScale;
-      if (MapStyleIsDark(m_params.m_style))
-        line.m_color = Lighten(line.m_color, kDarkIsolineLighten);
+      if (isRanked)
+      {
+        line.m_width = static_cast<float>((isIndex ? kIndexContourWidth : kContourWidth) * m_params.m_visualScale);
+        line.m_color = (line.m_color & 0xFFFFFF) | (GetContourAlpha(m_params.m_style, isIndex) << 24);
+      }
+      else
+      {
+        line.m_width *= kIsolineWidthScale;
+        if (MapStyleIsDark(m_params.m_style))
+          line.m_color = Lighten(line.m_color, kDarkIsolineLighten);
+      }
       for (auto const & part : parts)
         m_items.push_back({kIsolinesDepth, LinePrimitive{part.m_points, line}});
 
-      auto const * textRule = style.GetPathTextRule(isoline.m_altitude);
+      auto const * textRule = !isRanked || isIndex ? style.GetPathTextRule(styled) : nullptr;
       if (textRule == nullptr)
         return;
       TextStyle text = ToTextStyle(*textRule->primary, m_textScale);
@@ -799,6 +871,7 @@ private:
   ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
   ftypes::IsPlaceChecker const & m_isPlace = ftypes::IsPlaceChecker::Instance();
   ftypes::IsSquareChecker const & m_isSquare = ftypes::IsSquareChecker::Instance();
+  uint32_t const m_cycleway = classif().GetTypeByPath({"highway", "cycleway"});
 };
 }  // namespace
 
