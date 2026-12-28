@@ -123,8 +123,16 @@ internal fun BoxScope.MapCard(
 @Composable
 private fun Modifier.spokenAs(line: MapCardContent.Line) = if (line.spoken == line.text) this else said(line.spoken)
 
-/** A [screen] so wide; [besidePanel] is the card's place there, null without a panel; [onCard] is on either form. */
-internal class MapCardPlaces(val screen: Dp, val besidePanel: Modifier? = null, val onCard: Modifier = Modifier)
+/**
+ * A [screen] so wide, [panelWidth] of it a panel's at the left; [besidePanel] is the card's place there, null without
+ * one; [onCard] is on either form.
+ */
+internal class MapCardPlaces(
+    val screen: Dp,
+    val panelWidth: Dp = 0.dp,
+    val besidePanel: Modifier? = null,
+    val onCard: Modifier = Modifier,
+)
 
 @Composable
 private fun LensWords(content: MapCardContent) {

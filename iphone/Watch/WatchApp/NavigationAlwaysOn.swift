@@ -57,7 +57,7 @@ struct AlwaysOnScreen: View {
     } else if let reached = navigator.reached {
       state(L(reached.rawValue), "checkmark.circle.fill", palette.good)
     } else if let asked = navigator.askedStop {
-      state("\(SkipWords.question) · \(WatchDistance(value: asked.meters, unit: .meters).formatted)", "forward.end.fill",
+      state("\(navigator.skipLabel ?? "") · \(WatchDistance(value: asked.meters, unit: .meters).formatted)", "forward.end.fill",
             palette.accent)
     } else if navigator.isWrongWay {
       state(L("watch_turn_around"), "arrow.uturn.backward", palette.accent)

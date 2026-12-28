@@ -17,7 +17,6 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.SkipWords
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.WorkoutSummary
 import java.util.UUID
@@ -132,7 +131,6 @@ internal fun AppState.close(card: OpenCard) = when (card) {
  * The [card] of what is open over the map: it comes and goes, the lens rising and falling, at once where a place's
  * takes its place.
  */
-@Suppress("CyclomaticComplexMethod") // TRIAL
 @Composable
 internal fun BoxScope.OpenMapCard(state: AppState, card: OpenCard?, places: MapCardPlaces, links: MapLinks) {
     val last = remember { LastCard() }
@@ -153,23 +151,25 @@ internal fun BoxScope.OpenMapCard(state: AppState, card: OpenCard?, places: MapC
     val content = last.content ?: return
     // Leaving, it holds no place on the map any more.
     CompositionLocalProvider(LocalMapControls provides LocalMapControls.current.takeIf { card != null }) {
-        if (content.id is OpenCard.MissedStop && TrialStopCard.isOn()) {
-            val panelWidth = if (hasPanel) places.screen * state.model.panelWidth.toFloat() else 0.dp
-            val skip = actions(state, card, content.title.text, links).main
-            return@CompositionLocalProvider TrialStopCard(
-                content.below?.text.orEmpty(),
-                last.places ?: places,
-                panelWidth,
-                skip,
-            )
-        }
-        MapCard(
+        Card(
             content,
             last.places ?: places,
             CardGrowth { if (isAtOnce) 1f else progress.value },
             actions(state, card, content.title.text, links),
         )
     }
+}
+
+@Composable
+private fun BoxScope.Card(
+    content: MapCardContent,
+    places: MapCardPlaces,
+    growth: CardGrowth,
+    actions: MapCardActions,
+) = if (content.id is OpenCard.MissedStop) {
+    SkipStopCard(content, places, growth, actions.main)
+} else {
+    MapCard(content, places, growth, actions)
 }
 
 /** On the screen while it goes. */
@@ -276,11 +276,11 @@ private fun trailContent(state: AppState, card: OpenCard.OfTrail): MapCardConten
 @Composable
 private fun missedStopContent(state: AppState, card: OpenCard.MissedStop): MapCardContent {
     val distance = PlaceTexts.distance(state.navigator.guide.missedStop.asked?.meters ?: 0.0)
+    val letter = state.navigator.letterOf(card.id)
     return MapCardContent(
         card,
-        MapCardContent.Line(SkipWords.QUESTION),
+        MapCardContent.Line(letter, LocalContext.current.named(R.string.watch_stop, letter)),
         below = MapCardContent.Line(distance, LocalContext.current.named(R.string.placepage_distance, distance)),
-        main = MapCardContent.Main.GoOn(R.drawable.ic_check, R.string.placepage_remove_stop),
     )
 }
 

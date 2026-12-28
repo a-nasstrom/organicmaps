@@ -187,7 +187,7 @@ struct NavigationStatsScreen: View {
       }
     case .skipStop:
       Button(action: app.skipStop) {
-        row(text: SkipWords.skipStop, "forward.end")
+        row(text: navigator.skipLabel ?? "", "forward.end")
       }
     case .pickPoint:
       Button(action: app.startPicking) {

@@ -102,7 +102,7 @@ internal class Guide(
 
             told == GuidanceStep.RouteStart || told == GuidanceStep.StopReached -> told
 
-            asked != null -> GuidanceStep.StopMissed(asked.meters)
+            asked != null -> GuidanceStep.StopMissed(navigator.letterOf(asked.id), asked.meters)
 
             now == null -> null
 

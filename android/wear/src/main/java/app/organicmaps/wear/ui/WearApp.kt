@@ -32,7 +32,6 @@ import app.organicmaps.wear.map.Palette
 import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.SkipWords
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
 @Composable
@@ -257,11 +256,7 @@ private fun menuItem(
 
         ScreenLists.MenuEntry.SEARCH -> MenuItem(R.drawable.ic_search, R.string.search, onClick = go(Screen.SEARCH))
 
-        ScreenLists.MenuEntry.SKIP_STOP ->
-            MenuItem(R.drawable.ic_skip_stop, R.string.placepage_remove_stop, words = SkipWords.SKIP_STOP) {
-                state.navigator.guide.skipStop()
-                links.toMap()
-            }
+        ScreenLists.MenuEntry.SKIP_STOP -> skipStopItem(state.navigator, links.toMap)
 
         ScreenLists.MenuEntry.PICK_POINT ->
             MenuItem(R.drawable.ic_pick_point, R.string.core_placepage_unknown_place) {
@@ -311,6 +306,14 @@ private fun menuItem(
             R.string.settings,
             onClick = go(Screen.SETTINGS),
         )
+    }
+}
+
+private fun skipStopItem(navigator: Navigator, toMap: () -> Unit): MenuItem {
+    val letter = navigator.guide.stopToSkip?.let { navigator.letterOf(it.id) }.orEmpty()
+    return MenuItem(R.drawable.ic_skip_stop, R.string.watch_skip_stop, named = letter) {
+        navigator.guide.skipStop()
+        toMap()
     }
 }
 

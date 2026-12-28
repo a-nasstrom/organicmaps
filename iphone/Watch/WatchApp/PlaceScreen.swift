@@ -439,7 +439,7 @@ struct PlaceCard: View {
       RouteIcon.finish.image(size: 20)
     case .start, .stop:
       let letter = place.pointKind == .start ? "A"
-        : place.routePoint.flatMap { navigator.stops.firstIndex(of: $0) }.map(Navigator.letter(ofStop:)) ?? ""
+        : place.routePoint.map(navigator.letter(of:)) ?? ""
       Text(letter)
         .font(.footnote.weight(.bold))
         .frame(width: 22, height: 22)

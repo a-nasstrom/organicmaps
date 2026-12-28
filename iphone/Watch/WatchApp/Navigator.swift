@@ -407,6 +407,13 @@ final class Navigator: ObservableObject {
     return index < letters.count ? String(letters[index]) : "\(index + 2)"
   }
 
+  /// On the map and wherever a stop has its letter beside: the phone's color.
+  static let stopArgb: UInt32 = 0xFFFF_9800
+
+  func letter(of stop: Stop) -> String {
+    stops.firstIndex(of: stop).map(Self.letter(ofStop:)) ?? ""
+  }
+
   /// The stop goes into the middle of the way, where it lengthens it least: the core's rule.
   func addStop(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAddStop, let destination else { return }
@@ -434,6 +441,11 @@ final class Navigator: ObservableObject {
   /// The next stop, only while going: the finish is never skipped.
   var stopToSkip: Stop? {
     phase == .navigating && canRemoveStop && !isSkipping ? stops.first : nil
+  }
+
+  /// Of the button and the menu's row that skip it, and of the dimmed screen.
+  var skipLabel: String? {
+    (askedStop?.stop ?? stopToSkip).map { String(format: L("watch_skip_stop"), letter(of: $0)) }
   }
 
   /// On from where the user is, the way they go, through the rest of the stops. The old route is followed until the new

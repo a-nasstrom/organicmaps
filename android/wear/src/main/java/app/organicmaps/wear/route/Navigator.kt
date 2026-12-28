@@ -704,6 +704,10 @@ internal class Navigator(
         build(Point(name, lat, lon), stops + finish)
     }
 
+    /** Of a stop, as on the map. */
+    fun letterOf(stop: UUID): String =
+        stops.indexOfFirst { it.id == stop }.takeIf { it >= 0 }?.let(::stopLetter).orEmpty()
+
     fun removeStop(stop: Point) {
         val finish = destination?.takeIf { canRemoveStop } ?: return
         build(finish, stops.filter { it.id != stop.id })

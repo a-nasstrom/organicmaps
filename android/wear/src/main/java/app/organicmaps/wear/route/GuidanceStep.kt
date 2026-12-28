@@ -5,13 +5,6 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.ui.PlaceTexts
 import app.organicmaps.wear.ui.daylightText
 
-/** Until the owner's choice of the card: then in data/strings. */
-internal object SkipWords {
-    const val QUESTION = "Пропустить\u00A0B?"
-    const val SKIP = "Пропустить"
-    const val SKIP_STOP = "Пропустить остановку B"
-}
-
 /**
  * What to do now while navigating, told in the same words over the map, on the dimmed screen and on the watch face.
  */
@@ -28,8 +21,8 @@ internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
     /** The way back ended at its mark; the outing goes on. */
     data object MarkReached : GuidanceStep(R.drawable.ic_check, Tone.GOOD)
 
-    /** The next stop is behind: whether to skip it, and how far it is. */
-    data class StopMissed(val meters: Double) : GuidanceStep(R.drawable.ic_skip_stop, Tone.NOTICE)
+    /** The next stop is behind: whether to skip it, by its letter on the map, and how far it is. */
+    data class StopMissed(val letter: String, val meters: Double) : GuidanceStep(R.drawable.ic_skip_stop, Tone.NOTICE)
 
     data object WrongWay : GuidanceStep(R.drawable.ic_turn_u_left, Tone.NOTICE)
 
@@ -53,7 +46,7 @@ internal sealed class GuidanceStep(val icon: Int, val tone: Tone) {
 
         MarkReached -> context.getString(R.string.trip_finished)
 
-        is StopMissed -> SkipWords.QUESTION + SEPARATOR + PlaceTexts.distance(meters)
+        is StopMissed -> context.getString(R.string.watch_skip_stop, letter) + SEPARATOR + PlaceTexts.distance(meters)
 
         WrongWay -> context.getString(R.string.watch_turn_around)
 

@@ -231,7 +231,7 @@ private fun BoxScope.MapCards(
         )
         PlaceDial(state, narrow)
     }
-    OpenMapCard(state, card, MapCardPlaces(narrow, overButton.takeIf { panelWidth > 0.dp }, onCard), links)
+    OpenMapCard(state, card, MapCardPlaces(narrow, panelWidth, overButton.takeIf { panelWidth > 0.dp }, onCard), links)
     if (card is OpenCard.OfTrail) TrailFlipButtons(state, narrow, panelWidth)
     PhoneRouteNews(state)
 }

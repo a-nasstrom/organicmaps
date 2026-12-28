@@ -400,7 +400,7 @@ too.
 | The way of a past workout | its name; its length and climb | green: follows it | its summary |
 | The [phone's route](#the-phones-route) before the start | its length, large; where it goes and the time, else "Route from phone" | green: starts it on the watch | the whole route on the map |
 | A map to download, zoomed in where there is none | its name; its size, the progress or why it failed | green: downloads, again after a failure | nothing |
-| A stop [passed by](#stops-while-navigating) | whether to skip it; how far it is | blue: skips it | nothing |
+| A stop [passed by](#stops-while-navigating) | its letter in the orange circle of the map; how far it is | "Skip", wide and blue: skips it | nothing |
 | Without maps on the watch | "No maps", "Download maps" | blue: opens Maps | the same |
 | A [way to a route](#the-way-to-a-route) | by its step | by its step | the route's overview |
 
@@ -494,6 +494,13 @@ remaining checkpoints.
 A stop passed by (`wearable::MissedStop`): one tap, no voice, and
 [the one card over the map](#the-one-card-over-the-map) asks whether to skip it, with how far it is, straight. The card
 stands until answered or until the question goes by itself.
+- The card is of its own look (the owner's choice, 28 December 2026): the stop's letter and mark as on the map with the
+  distance on a dark plate, and one wide blue button "Skip". Beside the usual panel the plate is over the button; with
+  the minimal mark on Apple Watch both are in one capsule, or, where a language's word leaves no room for it, as beside
+  the panel. On Wear OS the button follows the rim: the system's `EdgeButton`, beside the panel our `RimShape` of the
+  same kind. A word too long runs. It comes and goes as the other cards; a touch on the plate does nothing, the map does
+  not get it. VoiceOver and TalkBack tell the stop and the distance once as the card comes, and call the button "Skip
+  stop B", as the menu's row and the dimmed screen do.
 - When all is true for 3 positions in a row: the user is farther from the stop in a straight line than the nearest they
   came since they left the way to it, by 40 m, 40 % of that nearest distance or twice the GPS's accuracy, the largest;
   and they are off the route for sure, or the way along it, the rebuilt one's too, got 50 m longer than it was. So a
@@ -505,28 +512,31 @@ stands until answered or until the question goes by itself.
 - While it stands, "Turn around", "Off route" and "Recalculating" are not shown (`GetNotice`), nor are they and "Back on
   the route" tapped or said (`MissedStop::Mutes`): they lead back to the stop. The turns, a lost position, a lap, a mark
   and the sunset are told as ever.
-- Yes, by the card's button, Double Tap or "Skip the stop" of the outing's menu (there without the question too):
+- Yes, by the card's button, Double Tap or "Skip stop B" of the outing's menu (there without the question too):
   `Navigator.skipStop`, `Guide.skipStop`. A route on through the rest, the way the user goes, not back; the old one is
   followed until it is there and stays when none is found, the question with it. The cross and the swipe back: no.
 - What the user opened (a point being chosen, a place's card, a list, the menu) is over it: it waits under. With the
   wrist down it is told without buttons.
-- The map meanwhile: the followed position at 0.45 of the height (`GetFollowedAnchor`), without the name of its way, and
-  zoomed out once for the stop to be seen over the card with 30 % to spare; not where more than two levels are needed,
-  nor soon after a zoom by the user (`GetAskedZoom`). Both go back with the answer; no auto zoom meanwhile.
+- The map meanwhile: the followed position at 0.36 of the height (`GetFollowedAnchor`), without the name of its way, and
+  zoomed out once for the stop to be seen over the card with 30 % to spare, 10 % at the third level; not where more
+  than three levels are needed, nor soon after a zoom by the user (`GetAskedZoom`). Both go back with the answer; no
+  auto zoom meanwhile, and the ring of the scale does not come. A zoom by the user while it stands is theirs: it stays
+  after the answer.
 - Our choice of the numbers, by walks simulated over Carinthia on foot and by bicycle: never asked in 2800 walks along
   the line; asked in the median 130-230 m (100-175 s) past a stop 30-200 m aside on foot, 160-310 m (36-68 s) by
   bicycle.
 
-watchOS: `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveStop`, `removeStop`, `routePoint(near:)`;
-[the place's actions](#what-to-do-with-a-place); `ListScreens` (no "Route to" or "Follow" while navigating).
+watchOS: `SkipStopCard.swift`; `Navigator.canChangeRoute`, `canAddStop` (planning only), `canRemoveStop`,
+`removeStop`, `routePoint(near:)`; [the place's actions](#what-to-do-with-a-place); `ListScreens` (no "Route to" or
+"Follow" while navigating).
 
-Wear OS: the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`, `PointPicking.stops`,
-`AppState.takePicked`.
+Wear OS: `SkipStopCard.kt`, `RimShape.kt`; the same rules in its screens: `Navigator.canRemoveStop`, `removeStop`,
+`PointPicking.stops`, `AppState.takePicked`.
 
 Tests: `PickPoint_StopsToRemove`, `WearBridge_PickIsTheCore`, `PointPickingTest`; `missed_stop_tests.cpp`
 (`MissedStop_RealMap` on the real map), `SidePanel_Notice`, `NavigationScreen_StopAskedAnchor`,
-`NavigationScreen_AskedZoom`, `WatchBridge_MissedStop`, `WearBridge_MissedStop`, `OpenCardTest`; the rest are
-regression checks.
+`NavigationScreen_AskedZoom`, `NavigationScreen_AskedStopIsSeen`, `WatchBridge_MissedStop`, `WearBridge_MissedStop`,
+`OpenCardTest`; the rest are regression checks.
 
 Regression checks: start a route with two stops; pick a building from the menu: only the
 mark is offered; pick a stop: removing it rebuilds the route and the navigation goes on.
