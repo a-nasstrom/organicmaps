@@ -52,10 +52,6 @@ internal class MissedStop(private val navigator: Navigator) {
         asked = stop?.let { Asked(it, metersBetween(location.latitude, location.longitude, it.lat, it.lon)) }
     }
 
-    fun hide() {
-        asked = null
-    }
-
     /** The user does not want to be asked about this stop. */
     fun close() {
         if (rule != 0L) RouterNative.nativeMissedClose(rule)

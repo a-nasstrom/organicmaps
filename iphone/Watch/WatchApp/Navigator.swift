@@ -214,8 +214,9 @@ final class Navigator: ObservableObject {
   /// When the route is built anew from where the user is: the core's pauses and give-up (wearable::RouteRebuild).
   private let rebuildPolicy = WatchRouteRebuild()
   private let missedStop = WatchMissedStop()
-  /// The route on without the next stop is being built: the old one is followed until it is there.
-  private var isSkipping = false
+  /// The route on without these stops is being built: the old one is followed until it is there.
+  private var leaving: [Stop] = []
+  private var isNextLeaving: Bool { stops.first.map(leaving.contains) ?? false }
   /// Of the route planned or followed: what was asked for the one before it is not its answer.
   private var routeNumber = 0
   private var isUpdating = false
@@ -435,14 +436,31 @@ final class Navigator: ObservableObject {
                               isAlongTrack: isFollowingTrack)
   }
 
+  /// While navigating, on from where the user is, the way they go, through the rest of the stops. The old route is
+  /// followed until the new one is there, and stays with its stops when none is found: the question about a stop passed
+  /// by then stands again.
   func removeStop(_ stop: Stop) {
     guard canRemoveStop, let destination else { return }
-    build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
+    guard phase == .navigating, !isOnApproach, let location = lastLocation else {
+      build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
+      return
+    }
+    guard !leaving.contains(stop) else { return }
+    let left = leaving + [stop]
+    leaving = left
+    askStop(from: location)
+    isRerouting = true
+    buildAnew(to: destination, from: location, stops: stops.filter { !left.contains($0) }, isGoingOn: true) {
+      // Unless one more was taken out meanwhile: its route is without all of them.
+      if left == self.leaving {
+        self.didLeaveOut($0, route: $1, from: location)
+      }
+    }
   }
 
   /// The next stop, only while going: the finish is never skipped.
   var stopToSkip: Stop? {
-    phase == .navigating && canRemoveStop && !isSkipping ? stops.first : nil
+    phase == .navigating && canRemoveStop && !isNextLeaving ? stops.first : nil
   }
 
   /// Of the button and the menu's row that skip it, and of the dimmed screen.
@@ -450,24 +468,13 @@ final class Navigator: ObservableObject {
     (askedStop?.stop ?? stopToSkip).map { String(format: L("watch_skip_stop"), letter(of: $0)) }
   }
 
-  /// On from where the user is, the way they go, through the rest of the stops. The old route is followed until the new
-  /// one is there, and stays when none is found: the question then stands again.
   func skipStop() {
-    guard let stop = stopToSkip, let destination, let location = lastLocation else { return }
-    guard !isOnApproach else {
-      removeStop(stop)
-      return
-    }
-    isSkipping = true
-    askedStop = nil
-    isRerouting = true
-    buildAnew(to: destination, from: location, stops: Array(stops.dropFirst()), isGoingOn: true) { result, route in
-      self.didSkip(stop, result, route: route, from: location)
-    }
+    stopToSkip.map(removeStop)
   }
 
-  private func didSkip(_ stop: Stop, _ result: WatchRouteResult, route: Route, from location: CLLocation) {
-    isSkipping = false
+  private func didLeaveOut(_ result: WatchRouteResult, route: Route, from location: CLLocation) {
+    let left = leaving
+    leaving = []
     isRerouting = false
     guard result == .success, let latLons = route.latLons else {
       if result != .cancelled {
@@ -476,8 +483,11 @@ final class Navigator: ObservableObject {
       askStop(from: lastLocation ?? location)
       return
     }
-    stops.removeAll { $0 == stop }
-    missedStop.reset()
+    let next = stops.first
+    stops.removeAll(where: left.contains)
+    if stops.first != next {
+      missedStop.reset()
+    }
     rebuildPolicy.reset()
     follow(route, along: latLons, from: location)
   }
@@ -489,7 +499,7 @@ final class Navigator: ObservableObject {
   }
 
   private func askStop(from location: CLLocation) {
-    let asked = missedStop.isAsked && !isSkipping ? stops.first : nil
+    let asked = missedStop.isAsked && !isNextLeaving ? stops.first : nil
     let next = asked.map { AskedStop(stop: $0, meters: $0.location.distance(from: location)) }
     if next != askedStop {
       askedStop = next
@@ -2040,7 +2050,7 @@ final class Navigator: ObservableObject {
     couldNotRebuild = false
     missedStop.reset()
     askedStop = nil
-    isSkipping = false
+    leaving = []
     stops = []
   }
 
@@ -2268,7 +2278,7 @@ final class Navigator: ObservableObject {
     // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
     // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
     // allow (wearable::RouteRebuild).
-    let action: WatchRebuildAction = isSkipping
+    let action: WatchRebuildAction = !leaving.isEmpty
       ? .none : rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds, hasMap: state.hasMapHere)
     switch action {
     case .build:
@@ -2472,7 +2482,7 @@ final class Navigator: ObservableObject {
   }
 
   private func didRebuild(_ result: WatchRouteResult, route: Route, from location: CLLocation) {
-    isRerouting = isSkipping
+    isRerouting = !leaving.isEmpty
     guard result == .success, let latLons = route.latLons else {
       rebuildPolicy.didBuild(false)
       logger.info("No route back: \(result.rawValue)")

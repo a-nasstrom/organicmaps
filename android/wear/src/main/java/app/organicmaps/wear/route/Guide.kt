@@ -13,6 +13,7 @@ import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Follows the route of the [Navigator], as Navigator.swift does after the start: each position goes to the core's
@@ -56,14 +57,15 @@ internal class Guide(
     /** The next stop, passed by and left behind: the map's card asks whether to skip it. */
     val missedStop = MissedStop(navigator)
 
-    // The route on without the next stop is being built: the old one is followed until it is there.
-    private var isSkipping = false
+    // The route on without these stops is being built: the old one is followed until it is there.
+    private var leaving = emptyList<UUID>()
+    private val isNextLeaving get() = navigator.stops.firstOrNull()?.let { it.id in leaving } == true
 
     /** The next stop, only while going: the finish is never skipped. */
     val stopToSkip: Navigator.Point?
         get() =
             navigator.stops.firstOrNull()?.takeIf {
-                navigator.phase == Navigator.Phase.NAVIGATING && navigator.canRemoveStop && !isSkipping
+                navigator.phase == Navigator.Phase.NAVIGATING && navigator.canRemoveStop && !isNextLeaving
             }
 
     /** Meters of the route done; null on the approach and before the first position. */
@@ -192,7 +194,7 @@ internal class Guide(
         if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
         couldNotRebuild = false
         missedStop.reset()
-        isSkipping = false
+        leaving = emptyList()
         toldLight = Navigator.Light.DAY
         isDaylightPending = false
         ahead = Ahead()
@@ -256,7 +258,8 @@ internal class Guide(
             voice.say(text)
             return
         }
-        if (newState.isStopReached && navigator.passStop()) {
+        if (newState.isStopReached && navigator.stops.isNotEmpty()) {
+            navigator.goOnThrough(navigator.stops.drop(1))
             taps.arrival()
             show(Passing.STOP_REACHED, PASSING_MS)
         }
@@ -273,7 +276,7 @@ internal class Guide(
             checkEachMinute()
             tellNearAhead()
         }
-        if (!isSkipping) rebuildWhenLost(newState, location)
+        if (leaving.isEmpty()) rebuildWhenLost(newState, location)
         onProgress?.invoke()
     }
 
@@ -289,7 +292,7 @@ internal class Guide(
             taps.play(newState.notice, newState.turn)
         }
         if (!isMuted) voice.say(newState.voiceText)
-        missedStop.show(location, isSkipping)
+        missedStop.show(location, isNextLeaving)
     }
 
     private fun rebuildWhenLost(newState: NavigationState, location: Location) {
@@ -323,28 +326,36 @@ internal class Guide(
         isNoMapToRebuild = couldNotRebuild && RouterNative.nativeRebuildNoMap(rebuild)
     }
 
+    fun skipStop() {
+        stopToSkip?.let(navigator::removeStop)
+    }
+
     /**
      * On from where the user is, the way they go, through the rest of the stops. The old route is followed until the
-     * new one is there, and stays when none is found: the question then stands again.
+     * new one is there, and stays with its stops when none is found: the question about a stop passed by then stands
+     * again. False on the approach and without a position: the route is planned anew.
      */
-    fun skipStop() {
-        val stop = stopToSkip ?: return
-        val finish = navigator.destination ?: return
-        val location = model.lastLocation ?: return
-        if (state?.isOnApproach == true) return navigator.removeStop(stop)
-        isSkipping = true
-        missedStop.hide()
+    fun leaveOut(stop: Navigator.Point): Boolean {
+        val finish = navigator.destination?.takeIf { state?.isOnApproach != true } ?: return false
+        val location = model.lastLocation ?: return false
+        if (stop.id !in leaving) goOnWithout(leaving + stop.id, finish, location)
+        return true
+    }
+
+    private fun goOnWithout(left: List<UUID>, finish: Navigator.Point, location: Location) {
+        leaving = left
+        missedStop.show(location, isNextLeaving)
         isRerouting = true
         val number = session
-        val points = pointsFrom(location, navigator.stops.drop(1), finish)
+        val points = pointsFrom(location, navigator.stops.filter { it.id !in left }, finish)
         val type = navigator.type
         router.run({ handle ->
             val code = buildRoute(handle, type, points, user = null, isGoingOn = true)
             code to if (code == RouteResult.SUCCESS) RouteData.of(handle) else null
         }) { result ->
-            // Another route meanwhile, by the user.
-            if (number != session) return@run
-            isSkipping = false
+            // Another route meanwhile, by the user, or one more stop taken out: its route is without all of them.
+            if (number != session || left != leaving) return@run
+            leaving = emptyList()
             isRerouting = false
             val (code, route) = result ?: (RouteResult.ERROR to null)
             if (route == null) {
@@ -352,10 +363,10 @@ internal class Guide(
                 missedStop.show(model.lastLocation ?: location, isHidden = false)
                 return@run
             }
-            missedStop.reset()
             if (rebuild != 0L) RouterNative.nativeRebuildReset(rebuild)
-            // Not when it was reached meanwhile.
-            if (navigator.stops.firstOrNull()?.id == stop.id) navigator.passStop()
+            val next = navigator.stops.firstOrNull()
+            navigator.goOnThrough(navigator.stops.filter { it.id !in left })
+            if (navigator.stops.firstOrNull() != next) missedStop.reset()
             follow(route, location)
         }
     }
@@ -429,7 +440,7 @@ internal class Guide(
             if (code == RouteResult.SUCCESS) RouteData.of(handle) else null
         }) { route ->
             if (number != session) return@run
-            isRerouting = isSkipping
+            isRerouting = leaving.isNotEmpty()
             RouterNative.nativeRebuildOnBuilt(rebuild, monoNow(), route != null)
             if (route != null) follow(route, location, hasNewLine = !onlyApproach)
         }

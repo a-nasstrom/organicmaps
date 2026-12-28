@@ -32,6 +32,7 @@ import app.organicmaps.wear.map.Palette
 import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.letterOf
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
 @Composable

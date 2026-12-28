@@ -19,6 +19,7 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.WorkoutSummary
+import app.organicmaps.wear.route.letterOf
 import java.util.UUID
 
 /**

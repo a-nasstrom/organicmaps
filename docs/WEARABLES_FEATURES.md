@@ -482,7 +482,8 @@ a route of over 20 km through the mountains, its second line.
 What the user sees: while navigating, places on the map or in the lists do not change the route (no
 "Route from", "Add stop", "Route to", no route to a bookmark or along a track); their card offers only
 saving. To skip a stop it is chosen with [Map Point](#picking-a-point) of the menu: its card offers to remove it (a red bin); the
-route is rebuilt from the position through the other stops and the guidance goes on.
+route is rebuilt from the position through the other stops, the way the user goes. The old one is followed until the new
+one is there, and stays with its stops when none is found.
 
 Rules: to change the route otherwise, stop the navigation and plan again (the user's decision,
 December 2026). Other navigators skip a stop the same way by hand (Google Maps "Remove next stop",
@@ -513,7 +514,7 @@ stands until answered or until the question goes by itself.
   the route" tapped or said (`MissedStop::Mutes`): they lead back to the stop. The turns, a lost position, a lap, a mark
   and the sunset are told as ever.
 - Yes, by the card's button, Double Tap or "Skip stop B" of the outing's menu (there without the question too):
-  `Navigator.skipStop`, `Guide.skipStop`. A route on through the rest, the way the user goes, not back; the old one is
+  `Navigator.skipStop`, `Guide.skipStop`, the same way as one removed by hand (`removeStop`). A route on through the rest, the way the user goes, not back; the old one is
   followed until it is there and stays when none is found, the question with it. The cross and the swipe back: no.
 - What the user opened (a point being chosen, a place's card, a list, the menu) is over it: it waits under. With the
   wrist down it is told without buttons.
