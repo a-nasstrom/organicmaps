@@ -147,8 +147,8 @@ MapStyle GetMapStyle(View view, bool outdoors)
 {
   switch (view)
   {
-  case View::Light: return outdoors ? MapStyleOutdoorsLight : MapStyleDefaultLight;
-  case View::Dark: return outdoors ? MapStyleOutdoorsDark : MapStyleDefaultDark;
+  case View::Light: return outdoors ? MapStyleOutdoorsWatchLight : MapStyleDefaultLight;
+  case View::Dark: return outdoors ? MapStyleOutdoorsWatchDark : MapStyleDefaultDark;
   case View::NeonBlue: return MapStyleOutdoorsNeonBlue;
   case View::Roadster: return MapStyleOutdoorsRoadster;
   case View::Count: break;

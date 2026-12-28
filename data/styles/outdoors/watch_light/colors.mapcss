@@ -1,0 +1,87 @@
+@import("../light/colors.mapcss");
+
+/* The light outdoors style of the watches: the phone's, calmer. Greens less yellow, water softer, contour lines brown,
+   names darker to be read over the relief. Only colors may differ from ../light. */
+
+/* BASEMAP */
+
+@background: #E9E8E0;
+
+/* NATURAL */
+
+@water: #A3C9DD;
+@water_bad: #B4CECE;
+@water_intermittent: #C3DAE6;
+@river: #6FAFD0;
+@wetland: #8CA5B2;
+@beach: #F0E7B4;
+@barerock: #E0DBD0;
+@scree: #D7D3CB;
+@desert: #EDE6C8;
+
+/* VEGETATION */
+
+@green0: #D9DFCA;
+@green1: #D1DABD;
+@green1b: #CCD6B6;
+@green2: #C6D1AE;
+@green3: #BFCCA6;
+@green4: #BAC8A1;
+@green5: #BBC9A3;
+@forest: #B6C59C;
+@green6: #9AA673;
+@flowers: #BFCCA6;
+
+/* LANDUSE */
+
+@pedestrian_area: #E8E3D4;
+@pedestrian_area_light: #EDE8DB;
+@platform: #E7E0D3;
+@leisure: #F1E9DD;
+@university: #F4E9D2;
+@hospital: #F5E4E4;
+@industrial: #E9E8ED;
+@sport0: #E0E0CA;
+@sport1: #DADBC6;
+@sport2: #D5D6C1;
+@parking: #EFEFD6;
+@farmland: #E8E5CC;
+@farmyard: #E8DFC8;
+
+/* BUILDINGS */
+
+@building0: #D3D2C9;
+@building1: #CDCCC2;
+@building_border0: #B0AFA6;
+@building_border1: #A9A89F;
+
+/* ROADS AND TRANSPORT */
+
+@cycleway: #7D86CF;
+@ferry: #6A9FBE;
+
+/* LABELS */
+
+@label_light: #333333;
+@label_medium: #2B2B2B;
+@city_label: #444444;
+@district_label: #4A4A46;
+@poi_label: #333333;
+@water_label: #2A6F96;
+@park_label: #35682A;
+@building_label: #55554F;
+
+/* CONTOUR LINES */
+
+@isoline1000: #8A6335;
+@isoline500: #8A6335;
+@isoline100: #8A6335;
+@isoline50: #8A6335;
+@isoline10: #8A6335;
+@label_isoline1000: #6E4A20;
+@label_isoline500: #6E4A20;
+@label_isoline100: #6E4A20;
+@label_isoline50: #6E4A20;
+@label_isoline10: #6E4A20;
+@isoline_depth: #2676C4;
+@label_isoline_depth: #1960A8;

@@ -75,8 +75,8 @@ UNIT_TEST(Look_MapStyleOfAView)
 {
   TEST_EQUAL(GetMapStyle(View::Light, false), MapStyleDefaultLight, ());
   TEST_EQUAL(GetMapStyle(View::Dark, false), MapStyleDefaultDark, ());
-  TEST_EQUAL(GetMapStyle(View::Light, true), MapStyleOutdoorsLight, ());
-  TEST_EQUAL(GetMapStyle(View::Dark, true), MapStyleOutdoorsDark, ());
+  TEST_EQUAL(GetMapStyle(View::Light, true), MapStyleOutdoorsWatchLight, ());
+  TEST_EQUAL(GetMapStyle(View::Dark, true), MapStyleOutdoorsWatchDark, ());
   for (bool const outdoors : {false, true})
   {
     TEST_EQUAL(GetMapStyle(View::NeonBlue, outdoors), MapStyleOutdoorsNeonBlue, ());
