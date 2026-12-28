@@ -1034,6 +1034,12 @@ final class AppModel: ObservableObject {
     map.showMyPosition()
   }
 
+  /// From the menu, asked about or not.
+  func skipStop() {
+    path.removeAll()
+    navigator.skipStop()
+  }
+
   /// By the menus or by its point's card, back to the map.
   func clearDirection() {
     path.removeAll()

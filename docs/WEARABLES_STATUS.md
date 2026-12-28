@@ -13,6 +13,7 @@ is. The details are in the documents it links:
 | [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) | The Wear OS research, its steps W1–W7 and the parity table |
 | [wearables_research/](wearables_research/README.md) | The research reports and notes (Russian), what each concluded and what was taken |
 | [iphone/Watch/README.md](../iphone/Watch/README.md), [libs/wearable/README.md](../libs/wearable/README.md) | The watchOS app's files, the core's files |
+| [MAPS_GENERATOR_PLAN.md](MAPS_GENERATOR_PLAN.md) | A task apart from the watches, later: building and hosting the maps ourselves |
 
 ## Branches
 

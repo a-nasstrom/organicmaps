@@ -165,7 +165,7 @@ struct NavigationStatsScreen: View {
   /// The core's choice and order, the same as on Wear OS (wearable::screen::GetOutingMenu).
   private var menuEntries: [WatchMenuEntry] {
     WatchLists.outingMenu(isPhoneGuiding: app.isPhoneGuiding, hasPosition: app.myLocationShareURL != nil,
-                          hasDirection: app.hasDirection)
+                          hasDirection: app.hasDirection, canSkipStop: navigator.stopToSkip != nil)
       .compactMap { WatchMenuEntry(rawValue: $0.intValue) }
   }
 
@@ -184,6 +184,10 @@ struct NavigationStatsScreen: View {
     case .clearDirection:
       Button(action: app.clearDirection) {
         row("watch_clear_direction", "line.diagonal.arrow")
+      }
+    case .skipStop:
+      Button(action: app.skipStop) {
+        row(text: navigator.skipLabel ?? "", "forward.end")
       }
     case .pickPoint:
       Button(action: app.startPicking) {
@@ -211,7 +215,11 @@ struct NavigationStatsScreen: View {
   /// A row under the cards, of their surface; as high and with the margins of a list's, which are larger on the larger
   /// watches. No color of its own: red is Stop's here.
   private func row(_ title: String, _ image: String, below: String? = nil, color: Color? = nil) -> some View {
-    MarqueeLabel(L(title), systemImage: image, below: below.map { L($0) })
+    row(text: L(title), image, below: below, color: color)
+  }
+
+  private func row(text: String, _ image: String, below: String? = nil, color: Color? = nil) -> some View {
+    MarqueeLabel(text, systemImage: image, below: below.map { L($0) })
       .foregroundStyle(color ?? palette.primaryText)
       .scenePadding(.horizontal)
       .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)

@@ -275,10 +275,24 @@ NS_SWIFT_SENDABLE
                     following:(BOOL)isFollowing
                        turned:(BOOL)isMapTurned NS_SWIFT_NAME(isPositionLow(isOuting:isFollowing:isMapTurned:));
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
-/// at the left edge, or low (wearable::screen::GetFollowedAnchor).
+/// at the left edge, or low, or over the card that asks about a stop (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
                        panelWidth:(double)panelWidth
-                              low:(BOOL)isLow NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isLow:));
+                              low:(BOOL)isLow
+                        stopAsked:(BOOL)isStopAsked NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isLow:isStopAsked:));
+/// The zoom once that card comes, for the stop to be seen over its upper edge; `zoom` itself for none
+/// (wearable::screen::GetAskedZoom). The tilt as +tiltOnOuting: tells on an outing.
+- (double)askedZoomFrom:(double)zoom
+               position:(CLLocationCoordinate2D)position
+                   stop:(CLLocationCoordinate2D)stop
+                heading:(double)heading
+                 sizePx:(CGSize)sizePx
+             panelWidth:(double)panelWidth
+              cardTopPx:(double)cardTopPx
+                bicycle:(BOOL)isBicycle
+            tiltSetting:(double)tiltSetting
+       secondsAfterZoom:(double)seconds
+    NS_SWIFT_NAME(askedZoom(from:position:stop:heading:sizePx:panelWidth:cardTopPx:isBicycle:tiltSetting:secondsAfterZoom:));
 
 /// The angle the map is leaned back to, degrees; `setting` is that of the trials, negative for the core's own
 /// (wearable::GetTiltDegrees).
@@ -381,6 +395,8 @@ NS_SWIFT_SENDABLE
                      marginPx:(double)marginPx
                          step:(MWMWatchTileStep)step
                       seconds:(NSTimeInterval)seconds;
+/// Before -renderTiles… is sent to its queue: an interruption that comes until it begins counts. From any thread.
+- (void)allowTiles;
 /// The map goes elsewhere or wants a frame: no more tiles after the one being rendered. From any thread.
 - (void)interruptTiles;
 

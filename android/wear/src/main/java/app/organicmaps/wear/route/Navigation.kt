@@ -76,6 +76,8 @@ internal data class NavigationState(
      * mistake.
      */
     val metersToRoute: Double?,
+    /** Along the route to its next stop; null without one. */
+    val metersToStop: Double? = null,
     val nextStreet: String,
     /** What to say now; empty for nothing. */
     val voiceText: String,
@@ -127,6 +129,7 @@ internal data class NavigationState(
                 rejoinMeters = buffer.double,
                 rejoinCourse = buffer.double,
                 metersToRoute = buffer.double.takeUnless { it.isNaN() },
+                metersToStop = buffer.double.takeUnless { it.isNaN() },
                 nextStreet = buffer.text(),
                 voiceText = buffer.text(),
                 isRouteStarted = flag(ROUTE_STARTED),

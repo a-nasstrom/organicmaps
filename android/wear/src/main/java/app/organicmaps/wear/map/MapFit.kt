@@ -8,7 +8,7 @@ import app.organicmaps.wear.core.WearMapNative
  * does on watchOS: a route with its start and finish clear, anything else all within the free area; fitted again when
  * the controls change right after it is shown, never later; a fit asked for before the map is laid out waits for it.
  */
-internal class MapFit(private val host: Host) {
+internal class MapFit(val host: Host) {
     /** The camera the fit reads and moves. */
     interface Host {
         val tileSizePx: Int

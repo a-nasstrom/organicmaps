@@ -140,7 +140,8 @@ Line ToLine(PanelShow show)
 Line ToLine(NoticeInput const & input)
 {
   auto const & turn = input.m_turn;
-  std::vector<Value> values = {turn ? Value(turn->m_meters) : Value(), B(turn && turn->m_isEmphasised)};
+  std::vector<Value> values = {turn ? Value(turn->m_meters) : Value(), B(turn && turn->m_isEmphasised),
+                               B(input.m_isStopAsked)};
   for (auto const notice : input.m_waiting)
     values.push_back(E(notice));
   return MakeLine("notice_in", std::move(values));
@@ -149,11 +150,12 @@ Line ToLine(NoticeInput const & input)
 NoticeInput ToNoticeInput(Line const & line)
 {
   auto const & v = line.m_values;
-  TEST_GREATER_OR_EQUAL(v.size(), 2, ());
+  TEST_GREATER_OR_EQUAL(v.size(), 3, ());
   NoticeInput input;
   if (v[0])
     input.m_turn = SidePanel::Turn{*v[0], *v[1] != 0};
-  for (size_t i = 2; i < v.size(); ++i)
+  input.m_isStopAsked = *v[2] != 0;
+  for (size_t i = 3; i < v.size(); ++i)
     input.m_waiting.push_back(static_cast<Notice>(*v[i]));
   return input;
 }
@@ -176,7 +178,7 @@ Line Answer(Line const & in)
     return ToLine(GetPanelShow(ToMapState(in)));
   TEST_EQUAL(in.m_key, "notice_in", ());
   auto const input = ToNoticeInput(in);
-  return ToLine(GetNotice(input.m_waiting, input.m_turn));
+  return ToLine(GetNotice(input.m_waiting, input.m_turn, input.m_isStopAsked));
 }
 
 void TestFixture(std::string const & who, Line (*answer)(Line const & in))

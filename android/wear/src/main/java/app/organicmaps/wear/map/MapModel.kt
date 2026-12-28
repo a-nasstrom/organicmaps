@@ -113,6 +113,7 @@ internal class MapModel(
                 }
             },
         )
+    private val askedZoom = AskedZoom(zooming, fit.host, isRoundScreen)
     private var hasSavedCenter = false
     private var isDragging = false
     private var isPlaceOpen = false
@@ -511,13 +512,6 @@ internal class MapModel(
         if (!isShown) cancelPicking()
     }
 
-    /** The point of the map under a point of the screen, in pixels; null before the map is shown. */
-    fun coordinateAt(x: Float, y: Float): Pair<Double, Double>? {
-        val tileSize = renderer.tileSizePx
-        if (tileSize == 0 || widthPx == 0) return null
-        return camera().fromScreen(x, y, widthPx, heightPx, tileSize).let { (lat, lon) -> lat to lon }
-    }
-
     /** The user's latitude and longitude, null without a position. */
     fun myPosition(): Pair<Double, Double>? = myLocation?.let { it.latitude to it.longitude }
 
@@ -591,15 +585,6 @@ internal class MapModel(
         startAnimating()
     }
 
-    /** As [slideTo], the point a share of the screen's height above the middle: over a card at the bottom. */
-    fun slideAbove(lat: Double, lon: Double, share: Float) {
-        val tileSize = renderer.tileSizePx
-        if (tileSize == 0 || heightPx == 0) return slideTo(lat, lon)
-        val y = heightPx * (1f / 2 - share)
-        val there = camera().centered().showing(lat to lon, widthPx / 2f, y, widthPx, heightPx, tileSize)
-        slideTo(there.lat, there.lon)
-    }
-
     fun camera(): MapCamera = navigationView().camera(lat, lon, zoom, tilt.on(heightPx))
 
     /** Back to the position, the map following it: gliding there on a bright screen, as the phone's camera. */
@@ -613,7 +598,8 @@ internal class MapModel(
         val target = shownPosition.place ?: myPosition() ?: return
         val minZoom =
             if (outing.isOuting) WearMapNative.nativeGuidedZoom(isBicycle, positionHeading.speed) else MY_POSITION_ZOOM
-        if (zoom < minZoom) animateZoom(minZoom)
+        // Zoomed out for a stop asked about, it stays, the wrist down and up again too.
+        if (zoom < minZoom && !askedZoom.isOut) animateZoom(minZoom)
         val tileSize = renderer.tileSizePx
         if (fliesCamera() && widthPx > 0 && tileSize > 0) {
             returning = Returning.of(from, target, widthPx, heightPx, tileSize)
@@ -641,7 +627,8 @@ internal class MapModel(
         if (!isFollowing) return leftView
         if (widthPx == 0) return FollowedView.NORTH_UP
         val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing, isMapTurned)
-        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow)
+        val asks = askedStop != null
+        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow, asks)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
 
@@ -659,6 +646,25 @@ internal class MapModel(
             if (picking.isActive && slide == null) centerInMiddle()
             publish()
         }
+
+    /**
+     * While it is asked about the followed position is over the card, and the map is zoomed out once for the stop to be
+     * seen: both go back as they were with the answer.
+     */
+    var askedStop: AskedStop? = null
+        set(value) {
+            // Once for a question.
+            if ((value == null) == (field == null)) return
+            glideInPlace()
+            field = value
+            val position = shownCoordinate().takeIf { isFollowing }
+            askedZoom.change(value, position, followedView().heading, panelWidth)?.let(::zoomByItself)
+            publish()
+        }
+
+    private fun zoomByItself(target: Double) {
+        if (smoothsMovement()) animateZoom(target) else zoom = target
+    }
 
     /** The minimal panel's mark over the map, in pixels: no names under it. */
     var panelMark: RectF? = null
@@ -786,11 +792,9 @@ internal class MapModel(
         }
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
-            val speed = positionHeading.speed
-            if (outing.isOuting && settings.autoZoom) {
-                val from = zoomTarget
-                val target = WearMapNative.nativeAutoZoom(from, isBicycle, speed, zooming.secondsSinceByHand)
-                if (target != from) if (smoothsMovement()) animateZoom(target) else zoom = target
+            // Not while the card shows where the stop is.
+            if (outing.isOuting && settings.autoZoom && askedStop == null) {
+                zooming.auto(isBicycle, positionHeading.speed)?.let(::zoomByItself)
             }
         }
         moveShown()
@@ -884,6 +888,7 @@ internal class MapModel(
                 isDragging = isDragging,
                 zoomedByHandAt = zooming.ringAt,
                 followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
+                isStopAsked = askedStop != null,
                 controls = fit.allControls,
                 panelMark = panelMark,
                 pickMark = picking.mark(restPlace),
@@ -969,3 +974,20 @@ private fun MapSettings.look(view: View) = MapRenderer.Look(
     imperialUnits = imperialUnits,
     namePlacement = namePlacement.ordinal,
 )
+
+/** The point of the map under a point of the screen, in pixels; null before the map is shown. */
+internal fun MapModel.coordinateAt(x: Float, y: Float): Pair<Double, Double>? {
+    val map = fit.host
+    if (map.tileSizePx == 0 || map.widthPx == 0) return null
+    return camera().fromScreen(x, y, map.widthPx, map.heightPx, map.tileSizePx).let { (lat, lon) -> lat to lon }
+}
+
+/** As [MapModel.slideTo], the point a share of the screen's height above the middle: over a card at the bottom. */
+internal fun MapModel.slideAbove(lat: Double, lon: Double, share: Float) {
+    val map = fit.host
+    if (map.tileSizePx == 0 || map.heightPx == 0) return slideTo(lat, lon)
+    val y = map.heightPx * (1f / 2 - share)
+    val middle = camera().centered()
+    val there = middle.showing(lat to lon, map.widthPx / 2f, y, map.widthPx, map.heightPx, map.tileSizePx)
+    slideTo(there.lat, there.lon)
+}

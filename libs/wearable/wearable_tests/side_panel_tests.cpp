@@ -491,17 +491,14 @@ UNIT_TEST(MinimalPanel_Anchor)
 UNIT_TEST(SidePanel_Notice)
 {
   using enum Notice;
-  std::vector<Notice> const order = {RouteNotRestored, Rerouting,   PositionLost, StopMissed, WrongWay, OffRoute,
-                                     RouteStart,       StopReached, PointReached, Lap,        Mark,     Daylight,
-                                     PlaceAhead};
+  std::vector<Notice> const order = {RouteNotRestored, Rerouting,    PositionLost, WrongWay, OffRoute, RouteStart,
+                                     StopReached,      PointReached, Lap,          Mark,     Daylight, PlaceAhead};
   TEST_EQUAL(GetNotice({}, {}), None, ());
   TEST_EQUAL(GetNotice({None}, {}), None, ());
   // Each before all that come after it, however they are listed.
   for (size_t i = 0; i < order.size(); ++i)
   {
     std::vector<Notice> waiting(order.begin() + i, order.end());
-    if (order[i] == Rerouting)
-      std::erase(waiting, StopMissed);
     TEST_EQUAL(GetNotice(waiting, {}), order[i], ());
     std::reverse(waiting.begin(), waiting.end());
     TEST_EQUAL(GetNotice(waiting, {}), order[i], ());
@@ -513,9 +510,14 @@ UNIT_TEST(SidePanel_Notice)
     TEST_EQUAL(GetNotice({order[i]}, near), order[i] <= OffRoute ? order[i] : None, (order[i]));
   TEST_EQUAL(GetNotice({Lap, OffRoute}, near), OffRoute, ());
 
-  // The question of a missed stop over all that leads back to it, not over a lost position.
-  TEST_EQUAL(GetNotice({Rerouting, WrongWay, OffRoute, StopMissed}, near), StopMissed, ());
-  TEST_EQUAL(GetNotice({Rerouting, PositionLost, StopMissed}, near), PositionLost, ());
+  // While the card asks about a stop, only what leads back to it is not told and hides nothing else.
+  TEST_EQUAL(GetNotice({Rerouting, WrongWay, OffRoute}, {}, true /* isStopAsked */), None, ());
+  for (auto const notice : order)
+  {
+    bool const leadsBack = notice == Rerouting || notice == WrongWay || notice == OffRoute;
+    TEST_EQUAL(GetNotice({Rerouting, WrongWay, OffRoute, notice}, {}, true), leadsBack ? None : notice, ());
+  }
+  TEST_EQUAL(GetNotice({Rerouting, Lap}, near, true), None, ());
 
   // Of passing only over a far turn; a lap from where the turn is not emphasised.
   SidePanel::Turn const close{kNoticeTurnMeters, false}, far{kNoticeTurnMeters + 1, false};
@@ -700,6 +702,7 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
       add(ToLine(NoticeInput{turn, {notice}}));
       waiting.push_back(notice);
       add(ToLine(NoticeInput{turn, waiting}));
+      add(ToLine(NoticeInput{turn, waiting, true /* m_isStopAsked */}));
     }
   }
 

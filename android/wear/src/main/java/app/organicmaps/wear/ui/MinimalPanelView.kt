@@ -50,7 +50,7 @@ internal fun MinimalPanelView(state: AppState, panel: MinimalPanel, links: MapLi
     val configuration = LocalConfiguration.current
     val hasPages = state.navigator.workout.isRunning
     // Choosing a point, the plate has it.
-    val hasMain = hasPages && !state.model.picking.isActive
+    val hasMain = hasPages && !state.model.picking.isActive && state.openCard !is OpenCard.MissedStop
     val main = if (hasMain) rememberMainAction(R.string.details, links.route).modifier else Modifier
     val color =
         SidePanelNative.nativeMinimalColor(state.view.ordinal, panel.state.ordinal).takeIf { it != 0 }?.let(::Color)

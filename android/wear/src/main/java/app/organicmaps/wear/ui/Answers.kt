@@ -57,7 +57,7 @@ internal fun MainAnswer(
 internal enum class AnswerState { READY, DISABLED, WAITING }
 
 // The system leaves a wide margin beside the word, which a longer one needs.
-private fun Modifier.widerThanGiven() = layout { measurable, given ->
+internal fun Modifier.widerThanGiven() = layout { measurable, given ->
     val word = measurable.measure(given.copy(minWidth = 0, maxWidth = given.maxWidth + WORD_EXTRA.roundToPx()))
     val width = word.width.coerceIn(given.minWidth, given.maxWidth)
     layout(width, word.height) { word.place((width - word.width) / 2, 0) }

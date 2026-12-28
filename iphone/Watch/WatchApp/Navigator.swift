@@ -33,6 +33,10 @@ final class Navigator: ObservableObject {
     var name: String
     var coordinate: CLLocationCoordinate2D
 
+    var location: CLLocation {
+      CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+
     static func == (lhs: Stop, rhs: Stop) -> Bool { lhs.id == rhs.id }
   }
 
@@ -86,6 +90,15 @@ final class Navigator: ObservableObject {
   @Published private(set) var destination: Destination?
   /// The stops not passed yet, in their order.
   @Published private(set) var stops: [Stop] = []
+  /// The next stop, passed by and left behind: the map's card asks whether to skip it, until answered or until the user
+  /// goes back to it (wearable::MissedStop).
+  struct AskedStop: Equatable {
+    let stop: Stop
+    /// Straight to it.
+    let meters: Double
+  }
+
+  @Published private(set) var askedStop: AskedStop?
   /// Where the planned route starts when not at the user's position, as the phone's "Route from".
   @Published private(set) var startPoint: Stop?
   /// The finish chosen while the user's position is not known: the route is built from the first one, or from a start
@@ -200,6 +213,12 @@ final class Navigator: ObservableObject {
   private(set) var isFollowingTrack = false
   /// When the route is built anew from where the user is: the core's pauses and give-up (wearable::RouteRebuild).
   private let rebuildPolicy = WatchRouteRebuild()
+  private let missedStop = WatchMissedStop()
+  /// The route on without these stops is being built: the old one is followed until it is there.
+  private var leaving: [Stop] = []
+  private var isNextLeaving: Bool { stops.first.map(leaving.contains) ?? false }
+  /// Of the route planned or followed: what was asked for the one before it is not its answer.
+  private var routeNumber = 0
   private var isUpdating = false
   /// A position that came while the guidance was busy with the last one: guided by next.
   private var waitingLocation: CLLocation?
@@ -330,7 +349,8 @@ final class Navigator: ObservableObject {
     build(destination, isTrack: false, isNewWay: isNewWay, from: location, missing: { router, start in
       router.missingMaps(from: start, via: points, to: destination.coordinate)
     }) { router, start in
-      let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
+      let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type,
+                                     isGoingOn: false)
       if result == .success, let user {
         _ = router.buildApproach(from: user)
       }
@@ -390,6 +410,13 @@ final class Navigator: ObservableObject {
     return index < letters.count ? String(letters[index]) : "\(index + 2)"
   }
 
+  /// On the map: the phone's color.
+  static let stopArgb: UInt32 = 0xFFFF_9800
+
+  func letter(of stop: Stop) -> String {
+    stops.firstIndex(of: stop).map(Self.letter(ofStop:)) ?? ""
+  }
+
   /// The stop goes into the middle of the way, where it lengthens it least: the core's rule.
   func addStop(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAddStop, let destination else { return }
@@ -409,9 +436,74 @@ final class Navigator: ObservableObject {
                               isAlongTrack: isFollowingTrack)
   }
 
+  /// While navigating, on from where the user is, the way they go, through the rest of the stops. The old route is
+  /// followed until the new one is there, and stays with its stops when none is found: the question about a stop passed
+  /// by then stands again.
   func removeStop(_ stop: Stop) {
     guard canRemoveStop, let destination else { return }
-    build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
+    guard phase == .navigating, !isOnApproach, let location = lastLocation else {
+      build(to: destination, from: planningStart, stops: stops.filter { $0 != stop })
+      return
+    }
+    guard !leaving.contains(stop) else { return }
+    let left = leaving + [stop]
+    leaving = left
+    askStop(from: location)
+    isRerouting = true
+    buildAnew(to: destination, from: location, stops: stops.filter { !left.contains($0) }, isGoingOn: true) {
+      // Unless one more was taken out meanwhile: its route is without all of them.
+      if left == self.leaving {
+        self.didLeaveOut($0, route: $1, from: location)
+      }
+    }
+  }
+
+  /// The next stop, only while going: the finish is never skipped.
+  var stopToSkip: Stop? {
+    phase == .navigating && canRemoveStop && !isNextLeaving ? stops.first : nil
+  }
+
+  /// Of the button and the menu's row that skip it, and of the dimmed screen.
+  var skipLabel: String? {
+    (askedStop?.stop ?? stopToSkip).map { String(format: L("watch_skip_stop"), letter(of: $0)) }
+  }
+
+  func skipStop() {
+    stopToSkip.map(removeStop)
+  }
+
+  private func didLeaveOut(_ result: WatchRouteResult, route: Route, from location: CLLocation) {
+    let left = leaving
+    leaving = []
+    isRerouting = false
+    guard result == .success, let latLons = route.latLons else {
+      if result != .cancelled {
+        errorKey = Self.errorKey(result)
+      }
+      askStop(from: lastLocation ?? location)
+      return
+    }
+    let next = stops.first
+    stops.removeAll(where: left.contains)
+    if stops.first != next {
+      missedStop.reset()
+    }
+    rebuildPolicy.reset()
+    follow(route, along: latLons, from: location)
+  }
+
+  /// The user does not want to be asked about this stop.
+  func keepAskedStop() {
+    missedStop.close()
+    askedStop = nil
+  }
+
+  private func askStop(from location: CLLocation) {
+    let asked = missedStop.isAsked && !isNextLeaving ? stops.first : nil
+    let next = asked.map { AskedStop(stop: $0, meters: $0.location.distance(from: location)) }
+    if next != askedStop {
+      askedStop = next
+    }
   }
 
   /// The stop goes earlier (a negative offset) or later on the way, as the phone's route points are dragged.
@@ -1912,6 +2004,7 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
+    routeNumber += 1
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
@@ -1955,6 +2048,9 @@ final class Navigator: ObservableObject {
     reached = nil
     rebuildPolicy.reset()
     couldNotRebuild = false
+    missedStop.reset()
+    askedStop = nil
+    leaving = []
     stops = []
   }
 
@@ -2139,9 +2235,19 @@ final class Navigator: ObservableObject {
                   course: state.routeCourse)
       : nil
     let turn = WatchTurn(rawValue: state.turn) ?? .none
-    // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
-    playNotice(state.notice, turn: turn)
-    voice.say(state.voiceText)
+    // A stop passed by: one tap, no voice, and nothing of the way back to it until the user answers.
+    let isAskedNow = missedStop.update(location, stop: canRemoveStop ? stops.first?.location : nil, state: state)
+    let isMuted = missedStop.mutes(state.notice)
+    if isAskedNow {
+      playNotice(.offRoute, turn: .none)
+    } else if !isMuted {
+      // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
+      playNotice(state.notice, turn: turn)
+    }
+    if !isMuted {
+      voice.say(state.voiceText)
+    }
+    askStop(from: location)
     details = WatchNavigationDetails(turn: turn,
                                      roundaboutExit: state.roundaboutExit > 0 ? state.roundaboutExit : nil,
                                      // Off the route the distance is to a turn the user is not heading to.
@@ -2172,7 +2278,9 @@ final class Navigator: ObservableObject {
     // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
     // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
     // allow (wearable::RouteRebuild).
-    switch rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds, hasMap: state.hasMapHere) {
+    let action: WatchRebuildAction = !leaving.isEmpty
+      ? .none : rebuildPolicy.action(at: location.coordinate, offRoute: state.rebuilds, hasMap: state.hasMapHere)
+    switch action {
     case .build:
       if state.inBreak {
         rebuildWayBack(from: location)
@@ -2296,13 +2404,14 @@ final class Navigator: ObservableObject {
       return
     }
     let user = location.coordinate
+    let number = routeNumber
     isRerouting = true
     // Quietly: the route is not entered yet, nothing is said off the approach (run G2), as on Wear OS.
     queue.async {
       let result = router.buildApproach(from: user)
       let latLons = router.approachLatLons
       DispatchQueue.main.async {
-        guard self.phase == .navigating else { return }
+        guard number == self.routeNumber else { return }
         self.isRerouting = false
         self.rebuildPolicy.didBuild(result == .success)
         guard result == .success else { return }
@@ -2323,6 +2432,7 @@ final class Navigator: ObservableObject {
       return
     }
     let user = location.coordinate
+    let number = routeNumber
     isRerouting = true
     queue.async {
       let result = router.rebuildWayBack(from: user)
@@ -2330,6 +2440,7 @@ final class Navigator: ObservableObject {
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, breaks: router.wayBackBreaks.map(\.doubleValue))
       DispatchQueue.main.async {
+        guard number == self.routeNumber else { return }
         self.didRebuild(result, route: route, from: location)
       }
     }
@@ -2340,30 +2451,48 @@ final class Navigator: ObservableObject {
       rebuildPolicy.didBuild(false)
       return
     }
-    let start = location.coordinate
-    let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     isRerouting = true
-    voice.say(router.recalculatingVoiceText)
+    if !missedStop.isAsked {
+      voice.say(router.recalculatingVoiceText)
+    }
+    buildAnew(to: destination, from: location, stops: stops, isGoingOn: false) { result, route in
+      self.didRebuild(result, route: route, from: location)
+    }
+  }
+
+  /// While navigating, the route followed kept until the new one is there.
+  private func buildAnew(to destination: Destination, from location: CLLocation, stops: [Stop], isGoingOn: Bool,
+                         _ onBuilt: @escaping @MainActor (WatchRouteResult, Route) -> Void) {
+    guard let router else { return }
+    let start = location.coordinate
+    let points = stops.map(\.location)
+    let number = routeNumber
     queue.async {
-      let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type)
+      let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type,
+                                     isGoingOn: isGoingOn)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, ground: router.groundSegments)
       DispatchQueue.main.async {
-        self.didRebuild(result, route: route, from: location)
+        // Another route meanwhile, by the user.
+        guard number == self.routeNumber else { return }
+        onBuilt(result, route)
       }
     }
   }
 
   private func didRebuild(_ result: WatchRouteResult, route: Route, from location: CLLocation) {
-    guard phase == .navigating else { return }
-    isRerouting = false
+    isRerouting = !leaving.isEmpty
     guard result == .success, let latLons = route.latLons else {
       rebuildPolicy.didBuild(false)
       logger.info("No route back: \(result.rawValue)")
       return
     }
     rebuildPolicy.didBuild(true)
+    follow(route, along: latLons, from: location)
+  }
+
+  private func follow(_ route: Route, along latLons: Data, from location: CLLocation) {
     routeBreaks = route.breaks
     routeGround = route.ground
     self.route = WatchPolyline(coordinates: latLons)

@@ -78,7 +78,6 @@ float constexpr kApproachWidthShare = 0.75;
 float constexpr kApproachDash[] = {6, 4};
 cpu_render::ColorArgb constexpr kMarkTextColor = 0xFF202020;
 cpu_render::ColorArgb constexpr kMarkHaloColor = 0xFFFFFFFF;
-cpu_render::ColorArgb constexpr kRoutePointTextColor = 0xFFFFFFFF;
 cpu_render::ColorArgb constexpr kRouteStartFillColor = 0xFFFFFFFF;
 
 std::string_view constexpr kRouteFinishSymbol = "route-point-finish";
@@ -524,13 +523,12 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       addFinish(center);
       continue;
     }
-    cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_route : mark.m_color;
-    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color,
-                             m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor});
+    cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_stop : mark.m_color;
+    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter});
     auto & label = frame.m_labels.emplace_back();
     label.m_position = center;
     label.m_text = mark.m_name;
-    label.m_textStyle = {kRoutePointFontSize * vs, m_hasPlainMarks ? m_look.m_chevron : kRoutePointTextColor, color};
+    label.m_textStyle = {kRoutePointFontSize * vs, m_look.m_stopLetter, color};
     label.m_priority = kRoutePointPriority;
     label.m_isTarget = false;
     label.m_kind = cpu_render::OverlayKind::RoutePoint;

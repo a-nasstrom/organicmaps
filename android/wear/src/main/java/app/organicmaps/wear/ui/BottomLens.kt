@@ -40,6 +40,7 @@ internal fun BoxScope.Lens(
     place: LensPlace,
     onClick: (() -> Unit)?,
     label: Int = R.string.details,
+    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isRound = LocalConfiguration.current.isScreenRound
@@ -54,6 +55,7 @@ internal fun BoxScope.Lens(
                 .then(touches)
                 .height(lensHeight(place.screen, isRound, place.lines))
                 .overMap()
+                .then(modifier)
                 .graphicsLayer {
                     translationY = (1 - place.share()) * size.height
                     clip = true

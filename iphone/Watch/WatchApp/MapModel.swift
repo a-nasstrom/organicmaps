@@ -921,9 +921,10 @@ final class MapModel: NSObject, ObservableObject {
   /// The way's name gave way to the direction's marks.
   private var isWayNameMoved = false
 
-  /// The core's place for the way's name by the position, or the same on its other side, points of the screen.
+  /// The core's place for the way's name by the position, or the same on its other side, points of the screen. None
+  /// while a stop is asked about: what is behind the position is looked at then.
   private func ownWayNameFrame(isOtherSide: Bool = false) -> CGRect? {
-    guard let mark = layer.position?.point, let name = layer.frame?.labels.wayName else { return nil }
+    guard askedStop == nil, let mark = layer.position?.point, let name = layer.frame?.labels.wayName else { return nil }
     let size = CGSize(width: name.sizePx.width / scale, height: name.sizePx.height / scale)
     let down = (isOtherSide ? -name.centerPx.y : name.centerPx.y) / scale
     return CGRect(x: mark.x + name.centerPx.x / scale - size.width / 2, y: mark.y + down - size.height / 2,
@@ -1080,7 +1081,8 @@ final class MapModel: NSObject, ObservableObject {
     returning = nil
     guard let target = shownPosition ?? shownCoordinate else { return }
     let minZoom = isOuting ? MWMWatchMap.guidedZoom(isBicycle: zoomsAsBicycle, speed: speed) : Constants.myPositionZoom
-    if zoom < minZoom {
+    // Zoomed out for a stop asked about, it stays, the wrist down and up again too.
+    if zoom < minZoom, zoomBeforeAsked == nil {
       animateZoom(to: minZoom)
     }
     if fliesCamera, let map, sizePx.width > 0 {
@@ -1583,11 +1585,10 @@ final class MapModel: NSObject, ObservableObject {
   func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?,
                 finish: CLLocationCoordinate2D?, planned: CLLocationCoordinate2D?) {
     // The phone's colors of intermediate and start route points.
-    let stopColor: UInt32 = 0xFFFF_9800
     let startColor: UInt32 = 0xFF1E_96F0
     let finishColor: UInt32 = 0xFF4C_AF50
     stopMarks = coordinates.enumerated().map {
-      WatchMapBookmark(coordinate: $1, argb: stopColor, name: Navigator.letter(ofStop: $0), routePoint: true)
+      WatchMapBookmark(coordinate: $1, argb: Navigator.stopArgb, name: Navigator.letter(ofStop: $0), routePoint: true)
     } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) },
          finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) },
          planned.map {
@@ -1858,7 +1859,8 @@ final class MapModel: NSObject, ObservableObject {
     guard isFollowing else { return leftView }
     // The core's place of the position: beside the panel, on an outing low while the map is turned.
     let isLow = isPositionLow
-    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow)
+    let anchor = MWMWatchMap.followedAnchor(sizePx: sizePx, panelWidth: panelWidth, isLow: isLow,
+                                            isStopAsked: askedStop != nil)
     // North up glides there as the turns along the way do: a tap on the compass turns the map, not jumps it.
     return (shownMapHeading, CGPoint(x: (anchor.x - 0.5) * sizePx.width, y: (anchor.y - 0.5) * sizePx.height))
   }
@@ -1882,6 +1884,65 @@ final class MapModel: NSObject, ObservableObject {
         updateOuting()
         cameraDidMove()
       }
+    }
+  }
+
+  /// The card asks whether to skip a stop passed by.
+  struct AskedStop: Equatable {
+    let coordinate: CLLocationCoordinate2D
+    /// The card's upper edge on the screen, in points.
+    let cardTop: CGFloat
+
+    static func == (lhs: AskedStop, rhs: AskedStop) -> Bool {
+      lhs.coordinate.latitude == rhs.coordinate.latitude && lhs.coordinate.longitude == rhs.coordinate.longitude
+        && lhs.cardTop == rhs.cardTop
+    }
+  }
+
+  /// While it does the followed position is over the card, and the map is zoomed out once for the stop to be seen: both
+  /// go back as they were with the answer.
+  var askedStop: AskedStop? {
+    willSet {
+      if (newValue == nil) != (askedStop == nil) {
+        glideInPlace()
+      }
+    }
+    didSet {
+      guard (askedStop == nil) != (oldValue == nil) else { return }
+      if let askedStop {
+        zoomOut(for: askedStop)
+      } else if let before = zoomBeforeAsked {
+        zoomBeforeAsked = nil
+        // The user took the map meanwhile: left to them.
+        if isFollowing, zoomedAt < askedAt {
+          zoomByItself(to: before)
+        }
+      }
+      cameraDidMove()
+    }
+  }
+
+  private var zoomBeforeAsked: Double?
+  private var askedAt: TimeInterval = 0
+
+  private func zoomOut(for asked: AskedStop) {
+    guard isFollowing, let map, let position = shownCoordinate, sizePx.width > 0 else { return }
+    askedAt = ProcessInfo.processInfo.systemUptime
+    let from = zoomEnd
+    let target = map.askedZoom(from: from, position: position, stop: asked.coordinate, heading: followedView.heading,
+                               sizePx: sizePx, panelWidth: panelWidth, cardTopPx: asked.cardTop * scale,
+                               isBicycle: zoomsAsBicycle, tiltSetting: tiltSetting, secondsAfterZoom: askedAt - zoomedAt)
+    if target != from {
+      zoomBeforeAsked = from
+      zoomByItself(to: target)
+    }
+  }
+
+  private func zoomByItself(to target: Double) {
+    if smoothsMovement {
+      animateZoom(to: target)
+    } else {
+      zoom = target
     }
   }
 
@@ -2471,6 +2532,7 @@ final class MapModel: NSObject, ObservableObject {
     let camera = cameraEnd, sizePx = sizePx, core = core
     let step = tilePacer.step(at: ProcessInfo.processInfo.systemUptime, saving: savesTiles)
     let marginPx = Constants.frameMarginPoints * scale
+    map?.allowTiles()
     queue.async { [weak self] in
       guard let map = core.map else { return }
       map.setHeading(camera.heading, centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt)
@@ -2530,16 +2592,13 @@ final class MapModel: NSObject, ObservableObject {
     if isFollowing || (isFirst && !hasSavedCenter && fitted == nil && !isPicking) {
       isFollowing = true
       let sinceZoom = ProcessInfo.processInfo.systemUptime - zoomedAt
-      if isOuting, autoZoom {
+      // Not while the card shows where the stop is.
+      if isOuting, autoZoom, askedStop == nil {
         let from = zoomEnd
         let target = MWMWatchMap.autoZoom(from: from, isBicycle: zoomsAsBicycle, speed: speed,
                                           secondsAfterZoom: sinceZoom)
         if target != from {
-          if smoothsMovement {
-            animateZoom(to: target)
-          } else {
-            zoom = target
-          }
+          zoomByItself(to: target)
         }
       }
     }

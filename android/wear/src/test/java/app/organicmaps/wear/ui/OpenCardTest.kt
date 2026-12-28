@@ -8,6 +8,7 @@ import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.TrailKind
 import app.organicmaps.wear.route.WorkoutSensors
 import app.organicmaps.wear.route.WorkoutSummary
+import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -71,6 +72,16 @@ class OpenCardTest {
         assertNull(Openable(way = way, hasPhoneRoute = true, missingMap = map, isRecording = true).card)
         // A trail tapped while a workout is recorded.
         assertEquals(OpenCard.OfTrail(trail), Openable(trail = trail, isRecording = true).card)
+    }
+
+    @Test
+    fun aStopPassedByWaitsUnderWhatTheUserOpened() {
+        val id = UUID.randomUUID()
+        val asked = Openable(askedStop = id, phase = Phase.NAVIGATING, isRecording = true, hasMaps = false)
+        assertEquals(OpenCard.MissedStop(id), asked.card)
+        assertTrue(OpenCard.MissedStop(id).isClosed)
+        assertEquals(OpenCard.Point, asked.copy(isPicking = true).card)
+        assertNull(asked.copy(hasPlace = true).card)
     }
 
     @Test

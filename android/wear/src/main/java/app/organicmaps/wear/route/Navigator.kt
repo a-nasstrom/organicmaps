@@ -501,14 +501,12 @@ internal class Navigator(
         isActive = workout.isRunning
     }
 
-    /** The first stop is behind: false when none was left. */
-    fun passStop(): Boolean {
-        if (stops.isEmpty()) return false
-        stops = stops.drop(1)
+    /** The first stop is behind, or the route on without some of them is there. */
+    fun goOnThrough(rest: List<Point>) {
+        stops = rest
         onPointsChanged?.invoke()
         // Not told again after a recovery; the progress along the line stays.
         route?.let(::writeFollowed)
-        return true
     }
 
     /** The approach is done: the route begins. */
@@ -706,6 +704,7 @@ internal class Navigator(
 
     fun removeStop(stop: Point) {
         val finish = destination?.takeIf { canRemoveStop } ?: return
+        if (phase == Phase.NAVIGATING && guide.leaveOut(stop)) return
         build(finish, stops.filter { it.id != stop.id })
     }
 
@@ -932,6 +931,10 @@ private class PlanOnMap(private val model: MapModel) {
         end()
     }
 }
+
+/** Of a stop, as on the map. */
+internal fun Navigator.letterOf(stop: UUID): String =
+    stops.indexOfFirst { it.id == stop }.takeIf { it >= 0 }?.let(::stopLetter).orEmpty()
 
 /** Planning, or navigating, to skip one: the core's rule. */
 internal val Navigator.canRemoveStop: Boolean

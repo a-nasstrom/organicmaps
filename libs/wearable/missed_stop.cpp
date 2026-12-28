@@ -3,6 +3,7 @@
 #include "geometry/distance_on_sphere.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace wearable
 {
@@ -66,8 +67,12 @@ void MissedStop::Close()
   m_isClosed = true;
 }
 
-bool MissedStop::Mutes(RouteFollower::Notice notice) const
+bool MissedStop::Mutes(RouteFollower::Notice notice)
 {
-  return m_isAsked && (notice == RouteFollower::Notice::TurnAround || notice == RouteFollower::Notice::OffRoute);
+  using enum RouteFollower::Notice;
+  if (notice == OffRoute)
+    m_isOffRouteMuted = m_isAsked;
+  bool const isUntold = notice == BackOnRoute && std::exchange(m_isOffRouteMuted, false);
+  return isUntold || (m_isAsked && (notice == TurnAround || notice == OffRoute || notice == BackOnRoute));
 }
 }  // namespace wearable

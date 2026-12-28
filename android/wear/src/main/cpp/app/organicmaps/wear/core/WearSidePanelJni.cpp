@@ -180,10 +180,8 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativ
   return ToArray(env, cards);
 }
 
-JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv * env, jclass,
-                                                                                   jintArray waiting,
-                                                                                   jdouble metersToTurn,
-                                                                                   jboolean isTurnEmphasised)
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(
+    JNIEnv * env, jclass, jintArray waiting, jdouble metersToTurn, jboolean isTurnEmphasised, jboolean isStopAsked)
 {
   using namespace side_panel_jni;
   std::vector<jint> numbers(env->GetArrayLength(waiting));
@@ -194,7 +192,7 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNoti
   std::optional<SidePanel::Turn> turn;
   if (auto const meters = Known(metersToTurn))
     turn = SidePanel::Turn{*meters, static_cast<bool>(isTurnEmphasised)};
-  return static_cast<jint>(GetNotice(notices, turn));
+  return static_cast<jint>(GetNotice(notices, turn, isStopAsked));
 }
 
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalPanel(JNIEnv * env, jclass,
