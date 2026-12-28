@@ -7,6 +7,7 @@
 #include "indexer/data_source.hpp"
 
 #include "terrain/terrain_data.hpp"
+#include "terrain/terrain_serdes.hpp"
 #include "terrain/terrain_utils.hpp"
 
 #include "platform/measurement_utils.hpp"
@@ -191,13 +192,14 @@ UNIT_TEST(Contours_FewPointsFromAfar)
   classificator::Load();
   auto const waves = [](double x, double y) { return 4000 * x + 300 * std::sin(60 * y); };
   double constexpr kFarStep = 3 * 2;  // pixels
+  int constexpr kNodes = terrain::kMaxRasterCells + 1;
   // The shortest step of the points, but the last one of a line, which stays wherever it is.
   auto const getShortest = [&](TileKey const & key)
   {
     double shortest = 1000;
     size_t points = 0;
     for (auto const & primitive :
-         RenderTerrain(MapStyleOutdoorsWatchLight, waves, measurement_utils::Units::Metric, key, 300).m_geometry)
+         RenderTerrain(MapStyleOutdoorsWatchLight, waves, measurement_utils::Units::Metric, key, kNodes).m_geometry)
     {
       if (auto const * line = std::get_if<LinePrimitive>(&primitive))
       {
