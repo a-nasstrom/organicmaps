@@ -352,8 +352,8 @@ struct RouteOverviewScreen: View {
           .foregroundStyle(.secondary)
       }
     }
-    // As the phone's "Add destination" under its points: the next points are chosen on the map or found,
-    // each after the finish.
+    // As the phone's "Add destination" under its points: the next one is chosen on the map or found, and goes
+    // after the finish.
     if navigator.canAppendDestination {
       Button {
         navigator.isAppending = true

@@ -304,7 +304,7 @@ a tap beside the buttons fold it.
 | No route, a start chosen or not | Route to, Route from, Direction, Add to marks |
 | A free walk or ride | Route to, Direction, Add to marks |
 | A route planned | Route to (its finish moves, the stops stay), Add stop, Route from |
-| Adding destinations, from the route's overview | Add destination, Add to marks |
+| Adding a destination, from the route's overview | Add destination, Add to marks |
 | A track or a trail planned | Route to, Add to marks |
 | Navigating | Add to marks |
 | A point of the route (planned: any; navigating: a stop) | Remove stop; Delete for the start and the finish |
@@ -319,6 +319,9 @@ Rules:
   whole watch (`LocationLack`): the same note, its Continue opens the watch's location settings. watchOS tells that as
   a refused access itself, and lets no app open its settings.
 - "Route from" with a finish chosen builds the route again from there, a start chosen before is replaced.
+- "Add destination" of the overview takes one place, as on the phone: once it is taken, the next one tapped is a place
+  as any other, its "Route to" moves the finish. The cross before that leaves the route as it was; "Already on the
+  trail" takes nothing, the next place is still waited for.
 - "Add stop" goes where it lengthens the way least in straight lines, not always before the finish; from a bookmark too.
 - A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
 - How far the place is comes from one formula, the core's: the same number on the card, on the place's page, in the
@@ -801,8 +804,8 @@ Rules:
 - A trail is a place on the map: its card's button is the blue flag "To here" (O2). The route goes by the roads to the
   trail's point nearest to the user, or to the start chosen, straight and of all the trail's lines, those of the neighbour
   maps too, not to the point tapped; the finish has the trail's name. By the trail's way of travel; with a route of points
-  planned, as any place: its finish moves, its stops and its way of travel stay, and while destinations are added the
-  trail is the next one, nearest to the finish before.
+  planned, as any place: its finish moves, its stops and its way of travel stay, and while a destination is added the
+  trail is that one, nearest to the finish before.
 - Nearer than 25 m the user is on it: "Already on the trail" for 6 s, no route, a planned one stays.
 - Without a position the route waits for one, or for a start chosen on the map, as to a place; the nearest point is of
   where the way comes from then.
