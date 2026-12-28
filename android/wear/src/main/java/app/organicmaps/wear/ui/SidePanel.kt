@@ -96,14 +96,14 @@ internal enum class PanelShow { HIDDEN, WHOLE, MARK }
 internal val AppState.panelShow: PanelShow
     get() =
         with(navigator) {
-            // The place's card, a route's being built and the one without maps are beside the usual panel, but over the
-            // map with the mark.
+            // The place's card, a route's being built, the question of a stop and the one without maps are beside the
+            // usual panel, but over the map with the mark.
             val card = openCard
             val isBesideUsual =
                 when (card) {
                     null -> showsPlaceCard
                     is OpenCard.Step -> card.step == RouteStep.Building
-                    else -> card == OpenCard.NoMaps
+                    else -> card == OpenCard.NoMaps || card is OpenCard.MissedStop
                 }
             val hasCard = if (isBesideUsual) settings.panelForm == PanelForm.MINIMAL else card != null
             val show =
@@ -275,7 +275,6 @@ internal enum class PanelNotice {
     ROUTE_NOT_RESTORED,
     REROUTING,
     POSITION_LOST,
-    STOP_MISSED,
     WRONG_WAY,
     OFF_ROUTE,
     ROUTE_START,
@@ -288,11 +287,11 @@ internal enum class PanelNotice {
     ;
 
     companion object {
-        /** The one to tell of those that wait, with the panel's [turn]. */
-        fun of(waiting: Collection<PanelNotice>, turn: SidePanel.Turn?): PanelNotice {
+        /** The one to tell of those that wait, with the panel's [turn]; [isStopAsked]: the card asks about a stop. */
+        fun of(waiting: Collection<PanelNotice>, turn: SidePanel.Turn?, isStopAsked: Boolean): PanelNotice {
             val numbers = waiting.map { it.ordinal }.toIntArray()
-            val number =
-                SidePanelNative.nativeNotice(numbers, turn?.meters ?: Double.NaN, turn?.isEmphasised == true)
+            val meters = turn?.meters ?: Double.NaN
+            val number = SidePanelNative.nativeNotice(numbers, meters, turn?.isEmphasised == true, isStopAsked)
             return entries[number]
         }
     }

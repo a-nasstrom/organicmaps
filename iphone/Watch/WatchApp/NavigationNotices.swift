@@ -43,7 +43,7 @@ extension AppModel {
       (.placeAhead, navigator.nearAhead != nil),
     ]
     return WatchSidePanel.notice(waiting: states.filter(\.1).map { NSNumber(value: $0.0.rawValue) },
-                                 turn: isTurnShown ? panel?.turn : nil)
+                                 turn: isTurnShown ? panel?.turn : nil, isStopAsked: navigator.askedStop != nil)
   }
 }
 

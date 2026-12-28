@@ -36,7 +36,6 @@ SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, None);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteNotRestored);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, Rerouting);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, PositionLost);
-SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, StopMissed);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, WrongWay);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, OffRoute);
 SAME_NUMBER(MWMWatchNotice, wearable::screen::Notice, RouteStart);
@@ -220,7 +219,9 @@ wearable::screen::SidePanelInput ToCore(MWMWatchSidePanelInput * input)
   return @(wearable::screen::GetArrivalText(seconds, offset, is24Hours).c_str());
 }
 
-+ (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting turn:(MWMWatchPanelTurn *)turn
++ (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting
+                             turn:(MWMWatchPanelTurn *)turn
+                        stopAsked:(BOOL)isStopAsked
 {
   std::vector<wearable::screen::Notice> notices;
   for (NSNumber * number in waiting)
@@ -228,7 +229,7 @@ wearable::screen::SidePanelInput ToCore(MWMWatchSidePanelInput * input)
   std::optional<wearable::screen::SidePanel::Turn> panelTurn;
   if (turn)
     panelTurn = wearable::screen::SidePanel::Turn{turn.meters, static_cast<bool>(turn.isEmphasised)};
-  return static_cast<MWMWatchNotice>(wearable::screen::GetNotice(notices, panelTurn));
+  return static_cast<MWMWatchNotice>(wearable::screen::GetNotice(notices, panelTurn, isStopAsked));
 }
 
 @end

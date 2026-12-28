@@ -30,6 +30,10 @@ internal class MapZooming {
 
     val secondsSinceByHand: Double get() = (SystemClock.uptimeMillis() - byHandAt) / MS_PER_S
 
+    /** The zoom an outing asks for; null to stay. */
+    fun auto(isBicycle: Boolean, speed: Double): Double? =
+        WearMapNative.nativeAutoZoom(target, isBicycle, speed, secondsSinceByHand).takeIf { it != target }
+
     /** The auto zoom waits, the ring of scale is shown. */
     fun byHand() {
         byHandAt = SystemClock.uptimeMillis()

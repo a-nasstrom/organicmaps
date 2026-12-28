@@ -166,6 +166,8 @@ NS_SWIFT_SENDABLE
 /// For the panel: how far the route is, from the first position off it; nil on it and where another way is no mistake
 /// (wearable::RouteFollower::State::m_metersToRouteShown).
 @property(nonatomic, readonly, nullable) NSNumber * metersToRoute;
+/// Along the route to its next stop; nil without one (wearable::RouteFollower::State::m_metersToStop).
+@property(nonatomic, readonly, nullable) NSNumber * metersToStop;
 /// On the approach to the route's start: the state is the approach's, `leftMeters` and `leftSeconds` are to the
 /// start and `arrivalSeconds` the whole way; shown "to the start" (run G7).
 @property(nonatomic, readonly) BOOL onApproach;
@@ -249,11 +251,13 @@ NS_SWIFT_SENDABLE
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type;
-/// Through the stops in their order, as the phone's route with intermediate points.
+/// Through the stops in their order, as the phone's route with intermediate points. `goingOn`: the user goes on the way
+/// they go, a stop skipped, and is not turned around where the way on is about as short.
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
                                   via:(NSArray<CLLocation *> *)stops
                                    to:(CLLocationCoordinate2D)finish
-                                 type:(MWMWatchRouteType)type NS_SWIFT_NAME(buildRoute(from:via:to:type:));
+                                 type:(MWMWatchRouteType)type
+                              goingOn:(BOOL)isGoingOn NS_SWIFT_NAME(buildRoute(from:via:to:type:isGoingOn:));
 /// Keeps a route along the track for guidance, as the phone follows tracks: from its first point, with turn
 /// hints where the track bends; the way to it from afar (over 60 m) is the approach, guided before it and not
 /// counted in it, nearer it is straight. Without `approach`, entered straight from `start` at its first point: a
@@ -443,6 +447,25 @@ NS_SWIFT_NAME(WatchRouteRebuild)
 @property(nonatomic, readonly) BOOL couldNotRebuild;
 /// Told because the watch has no map at the position (wearable::RouteRebuild::Reason::NoMap), not for no way found.
 @property(nonatomic, readonly) BOOL noMap;
+@end
+
+/// Whether the user passed the next stop by and goes on, to ask once whether to skip it (wearable::MissedStop). Kept
+/// over the rebuilds of a route. Main thread.
+NS_SWIFT_NAME(WatchMissedStop)
+@interface MWMWatchMissedStop : NSObject
+/// A position while guided and the guidance's answer to it; `stop`: the next one where it may be taken out, nil
+/// otherwise. YES when the question comes with it.
+- (BOOL)onLocation:(CLLocation *)location
+              stop:(nullable CLLocation *)stop
+             state:(MWMWatchNavigationState *)state NS_SWIFT_NAME(update(_:stop:state:));
+/// The question stands.
+@property(nonatomic, readonly) BOOL isAsked;
+/// By the user: this stop is not asked about any more.
+- (void)close;
+/// Another route, by the user.
+- (void)reset;
+/// Asked of each notice of the guidance: neither its tap nor its voice.
+- (BOOL)mutes:(MWMWatchTurnNotice)notice NS_SWIFT_NAME(mutes(_:));
 @end
 
 /// Active energy of a workout the watch does not measure, from the user's body and the way done, by

@@ -489,6 +489,12 @@
 /* Apple Watch app: shown for a few seconds while navigating, instead of the next turn, when the user reaches a stop of the route; the guidance goes on to the next point. */
 "watch_stop_reached" = "Peatus läbitud";
 
+/* Watch apps: the one button of the card shown while navigating when the user has passed by a stop of the route and goes away from it: go on to the next point without it. Keep it short, one word where possible. */
+"watch_skip" = "Jäta vahele";
+
+/* Watch apps: the row of the menu while navigating, and what a screen reader and the dimmed screen say in place of the button "Skip" (watch_skip). %@ is the stop's letter on the map: B, C and on. */
+"watch_skip_stop" = "Jäta peatus %@ vahele";
+
 /* Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). */
 "watch_compass" = "Kompass";
 

@@ -153,12 +153,16 @@ internal class RouterThread(
     }
 }
 
-/** On the router's thread, through the start, the stops and the finish; with a user, the approach from them. */
+/**
+ * On the router's thread, through the start, the stops and the finish; with a user, the approach from them;
+ * [isGoingOn]: a stop skipped, the user goes on the way they go.
+ */
 internal fun buildRoute(
     router: Long,
     type: RouteType,
     points: List<Pair<Double, Double>>,
     user: Pair<Double, Double>?,
+    isGoingOn: Boolean = false,
 ): RouteResult = RouteResult.entries[
     RouterNative.nativeBuild(
         router,
@@ -168,6 +172,7 @@ internal fun buildRoute(
         user != null,
         user?.first ?: 0.0,
         user?.second ?: 0.0,
+        isGoingOn,
     ),
 ]
 

@@ -526,6 +526,43 @@ UNIT_TEST(WatchBridge_HandOverAndResumeAreTheCore)
   }
 }
 
+// Past a stop 50 m aside and on: the question comes once, mutes what leads back, and goes as told.
+UNIT_TEST(WatchBridge_MissedStop)
+{
+  MWMWatchMissedStop * missed = [[MWMWatchMissedStop alloc] init];
+  ms::LatLon const start(46.62, 14.30);
+  double const north = 1 / 111'320.0;
+  CLLocation * stop = [[CLLocation alloc] initWithLatitude:start.m_lat + 200 * north
+                                                 longitude:start.m_lon + 60 * north];
+  auto const pass = [&]
+  {
+    size_t asked = 0;
+    for (int meters = 0; meters <= 500; meters += 10)
+    {
+      wearable::RouteFollower::State state;
+      state.m_metersToStop = std::abs(200.0 - meters) + 50;
+      state.m_offRoute = state.m_rebuilds = meters > 230;
+      CLLocation * location =
+          [[CLLocation alloc] initWithCoordinate:CLLocationCoordinate2DMake(start.m_lat + meters * north, start.m_lon)
+                                        altitude:0
+                              horizontalAccuracy:5
+                                verticalAccuracy:-1
+                                       timestamp:[NSDate date]];
+      MWMWatchNavigationState * watchState = [[MWMWatchNavigationState alloc] initWithState:state offRouteCount:0];
+      TEST_ALMOST_EQUAL_ABS(watchState.metersToStop.doubleValue, *state.m_metersToStop, 1e-9, ());
+      asked += [missed onLocation:location stop:stop state:watchState] ? 1 : 0;
+    }
+    return asked;
+  };
+  TEST(!missed.isAsked && ![missed mutes:MWMWatchTurnNoticeOffRoute], ());
+  TEST_EQUAL(pass(), 1, ());
+  TEST(missed.isAsked && [missed mutes:MWMWatchTurnNoticeOffRoute] && ![missed mutes:MWMWatchTurnNoticeTurn], ());
+  [missed close];
+  TEST(!missed.isAsked && [missed mutes:MWMWatchTurnNoticeBackOnRoute], ());
+  [missed reset];
+  TEST_EQUAL(pass(), 1, ());
+}
+
 // The bridge passes the positions and the builds to wearable::RouteRebuild and its answers back unchanged, on its own
 // clock set to the steps' times: a build, failures and their pauses, a retry, a new route.
 UNIT_TEST(WatchBridge_RebuildIsTheCore)
@@ -676,6 +713,7 @@ UNIT_TEST(WatchBridge_MarksAndBreaksAreTheCore)
     TEST_EQUAL(static_cast<bool>(watchState.inBreak), inBreak, ());
     TEST_EQUAL(static_cast<bool>(watchState.offRoute), !inBreak, ());
     TEST_EQUAL(watchState.metersToRoute.doubleValue, inBreak ? 0 : 60, ());
+    TEST(!watchState.metersToStop, ());
   }
   ResetClock();
 }
@@ -783,7 +821,9 @@ Line AskSidePanel(Line const & in)
                                                                            emphasised:input.m_turn->m_isEmphasised
                                                                         distanceShown:YES]
                                           : nil;
-  return MakeLine("notice", {static_cast<double>([MWMWatchSidePanel noticeOfWaiting:waiting turn:turn])});
+  return MakeLine("notice", {static_cast<double>([MWMWatchSidePanel noticeOfWaiting:waiting
+                                                                               turn:turn
+                                                                          stopAsked:input.m_isStopAsked])});
 }
 
 // Mutations tried, each failing it (2026-12-23): the turn never due, the climb left from the arrival, the turn of a
@@ -815,17 +855,20 @@ UNIT_TEST(WatchBridge_MinimalPanelColor)
 
 UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
 {
-  for (int flags = 0; flags < 8; ++flags)
+  for (int flags = 0; flags < 16; ++flags)
   {
-    bool const isPhoneGuiding = flags & 1, hasPosition = flags & 2, hasDirection = flags & 4;
+    bool const isPhoneGuiding = flags & 1, hasPosition = flags & 2, hasDirection = flags & 4, canSkipStop = flags & 8;
     std::vector<wearable::screen::MenuEntry> entries;
     for (NSNumber * entry in [MWMWatchLists outingMenuWhenPhoneGuiding:isPhoneGuiding
                                                            hasPosition:hasPosition
-                                                          hasDirection:hasDirection])
+                                                          hasDirection:hasDirection
+                                                           canSkipStop:canSkipStop])
       entries.push_back(static_cast<wearable::screen::MenuEntry>(entry.intValue));
     TEST_EQUAL(entries,
-               wearable::screen::GetOutingMenu(
-                   {.m_isPhoneGuiding = isPhoneGuiding, .m_hasPosition = hasPosition, .m_hasDirection = hasDirection}),
+               wearable::screen::GetOutingMenu({.m_isPhoneGuiding = isPhoneGuiding,
+                                                .m_hasPosition = hasPosition,
+                                                .m_hasDirection = hasDirection,
+                                                .m_canSkipStop = canSkipStop}),
                ());
   }
 }

@@ -275,6 +275,11 @@ std::optional<double> Guidance::GetOffRouteCourse() const
   return m_approach ? m_approach->GetOffRouteCourse() : m_route.GetOffRouteCourse();
 }
 
+std::optional<double> Guidance::GetLastCourse() const
+{
+  return m_approach ? m_approach->GetLastCourse() : m_route.GetLastCourse();
+}
+
 RouteFollower::State Guidance::Update(location::GpsInfo const & info)
 {
   auto state = Follow(info);

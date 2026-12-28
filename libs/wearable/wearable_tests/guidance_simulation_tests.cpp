@@ -2803,12 +2803,15 @@ UNIT_TEST(GuidanceSimulation_OffRouteCourse)
   for (int i = 0; i < 20; ++i)
     state = guidance.Update(FixAt(Offset(0, 7 * i), 5 * i));
   TEST(!guidance.GetOffRouteCourse(), ());
+  TEST(guidance.GetLastCourse(), ("For a stop skipped on the route too"));
+  TEST_ALMOST_EQUAL_ABS(std::remainder(*guidance.GetLastCourse(), 360), 0.0, 2.0, ());
   // East, by the positions alone.
   for (int i = 20; i < 40; ++i)
     state = guidance.Update(FixAt(Offset(7 * (i - 19), 133), 5 * i));
   TEST(state.m_offRoute, ());
   TEST(guidance.GetOffRouteCourse(), ());
   TEST_ALMOST_EQUAL_ABS(*guidance.GetOffRouteCourse(), 90.0, 2.0, ());
+  TEST_EQUAL(guidance.GetLastCourse(), guidance.GetOffRouteCourse(), ());
 }
 
 // A user along a straight stretch to a turn (north) who turns around, or whose GPS wanders along the line.

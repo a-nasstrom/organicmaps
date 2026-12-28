@@ -27,7 +27,6 @@ typedef NS_ENUM(NSInteger, MWMWatchNotice) {
   MWMWatchNoticeRouteNotRestored,
   MWMWatchNoticeRerouting,
   MWMWatchNoticePositionLost,
-  MWMWatchNoticeStopMissed,
   MWMWatchNoticeWrongWay,
   MWMWatchNoticeOffRoute,
   MWMWatchNoticeRouteStart,
@@ -150,9 +149,11 @@ NS_SWIFT_NAME(WatchSidePanel)
 /// In the watch's time zone (wearable::screen::GetArrivalText).
 + (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours NS_SWIFT_NAME(text(arrival:is24Hours:));
 
-/// The notice to tell of those that wait (numbers of MWMWatchNotice), with the panel's turn.
+/// The notice to tell of those that wait (numbers of MWMWatchNotice), with the panel's turn; `isStopAsked`: the card
+/// asks whether to skip a stop.
 + (MWMWatchNotice)noticeOfWaiting:(NSArray<NSNumber *> *)waiting
-                             turn:(nullable MWMWatchPanelTurn *)turn NS_SWIFT_NAME(notice(waiting:turn:));
+                             turn:(nullable MWMWatchPanelTurn *)turn
+                        stopAsked:(BOOL)isStopAsked NS_SWIFT_NAME(notice(waiting:turn:isStopAsked:));
 
 @end
 

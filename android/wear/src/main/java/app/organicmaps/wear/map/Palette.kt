@@ -44,6 +44,8 @@ internal data class Palette(
     val routeOutline: Color,
     val approach: Color,
     val chevron: Color,
+    val stop: Color,
+    val stopLetter: Color,
     val position: Color,
     val positionRim: Color,
     val progressDone: Color,
@@ -91,11 +93,13 @@ internal data class Palette(
             routeOutline = colors.next(),
             approach = colors.next(),
             chevron = colors.next(),
+            stop = colors.next(),
+            stopLetter = colors.next(),
             position = colors.next(),
             positionRim = colors.next(),
             progressDone = colors.next(),
         )
 
-        private const val COLORS = 31
+        private const val COLORS = 33
     }
 }

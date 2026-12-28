@@ -172,14 +172,15 @@ void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
 }
 
 routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::PointD> checkpoints,
-                                            std::optional<m2::PointD> const & user)
+                                            std::optional<m2::PointD> const & user, bool isGoingOn)
 {
+  std::optional<double> course;
+  if (m_guidance)
+    course = isGoingOn ? m_guidance->GetLastCourse() : m_guidance->GetOffRouteCourse();
   std::shared_ptr<routing::Route> route;
-  auto const code = type == RouteType::Ruler
-                      ? m_builder.BuildRuler(std::move(checkpoints), route)
-                      : m_builder.Build(ToVehicle(type), std::move(checkpoints), route,
-                                        wearable::RouteBuilder::kBuildTimeoutSeconds,
-                                        m_guidance ? m_guidance->GetOffRouteCourse() : std::nullopt);
+  auto const code = type == RouteType::Ruler ? m_builder.BuildRuler(std::move(checkpoints), route)
+                                             : m_builder.Build(ToVehicle(type), std::move(checkpoints), route,
+                                                               wearable::RouteBuilder::kBuildTimeoutSeconds, course);
   if (!route)
     return code;
   KeepRoute(std::move(route), type);
@@ -481,6 +482,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
   w.Raw(state.m_rejoinDistanceMeters);
   w.Raw(state.m_rejoinBearing);
   w.Raw(state.m_metersToRouteShown.value_or(std::numeric_limits<double>::quiet_NaN()));
+  w.Raw(state.m_metersToStop.value_or(std::numeric_limits<double>::quiet_NaN()));
   w.String(state.m_nextStreet);
   m_voice.SetUnits(measurement_utils::GetMeasurementUnits());
   w.String(m_voice.GetText(state, m_followsTrack));

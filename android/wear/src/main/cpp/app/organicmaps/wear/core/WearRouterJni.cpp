@@ -3,6 +3,7 @@
 
 #include "wearable/daylight.hpp"
 #include "wearable/elevation_profile.hpp"
+#include "wearable/missed_stop.hpp"
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 
@@ -13,7 +14,7 @@
 
 #include <jni.h>
 #include <algorithm>
-
+#include <cmath>
 #include <cstdint>
 #include <ctime>
 #include <optional>
@@ -215,6 +216,56 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeReb
   return reinterpret_cast<wearable::RouteRebuild *>(handle)->GetReason() == wearable::RouteRebuild::Reason::NoMap;
 }
 
+// Whether to ask about the next stop passed by (wearable::MissedStop): one per guide.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedCreate(JNIEnv *, jclass)
+{
+  return reinterpret_cast<jlong>(new wearable::MissedStop());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedDestroy(JNIEnv *, jclass, jlong handle)
+{
+  delete reinterpret_cast<wearable::MissedStop *>(handle);
+}
+
+// The stop NaN without one that may be taken out, the meters to it NaN when not known.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedOnPosition(
+    JNIEnv *, jclass, jlong handle, jdouble lat, jdouble lon, jdouble accuracy, jdouble stopLat, jdouble stopLon,
+    jdouble metersToStop, jboolean offRoute)
+{
+  wearable::MissedStop::Position position;
+  position.m_latLon = {lat, lon};
+  position.m_accuracyMeters = accuracy;
+  if (!std::isnan(stopLat))
+    position.m_stop = ms::LatLon(stopLat, stopLon);
+  if (!std::isnan(metersToStop))
+    position.m_metersToStop = metersToStop;
+  position.m_offRoute = offRoute;
+  return reinterpret_cast<wearable::MissedStop *>(handle)->OnPosition(position);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedIsAsked(JNIEnv *, jclass,
+                                                                                           jlong handle)
+{
+  return reinterpret_cast<wearable::MissedStop *>(handle)->IsAsked();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedClose(JNIEnv *, jclass, jlong handle)
+{
+  reinterpret_cast<wearable::MissedStop *>(handle)->Close();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedReset(JNIEnv *, jclass, jlong handle)
+{
+  reinterpret_cast<wearable::MissedStop *>(handle)->Reset();
+}
+
+// The notice's ordinal, RouteFollower::Notice.
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedMutes(JNIEnv *, jclass, jlong handle,
+                                                                                         jint notice)
+{
+  return reinterpret_cast<wearable::MissedStop *>(handle)->Mutes(static_cast<wearable::RouteFollower::Notice>(notice));
+}
+
 // The phone's route the watch takes over, the rest forward from the user (wearable::phone_route::GetHandOverLine):
 // lat, lon pairs; `metersLeft` negative when not known.
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(
@@ -278,13 +329,14 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetPace
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(JNIEnv * env, jclass, jlong handle,
                                                                                jint type, jdoubleArray lats,
                                                                                jdoubleArray lons, jboolean hasUser,
-                                                                               jdouble userLat, jdouble userLon)
+                                                                               jdouble userLat, jdouble userLon,
+                                                                               jboolean isGoingOn)
 {
   std::optional<m2::PointD> user;
   if (hasUser)
     user = mercator::FromLatLon(userLat, userLon);
   auto const code =
-      router_jni::Router(handle).Build(router_jni::Type(type), router_jni::ToPoints(env, lats, lons), user);
+      router_jni::Router(handle).Build(router_jni::Type(type), router_jni::ToPoints(env, lats, lons), user, isGoingOn);
   return static_cast<jint>(router_jni::ToResult(code));
 }
 

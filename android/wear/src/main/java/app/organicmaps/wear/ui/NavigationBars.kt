@@ -45,7 +45,8 @@ internal fun OutingNotice(state: AppState, panel: SidePanel?, isTellingRouteNotR
     val now = guide?.state
     val passing = navigator.guide.passingStep()
     val waiting = state.waitingNotices(isTellingRouteNotRestored, panel, guide, passing)
-    val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current })
+    val isStopAsked = navigator.guide.missedStop.asked != null
+    val told = PanelNotice.of(waiting, panel?.turn?.takeUnless { LocalNoticeOneLine.current }, isStopAsked)
     TellTheCore(told, state)
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         CompositionLocalProvider(LocalLayoutDirection provides languageDirection()) {
@@ -65,8 +66,7 @@ private fun languageDirection(): LayoutDirection {
 private fun NoticePlate(told: PanelNotice, state: AppState, now: NavigationState?, passing: GuidanceStep?) {
     val events = state.navigator.workout.events
     when (told) {
-        // Not asked yet by the app.
-        PanelNotice.NONE, PanelNotice.STOP_MISSED -> Unit
+        PanelNotice.NONE -> Unit
 
         PanelNotice.ROUTE_NOT_RESTORED -> RouteNotRestoredPanel()
 

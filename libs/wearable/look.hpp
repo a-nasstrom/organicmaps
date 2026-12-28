@@ -87,6 +87,9 @@ struct Look
   Color m_approach;
   // The arrows inside the route's line.
   Color m_chevron;
+  // The mark of a stop, wherever it is shown beside its letter: the phone's, on a map with plain marks the route's.
+  Color m_stop;
+  Color m_stopLetter;
   // The dot and the arrow of the position, and their edge.
   Color m_position;
   Color m_positionRim;

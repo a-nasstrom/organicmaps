@@ -133,6 +133,16 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuild
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildRetry(JNIEnv *, jclass, jlong);
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildCouldNot(JNIEnv *, jclass, jlong);
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRebuildNoMap(JNIEnv *, jclass, jlong);
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedCreate(JNIEnv *, jclass);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedDestroy(JNIEnv *, jclass, jlong);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedOnPosition(JNIEnv *, jclass, jlong,
+                                                                                              jdouble, jdouble, jdouble,
+                                                                                              jdouble, jdouble, jdouble,
+                                                                                              jboolean);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedIsAsked(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedClose(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedReset(JNIEnv *, jclass, jlong);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeMissedMutes(JNIEnv *, jclass, jlong, jint);
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeHandOverLine(JNIEnv *, jclass,
                                                                                              jfloatArray, jdouble,
                                                                                              jdouble, jdouble);
@@ -163,7 +173,7 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeMini
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeCards(JNIEnv *, jclass, jlong, jint,
                                                                                        jboolean);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(JNIEnv *, jclass, jintArray, jdouble,
-                                                                                   jboolean);
+                                                                                   jboolean, jboolean);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(JNIEnv *, jclass, jdouble);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(JNIEnv *, jclass, jlong,
                                                                                            jint, jboolean);
@@ -794,6 +804,45 @@ UNIT_TEST(WearBridge_HandOverAndResumeAreTheCore)
   }
 }
 
+// Past a stop 50 m aside and on: the question comes once, mutes what leads back, and goes as told.
+UNIT_TEST(WearBridge_MissedStop)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  using Notice = wearable::RouteFollower::Notice;
+  jlong const handle = Java_app_organicmaps_wear_core_RouterNative_nativeMissedCreate(env, nullptr);
+  auto const isAsked = [&]
+  { return Java_app_organicmaps_wear_core_RouterNative_nativeMissedIsAsked(env, nullptr, handle) != 0; };
+  auto const mutes = [&](Notice notice)
+  {
+    return Java_app_organicmaps_wear_core_RouterNative_nativeMissedMutes(env, nullptr, handle,
+                                                                         static_cast<jint>(notice)) != 0;
+  };
+  double constexpr kLat = 46.62, kLon = 14.30, kNorth = 1 / 111'320.0;
+  double constexpr kNan = std::numeric_limits<double>::quiet_NaN();
+  auto const pass = [&](bool hasStop, bool hasWay)
+  {
+    size_t asked = 0;
+    for (int meters = 0; meters <= 500; meters += 10)
+      asked += Java_app_organicmaps_wear_core_RouterNative_nativeMissedOnPosition(
+                   env, nullptr, handle, kLat + meters * kNorth, kLon, 5, hasStop ? kLat + 200 * kNorth : kNan,
+                   hasStop ? kLon + 60 * kNorth : kNan, hasWay ? std::abs(200.0 - meters) + 50 : kNan, meters > 230)
+                 ? 1
+                 : 0;
+    return asked;
+  };
+  TEST_EQUAL(pass(false /* hasStop */, false), 0, ());
+  TEST_EQUAL(pass(true, false /* hasWay */), 0, ());
+  TEST(!isAsked() && !mutes(Notice::OffRoute), ());
+  TEST_EQUAL(pass(true, true), 1, ());
+  TEST(isAsked() && mutes(Notice::OffRoute) && !mutes(Notice::Turn), ());
+  Java_app_organicmaps_wear_core_RouterNative_nativeMissedClose(env, nullptr, handle);
+  TEST(!isAsked() && mutes(Notice::BackOnRoute), ());
+  Java_app_organicmaps_wear_core_RouterNative_nativeMissedReset(env, nullptr, handle);
+  TEST_EQUAL(pass(true, true), 1, ());
+  Java_app_organicmaps_wear_core_RouterNative_nativeMissedDestroy(env, nullptr, handle);
+}
+
 // The bridge passes the positions and the builds to wearable::RouteRebuild and its answers back unchanged.
 UNIT_TEST(WearBridge_RebuildIsTheCore)
 {
@@ -1282,10 +1331,10 @@ Line AskSidePanel(Line const & in)
   {
     line.m_key = "notice";
     std::vector<jint> waiting;
-    for (size_t i = 2; i < v.size(); ++i)
+    for (size_t i = 3; i < v.size(); ++i)
       waiting.push_back(static_cast<jint>(*v[i]));
     line.m_values.push_back(Java_app_organicmaps_wear_core_SidePanelNative_nativeNotice(
-        env, nullptr, jni.Ints(waiting), v[0].value_or(nan), *v[1] != 0));
+        env, nullptr, jni.Ints(waiting), v[0].value_or(nan), *v[1] != 0, *v[2] != 0));
   }
   return line;
 }
@@ -1321,7 +1370,7 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
   // What the Kotlin side checks its own enums and layouts against.
   FakeJni jni;
   TEST_EQUAL(FakeJni::Ints(Java_app_organicmaps_wear_core_SidePanelNative_nativeSizes(jni.Env(), nullptr)),
-             (std::vector<jint>{6, 14, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 7, 7}), ());
+             (std::vector<jint>{6, 13, 4, static_cast<jint>(wearable::Metric::Count), 24, 17, 2, 7, 7}), ());
   auto const color = [&jni](wearable::View view, wearable::screen::MinimalState state)
   {
     return static_cast<uint32_t>(Java_app_organicmaps_wear_core_SidePanelNative_nativeMinimalColor(

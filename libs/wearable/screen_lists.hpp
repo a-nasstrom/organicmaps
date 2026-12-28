@@ -29,6 +29,8 @@ enum class MenuEntry : uint8_t
   StopPhone,
   // Of the direction to a point (point_direction.hpp), while one is shown.
   ClearDirection,
+  // The next stop out of the route followed, passed by or not.
+  SkipStop,
   StartGroup,
   // A walk or a ride without a route.
   Record,
@@ -64,6 +66,8 @@ struct MenuState
   bool m_hasPosition = false;
   // The direction to a point is shown.
   bool m_hasDirection = false;
+  // There is a next stop and it may be taken out (MayRemoveStop).
+  bool m_canSkipStop = false;
 };
 
 std::vector<MenuEntry> GetMenu(MenuState const & state);

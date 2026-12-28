@@ -54,6 +54,8 @@ std::vector<MenuEntry> GetOutingMenu(MenuState const & state)
     AddPhoneGuidance(entries);
   if (state.m_hasDirection)
     entries.push_back(MenuEntry::ClearDirection);
+  if (state.m_canSkipStop)
+    entries.push_back(MenuEntry::SkipStop);
   entries.insert(entries.end(), {MenuEntry::PickPoint, MenuEntry::Layers});
   if (state.m_hasPosition)
     entries.push_back(MenuEntry::ShareLocation);
@@ -210,6 +212,7 @@ std::string DebugPrint(MenuEntry entry)
   case MenuEntry::GoOnWithWatch: return "GoOnWithWatch";
   case MenuEntry::StopPhone: return "StopPhone";
   case MenuEntry::ClearDirection: return "ClearDirection";
+  case MenuEntry::SkipStop: return "SkipStop";
   case MenuEntry::StartGroup: return "StartGroup";
   case MenuEntry::Record: return "Record";
   case MenuEntry::RoundTrip: return "RoundTrip";

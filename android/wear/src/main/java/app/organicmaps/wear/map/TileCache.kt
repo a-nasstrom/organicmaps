@@ -11,10 +11,7 @@ internal data class TileKey(val x: Int, val y: Int, val zoom: Int)
 internal class TileCache {
     // Evicted tiles are not recycled: the recorded frame may still draw them. Their pixels go with the last
     // reference.
-    private val tiles =
-        object : LinkedHashMap<TileKey, Bitmap>(MAX_TILES, LOAD_FACTOR, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TileKey, Bitmap>): Boolean = size > limit
-        }
+    private val tiles = LinkedHashMap<TileKey, Bitmap>(MAX_TILES, LOAD_FACTOR, true)
     private var limit = MAX_TILES
     private val fallbackRect = RectF()
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -30,6 +27,8 @@ internal class TileCache {
 
     operator fun set(key: TileKey, bitmap: Bitmap) {
         tiles[key] = bitmap
+        // More than one once the limit is lower again.
+        tiles.keys.take(maxOf(tiles.size - limit, 0)).forEach(tiles::remove)
     }
 
     fun clear() = tiles.clear()

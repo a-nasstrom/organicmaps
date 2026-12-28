@@ -633,11 +633,37 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::IsPositionLow(isOuting, isFollowing, isMapTurned);
 }
 
-+ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth low:(BOOL)isLow
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
+                       panelWidth:(double)panelWidth
+                              low:(BOOL)isLow
+                        stopAsked:(BOOL)isStopAsked
 {
-  auto const anchor =
-      wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */, panelWidth, isLow);
+  auto const anchor = wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */,
+                                                          panelWidth, isLow, isStopAsked);
   return CGPointMake(anchor.x, anchor.y);
+}
+
+- (double)askedZoomFrom:(double)zoom
+               position:(CLLocationCoordinate2D)position
+                   stop:(CLLocationCoordinate2D)stop
+                heading:(double)heading
+                 sizePx:(CGSize)sizePx
+             panelWidth:(double)panelWidth
+              cardTopPx:(double)cardTopPx
+                bicycle:(BOOL)isBicycle
+            tiltSetting:(double)tiltSetting
+       secondsAfterZoom:(double)seconds
+{
+  return wearable::screen::GetAskedZoom(zoom,
+                                        {.m_position = {position.latitude, position.longitude},
+                                         .m_stop = {stop.latitude, stop.longitude},
+                                         .m_heading = heading,
+                                         .m_sizePx = {sizePx.width, sizePx.height},
+                                         .m_panelWidth = panelWidth,
+                                         .m_cardTopPx = cardTopPx,
+                                         .m_tileSizePx = static_cast<double>(_framework->GetTileSizePx())},
+                                        seconds, [&](double z)
+  { return wearable::GetTiltDegrees(true /* isOuting */, isBicycle, z, tiltSetting); });
 }
 
 + (double)tiltOnOuting:(BOOL)isOuting bicycle:(BOOL)isBicycle zoom:(double)zoom setting:(double)setting
@@ -951,6 +977,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return _hasMovedLabels;
 }
 
+- (void)allowTiles
+{
+  _isInterrupted = false;
+}
+
 - (void)interruptTiles
 {
   _isInterrupted = true;
@@ -964,7 +995,6 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                       seconds:(NSTimeInterval)seconds
 {
   base::Timer timer;
-  _isInterrupted = false;
   auto const plan =
       _framework->GetTilePlan(MakeViewport(center, zoom, _headingDegrees, _centerOffsetPx, _tiltDegrees, sizePx),
                               static_cast<uint32_t>(marginPx), static_cast<wearable::TileStep>(step),
