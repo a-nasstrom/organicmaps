@@ -216,6 +216,8 @@ final class Navigator: ObservableObject {
   private let missedStop = WatchMissedStop()
   /// The route on without the next stop is being built: the old one is followed until it is there.
   private var isSkipping = false
+  /// Of the route planned or followed: what was asked for the one before it is not its answer.
+  private var routeNumber = 0
   private var isUpdating = false
   /// A position that came while the guidance was busy with the last one: guided by next.
   private var waitingLocation: CLLocation?
@@ -465,8 +467,6 @@ final class Navigator: ObservableObject {
   }
 
   private func didSkip(_ stop: Stop, _ result: WatchRouteResult, route: Route, from location: CLLocation) {
-    // Another route meanwhile, by the user.
-    guard isSkipping else { return }
     isSkipping = false
     isRerouting = false
     guard result == .success, let latLons = route.latLons else {
@@ -1994,6 +1994,7 @@ final class Navigator: ObservableObject {
   }
 
   private func dropRoute() {
+    routeNumber += 1
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
@@ -2393,13 +2394,14 @@ final class Navigator: ObservableObject {
       return
     }
     let user = location.coordinate
+    let number = routeNumber
     isRerouting = true
     // Quietly: the route is not entered yet, nothing is said off the approach (run G2), as on Wear OS.
     queue.async {
       let result = router.buildApproach(from: user)
       let latLons = router.approachLatLons
       DispatchQueue.main.async {
-        guard self.phase == .navigating else { return }
+        guard number == self.routeNumber else { return }
         self.isRerouting = false
         self.rebuildPolicy.didBuild(result == .success)
         guard result == .success else { return }
@@ -2420,6 +2422,7 @@ final class Navigator: ObservableObject {
       return
     }
     let user = location.coordinate
+    let number = routeNumber
     isRerouting = true
     queue.async {
       let result = router.rebuildWayBack(from: user)
@@ -2427,6 +2430,7 @@ final class Navigator: ObservableObject {
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, breaks: router.wayBackBreaks.map(\.doubleValue))
       DispatchQueue.main.async {
+        guard number == self.routeNumber else { return }
         self.didRebuild(result, route: route, from: location)
       }
     }
@@ -2452,6 +2456,7 @@ final class Navigator: ObservableObject {
     guard let router else { return }
     let start = location.coordinate
     let points = stops.map(\.location)
+    let number = routeNumber
     queue.async {
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type,
                                      isGoingOn: isGoingOn)
@@ -2459,13 +2464,14 @@ final class Navigator: ObservableObject {
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
                         composition: router.routeComposition, ground: router.groundSegments)
       DispatchQueue.main.async {
+        // Another route meanwhile, by the user.
+        guard number == self.routeNumber else { return }
         onBuilt(result, route)
       }
     }
   }
 
   private func didRebuild(_ result: WatchRouteResult, route: Route, from location: CLLocation) {
-    guard phase == .navigating else { return }
     isRerouting = isSkipping
     guard result == .success, let latLons = route.latLons else {
       rebuildPolicy.didBuild(false)
