@@ -50,6 +50,9 @@ float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::number
 
 // Hiking and cycling routes are drawn from this zoom, as in drape.
 int constexpr kRelationsMinZoom = 12;
+// From here out the dashes of the paths and tracks of a forest run together into noise, and say nothing: only the
+// routes along them are drawn.
+int constexpr kNoPathsMaxZoom = 12;
 // The terrain is read wider than the tile, as drape's GetTerrainReadRect: contour lines end on the edge
 // of the read mesh, and the shading needs the heights around the tile.
 double constexpr kTerrainReadScale = 1.6;
@@ -290,7 +293,7 @@ public:
     if (geomType == feature::GeomType::Area)
       ProcessArea(f, s, types);
     else if (!s.m_lineRules.empty())
-      ProcessLine(f, s, relations);
+      ProcessLine(f, s, types, relations);
     else if (geomType == feature::GeomType::Point)
       AddPointOverlay(f, s, types, f.GetCenter());
   }
@@ -474,13 +477,15 @@ private:
       AddPointOverlay(f, s, types, feature::GetCenter(f, m_dataScale));
   }
 
-  void ProcessLine(FeatureType & f, df::Stylist const & s, df::RelationsDrawInfo const & relations)
+  void ProcessLine(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,
+                   df::RelationsDrawInfo const & relations)
   {
     m2::PointD first, last;
     auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); }, &first, &last);
     if (parts.empty())
       return;
 
+    bool const isFarPath = m_zoom <= kNoPathsMaxZoom && IsPath(types);
     double topDepth = std::numeric_limits<double>::lowest();
     LineStyle topStyle;
     for (drule::LineRule const * rule : s.m_lineRules)
@@ -495,6 +500,8 @@ private:
         topDepth = depth;
         topStyle = style;
       }
+      if (isFarPath && !style.m_dashes.empty())
+        continue;
       for (auto const & points : parts)
         m_items.push_back({depth, LinePrimitive{points, style}});
     }

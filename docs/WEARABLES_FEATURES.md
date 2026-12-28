@@ -1990,12 +1990,16 @@ Rules:
 - What the user chose stays. Updated from a version with both off, a watch where they were never set gets them on. watchOS
   keeps each setting by itself, "Outdoors" with the appearance too; Wear OS keeps all of them at any change of one, so
   there whoever changed any setting before keeps the plain map: no and never chosen are not told apart.
+- Paths and tracks are drawn from zoom 13 on. Farther their dashes run together into noise; the
+  [trails](#tracks-and-trails) turned on stay from zoom 12 on, so do streets and cycleways.
+
+Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`), `outdoor_places.*` (`IsPath`).
 
 watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`.
 
 Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`).
 
-Tests: `MapSettingsTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off.
+Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`; `MapSettingsTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off.
 
 ## The map of an outing
 

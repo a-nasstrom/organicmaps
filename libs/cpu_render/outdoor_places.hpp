@@ -30,4 +30,7 @@ std::optional<OutdoorPlace> GetOutdoorPlace(feature::TypesHolder const & types);
 
 // A mountain pass or a saddle: the map names it on the way, the places ahead do not list it.
 bool IsPass(feature::TypesHolder const & types);
+
+// A path, a footway or a track through fields and woods, dashed on the map; no street and no cycleway.
+bool IsPath(feature::TypesHolder const & types);
 }  // namespace cpu_render

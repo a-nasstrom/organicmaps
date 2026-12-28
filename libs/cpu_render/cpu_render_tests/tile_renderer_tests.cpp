@@ -180,6 +180,29 @@ UNIT_TEST(OutdoorPlaces_Passes)
   TEST(!GetOutdoorPlace(get({{"natural", "saddle"}})), ());
 }
 
+UNIT_TEST(OutdoorPlaces_Paths)
+{
+  classificator::Load();
+  auto const isPath = [](base::StringIL const & path)
+  {
+    feature::TypesHolder types;
+    types.Add(classif().GetTypeByPath(path));
+    return IsPath(types);
+  };
+  TEST(isPath({"highway", "path"}), ());
+  TEST(isPath({"highway", "path", "bridge"}), ());
+  TEST(isPath({"highway", "track"}), ());
+  TEST(isPath({"highway", "footway"}), ());
+  TEST(isPath({"highway", "steps"}), ());
+  // Streets, cycleways and other dashed lines stay on the map from afar.
+  TEST(!isPath({"highway", "residential"}), ());
+  TEST(!isPath({"highway", "pedestrian"}), ());
+  TEST(!isPath({"highway", "cycleway"}), ());
+  TEST(!isPath({"highway", "primary", "tunnel"}), ());
+  TEST(!isPath({"route", "ferry"}), ());
+  TEST(!isPath({"railway", "rail"}), ());
+}
+
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_EmptyTile)
 {
   TileRenderer const renderer(m_dataSource, {});
@@ -225,6 +248,33 @@ std::vector<ColorArgb> GetLineColors(DisplayList const & list)
       colors.push_back(line->m_style.m_color);
   std::sort(colors.begin(), colors.end());
   return colors;
+}
+
+// Paths and tracks are drawn from zoom 13 on: from afar their dashes are noise.
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_NoPathsFromAfar)
+{
+  classificator::EnsureStyleLoaded(MapStyleOutdoorsLight);
+  TileRenderer::Params params;
+  params.m_visualScale = 2;
+  params.m_style = MapStyleOutdoorsLight;
+  TileRenderer const renderer(m_dataSource, params);
+  auto const countLines = [&](int zoom, std::vector<float> const & dashes)
+  {
+    auto const center = TileAt(m_cityCenter, zoom);
+    size_t count = 0;
+    for (int dx = -1; dx <= 1; ++dx)
+      for (int dy = -1; dy <= 1; ++dy)
+        for (auto const & primitive : renderer.Render({center.m_x + dx, center.m_y + dy, zoom}).m_geometry)
+          if (auto const * line = std::get_if<LinePrimitive>(&primitive))
+            count += line->m_style.m_dashes == dashes;
+    return count;
+  };
+  // Of a track and of a path in Roads.mapcss, on a 2x screen.
+  TEST_GREATER(countLines(13, {14, 6}), 0, ());
+  TEST_EQUAL(countLines(12, {12, 5}), 0, ());
+  TEST_EQUAL(countLines(12, {7, 4}), 0, ());
+  // Streets stay.
+  TEST_GREATER(countLines(12, {}), 0, ());
 }
 
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
