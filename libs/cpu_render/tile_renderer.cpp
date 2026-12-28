@@ -121,9 +121,24 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
 // The band of the hiking and cycling routes along a road or a path, in points: wider than the road, which is drawn over
 // it with its own dashes, and pale, so that a band is never taken for the user's route. Several routes take turns along
 // one band; more than three are not told apart (our choice, as the numbers).
-double constexpr kTrailWidth = 4.6;
-double constexpr kTrailOverRoad = 3.2;
-double constexpr kTrailDash = 9;
+struct TrailSize
+{
+  double m_width;
+  double m_overRoad;
+  double m_dash;
+};
+
+// Thinner from afar: the loops of a serpentine do not run together, and a main road's band is not wider than its
+// neighbours by more than a third.
+TrailSize GetTrailSize(int zoom)
+{
+  if (zoom <= 12)
+    return {2.9, 1.9, 6};
+  if (zoom == 13)
+    return {3.8, 2.6, 7.5};
+  return {4.6, 3.2, 9};
+}
+
 size_t constexpr kMaxTrailColors = 3;
 float constexpr kTrailsOpacity = 0.62f;
 // Over the relief, under every road.
@@ -615,8 +630,9 @@ private:
   void AddTrails(std::vector<ColorArgb> const & colors, float roadWidth, std::vector<LinePart> const & parts)
   {
     double const scale = m_params.m_visualScale;
+    TrailSize const size = GetTrailSize(m_zoom);
     float const width =
-        std::max(static_cast<float>(kTrailWidth * scale), roadWidth + static_cast<float>(kTrailOverRoad * scale));
+        std::max(static_cast<float>(size.m_width * scale), roadWidth + static_cast<float>(size.m_overRoad * scale));
     for (auto const & part : parts)
     {
       m2::RectF rect;
@@ -626,7 +642,7 @@ private:
       if (!rect.Intersect(m2::RectF(0, 0, m_list.m_tileSizePx, m_list.m_tileSizePx)))
         continue;
       m_trails.m_rect.Add(rect);
-      for (auto & line : MakeTrailBand(part, colors, width, static_cast<float>(kTrailDash * scale)))
+      for (auto & line : MakeTrailBand(part, colors, width, static_cast<float>(size.m_dash * scale)))
         m_trails.m_lines.push_back(std::move(line));
     }
   }

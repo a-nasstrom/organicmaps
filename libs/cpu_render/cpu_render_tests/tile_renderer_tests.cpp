@@ -337,38 +337,44 @@ UNIT_TEST(TileRenderer_TrailColor)
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_Trails)
 {
   classificator::EnsureStyleLoaded(MapStyleOutdoorsLight);
-  int constexpr kZoom = 14;
   TileRenderer::Params params;
   params.m_visualScale = 2;
   params.m_style = MapStyleOutdoorsLight;
-  auto const center = TileAt(m_cityCenter, kZoom);
-  TEST(!GetTrails(TileRenderer(m_dataSource, params).Render(center)), ("Trails are off"));
-
+  TileRenderer const plain(m_dataSource, params);
   params.m_relations.hiking = params.m_relations.cycling = true;
   TileRenderer const renderer(m_dataSource, params);
-  size_t count = 0;
-  for (int dx = -2; dx <= 2; ++dx)
+  // Thinner from afar.
+  for (auto const & [zoom, minWidth] : {std::pair{12, 2.9f}, {13, 3.8f}, {14, 4.6f}, {15, 4.6f}})
   {
-    for (int dy = -2; dy <= 2; ++dy)
+    auto const center = TileAt(m_cityCenter, zoom);
+    size_t count = 0;
+    float thinnest = 100;
+    for (int dx = -1; dx <= 1; ++dx)
     {
-      TileKey const key{center.m_x + dx, center.m_y + dy, kZoom};
-      auto const list = renderer.Render(key);
-      auto const * trails = GetTrails(list);
-      if (!trails)
-        continue;
-      // Under every road, pale, and only as large as the trails.
-      ++count;
-      TEST(!std::holds_alternative<LineLayerPrimitive>(list.m_geometry.back()), (key));
-      TEST_LESS(trails->m_opacity, 1, (key));
-      TEST(m2::RectF(0, 0, list.m_tileSizePx, list.m_tileSizePx).IsRectInside(trails->m_rect), (key));
-      for (auto const & line : trails->m_lines)
+      for (int dy = -1; dy <= 1; ++dy)
       {
-        TEST_EQUAL(line.m_style.m_color >> 24, 0xFF, ("Pale as a layer, not by itself"));
-        TEST_GREATER_OR_EQUAL(line.m_style.m_width, 2 * 4.6f, (key));
+        TileKey const key{center.m_x + dx, center.m_y + dy, zoom};
+        TEST(!GetTrails(plain.Render(key)), ("Trails are off", key));
+        auto const list = renderer.Render(key);
+        auto const * trails = GetTrails(list);
+        if (!trails)
+          continue;
+        // Under every road, pale, and only as large as the trails.
+        ++count;
+        TEST(!std::holds_alternative<LineLayerPrimitive>(list.m_geometry.back()), (key));
+        TEST_LESS(trails->m_opacity, 1, (key));
+        TEST(m2::RectF(0, 0, list.m_tileSizePx, list.m_tileSizePx).IsRectInside(trails->m_rect), (key));
+        for (auto const & line : trails->m_lines)
+        {
+          TEST_EQUAL(line.m_style.m_color >> 24, 0xFF, ("Pale as a layer, not by itself"));
+          thinnest = std::min(thinnest, line.m_style.m_width);
+        }
       }
     }
+    TEST_GREATER(count, 0, ("The test map has trails here", zoom));
+    TEST_GREATER_OR_EQUAL(thinnest, 2 * minWidth, (zoom));
+    TEST_LESS(thinnest, 2 * minWidth + 2, (zoom));
   }
-  TEST_GREATER(count, 0, ("The test map has trails here"));
 }
 
 // The color of the band at a length of the road; `drawn` from the bottom up.

@@ -1993,8 +1993,9 @@ Rules:
 - Paths and tracks are drawn from zoom 13 on. Farther their dashes run together into noise; the
   [trails](#tracks-and-trails) turned on stay from zoom 12 on, so do streets and cycleways.
 - A trail is a wide pale band under its road or path, whose own dashes stay seen on it (the owner's rule, 2026-12-28):
-  4.6 points wide at least and 3.2 wider than the road, the mark's color softened, opacity 0.62.
-- Two or three trails along one path take turns in the band, 9 points each; more than three are not told apart.
+  4.6 points wide at least and 3.2 wider than the road, the mark's color softened, opacity 0.62. Thinner from afar, so
+  that the loops of a serpentine do not run together: 3.8 and 2.6 at zoom 13, 2.9 and 1.9 at zoom 12 (`GetTrailSize`).
+- Two or three trails along one path take turns in the band, 9 points each, 6 at zoom 12; more are not told apart.
 - A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
 
 Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
