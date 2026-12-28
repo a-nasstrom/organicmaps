@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Makes the height tiles that `generator_tool --srtm_path` reads, from open global models.
+
+  fetch_heights.py --source glo30 --maps Slovenia_East Slovenia_West
+  fetch_heights.py --source sonny
+
+Sources:
+  sonny    the ground from laser scans, Europe, CC BY 4.0, https://sonny.4lima.de. Google gives the 1" archives only to
+           a signed in person: download them by a browser to own_maps/sources/heights/sonny_raw, they are repacked
+  glo30    Copernicus DEM, the surface with forests and buildings, https://registry.opendata.aws/copernicus-dem/
+  gedtm30  the ground without forests and buildings, CC BY 4.0, https://codeberg.org/openlandmap/GEDTM30, a slow server
+
+A tile is N46E014.SRTMGL1.hgt.zip: 3601 x 3601 samples, one per arc second, the edges shared with the neighbours.
+Needs `rasterio`.
+"""
+
+import argparse
+import io
+import math
+import os
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import rasterio
+from mirror_maps import REPO, limit_rect
+from rasterio.enums import Resampling
+from rasterio.merge import merge
+
+SAMPLES = 3601
+STEP = 1 / 3600
+VOID = -32768
+GEDTM30 = "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"
+GLO30 = "https://copernicus-dem-30m.s3.amazonaws.com/{0}/{0}.tif"
+
+
+def tile_name(lat, lon):
+    return f"{'NS'[lat < 0]}{abs(lat):02d}{'EW'[lon < 0]}{abs(lon):03d}"
+
+
+def sources(source, lat, lon):
+    """Urls of the files under a tile, and how many of their units are in a meter."""
+    if source == "gedtm30":
+        return [GEDTM30], 10
+    around = [(y, x) for y in (lat - 1, lat, lat + 1) for x in (lon - 1, lon, lon + 1)]
+    names = [
+        f"Copernicus_DSM_COG_10_{'NS'[y < 0]}{abs(y):02d}_00_{'EW'[x < 0]}{abs(x):03d}_00_DEM" for y, x in around
+    ]
+    return [GLO30.format(name) for name in names], 1
+
+
+def open_existing(url):
+    try:
+        return rasterio.open(url)
+    except rasterio.errors.RasterioIOError:
+        return None  # No tile over an open sea.
+
+
+def make_tile(source, lat, lon, folder):
+    path = folder / f"{tile_name(lat, lon)}.SRTMGL1.hgt.zip"
+    if path.exists():
+        return f"{path.name}: present"
+    urls, units = sources(source, lat, lon)
+    datasets = [d for d in map(open_existing, urls) if d]
+    # Samples are the centers of pixels, so the bounds are half a step wider than the degree.
+    bounds = (lon - STEP / 2, lat - STEP / 2, lon + 1 + STEP / 2, lat + 1 + STEP / 2)
+    data, _ = merge(
+        datasets, bounds=bounds, res=STEP, nodata=-999999, dtype="float64", resampling=Resampling.bilinear
+    )
+    for d in datasets:
+        d.close()
+    heights = data[0]
+    assert heights.shape == (SAMPLES, SAMPLES), heights.shape
+    known = heights > -999 * units
+    return write_tile(folder, tile_name(lat, lon), np.where(known, np.rint(heights / units), VOID))
+
+
+def hgt_files(archive):
+    """Tiles of an archive, also of one that Google made of the archives of a folder."""
+    with zipfile.ZipFile(archive) as z:
+        for name in z.namelist():
+            if name.lower().endswith(".zip"):
+                yield from hgt_files(io.BytesIO(z.read(name)))
+            elif name.lower().endswith(".hgt"):
+                yield Path(name).stem.upper(), z.read(name)
+
+
+def write_tile(folder, name, heights):
+    path = folder / f"{name}.SRTMGL1.hgt.zip"
+    part = path.with_suffix(".part")
+    with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"{name}.hgt", heights.astype(">i2").tobytes())
+    part.rename(path)
+    known = heights[heights != VOID]
+    return f"{path.name}: {known.min()}..{known.max()} m, unknown {heights.size - known.size}"
+
+
+def repack(raw, folder):
+    for archive in sorted(raw.glob("*.zip")):
+        for name, data in hgt_files(archive):
+            heights = np.frombuffer(data, ">i2")
+            if heights.size != SAMPLES * SAMPLES:
+                raise SystemExit(f"{name} of {archive.name} is not a tile of 1 arc second")
+            print(write_tile(folder, name, heights), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", choices=("sonny", "glo30", "gedtm30"), required=True)
+    parser.add_argument("--maps", nargs="+", help="ids of data/countries.json, not groups")
+    parser.add_argument("--dir", type=Path, default=REPO / "own_maps/sources/heights")
+    args = parser.parse_args()
+    folder = args.dir / args.source
+    folder.mkdir(parents=True, exist_ok=True)
+    if args.source == "sonny":
+        repack(args.dir / "sonny_raw", folder)
+        return
+    if not args.maps:
+        parser.error("--maps is needed for this source")
+
+    tiles = set()
+    for left, bottom, right, top in map(limit_rect, args.maps):
+        tiles |= {(y, x) for y in range(math.floor(bottom), math.ceil(top)) for x in range(math.floor(left), math.ceil(right))}
+    os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
+    with ThreadPoolExecutor(4) as pool:
+        for line in pool.map(lambda t: make_tile(args.source, *t, folder), sorted(tiles)):
+            print(line, flush=True)
+
+
+if __name__ == "__main__":
+    main()
