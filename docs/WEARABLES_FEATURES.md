@@ -1996,6 +1996,8 @@ Rules:
   4.6 points wide at least and 3.2 wider than the road, the mark's color softened, opacity 0.62. Thinner from afar, so
   that the loops of a serpentine do not run together: 3.8 and 2.6 at zoom 13, 2.9 and 1.9 at zoom 12 (`GetTrailSize`).
 - Two or three trails along one path take turns in the band, 9 points each, 6 at zoom 12; more are not told apart.
+- A cycleway with a trail is drawn over the band as a footway, a path for bicycles by its own dashes alone: their blue or
+  violet line fights with the band. Without a trail they stay as they are. The phone's styles are not touched.
 - A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
 
 Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
@@ -2006,7 +2008,7 @@ watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchC
 Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
 
 Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
-`TileRenderer_TrailColor`, `TileRenderer_DashesAcrossTiles`; `MapSettingsTest.kt`. By hand on watchOS, which has no Swift
+`TileRenderer_TrailColor`, `TileRenderer_DashesAcrossTiles`, `TileRenderer_CyclewaysOfTrails`; `MapSettingsTest.kt`. By hand on watchOS, which has no Swift
 tests: a fresh app, and one with each turned off. The trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route
 in a town at 46.6160, 13.8480 (zoom 15).
 

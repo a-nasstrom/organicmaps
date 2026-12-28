@@ -6,6 +6,7 @@
 #include "indexer/classificator.hpp"
 #include "indexer/classificator_loader.hpp"
 #include "indexer/data_source.hpp"
+#include "indexer/drawing_rules.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/map_style_reader.hpp"
 
@@ -251,6 +252,24 @@ std::vector<ColorArgb> GetLineColors(DisplayList const & list)
   return colors;
 }
 
+// The color of the lines of a road's type, opaque.
+ColorArgb GetRoadColor(MapStyle style, int zoom, char const * way)
+{
+  auto const & c = classif(style);
+  drule::KeysT keys;
+  c.GetObject(c.GetTypeByPath({"highway", way}))->GetSuitable(zoom, feature::GeomType::Line, keys);
+  for (auto const & key : keys)
+    if (key.m_type == drule::line)
+      return 0xFF000000 | drule::GetRules(style).Find(key)->GetLine()->color;
+  return 0;
+}
+
+size_t CountLines(DisplayList const & list, ColorArgb color)
+{
+  auto const colors = GetLineColors(list);
+  return std::count_if(colors.begin(), colors.end(), [&](ColorArgb c) { return (c | 0xFF000000) == color; });
+}
+
 // Paths and tracks are drawn from zoom 13 on: from afar their dashes are noise.
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_NoPathsFromAfar)
 {
@@ -313,8 +332,10 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
       TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
       TEST_NOT_EQUAL(list.m_backgroundColor, dark.m_backgroundColor, (style, zoom));
 
-      // The roads over the trails keep the colors of the style: the trails only add their band.
-      auto const roads = GetLineColors(render(style, false /* trails */, zoom));
+      // The roads over the trails keep the colors of the style, but the cycleways.
+      auto roads = GetLineColors(render(style, false /* trails */, zoom));
+      std::erase_if(roads, [cycleway = GetRoadColor(style, zoom, "cycleway")](ColorArgb c)
+      { return (c | 0xFF000000) == cycleway; });
       auto const all = GetLineColors(list);
       TEST(std::includes(all.begin(), all.end(), roads.begin(), roads.end()), (style, zoom));
       trails += GetTrails(list) != nullptr;
@@ -374,6 +395,41 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_Trails)
     TEST_GREATER(count, 0, ("The test map has trails here", zoom));
     TEST_GREATER_OR_EQUAL(thinnest, 2 * minWidth, (zoom));
     TEST_LESS(thinnest, 2 * minWidth + 2, (zoom));
+  }
+}
+
+// A cycleway with a trail is drawn over its band as a footway, in every look; without one it stays as it is.
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_CyclewaysOfTrails)
+{
+  int constexpr kZoom = 14;
+  for (auto const style :
+       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  {
+    classificator::EnsureStyleLoaded(style);
+    TileRenderer::Params params;
+    params.m_style = style;
+    TileRenderer const plain(m_dataSource, params);
+    params.m_relations.cycling = true;
+    TileRenderer const renderer(m_dataSource, params);
+    auto const cycleway = GetRoadColor(style, kZoom, "cycleway"), footway = GetRoadColor(style, kZoom, "footway");
+    size_t cycleways = 0, plainCycleways = 0, footways = 0, plainFootways = 0;
+    auto const center = TileAt(m_cityCenter, kZoom);
+    for (int dx = -2; dx <= 2; ++dx)
+    {
+      for (int dy = -2; dy <= 2; ++dy)
+      {
+        TileKey const key{center.m_x + dx, center.m_y + dy, kZoom};
+        auto const before = plain.Render(key), after = renderer.Render(key);
+        cycleways += CountLines(after, cycleway);
+        plainCycleways += CountLines(before, cycleway);
+        footways += CountLines(after, footway);
+        plainFootways += CountLines(before, footway);
+      }
+    }
+    TEST_GREATER(cycleways, 0, ("Those without a trail", style));
+    TEST_LESS(cycleways, plainCycleways, (style));
+    TEST_GREATER(footways, plainFootways, (style));
+    TEST_LESS_OR_EQUAL(footways - plainFootways, plainCycleways - cycleways, (style));
   }
 }
 

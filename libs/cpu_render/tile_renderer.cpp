@@ -338,7 +338,7 @@ public:
     if (geomType == feature::GeomType::Area)
       ProcessArea(f, s, types);
     else if (!s.m_lineRules.empty())
-      ProcessLine(f, s, types, trails);
+      ProcessLine(f, s, types, trails, style);
     else if (geomType == feature::GeomType::Point)
       AddPointOverlay(f, s, types, f.GetCenter());
   }
@@ -528,22 +528,30 @@ private:
   }
 
   void ProcessLine(FeatureType & f, df::Stylist const & s, feature::TypesHolder const & types,
-                   std::vector<ColorArgb> const & trails)
+                   std::vector<ColorArgb> const & trails, MapStyle roadStyle)
   {
     auto const parts = MakeParts([&](auto const & fn) { f.ForEachPoint(fn, m_dataScale); });
     if (parts.empty())
       return;
 
-    bool const isFarPath = m_zoom <= kNoPathsMaxZoom && IsPath(types);
+    bool const isPath = IsPath(types);
     float roadWidth = 0;
     for (drule::LineRule const * rule : s.m_lineRules)
     {
       // Symbols along lines are not supported yet.
       if (rule->pathsym)
         continue;
+      bool const isCalmed = !trails.empty() && IsCycleLine(*rule, roadStyle);
+      if (isCalmed)
+      {
+        // The line of a path for bicycles too goes under the path's own dashes, which are enough on a band.
+        if (isPath)
+          continue;
+        rule = GetTrailRoads(roadStyle).m_footway;
+      }
       LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
       roadWidth = std::max(roadWidth, style.m_width);
-      if (isFarPath && !style.m_dashes.empty())
+      if (m_zoom <= kNoPathsMaxZoom && (isPath || isCalmed) && !style.m_dashes.empty())
         continue;
       for (auto const & part : parts)
         m_items.push_back({GetDepth(f, rule->priority, 0), LinePrimitive{part.m_points, style}});
@@ -556,6 +564,37 @@ private:
       AddPathText(OverlayKind::Way, *s.m_pathtextRule, s.m_captionDescriptor.GetMainText(), f.GetRank(),
                   ToTextStyle(*s.m_pathtextRule->primary, m_textScale), parts);
     }
+  }
+
+  // How cycleways and footways are drawn at the tile's zoom; from the first zoom of trails on both are.
+  struct TrailRoads
+  {
+    drule::LineRule const * m_cycleway = nullptr;
+    drule::LineRule const * m_footway = nullptr;
+  };
+
+  TrailRoads const & GetTrailRoads(MapStyle style)
+  {
+    if (m_trailRoads.m_footway)
+      return m_trailRoads;
+    auto const & c = classif(style);
+    auto const getLine = [&](char const * way)
+    {
+      drule::KeysT keys;
+      c.GetObject(c.GetTypeByPath({"highway", way}))->GetSuitable(m_zoom, feature::GeomType::Line, keys);
+      auto const key = std::find_if(keys.begin(), keys.end(), [](auto const & k) { return k.m_type == drule::line; });
+      CHECK(key != keys.end(), (way, m_zoom, style));
+      return drule::GetRules(style).Find(*key)->GetLine();
+    };
+    m_trailRoads = {getLine("cycleway"), getLine("footway")};
+    return m_trailRoads;
+  }
+
+  // The blue or violet line of a cycleway fights with the band of a trail under it: there it is drawn as a footway.
+  bool IsCycleLine(drule::LineRule const & rule, MapStyle style)
+  {
+    uint32_t constexpr kRgb = 0xFFFFFF;
+    return (rule.color & kRgb) == (GetTrailRoads(style).m_cycleway->color & kRgb);
   }
 
   // `forEachPoint` calls its argument with the mercator points of the line.
@@ -771,6 +810,7 @@ private:
   DisplayList m_list;
   std::vector<Item> m_items;
   LineLayerPrimitive m_trails;
+  TrailRoads m_trailRoads;
 
   ftypes::IsIsolineChecker const & m_isIsoline = ftypes::IsIsolineChecker::Instance();
   ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
