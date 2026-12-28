@@ -122,55 +122,11 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
   return style;
 }
 
-// The band of the hiking and cycling routes along a road or a path, in points: wider than the road, which is drawn over
-// it with its own dashes, and pale, so that a band is never taken for the user's route. Several routes take turns along
-// one band; more than three are not told apart (our choice, as the numbers).
-struct TrailSize
-{
-  double m_width;
-  double m_overRoad;
-  double m_dash;
-};
-
-// Thinner from afar: the loops of a serpentine do not run together, and a main road's band is not wider than its
-// neighbours by more than a third.
-TrailSize GetTrailSize(int zoom)
-{
-  if (zoom <= 12)
-    return {2.9, 1.9, 6};
-  if (zoom == 13)
-    return {3.8, 2.6, 7.5};
-  return {4.6, 3.2, 9};
-}
-
+// Several routes take turns along one band; more than three are not told apart (our choice).
 size_t constexpr kMaxTrailColors = 3;
 float constexpr kTrailsOpacity = 0.62f;
 // Over the relief, under every road.
 double constexpr kTrailsDepth = kShadeDepth + 0.5;
-
-// The marks' colors are pure and shout on a map: less saturated and of one lightness here; the blues, the yellows and
-// the greens each go to the one hue best seen on it (our choice, by eye).
-ColorArgb SoftenTrailColor(dp::Color color, bool isDark)
-{
-  auto hsl = dp::Color2HSL(color);
-  hsl.s *= 0.8f;
-  hsl.l = isDark ? 0.60f : 0.50f;
-  if (hsl.h > 200 && hsl.h < 250)
-  {
-    hsl.h = 226;
-  }
-  else if (hsl.h > 45 && hsl.h < 70)
-  {
-    hsl.h = 46;
-    hsl.l -= isDark ? 0 : 0.02f;
-  }
-  else if (hsl.h > 85 && hsl.h < 165)
-  {
-    hsl.h = 145;
-    hsl.l -= 0.08f;
-  }
-  return dp::HSL2Color(hsl).GetARGB();
-}
 
 LineStyle ToLineStyle(drule::LineDef const & def, double visualScale)
 {
@@ -679,8 +635,7 @@ private:
     {
       auto relation = f.ReadRelation(relationId);
       if (auto const type = relation.GetType(); m_params.m_relations.MatchHikingOrCycling(type))
-        it->second =
-            SoftenTrailColor(cpu_render::GetTrailColor(type, relation.GetColor()), MapStyleIsDark(m_params.m_style));
+        it->second = SoftenTrailColor(cpu_render::GetTrailColor(type, relation.GetColor()), m_params.m_style).GetARGB();
     }
     return it->second;
   }
@@ -961,6 +916,49 @@ dp::Color GetTrailColor(feature::RouteRelationBase::Type type, dp::Color marked)
   if (marked != feature::RouteRelationBase::kEmptyColor)
     return marked;
   return type == Type::Bicycle || type == Type::MTB ? dp::Color(0x8A, 0x4F, 0xE0) : dp::Color(0xE0, 0x6A, 0x1F);
+}
+
+dp::Color SoftenTrailColor(dp::Color color, MapStyle style)
+{
+  bool const isDark = MapStyleIsDark(style);
+  auto hsl = dp::Color2HSL(color);
+  float const strong = hsl.s * 0.85f;
+  hsl.s *= 0.65f;
+  hsl.l = isDark ? 0.60f : 0.50f;
+  if (hsl.h > 200 && hsl.h < 250)
+  {
+    hsl.h = 226;
+    // Lost on the blue streets otherwise.
+    if (style == MapStyleOutdoorsNeonBlue)
+      hsl.s = strong;
+  }
+  else if (hsl.h > 45 && hsl.h < 70)
+  {
+    hsl.h = 46;
+    // Lost on the green otherwise.
+    hsl.s = strong;
+    hsl.l -= isDark ? 0 : 0.02f;
+  }
+  else if (hsl.h > 85 && hsl.h < 165)
+  {
+    hsl.h = 145;
+    hsl.l -= 0.08f;
+  }
+  else if (style == MapStyleOutdoorsRoadster && (hsl.h < 15 || hsl.h > 345))
+  {
+    // Lighter than the red streets: a stronger one is lost on them.
+    hsl.l = 0.68f;
+  }
+  return dp::HSL2Color(hsl);
+}
+
+TrailSize GetTrailSize(int zoom)
+{
+  if (zoom <= 12)
+    return {2.6, 1.4, 11};
+  if (zoom == 13)
+    return {3.2, 1.8, 13};
+  return {3.6, 2.2, 15};
 }
 
 std::string DebugPrint(TileKey const & key)

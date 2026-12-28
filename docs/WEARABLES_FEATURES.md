@@ -1992,10 +1992,13 @@ Rules:
   there whoever changed any setting before keeps the plain map: no and never chosen are not told apart.
 - Paths and tracks are drawn from zoom 13 on. Farther their dashes run together into noise; the
   [trails](#tracks-and-trails) turned on stay from zoom 12 on, so do streets and cycleways.
-- A trail is a wide pale band under its road or path, whose own dashes stay seen on it (the owner's rule, 2026-12-28):
-  4.6 points wide at least and 3.2 wider than the road, the mark's color softened, opacity 0.62. Thinner from afar, so
-  that the loops of a serpentine do not run together: 3.8 and 2.6 at zoom 13, 2.9 and 1.9 at zoom 12 (`GetTrailSize`).
-- Two or three trails along one path take turns in the band, 9 points each, 6 at zoom 12; more are not told apart.
+- A trail is a pale band under its road or path, whose own dashes stay seen on it: 3.6 points wide at least and 2.2
+  wider than the road, opacity 0.62 (the owner's choice of three looks, 2026-12-28). Thinner from afar, so that the
+  loops of a serpentine do not run together: 3.2 and 1.8 at zoom 13, 2.6 and 1.4 at zoom 12 (`GetTrailSize`).
+- The mark's color is softened (`SoftenTrailColor`), but not where the map around is of the same one: the yellow
+  everywhere and the blue in Neon Blue stay stronger, the red in Roadster is lighter than its red streets.
+- Two or three trails along one path take turns in the band, 15 points each, 13 at zoom 13 and 11 at zoom 12: shorter
+  ones flicker. More than three are not told apart.
 - A cycleway with a trail is drawn over the band as a footway, a path for bicycles by its own dashes alone: their blue or
   violet line fights with the band. Without a trail they stay as they are. The phone's styles are not touched.
 - A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
@@ -2008,10 +2011,11 @@ watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchC
 Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
 
 Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
-`TileRenderer_TrailColor`, `TileRenderer_DashesAcrossTiles`, `TileRenderer_CyclewaysOfTrails`,
-`TileRenderer_LineChains`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`, `TileRasterizerTest.kt`. By hand on
-watchOS, which has no Swift tests: a fresh app, and one with each turned off. The trails: two on one path at
-46.6111, 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15).
+`TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
+`TileRenderer_CyclewaysOfTrails`, `TileRenderer_LineChains`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`,
+`TileRasterizerTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The
+trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15), a red
+one in red streets at 46.6600, 14.6280 (zoom 14), a blue one at 46.6120, 14.5900 (zoom 13).
 
 ## The map of an outing
 

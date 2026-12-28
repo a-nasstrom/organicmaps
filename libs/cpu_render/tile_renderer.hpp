@@ -106,6 +106,21 @@ std::vector<LinePrimitive> MakeTrailBand(LinePart const & part, std::vector<Colo
 // The color a hiking or a cycling route is marked with, else one of its kind.
 dp::Color GetTrailColor(feature::RouteRelationBase::Type type, dp::Color marked);
 
+// The marks' colors are pure and shout on a map: less saturated and of one lightness here; the blues, the yellows and
+// the greens each go to the one hue best seen on it (our choice, by eye).
+dp::Color SoftenTrailColor(dp::Color color, MapStyle style);
+
+// The band of the hiking and cycling routes along a road or a path, in points: wider than the road, which is drawn over
+// it with its own dashes. Thinner from afar: the loops of a serpentine do not run together there.
+struct TrailSize
+{
+  double m_width;
+  double m_overRoad;
+  // One color's turn.
+  double m_dash;
+};
+TrailSize GetTrailSize(int zoom);
+
 // Turns the features of one tile into a DisplayList using the drules of the current style. Tile zoom is
 // the style zoom, the same as drape uses for a 256 * visualScale pixel tile.
 class TileRenderer

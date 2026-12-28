@@ -86,7 +86,7 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   map data (OSM route relations) with a road near the user, and their lines built by
   `RelationTrackBuilder` from `libs/map`, also across neighbour maps. Following a trail uses the
   track guidance below. `cpu_render` draws these routes under their roads, unlike drape's stripes
-  over them: the roads take the outdoors rules and get one wide pale band, up to three route colors
+  over them: the roads take the outdoors rules and get one pale band, up to three route colors
   taking turns along it in one order on every road. All the bands of a tile are one layer with one
   opacity (`LineLayerPrimitive`), so they show no darker spots where roads meet. Both watches draw
   them opaque and mix in what was under them: a transparency layer of the system takes longer.

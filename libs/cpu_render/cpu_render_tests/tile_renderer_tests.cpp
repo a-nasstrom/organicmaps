@@ -355,6 +355,21 @@ UNIT_TEST(TileRenderer_TrailColor)
   TEST_NOT_EQUAL(GetTrailColor(Type::Hiking, kNone), GetTrailColor(Type::Bicycle, kNone), ());
 }
 
+UNIT_TEST(TileRenderer_SoftenTrailColor)
+{
+  dp::Color const red(255, 0, 0), yellow(255, 255, 0), blue(0, 0, 255);
+  auto const soft = [](dp::Color color, MapStyle style) { return dp::Color2HSL(SoftenTrailColor(color, style)); };
+  for (auto const style :
+       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  {
+    TEST_ALMOST_EQUAL_ABS(soft(red, style).s, 0.65f, 0.02f, (style));
+    // Where the map around is of the same color, the trail's stays stronger.
+    TEST_ALMOST_EQUAL_ABS(soft(yellow, style).s, 0.85f, 0.02f, (style));
+    TEST_ALMOST_EQUAL_ABS(soft(blue, style).s, style == MapStyleOutdoorsNeonBlue ? 0.85f : 0.65f, 0.02f, (style));
+  }
+  TEST_GREATER(soft(red, MapStyleOutdoorsRoadster).l, soft(red, MapStyleOutdoorsDark).l + 0.05f, ());
+}
+
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_Trails)
 {
   classificator::EnsureStyleLoaded(MapStyleOutdoorsLight);
@@ -365,7 +380,7 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_Trails)
   params.m_relations.hiking = params.m_relations.cycling = true;
   TileRenderer const renderer(m_dataSource, params);
   // Thinner from afar.
-  for (auto const & [zoom, minWidth] : {std::pair{12, 2.9f}, {13, 3.8f}, {14, 4.6f}, {15, 4.6f}})
+  for (auto const & [zoom, minWidth] : {std::pair{12, 2.6f}, {13, 3.2f}, {14, 3.6f}, {15, 3.6f}})
   {
     auto const center = TileAt(m_cityCenter, zoom);
     size_t count = 0;
@@ -502,57 +517,65 @@ UNIT_TEST(TileRenderer_LineChains)
   TEST(chains.Finish().empty(), ());
 }
 
-// The dashes of the trails go on from a tile to its neighbour.
+// The turns of the trails' colors go on from a tile to its neighbour at every zoom with a size of its own.
 UNIT_TEST(TileRenderer_DashesAcrossTiles)
 {
-  TileKey const left = {9000, 5000, 14}, right = {9001, 5000, 14};
-  double constexpr kSize = 512;
-  auto const leftRect = GetTileRect(left);
-  double const unit = leftRect.SizeX() / kSize;
-  // A winding way from the left tile to the right one, back and there again, with points too close to be kept.
-  std::vector<m2::PointD> way;
-  for (int i = 0; i <= 5000; ++i)
+  double constexpr kScale = 2, kSize = 512;
+  for (int const zoom : {12, 13, 14})
   {
-    double const x = 512 + 400 * std::sin(i / 500.0), y = 256 + 60 * std::sin(i / 37.0);
-    way.emplace_back(leftRect.minX() + x * unit, leftRect.minY() + y * unit);
-  }
-  // The band's color at every kept point, by its place in the left tile's pixels.
-  auto const colors = [&](TileKey const & key)
-  {
-    auto const rect = GetTileRect(key);
-    auto clip = rect;
-    clip.Inflate(32 * unit, 32 * unit);
-    LineCutter cutter(rect, clip, 1 / unit, 0.5f);
-    for (auto const & p : way)
-      cutter.Add(p);
-    auto const parts = cutter.Finish();
-    TEST_GREATER(parts.size(), 1, ("Leaves the tile and comes back", key));
-    std::map<std::pair<int64_t, int64_t>, double> starts;
-    for (auto const & part : parts)
+    TileKey const left = {2250 << (zoom - 12), 1250 << (zoom - 12), zoom}, right = {left.m_x + 1, left.m_y, zoom};
+    float const dash = static_cast<float>(GetTrailSize(zoom).m_dash * kScale);
+    auto const leftRect = GetTileRect(left);
+    double const unit = leftRect.SizeX() / kSize;
+    // A winding way from the left tile to the right one, back and there again, with points too close to be kept.
+    std::vector<m2::PointD> way;
+    for (int i = 0; i <= 5000; ++i)
     {
-      double const phase = MakeTrailBand(part, {1, 2}, 10, 18)[1].m_style.m_dashPhase;
-      double length = 0;
-      for (size_t i = 0; i < part.m_points.size(); ++i)
-      {
-        if (i > 0)
-          length += part.m_points[i - 1].Length(part.m_points[i]);
-        double const x = part.m_points[i].x + (key.m_x - left.m_x) * kSize;
-        starts[{std::llround(x * 50), std::llround(part.m_points[i].y * 50)}] = std::fmod(phase + length, 36);
-      }
+      double const x = 512 + 400 * std::sin(i / 500.0), y = 256 + 60 * std::sin(i / 37.0);
+      way.emplace_back(leftRect.minX() + x * unit, leftRect.minY() + y * unit);
     }
-    return starts;
-  };
-  auto const inLeft = colors(left), inRight = colors(right);
-  size_t shared = 0;
-  for (auto const & [point, phase] : inLeft)
-  {
-    auto const it = inRight.find(point);
-    if (it == inRight.end())
-      continue;
-    ++shared;
-    double const d = std::abs(it->second - phase);
-    TEST_LESS(std::min(d, 36 - d), 0.05, (point));
+    for (std::vector<ColorArgb> const & colors : {std::vector<ColorArgb>{1, 2}, {1, 2, 3}})
+    {
+      double const period = static_cast<double>(dash) * colors.size();
+      // The place in the period at every kept point, by its place in the left tile's pixels.
+      auto const getPhases = [&](TileKey const & key)
+      {
+        auto const rect = GetTileRect(key);
+        auto clip = rect;
+        clip.Inflate(32 * unit, 32 * unit);
+        LineCutter cutter(rect, clip, 1 / unit, 0.5f);
+        for (auto const & p : way)
+          cutter.Add(p);
+        auto const parts = cutter.Finish();
+        TEST_GREATER(parts.size(), 1, ("Leaves the tile and comes back", key));
+        std::map<std::pair<int64_t, int64_t>, double> phases;
+        for (auto const & part : parts)
+        {
+          double const phase = MakeTrailBand(part, colors, 10, dash)[1].m_style.m_dashPhase;
+          double length = 0;
+          for (size_t i = 0; i < part.m_points.size(); ++i)
+          {
+            if (i > 0)
+              length += part.m_points[i - 1].Length(part.m_points[i]);
+            double const x = part.m_points[i].x + (key.m_x - left.m_x) * kSize;
+            phases[{std::llround(x * 50), std::llround(part.m_points[i].y * 50)}] = std::fmod(phase + length, period);
+          }
+        }
+        return phases;
+      };
+      auto const inLeft = getPhases(left), inRight = getPhases(right);
+      size_t shared = 0;
+      for (auto const & [point, phase] : inLeft)
+      {
+        auto const it = inRight.find(point);
+        if (it == inRight.end())
+          continue;
+        ++shared;
+        double const d = std::abs(it->second - phase);
+        TEST_LESS(std::min(d, period - d), 0.05, (point, zoom, colors.size()));
+      }
+      TEST_GREATER(shared, 20, (inLeft.size(), inRight.size(), zoom));
+    }
   }
-  TEST_GREATER(shared, 20, (inLeft.size(), inRight.size()));
 }
 }  // namespace tile_renderer_tests
