@@ -1310,10 +1310,8 @@ struct TrailsScreen: View {
           Text(L("search_not_found"))
             .foregroundStyle(.secondary)
         }
-        ForEach(trails, id: \.offset) { index, trail in
-          NavigationLink(value: Screen.trail(index)) {
-            TrailRow(trail: trail)
-          }
+        ForEach(trails, id: \.self) { trail in
+          Button { app.open(trail) } label: { TrailRow(trail: trail) }
         }
       } else {
         ProgressView()
@@ -1324,12 +1322,10 @@ struct TrailsScreen: View {
     .task { await app.findTrails() }
   }
 
-  /// The trails of the layers turned on, all of them when none is; with their indices among the found.
-  private var shownTrails: [(offset: Int, element: WatchTrail)]? {
-    guard let trails = app.trails else { return nil }
-    let all = Array(trails.enumerated())
-    guard model.showsHikingTrails || model.showsCyclingTrails else { return all }
-    return all.filter { model.isTrailLayerOn(for: $0.element.kind) }
+  /// The trails of the layers turned on, all of them when none is.
+  private var shownTrails: [WatchTrail]? {
+    guard let trails = app.trails, model.showsHikingTrails || model.showsCyclingTrails else { return app.trails }
+    return trails.filter { model.isTrailLayerOn(for: $0.kind) }
   }
 }
 
@@ -1381,8 +1377,6 @@ private struct TrailRow: View {
             .frame(width: 7, height: 7)
         }
         Text(WatchDistance(value: length, unit: .meters).formatted)
-          .lineLimit(1)
-          .fixedSize()
       }
     }
   }
@@ -1392,8 +1386,6 @@ private struct TrailRow: View {
     HStack(spacing: 4) {
       Image(systemName: "location")
       Text(WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)
-        .lineLimit(1)
-        .fixedSize()
     }
     .foregroundStyle(.secondary)
   }
@@ -1415,20 +1407,11 @@ private struct TrailRow: View {
           MarqueeText(text: trail.name)
         }
         .font(.footnote.weight(.semibold))
-        // In one line, smaller where it must be; in two with a large text on a small watch. A number is never cut.
-        ViewThatFits(in: .horizontal) {
-          facts
-          facts
-            .font(.system(size: 11))
-          VStack(alignment: .leading, spacing: 0) {
-            size
-            distance
-          }
-        }
-        .font(.caption2)
-        .told([length.map { Spoken.named("length", WatchDistance(value: $0, unit: .meters).formatted) },
-               Spoken.named("placepage_distance", WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)]
-            .compactMap(\.self).joined(separator: ", "))
+        Marquee { facts }
+          .font(.caption2)
+          .told([length.map { Spoken.named("length", WatchDistance(value: $0, unit: .meters).formatted) },
+                 Spoken.named("placepage_distance", WatchDistance(value: trail.distanceMeters, unit: .meters).formatted)]
+              .compactMap(\.self).joined(separator: ", "))
       }
     }
     .task(id: ObjectIdentifier(trail)) {
@@ -1438,41 +1421,44 @@ private struct TrailRow: View {
   }
 }
 
+/// A trail opened from its card on the map: a place to go to, or a way to follow.
 struct TrailScreen: View {
-  let index: Int
+  let trail: WatchTrail
+  @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
-  /// Nil while loading, or when the maps have no heights.
-  @State private var elevation: WatchElevation?
+  @State private var isReversed = false
 
   var body: some View {
-    if let trails = app.trails, trails.indices.contains(index) {
-      let trail = trails[index]
-      List {
-        Button(row: L("search_show_on_map")) {
-          Task { await app.show(trail) }
+    List {
+      if let action = app.trailAction {
+        Button { app.route(to: trail) } label: {
+          Label {
+            MarqueeText(text: action.title(ofRoutePoint: nil))
+          } icon: {
+            action.icon.image(size: 20)
+          }
+          .labelStyle(.row)
+          .foregroundStyle(palette.action)
         }
-        Section(L("navigate_track")) {
+      }
+      Button(row: L("search_show_on_map")) { app.showWhole(trail) }
+      if navigator.canChangeRoute {
+        Section(L("watch_follow_trail")) {
+          Toggle(row: L("reverse_route"), isOn: $isReversed)
           RouteTypeButtons(first: trail.kind.routeType) { type in
-            app.follow(trail, type: type)
+            app.follow(trail, type: type, reverse: isReversed)
           }
           .buttonsRow()
         }
-        if let elevation {
-          Section {
-            ElevationView(elevation: elevation, type: trail.kind.routeType)
-          }
+      }
+      // Of the card it was opened from.
+      if let elevation = app.previewElevation {
+        Section {
+          ElevationView(elevation: elevation, type: trail.kind.routeType)
         }
       }
-      .screenTitle(trail.name)
-      // Shown on the map as the selected one while open, as on the phone.
-      .onAppear { app.open(trail) }
-      .onDisappear { app.close(trail) }
-      .task {
-        // The tapped point when opened from the trail's preview on the map.
-        let entry = app.trailPreview.flatMap { $0.trail === trail ? $0.entry : nil }
-        elevation = await navigator.elevation(of: trail, entry: entry)
-      }
     }
+    .screenTitle(trail.name)
   }
 }

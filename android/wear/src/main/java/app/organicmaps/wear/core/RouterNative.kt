@@ -237,6 +237,13 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeFindTrails(router: Long, lat: Double, lon: Double, radiusMeters: Double): ByteArray
 
+    /**
+     * "To here" of a trail (wearable::GetNearestTrailPoint): the latitude and longitude of its point nearest to the
+     * place, and 1 when the place is on the trail, else 0; empty when the trail cannot be read.
+     */
+    @JvmStatic
+    external fun nativeTrailPoint(router: Long, map: String, relation: Int, lat: Double, lon: Double): DoubleArray
+
     /** A trail's lines and heights, with the entry on them, see WearRouter::GetTrail. */
     @Suppress("LongParameterList")
     @JvmStatic

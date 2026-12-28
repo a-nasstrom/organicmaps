@@ -48,6 +48,8 @@ final class Navigator: ObservableObject {
     var outingName: String?
     /// Of a way back, the mark it leads to, 0 for the start: whether the outing ends there (WatchWorkout.endsAtArrival).
     var backMark: Int?
+    /// "To here" of a trail while its start is not known: its nearest point then is the finish.
+    var trail: WatchTrail?
 
     static func == (lhs: Destination, rhs: Destination) -> Bool {
       lhs.name == rhs.name && lhs.type == rhs.type && lhs.coordinate.latitude == rhs.coordinate.latitude &&
@@ -58,6 +60,8 @@ final class Navigator: ObservableObject {
   private enum Constants {
     /// "Stop reached" and "Route start" stay over the next turn this long.
     static let stopReachedSeconds = 4.0
+    /// "Already on the trail" stays as "Point reached".
+    static let onTrailSeconds = 6.0
     static let positionWaitSeconds = 120.0
     static let approachPositionKey = "WatchApproachPosition"
     static let approachInWorkoutKey = "WatchApproachInWorkout"
@@ -535,6 +539,69 @@ final class Navigator: ObservableObject {
     build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
   }
 
+  /// Where the way to the next place chosen comes from: the finish while destinations are added, else the start chosen
+  /// or the user; nil while it is not known.
+  var wayFrom: CLLocationCoordinate2D? {
+    isAppending ? destination?.coordinate : planningStart?.coordinate
+  }
+
+  /// The trail's nearest point becomes the finish or the next destination, as a place there, a new route by the trail's
+  /// way of travel. False when the way comes from the trail itself: that is told, the route stays.
+  func changeDestination(to trail: WatchTrail, at point: WatchTrailPoint) -> Bool {
+    guard canChangeRoute else { return false }
+    if wayFrom != nil, point.isOnTrail {
+      tellOnTrail()
+      return false
+    }
+    if isAppending {
+      appendDestination(name: trail.name, coordinate: point.coordinate)
+    } else {
+      let type = canAddStop ? destination?.type : nil
+      changeDestination(to: Destination(name: trail.name, coordinate: point.coordinate,
+                                        type: type ?? trail.kind.routeType, trail: planningStart == nil ? trail : nil))
+    }
+    return true
+  }
+
+  /// The trail's nearest point waited for is looked for.
+  private var waitingTrailTask: Task<Void, Never>?
+
+  /// The finish that waited for the start; of a trail its point nearest from there.
+  private func buildWaiting() {
+    guard let waiting = waitingDestination, let start = planningStart else { return }
+    guard let trail = waiting.trail else {
+      build(to: waiting, from: start)
+      return
+    }
+    waitingTrailTask?.cancel()
+    waitingTrailTask = Task { [weak self] in
+      let point = await self?.point(of: trail, from: start.coordinate)
+      guard !Task.isCancelled, let self else { return }
+      waitingTrailTask = nil
+      guard let point, waitingDestination?.trail === trail, phase == .idle else { return }
+      if point.isOnTrail {
+        waitingDestination = nil
+        tellOnTrail()
+      } else {
+        build(to: Destination(name: waiting.name, coordinate: point.coordinate, type: waiting.type), from: start)
+      }
+    }
+  }
+
+  /// "To here" was asked of a trail the way comes from: told for a few seconds.
+  @Published private(set) var isOnTrail = false
+  private var onTrailTask: Task<Void, Never>?
+
+  private func tellOnTrail() {
+    isOnTrail = true
+    onTrailTask?.cancel()
+    onTrailTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(Constants.onTrailSeconds))
+      guard !Task.isCancelled else { return }
+      self?.isOnTrail = false
+    }
+  }
+
   /// A point of the planned route within the radius: a stop, or the start when chosen on the map.
   enum PointKind {
     case start
@@ -579,8 +646,8 @@ final class Navigator: ObservableObject {
   func setStart(_ point: Stop?) {
     guard phase != .navigating else { return }
     startPoint = point
-    if destination == nil, let waitingDestination {
-      build(to: waitingDestination, from: planningStart)
+    if destination == nil, waitingDestination != nil {
+      buildWaiting()
       return
     }
     if let destination, phase == .preview || phase == .building, !isFollowingTrack {
@@ -829,6 +896,14 @@ final class Navigator: ObservableObject {
 
   func cancelLoops() {
     router?.cancel()
+  }
+
+  /// Where "To here" of the trail leads; nil when it cannot be read.
+  func point(of trail: WatchTrail, from start: CLLocationCoordinate2D) async -> WatchTrailPoint? {
+    guard let router else { return nil }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.point(of: trail, nearestTo: start)) }
+    }
   }
 
   func lines(of trail: WatchTrail) async -> [WatchPolyline] {
@@ -2067,8 +2142,8 @@ final class Navigator: ObservableObject {
     if isStillWaitingForPosition {
       start(byUser: false)
     }
-    if let waitingDestination, phase == .idle, router != nil {
-      build(to: waitingDestination, from: location)
+    if phase == .idle, router != nil, waitingTrailTask == nil {
+      buildWaiting()
     }
     if phase == .navigating, activity?.waitsForRoute == true {
       keepApproachPosition(location)

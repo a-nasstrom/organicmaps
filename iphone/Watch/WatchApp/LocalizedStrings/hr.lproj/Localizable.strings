@@ -624,6 +624,12 @@
 /* Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. */
 "watch_point_reached" = "Stigli ste do točke";
 
+/* Watch apps: shown for a few seconds over the map when the user asks for a route to a hiking or cycling trail and is on it already: no route is built. Short. */
+"watch_on_trail" = "Već ste na stazi";
+
+/* Watch apps: the header of the part of a trail's page with the buttons that start a route along the trail, on foot or by bicycle; not to the trail (see p2p_to_here). */
+"watch_follow_trail" = "Slijedi stazu";
+
 /* Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. */
 "watch_outing_screen" = "Zaslon izleta";
 

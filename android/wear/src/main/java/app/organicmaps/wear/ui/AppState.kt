@@ -309,10 +309,17 @@ internal class AppState(
                 select(SelectedPlace(name = null, lat = lat, lon = lon, isLongTapped = true))
                 model.slideAbove(lat, lon, PLACE_ABOVE_SHARE)
             } else {
-                trails.show(TrailsState.Preview(found, 0, lat to lon))
+                trails.show(TrailsState.Preview(found, entry = lat to lon))
                 model.slideTo(lat, lon)
             }
         }
+    }
+
+    /** A trail of the list on the map with its card, as one tapped there. */
+    fun open(trail: Trail) {
+        select(null)
+        trails.show(TrailsState.Preview(listOf(trail)))
+        trails.showWhole(trail)
     }
 
     private fun isShown(trail: Trail) = if (trail.kind.isCycling) settings.cyclingTrails else settings.hikingTrails

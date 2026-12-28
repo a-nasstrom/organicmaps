@@ -45,6 +45,8 @@ struct MapCardContent: Hashable {
     case progress(Double)
     case goOn(systemImage: String, label: String)
     case start(systemImage: String, label: String)
+    /// Blue too, as on the place's dial.
+    case place(WatchPlaceAction)
 
     /// The same while only the progress changes.
     var face: Main {
@@ -180,16 +182,22 @@ struct MapCard: View, Animatable {
         .background(palette.panel, in: Circle())
         .accessibilityHidden(true)
     case .goOn(let systemImage, let label):
-      button(systemImage, label: label, tint: palette.action)
+      button(label, tint: palette.action) { symbol(systemImage) }
     case .start(let systemImage, let label):
-      button(systemImage, label: label, tint: palette.goodSurface)
+      button(label, tint: palette.goodSurface) { symbol(systemImage) }
+    case .place(let action):
+      button(action.title(ofRoutePoint: nil), tint: palette.action) { action.icon.image(size: 22) }
     }
   }
 
-  private func button(_ systemImage: String, label: String, tint: Color) -> some View {
+  private func symbol(_ systemImage: String) -> some View {
+    Image(systemName: systemImage)
+      .font(.system(size: 18, weight: .bold))
+  }
+
+  private func button(_ label: String, tint: Color, @ViewBuilder icon: () -> some View) -> some View {
     Button(action: onMain) {
-      Image(systemName: systemImage)
-        .font(.system(size: 18, weight: .bold))
+      icon()
         .foregroundStyle(.white)
     }
     .buttonStyle(RoundButtonStyle(tint: tint))
@@ -227,7 +235,8 @@ extension AppModel {
       return nil
     }
     let isIdle = navigator.phase == .idle
-    if isIdle, let trail = trailPreview?.trail {
+    // As a place's, over a planned route too.
+    if navigator.phase != .building, let trail = trailPreview?.trail {
       return .trail(ObjectIdentifier(trail))
     }
     if let step = navigator.step(canLocate: !map.isLocationDenied) {
@@ -401,7 +410,7 @@ struct OpenMapCard: View {
   private func onOpen(_ kind: MapCardKind) -> (() -> Void)? {
     switch kind {
     case .point: app.takePicked
-    case .trail: { app.trailPreview.map { app.path = [.trail($0.index)] } }
+    case .trail: { app.trailPreview.map { app.path = [.trail($0.trail)] } }
     case .step(.ready), .step(.starting): { app.path.append(.routeOverview) }
     case .step, .missedStop, .missingMap: nil
     case .way: { app.wayPreview.map { app.path = [.navigation($0.summary.id)] } }
@@ -413,7 +422,7 @@ struct OpenMapCard: View {
   private func onMain(_ kind: MapCardKind) {
     switch kind {
     case .point: app.takePicked()
-    case .trail: app.trailPreview.map { app.follow($0.trail, type: $0.trail.kind.routeType) }
+    case .trail: app.trailPreview.map { app.route(to: $0.trail) }
     case .step(.ready): navigator.start()
     case .step: app.path = [.search]
     case .missedStop: navigator.skipStop()
@@ -471,7 +480,7 @@ struct OpenMapCard: View {
     // The line is kept until the heights are read.
     let facts = meters.map { facts(meters: $0, ascent: elevation?.ascent) } ?? " "
     return MapCardContent(title: .init(text: preview?.name ?? ""), details: .init(text: facts),
-                          main: (preview?.kind.routeType).map { .start($0) })
+                          main: app.trailAction.map { .place($0) })
   }
 
   private var missedStop: MapCardContent {

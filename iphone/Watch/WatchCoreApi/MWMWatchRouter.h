@@ -48,6 +48,16 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// Where "To here" of a trail leads (wearable::TrailPoint).
+NS_SWIFT_NAME(WatchTrailPoint)
+NS_SWIFT_SENDABLE
+@interface MWMWatchTrailPoint : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+/// The user is on the trail: there is no way to build.
+@property(nonatomic, readonly) BOOL isOnTrail;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 /// Roads a route avoids, as the phone's routing options.
 typedef NS_OPTIONS(NSUInteger, MWMWatchRoads) {
   MWMWatchRoadsFerry = 1 << 0,
@@ -331,6 +341,10 @@ NS_SWIFT_SENDABLE
 /// Trails with a road within the radius, the nearest first.
 - (NSArray<MWMWatchTrail *> *)trailsNear:(CLLocationCoordinate2D)center
                             radiusMeters:(double)radiusMeters NS_SWIFT_NAME(trails(near:radiusMeters:));
+/// "To here" of the trail: its point nearest to the user or the start chosen, straight, of all its lines
+/// (wearable::GetNearestTrailPoint); nil when it cannot be read.
+- (nullable MWMWatchTrailPoint *)pointOfTrail:(MWMWatchTrail *)trail
+                                    nearestTo:(CLLocationCoordinate2D)user NS_SWIFT_NAME(point(of:nearestTo:));
 /// Lines of the trail, also from neighbour maps, as interleaved latitude and longitude 32-bit floats.
 - (NSArray<NSData *> *)linesOfTrail:(MWMWatchTrail *)trail NS_SWIFT_NAME(lines(of:));
 /// Heights along the longest line of the trail; nil when the maps have none.

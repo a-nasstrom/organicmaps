@@ -32,6 +32,7 @@ typedef NS_ENUM(NSInteger, MWMWatchNotice) {
   MWMWatchNoticeRouteStart,
   MWMWatchNoticeStopReached,
   MWMWatchNoticePointReached,
+  MWMWatchNoticeOnTrail,
   MWMWatchNoticeLap,
   MWMWatchNoticeMark,
   MWMWatchNoticeDaylight,
