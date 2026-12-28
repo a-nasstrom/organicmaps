@@ -144,16 +144,16 @@ UNIT_TEST(Contours_ByRank)
   {
     auto const list = RenderTerrain(style, Slope);
     auto const lines = GetLines(list);
-    // Each 50 m, of them 250, 500 and 750 m are the index ones.
+    // Each 50 m, of them 200, 400, 600 and 800 m are the index ones.
     TEST_EQUAL(lines.size(), 15, (style));
     auto const [thin, bold] = std::minmax_element(lines.begin(), lines.end(),
                                                   [](auto const & a, auto const & b) { return a.m_width < b.m_width; });
     TEST_LESS(thin->m_width, bold->m_width, (style));
     TEST_LESS(thin->m_color >> 24, bold->m_color >> 24, (style));
     TEST_EQUAL(thin->m_color & 0xFFFFFF, bold->m_color & 0xFFFFFF, (style));
-    TEST_EQUAL(std::count_if(lines.begin(), lines.end(), [&](auto const & l) { return l.m_width == bold->m_width; }), 3,
+    TEST_EQUAL(std::count_if(lines.begin(), lines.end(), [&](auto const & l) { return l.m_width == bold->m_width; }), 4,
                (style));
-    TEST_EQUAL(GetHeights(list), (std::set<std::string>{"250", "500", "750"}), (style));
+    TEST_EQUAL(GetHeights(list), (std::set<std::string>{"200", "400", "600", "800"}), (style));
   }
   // 623 to 2657 feet, each 100.
   auto const feet = RenderTerrain(MapStyleOutdoorsWatchLight, Slope, measurement_utils::Units::Imperial);
@@ -179,7 +179,7 @@ UNIT_TEST(Contours_FromAfar)
         TEST(line.m_width == lines[0].m_width && line.m_color == lines[0].m_color, (style, count));
       TEST(GetHeights(list).empty(), (style, count));
     }
-    // Every fifth is an index one from the next zoom on.
+    // Some are index ones from the next zoom on.
     auto const next = GetLines(RenderTerrain(style, mountain, measurement_utils::Units::Metric, {2224, 1474, 12}));
     TEST_EQUAL(next.size(), 15, (style));
     TEST(std::any_of(next.begin(), next.end(), [&](auto const & l) { return l.m_width > next[0].m_width; }), (style));

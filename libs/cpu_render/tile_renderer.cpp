@@ -78,17 +78,27 @@ ColorArgb Lighten(ColorArgb color, float fraction)
 // From here out the shading tells the shape of the mountains: a few pale contour lines, none of them an index one.
 int constexpr kFarContourZoom = terrain::kMinIsolinesZoom;
 
-// Outdoors every fifth contour line is an index one, bolder and with its height: their color is of the style, all the
-// rest is here. Nearer than some 6 points on a slope of 45 degrees the lines would run together.
+// Outdoors every fourth or fifth contour line is an index one, bolder and with its height: their color is of the style,
+// all the rest is here. Nearer than some 6 points on a slope of 45 degrees the lines would run together.
 struct ContourSteps
 {
-  int m_minZoom;
-  int32_t m_meters;
-  int32_t m_feet;
+  int32_t m_step;
+  // 0 for none.
+  int32_t m_index;
 };
-std::array<ContourSteps, 6> constexpr kContourSteps = {
-    {{16, 10, 20}, {15, 20, 50}, {14, 50, 100}, {13, 100, 200}, {12, 200, 500}, {kFarContourZoom, 500, 2000}}};
-int32_t constexpr kIndexContour = 5;
+struct ContourZoom
+{
+  int m_minZoom;
+  ContourSteps m_meters;
+  ContourSteps m_feet;
+};
+// At zoom 14 each 200 m, not 250: rounder heights, and all of them are index lines at zoom 15 too.
+std::array<ContourZoom, 6> constexpr kContourSteps = {{{16, {10, 50}, {20, 100}},
+                                                       {15, {20, 100}, {50, 250}},
+                                                       {14, {50, 200}, {100, 500}},
+                                                       {13, {100, 500}, {200, 1000}},
+                                                       {12, {200, 1000}, {500, 2500}},
+                                                       {kFarContourZoom, {500, 0}, {2000, 0}}}};
 // Of the coarsest class both in meters and in feet (terrain::IsolinesStyle).
 int32_t constexpr kCoarsestContour = 2000;
 
@@ -620,18 +630,19 @@ private:
     if (style.GetStep() == 0)
       return;
     bool const isRanked = MapStyleIsOutdoors(m_params.m_style);
-    auto const steps = std::find_if(kContourSteps.begin(), kContourSteps.end(),
-                                    [&](ContourSteps const & s) { return m_zoom >= s.m_minZoom; });
-    CHECK(steps != kContourSteps.end(), (m_zoom));
+    auto const zoom = std::find_if(kContourSteps.begin(), kContourSteps.end(),
+                                   [&](ContourZoom const & z) { return m_zoom >= z.m_minZoom; });
+    CHECK(zoom != kContourSteps.end(), (m_zoom));
     bool const isImperial = units == measurement_utils::Units::Imperial;
-    int32_t const step = !isRanked ? style.GetStep() : isImperial ? steps->m_feet : steps->m_meters;
+    ContourSteps const & steps = isImperial ? zoom->m_feet : zoom->m_meters;
+    int32_t const step = isRanked ? steps.m_step : style.GetStep();
     // As drape: feet are marked with the prime, meters go without a unit.
     char const * const unitSuffix = isImperial ? "′" : "";
     float const minStepPx =
         m_zoom > kFarContourZoom ? m_minPointStepPx : static_cast<float>(kFarContourPointStep * m_params.m_visualScale);
     terrain::TraceIsolines(data, step, units, [&](terrain::Isoline && isoline)
     {
-      bool const isIndex = m_zoom > kFarContourZoom && isoline.m_altitude % (step * kIndexContour) == 0;
+      bool const isIndex = steps.m_index != 0 && isoline.m_altitude % steps.m_index == 0;
       // One color and one text of the style for all the ranked ones, those of its coarsest class.
       int32_t const styled = isRanked ? kCoarsestContour : isoline.m_altitude;
       auto const * lineRule = style.GetLineRule(styled);
