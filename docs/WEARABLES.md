@@ -88,9 +88,12 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   track guidance below. `cpu_render` draws these routes under their roads, unlike drape's stripes
   over them: the roads take the outdoors rules and get one wide pale band, up to three route colors
   taking turns along it in one order on every road. All the bands of a tile are one layer with one
-  opacity (`LineLayerPrimitive`), so they show no darker spots where roads meet. Points are thinned
-  and the dashes counted along the whole road, so bands go on across tiles. A tap selects what is drawn, as on the phone: the placed icons and
-  labels of the last frame, then the routes there, and the selected one is drawn bold over a casing.
+  opacity (`LineLayerPrimitive`), so they show no darker spots where roads meet. Both watches draw
+  them opaque and mix in what was under them: a transparency layer of the system takes longer.
+  Roads' bands that meet are joined into one line (`LineChains`), as a wide line costs the most by its
+  ends. Points are thinned and the dashes counted along the whole road, so bands go on across tiles.
+  A tap selects what is drawn, as on the phone: the placed icons and labels of the last frame, then
+  the routes there, and the selected one is drawn bold over a casing.
 - **Maps catalog** (`maps_catalog.*`): the maps the watch downloads by itself, from the
   `countries.json` of the app's data version: the tree with localized names
   (`data/countries-strings`), sizes and BLAKE3 hashes, the map covering a point, a search, the file

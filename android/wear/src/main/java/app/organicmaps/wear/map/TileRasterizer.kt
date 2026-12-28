@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -22,6 +23,9 @@ internal class TileRasterizer {
     private val path = Path()
     private val shadeRect = RectF()
     private val layerRect = RectF()
+    private val layerPixels = Rect()
+    private val mix = Paint()
+    private var under: Bitmap? = null
     private val lineStyles = LineStyleReader()
 
     fun rasterize(bytes: ByteArray): Bitmap {
@@ -35,7 +39,7 @@ internal class TileRasterizer {
             when (buffer.get().toInt()) {
                 AREA -> drawArea(canvas, buffer)
                 LINE -> drawLine(canvas, buffer)
-                LINE_LAYER -> drawLineLayer(canvas, buffer)
+                LINE_LAYER -> drawLineLayer(bitmap, canvas, buffer)
                 else -> drawShade(canvas, buffer, size)
             }
         }
@@ -75,13 +79,19 @@ internal class TileRasterizer {
         canvas.drawPath(path, stroke)
     }
 
-    // The lines are opaque among themselves and laid over the map as one, so their joints show no darker spots.
-    private fun drawLineLayer(canvas: Canvas, buffer: ByteBuffer) {
-        val alpha = (buffer.float * OPAQUE).roundToInt()
+    // The lines are drawn opaque, then what was under them is mixed in, so their joints show no darker spots. The same
+    // as Canvas.saveLayerAlpha, without new memory for every tile.
+    private fun drawLineLayer(tile: Bitmap, canvas: Canvas, buffer: ByteBuffer) {
+        val opacity = buffer.float
         layerRect.set(buffer.float, buffer.float, buffer.float, buffer.float)
-        val saved = canvas.saveLayerAlpha(layerRect, alpha)
+        layerRect.roundOut(layerPixels)
+        val size = tile.width
+        val kept = under?.takeIf { it.width == size } ?: Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        under = kept
+        Canvas(kept).drawBitmap(tile, layerPixels, layerPixels, null)
         repeat(buffer.int) { drawLine(canvas, buffer) }
-        canvas.restoreToCount(saved)
+        mix.alpha = ((1 - opacity) * OPAQUE).roundToInt()
+        canvas.drawBitmap(kept, layerPixels, layerPixels, mix)
     }
 
     // Premultiplied RGBA rows, the memory layout of ARGB_8888, scaled smoothly over the whole tile.

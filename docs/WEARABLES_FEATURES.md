@@ -2008,9 +2008,10 @@ watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchC
 Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
 
 Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
-`TileRenderer_TrailColor`, `TileRenderer_DashesAcrossTiles`, `TileRenderer_CyclewaysOfTrails`; `MapSettingsTest.kt`. By hand on watchOS, which has no Swift
-tests: a fresh app, and one with each turned off. The trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route
-in a town at 46.6160, 13.8480 (zoom 15).
+`TileRenderer_TrailColor`, `TileRenderer_DashesAcrossTiles`, `TileRenderer_CyclewaysOfTrails`,
+`TileRenderer_LineChains`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`, `TileRasterizerTest.kt`. By hand on
+watchOS, which has no Swift tests: a fresh app, and one with each turned off. The trails: two on one path at
+46.6111, 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15).
 
 ## The map of an outing
 
