@@ -386,17 +386,15 @@ final class Navigator: ObservableObject {
     phase == .preview && !isFollowingTrack && destination != nil
   }
 
-  /// Chosen from the route's overview: the next points chosen on the map or found go after the finish, until
-  /// the user is done.
+  /// Chosen from the route's overview: the next place chosen goes after the finish, one at a time, as on the phone.
   @Published var isAppending = false
 
-  /// The end of the route to choose while the other is chosen, or the next destination while they are added.
+  /// The end of the route to choose while the other is chosen, or the next destination while one is added.
   var wantedPoint: PointKind? {
     if waitingDestination != nil {
       return .start
     }
-    // The points are added one after another, the route rebuilt after each.
-    if isAppending, destination != nil {
+    if isAppending, canAppendDestination {
       return .finish
     }
     return startPoint != nil && destination == nil && phase == .idle ? .finish : nil
@@ -404,6 +402,7 @@ final class Navigator: ObservableObject {
 
   func appendDestination(name: String, coordinate: CLLocationCoordinate2D) {
     guard canAppendDestination, let destination else { return }
+    isAppending = false
     build(to: Destination(name: name, coordinate: coordinate, type: destination.type), from: planningStart,
           stops: stops + [Stop(name: destination.name, coordinate: destination.coordinate)])
   }
