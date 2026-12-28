@@ -57,6 +57,7 @@
 
 /* ROADS AND TRANSPORT */
 
+@cycleway: #7D86CF;
 @ferry: #6A9FBE;
 
 /* LABELS */

@@ -146,6 +146,8 @@ TextStyle ToTextStyle(drule::CaptionDef const & def, double visualScale)
 // Several routes take turns along one band; more than three are not told apart (our choice).
 size_t constexpr kMaxTrailColors = 3;
 float constexpr kTrailsOpacity = 0.62f;
+// The bright dashes of Neon Blue's paths would be seen before the band under them.
+ColorArgb constexpr kNeonPathOnTrailAlpha = 0x70;
 // Over the relief, under every road.
 double constexpr kTrailsDepth = kShadeDepth + 0.5;
 
@@ -534,7 +536,9 @@ private:
           continue;
         rule = GetTrailRoads(roadStyle).m_footway;
       }
-      LineStyle const style = ToLineStyle(*rule, m_params.m_visualScale);
+      LineStyle style = ToLineStyle(*rule, m_params.m_visualScale);
+      if (!trails.empty() && isPath && roadStyle == MapStyleOutdoorsNeonBlue)
+        style.m_color = (style.m_color & 0xFFFFFF) | (kNeonPathOnTrailAlpha << 24);
       roadWidth = std::max(roadWidth, style.m_width);
       if (m_zoom <= kNoPathsMaxZoom && (isPath || isCalmed) && !style.m_dashes.empty())
         continue;

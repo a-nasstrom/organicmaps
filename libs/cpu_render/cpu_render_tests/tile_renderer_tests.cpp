@@ -297,6 +297,10 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_NoPathsFromAfar)
   TEST_GREATER(countLines(12, {}), 0, ());
 }
 
+// Of the phone and of the watches.
+MapStyle constexpr kOutdoorStyles[] = {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue,
+                                       MapStyleOutdoorsRoadster};
+
 LineLayerPrimitive const * GetTrails(DisplayList const & list)
 {
   LineLayerPrimitive const * trails = nullptr;
@@ -332,11 +336,17 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
       TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
       TEST_NOT_EQUAL(list.m_backgroundColor, dark.m_backgroundColor, (style, zoom));
 
-      // The roads over the trails keep the colors of the style, but the cycleways.
+      // The roads over the trails keep the colors of the style, but the cycleways; of a path only the alpha may change.
       auto roads = GetLineColors(render(style, false /* trails */, zoom));
       std::erase_if(roads, [cycleway = GetRoadColor(style, zoom, "cycleway")](ColorArgb c)
       { return (c | 0xFF000000) == cycleway; });
-      auto const all = GetLineColors(list);
+      auto all = GetLineColors(list);
+      for (auto * colors : {&roads, &all})
+      {
+        for (auto & color : *colors)
+          color |= 0xFF000000;
+        std::sort(colors->begin(), colors->end());
+      }
       TEST(std::includes(all.begin(), all.end(), roads.begin(), roads.end()), (style, zoom));
       trails += GetTrails(list) != nullptr;
     }
@@ -359,8 +369,7 @@ UNIT_TEST(TileRenderer_SoftenTrailColor)
 {
   dp::Color const red(255, 0, 0), yellow(255, 255, 0), blue(0, 0, 255);
   auto const soft = [](dp::Color color, MapStyle style) { return dp::Color2HSL(SoftenTrailColor(color, style)); };
-  for (auto const style :
-       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  for (auto const style : kOutdoorStyles)
   {
     TEST_ALMOST_EQUAL_ABS(soft(red, style).s, 0.65f, 0.02f, (style));
     // Where the map around is of the same color, the trail's stays stronger.
@@ -417,8 +426,7 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_Trails)
 UNIT_CLASS_TEST(TileRendererTest, TileRenderer_CyclewaysOfTrails)
 {
   int constexpr kZoom = 14;
-  for (auto const style :
-       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  for (auto const style : kOutdoorStyles)
   {
     classificator::EnsureStyleLoaded(style);
     TileRenderer::Params params;
@@ -445,6 +453,33 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_CyclewaysOfTrails)
     TEST_LESS(cycleways, plainCycleways, (style));
     TEST_GREATER(footways, plainFootways, (style));
     TEST_LESS_OR_EQUAL(footways - plainFootways, plainCycleways - cycleways, (style));
+  }
+}
+
+// The bright dashes of Neon Blue's paths are translucent on a trail's band, and only there.
+UNIT_CLASS_TEST(TileRendererTest, TileRenderer_PathsOnTrails)
+{
+  int constexpr kZoom = 14;
+  auto const center = TileAt(m_cityCenter, kZoom);
+  for (auto const style : kOutdoorStyles)
+  {
+    classificator::EnsureStyleLoaded(style);
+    auto const countPale = [&](bool trails)
+    {
+      TileRenderer::Params params;
+      params.m_style = style;
+      params.m_relations.hiking = params.m_relations.cycling = trails;
+      TileRenderer const renderer(m_dataSource, params);
+      size_t count = 0;
+      for (int dx = -2; dx <= 2; ++dx)
+        for (int dy = -2; dy <= 2; ++dy)
+          for (auto const & primitive : renderer.Render({center.m_x + dx, center.m_y + dy, kZoom}).m_geometry)
+            if (auto const * line = std::get_if<LinePrimitive>(&primitive); line && !line->m_style.m_dashes.empty())
+              count += (line->m_style.m_color >> 24) == 0x70;
+      return count;
+    };
+    TEST_EQUAL(countPale(false /* trails */), 0, (style));
+    TEST_EQUAL(countPale(true /* trails */) > 0, style == MapStyleOutdoorsNeonBlue, (style));
   }
 }
 

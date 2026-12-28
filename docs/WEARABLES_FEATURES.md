@@ -2002,6 +2002,7 @@ Rules:
 - A cycleway with a trail is drawn over the band as a footway, a path for bicycles by its own dashes alone: their blue or
   violet line fights with the band. Without a trail they stay as they are. The phone's styles are not touched.
 - A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
+- The dashes of a path on a trail's band are translucent in Neon Blue: at full strength they hide the band.
 - Every fifth contour line is bolder and has its height, the rest are thin, pale and without one. A line each 200 m
   at zoom 11 and 12, then 100, 50, 20 and from zoom 16 on 10 m; in feet 500, 200, 100, 50 and 20 (`kContourSteps`).
 
@@ -2014,7 +2015,7 @@ Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt
 
 Tests: `TileRenderer_NoPathsFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`, `TileRenderer_TrailBand`,
 `TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
-`TileRenderer_CyclewaysOfTrails`, `TileRenderer_LineChains`, `Contours_*`,
+`TileRenderer_CyclewaysOfTrails`, `TileRenderer_PathsOnTrails`, `TileRenderer_LineChains`, `Contours_*`,
 `Terrain_WatchStyles`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`,
 `TileRasterizerTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The
 trails: two on one path at 46.6111, 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15), a red
