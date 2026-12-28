@@ -53,4 +53,16 @@
     <member type='relation' ref='300' role='' />
     <tag k='type' v='superroute' /><tag k='route' v='hiking' /><tag k='name' v='Super' />
   </relation>
+  <relation id='700' version='1'>
+    <member type='way' ref='12' role='' />
+    <tag k='type' v='route' /><tag k='route' v='bicycle;hiking' />
+  </relation>
+  <relation id='800' version='1'>
+    <member type='way' ref='12' role='' />
+    <tag k='type' v='route' /><tag k='route' v='nordic_walking' />
+  </relation>
+  <relation id='900' version='1'>
+    <member type='way' ref='12' role='' />
+    <tag k='type' v='route' /><tag k='route' v='canyoning' />
+  </relation>
 </osm>

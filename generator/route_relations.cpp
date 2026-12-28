@@ -34,14 +34,18 @@ public:
 
   static std::optional<Type> GetType(std::string_view route)
   {
+    // The first type is the main one: "bicycle;hiking".
+    route = route.substr(0, route.find(';'));
     static std::pair<std::string_view, Type> constexpr kTypes[] = {
         {"foot", Type::Foot},
         {"walking", Type::Foot},
+        {"nordic_walking", Type::Foot},
         {"hiking", Type::Hiking},
         {"bicycle", Type::Bicycle},
         {"mtb", Type::MTB},
         {"bus", Type::Bus},
         {"train", Type::Train},
+        {"shuttle_train", Type::Train},
         {"tram", Type::Tram},
         {"trolleybus", Type::Trolleybus},
         {"ferry", Type::Ferry},

@@ -31,11 +31,13 @@ UNIT_CLASS_TEST(TestRawGenerator, RouteRelations)
   FeaturesLoaderGuard guard(dataSource, mwmId);
 
   auto const osmIds = feature::FeaturesOffsetsTable::Load(guard.GetContainer(), RELATION_OSMIDS_FILE_TAG);
-  TEST_EQUAL(osmIds->size(), 3, ("Neither roads, superroutes nor routes without features"));
-  uint32_t const parentIdx = 0, hikingIdx = 1, mtbIdx = 2;
+  TEST_EQUAL(osmIds->size(), 5, ("Neither roads, superroutes nor routes without features"));
+  uint32_t const parentIdx = 0, hikingIdx = 1, mtbIdx = 2, bicycleIdx = 3, nordicIdx = 4;
   TEST_EQUAL(osmIds->GetFeatureOffset(parentIdx), 100, ());
   TEST_EQUAL(osmIds->GetFeatureOffset(hikingIdx), 300, ());
   TEST_EQUAL(osmIds->GetFeatureOffset(mtbIdx), 400, ());
+  TEST_EQUAL(osmIds->GetFeatureOffset(bicycleIdx), 700, ());
+  TEST_EQUAL(osmIds->GetFeatureOffset(nordicIdx), 800, ());
 
   // Features know their relations.
   std::map<std::string, uint32_t> features;
@@ -53,7 +55,7 @@ UNIT_CLASS_TEST(TestRawGenerator, RouteRelations)
   }
   TEST_EQUAL(relations["A"], Ids(), ());
   TEST_EQUAL(relations["B"], Ids({hikingIdx, mtbIdx}), ());
-  TEST_EQUAL(relations["C"], Ids({hikingIdx}), ());
+  TEST_EQUAL(relations["C"], Ids({hikingIdx, bicycleIdx, nordicIdx}), ());
   TEST_EQUAL(relations["Post"], Ids({hikingIdx}), ());
 
   // Members keep the order of the route, repeated ones too.
@@ -71,6 +73,9 @@ UNIT_CLASS_TEST(TestRawGenerator, RouteRelations)
   auto const mtb = guard.GetRelation(mtbIdx);
   TEST(mtb.GetType() == Relation::Type::MTB, ());
   TEST_EQUAL(mtb.GetColor().GetRGBA(), 0x102030FF, ("colour is preferred over osmc:symbol"));
+
+  TEST(guard.GetRelation(bicycleIdx).GetType() == Relation::Type::Bicycle, ("The first of several types"));
+  TEST(guard.GetRelation(nordicIdx).GetType() == Relation::Type::Foot, ());
 
   auto const parent = guard.GetRelation(parentIdx);
   TEST(parent.GetMembers().empty(), ());
