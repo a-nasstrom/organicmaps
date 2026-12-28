@@ -212,6 +212,20 @@ LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD 
   return ChooseEntry(std::move(lines), followed, isEndNearer != isReversed, user, fromStart, isReversed);
 }
 
+std::optional<TrailPoint> GetNearestTrailPoint(std::vector<kml::TrackGeometry> const & lines, m2::PointD const & user)
+{
+  std::optional<TrailPoint> best;
+  for (auto const & line : lines)
+  {
+    if (line.size() < 2)
+      continue;
+    auto const nearest = FindNearest(line, user);
+    if (!best || nearest.m_meters < best->m_meters)
+      best = {nearest.m_point, nearest.m_meters};
+  }
+  return best;
+}
+
 Guidance::Guidance(std::shared_ptr<routing::Route> route, routing::VehicleType type,
                    std::shared_ptr<routing::Route> approach)
   : m_type(type)

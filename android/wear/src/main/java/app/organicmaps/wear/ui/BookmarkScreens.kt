@@ -283,7 +283,7 @@ private fun DeleteDialog(visible: Boolean, name: String, onDismiss: () -> Unit, 
     ConfirmDialog(visible, stringResource(R.string.delete), onDismiss, name.ifEmpty { "–" }, onDelete)
 }
 
-private fun ListRows.showOnMapRow(onClick: () -> Unit) {
+internal fun ListRows.showOnMapRow(onClick: () -> Unit) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = onClick,
@@ -294,14 +294,14 @@ private fun ListRows.showOnMapRow(onClick: () -> Unit) {
     }
 }
 
-// On foot or by bicycle, as the watchOS app's RouteTypeButtons.
+/** On foot or by bicycle, the usual way there [first], as the watchOS app's RouteTypeButtons. */
 @Composable
-private fun TypeButtons(onType: (RouteType) -> Unit) {
+internal fun TypeButtons(first: RouteType = RouteType.PEDESTRIAN, onType: (RouteType) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        RouteType.TRAVELLED.forEach { type ->
+        RouteType.TRAVELLED.sortedByDescending { it == first }.forEach { type ->
             FilledTonalIconButton(onClick = {
                 onType(type)
             }) { Icon(painterResource(type.icon), contentDescription = stringResource(type.title)) }

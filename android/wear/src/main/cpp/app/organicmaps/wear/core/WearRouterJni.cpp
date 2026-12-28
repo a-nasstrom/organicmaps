@@ -14,6 +14,7 @@
 
 #include <jni.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <ctime>
@@ -470,6 +471,23 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeT
     entry = mercator::FromLatLon(lat, lon);
   return router_jni::ToJavaBytes(env, router_jni::Router(handle).GetTrail(router_jni::ToStdString(env, map),
                                                                           static_cast<uint32_t>(relation), entry));
+}
+
+// Its latitude and longitude and whether the user is on the trail; empty when the trail cannot be read.
+JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeTrailPoint(JNIEnv * env, jclass,
+                                                                                            jlong handle, jstring map,
+                                                                                            jint relation, jdouble lat,
+                                                                                            jdouble lon)
+{
+  auto const point = router_jni::Router(handle).GetTrailPoint(
+      router_jni::ToStdString(env, map), static_cast<uint32_t>(relation), mercator::FromLatLon(lat, lon));
+  if (!point)
+    return env->NewDoubleArray(0);
+  auto const latLon = mercator::ToLatLon(point->m_point);
+  std::array<jdouble, 3> const values = {latLon.m_lat, latLon.m_lon, point->IsOnTrail() ? 1.0 : 0.0};
+  auto const result = env->NewDoubleArray(values.size());
+  env->SetDoubleArrayRegion(result, 0, values.size(), values.data());
+  return result;
 }
 
 // `progress` is told the share done, on the same thread.

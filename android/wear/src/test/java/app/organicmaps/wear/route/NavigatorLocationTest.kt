@@ -29,6 +29,7 @@ class NavigatorLocationTest {
     private val workout = mock(Workout::class.java).also { `when`(it.way).thenReturn(WayDone()) }
     private val renderer = mock(MapRenderer::class.java)
     private val model = mock(MapModel::class.java)
+    private val trail = Trail("Andorra", 42, "GR 7", TrailKind.BICYCLE, 0, 320.0)
     private var asked = 0
     private var retry: (() -> Unit)? = null
     private val navigator =
@@ -153,6 +154,33 @@ class NavigatorLocationTest {
             .write(File(context.filesDir, "workout.route"))
         navigator.resumeRecovered()
         return line to approach
+    }
+
+    // "To here" of a trail waits as a place's, knowing the trail: its nearest point is of the start to come.
+    @Test
+    fun aTrailWaitsForTheStart() {
+        val far = TrailGoal.Found(46.63, 14.28, isOnTrail = false)
+        assertTrue(navigator.routeTo(trail, far))
+        val waiting = checkNotNull(navigator.waitingDestination)
+        assertEquals("GR 7", waiting.name)
+        assertEquals(trail, waiting.trail)
+        assertEquals(RouteType.BICYCLE, navigator.type)
+        // Near the map's middle, not the user.
+        assertTrue(navigator.routeTo(trail, far.copy(isOnTrail = true)))
+        assertFalse(navigator.trailGoal.isToldOnTrail)
+    }
+
+    @Test
+    fun onTheTrailNoRouteIsBuilt() {
+        `when`(model.myPosition()).thenReturn(46.63 to 14.28)
+        assertFalse(navigator.routeTo(trail, TrailGoal.Found(46.63, 14.28, isOnTrail = true)))
+        assertTrue(navigator.trailGoal.isToldOnTrail)
+        assertEquals(Navigator.Phase.IDLE, navigator.phase)
+        assertNull(navigator.waitingDestination)
+        assertTrue(navigator.routeTo(trail, TrailGoal.Found(46.63, 14.29, isOnTrail = false)))
+        assertEquals(Navigator.Phase.BUILDING, navigator.phase)
+        assertEquals("GR 7", navigator.destination?.name)
+        assertNull(navigator.destination?.trail)
     }
 
     // A changed route leaves the map where the user looks; a new one is shown whole, also changed before it is built.

@@ -48,11 +48,12 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
 }
 
 /// Screens pushed over the map.
-/// Trails under a tap on the map, the one shown, and where the user tapped: the route starts there.
+/// Trails under a tap on the map, the one shown, and where the user tapped: the way along it starts there. One from the
+/// list was not tapped.
 struct TrailPreview {
   var trails: [WatchTrail]
-  var index: Int
-  var entry: CLLocationCoordinate2D
+  var index = 0
+  var entry: CLLocationCoordinate2D?
 
   var trail: WatchTrail { trails[index] }
 
@@ -116,8 +117,7 @@ enum Screen: Hashable {
   case trails
   /// Maps to download from the servers; a group of them, or the root for nil.
   case download(String?)
-  /// A trail by its index in the last search.
-  case trail(Int)
+  case trail(WatchTrail)
   /// The built route before the start.
   case routeOverview
   case navigationStats
@@ -846,8 +846,7 @@ final class AppModel: ObservableObject {
       selection = SelectedPlace(name: nil, coordinate: tap.coordinate, isLongTapped: true)
       map.slide(to: tap.coordinate)
     } else {
-      trails = found
-      trailPreview = TrailPreview(trails: found, index: 0, entry: tap.coordinate)
+      trailPreview = TrailPreview(trails: found, entry: tap.coordinate)
       // Where the finger was on the trail.
       map.slide(to: tap.coordinate)
     }
@@ -950,17 +949,12 @@ final class AppModel: ObservableObject {
   }
 
   @Published private(set) var previewElevation: WatchElevation?
-  /// The trail whose screen is open, highlighted as the phone does while its place page is open.
-  private var openedTrail: WatchTrail? {
-    didSet { updateHighlight() }
-  }
-
   /// The trail whose route is being planned, shown until the route is drawn.
   private var plannedTrail: WatchTrail? {
     didSet { updateHighlight() }
   }
 
-  /// A trail or a navigation's way shown on the map, highlighted until a tap there or "Hide".
+  /// A navigation's way shown on the map, highlighted until a tap there or "Hide".
   private var shownLines: (lines: [WatchPolyline], argb: UInt32)? {
     didSet {
       if shownLines == nil {
@@ -1124,20 +1118,9 @@ final class AppModel: ObservableObject {
     trails = await navigator.trails(near: center)
   }
 
-  /// The trail's screen opened: the trail is highlighted while it is open.
-  func open(_ trail: WatchTrail) {
-    openedTrail = trail
-  }
-
-  func close(_ trail: WatchTrail) {
-    if openedTrail === trail {
-      openedTrail = nil
-    }
-  }
-
-  /// Highlights in its color the trail tapped, open or being planned, otherwise the way shown, if any.
+  /// Highlights in its color the trail with the card or being planned, otherwise the way shown, if any.
   private func updateHighlight() {
-    let trail = trailPreview?.trail ?? openedTrail ?? plannedTrail
+    let trail = trailPreview?.trail ?? plannedTrail
     guard let trail else {
       map.highlight(trail: shownLines?.lines ?? [], argb: shownLines?.argb ?? 0)
       return
@@ -1145,22 +1128,57 @@ final class AppModel: ObservableObject {
     Task {
       let lines = await navigator.lines(of: trail)
       // Another one may be highlighted by now.
-      guard (trailPreview?.trail ?? openedTrail ?? plannedTrail) === trail else { return }
+      guard (trailPreview?.trail ?? plannedTrail) === trail else { return }
       map.highlight(trail: lines, argb: trail.argb)
     }
   }
 
-  /// Shows the whole trail on the map in its color.
-  func show(_ trail: WatchTrail) async {
-    let lines = await navigator.lines(of: trail)
-    guard !lines.isEmpty else { return }
-    shownLines = (lines, trail.argb)
-    showOnMap(lines.flatMap(\.latLons))
+  /// A trail of the list on the map with its card, as one tapped there.
+  func open(_ trail: WatchTrail) {
+    closePlace()
+    pin = nil
+    shownLines = nil
+    trailPreview = TrailPreview(trails: [trail])
+    showWhole(trail)
   }
 
-  /// Guidance along the trail from its end nearer to the user.
+  /// The trail with the card on the screen from end to end.
+  func showWhole(_ trail: WatchTrail) {
+    path.removeAll()
+    Task {
+      let lines = await navigator.lines(of: trail)
+      // Not over what was opened meanwhile.
+      guard !lines.isEmpty, trailPreview?.trail === trail else { return }
+      showOnMap(lines.flatMap(\.latLons))
+    }
+  }
+
+  /// What the trail's main button does, as the first of a place's (wearable::screen::GetPlaceActions); nil while the
+  /// route is followed.
+  var trailAction: WatchPlaceAction? {
+    guard navigator.canChangeRoute else { return nil }
+    return navigator.isAppending && navigator.canAppendDestination ? .addDestination : .routeTo
+  }
+
+  /// "To here" of a trail, a place on the map: to its point nearest to where the way comes from. On it already, that is
+  /// told and nothing changes.
+  func route(to trail: WatchTrail) {
+    path.removeAll()
+    Task {
+      let point = await navigator.point(of: trail, from: navigator.wayFrom ?? map.center)
+      // Its card closed or another's meanwhile.
+      guard let point, trailPreview?.trail === trail, navigator.changeDestination(to: trail, at: point) else { return }
+      dropShown()
+      closePlace()
+      if navigator.phase == .building {
+        plannedTrail = trail
+      }
+    }
+  }
+
+  /// Guidance along the trail from its end nearer to the user, in its direction or reversed.
   /// From the tapped point of the trail when it was picked on the map, as on the phone.
-  func follow(_ trail: WatchTrail, type: WatchRouteType) {
+  func follow(_ trail: WatchTrail, type: WatchRouteType, reverse: Bool) {
     // The map and the progress of planning at once.
     let entry = trailPreview?.trail === trail ? trailPreview?.entry : nil
     path.removeAll()
@@ -1168,7 +1186,7 @@ final class AppModel: ObservableObject {
     if map.myLocation != nil {
       trailPreview = nil
     }
-    navigator.follow(trail: trail, type: type, from: map.myLocation, entry: entry)
+    navigator.follow(trail: trail, type: type, from: map.myLocation, entry: entry, reverse: reverse)
     if navigator.phase == .building {
       plannedTrail = trail
     }

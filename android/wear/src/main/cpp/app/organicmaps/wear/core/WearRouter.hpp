@@ -132,6 +132,9 @@ public:
   // See Trail.readAll and TrailShape.read in Kotlin for the layouts.
   std::vector<uint8_t> FindTrails(m2::PointD const & center, double radiusMeters);
   std::vector<uint8_t> GetTrail(std::string const & map, uint32_t relation, std::optional<m2::PointD> const & entry);
+  // "To here" of the trail; none when it cannot be read.
+  std::optional<wearable::TrailPoint> GetTrailPoint(std::string const & map, uint32_t relation,
+                                                    m2::PointD const & user);
   // See Loop.readAll in Kotlin; `grade` 0 for any, the bearing in degrees, negative for any.
   std::vector<uint8_t> FindLoops(RouteType type, m2::PointD const & start, double lengthMeters, int grade,
                                  double bearing, std::function<void(double)> const & onProgress);

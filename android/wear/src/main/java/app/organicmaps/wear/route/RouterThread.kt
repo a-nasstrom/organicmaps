@@ -8,6 +8,8 @@ import android.os.PowerManager
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.map.MapRenderer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.Executors
 
 /** The native router on its own thread, one work at a time; made with the first one, on the map's data. */
@@ -96,6 +98,15 @@ internal class RouterThread(
         if (router == 0L) return null
         val way = RouterNative.nativeWayTo(router, routeMeters)
         return if (way.isEmpty()) null else way[0] to way[1]
+    }
+
+    /** The surfaces and the ways an earlier workout went along; nothing off the roads. */
+    fun compositionOf(way: WorkoutSummary, onResult: (Composition?) -> Unit) {
+        if (!way.track.isShown) return
+        run({ handle ->
+            val bytes = RouterNative.nativeWayComposition(handle, way.track.latLons, way.track.starts)
+            Composition.read(ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN))
+        }, onResult)
     }
 
     /** The paces learned on foot and by bicycle are kept for the next start of the app. */

@@ -428,6 +428,10 @@
     <string name="watch_clear_direction">Noņemt virzienu</string>
     <!-- Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. -->
     <string name="watch_point_reached">Esat pie punkta</string>
+    <!-- Watch apps: shown for a few seconds over the map when the user asks for a route to a hiking or cycling trail and is on it already: no route is built. Short. -->
+    <string name="watch_on_trail">Jau esat uz takas</string>
+    <!-- Watch apps: the header of the part of a trail's page with the buttons that start a route along the trail, on foot or by bicycle; not to the trail (see p2p_to_here). -->
+    <string name="watch_follow_trail">Iet pa taku</string>
     <!-- Watch apps settings: the header of the section of what the map's screen shows during a walk or a ride: the panel, the compass, the zoom buttons, the appearance. Short; see watch_outing. -->
     <string name="watch_outing_screen">Ekrāns ceļā</string>
     <!-- Watch apps settings: the panel with the speed, the next turn and the distance left over the map during a walk or a ride; its values: watch_panel_usual, watch_panel_minimal. -->

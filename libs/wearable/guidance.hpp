@@ -66,6 +66,22 @@ LineToFollow ChooseTrackEntry(kml::TrackGeometry const & track, m2::PointD const
 LineToFollow ChooseTrailEntry(std::vector<kml::TrackGeometry> lines, m2::PointD const & user, bool fromStart,
                               bool isReversed = false);
 
+// "To here" of a trail: the point of its lines nearest to where the user comes from, straight; the router takes it to a
+// road from there. Nearer than this the user is on the trail and no route is built, as a stop is reached.
+double constexpr kOnTrailMeters = 25;
+
+struct TrailPoint
+{
+  bool IsOnTrail() const { return m_meters < kOnTrailMeters; }
+
+  m2::PointD m_point;
+  double m_meters = 0;
+};
+
+// Of all the lines: the map has a trail in pieces, and those of the neighbour maps with it (RouteBuilder::BuildTrail).
+// None without a line.
+std::optional<TrailPoint> GetNearestTrailPoint(std::vector<kml::TrackGeometry> const & lines, m2::PointD const & user);
+
 // A part of a way back whose walked way is not known (WayBack::m_breaks), from and to in meters along the route.
 struct RouteBreak
 {

@@ -258,6 +258,22 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @end
 
+@implementation MWMWatchTrailPoint
+
+- (instancetype)initWithPoint:(wearable::TrailPoint const &)point
+{
+  self = [super init];
+  if (self)
+  {
+    auto const latLon = mercator::ToLatLon(point.m_point);
+    _coordinate = CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
+    _isOnTrail = point.IsOnTrail();
+  }
+  return self;
+}
+
+@end
+
 @interface MWMWatchElevation ()
 @property(nonatomic, nullable) NSNumber * entryDistance;
 @end
@@ -1029,6 +1045,13 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   for (auto const & trail : found)
     [trails addObject:[[MWMWatchTrail alloc] initWithTrail:trail]];
   return trails;
+}
+
+- (MWMWatchTrailPoint *)pointOfTrail:(MWMWatchTrail *)trail nearestTo:(CLLocationCoordinate2D)user
+{
+  auto const nearest = wearable::GetNearestTrailPoint(_builder->BuildTrail(trail.relation),
+                                                      mercator::FromLatLon(user.latitude, user.longitude));
+  return nearest ? [[MWMWatchTrailPoint alloc] initWithPoint:*nearest] : nil;
 }
 
 - (NSArray<NSData *> *)linesOfTrail:(MWMWatchTrail *)trail
