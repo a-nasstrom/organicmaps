@@ -2,6 +2,10 @@
 
 #include "generator/srtm_parser.hpp"
 
+#include "platform/platform_tests_support/scoped_file.hpp"
+
+#include <string>
+
 using namespace generator;
 
 namespace
@@ -27,5 +31,41 @@ UNIT_TEST(FilenameTests)
 
   name = GetBase({-34.622358, -58.383654});
   TEST_EQUAL(name, "S35W059", ());
+}
+
+UNIT_TEST(SrtmTile_Interpolation)
+{
+  size_t constexpr kSide = 3601;
+  // From the north to the south, from the west to the east, big-endian.
+  std::string data(kSide * kSide * 2, 0);
+  auto const set = [&data](size_t x, size_t y, geometry::Altitude height)
+  {
+    size_t const i = ((kSide - 1 - y) * kSide + x) * 2;
+    data[i] = static_cast<char>(static_cast<uint16_t>(height) >> 8);
+    data[i + 1] = static_cast<char>(height & 0xFF);
+  };
+  set(10, 20, 100);
+  set(11, 20, 200);
+  set(10, 21, 300);
+  set(11, 21, -400);
+  set(3600, 3600, 500);
+  set(100, 100, 40);
+  set(101, 100, geometry::kInvalidAltitude);
+
+  platform::tests_support::ScopedFile const file("S36W013.hgt", data);
+  SrtmTile tile;
+  tile.Init("" /* dir */, {-35.5, -12.5});
+  TEST(tile.IsValid(), ());
+
+  auto const height = [&tile](double x, double y) { return tile.GetHeight({-36 + y / 3600, -13 + x / 3600}); };
+  TEST_EQUAL(height(10, 20), 100, ());
+  TEST_EQUAL(height(11, 21), -400, ());
+  TEST_EQUAL(height(10.25, 20), 125, ());
+  TEST_EQUAL(height(10, 20.5), 200, ());
+  TEST_EQUAL(height(10.5, 20.5), 50, ());
+  TEST_EQUAL(height(3599.999999, 3599.999999), 500, ());
+  // The nearest node when there is a void.
+  TEST_EQUAL(height(100.4, 100), 40, ());
+  TEST_EQUAL(height(100.6, 100), geometry::kInvalidAltitude, ());
 }
 }  // namespace

@@ -23,7 +23,7 @@ public:
   void Init(std::string const & dir, ms::LatLon const & coord);
 
   inline bool IsValid() const { return m_valid; }
-  // Returns height in meters at |coord| or kInvalidAltitude.
+  // Returns height in meters at |coord|, interpolated between the nodes, or kInvalidAltitude.
   geometry::Altitude GetHeight(ms::LatLon const & coord) const;
   // The same for a node of the tile, |x| from the west and |y| from the south.
   geometry::Altitude GetHeightByIndex(size_t x, size_t y) const;

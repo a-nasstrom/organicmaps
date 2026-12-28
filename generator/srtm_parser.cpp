@@ -8,10 +8,12 @@
 #include "base/file_name_utils.hpp"
 #include "base/logging.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <utility>
 
 namespace generator
 {
@@ -109,21 +111,28 @@ geometry::Altitude SrtmTile::GetHeight(ms::LatLon const & coord) const
   if (!IsValid())
     return geometry::kInvalidAltitude;
 
-  double ln = coord.m_lon - static_cast<int>(coord.m_lon);
-  if (ln < 0)
-    ln += 1;
-  double lt = coord.m_lat - static_cast<int>(coord.m_lat);
-  if (lt < 0)
-    lt += 1;
-  lt = 1 - lt;  // from North to South
+  auto const split = [](double degrees)
+  {
+    double const pos = (degrees - std::floor(degrees)) * kArcSecondsInDegree;
+    size_t const index = std::min(static_cast<size_t>(pos), kArcSecondsInDegree - 1);
+    return std::pair(index, pos - index);
+  };
+  auto const [x, dx] = split(coord.m_lon);
+  auto const [y, dy] = split(coord.m_lat);
 
-  auto const row = std::lround(kArcSecondsInDegree * lt);
-  auto const col = std::lround(kArcSecondsInDegree * ln);
-
-  size_t const ix = row * (kArcSecondsInDegree + 1) + col;
-
-  CHECK_LESS(ix, Size(), (coord));
-  return ReverseByteOrder(Data()[ix]);
+  // Points of a road are closer to each other than the samples: the nearest sample makes steep steps of a slope.
+  double sum = 0;
+  for (size_t const i : {0, 1})
+  {
+    for (size_t const j : {0, 1})
+    {
+      auto const height = GetHeightByIndex(x + i, y + j);
+      if (height == geometry::kInvalidAltitude)
+        return GetHeightByIndex(x + std::lround(dx), y + std::lround(dy));
+      sum += height * (i == 0 ? 1 - dx : dx) * (j == 0 ? 1 - dy : dy);
+    }
+  }
+  return static_cast<geometry::Altitude>(std::lround(sum));
 }
 
 geometry::Altitude SrtmTile::GetHeightByIndex(size_t x, size_t y) const
