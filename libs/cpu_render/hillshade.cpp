@@ -12,6 +12,11 @@
 #include <limits>
 #include <vector>
 
+// Every watch target builds this file; in Debug nothing else would tell.
+#if defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__
+#error "The watches' code needs -fno-finite-math-only: NaN is a value that is not known"
+#endif
+
 namespace cpu_render
 {
 namespace

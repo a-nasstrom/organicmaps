@@ -22,6 +22,9 @@ set(SRC
 )
 
 omim_add_library(${PROJECT_NAME} ${SRC})
+# NaN is "not known" in the watches' code, but the global -ffast-math lets std::isnan fold to false. PUBLIC, so that
+# libs/wearable, the Wear OS bridge and the tests get it too; Watch.xcodeproj sets the same.
+target_compile_options(${PROJECT_NAME} PUBLIC $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-fno-finite-math-only>)
 target_link_libraries(${PROJECT_NAME}
   PUBLIC
     indexer
