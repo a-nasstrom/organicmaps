@@ -15,9 +15,11 @@
 #include <compare>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 class DataSource;
@@ -77,6 +79,23 @@ private:
   double m_length = 0;
   LinePart m_part;
   std::vector<LinePart> m_parts;
+};
+
+// Joins lines of one color and width that meet at their ends: a map's roads are mostly of two or three points, and a
+// wide line costs the most by its ends.
+class LineChains
+{
+public:
+  // Without dashes: a line may be turned.
+  void Add(LinePrimitive && line);
+  std::vector<LinePrimitive> Finish() { return std::move(m_lines); }
+
+private:
+  using End = std::tuple<float, float, ColorArgb, float>;
+
+  std::vector<LinePrimitive> m_lines;
+  // The line that ends there.
+  std::map<End, size_t> m_ends;
 };
 
 // One band of a road's routes: the first color all along and the others in dashes over it, so that they take turns. The

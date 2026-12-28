@@ -472,6 +472,36 @@ UNIT_TEST(TileRenderer_TrailBand)
   }
 }
 
+UNIT_TEST(TileRenderer_LineChains)
+{
+  LineChains chains;
+  auto const add = [&](std::vector<m2::PointF> points, float width = 2)
+  {
+    LineStyle style;
+    style.m_width = width;
+    chains.Add({std::move(points), style});
+  };
+  // Whichever way the lines go.
+  add({{0, 0}, {1, 0}});
+  add({{2, 0}, {1, 0}});
+  add({{-1, 0}, {0, 0}});
+  // Another width, a third line at a meeting, one apart.
+  add({{2, 0}, {3, 0}}, 5);
+  add({{1, 0}, {1, 1}});
+  add({{7, 7}, {8, 8}, {9, 7}});
+  // A ring closed by its last line, and one more from where it closed.
+  add({{9, 7}, {7, 7}});
+  add({{7, 7}, {7, 9}});
+  auto const lines = chains.Finish();
+  std::vector<std::vector<m2::PointF>> points;
+  for (auto const & line : lines)
+    points.push_back(line.m_points);
+  std::vector<std::vector<m2::PointF>> const expected = {
+      {{2, 0}, {1, 0}, {0, 0}, {-1, 0}}, {{2, 0}, {3, 0}}, {{1, 0}, {1, 1}}, {{7, 7}, {8, 8}, {9, 7}, {7, 7}, {7, 9}}};
+  TEST_EQUAL(points, expected, ());
+  TEST(chains.Finish().empty(), ());
+}
+
 // The dashes of the trails go on from a tile to its neighbour.
 UNIT_TEST(TileRenderer_DashesAcrossTiles)
 {

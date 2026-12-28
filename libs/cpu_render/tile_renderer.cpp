@@ -24,13 +24,17 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/assert.hpp"
 #include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
+#include <map>
 #include <numbers>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -357,8 +361,12 @@ public:
 
   DisplayList Finish()
   {
-    if (!m_trails.m_lines.empty())
+    auto bands = m_trailBands.Finish();
+    if (!bands.empty())
     {
+      // The dashes go over all the bands.
+      m_trails.m_lines.insert(m_trails.m_lines.begin(), std::make_move_iterator(bands.begin()),
+                              std::make_move_iterator(bands.end()));
       m_trails.m_opacity = kTrailsOpacity;
       m_items.push_back({kTrailsDepth, std::move(m_trails)});
     }
@@ -651,19 +659,30 @@ private:
   }
 
   // The colors of the hiking and cycling routes along a road, in one order on every road.
-  std::vector<ColorArgb> GetTrailColors(FeatureType & f) const
+  std::vector<ColorArgb> GetTrailColors(FeatureType & f)
   {
     std::vector<ColorArgb> colors;
     for (uint32_t const id : f.GetRelations())
-    {
-      auto relation = f.ReadRelation(id);
-      if (auto const type = relation.GetType(); m_params.m_relations.MatchHikingOrCycling(type))
-        colors.push_back(SoftenTrailColor(GetTrailColor(type, relation.GetColor()), MapStyleIsDark(m_params.m_style)));
-    }
+      if (auto const color = GetTrailColor(f, id))
+        colors.push_back(*color);
     base::SortUnique(colors);
     if (colors.size() > kMaxTrailColors)
       colors.resize(kMaxTrailColors);
     return colors;
+  }
+
+  // None for a route of another kind. A route is read once for all its roads in the tile.
+  std::optional<ColorArgb> GetTrailColor(FeatureType & f, uint32_t relationId)
+  {
+    auto const [it, isNew] = m_trailColors.try_emplace({f.GetID().m_mwmId, relationId});
+    if (isNew)
+    {
+      auto relation = f.ReadRelation(relationId);
+      if (auto const type = relation.GetType(); m_params.m_relations.MatchHikingOrCycling(type))
+        it->second =
+            SoftenTrailColor(cpu_render::GetTrailColor(type, relation.GetColor()), MapStyleIsDark(m_params.m_style));
+    }
+    return it->second;
   }
 
   void AddTrails(std::vector<ColorArgb> const & colors, float roadWidth, std::vector<LinePart> const & parts)
@@ -682,7 +701,10 @@ private:
         continue;
       m_trails.m_rect.Add(rect);
       for (auto & line : MakeTrailBand(part, colors, width, static_cast<float>(size.m_dash * scale)))
-        m_trails.m_lines.push_back(std::move(line));
+        if (line.m_style.m_dashes.empty())
+          m_trailBands.Add(std::move(line));
+        else
+          m_trails.m_lines.push_back(std::move(line));
     }
   }
 
@@ -810,7 +832,9 @@ private:
   DisplayList m_list;
   std::vector<Item> m_items;
   LineLayerPrimitive m_trails;
+  LineChains m_trailBands;
   TrailRoads m_trailRoads;
+  std::map<std::pair<MwmSet::MwmId, uint32_t>, std::optional<ColorArgb>> m_trailColors;
 
   ftypes::IsIsolineChecker const & m_isIsoline = ftypes::IsIsolineChecker::Instance();
   ftypes::IsBuildingChecker const & m_isBuilding = ftypes::IsBuildingChecker::Instance();
@@ -879,6 +903,33 @@ m2::PointF LineCutter::ToPx(m2::PointD const & p) const
 {
   return {static_cast<float>((p.x - m_tileRect.minX()) * m_pxPerUnit),
           static_cast<float>((m_tileRect.maxY() - p.y) * m_pxPerUnit)};
+}
+
+void LineChains::Add(LinePrimitive && line)
+{
+  auto & added = line.m_points;
+  auto const key = [&](m2::PointF const & p) { return End{p.x, p.y, line.m_style.m_color, line.m_style.m_width}; };
+  auto it = m_ends.find(key(added.front()));
+  if (it == m_ends.end())
+  {
+    it = m_ends.find(key(added.back()));
+    if (it == m_ends.end())
+    {
+      m_ends[key(added.front())] = m_ends[key(added.back())] = m_lines.size();
+      m_lines.push_back(std::move(line));
+      return;
+    }
+    std::reverse(added.begin(), added.end());
+  }
+
+  size_t const index = it->second;
+  m_ends.erase(it);
+  auto & points = m_lines[index].m_points;
+  if (points.back() != added.front())
+    std::reverse(points.begin(), points.end());
+  ASSERT_EQUAL(points.back(), added.front(), ());
+  points.insert(points.end(), added.begin() + 1, added.end());
+  m_ends[key(points.back())] = index;
 }
 
 std::vector<LinePrimitive> MakeTrailBand(LinePart const & part, std::vector<ColorArgb> const & colors, float width,
