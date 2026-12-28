@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -1386,6 +1387,27 @@ UNIT_TEST(WearBridge_SidePanelIsTheCore)
     TEST_EQUAL(FakeJni::Text(Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(
                    jni.Env(), nullptr, 1'798'000'000, 3600, is24Hours)),
                wearable::screen::GetArrivalText(1'798'000'000, 3600, is24Hours), ());
+}
+
+// What is not known comes to the bridge and leaves it as NaN, in an optimized build too: -ffast-math alone turns it
+// into some number ("off the route, 0 m"). By the bits, whatever this file itself is built with.
+UNIT_TEST(WearBridge_NotKnownStaysNotKnown)
+{
+  uint64_t constexpr kNaNBits = 0x7ff8000000000000;
+  std::vector<double> values(24, 0.0);
+  values[11] = values[12] = 1;  // Recording, on a route.
+  for (size_t const i : {1, 2, 3, 4, 5, 13, 19, 20, 21, 22, 23})
+    std::memcpy(&values[i], &kNaNBits, sizeof(double));
+  FakeJni jni;
+  auto const & panel = FakeJni::Doubles(
+      Java_app_organicmaps_wear_core_SidePanelNative_nativePanel(jni.Env(), nullptr, jni.Doubles(values)));
+  // The heart rate, its zone, the meters to the turn, the progress, the meters to the route.
+  for (size_t const i : {1, 2, 4, 14, 16})
+  {
+    uint64_t bits;
+    std::memcpy(&bits, &panel[i], sizeof(bits));
+    TEST_GREATER(bits << 1, uint64_t{0x7ff} << 53, (i));
+  }
 }
 
 class FakeMeasurer : public cpu_render::TextMeasurer

@@ -303,6 +303,13 @@ tile mode and the shared message fields.
   so renderer logic is tested on Linux and macOS CI without a watch.
 - **Wear OS:** `android/wear` builds `liborganicmaps_wear.so` (`android/wear/src/main/cpp`) from the
   same CMake targets, without `drape` and `map`, for `armeabi-v7a` and `arm64-v8a`.
+- **NaN on the watches.** The project is built with `-ffast-math`, which lets an optimized build take every number for
+  a finite one: `std::isnan` folds to false. In the watches' code NaN is "not known", so `cpu_render`, `wearable`, the
+  Wear OS bridge and the `OMapsWatch` target add `-fno-finite-math-only`; `hillshade.cpp` does not compile without it.
+  The other libraries keep the project's flags: do not pass NaN to them. The tests are built without optimization by
+  default; the same ones in `RelWithDebInfo` tell of such errors (with a JDK there, or the bridge's are left out). Four
+  fail there for another reason, a last bit in exact comparisons: `ActivityJournal_Terrain`, `ActivityJournal_Mark`,
+  `WorkoutSession_FloorAfterSilentStop` and `WearBridge_FixturesDrivenAsTheCore`.
 - **To see how fast the map is**, a debug app with the core optimized (a debug core draws a tile some 5 times slower;
   its asserts are why it stays the default):
   - watchOS, from `iphone`: `xcodebuild -workspace ../xcode/omim.xcworkspace -scheme OMapsWatch -destination
