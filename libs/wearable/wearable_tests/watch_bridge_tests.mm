@@ -13,6 +13,7 @@
 #import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
 #import "MWMWatchSidePanel.h"
+#import "WatchCanvas.hpp"
 
 #import <objc/runtime.h>
 
@@ -494,6 +495,45 @@ void TestSameLine(std::vector<ms::LatLon> const & bridge, std::vector<ms::LatLon
   TEST_EQUAL(bridge.size(), core.size(), ());
   for (size_t i = 0; i < std::min(bridge.size(), core.size()); ++i)
     TEST(bridge[i].EqualDxDy(core[i], 1e-12), (i, bridge[i], core[i]));
+}
+
+// The bands of the trails: one paleness where they cross too, nothing changed beside them, only inside the tile.
+UNIT_TEST(WatchBridge_LineLayer)
+{
+  uint32_t constexpr kSize = 64;
+  auto const line = [](m2::PointF const & from, m2::PointF const & to)
+  {
+    cpu_render::LineStyle style;
+    style.m_color = 0xFFFF0000;
+    style.m_width = 8;
+    return cpu_render::LinePrimitive{{from, to}, style};
+  };
+  cpu_render::LineLayerPrimitive layer;
+  layer.m_opacity = 0.6f;
+  layer.m_lines = {line({-20, 20}, {40, 20}), line({20, -20}, {20, 40})};
+  // Sticks out of the tile, as nothing does from the core: must not be written there.
+  layer.m_rect = {-24, -24, 44, 44};
+  cpu_render::DisplayList list;
+  list.m_tileSizePx = kSize;
+  list.m_backgroundColor = 0xFF204060;
+  list.m_geometry.push_back(layer);
+
+  CGImageRef const image = watch::CreateTileImage(list);
+  CFDataRef const data = CGDataProviderCopyData(CGImageGetDataProvider(image));
+  size_t const rowBytes = CGImageGetBytesPerRow(image);
+  auto const pixel = [&](size_t x, size_t y)
+  {
+    uint8_t const * p = CFDataGetBytePtr(data) + y * rowBytes + x * 4;
+    return p[2] << 16 | p[1] << 8 | p[0];
+  };
+  // 0.6 of the red over the background.
+  TEST_EQUAL(pixel(5, 20), 0xA61A26, ());
+  TEST_EQUAL(pixel(20, 5), pixel(5, 20), ());
+  TEST_EQUAL(pixel(20, 20), pixel(5, 20), ("Not darker where they cross"));
+  TEST_EQUAL(pixel(5, 5), 0x204060, ());
+  TEST_EQUAL(pixel(60, 60), 0x204060, ());
+  CFRelease(data);
+  CGImageRelease(image);
 }
 
 UNIT_TEST(WatchBridge_HandOverAndResumeAreTheCore)
