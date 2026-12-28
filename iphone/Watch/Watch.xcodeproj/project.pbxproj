@@ -2299,6 +2299,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_CPLUSPLUSFLAGS = "$(inherited) -fno-finite-math-only";
 				OTHER_LDFLAGS = (
 					"-lz",
 					"-framework",
@@ -2342,6 +2343,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_CPLUSPLUSFLAGS = "$(inherited) -fno-finite-math-only";
 				OTHER_LDFLAGS = (
 					"-lz",
 					"-framework",
