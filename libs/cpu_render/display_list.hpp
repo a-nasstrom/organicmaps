@@ -35,6 +35,8 @@ struct LineStyle
   float m_width = 1;
   // On/off lengths in pixels, empty for a solid line.
   std::vector<float> m_dashes;
+  // How far into the dashes the line starts.
+  float m_dashPhase = 0;
   LineCap m_cap = LineCap::Round;
   LineJoin m_join = LineJoin::Round;
 };
@@ -56,6 +58,16 @@ struct LinePrimitive
   LineStyle m_style;
 };
 
+// Opaque lines drawn over each other by themselves, then all together over the map with one opacity: no darker spots
+// where they meet.
+struct LineLayerPrimitive
+{
+  float m_opacity = 1;
+  // All that the lines cover of the tile.
+  m2::RectF m_rect;
+  std::vector<LinePrimitive> m_lines;
+};
+
 // An image over the whole tile, like the hill shading: premultiplied RGBA rows from the top, scaled to the
 // tile size when drawn.
 struct ShadePrimitive
@@ -65,7 +77,7 @@ struct ShadePrimitive
   std::vector<uint8_t> m_rgba;
 };
 
-using GeometryPrimitive = std::variant<AreaPrimitive, LinePrimitive, ShadePrimitive>;
+using GeometryPrimitive = std::variant<AreaPrimitive, LinePrimitive, LineLayerPrimitive, ShadePrimitive>;
 
 struct TextStyle
 {

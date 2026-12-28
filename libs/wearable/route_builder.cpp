@@ -1,5 +1,7 @@
 #include "wearable/route_builder.hpp"
 
+#include "cpu_render/tile_renderer.hpp"
+
 #include "map/relation_track.hpp"
 
 #include "routing/absent_regions_finder.hpp"
@@ -232,8 +234,6 @@ std::vector<std::string> RouteBuilder::FindMissingMapsAlong(std::vector<m2::Poin
 std::vector<Trail> RouteBuilder::FindTrails(m2::PointD const & center, double radiusMeters, size_t maxCount)
 {
   using Type = feature::RouteRelationBase::Type;
-  // Trails without their own color, as in drape.
-  uint32_t constexpr kDefaultColor = 0xFF800080;
 
   std::map<FeatureID, Trail> trails;
   m2::RectD const rect = mercator::RectByCenterXYAndSizeInMeters(center, 2 * radiusMeters);
@@ -271,8 +271,7 @@ std::vector<Trail> RouteBuilder::FindTrails(m2::PointD const & center, double ra
       if (trail.m_name.empty())
         trail.m_name = relation.GetRef();
       trail.m_type = type;
-      auto const color = relation.GetColor();
-      trail.m_color = color == feature::RouteRelationBase::kEmptyColor ? kDefaultColor : color.GetARGB();
+      trail.m_color = cpu_render::GetTrailColor(type, relation.GetColor()).GetARGB();
       trail.m_distanceMeters = distance;
       trails.emplace(key, std::move(trail));
     }

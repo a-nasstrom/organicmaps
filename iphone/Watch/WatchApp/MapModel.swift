@@ -515,9 +515,10 @@ final class MapModel: NSObject, ObservableObject {
       : defaults.double(forKey: Constants.zoomKey)
     showsHikingTrails = defaults.bool(forKey: Constants.hikingTrailsKey)
     showsCyclingTrails = defaults.bool(forKey: Constants.cyclingTrailsKey)
-    isOutdoors = defaults.bool(forKey: Constants.outdoorsKey)
+    // On unless the user turned them off: `bool(forKey:)` tells no and never chosen alike.
+    isOutdoors = defaults.object(forKey: Constants.outdoorsKey) as? Bool ?? true
     appearance = defaults.string(forKey: Constants.appearanceKey).flatMap(Appearance.init) ?? .auto
-    showsTerrain = defaults.bool(forKey: Constants.terrainKey)
+    showsTerrain = defaults.object(forKey: Constants.terrainKey) as? Bool ?? true
     largeFont = defaults.bool(forKey: Constants.largeFontKey)
     namePlacement = WatchNamePlacement(rawValue: defaults.integer(forKey: Constants.namePlacementKey)) ?? .bottom
     imperialUnits = Self.isImperial
@@ -1709,11 +1710,6 @@ final class MapModel: NSObject, ObservableObject {
     let hiking = showsHikingTrails, cycling = showsCyclingTrails, core = core
     queue.async { core.map?.setTrails(hiking: hiking, cycling: cycling) }
     requestRender()
-  }
-
-  /// The outdoors style as last set, for where the map is not at hand.
-  static var isOutdoorsSaved: Bool {
-    UserDefaults.standard.bool(forKey: Constants.outdoorsKey)
   }
 
   private func styleDidChange() {
