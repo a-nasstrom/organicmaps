@@ -57,7 +57,8 @@ struct AlwaysOnScreen: View {
     } else if let reached = navigator.reached {
       state(L(reached.rawValue), "checkmark.circle.fill", palette.good)
     } else if let asked = navigator.askedStop {
-      state("\(navigator.skipLabel ?? "") · \(WatchDistance(value: asked.meters, unit: .meters).formatted)", "forward.end.fill",
+      // The distance on its own line: the words take two on a small watch.
+      state("\(navigator.skipLabel ?? "")\n\(WatchDistance(value: asked.meters, unit: .meters).formatted)", "forward.end.fill",
             palette.accent)
     } else if navigator.isWrongWay {
       state(L("watch_turn_around"), "arrow.uturn.backward", palette.accent)
@@ -100,7 +101,7 @@ struct AlwaysOnScreen: View {
       Text(text)
         .font(.headline)
         .accessibilityLabel(text.signsInWords)
-        .lineLimit(2)
+        .lineLimit(3)
         .minimumScaleFactor(0.7)
       Spacer(minLength: 0)
     }
