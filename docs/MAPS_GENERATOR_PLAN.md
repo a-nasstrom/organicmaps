@@ -1,11 +1,13 @@
 # Own maps: generator and hosting
 
-A task apart from the watches (the owner, 2026-12-28): to build the maps from OpenStreetMap and keep them himself. **Not
-started, taken up later on the owner's word.** The watches' plan does not depend on it.
+A task apart from the watches (the owner, 2026-12-28): to build the maps from OpenStreetMap and keep them himself.
+**Started: Slovenia is built with trails, heights and terrain; the hosting is put off.** The watches' plan does not depend on it.
 
 What is open, what is missing, the licenses, everything found and all references:
 [wearables_research/own_maps.md](wearables_research/own_maps.md) (Russian). The terrain packer found in the history:
-[wearables_research/own_maps_refs](wearables_research/own_maps_refs/README.md).
+[wearables_research/own_maps_refs](wearables_research/own_maps_refs/README.md). Where heights and trails come from
+and how to serve the files (Drive or object storage behind a small server):
+[wearables_research/own_maps_data.md](wearables_research/own_maps_data.md) (Russian).
 
 | Step | What | Done when |
 |---|---|---|

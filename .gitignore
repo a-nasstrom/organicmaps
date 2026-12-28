@@ -109,3 +109,6 @@ CMakeUserPresets.json
 AGENTS.override.md
 CLAUDE.local.md
 plans
+
+# Own maps: ready files, sources and builds, see docs/MAPS_GENERATOR_PLAN.md
+/own_maps/

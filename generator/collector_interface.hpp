@@ -51,6 +51,8 @@ public:
 
   virtual void Collect(OsmElement const &) {}
   virtual void CollectRelation(RelationElement const &) {}
+  /// Called for all relations, also those that make no features.
+  virtual void CollectRawRelation(OsmElement const &) {}
   virtual void CollectFeature(feature::FeatureBuilder const &, OsmElement const &) {}
   virtual void Finish() {}
 

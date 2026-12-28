@@ -27,6 +27,7 @@ public:
 
   void Collect(OsmElement const & element) override;
   void CollectRelation(RelationElement const & element) override;
+  void CollectRawRelation(OsmElement const & element) override;
   void CollectFeature(feature::FeatureBuilder const & feature, OsmElement const & element) override;
   void Finish() override;
 

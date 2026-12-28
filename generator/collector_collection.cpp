@@ -28,6 +28,12 @@ void CollectorCollection::CollectRelation(RelationElement const & element)
     c->CollectRelation(element);
 }
 
+void CollectorCollection::CollectRawRelation(OsmElement const & element)
+{
+  for (auto & c : m_collection)
+    c->CollectRawRelation(element);
+}
+
 void CollectorCollection::CollectFeature(FeatureBuilder const & feature, OsmElement const & element)
 {
   for (auto & c : m_collection)

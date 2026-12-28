@@ -484,7 +484,7 @@ MAIN_WITH_ERROR_HANDLING([](int argc, char ** argv)
       if (FLAGS_make_cross_mwm)
       {
         BuildRoutingCrossMwmSection(path, dataFile, country, genInfo.m_intermediateDir, *countryParentGetter,
-                                    osmToFeatureFilename);
+                                    osmToFeatureFilename, threadsCount);
       }
 
       if (FLAGS_make_transit_cross_mwm)
