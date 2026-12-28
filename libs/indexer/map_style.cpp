@@ -36,6 +36,8 @@ std::string MapStyleToString(MapStyle mapStyle)
   case MapStyleOutdoorsLight: return "MapStyleOutdoorsLight";
   case MapStyleOutdoorsNeonBlue: return "MapStyleOutdoorsNeonBlue";
   case MapStyleOutdoorsRoadster: return "MapStyleOutdoorsRoadster";
+  case MapStyleOutdoorsWatchLight: return "MapStyleOutdoorsWatchLight";
+  case MapStyleOutdoorsWatchDark: return "MapStyleOutdoorsWatchDark";
 
   case MapStyleCount: break;
   }
@@ -51,7 +53,7 @@ std::string DebugPrint(MapStyle mapStyle)
 bool MapStyleIsDark(MapStyle mapStyle)
 {
   for (auto const darkStyle : {MapStyleDefaultDark, MapStyleVehicleDark, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue,
-                               MapStyleOutdoorsRoadster})
+                               MapStyleOutdoorsRoadster, MapStyleOutdoorsWatchDark})
     if (mapStyle == darkStyle)
       return true;
   return false;
@@ -64,8 +66,8 @@ bool MapStyleIsVehicle(MapStyle mapStyle)
 
 bool MapStyleIsOutdoors(MapStyle mapStyle)
 {
-  for (auto const style :
-       {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  for (auto const style : {MapStyleOutdoorsLight, MapStyleOutdoorsDark, MapStyleOutdoorsNeonBlue,
+                           MapStyleOutdoorsRoadster, MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark})
     if (mapStyle == style)
       return true;
   return false;
@@ -81,6 +83,7 @@ MapStyle GetDarkMapStyleVariant(MapStyle mapStyle)
   case MapStyleDefaultLight: return MapStyleDefaultDark;
   case MapStyleVehicleLight: return MapStyleVehicleDark;
   case MapStyleOutdoorsLight: return MapStyleOutdoorsDark;
+  case MapStyleOutdoorsWatchLight: return MapStyleOutdoorsWatchDark;
   default: CHECK(false, ()); return MapStyleDefaultDark;
   }
 }
@@ -97,6 +100,7 @@ MapStyle GetLightMapStyleVariant(MapStyle mapStyle)
   case MapStyleOutdoorsDark:
   case MapStyleOutdoorsNeonBlue:
   case MapStyleOutdoorsRoadster: return MapStyleOutdoorsLight;
+  case MapStyleOutdoorsWatchDark: return MapStyleOutdoorsWatchLight;
   default: CHECK(false, ()); return MapStyleDefaultLight;
   }
 }

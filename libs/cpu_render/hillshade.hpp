@@ -18,6 +18,7 @@ namespace cpu_render
 // highlights over the map. The lighting of the mesh and grid vertices, with their normals smoothed as on
 // the phone, is interpolated over the triangles into a sizePx square; the data should cover the tile with
 // a margin for the normals at its edges. Empty pixels where there is no terrain; empty m_rgba when the
-// tile has none.
-ShadePrimitive RenderHillshade(terrain::TerrainData const & data, m2::RectD const & tileRect, uint32_t sizePx);
+// tile has none. The strength is a share of the phone's opacity.
+ShadePrimitive RenderHillshade(terrain::TerrainData const & data, m2::RectD const & tileRect, uint32_t sizePx,
+                               double strength = 1);
 }  // namespace cpu_render

@@ -168,15 +168,15 @@
 
 /* CONTOUR LINES */
 
-@isoline1000: #6A4030;
-@isoline500: #6A4030;
-@isoline100: #5C3628;
-@isoline50: #5C3628;
-@isoline10: #4E2E22;
+@isoline1000: #9E8378;
+@isoline500: #9E8378;
+@isoline100: #9E8378;
+@isoline50: #9E8378;
+@isoline10: #9E8378;
 @label_isoline1000: #C89080;
 @label_isoline500: #C89080;
 @label_isoline100: #C89080;
 @label_isoline50: #C89080;
 @label_isoline10: #C89080;
-@isoline_depth: #3A5C94;
+@isoline_depth: #7F95B9;
 @label_isoline_depth: #6A8CC4;

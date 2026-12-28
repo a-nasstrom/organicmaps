@@ -111,7 +111,8 @@ private:
 };
 }  // namespace
 
-ShadePrimitive RenderHillshade(terrain::TerrainData const & data, m2::RectD const & tileRect, uint32_t sizePx)
+ShadePrimitive RenderHillshade(terrain::TerrainData const & data, m2::RectD const & tileRect, uint32_t sizePx,
+                               double strength)
 {
   ASSERT_GREATER(sizePx, 0, ());
   ShadePrimitive shade;
@@ -172,7 +173,7 @@ ShadePrimitive RenderHillshade(terrain::TerrainData const & data, m2::RectD cons
         continue;
       double const alpha =
           value < 0 ? std::min(-value, 1.0f) * kShadowMaxAlpha : std::min(value, 1.0f) * kHighlightMaxAlpha;
-      auto const a = static_cast<uint8_t>(std::lround(alpha * 255));
+      auto const a = static_cast<uint8_t>(std::lround(alpha * strength * 255));
       if (a == 0)
         continue;
       uint8_t * pixel = &shade.m_rgba[(size_t{y} * sizePx + x) * 4];

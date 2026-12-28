@@ -57,6 +57,8 @@ VariantsT FamilyVariants(MapStyle style)
   // Alone, though they share a file: a view is chosen by hand, and a loaded style takes about 2 MB of a watch.
   case MapStyleOutdoorsNeonBlue: return {MapStyleOutdoorsNeonBlue};
   case MapStyleOutdoorsRoadster: return {MapStyleOutdoorsRoadster};
+  case MapStyleOutdoorsWatchLight: return {MapStyleOutdoorsWatchLight};
+  case MapStyleOutdoorsWatchDark: return {MapStyleOutdoorsWatchDark};
   case MapStyleMerged: return {MapStyleMerged};
   case MapStyleCount: break;
   }
