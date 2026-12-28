@@ -410,7 +410,7 @@ final class Navigator: ObservableObject {
     return index < letters.count ? String(letters[index]) : "\(index + 2)"
   }
 
-  /// On the map and wherever a stop has its letter beside: the phone's color.
+  /// On the map: the phone's color.
   static let stopArgb: UInt32 = 0xFFFF_9800
 
   func letter(of stop: Stop) -> String {

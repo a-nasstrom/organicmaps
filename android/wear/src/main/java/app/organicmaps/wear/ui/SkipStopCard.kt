@@ -105,10 +105,10 @@ private fun StopPlate(content: MapCardContent, modifier: Modifier) {
         Arrangement.spacedBy(5.dp),
         Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(18.dp).background(Color(AppState.STOP_COLOR), CircleShape), Alignment.Center) {
+        Box(Modifier.size(18.dp).background(palette.stop, CircleShape), Alignment.Center) {
             Text(
                 content.title.text,
-                color = Color.White,
+                color = palette.stopLetter,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

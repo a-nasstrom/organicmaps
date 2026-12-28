@@ -495,13 +495,13 @@ remaining checkpoints.
 A stop passed by (`wearable::MissedStop`): one tap, no voice, and
 [the one card over the map](#the-one-card-over-the-map) asks whether to skip it, with how far it is, straight. The card
 stands until answered or until the question goes by itself.
-- The card is of its own look (the owner's choice, 28 December 2026): the stop's letter and mark as on the map with the
-  distance on a dark plate, and one wide blue button "Skip". Beside the usual panel the plate is over the button; with
-  the minimal mark on Apple Watch both are in one capsule, or, where a language's word leaves no room for it, as beside
-  the panel. On Wear OS the button follows the rim: the system's `EdgeButton`, beside the panel our `RimShape` of the
-  same kind. A word too long runs. It comes and goes as the other cards; a touch on the plate does nothing, the map does
-  not get it. VoiceOver and TalkBack tell the stop and the distance once as the card comes, and call the button "Skip
-  stop B", as the menu's row and the dimmed screen do.
+- The card is of its own look (the owner's choice, 28 December 2026): the stop's letter and mark as on the map, of the
+  look's color too, with the distance on a dark plate, and one wide blue button "Skip". Beside the usual panel the
+  plate is over the button; with the minimal mark on Apple Watch both are in one capsule, or, where a language's word
+  leaves no room for it, as beside the panel. On Wear OS the button follows the rim: the system's `EdgeButton`, beside
+  the panel our `RimShape` of the same kind. A word too long runs. It comes and goes as the other cards; a touch on
+  the plate does nothing, the map does not get it. VoiceOver and TalkBack tell the stop and the distance once as the
+  card comes, and call the button "Skip stop B", as the menu's row and the dimmed screen do.
 - When all is true for 3 positions in a row: the user is farther from the stop in a straight line than the nearest they
   came since they left the way to it, by 40 m, 40 % of that nearest distance or twice the GPS's accuracy, the largest;
   and they are off the route for sure, or the way along it, the rebuilt one's too, got 50 m longer than it was. So a

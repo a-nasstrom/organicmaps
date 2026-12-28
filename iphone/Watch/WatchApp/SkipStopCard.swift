@@ -91,9 +91,9 @@ struct SkipStopCard: View, Animatable {
     HStack(spacing: 4) {
       Text(content.title.text)
         .font(.system(size: 11, weight: .bold))
-        .foregroundStyle(.white)
+        .foregroundStyle(palette.stopLetter)
         .frame(width: 17, height: 17)
-        .background(Color(argb: Navigator.stopArgb), in: Circle())
+        .background(palette.stop, in: Circle())
       Text(content.details?.text ?? "")
         .font(.system(size: wordSize, weight: .semibold).monospacedDigit())
         .foregroundStyle(palette.primaryText)
