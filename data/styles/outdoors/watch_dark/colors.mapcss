@@ -1,0 +1,113 @@
+@import("../dark/colors.mapcss");
+
+/* The dark outdoors style of the watches: a cold dark gray ground, calm dark greens instead of olive, blue water instead
+   of teal, contour lines of sand, roads a little lighter. Only colors may differ from ../dark. */
+
+/* BASEMAP */
+
+@background: #1B1E21;
+
+/* BOUNDARY */
+
+@border_country: #7A8086;
+@border_region: #6B7177;
+
+/* NATURAL */
+
+@glacier: #2A3640;
+@water: #1C3F57;
+@water_bad: #1F3A44;
+@water_intermittent: #1C3240;
+@river: #2F6C92;
+@wetland: #4F6672;
+@beach: #35332A;
+@barerock: #31353A;
+@scree: #2A2E32;
+@desert: #29271F;
+
+/* VEGETATION */
+
+@green0: #1E2A1F;
+@green1: #1F2D21;
+@green1b: #202F22;
+@green2: #213123;
+@green3: #223324;
+@green4: #243626;
+@green5: #253827;
+@forest: #243726;
+@green6: #2C422E;
+@flowers: #273A29;
+
+/* LANDUSE */
+
+@pedestrian_area: #292D31;
+@pedestrian_area_light: #292D31;
+@platform: #2C3034;
+@leisure: #282C30;
+@university: #2E2B25;
+@hospital: #322528;
+@industrial: #23262C;
+@sport0: #232D25;
+@sport1: #263128;
+@sport2: #29352B;
+@parking: #272B30;
+@farmland: #24281F;
+@farmyard: #2A2821;
+
+/* BARRIERS */
+
+@fence: #575C61;
+@hedge: #2A4A2E;
+@cliff: #94683A;
+
+/* BUILDINGS */
+
+@building0: #353A3F;
+@building1: #3B4045;
+@building_border0: #555B61;
+@building_border1: #5D6369;
+
+/* ROADS */
+
+@trunk0: #A04A1C;
+@trunk1: #A04C1C;
+@primary0: #9C5320;
+@primary1: #9C5420;
+@primary2: #9C5820;
+@secondary0: #96691F;
+@secondary1: #96671F;
+@tertiary: #6B7279;
+@residential: #60676E;
+@pedestrian: #60676E;
+@footway: #60676E;
+@cycleway: #6D74A8;
+@construction: #4D4A48;
+@track: #8C7B4C;
+@path: #B0672C;
+@path_expert: #8A7266;
+@bridleway: #6E665E;
+@bridge_background: #2A2D30;
+@bridge_casing: #6C7278;
+@tertiary_tunnel: #4A5056;
+@residential_tunnel: #43494E;
+
+/* TRANSPORT */
+
+@railway_light: #4A4F5A;
+@railway: #585D69;
+@railway_dark: #585D69;
+@railway_tourism: #5E5247;
+@railway_dash: #15181A;
+@aerialway: #7C8086;
+@powerline: #4C5156;
+@tram: #6E706A;
+@ferry: #3F6F8F;
+
+/* CONTOUR LINES */
+
+@isoline1000: #D9CDB8;
+@isoline500: #D9CDB8;
+@isoline100: #D9CDB8;
+@isoline50: #D9CDB8;
+@isoline10: #D9CDB8;
+@isoline_depth: #7DB4D8;

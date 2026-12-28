@@ -10,6 +10,8 @@
 #include "base/scope_guard.hpp"
 
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 // The styles of the watches' views: outdoors dark in other colors, from a file that the phone apps do not have.
@@ -54,9 +56,10 @@ UNIT_TEST(WatchStyles_DifferFromOutdoorsOnlyInColors)
 {
   auto const outdoors = DecodeRules(MapStyleOutdoorsDark);
   auto const watch = DecodeRules(MapStyleOutdoorsNeonBlue);
-  TEST_EQUAL(watch.variants, (std::vector<std::string>{"neon", "roadster"}), ());
-  TEST_EQUAL(GetStyleReader().GetDrawingRulesVariant(MapStyleOutdoorsNeonBlue), 0, ());
-  TEST_EQUAL(GetStyleReader().GetDrawingRulesVariant(MapStyleOutdoorsRoadster), 1, ());
+  using StyleAndName = std::pair<MapStyle, std::string>;
+  for (auto const & [style, name] :
+       {StyleAndName{MapStyleOutdoorsNeonBlue, "neon"}, StyleAndName{MapStyleOutdoorsRoadster, "roadster"}})
+    TEST_EQUAL(watch.variants.at(GetStyleReader().GetDrawingRulesVariant(style)), name, (style));
 
   TEST(watch.ruleCounts == outdoors.ruleCounts, ());
   for (auto const & overrides : watch.overrides)

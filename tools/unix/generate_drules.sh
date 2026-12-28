@@ -43,13 +43,15 @@ BuildStyle outdoors dark     "$TMP_DIR/outdoors_dark"
 BuildStyle vehicle  light    "$TMP_DIR/vehicle_light"
 BuildStyle vehicle  dark     "$TMP_DIR/vehicle_dark"
 
-# The watches' own styles, with the structure of outdoors/dark. Their side files go to a temp dir, so that nothing
+# The watches' own styles, with the structure of outdoors. Their side files go to a temp dir, so that nothing
 # bundled into the phone apps depends on them.
 WATCH_SIDE_DIR="$TMP_DIR/watch_side"
 mkdir "$WATCH_SIDE_DIR"
 cp "$DATA_PATH/mapcss-mapping.csv" "$DATA_PATH/mapcss-dynamic.txt" "$WATCH_SIDE_DIR"
 BuildStyle outdoors neon     "$TMP_DIR/outdoors_neon"     "$WATCH_SIDE_DIR"
 BuildStyle outdoors roadster "$TMP_DIR/outdoors_roadster" "$WATCH_SIDE_DIR"
+BuildStyle outdoors watch_light "$TMP_DIR/outdoors_watch_light" "$WATCH_SIDE_DIR"
+BuildStyle outdoors watch_dark  "$TMP_DIR/outdoors_watch_dark"  "$WATCH_SIDE_DIR"
 
 # Pack each family's light + dark variants into a single file with a per-variant color palette.
 echo "Packing light/dark variants into family files..."
@@ -61,7 +63,8 @@ python3 "$KOTHIC/merge_variants.py" "$DATA_PATH/drules_vehicle" \
   light "$TMP_DIR/vehicle_light.bin"  dark "$TMP_DIR/vehicle_dark.bin"
 # Bundled into the watch apps only.
 python3 "$KOTHIC/merge_variants.py" "$DATA_PATH/drules_watch" \
-  neon "$TMP_DIR/outdoors_neon.bin"   roadster "$TMP_DIR/outdoors_roadster.bin"
+  neon "$TMP_DIR/outdoors_neon.bin"   roadster "$TMP_DIR/outdoors_roadster.bin" \
+  light "$TMP_DIR/outdoors_watch_light.bin" dark "$TMP_DIR/outdoors_watch_dark.bin"
 
 # The designer builds styles at runtime into a single-variant file; ship the default light one.
 cp "$TMP_DIR/default_light.bin" "$DATA_PATH/drules_design.bin"
