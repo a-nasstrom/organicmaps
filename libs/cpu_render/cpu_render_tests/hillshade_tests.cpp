@@ -28,12 +28,13 @@ namespace hillshade_tests
 using namespace cpu_render;
 
 cpu_render::TileKey const kTile{8900, 5900, 14};
+cpu_render::TileKey const kFarTile{1112, 737, 11};
 
 // A grid of 4 x 4 nodes over the tile and around it with the heights of the function of the position:
 // x from 0 at the west to 1 at the east, y from 0 at the south to 1 at the north.
-terrain::TerrainData MakeTerrain(std::function<double(double x, double y)> const & height)
+terrain::TerrainData MakeTerrain(std::function<double(double x, double y)> const & height, TileKey const & key = kTile)
 {
-  m2::RectD rect = GetTileRect(kTile);
+  m2::RectD rect = GetTileRect(key);
   rect.Scale(1.6);
   terrain::RasterPatch patch;
   for (int i = 0; i < 4; ++i)
@@ -93,7 +94,8 @@ UNIT_TEST(Hillshade_Strength)
 }
 
 DisplayList RenderTerrain(MapStyle style, std::function<double(double x, double y)> const & height,
-                          measurement_utils::Units units = measurement_utils::Units::Metric)
+                          measurement_utils::Units units = measurement_utils::Units::Metric,
+                          TileKey const & key = kTile)
 {
   auto const before = measurement_utils::GetMeasurementUnits();
   SCOPE_GUARD(restore, [before] { settings::Set(settings::kMeasurementUnits, before); });
@@ -102,8 +104,8 @@ DisplayList RenderTerrain(MapStyle style, std::function<double(double x, double 
   FrozenDataSource const dataSource;
   TileRenderer::Params params;
   params.m_style = style;
-  params.m_readTerrain = [&](m2::RectD const &, int, terrain::TerrainData & data) { data = MakeTerrain(height); };
-  return TileRenderer(dataSource, params).Render(kTile);
+  params.m_readTerrain = [&](m2::RectD const &, int, terrain::TerrainData & data) { data = MakeTerrain(height, key); };
+  return TileRenderer(dataSource, params).Render(key);
 }
 
 std::vector<LineStyle> GetLines(DisplayList const & list)
@@ -152,6 +154,32 @@ UNIT_TEST(Contours_ByRank)
   // 623 to 2657 feet, each 100.
   auto const feet = RenderTerrain(MapStyleOutdoorsWatchLight, Slope, measurement_utils::Units::Imperial);
   TEST_EQUAL(GetHeights(feet), (std::set<std::string>{"1000′", "1500′", "2000′", "2500′"}), ());
+}
+
+// A few pale lines, 2500 m and 10000 feet of them no bolder than the rest and without a height.
+UNIT_TEST(Contours_FromAfar)
+{
+  classificator::Load();
+  auto const mountain = [](double x, double) { return 4000 * x; };
+  for (auto const style :
+       {MapStyleOutdoorsWatchLight, MapStyleOutdoorsWatchDark, MapStyleOutdoorsNeonBlue, MapStyleOutdoorsRoadster})
+  {
+    // From 600 to 3400 m with the margin drawn, 1970 to 11150 feet.
+    for (auto const & [units, count] :
+         {std::pair{measurement_utils::Units::Metric, 5}, {measurement_utils::Units::Imperial, 5}})
+    {
+      auto const list = RenderTerrain(style, mountain, units, kFarTile);
+      auto const lines = GetLines(list);
+      TEST_EQUAL(lines.size(), count, (style, count));
+      for (auto const & line : lines)
+        TEST(line.m_width == lines[0].m_width && line.m_color == lines[0].m_color, (style, count));
+      TEST(GetHeights(list).empty(), (style, count));
+    }
+    // Every fifth is an index one from the next zoom on.
+    auto const next = GetLines(RenderTerrain(style, mountain, measurement_utils::Units::Metric, {2224, 1474, 12}));
+    TEST_EQUAL(next.size(), 15, (style));
+    TEST(std::any_of(next.begin(), next.end(), [&](auto const & l) { return l.m_width > next[0].m_width; }), (style));
+  }
 }
 
 UNIT_TEST(Contours_DepthsAreBlue)

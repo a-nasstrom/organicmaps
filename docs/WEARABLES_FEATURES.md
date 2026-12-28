@@ -2004,8 +2004,10 @@ Rules:
 - A trail without a color in the map is orange on foot and violet by bicycle, in its card and lists too.
 - The dashes of a path on a trail's band are translucent in Neon Blue: at full strength they hide the band.
 - Every fifth contour line is bolder and has its height, the rest are thin, pale and without one: brown in the light
-  look, sand in the dark one, the hue of the map in the other two; sea depths are blue. A line each 200 m at zoom 11 and
-  12, then 100, 50, 20 and from zoom 16 on 10 m; in feet 500, 200, 100, 50 and 20 (`kContourSteps`).
+  look, sand in the dark one, the hue of the map in the other two; sea depths are blue. A line each 200 m at zoom 12,
+  then 100, 50, 20 and from zoom 16 on 10 m; in feet 500, 200, 100, 50 and 20 (`kContourSteps`).
+- At zoom 11, the farthest with contour lines, almost none are left (the owner's rule, 2026-12-28): one each 500 m or
+  2000 feet, thin, pale and without heights. The shading shows the mountains there.
 - Light and dark have colors of the watches' own: calmer greens, bluer water, an outline around every name, in the dark
   one weaker shading (`kDarkShadeStrength`). With "Outdoors" off the map and its contour lines are the phone's.
 
