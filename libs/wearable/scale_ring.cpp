@@ -92,6 +92,7 @@ bool IsTextClear(m2::RectD const & text, screen::Screen const & screen)
   return std::ranges::none_of(screen.m_controls, [&](m2::RectD const & control)
   { return !control.IsEmptyInterior() && control.IsIntersect(m2::Inflate(text, gap, gap)); });
 }
+
 m2::RectD GetBox(m2::PointD const & middle, m2::PointD const & size)
 {
   return {middle - size / 2, middle + size / 2};
