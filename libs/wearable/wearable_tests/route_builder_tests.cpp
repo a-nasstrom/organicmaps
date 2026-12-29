@@ -513,6 +513,39 @@ UNIT_TEST(RouteBuilder_StopTakesTheTrailRealMap)
   TEST_LESS(GetMetersTo(*route, {46.639437, 14.265601}), 2.0, ());
 }
 
+// Two points or more at one place: the same way, each leg of no length has its part of the progress.
+UNIT_TEST(RouteBuilder_PointsAtOnePlaceRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  auto const getLength = [&](std::vector<m2::PointD> const & points)
+  {
+    std::shared_ptr<routing::Route> route;
+    TEST_EQUAL(builder.Build(routing::VehicleType::Pedestrian, points, route), routing::RouterResultCode::NoError, ());
+    return route->GetTotalDistanceMeters();
+  };
+  auto const a = mercator::FromLatLon(46.63929, 14.27238);
+  auto const b = mercator::FromLatLon(46.63942, 14.26623);
+  auto const c = mercator::FromLatLon(46.63959, 14.26174);
+  double const length = getLength({a, b, c});
+  TEST_ALMOST_EQUAL_ABS(getLength({a, a, b, c}), length, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(getLength({a, b, b, c}), length, 1.0, ());
+  TEST_ALMOST_EQUAL_ABS(getLength({a, b, c, c}), length, 1.0, ());
+  // As many as a route by points has.
+  std::vector<m2::PointD> points(24, b);
+  points.insert(points.begin(), a);
+  points.push_back(c);
+  TEST_ALMOST_EQUAL_ABS(getLength(points), length, 1.0, ());
+}
+
 // The point stays where it is, and the route goes to it from a near way over the ground: far from any way, on a way not
 // for this vehicle or avoided, on one cut off from the others.
 UNIT_TEST(RouteBuilder_EndsAtThePointOffItsWaysRealMap)
