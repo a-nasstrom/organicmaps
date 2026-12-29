@@ -310,6 +310,10 @@
     <string name="watch_location_off_title">دسترسی به موقعیت مکانی خاموش است</string>
     <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
     <string name="watch_location_off_text">در تنظیمات به Organic Maps اجازه دسترسی به موقعیت مکانی بدهید.</string>
+    <!-- Watch apps: the title of the note when the location (GPS) is switched off for the whole watch in its settings; not the same as watch_location_off_title, the access refused to this app. -->
+    <string name="watch_location_switched_off_title">موقعیت مکانی خاموش است</string>
+    <!-- Watch apps: under "Location is off" (watch_location_switched_off_title): where to turn it on; on Wear OS Continue opens these settings. -->
+    <string name="watch_location_switched_off_text">موقعیت مکانی را در تنظیمات ساعت روشن کنید.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">توقف هنگام استراحت</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

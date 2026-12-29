@@ -310,6 +310,10 @@
     <string name="watch_location_off_title">स्थान प्रवेश बंद आहे</string>
     <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
     <string name="watch_location_off_text">सेटिंग्जमध्ये Organic Maps साठी स्थानाला परवानगी द्या.</string>
+    <!-- Watch apps: the title of the note when the location (GPS) is switched off for the whole watch in its settings; not the same as watch_location_off_title, the access refused to this app. -->
+    <string name="watch_location_switched_off_title">स्थान बंद आहे</string>
+    <!-- Watch apps: under "Location is off" (watch_location_switched_off_title): where to turn it on; on Wear OS Continue opens these settings. -->
+    <string name="watch_location_switched_off_text">घड्याळाच्या सेटिंग्जमध्ये स्थान चालू करा.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">विश्रांतीत थांबते</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

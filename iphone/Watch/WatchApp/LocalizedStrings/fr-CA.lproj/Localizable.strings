@@ -438,6 +438,12 @@
 /* Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. */
 "watch_location_off_text" = "Autorisez la position pour Organic Maps dans les réglages.";
 
+/* Watch apps: the title of the note when the location (GPS) is switched off for the whole watch in its settings; not the same as watch_location_off_title, the access refused to this app. */
+"watch_location_switched_off_title" = "La position est désactivée";
+
+/* Watch apps: under "Location is off" (watch_location_switched_off_title): where to turn it on; on Wear OS Continue opens these settings. */
+"watch_location_switched_off_text" = "Activez la position dans les réglages de la montre.";
+
 /* Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. */
 "watch_gps_auto_hint" = "Pause aux arrêts";
 
