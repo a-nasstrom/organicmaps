@@ -11,6 +11,7 @@ or replaced on the drive. Needs `blake3`, and `openssl` for the upload.
 
 import argparse
 import base64
+import functools
 import hashlib
 import json
 import re
@@ -55,17 +56,31 @@ def nodes(node):
         yield from nodes(child)
 
 
-def limit_rect(map_id):
+@functools.cache
+def limit_rects(map_id):
+    """Left, bottom, right, top of every part of the map: a map may lie on both sides of the 180th meridian."""
     poly = (REPO / "data/borders" / f"{map_id}.poly").read_text()
-    points = [(float(x), float(y)) for x, y in re.findall(r"^\s+(\S+)\s+(\S+)\s*$", poly, re.M)]
-    lons, lats = zip(*points)
-    return min(lons), min(lats), max(lons), max(lats)
+    rects = []
+    for ring in poly.split("END"):
+        points = [(float(x), float(y)) for x, y in re.findall(r"^\s+(\S+)\s+(\S+)\s*$", ring, re.M)]
+        if points:
+            lons, lats = zip(*points)
+            rects.append((min(lons), min(lats), max(lons), max(lats)))
+    return rects
 
 
 def block_origin(block_id):
     lat = int(block_id[1:3]) * (1 if block_id[0] == "N" else -1)
     lon = int(block_id[4:7]) * (1 if block_id[3] == "E" else -1)
     return lon, lat
+
+
+def is_under(block, map_id):
+    lon, lat = block_origin(block["id"])
+    return any(
+        lon < right and lon + block["sx"] > left and lat < top and lat + block["sy"] > bottom
+        for left, bottom, right, top in limit_rects(map_id)
+    )
 
 
 def select(countries):
@@ -78,11 +93,7 @@ def select(countries):
             raise SystemExit(f"No {country} in countries.json")
         maps.update((n["id"], n) for n in found)
     for map_id in maps:
-        left, bottom, right, top = limit_rect(map_id)
-        for block in grid["blocks"]:
-            lon, lat = block_origin(block["id"])
-            if lon < right and lon + block["sx"] > left and lat < top and lat + block["sy"] > bottom:
-                blocks[block["id"]] = block
+        blocks.update((block["id"], block) for block in grid["blocks"] if is_under(block, map_id))
     return [
         ("maps", str(catalog["v"]), ".mwm", list(maps.values()), REPO / "data/countries.json"),
         ("terrain", str(grid["v"]), ".twm", list(blocks.values()), REPO / "data/twm_grid.json"),
@@ -138,7 +149,9 @@ class Drive:
             f.write(data)
             f.flush()
             command = ["openssl", "dgst", "-sha256", "-sign", "/dev/stdin", f.name]
-            return subprocess.run(command, input=self.key["private_key"].encode(), capture_output=True, check=True).stdout
+            return subprocess.run(
+                command, input=self.key["private_key"].encode(), capture_output=True, check=True
+            ).stdout
 
     def _authorize(self):
         if time.time() < self.expires:
