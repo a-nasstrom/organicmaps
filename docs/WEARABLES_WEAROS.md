@@ -471,7 +471,8 @@ screen came first before W5.2.
 - **The edge of the maps.** `WearMap` reads the catalog (`wearable::MapsCatalog`: `countries.json`,
   `packed_polygons.bin` uncompressed in the APK as on the phone, `twm_grid.json`, `countries-strings`, the Apple
   Watch app's resources) on the render thread when the maps are registered, and sets the regions of the
-  registered country maps; the map in the middle is looked up 0.4 s after the camera rests, as `AppModel` does.
+  registered country maps; the map in the middle is looked up 0.4 s after the camera rests, as `AppModel` does
+  (`CameraRest`: only another place or zoom starts the wait again, not a turn of the arrow).
   The catalog is one for the process (`WearCatalog`, under a lock), shared by the map and the downloads.
 - **Downloads.** `MapDownloadWorker` is a WorkManager worker per map (one unique work, so never twice at once): it
   sets up the core itself (`WearCore`), as the system may run it with no screen open, runs as a `dataSync`
