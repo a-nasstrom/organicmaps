@@ -507,8 +507,7 @@ extension AppModel {
       if !row.isInUse {
         navigator.setEnd(end, to: row.choice)
       }
-      // The position is waited for on the map.
-      path = navigator.waitingDestination == nil ? [.routeOverview] : []
+      path = [.routeOverview]
     case .search:
       navigator.wantedEnd = end
       path.append(.search)

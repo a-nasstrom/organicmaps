@@ -45,8 +45,9 @@ UNIT_TEST(RouteEnds_RowsOfTheStart)
   // The finish not chosen yet.
   TEST_EQUAL(rows({kA, {}, {}}), (Rows{{MyLocation}, onMap, search, marks}), ());
   TEST_EQUAL(rows({kA, {}, kC}, false /* canLocate */), (Rows{onMap, search, marks}), ());
-  // A position that is only to come starts a route too.
-  TEST_EQUAL(GetEndRows(RouteEnd::Start, {kA, {}, kC}, {}, true), (Rows{{MyLocation}, onMap, search, marks}), ());
+  // Without a position yet only the start in use: another would make the route wait for one.
+  TEST_EQUAL(GetEndRows(RouteEnd::Start, {kA, {}, kC}, {}, true), (Rows{onMap, search, marks}), ());
+  TEST_EQUAL(GetEndRows(RouteEnd::Start, {{}, {}, kC}, {}, true), (Rows{{MyLocation, true}, onMap, search, marks}), ());
 }
 
 UNIT_TEST(RouteEnds_RowsOfTheFinish)

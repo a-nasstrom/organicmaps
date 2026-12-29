@@ -33,7 +33,8 @@ std::vector<EndRow> GetEndRows(RouteEnd end, RoutePoints const & route, std::opt
   std::vector<EndRow> rows;
   if (end == RouteEnd::Start)
   {
-    if (canLocate)
+    // Chosen without a position, it would only throw the planned route into the wait for one.
+    if (canLocate && (user || !route.m_start))
       rows.push_back({MyLocation, !route.m_start});
     if (!route.m_stops.empty())
     {

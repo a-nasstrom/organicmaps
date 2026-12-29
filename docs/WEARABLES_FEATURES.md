@@ -2102,7 +2102,7 @@ from the user or from any point, to any point, there and back or a round one. Fo
 
 | Row | What it does | Not there |
 |---|---|---|
-| My location, first; checked while it is the start or the finish | The place at that moment | Of an added destination when the finish is there already; without the location access |
+| My location, first; checked while it is the start or the finish | The place at that moment | Of an added destination when the finish is there already; without the location access; without a position yet, but for the start in use |
 | The point at the other end, with its letter | For the start the first stop, which is a stop no more; for the finish and an added destination the chosen start | No stop; no start chosen; the end is there already |
 | On the map | The map, its card asks to tap it; the cross there leads back to the route | |
 | Search, Marks | Their screens; what is taken there goes to this end | |
