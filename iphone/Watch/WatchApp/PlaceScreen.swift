@@ -508,9 +508,10 @@ struct PlaceDial: View {
 
   var body: some View {
     SpeedDial(name: "place", label: L("watch_place_actions"), actions: app.placeActions(onPage: false).map { action in
-      SpeedDialAction(id: action.rawValue, icon: AnyView(action.icon.image(size: 22)),
-                      label: action.title(ofRoutePoint: app.selection?.pointKind), word: action.word,
-                      color: action.isMain ? palette.action : palette.primaryText, isMain: action.isMain) {
+      let isMain = action.isMain || action == app.wantedAction
+      return SpeedDialAction(id: action.rawValue, icon: AnyView(action.icon.image(size: 22)),
+                             label: action.title(ofRoutePoint: app.selection?.pointKind), word: action.word,
+                             color: isMain ? palette.action : palette.primaryText, isMain: isMain) {
         app.perform(action)
         app.closePlace()
       }
@@ -572,7 +573,7 @@ extension AppModel {
     let isMarked = library.isSaved(selection.coordinate.latitude, selection.coordinate.longitude)
     return WatchLists.placeActions(phase: navigator.outingPhase, isRecording: navigator.activity != nil,
                                    isAlongTrack: navigator.isFollowingTrack,
-                                   isAddingDestinations: navigator.isAppending,
+                                   wantedEnd: navigator.wantedEnd.map { NSNumber(value: $0.rawValue) },
                                    isRoutePoint: selection.routePoint != nil,
                                    isDirectionTarget: selection.isDirection && hasDirection,
                                    hasPhoneRoute: isShowingPhoneRoute, isMarked: isMarked,
@@ -585,11 +586,16 @@ extension AppModel {
     guard let selection else { return }
     let name = selectionTitle
     let latitude = selection.coordinate.latitude, longitude = selection.coordinate.longitude
+    if action == wantedAction {
+      takeWantedEnd(name: name, latitude: latitude, longitude: longitude)
+      return
+    }
     switch action {
     case .routeTo: route(to: name, latitude: latitude, longitude: longitude)
     case .routeFrom: route(from: name, latitude: latitude, longitude: longitude)
     case .addStop: addStop(name: name, latitude: latitude, longitude: longitude)
-    case .addDestination: appendDestination(name: name, latitude: latitude, longitude: longitude)
+    // Only of an end wanted.
+    case .addDestination: break
     case .removePoint:
       removeSelectedRoutePoint()
       closePlace()

@@ -54,6 +54,8 @@ set(SRC
   route_builder.hpp
   route_draft.cpp
   route_draft.hpp
+  route_ends.cpp
+  route_ends.hpp
   route_rebuild.cpp
   route_rebuild.hpp
   scale_ring.cpp

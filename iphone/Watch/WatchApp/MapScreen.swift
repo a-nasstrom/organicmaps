@@ -70,6 +70,7 @@ struct RootScreen: View {
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let trail): TrailScreen(trail: trail)
           case .routeOverview: RouteOverviewScreen()
+          case .routeEnd(let end): RouteEndScreen(end: end)
           case .navigationStats: NavigationStatsScreen()
           case .ahead: AheadScreen()
           case .navigations: NavigationsScreen()

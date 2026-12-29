@@ -3,8 +3,8 @@ import SwiftUI
 /// The way to go, each step told by the one card at the bottom of the map, as RouteStep on Wear OS; the cross takes one
 /// step back.
 enum RouteStep: Hashable {
-  /// An end of the route is asked for, while the other is chosen or while points are added after the finish: it is
-  /// chosen on the map or found by the search.
+  /// An end of the route is asked for, while the other is chosen or from the route's overview: it is chosen on the map
+  /// or found by the search.
   case ask(Navigator.PointKind)
   /// The finish is chosen: its route starts at the user, once the position is known.
   case locating
@@ -24,7 +24,7 @@ extension Navigator {
       return .starting
     }
     if let wantedPoint {
-      return wantedPoint == .start && canLocate ? .locating : .ask(wantedPoint)
+      return waitingDestination != nil && canLocate ? .locating : .ask(wantedPoint)
     }
     return phase == .preview ? .ready : nil
   }
@@ -34,7 +34,7 @@ extension Navigator {
     let loop = loop
     switch step {
     case .starting: cancelWaitingForPosition()
-    case .ask where isAppending: isAppending = false
+    case .ask where wantedEnd != nil: wantedEnd = nil
     case .building: cancelBuilding()
     case .ask, .locating, .ready: cancel()
     }
@@ -307,15 +307,40 @@ struct RouteOverviewScreen: View {
     }
   }
 
+  /// The list to choose the end from.
+  private func open(_ end: WatchRouteEnd) {
+    if navigator.canChooseEnds {
+      app.path.append(.routeEnd(end))
+    }
+  }
+
+  /// A row of the start or the finish: chosen by a tap, all over it but the bin.
+  @ViewBuilder
+  private func endRow(_ end: WatchRouteEnd, @ViewBuilder label: () -> some View) -> some View {
+    if navigator.isFollowingTrack {
+      label()
+    } else {
+      Button { open(end) } label: {
+        label()
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
+      }
+      // A row with several buttons needs a style, or a tap triggers all of them.
+      .buttonStyle(.touchTarget(top: 10, leading: 8, bottom: 10))
+    }
+  }
+
   /// As the phone's route points: the start, the stops in their order, the finish; each but the user's
   /// position removed with its button.
   @ViewBuilder
   private var points: some View {
     HStack {
-      if let name = navigator.startPoint?.name {
-        MarqueeLabel(name, systemImage: "a.circle.fill")
-      } else {
-        MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
+      endRow(.start) {
+        if let name = navigator.startPoint?.name {
+          MarqueeLabel(name, systemImage: "a.circle.fill")
+        } else {
+          MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
+        }
       }
       if navigator.startPoint != nil {
         Spacer(minLength: 0)
@@ -327,10 +352,7 @@ struct RouteOverviewScreen: View {
         Label {
           MarqueeText(text: stop.name)
         } icon: {
-          Text(navigator.letter(ofStop: index))
-            .font(.footnote.weight(.bold))
-            .frame(width: 22, height: 22)
-            .background(.orange, in: Circle())
+          StopLetter(letter: navigator.letter(ofStop: index))
         }
         .labelStyle(.row)
         Spacer(minLength: 0)
@@ -358,12 +380,14 @@ struct RouteOverviewScreen: View {
     }
     if let destination = navigator.destination {
       HStack {
-        Label {
-          MarqueeText(text: destination.name)
-        } icon: {
-          RouteIcon.finish.image(size: 20)
+        endRow(.finish) {
+          Label {
+            MarqueeText(text: destination.name)
+          } icon: {
+            RouteIcon.finish.image(size: 20)
+          }
+          .labelStyle(.row)
         }
-        .labelStyle(.row)
         Spacer(minLength: 0)
         removeButton {
           app.path.removeAll()
@@ -371,21 +395,14 @@ struct RouteOverviewScreen: View {
         }
       }
     } else {
-      Button {
-        // The finish is chosen on the map.
-        app.path.removeAll()
-      } label: {
+      Button { open(.finish) } label: {
         MarqueeLabel(L("choose_destination"), systemImage: "flag.checkered")
           .foregroundStyle(.secondary)
       }
     }
-    // As the phone's "Add destination" under its points: the next one is chosen on the map or found, and goes
-    // after the finish.
+    // As the phone's "Add destination" under its points: the next one goes after the finish.
     if navigator.canAppendDestination {
-      Button {
-        navigator.isAppending = true
-        app.path.removeAll()
-      } label: {
+      Button { open(.next) } label: {
         Label {
           MarqueeText(text: L("route_add_destination"))
         } icon: {
@@ -406,6 +423,124 @@ struct RouteOverviewScreen: View {
     }
     .buttonStyle(.touchTarget(top: 14, leading: 22, bottom: 14, trailing: 8))
     .accessibilityLabel(L("delete"))
+  }
+}
+
+/// A stop's letter in a list, as on the map.
+struct StopLetter: View {
+  let letter: String
+
+  var body: some View {
+    Text(letter)
+      .font(.footnote.weight(.bold))
+      .frame(width: 22, height: 22)
+      .background(.orange, in: Circle())
+  }
+}
+
+/// Where an end of the planned route is taken from: the user's place, the other end, the map, the search or the marks;
+/// the core's rows (wearable::GetEndRows).
+struct RouteEndScreen: View {
+  let end: WatchRouteEnd
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  @EnvironmentObject private var model: MapModel
+
+  var body: some View {
+    List {
+      ForEach(navigator.rows(of: end, canLocate: model.mayLocate), id: \.choice) { row in
+        Button { app.choose(row, of: end) } label: {
+          HStack {
+            label(of: row)
+            if row.isInUse {
+              Spacer(minLength: 0)
+              Image(systemName: "checkmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.good)
+                .accessibilityHidden(true)
+            }
+          }
+        }
+        .accessibilityAddTraits(row.isInUse ? .isSelected : [])
+      }
+    }
+    .screenTitle(title)
+    // Back from the search or the marks with nothing taken.
+    .onAppear { navigator.wantedEnd = nil }
+  }
+
+  private var title: String {
+    switch end {
+    case .start: L("choose_start_location")
+    case .next: L("route_add_destination")
+    default: L("choose_destination")
+    }
+  }
+
+  @ViewBuilder
+  private func label(of row: WatchEndRow) -> some View {
+    switch row.choice {
+    case .myLocation: MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
+    case .otherEnd:
+      if end == .start {
+        Label {
+          MarqueeText(text: row.name)
+        } icon: {
+          StopLetter(letter: row.letter)
+        }
+        .labelStyle(.row)
+      } else {
+        MarqueeLabel(row.name, systemImage: "\(row.letter.lowercased()).circle.fill")
+      }
+    case .search: MarqueeLabel(L("search"), systemImage: "magnifyingglass")
+    case .marks: MarqueeLabel(L("bookmarks"), systemImage: "bookmark")
+    default: MarqueeLabel(L("choose_on_map"), systemImage: "map")
+    }
+  }
+}
+
+@MainActor
+extension AppModel {
+  func choose(_ row: WatchEndRow, of end: WatchRouteEnd) {
+    switch row.choice {
+    case .myLocation, .otherEnd:
+      if !row.isInUse {
+        navigator.setEnd(end, to: row.choice)
+      }
+      // The position is waited for on the map.
+      path = navigator.waitingDestination == nil ? [.routeOverview] : []
+    case .search:
+      navigator.wantedEnd = end
+      path.append(.search)
+    case .marks:
+      navigator.wantedEnd = end
+      path.append(.bookmarks)
+    default:
+      // Without a finish it is asked for already: the cross ends that at once.
+      navigator.wantedEnd = end == .finish && navigator.destination == nil ? nil : end
+      path = []
+    }
+  }
+
+  /// What the place shown is taken for while an end of the route is wanted.
+  var wantedAction: WatchPlaceAction? {
+    guard let end = navigator.wantedEnd, navigator.canChooseEnds else { return nil }
+    return switch end {
+    case .start: .routeFrom
+    case .next: .addDestination
+    default: .routeTo
+    }
+  }
+
+  /// The place is the end of the route wanted.
+  func takeWantedEnd(name: String, latitude: Double, longitude: Double) {
+    guard let end = navigator.wantedEnd else { return }
+    navigator.setEnd(end, to: .onMap, picked: WatchRoutePoint(name: name, coordinate: CLLocationCoordinate2D(
+      latitude: latitude, longitude: longitude
+    )))
+    dropShown()
+    closePlace()
   }
 }
 

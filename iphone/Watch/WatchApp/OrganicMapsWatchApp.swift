@@ -121,6 +121,8 @@ enum Screen: Hashable {
   case trail(WatchTrail)
   /// The built route before the start.
   case routeOverview
+  /// An end of it to choose.
+  case routeEnd(WatchRouteEnd)
   case navigationStats
   /// All that lies ahead on the route.
   case ahead
@@ -1155,13 +1157,6 @@ final class AppModel: ObservableObject {
     closePlace()
   }
 
-  /// The point is the route's new finish, the old one its last stop, as the phone's "Add destination".
-  func appendDestination(name: String, latitude: Double, longitude: Double) {
-    navigator.appendDestination(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
-    dropShown()
-    closePlace()
-  }
-
   /// Adds the point to the route on its way, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
     navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
@@ -1214,7 +1209,7 @@ final class AppModel: ObservableObject {
   /// route is followed.
   var trailAction: WatchPlaceAction? {
     guard navigator.canChangeRoute else { return nil }
-    return navigator.isAppending && navigator.canAppendDestination ? .addDestination : .routeTo
+    return wantedAction ?? .routeTo
   }
 
   /// "To here" of a trail, a place on the map: to its point nearest to where the way comes from. On it already, that is

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wearable/route_ends.hpp"
+
 #include "routing/vehicle_mask.hpp"
 
 #include "geometry/point2d.hpp"
@@ -35,13 +37,7 @@ public:
   // After the card's button became another one under the finger, a second quick tap does nothing this long.
   static double constexpr kButtonGuardSeconds = 0.5;
 
-  struct Point
-  {
-    // Mercator.
-    m2::PointD m_point;
-    // Of the map's object there, may be empty.
-    std::string m_name;
-  };
+  using Point = RoutePoint;
 
   // The point the route is made from is the first one, accepted.
   explicit RouteDraft(Point const & start);

@@ -81,21 +81,6 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
 
 @end
 
-@implementation MWMWatchDraftPoint
-
-- (instancetype)initWithPoint:(wearable::RouteDraft::Point const &)point
-{
-  self = [super init];
-  if (self)
-  {
-    _coordinate = ToCoordinate(point.m_point);
-    _name = @(point.m_name.c_str());
-  }
-  return self;
-}
-
-@end
-
 @implementation MWMWatchDraftMark
 
 - (instancetype)initWithMark:(wearable::RouteDraft::Mark const &)mark
@@ -247,11 +232,12 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
   _draft->Back();
 }
 
-- (NSArray<MWMWatchDraftPoint *> *)routeRound:(BOOL)isRound
+- (NSArray<MWMWatchRoutePoint *> *)routeRound:(BOOL)isRound
 {
-  NSMutableArray<MWMWatchDraftPoint *> * result = [NSMutableArray array];
+  NSMutableArray<MWMWatchRoutePoint *> * result = [NSMutableArray array];
   for (auto const & point : _draft->GetRoute(isRound))
-    [result addObject:[[MWMWatchDraftPoint alloc] initWithPoint:point]];
+    [result addObject:[[MWMWatchRoutePoint alloc] initWithName:@(point.m_name.c_str())
+                                                    coordinate:ToCoordinate(point.m_point)]];
   return result;
 }
 

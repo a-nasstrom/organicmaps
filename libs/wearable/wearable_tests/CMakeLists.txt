@@ -45,6 +45,7 @@ set(SRC
   route_draft_cases.cpp
   route_draft_cases.hpp
   route_draft_tests.cpp
+  route_ends_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
   tile_plan_tests.cpp
@@ -76,6 +77,7 @@ if (APPLE)
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapLabels.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchPosition.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouteDraft.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouteEnds.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchSidePanel.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/WatchCanvas.mm

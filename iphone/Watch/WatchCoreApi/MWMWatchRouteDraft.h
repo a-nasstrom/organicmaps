@@ -1,6 +1,8 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
+#import "MWMWatchRouteEnds.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// What the cross does with a route by points (wearable::RouteDraft::Cross).
@@ -61,13 +63,6 @@ NS_SWIFT_NAME(WatchDraftCard)
 @property(nonatomic, readonly) NSString * letter;
 @property(nonatomic, readonly) NSString * length;
 @property(nonatomic, readonly) NSString * text;
-- (instancetype)init NS_UNAVAILABLE;
-@end
-
-NS_SWIFT_NAME(WatchDraftPoint)
-@interface MWMWatchDraftPoint : NSObject
-@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
-@property(nonatomic, readonly) NSString * name;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -138,7 +133,7 @@ NS_SWIFT_NAME(WatchRouteDraft)
 - (void)back;
 
 /// The points in their order, without the user's; a round route ends at the first of them.
-- (NSArray<MWMWatchDraftPoint *> *)routeRound:(BOOL)isRound NS_SWIFT_NAME(route(isRound:));
+- (NSArray<MWMWatchRoutePoint *> *)routeRound:(BOOL)isRound NS_SWIFT_NAME(route(isRound:));
 /// The accepted points.
 @property(nonatomic, readonly) NSArray<MWMWatchDraftMark *> * marks;
 @property(nonatomic, readonly, nullable) MWMWatchDraftMark * pin;

@@ -74,12 +74,17 @@ std::vector<PlaceAction> GetPlaceActions(PlaceState const & state)
   // A place does not change the route being followed.
   if (state.m_phase == OutingPhase::Navigating)
     return {mark};
-  if (state.m_phase != OutingPhase::Idle && !state.m_isAlongTrack)
+  if (state.m_wantedEnd && !state.m_isAlongTrack)
   {
-    if (state.m_isAddingDestinations)
-      return {AddDestination, mark};
-    return {RouteTo, AddStop, RouteFrom};
+    switch (*state.m_wantedEnd)
+    {
+    case RouteEnd::Start: return {RouteFrom, mark};
+    case RouteEnd::Finish: return {RouteTo, mark};
+    case RouteEnd::Next: return {AddDestination, mark};
+    }
   }
+  if (state.m_phase != OutingPhase::Idle && !state.m_isAlongTrack)
+    return {RouteTo, AddStop, RouteFrom};
   if (state.m_phase == OutingPhase::Idle && !state.m_isRecording && state.m_canGoByPoints)
   {
     // Four over the map: a fifth has no room there.

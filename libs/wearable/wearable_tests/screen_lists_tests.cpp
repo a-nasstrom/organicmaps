@@ -129,13 +129,23 @@ UNIT_TEST(ScreenLists_PlaceActions)
   {
     PlaceState state = {.m_phase = OutingPhase::Preview, .m_isRecording = isRecording};
     TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, AddStop, RouteFrom}), ());
-    state.m_isAddingDestinations = true;
+    state.m_wantedEnd = RouteEnd::Start;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteFrom, AddToMarks}), ());
+    state.m_wantedEnd = RouteEnd::Finish;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, AddToMarks}), ());
+    state.m_wantedEnd = RouteEnd::Next;
     TEST_EQUAL(GetPlaceActions(state), (Actions{AddDestination, AddToMarks}), ());
     state.m_isRoutePoint = true;
     TEST_EQUAL(GetPlaceActions(state), (Actions{RemovePoint}), ());
   }
   TEST_EQUAL(GetPlaceActions({.m_phase = OutingPhase::Preview, .m_isAlongTrack = true}), (Actions{RouteTo, AddToMarks}),
              ());
+
+  // Of a route without a finish yet, only its start chosen.
+  TEST_EQUAL(GetPlaceActions({.m_wantedEnd = RouteEnd::Start, .m_canGoByPoints = true}),
+             (Actions{RouteFrom, AddToMarks}), ());
+  TEST_EQUAL(GetPlaceActions({.m_phase = OutingPhase::Preview, .m_isAlongTrack = true, .m_wantedEnd = RouteEnd::Start}),
+             (Actions{RouteTo, AddToMarks}), ("A track has its own ends"));
 
   PlaceState guided = {.m_phase = OutingPhase::Navigating, .m_isRecording = true};
   TEST_EQUAL(GetPlaceActions(guided), (Actions{AddToMarks}), ());

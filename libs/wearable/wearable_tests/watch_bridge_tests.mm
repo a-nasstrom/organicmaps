@@ -16,6 +16,7 @@
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
 #import "MWMWatchRouteDraft+Core.h"
+#import "MWMWatchRouteEnds.h"
 #import "MWMWatchRouter.h"
 #import "MWMWatchSidePanel.h"
 #import "WatchCanvas.hpp"
@@ -971,7 +972,7 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
       for (NSNumber * action in [MWMWatchLists placeActionsInPhase:static_cast<MWMWatchOutingPhase>(phase)
                                                          recording:flag == 0
                                                         alongTrack:flag == 1
-                                                addingDestinations:flag == 2
+                                                         wantedEnd:flag == 2 ? @(MWMWatchRouteEndNext) : nil
                                                         routePoint:flag == 3
                                                    directionTarget:flag == 6
                                                         phoneRoute:flag == 4
@@ -980,16 +981,17 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
                                                             onPage:flag == 8])
         actions.push_back(static_cast<wearable::screen::PlaceAction>(action.intValue));
       TEST_EQUAL(actions,
-                 wearable::screen::GetPlaceActions({.m_phase = phase,
-                                                    .m_isRecording = flag == 0,
-                                                    .m_isAlongTrack = flag == 1,
-                                                    .m_isAddingDestinations = flag == 2,
-                                                    .m_isRoutePoint = flag == 3,
-                                                    .m_isDirectionTarget = flag == 6,
-                                                    .m_hasPhoneRoute = flag == 4,
-                                                    .m_canGoByPoints = flag >= 7,
-                                                    .m_isOnPage = flag == 8,
-                                                    .m_isMarked = flag == 5}),
+                 wearable::screen::GetPlaceActions(
+                     {.m_phase = phase,
+                      .m_isRecording = flag == 0,
+                      .m_isAlongTrack = flag == 1,
+                      .m_wantedEnd = flag == 2 ? std::optional(wearable::RouteEnd::Next) : std::nullopt,
+                      .m_isRoutePoint = flag == 3,
+                      .m_isDirectionTarget = flag == 6,
+                      .m_hasPhoneRoute = flag == 4,
+                      .m_canGoByPoints = flag >= 7,
+                      .m_isOnPage = flag == 8,
+                      .m_isMarked = flag == 5}),
                  (flag));
     }
   }
@@ -1067,7 +1069,7 @@ public:
   std::vector<Mark> GetRoute(bool isRound) override
   {
     std::vector<Mark> route;
-    for (MWMWatchDraftPoint * point in [m_draft routeRound:isRound])
+    for (MWMWatchRoutePoint * point in [m_draft routeRound:isRound])
       route.push_back({From(point.coordinate), point.name.UTF8String});
     return route;
   }
@@ -1106,6 +1108,65 @@ UNIT_TEST(WatchBridge_RouteDraftIsTheCore)
 {
   BridgedDraft draft;
   route_draft_cases::TestScenario(draft);
+}
+
+UNIT_TEST(WatchBridge_RouteEndsAreTheCore)
+{
+  using namespace wearable;
+  auto const to = [](double lat, double lon) { return CLLocationCoordinate2DMake(lat, lon); };
+  auto const point = [](int east)
+  { return RoutePoint{mercator::FromLatLon(46.6, 14.3 + 0.001 * east), "P" + std::to_string(east)}; };
+  auto const bridged = [&to](std::optional<RoutePoint> const & p) -> MWMWatchRoutePoint *
+  {
+    if (!p)
+      return nil;
+    return [[MWMWatchRoutePoint alloc] initWithName:@(p->m_name.c_str())
+                                         coordinate:to(mercator::YToLat(p->m_point.y), p->m_point.x)];
+  };
+  auto const tell = [](MWMWatchRoutePoints * route)
+  {
+    std::string result = route.start ? route.start.name.UTF8String : "user";
+    for (MWMWatchRoutePoint * stop in route.stops)
+      result += std::string(" > ") + stop.name.UTF8String;
+    return result + " > " + (route.finish ? route.finish.name.UTF8String : "?");
+  };
+
+  RoutePoint const user{point(0).m_point, "me"};
+  auto const picked = point(9);
+  for (RoutePoints const & route :
+       {RoutePoints{{}, {}, point(5)}, RoutePoints{{}, {point(2), point(3)}, point(5)}, RoutePoints{point(1), {}, {}},
+        RoutePoints{point(1), {point(2)}, point(5)}, RoutePoints{point(5), {}, user}})
+  {
+    NSMutableArray<MWMWatchRoutePoint *> * stops = [NSMutableArray array];
+    for (auto const & stop : route.m_stops)
+      [stops addObject:bridged(stop)];
+    MWMWatchRoutePoints * points = [[MWMWatchRoutePoints alloc] initWithStart:bridged(route.m_start)
+                                                                        stops:stops
+                                                                       finish:bridged(route.m_finish)];
+    for (auto const end : {RouteEnd::Start, RouteEnd::Finish, RouteEnd::Next})
+    {
+      for (bool const canLocate : {false, true})
+      {
+        std::vector<EndRow> rows;
+        for (MWMWatchEndRow * row in [points rowsOfEnd:static_cast<MWMWatchRouteEnd>(end)
+                                                  user:bridged(user)
+                                             canLocate:canLocate])
+          rows.push_back({static_cast<EndChoice>(row.choice), static_cast<bool>(row.isInUse), row.name.UTF8String,
+                          row.letter.UTF8String});
+        TEST_EQUAL(rows, GetEndRows(end, route, user, canLocate), (route, end));
+        for (auto const & row : rows)
+        {
+          MWMWatchRoutePoints * set = [points settingEnd:static_cast<MWMWatchRouteEnd>(end)
+                                                      to:static_cast<MWMWatchEndChoice>(row.m_choice)
+                                                  picked:bridged(picked)
+                                                    user:bridged(user)];
+          TEST_EQUAL(tell(set), DebugPrint(SetRouteEnd(route, end, row.m_choice, picked, user)), (route, end, row));
+        }
+      }
+    }
+  }
+  TEST([MWMWatchRoutePoints isSamePlace:to(46.6, 14.3) as:to(46.6001, 14.3)], ());
+  TEST(![MWMWatchRoutePoints isSamePlace:to(46.6, 14.3) as:to(46.601, 14.3)], ());
 }
 
 UNIT_TEST(WatchBridge_StopIndexIsTheCore)

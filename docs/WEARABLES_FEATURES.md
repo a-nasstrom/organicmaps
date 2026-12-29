@@ -29,6 +29,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
 [Round trip variants](#round-trip-variants), [A route by points](#a-route-by-points),
+[The ends of a planned route](#the-ends-of-a-planned-route),
 [Map marks](#map-marks), [The map's look](#the-maps-look), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -314,7 +315,7 @@ a tap beside the buttons fold it.
 | The phone's route shown | Route to, Route from, By points, Add to marks |
 | A free walk or ride | Route to, Direction, Add to marks |
 | A route planned | Route to (its finish moves, the stops stay), Add stop, Route from |
-| Adding a destination, from the route's overview | Add destination, Add to marks |
+| [An end of the route wanted](#the-ends-of-a-planned-route), from its overview | Route from, Route to or Add destination, whichever is wanted; Add to marks |
 | A track or a trail planned | Route to, Add to marks |
 | Navigating | Add to marks |
 | A point of the route (planned: any; navigating: a stop) | Remove stop; Delete for the start and the finish |
@@ -2087,6 +2088,50 @@ finish; the cross with two points asks; a point in Graz without its map: "No map
 position at 46.6320,14.2890 the way begins there and the overview's list has A and B; A's dial, "Route from": shorter by
 the way to A, the overview's stop is B. Without a position the green button waits on the map, the cross leads back to
 the points.
+
+## The ends of a planned route
+
+What the user sees: in the overview the start, the finish and "Add destination" are rows to tap. Each opens one short
+list: my location, the point at the route's other end, the map, the search, the marks. So a planned route is made one
+from the user or from any point, to any point, there and back or a round one. For now on Apple Watch only.
+
+| Row | What it does | Not there |
+|---|---|---|
+| My location, first; checked while it is the start or the finish | The place at that moment | Of an added destination when the finish is there already; without the location access |
+| The point at the other end, with its letter | For the start the first stop, which is a stop no more; for the finish and an added destination the chosen start | No stop; no start chosen; the end is there already |
+| On the map | The map, its card asks to tap it; the cross there leads back to the route | |
+| Search, Marks | Their screens; what is taken there goes to this end | |
+
+Rules:
+- The place taken goes to the end that was opened, the stops stay. An added destination goes after the finish, which
+  becomes the last stop. One place is taken, the next one tapped is a place as any other.
+- Never a route without a length: when both ends would be within 30 m (our choice, about the error of a position between
+  houses) and there is no stop between them, the place that was at the end just changed becomes the stop. From the user
+  to B, the finish set to my location: there and back by B.
+- A row that is in use already only closes the list.
+- My location is the start as the user goes, the finish is the place where they were when it was chosen. Once the
+  navigation starts it is not "Your location" any more: a finish where the route began is "Start", another one
+  "Finish", a stop its coordinates. Without a position yet the route waits for it on the map.
+- A trail tapped is the end by its point nearest to the way; the route's way of travel stays.
+- The bins of the rows stay. Without a finish its row is there too.
+- Not along a track or a trail, not while navigating, not of the phone's route. A [round trip](#round-trip-variants)
+  found by the watch is a route by its points there: changed, it is an ordinary route.
+
+Core: `route_ends.*`: `GetEndRows`, `SetRouteEnd`, `IsSamePlace`; `PlaceState::m_wantedEnd` (`screen_lists.hpp`).
+
+watchOS: `RouteEndScreen`, `AppModel.choose`, `takeWantedEnd`, `wantedAction` (`NavigationRoute.swift`),
+`Navigator.wantedEnd`, `rows(of:canLocate:)`, `setEnd`, `nameMyPlaces`; the bridge `MWMWatchRouteEnds.h`.
+
+Wear OS: to be done; its overview has "Add destination" to the map (`nativePlaceActions` gives it as `RouteEnd::Next`).
+
+Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `ScreenLists_PlaceActions`,
+`GuidanceSimulation_RoundRouteRealMap` (a round route is not over at its start and is over at its end).
+
+Regression checks, on 40 and 49 mm, at 46.6320,14.2890: a route to 46.6345,14.2800, the finish set to my location: the
+way there and back, the place is the stop A; the finish's list has the check at my location. The start on the map: the
+card asks for it, the cross leaves the route; a place's dial has "Route from" in blue, it is A then and the old A is B.
+Start, the finish is called "Start" for a route from the user. Back from the search with nothing taken: a place tapped
+is a place as any other. Leave the overview while its lines run and come back: the lines are at their start.
 
 ## Map marks
 

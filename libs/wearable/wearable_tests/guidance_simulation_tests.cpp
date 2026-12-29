@@ -2307,6 +2307,57 @@ UNIT_TEST(GuidanceSimulation_ArrivesAfterTheWholeRound)
   TEST_GREATER(left, 100, ());
   TEST_LESS(left, 160, ());
 }
+
+// The same of a route by the roads back to its start, made in the route's overview (route_ends.hpp): through a stop, by
+// the way it came, from the start itself and from a little after it. Meters left are of the way walked.
+UNIT_TEST(GuidanceSimulation_RoundRouteRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  auto const start = mercator::FromLatLon(46.6320, 14.2890);
+  auto const stop = mercator::FromLatLon(46.6345, 14.2800);
+  auto const other = mercator::FromLatLon(46.6313, 14.2860);
+  for (auto const & points : {std::vector{start, stop, start}, std::vector{start, stop, other, start}})
+  {
+    std::shared_ptr<Route> route;
+    TEST_EQUAL(builder.Build(VehicleType::Pedestrian, points, route), RouterResultCode::NoError, ());
+    double const total = route->GetTotalDistanceMeters();
+    TEST_GREATER(total, 1500, ());
+    auto const & line = route->GetPoly().GetPoints();
+    for (size_t const first : {size_t{0}, size_t{2}})
+    {
+      std::vector<m2::PointD> const way(line.begin() + static_cast<ptrdiff_t>(first), line.end());
+      double length = 0;
+      for (size_t i = 1; i < way.size(); ++i)
+        length += mercator::DistanceOnEarth(way[i - 1], way[i]);
+      Guidance guidance(route, VehicleType::Pedestrian);
+      double walked = 0;
+      std::optional<m2::PointD> last;
+      std::optional<double> finishedAt;
+      for (auto const & fix : Simulate(way, 1.4, GpsSimulation()))
+      {
+        auto const position = mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+        walked += last ? mercator::DistanceOnEarth(*last, position) : 0;
+        last = position;
+        if (guidance.Update(fix).m_finished)
+        {
+          finishedAt = walked;
+          break;
+        }
+      }
+      TEST(finishedAt, (points.size(), first));
+      TEST_LESS(std::abs(length - *finishedAt), 80, (points.size(), first, total));
+    }
+  }
+}
 }  // namespace guidance_simulation_tests
 namespace guidance_simulation_tests
 {

@@ -144,18 +144,19 @@ NS_SWIFT_NAME(WatchLists)
                                        hasDirection:(BOOL)hasDirection
                                         canSkipStop:(BOOL)canSkipStop
     NS_SWIFT_NAME(outingMenu(isPhoneGuiding:hasPosition:hasDirection:canSkipStop:));
-/// What can be done with the place chosen on the map, each at once (wearable::screen::GetPlaceActions).
+/// What can be done with the place chosen on the map, each at once (wearable::screen::GetPlaceActions). The wanted end:
+/// of MWMWatchRouteEnd, while the place is to be it.
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
                                    recording:(BOOL)isRecording
                                   alongTrack:(BOOL)isAlongTrack
-                          addingDestinations:(BOOL)isAddingDestinations
+                                   wantedEnd:(nullable NSNumber *)wantedEnd
                                   routePoint:(BOOL)isRoutePoint
                              directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
                                       marked:(BOOL)isMarked
                                     byPoints:(BOOL)canGoByPoints
                                       onPage:(BOOL)isOnPage
-    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:isAddingDestinations:isRoutePoint:isDirectionTarget:hasPhoneRoute:isMarked:canGoByPoints:isOnPage:));
+    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:wantedEnd:isRoutePoint:isDirectionTarget:hasPhoneRoute:isMarked:canGoByPoints:isOnPage:));
 /// Where a new stop goes among those of a planned route (wearable::GetStopIndex).
 + (NSInteger)indexOfStop:(CLLocation *)stop
                    among:(NSArray<CLLocation *> *)stops

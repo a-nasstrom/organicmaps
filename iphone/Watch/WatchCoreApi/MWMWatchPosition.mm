@@ -164,7 +164,7 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
                                    recording:(BOOL)isRecording
                                   alongTrack:(BOOL)isAlongTrack
-                          addingDestinations:(BOOL)isAddingDestinations
+                                   wantedEnd:(NSNumber *)wantedEnd
                                   routePoint:(BOOL)isRoutePoint
                              directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
@@ -172,10 +172,11 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                                     byPoints:(BOOL)canGoByPoints
                                       onPage:(BOOL)isOnPage
 {
+  auto const end = wantedEnd ? std::optional(static_cast<wearable::RouteEnd>(wantedEnd.intValue)) : std::nullopt;
   return Numbers(wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
                                                     .m_isRecording = static_cast<bool>(isRecording),
                                                     .m_isAlongTrack = static_cast<bool>(isAlongTrack),
-                                                    .m_isAddingDestinations = static_cast<bool>(isAddingDestinations),
+                                                    .m_wantedEnd = end,
                                                     .m_isRoutePoint = static_cast<bool>(isRoutePoint),
                                                     .m_isDirectionTarget = static_cast<bool>(isDirectionTarget),
                                                     .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),

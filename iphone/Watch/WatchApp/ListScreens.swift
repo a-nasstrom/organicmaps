@@ -1110,6 +1110,7 @@ struct RouteTypeButtons: View {
 }
 
 struct BookmarkScreen: View {
+  @Environment(\.palette) private var palette
   let collectionId: UInt64
   let index: Int
   @EnvironmentObject private var app: AppModel
@@ -1125,7 +1126,20 @@ struct BookmarkScreen: View {
           library.setVisible(true, collection: collectionId)
           app.showOnMap([(bookmark.latitude, bookmark.longitude)])
         }
-        if navigator.canAddStop {
+        if let action = app.wantedAction {
+          Button {
+            library.setVisible(true, collection: collectionId)
+            app.takeWantedEnd(name: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude)
+          } label: {
+            Label {
+              MarqueeText(text: action.title(ofRoutePoint: nil))
+            } icon: {
+              action.icon.image(size: 20)
+            }
+            .labelStyle(.row)
+            .foregroundStyle(palette.action)
+          }
+        } else if navigator.canAddStop {
           Button {
             library.setVisible(true, collection: collectionId)
             app.addStop(name: bookmark.name, latitude: bookmark.latitude, longitude: bookmark.longitude)
@@ -1133,7 +1147,7 @@ struct BookmarkScreen: View {
             MarqueeLabel(L("placepage_add_stop"), systemImage: "plus.circle")
           }
         }
-        if navigator.canChangeRoute {
+        if navigator.canChangeRoute, app.wantedAction == nil {
           Section(L("p2p_to_here")) {
             RouteTypeButtons { type in
               library.setVisible(true, collection: collectionId)

@@ -104,7 +104,7 @@ final class RouteDraft: ObservableObject {
   }
 
   /// The points in their order, without the user's; a round route ends at the first of them.
-  func route(isRound: Bool) -> [WatchDraftPoint] {
+  func route(isRound: Bool) -> [WatchRoutePoint] {
     core?.route(isRound: isRound) ?? []
   }
 
