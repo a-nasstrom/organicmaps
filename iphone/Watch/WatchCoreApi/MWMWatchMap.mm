@@ -15,10 +15,6 @@
 
 #include "platform/distance.hpp"
 
-#include "indexer/map_style_reader.hpp"
-
-#include "coding/reader.hpp"
-
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
@@ -103,12 +99,12 @@ bool SameView(wearable::Frame const & a, wearable::Frame const & b)
   return a.IsMoved(b) && a.m_ground.m_center == b.m_ground.m_center;
 }
 
-CGImageRef CreateSymbolsAtlasImage() CF_RETURNS_RETAINED
+CGImageRef CreateSymbolsAtlasImage(wearable::WearableFramework const & framework) CF_RETURNS_RETAINED
 {
   std::string png;
   try
   {
-    ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.png", "xhdpi")).ReadAsString(png);
+    png = framework.ReadSymbolsPng();
   }
   catch (RootException const & e)
   {
@@ -288,7 +284,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
     _language = params.m_lang;
     _framework = std::make_unique<wearable::WearableFramework>(params);
 
-    CGImageRef const atlas = CreateSymbolsAtlasImage();
+    CGImageRef const atlas = CreateSymbolsAtlasImage(*_framework);
     _symbols = std::make_unique<watch::SymbolImages>(atlas, _framework->GetSymbolAtlas());
     CGImageRelease(atlas);
   }
@@ -549,7 +545,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self setNeedsPlacement];
   _framework->SetStyle(style);
   // The views' symbols differ.
-  CGImageRef const atlas = CreateSymbolsAtlasImage();
+  CGImageRef const atlas = CreateSymbolsAtlasImage(*_framework);
   _symbols = std::make_unique<watch::SymbolImages>(atlas, _framework->GetSymbolAtlas());
   CGImageRelease(atlas);
   [self clearTileImages];

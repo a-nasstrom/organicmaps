@@ -176,6 +176,19 @@ View GetView(MapStyle style)
   }
 }
 
+std::string GetSymbolsFolder(View view)
+{
+  switch (view)
+  {
+  case View::Light: return "light";
+  case View::Dark: return "dark";
+  case View::NeonBlue: return "neon";
+  case View::Roadster: return "roadster";
+  case View::Count: break;
+  }
+  UNREACHABLE();
+}
+
 Look const & GetLook(View view)
 {
   switch (view)

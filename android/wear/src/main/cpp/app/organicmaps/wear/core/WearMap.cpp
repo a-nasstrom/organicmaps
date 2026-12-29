@@ -5,10 +5,6 @@
 
 #include "wearable/place_info.hpp"
 
-#include "indexer/map_style_reader.hpp"
-
-#include "coding/reader.hpp"
-
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
@@ -258,9 +254,7 @@ std::vector<double> WearMap::GetCountryMapsBounds() const
 
 std::string WearMap::GetSymbolsPng() const
 {
-  std::string png;
-  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.png", "xhdpi")).ReadAsString(png);
-  return png;
+  return m_framework.ReadSymbolsPng();
 }
 
 wearable::Viewport WearMap::MakeViewport(View const & view)

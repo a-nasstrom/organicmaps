@@ -129,8 +129,7 @@
 		D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */; };
 		CA3B101E464065452120BC87 /* countries-strings in Resources */ = {isa = PBXBuildFile; fileRef = 457324066321B2CF970BA103 /* countries-strings */; };
 		32400D001B5C77BFA9C0F826 /* sound-strings in Resources */ = {isa = PBXBuildFile; fileRef = F1972E8CBA69ECA860CB5FA8 /* sound-strings */; };
-		D525A8796A6885B4508C9410 /* light in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* light */; };
-		7048F822A29B294BF535F478 /* dark in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 118D12AB862093274BA2BF69 /* dark */; };
+		D525A8796A6885B4508C9410 /* symbols_watch in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* symbols_watch */; };
 		EB97BB8EDFB9AE990FC82587 /* librouting.a in Frameworks */ = {isa = PBXBuildFile; fileRef = CD739BADB4042A4D92660C54 /* librouting.a */; };
 		D4D27D907C0254963DAD4E59 /* librouting_common.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 67FFD0162F0CA17AD92CA0D5 /* librouting_common.a */; };
 		A3ABFBD4516943963EBBA853 /* libtraffic.a in Frameworks */ = {isa = PBXBuildFile; fileRef = F366C7D08AB20C639A1D9A4E /* libtraffic.a */; };
@@ -492,11 +491,10 @@
 		2F831BF92D5D1682631C9CB9 /* Copy Symbols */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
-			dstPath = symbols/xhdpi;
+			dstPath = "";
 			dstSubfolderSpec = 7;
 			files = (
-				D525A8796A6885B4508C9410 /* light in Copy Symbols */,
-				7048F822A29B294BF535F478 /* dark in Copy Symbols */,
+				D525A8796A6885B4508C9410 /* symbols_watch in Copy Symbols */,
 			);
 			name = "Copy Symbols";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -749,8 +747,7 @@
 		0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt78l.dat; path = ../../data/icudt78l.dat; sourceTree = "<group>"; };
 		457324066321B2CF970BA103 /* countries-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "countries-strings"; path = "../../data/countries-strings"; sourceTree = "<group>"; };
 		F1972E8CBA69ECA860CB5FA8 /* sound-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sound-strings"; path = "../../data/sound-strings"; sourceTree = "<group>"; };
-		1907A850393D8332848FEFC0 /* light */ = {isa = PBXFileReference; lastKnownFileType = folder; name = light; path = ../../data/symbols/xhdpi/light; sourceTree = "<group>"; };
-		118D12AB862093274BA2BF69 /* dark */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dark; path = ../../data/symbols/xhdpi/dark; sourceTree = "<group>"; };
+		1907A850393D8332848FEFC0 /* symbols_watch */ = {isa = PBXFileReference; lastKnownFileType = folder; name = symbols_watch; path = ../../data/symbols_watch; sourceTree = "<group>"; };
 		87672A9AD6918E2C44C4BCA7 /* routing.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = routing.xcodeproj; path = ../../xcode/routing/routing.xcodeproj; sourceTree = "<group>"; };
 		3378F1D702937B02F8B423DC /* routing_common.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = routing_common.xcodeproj; path = ../../xcode/routing_common/routing_common.xcodeproj; sourceTree = "<group>"; };
 		AB2BC10B1AB62B105E2B845D /* traffic.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = traffic.xcodeproj; path = ../../xcode/traffic/traffic.xcodeproj; sourceTree = "<group>"; };
@@ -1208,8 +1205,7 @@
 				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
 				457324066321B2CF970BA103 /* countries-strings */,
 				F1972E8CBA69ECA860CB5FA8 /* sound-strings */,
-				1907A850393D8332848FEFC0 /* light */,
-				118D12AB862093274BA2BF69 /* dark */,
+				1907A850393D8332848FEFC0 /* symbols_watch */,
 			);
 			name = Resources;
 			sourceTree = "<group>";

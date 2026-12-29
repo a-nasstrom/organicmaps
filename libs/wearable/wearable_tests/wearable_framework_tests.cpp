@@ -4,6 +4,8 @@
 #include "wearable/wearable_framework.hpp"
 
 #include "indexer/classificator_loader.hpp"
+#include "indexer/drawing_rules.hpp"
+#include "indexer/drules_format.hpp"
 #include "indexer/map_style.hpp"
 
 #include "platform/measurement_utils.hpp"
@@ -26,6 +28,8 @@
 #include <fstream>
 #include <numbers>
 #include <random>
+#include <set>
+#include <string>
 
 namespace wearable_framework_tests
 {
@@ -264,6 +268,41 @@ UNIT_TEST(WearableFramework_Styles)
   TEST_EQUAL(framework.RenderTile(key).m_backgroundColor, light.m_backgroundColor, ());
   TEST(routeColor(), ());
 }
+
+UNIT_TEST(WearableFramework_SymbolsOfEveryView)
+{
+  WearableFramework framework({});
+  std::set<std::string> pictures;
+  for (uint8_t i = 0; i < static_cast<uint8_t>(View::Count); ++i)
+  {
+    for (bool const outdoors : {false, true})
+    {
+      auto const style = GetMapStyle(static_cast<View>(i), outdoors);
+      framework.SetStyle(style);
+      pictures.insert(framework.ReadSymbolsPng());
+
+      size_t count = 0;
+      std::set<std::string> missing;
+      for (auto const & type : drule::DecodeRules(style).types)
+      {
+        for (auto const & element : type.elements)
+        {
+          if (!element.symbol)
+            continue;
+          ++count;
+          if (!framework.GetSymbolAtlas().Find(element.symbol->name))
+            missing.insert(element.symbol->name);
+        }
+      }
+      TEST_GREATER(count, 1000, (style));
+      TEST(missing.empty(), (style, missing));
+      TEST(framework.GetSymbolAtlas().Find("route-point-finish"), (style));
+    }
+  }
+  // One for each view, the same with outdoors and without.
+  TEST_EQUAL(pictures.size(), static_cast<size_t>(View::Count), ());
+}
+
 // The sample terrain block of the repository, kept as on the phone in a version folder.
 std::string CopyTerrain(std::string const & terrainDir)
 {

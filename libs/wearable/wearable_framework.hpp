@@ -134,6 +134,8 @@ public:
 
   uint32_t GetTileSizePx() const { return m_renderer->GetTileSizePx(); }
   cpu_render::SymbolAtlas const & GetSymbolAtlas() const { return m_symbols; }
+  // The atlas's picture, of the current style.
+  std::string ReadSymbolsPng() const { return ReadSymbolsFile("png"); }
   // Icons in the atlas are drawn at this scale.
   float GetSymbolScale() const;
 
@@ -218,7 +220,7 @@ public:
   static void SetImperialUnits(bool imperial);
 
   // The default or the outdoors style, light or dark, as the phone's map styles. Tiles must be rendered
-  // again, and the symbols image taken again for the light or dark symbols.
+  // again, and the symbols image taken again: each view has its own.
   void SetStyle(MapStyle style);
   MapStyle GetStyle() const { return m_params.m_style; }
 
@@ -233,6 +235,7 @@ public:
 
 private:
   std::vector<VisibleTile> GetVisibleTiles(Frame const & frame, int tileZoom) const;
+  std::string ReadSymbolsFile(std::string const & extension) const;
   void LoadSymbols();
   void UpdateRelations();
   void CacheOverlays(cpu_render::TileKey const & key, std::vector<cpu_render::Overlay> && overlays);

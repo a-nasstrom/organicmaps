@@ -2020,11 +2020,31 @@ Rules:
 - At zoom 11, the farthest with contour lines, almost none are left (the owner's rule, 2026-12-28): one each 500 m or
   2000 feet, thin, pale and without heights. The shading shows the mountains there. Points of a line nearer
   than 3 points of the screen are dropped (`kFarContourPointStep`): its small turns are not seen, but slow the drawing.
+- All icons are one family, drawn for the watches (`data/styles/watch_icons`): a white glyph in a circle with a color by
+  meaning, in Neon Blue and Roadster a dark circle with a colored rim and glyph (the owner's choice, 2026-12-29).
+
+  | Color | What |
+  |---|---|
+  | cyan | drinking water, springs, waterfalls, swimming |
+  | green | nature, sport and leisure |
+  | violet | huts, shelters, camp sites, hotels |
+  | orange | food and food shops |
+  | blue | transport, parking, fuel |
+  | brown | sights, culture, religion |
+  | grey | shops and services; water not for drinking, crossed out |
+  | red | health and emergency |
+
+- From afar an icon is the same glyph without its circle, small and in the same color; a peak is a triangle. Gates,
+  barriers, masts and the like never have a circle and are a bit translucent. Metro logos are the cities' own.
+- Water, huts, shelters, camp sites, peaks, passes and viewpoints are 11 % bigger than the rest: 20 points, not 18.
+- A tap is told from a spring and a castle from ruins; with "Outdoors" off, in the phone's style, they are not.
+- Numbers of houses are shown from zoom 18 on, not from 16: on a small screen they are noise before.
 - Light and dark have colors of the watches' own: calmer greens, bluer water, an outline around every name, in the dark
   one weaker shading (`kDarkShadeStrength`). With "Outdoors" off the map and its contour lines are the phone's.
 
 Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
-`outdoor_places.*` (`IsPath`), `LineLayerPrimitive`.
+`outdoor_places.*` (`IsPath`), `LineLayerPrimitive`; `WearableFramework::ReadSymbolsFile`, `GetSymbolsFolder`;
+`data/styles/outdoors/include/watch_icons.mapcss`.
 
 watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchCanvas.mm` (`DrawLineLayer`).
 
@@ -2033,7 +2053,7 @@ Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt
 Tests: `TileRenderer_NoPathsFromAfar`, `TileRenderer_NoCyclewaysFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`,
 `TileRenderer_TrailBand`, `TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
 `TileRenderer_CyclewaysOfTrails`, `TileRenderer_PathsOnTrails`, `TileRenderer_LineChains`, `Contours_*`,
-`Terrain_WatchStyles`, `WatchStyles_*`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`, `TileRasterizerTest.kt`. By hand
+`Terrain_WatchStyles`, `WatchStyles_*`, `WearableFramework_SymbolsOfEveryView`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`, `TileRasterizerTest.kt`. By hand
 on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The trails: two on one path at 46.6111,
 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15), a red one in red streets at 46.6600, 14.6280
 (zoom 14), a blue one at 46.6120, 14.5900 (zoom 13).
