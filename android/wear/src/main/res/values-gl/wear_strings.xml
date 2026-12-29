@@ -336,6 +336,8 @@
     <string name="watch_by_points">Por puntos</string>
     <!-- Watch apps: the title of the narrow card at the bottom of the map: a point of the route made of points on the map, %s is its letter from A to Z. -->
     <string name="watch_point_letter">Punto %s</string>
+    <!-- Watch apps: a route made of points on the map starts at the user's position, not at its first point: a button of the first point, beside "Route from", and before the letters of the points in the small second line of the card, "From me · A–C". As short as possible. -->
+    <string name="watch_from_me">Desde min</string>
     <!-- Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. As short as possible. -->
     <string name="watch_back_here">Volver aquí</string>
     <!-- Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. -->
