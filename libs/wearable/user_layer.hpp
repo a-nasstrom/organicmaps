@@ -38,6 +38,8 @@ enum class MarkShape
   Halo,
   // The finish of a route being built, without its line yet: the route's own flag. Of a route point only.
   Finish,
+  // Of a frame only: a disc without a sign, a letter comes over it.
+  Plain,
 };
 
 std::string DebugPrint(MarkShape shape);

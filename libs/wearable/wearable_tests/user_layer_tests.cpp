@@ -403,6 +403,9 @@ UNIT_TEST(UserLayer_Draft)
     layer.SetTracksAndBookmarks({}, {mark, chosen});
     auto const marks = layer.Project(kScreen, ToScreen, 17).m_marks;
     TEST_EQUAL(marks.size(), 3, (view));
+    // No dot to be seen through the letters.
+    for (auto const & m : marks)
+      TEST_EQUAL(m.m_shape, MarkShape::Plain, (view));
     TEST_GREATER(marks[2].m_radius, marks[0].m_radius, (view));
     TEST_GREATER(marks[1].m_radius, marks[2].m_radius, (view));
     TEST_EQUAL(marks[1].m_outlineColor, marks[2].m_color, (view));

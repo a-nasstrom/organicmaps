@@ -20,6 +20,7 @@ std::string DebugPrint(MarkShape shape)
   case MarkShape::Heart: return "Heart";
   case MarkShape::Halo: return "Halo";
   case MarkShape::Finish: return "Finish";
+  case MarkShape::Plain: return "Plain";
   }
   return "Unknown";
 }
@@ -448,7 +449,8 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       frame.m_marks.push_back({center, kHaloRadius * vs, kHaloEdgeWidth * vs,
                                (mark.m_color & 0x00FFFFFF) | kHaloFillAlpha, mark.m_color, MarkShape::Halo});
       break;
-    case MarkShape::Finish: return false;
+    case MarkShape::Finish:
+    case MarkShape::Plain: return false;
     }
     return true;
   };
@@ -538,9 +540,10 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     float const radius = mark.m_isChosen ? kChosenPointRadius : kRoutePointRadius;
     // Its ring under it, apart from it by its outline.
     if (mark.m_isChosen)
-      frame.m_marks.push_back(
-          {center, (radius + kMarkOutlineWidth) * vs, kChosenPointRingWidth * vs, m_look.m_stopLetter, color});
-    frame.m_marks.push_back({center, radius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter});
+      frame.m_marks.push_back({center, (radius + kMarkOutlineWidth) * vs, kChosenPointRingWidth * vs,
+                               m_look.m_stopLetter, color, MarkShape::Plain});
+    frame.m_marks.push_back(
+        {center, radius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter, MarkShape::Plain});
     auto & label = frame.m_labels.emplace_back();
     label.m_position = center;
     label.m_text = mark.m_name;
