@@ -135,8 +135,14 @@ class SidePanelParityTest {
             assertEquals(input[if (isMeasured) 5 else 19].takeIf { !it.isNaN() }, panel.main.value)
             panel.turn?.let { assertEquals(SidePanel.Turn(input[13], true, input[13] >= 10), it) }
             assertEquals(0.0, panel.share, 0.0)
+            val isOff = panel.state == MinimalPanel.State.OFF_ROUTE
+            val metersToRoute = input[SidePanelNative.Input.METERS_TO_ROUTE]
+            assertEquals(metersToRoute.takeIf { isOff && !it.isNaN() }, panel.metersToRoute)
+            assertTrue(!panel.isSignAlone || (panel.turn == null && panel.metersToRoute == null))
         }
+        assertTrue(panels.filter { it.state == MinimalPanel.State.WRONG_WAY }.all { it.isSignAlone })
         assertTrue(panels.any { it.turn != null } && panels.any { it.progress == 0.35 })
+        assertTrue(panels.any { it.metersToRoute == 35.0 })
         assertTrue(inputs.zip(panels).all { (input, panel) -> input[12] != 0.0 || panel.progress == null })
         assertEquals(MinimalPanel.State.entries.toSet(), panels.map { it.state }.toSet())
     }

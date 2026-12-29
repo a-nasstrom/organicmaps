@@ -416,6 +416,7 @@ UNIT_TEST(MinimalPanel_State)
     // The number stays, whatever goes wrong.
     TEST_EQUAL(panel.m_main.m_value, 5.5, (state));
     TEST_EQUAL(panel.m_progress, 0.35, (state));
+    TEST_EQUAL(panel.m_isSignAlone, state == WrongWay, (state));
   };
   test(Usual, true);
   // A turn comes on foot too, while the pause has not ended by itself.
@@ -453,6 +454,62 @@ UNIT_TEST(MinimalPanel_State)
   TEST_EQUAL(GetMinimalPanel(input, false).m_state, Paused, ());
   input.m_isPositionLost = true;
   TEST_EQUAL(GetMinimalPanel(input, false).m_state, PositionLost, ());
+}
+
+UNIT_TEST(MinimalPanel_WayBack)
+{
+  using enum MinimalState;
+  auto input = Known(true);
+  auto & route = *input.m_route;
+  auto const test = [&input](MinimalState state, std::optional<double> metersToRoute, bool isRerouting = false)
+  {
+    auto const panel = GetMinimalPanel(input, isRerouting);
+    TEST_EQUAL(panel.m_state, state, ());
+    TEST_EQUAL(panel.m_metersToRoute, metersToRoute, (state));
+  };
+  test(Usual, {});
+  // As far as the usual panel tells.
+  route.m_metersToRoute = 35;
+  test(OffRoute, 35);
+  TEST_EQUAL(GetSidePanel(input).m_metersToRoute, 35, ());
+  input.m_isPausedByUser = true;
+  test(OffRoute, 35);
+  // A new route is not that far, a lost position's distance is not of now, and against the route the user is on it.
+  test(Rerouting, {}, true);
+  input.m_isPositionLost = true;
+  test(PositionLost, {});
+  input.m_isPositionLost = false;
+  route.m_isWrongWay = true;
+  test(WrongWay, {});
+}
+
+// A distance left under a sign would be read as the way back to the route, and has no unit there.
+UNIT_TEST(MinimalPanel_SignAlone)
+{
+  auto input = Known(true);
+  auto & route = *input.m_route;
+  auto const isSignAlone = [&input](bool isRerouting = false)
+  { return GetMinimalPanel(input, isRerouting).m_isSignAlone; };
+  for (bool const isRecording : {true, false})
+  {
+    input.m_isRecording = isRecording;
+    route = *Known(true).m_route;
+    TEST(!isSignAlone(), (isRecording));
+    TEST_EQUAL(isSignAlone(true /* isRerouting */), !isRecording, ());
+    // The phone tells that it is off the route, not how far.
+    route.m_isOffRoute = true;
+    TEST_EQUAL(isSignAlone(), !isRecording, ());
+    route.m_metersToRoute = 35;
+    TEST(!isSignAlone(), (isRecording));
+    route.m_isWrongWay = true;
+    TEST(isSignAlone(), (isRecording));
+  }
+  // Beside a near turn as well as over a speed.
+  route = *Known(true).m_route;
+  route.m_isTurnDue = true;
+  input.m_isPausedByUser = true;
+  TEST(GetMinimalPanel(input, false /* isRerouting */).m_turn, ());
+  TEST(!isSignAlone(), ());
 }
 
 UNIT_TEST(MinimalPanel_Color)
@@ -630,6 +687,11 @@ UNIT_TEST(SidePanel_FixtureIsTheCore)
     with([](auto & i) { i.m_route->m_completion = 1.5; });
     with([](auto & i) { i.m_route->m_completion = {}; });
     with([](auto & i) { i.m_isRecording = false; });
+    with([](auto & i)
+    {
+      i.m_isRecording = false;
+      i.m_route->m_isOffRoute = true;
+    });
   }
 
   for (auto const phase : {OutingPhase::Idle, OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})

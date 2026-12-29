@@ -267,6 +267,8 @@ wearable::screen::SidePanelInput ToCore(MWMWatchSidePanelInput * input)
   {
     auto const panel = wearable::screen::GetMinimalPanel(side_panel_bridge::ToCore(input), isRerouting);
     _state = static_cast<MWMWatchMinimalState>(panel.m_state);
+    _isSignAlone = panel.m_isSignAlone;
+    _metersToRoute = side_panel_bridge::ToNumber(panel.m_metersToRoute);
     _mainField = [[MWMWatchPanelField alloc] initWithField:panel.m_main];
     if (panel.m_turn)
       _turn = [[MWMWatchPanelTurn alloc] initWithMeters:panel.m_turn->m_meters

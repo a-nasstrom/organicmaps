@@ -23,7 +23,7 @@ using namespace wearable::screen;
 
 jsize constexpr kInputSize = 24;
 jsize constexpr kPanelSize = 17;
-jsize constexpr kMinimalSize = 7;
+jsize constexpr kMinimalSize = 9;
 
 std::optional<double> Known(double value)
 {
@@ -208,7 +208,9 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_SidePanelNative_na
                                         turn ? turn->m_meters : OrNan({}),
                                         turn && turn->m_isDistanceShown ? 1.0 : 0.0,
                                         OrNan(panel.m_progress),
-                                        panel.m_share};
+                                        panel.m_share,
+                                        panel.m_isSignAlone ? 1.0 : 0.0,
+                                        OrNan(panel.m_metersToRoute)};
   auto const array = env->NewDoubleArray(kMinimalSize);
   env->SetDoubleArrayRegion(array, 0, kMinimalSize, result);
   return array;
