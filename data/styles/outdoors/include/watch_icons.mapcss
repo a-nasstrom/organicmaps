@@ -1,5 +1,5 @@
 /* The watches' own icons, over Icons.mapcss: the phone's style has one symbol for these places, see
-   ../../watch_icons/README.md. */
+   ../../map_icons/README.md. */
 
 /* A tap is told from a spring, which keeps the drop. */
 node|z12-14[amenity=water_point],

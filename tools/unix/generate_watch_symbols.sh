@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Draws data/symbols_watch, the map symbols of the watch apps: see data/styles/watch_icons/README.md.
+# Draws data/symbols_watch, the map symbols of the watch apps: see data/styles/map_icons/README.md.
 set -euo pipefail
 
 export PYTHONDONTWRITEBYTECODE=1
@@ -15,4 +15,7 @@ if [ -z "$SKIN_GENERATOR" ]; then
 fi
 
 QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" \
-  python3 "$OMIM_PATH/tools/python/watch_symbols.py" "$OMIM_PATH/data" "$SKIN_GENERATOR"
+  python3 "$OMIM_PATH/tools/python/map_icons.py" "$OMIM_PATH/data" "$SKIN_GENERATOR" "$OMIM_PATH/data/symbols_watch" \
+    --looks light dark neon roadster --pixels 36 --extra route-point-finish --styles \
+    "default/include/*.mapcss" "outdoors/include/*.mapcss" "outdoors/watch_*/*.mapcss" \
+    "outdoors/neon/*.mapcss" "outdoors/roadster/*.mapcss"

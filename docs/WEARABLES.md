@@ -159,7 +159,7 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
   place page selects one; sharing uses the phone's links (`ge0::GenerateHttpShowMapUrl`).
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
   switched without reloading the classificator, as `Framework::MarkMapStyle` does. The symbols are the
-  watches' own, an atlas for each view (`data/symbols_watch`, made of `data/styles/watch_icons`).
+  watches' own, an atlas for each view (`data/symbols_watch`, made of `data/styles/map_icons`).
   The outdoors styles of all four views are the phone's in other colors
   (`data/styles/outdoors/{watch_light,watch_dark,neon,roadster}/colors.mapcss`), in a file of their own,
   `drules_watch.bin`, that only the watch apps have; each is loaded when it is first chosen.

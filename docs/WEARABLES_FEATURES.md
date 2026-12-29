@@ -2020,7 +2020,7 @@ Rules:
 - At zoom 11, the farthest with contour lines, almost none are left (the owner's rule, 2026-12-28): one each 500 m or
   2000 feet, thin, pale and without heights. The shading shows the mountains there. Points of a line nearer
   than 3 points of the screen are dropped (`kFarContourPointStep`): its small turns are not seen, but slow the drawing.
-- All icons are one family, drawn for the watches (`data/styles/watch_icons`): a white glyph in a circle with a color by
+- All icons are one family, drawn for the watches (`data/styles/map_icons`): a white glyph in a circle with a color by
   meaning, in Neon Blue and Roadster a dark circle with a colored rim and glyph (the owner's choice, 2026-12-29).
 
   | Color | What |

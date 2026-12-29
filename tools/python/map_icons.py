@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Draws the map symbols of the watch apps (data/symbols_watch) from data/styles/watch_icons, see README.md there.
+"""Draws an atlas of map symbols for each look from data/styles/map_icons, see README.md there.
 
 All icons of the map styles make one family: a glyph in a circle colored by what the place is for. Their names are the
-phone's, so the styles need no changes."""
+ones of data/styles/default, so the styles need no changes."""
 
 import argparse
 import csv
@@ -15,24 +15,12 @@ import zlib
 from pathlib import Path
 
 STYLES = Path("styles")
-ICONS = STYLES / "watch_icons"
-# The styles that the watches draw.
-MAPCSS = [
-    "default/include/*.mapcss",
-    "outdoors/include/*.mapcss",
-    "outdoors/watch_*/*.mapcss",
-    "outdoors/neon/*.mapcss",
-    "outdoors/roadster/*.mapcss",
-]
-# Drawn by libs/wearable itself.
-CODE_SYMBOLS = ["route-point-finish"]
-# Cities have their own metro logos, and a finish is the phone's.
-PHONE_SYMBOLS = re.compile(r"subway|light_?rail|route-")
-# Icons are for 2x screens: skin_generator_tool draws an 18 units wide symbol with that many pixels.
-SYMBOL_PIXELS = 36
+ICONS = STYLES / "map_icons"
+# Cities have their own metro logos, and the points of a route are not places.
+AS_IS = re.compile(r"subway|light_?rail|route-")
 
 CIRCLE_SIZE = 18
-# Icons without a circle are as small as the phone's.
+# Icons without a circle are as small as the ones of data/styles/default.
 SMALL_SIZE = 12
 SMALL_SIZES = {"peak-xs": 7, "peak-s": 11, "volcano-s": 10, "volcano-active-s": 10}
 GLYPH_IN_CIRCLE = 0.61
@@ -69,7 +57,7 @@ ROADSTER_COLORS = {
     "serv": "#C9C2C0",
     "med": "#FF8078",
 }
-# The phone's folder, what is under a small glyph, the colors of small glyphs, and the circle of the neon looks.
+# The folder of data/styles/default, what is under a small glyph, the colors of small glyphs, and the circle of the neon looks.
 LOOKS = {
     "light": ("light", "#FFFFFF", COLORS, None),
     "dark": ("dark", "#14181C", ROADSTER_COLORS, None),
@@ -78,13 +66,13 @@ LOOKS = {
 }
 
 
-def style_icons(data):
-    names = set(CODE_SYMBOLS)
-    for pattern in MAPCSS:
+def style_icons(data, patterns):
+    names = set()
+    for pattern in patterns:
         for path in (data / STYLES).glob(pattern):
             text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
             names.update(re.findall(r"icon-image:\s*([\w-]+)\.svg", text))
-    return sorted(names)
+    return names
 
 
 def draw(data, glyph, x, y, size, ink, hole, stroke=0):
@@ -127,22 +115,22 @@ def small_icon(data, look, group, glyph, size):
     )
 
 
-def phone_svg(data, look, name):
+def default_svg(data, look, name):
     return (data / STYLES / "default" / LOOKS[look][0] / "symbols" / f"{name}.svg").read_text()
 
 
 def make_svg(data, look, name, rows):
-    if PHONE_SYMBOLS.match(name):
-        return phone_svg(data, look, name)
+    if AS_IS.match(name):
+        return default_svg(data, look, name)
     base, kind = re.fullmatch(r"(.*)-(xs|s|m|l)", name).groups() if name != "zero-icon" else (name, "m")
     if base not in rows:
         sys.exit(f"No row for {name} in {ICONS}/icons.csv")
     row = rows[base]
     group = row["group"]
-    if group == "phone":
-        return phone_svg(data, look, name)
+    if group == "as-is":
+        return default_svg(data, look, name)
     if group == "quiet":
-        svg = phone_svg(data, look, name)
+        svg = default_svg(data, look, name)
         head = re.search(r"<svg[^>]*>", svg)
         return f'{svg[: head.end()]}<g opacity="{QUIET_OPACITY[look]}">{svg[head.end() :].replace("</svg>", "</g></svg>")}'
     if kind == "m":
@@ -155,7 +143,7 @@ def make_svg(data, look, name, rows):
 
 
 def pack_png(path):
-    """As optipng does with the phone's symbols: rows without filters are a third smaller."""
+    """As optipng does in generate_symbols.sh: rows without filters are a third smaller."""
     png = path.read_bytes()
     chunks, pos = [], 8
     while pos < len(png):
@@ -195,14 +183,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path, help="the data folder")
     parser.add_argument("skin_generator", type=Path, help="skin_generator_tool")
+    parser.add_argument("out", type=Path, help="gets <look>/symbols.png and symbols.xml")
+    parser.add_argument("--looks", nargs="+", choices=LOOKS, required=True)
+    parser.add_argument("--pixels", type=int, required=True, help="width of an 18 units wide symbol, 36 for xhdpi")
+    parser.add_argument("--styles", nargs="+", required=True, help="patterns of the .mapcss files in data/styles")
+    parser.add_argument("--extra", nargs="*", default=[], help="symbols that no style has, drawn by the code")
     args = parser.parse_args()
 
     with open(args.data / ICONS / "icons.csv", newline="") as f:
         rows = {row["icon"]: row for row in csv.DictReader(f)}
-    names = style_icons(args.data)
+    names = sorted(style_icons(args.data, args.styles).union(args.extra))
 
-    for look in LOOKS:
-        out = args.data / "symbols_watch" / look
+    for look in args.looks:
+        out = args.out / look
         out.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as tmp:
             for name in names:
@@ -210,8 +203,8 @@ def main():
             subprocess.run(
                 [
                     args.skin_generator,
-                    f"--symbolWidth={SYMBOL_PIXELS}",
-                    f"--symbolHeight={SYMBOL_PIXELS}",
+                    f"--symbolWidth={args.pixels}",
+                    f"--symbolHeight={args.pixels}",
                     f"--symbolsDir={tmp}",
                     f"--skinName={out}/basic",
                     "--skinSuffix=",

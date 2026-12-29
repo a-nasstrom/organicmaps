@@ -28,7 +28,7 @@ std::string DebugPrint(View view);
 MapStyle GetMapStyle(View view, bool outdoors);
 // The view of a map drawn in this style.
 View GetView(MapStyle style);
-// Of data/symbols_watch, with the view's symbols of the map (data/styles/watch_icons).
+// Of data/symbols_watch, with the view's symbols of the map (data/styles/map_icons).
 std::string GetSymbolsFolder(View view);
 
 // The neon views carry almost nothing on the map: the route's points are small marks in its colors and not pictures.
