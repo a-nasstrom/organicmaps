@@ -338,7 +338,7 @@
     <string name="watch_point_letter">地点 %s</string>
     <!-- Watch apps: a route made of points on the map starts at the user's position, not at its first point: a button of the first point, beside "Route from", and before the letters of the points in the small second line of the card, "From me · A–C". As short as possible. -->
     <string name="watch_from_me">現在地から</string>
-    <!-- Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. As short as possible. -->
+    <!-- Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. "Back here", "Close the loop" or "Round trip"; 9 letters or so, a longer one is cut on the smallest watch. -->
     <string name="watch_back_here">ここに戻る</string>
     <!-- Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. -->
     <string name="watch_delete_points_question">すべての地点を削除しますか？</string>

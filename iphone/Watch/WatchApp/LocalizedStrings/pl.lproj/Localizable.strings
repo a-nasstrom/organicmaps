@@ -480,8 +480,8 @@
 /* Watch apps: a route made of points on the map starts at the user's position, not at its first point: a button of the first point, beside "Route from", and before the letters of the points in the small second line of the card, "From me · A–C". As short as possible. */
 "watch_from_me" = "Ode mnie";
 
-/* Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. As short as possible. */
-"watch_back_here" = "Wróć tutaj";
+/* Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. "Back here", "Close the loop" or "Round trip"; 9 letters or so, a longer one is cut on the smallest watch. */
+"watch_back_here" = "Zapętl";
 
 /* Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. */
 "watch_delete_points_question" = "Usunąć wszystkie punkty?";

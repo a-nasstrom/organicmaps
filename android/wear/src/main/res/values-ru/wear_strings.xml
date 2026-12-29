@@ -338,8 +338,8 @@
     <string name="watch_point_letter">Точка %s</string>
     <!-- Watch apps: a route made of points on the map starts at the user's position, not at its first point: a button of the first point, beside "Route from", and before the letters of the points in the small second line of the card, "From me · A–C". As short as possible. -->
     <string name="watch_from_me">От меня</string>
-    <!-- Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. As short as possible. -->
-    <string name="watch_back_here">Вернуться сюда</string>
+    <!-- Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. "Back here", "Close the loop" or "Round trip"; 9 letters or so, a longer one is cut on the smallest watch. -->
+    <string name="watch_back_here">Замкнуть</string>
     <!-- Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. -->
     <string name="watch_delete_points_question">Удалить все точки?</string>
     <!-- Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. -->
