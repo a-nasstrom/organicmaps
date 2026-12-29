@@ -200,9 +200,9 @@ public:
     // Of OfStart.
     OtherStart m_otherStart = OtherStart::None;
     bool m_canGoBack = false;
-    // Before m_text: "from me".
+    // Before m_text: "from me". Not while their position is not known: the length is without the way from there.
     bool m_isFromUser = false;
-    // In place of "from me": the position is waited for, the length is without the way from there.
+    // In its place: the position is waited for (IsWaiting).
     bool m_isLocating = false;
     std::string m_letter;
     // Of the whole route, "≈" while a leg is only a straight line.

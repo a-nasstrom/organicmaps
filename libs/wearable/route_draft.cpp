@@ -408,8 +408,8 @@ RouteDraft::Card RouteDraft::GetCard() const
     }
     card.m_details = Card::Details::Text;
     card.m_text = GetLetter(0) + "–" + GetLetter(m_points.size() - 1);
-    card.m_isFromUser = StartsAtUser();
-    card.m_isLocating = card.m_isFromUser && !m_user;
+    card.m_isFromUser = StartsAtUser() && m_user;
+    card.m_isLocating = IsWaiting() && !m_user;
     return card;
   }
   card.m_letter = GetLetter(m_pin->m_index);

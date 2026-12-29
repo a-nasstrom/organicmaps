@@ -2023,8 +2023,8 @@ all. The map stays where the user has it. For now on Apple Watch only.
 | A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
 | A point put, not accepted | the length of the whole way to it, large; "C · +490 m" | blue check: accepts it |
 | All accepted, two or more | the length, large; "From me · A–D", from A "A–D" | green: the route, its overview opens |
-| The same, the position not known yet | the length from A; "Finding GPS · A–D" | green: asks where to start |
-| "Wait for GPS" answered | the same words, the points as they are | blue "Route from": starts at A after all |
+| The same, the position not known yet | the length from A; "A–D" | green: asks where to start |
+| "Wait for GPS" answered | the same length; "Finding GPS · A–D", the points as they are | blue "Route from": starts at A after all |
 | The same, no way or no map from the user to A | the length; "no way" or the map's name | blue "Route from": starts at A |
 | A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
 | The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here" ("Замкнуть", 9 letters or so in every language), the bin |

@@ -540,7 +540,7 @@ UNIT_TEST(RouteDraft_FromTheFirstPoint)
   // The access is there, the position comes later.
   draft.SetCanLocate(true);
   TEST(draft.StartsAtUser(), ());
-  TEST_EQUAL(Tell(draft), "100 m | locating · A–B | Build", ());
+  TEST_EQUAL(Tell(draft), "100 m | A–B | Build", ());
   TEST(!draft.GetLegToFind(), ());
   TEST(draft.SetUser(At(-2)), ());
   FindLegs(draft);
@@ -706,7 +706,7 @@ UNIT_TEST(RouteDraft_WaitsForTheUser)
     wait();
     draft.Back();
     isOver("The cross");
-    TEST_EQUAL(Tell(draft), "200 m | locating · A–C | Build", ());
+    TEST_EQUAL(Tell(draft), "200 m | A–C | Build", ());
     TEST_EQUAL(Letters(draft), "ABC", ());
     TEST_EQUAL(draft.GetCross(), RouteDraft::Cross::Ask, ());
 
@@ -735,13 +735,14 @@ UNIT_TEST(RouteDraft_WaitsForTheUser)
     TEST_EQUAL(Tell(made), isRound ? "P0 P1 P2 > P0" : "P0 P1 > P2", ());
     isOver("Made");
     draft.SetRoute(made);
-    TEST_EQUAL(Tell(draft), "200 m | locating · A–C | Build", ());
+    TEST_EQUAL(Tell(draft), "200 m | A–C | Build", ());
     TEST(draft.AsksForStart(), ());
 
     // The position: told once, the route goes from there.
     wait();
     draft.SetUser(At(-2));
     TEST(draft.IsWaiting(), ("Until it is taken"));
+    TEST(draft.GetCard().m_isFromUser && !draft.GetCard().m_isLocating, ());
     TEST_EQUAL(draft.TakeAwaited(), std::optional(isRound), ());
     TEST(!draft.TakeAwaited() && !draft.IsWaiting(), ());
     TEST_EQUAL(Tell(draft.MakeRoute(isRound, false)), isRound ? "user P0 P1 P2 > P0" : "user P0 P1 > P2", ());
