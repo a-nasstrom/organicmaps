@@ -424,6 +424,12 @@
     <string name="watch_add_to_marks">Thêm vào dấu trang</string>
     <!-- Watch apps: instead of watch_add_to_marks for a place saved before. Short. -->
     <string name="watch_remove_from_marks">Xóa khỏi dấu trang</string>
+    <!-- Watch apps: the word beside the round button that adds a stop to the route, on a map of a small screen; the screen reader says placepage_add_stop. One line of some 15 letters: where the full words are longer, a shorter saying of it, not the word for halting. -->
+    <string name="watch_add_stop_short">Thêm điểm dừng</string>
+    <!-- Watch apps: as watch_add_stop_short, for route_add_destination: the route goes on to here. -->
+    <string name="watch_add_destination_short">Thêm điểm đến</string>
+    <!-- Watch apps: as watch_add_stop_short, for watch_remove_from_marks. -->
+    <string name="watch_remove_from_marks_short">Xóa khỏi dấu trang</string>
     <!-- Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. -->
     <string name="watch_clear_direction">Xóa hướng</string>
     <!-- Watch apps: shown for a few seconds over the map when the user comes to the place the direction to which is shown (see watch_direction). Short. -->
