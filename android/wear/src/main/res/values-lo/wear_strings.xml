@@ -606,6 +606,8 @@
     <string name="watch_hide_on_watch">ເຊື່ອງໃນໂມງ</string>
     <!-- Wear OS app: a choice when Stop is tapped in the menu while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">ຢຸດໃນໂທລະສັບ</string>
+    <!-- Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair -->
+    <string name="choose_on_map">ເລືອກຢູ່ໃນແຜນທີ່</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
     <string name="choose_start_location">ຈຸດເລີ່ມຕົ້ນ</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->

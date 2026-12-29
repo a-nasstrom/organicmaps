@@ -984,6 +984,9 @@
 /* Apple Watch app: a choice when the cross is tapped while the iPhone navigates: the iPhone stops navigating. */
 "watch_stop_on_iphone" = "Waqqaf fuq l-iPhone";
 
+/* Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair */
+"choose_on_map" = "Agħżel fuq il-mappa";
+
 /* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_start_location" = "Punt tal-bidu";
 
