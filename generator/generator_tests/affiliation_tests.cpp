@@ -182,6 +182,28 @@ UNIT_CLASS_TEST(AffiliationTests, CountriesFilesIndexAffiliationTests)
   TestCountriesFilesAffiliation<feature::CountriesFilesIndexAffiliation>(AffiliationTests::GetBorderPath());
 }
 
+// The cells of the sea which belong to a map because the ready world map hides them for it.
+UNIT_CLASS_TEST(AffiliationTests, SeaAffiliationTests)
+{
+  feature::CountriesFilesAffiliation const countries(AffiliationTests::GetBorderPath(),
+                                                     false /* haveBordersForWholeWorld */);
+  m2::PointD const far(50, 50);
+  auto const makeFb = [](m2::PointD const & center)
+  { return AffiliationTests::MakeLineFb({center - m2::PointD(1, 1), center + m2::PointD(1, 1)}); };
+  TEST(countries.GetAffiliations(makeFb(far)).empty(), ());
+
+  feature::SeaAffiliation const sea(countries,
+                                    {{m2::RectD(far, far + m2::PointD(3, 3)), {AffiliationTests::kOne, "NotBuilt"}}});
+  TEST(Test(sea.GetAffiliations(makeFb(far)), {AffiliationTests::kOne}), ());
+  // It only touches the cell.
+  TEST(sea.GetAffiliations(makeFb(far - m2::PointD(1, 1))).empty(), ());
+  TEST(sea.GetAffiliations(makeFb(far + m2::PointD(10, 0))).empty(), ());
+  // The own countries stay, without repetitions.
+  auto const inside = AffiliationTests::MakeLineFb({AffiliationTests::kPointInsideOne1, far});
+  TEST(Test(countries.GetAffiliations(inside), {AffiliationTests::kOne}), ());
+  TEST(Test(sea.GetAffiliations(inside), {AffiliationTests::kOne}), ());
+}
+
 UNIT_TEST(Lithuania_Belarus_Border)
 {
   using namespace borders;

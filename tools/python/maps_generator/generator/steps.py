@@ -13,6 +13,7 @@ from maps_generator.generator import settings
 from maps_generator.generator.env import Env
 from maps_generator.generator.env import PathProvider
 from maps_generator.generator.env import WORLDS_NAMES
+from maps_generator.generator.env import WORLD_COASTS_NAME
 from maps_generator.generator.env import WORLD_NAME
 from maps_generator.generator.env import get_all_countries_list
 from maps_generator.generator.exceptions import ValidationError
@@ -122,6 +123,8 @@ def step_features(env: Env, **kwargs):
         kwargs.update({"generate_world": True})
     if len(env.countries) == len(get_all_countries_list(PathProvider.borders_path())):
         kwargs.update({"have_borders_for_whole_world": True})
+    if WORLD_COASTS_NAME not in env.countries:
+        kwargs.update({"ready_world_coasts": os.path.join(env.paths.user_resource_path, f"{WORLD_COASTS_NAME}.mwm")})
 
     run_gen_tool(
         env.gen_tool,

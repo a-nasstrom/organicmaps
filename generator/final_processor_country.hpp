@@ -4,6 +4,7 @@
 #include "generator/final_processor_interface.hpp"
 
 #include <string>
+#include <vector>
 
 namespace generator
 {
@@ -18,6 +19,8 @@ public:
     m_coastlineGeomFilename = coastlineGeomFilename;
     m_worldCoastsFilename = worldCoastsFilename;
   }
+  // The WorldCoasts.mwm which the maps are used with, when it is not from this build.
+  void SetReadyWorldCoasts(std::string const & filename) { m_readyWorldCoastsFilename = filename; }
   void SetFakeNodes(std::string const & filename) { m_fakeNodesFilename = filename; }
   void SetMiniRoundabouts(std::string const & filename) { m_miniRoundaboutsFilename = filename; }
   void SetAddrInterpolation(std::string const & filename) { m_addrInterpolFilename = filename; }
@@ -34,6 +37,7 @@ public:
 
 private:
   // void Order();
+  std::vector<feature::SeaAffiliation::Cell> ReadReadySea() const;
   void ProcessCoastline();
   void ProcessRoundabouts();
   void AddFakeNodes();
@@ -51,6 +55,7 @@ private:
   std::string m_boundariesCollectorFile;
   std::string m_coastlineGeomFilename;
   std::string m_worldCoastsFilename;
+  std::string m_readyWorldCoastsFilename;
   std::string m_fakeNodesFilename;
   std::string m_miniRoundaboutsFilename;
   std::string m_addrInterpolFilename;
