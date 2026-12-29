@@ -1,8 +1,6 @@
 package app.organicmaps.wear.ui
 
 import android.location.Location
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,6 +12,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.core.LibraryNative
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
+import app.organicmaps.wear.map.CameraRest
 import app.organicmaps.wear.map.FoundPlace
 import app.organicmaps.wear.map.MapMark
 import app.organicmaps.wear.map.MapModel
@@ -163,8 +162,7 @@ internal class AppState(
 
     // Maps whose card the user closed: not offered again until the app starts anew.
     private val declinedMaps = HashSet<String>()
-    private val main = Handler(Looper.getMainLooper())
-    private val checkMissingMap = Runnable { updateMissingMap() }
+    private val cameraRest = CameraRest(::updateMissingMap)
 
     /** The trail its screen shows. */
     var openTrail by mutableStateOf<Trail?>(null)
@@ -602,18 +600,18 @@ internal class AppState(
         select(SelectedPlace(title, point.lat, point.lon))
     }
 
-    /** The camera moved: the map in the middle is looked up once it rests a moment (AppModel's 0.4 s). */
-    fun cameraMoved() {
-        main.removeCallbacks(checkMissingMap)
-        main.postDelayed(checkMissingMap, MISSING_MAP_DELAY_MS)
-    }
+    /** The map is drawn anew, moved or not: the one in the middle is looked up once the camera rests. */
+    fun cameraDrawn() = cameraRest.setCamera(model.lat, model.lon, model.zoom)
+
+    /** The maps are there to be asked, or others than before: looked up anew where the camera is. */
+    fun checkMissingMap() = cameraRest.restart()
 
     /** A map came or went: the hint, the regions' card and the missing map follow. */
     fun mapsChanged(hasMaps: Boolean) {
         this.hasMaps = hasMaps
         // A damaged map is not routed over: the core did not register it.
         navigator.mapsChanged(maps.countryMaps.map { it.id }.filterNot(maps::isDamaged))
-        cameraMoved()
+        checkMissingMap()
     }
 
     private fun openCountryAt(lat: Double, lon: Double) {
@@ -720,7 +718,6 @@ internal class AppState(
         // The core tells a picked stop's own place.
         const val ON_STOP_M = 1.0
         const val COUNTRY_MAPS_ZOOM = 10.0
-        const val MISSING_MAP_DELAY_MS = 400L
 
         // The phone's selection red.
         const val SELECTION_COLOR = 0xFFE53935.toInt()
