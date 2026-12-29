@@ -203,8 +203,10 @@ NS_SWIFT_SENDABLE
 
 /// The map of the view, of the default or the outdoors style, as the phone's map styles.
 - (void)setStyleOutdoors:(BOOL)outdoors view:(MWMWatchView)view NS_SWIFT_NAME(setStyle(outdoors:view:));
-/// Whether the sun is down there now, for the automatic dark style.
-+ (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate NS_SWIFT_NAME(isNight(at:));
+/// The view now by the appearance setting, at the user's last known position, else the saved middle of the map;
+/// an invalid coordinate when neither is known (wearable::GetCurrentView).
++ (MWMWatchCurrentView)currentViewWithAppearance:(MWMWatchAppearance)appearance
+                                              at:(CLLocationCoordinate2D)place NS_SWIFT_NAME(currentView(_:at:));
 
 /// The largest rectangle of a screen of `sizePx` clear of the controls over the map, their frames four numbers each
 /// (left, top, right, bottom), in pixels with y down (wearable::screen::GetFreeArea): found when the controls change

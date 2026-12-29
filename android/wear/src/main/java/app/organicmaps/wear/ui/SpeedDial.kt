@@ -37,8 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -47,7 +45,6 @@ import androidx.core.content.edit
 import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import kotlin.math.PI
 import kotlin.math.abs
@@ -67,7 +64,10 @@ internal class SpeedDialAction(
     /** The gesture of the main action runs it while the dial is open. */
     val isMain: Boolean = false,
     val perform: () -> Unit,
-)
+) {
+    /** Beside the button, where the [label] is too long for it. */
+    var word = label
+}
 
 /**
  * A dial of [actions]: what words of it were seen is kept under its [name], [label] tells it to a screen reader; [look]
@@ -216,13 +216,10 @@ private fun BoxScope.DialWord(
             .then(motion),
         contentAlignment = Alignment.BottomEnd,
     ) {
-        Text(
-            stringResource(action.label),
+        Marquee(
+            stringResource(action.word),
             style = MaterialTheme.typography.labelSmall,
             color = palette.primaryText,
-            textAlign = TextAlign.End,
-            maxLines = word.lines,
-            overflow = TextOverflow.Ellipsis,
             modifier =
                 Modifier
                     .background(palette.panel, RoundedCornerShape(WORD_CORNER))
@@ -316,8 +313,8 @@ internal class SpeedDialPlaces(diameter: Float, count: Int, private val isRound:
         val shift get() = DpOffset(shiftX.dp, shiftY.dp)
     }
 
-    /** The room for an action's word, from the rim to its button; it grows up from [bottom]. */
-    class Word(val right: Float, val bottom: Float, val width: Float, val lines: Int)
+    /** The room for the line of an action's word, from the rim to its button. */
+    class Word(val right: Float, val bottom: Float, val width: Float)
 
     private val radius = diameter / 2
     private val center = radius - TARGET.value / 2
@@ -336,7 +333,7 @@ internal class SpeedDialPlaces(diameter: Float, count: Int, private val isRound:
         val upward =
             List(beside) { i ->
                 val (x, y) = onRim(i)
-                val word = word(x - TARGET.value / 2, min(y + LINE / 2, highest), lines = if (i == 0) 1 else 2)
+                val word = word(x - TARGET.value / 2, min(y + LINE / 2, highest))
                 highest = word.bottom - LINE - 1
                 Place(x, y, word)
             }
@@ -353,10 +350,10 @@ internal class SpeedDialPlaces(diameter: Float, count: Int, private val isRound:
         center to center - TARGET.value * i
     }
 
-    private fun word(right: Float, bottom: Float, lines: Int): Word {
-        val edge = max(abs(bottom), abs(bottom - LINE * lines))
+    private fun word(right: Float, bottom: Float): Word {
+        val edge = max(abs(bottom), abs(bottom - LINE))
         val left = if (isRound) sqrt(radius * radius - edge * edge) else radius
-        return Word(right, bottom, right + left - WORD_GAP, lines)
+        return Word(right, bottom, right + left - WORD_GAP)
     }
 }
 

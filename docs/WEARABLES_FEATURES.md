@@ -333,6 +333,8 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
   fourth.
 - Icons only, an action's word beside it the first three times it is shown: "Route from" and "Direction" are both arrows,
   and the words lie over the point. The one beside the main button has no room for a word. VoiceOver reads them always.
+- A word is one line, shorter than what VoiceOver and TalkBack say where that is long ("Из меток" for "Убрать из меток":
+  the strings `watch_*_short`); one still too long runs, with reduced motion it ends in an ellipsis.
 - A single action is the main button itself: a point of the route and the direction's have the bin there, navigating the
   heart. Double Tap opens the dial, then does "Route to"; never a removal.
 - While it is open the card is not seen but keeps its place, or the map would slide, and the bar at the top is hidden:
@@ -2066,16 +2068,25 @@ Rules:
 - Numbers of houses are shown from zoom 18 on, not from 16: on a small screen they are noise before.
 - Light and dark have colors of the watches' own: calmer greens, bluer water, an outline around every name, in the dark
   one weaker shading (`kDarkShadeStrength`). With "Outdoors" off the map and its contour lines are the phone's.
+- The automatic appearance is dark while the sun is down at the user's place, right from the first frame: asked as the
+  app starts, comes back and as the screen lights up. The place is the position, else the last one of the time before,
+  else the saved middle of the map; without any of them light. It is asked again once, at the next sunrise, sunset or
+  end of the UTC day (`GetCurrentView`), so it changes also while no positions come. An appearance chosen by the user
+  never changes by itself. On watchOS the system's own picture of the app, as it was left, may be seen for the first
+  moments of its coming back.
 
-Core: `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
+Core: `libs/wearable/look.*` (`GetCurrentView`), `daylight.*` (`IsNight`, `GetNextNightCheck`);
+`libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
 `outdoor_places.*` (`IsPath`), `LineLayerPrimitive`; `WearableFramework::ReadSymbolsFile`, `GetSymbolsFolder`;
 `data/styles/outdoors/include/watch_icons.mapcss`.
 
-watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`), `LayersScreen`; `WatchCanvas.mm` (`DrawLineLayer`).
+watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`, `updateView`), `LayersScreen`; `WatchCanvas.mm`
+(`DrawLineLayer`).
 
-Wear OS: `MapSettings.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
+Wear OS: `MapSettings.kt`, `CurrentView.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
 
-Tests: `TileRenderer_NoPathsFromAfar`, `TileRenderer_NoCyclewaysFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`,
+Tests: `Look_CurrentView`, `Daylight_NextNightCheck`, `Daylight_NightBySeconds`, `CurrentViewTest`,
+`TileRenderer_NoPathsFromAfar`, `TileRenderer_NoCyclewaysFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`,
 `TileRenderer_TrailBand`, `TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
 `TileRenderer_CyclewaysOfTrails`, `TileRenderer_PathsOnTrails`, `TileRenderer_LineChains`, `Contours_*`,
 `Terrain_WatchStyles`, `WatchStyles_*`, `WearableFramework_SymbolsOfEveryView`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`, `TileRasterizerTest.kt`. By hand

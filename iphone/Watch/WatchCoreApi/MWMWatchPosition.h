@@ -191,6 +191,22 @@ typedef NS_ENUM(NSInteger, MWMWatchView) {
   MWMWatchViewRoadster,
 } NS_SWIFT_NAME(WatchView);
 
+/// The appearance setting (wearable::Appearance).
+typedef NS_ENUM(NSInteger, MWMWatchAppearance) {
+  MWMWatchAppearanceAuto,
+  MWMWatchAppearanceLight,
+  MWMWatchAppearanceDark,
+  MWMWatchAppearanceNeonBlue,
+  MWMWatchAppearanceRoadster,
+} NS_SWIFT_NAME(WatchAppearance);
+
+/// The view now and in how many seconds to ask again, 0 for never.
+typedef struct
+{
+  MWMWatchView view;
+  NSTimeInterval secondsToNext;
+} MWMWatchCurrentView NS_SWIFT_NAME(WatchCurrentView);
+
 /// The colors of a view by what they tell, not by the widget they are in, as 0xAARRGGBB (wearable/look.hpp tells more
 /// of each).
 NS_SWIFT_NAME(WatchLook)
