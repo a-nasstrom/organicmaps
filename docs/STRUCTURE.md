@@ -51,6 +51,7 @@ Automatically generated:
 
 Automatically [generated](STYLES.md#technical-details):
 - `symbols/` - icons skin files in various resolutions for `dark` and `light` themes.
+- `symbols_watch/` - icons skin files of the watch apps, generated from `styles/watch_icons/`.
 - `drules_*` - binary drawing rules (and text dumps), one file per style family.
 - `colors.txt`,`patterns.txt`,`visibility.txt`
 

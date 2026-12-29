@@ -34,6 +34,16 @@ do
   rm -f "$DATA_PATH/$item"
 done
 
+# The watches' own styles, with the structure of outdoors. Their side files go to a temp dir, so that nothing
+# bundled into the phone apps depends on them, and they go first: the last one writes the zooms into the priorities.
+WATCH_SIDE_DIR="$TMP_DIR/watch_side"
+mkdir "$WATCH_SIDE_DIR"
+cp "$DATA_PATH/mapcss-mapping.csv" "$DATA_PATH/mapcss-dynamic.txt" "$WATCH_SIDE_DIR"
+BuildStyle outdoors neon     "$TMP_DIR/outdoors_neon"     "$WATCH_SIDE_DIR"
+BuildStyle outdoors roadster "$TMP_DIR/outdoors_roadster" "$WATCH_SIDE_DIR"
+BuildStyle outdoors watch_light "$TMP_DIR/outdoors_watch_light" "$WATCH_SIDE_DIR"
+BuildStyle outdoors watch_dark  "$TMP_DIR/outdoors_watch_dark"  "$WATCH_SIDE_DIR"
+
 # Build single-variant drules into the temp dir.
 BuildStyle default  light    "$TMP_DIR/default_light"
 BuildStyle default  dark     "$TMP_DIR/default_dark"
@@ -42,16 +52,6 @@ BuildStyle outdoors dark     "$TMP_DIR/outdoors_dark"
 # Keep vehicle style last to produce the same visibility.txt & classificator.txt.
 BuildStyle vehicle  light    "$TMP_DIR/vehicle_light"
 BuildStyle vehicle  dark     "$TMP_DIR/vehicle_dark"
-
-# The watches' own styles, with the structure of outdoors. Their side files go to a temp dir, so that nothing
-# bundled into the phone apps depends on them.
-WATCH_SIDE_DIR="$TMP_DIR/watch_side"
-mkdir "$WATCH_SIDE_DIR"
-cp "$DATA_PATH/mapcss-mapping.csv" "$DATA_PATH/mapcss-dynamic.txt" "$WATCH_SIDE_DIR"
-BuildStyle outdoors neon     "$TMP_DIR/outdoors_neon"     "$WATCH_SIDE_DIR"
-BuildStyle outdoors roadster "$TMP_DIR/outdoors_roadster" "$WATCH_SIDE_DIR"
-BuildStyle outdoors watch_light "$TMP_DIR/outdoors_watch_light" "$WATCH_SIDE_DIR"
-BuildStyle outdoors watch_dark  "$TMP_DIR/outdoors_watch_dark"  "$WATCH_SIDE_DIR"
 
 # Pack each family's light + dark variants into a single file with a per-variant color palette.
 echo "Packing light/dark variants into family files..."

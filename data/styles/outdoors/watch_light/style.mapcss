@@ -5,6 +5,7 @@
 @import("../include/Roads.mapcss");
 @import("../include/Roads_label.mapcss");
 @import("../include/Icons.mapcss");
+@import("../include/watch_icons.mapcss");
 @import("../include/Subways.mapcss");
 @import("../include/watch_colors.mapcss");
 
