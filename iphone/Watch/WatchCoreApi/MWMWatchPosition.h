@@ -161,6 +161,9 @@ NS_SWIFT_NAME(WatchLists)
                    among:(NSArray<CLLocation *> *)stops
                     from:(CLLocation *)start
                       to:(CLLocation *)finish NS_SWIFT_NAME(index(ofStop:among:from:to:));
+/// wearable::GetStopLetter.
++ (NSString *)letterOfStop:(NSUInteger)index
+               startMarked:(BOOL)isStartMarked NS_SWIFT_NAME(letter(ofStop:isStartMarked:));
 + (NSArray<NSNumber *> *)settings;
 /// Of the workout, nil before there is one: Back is enabled when `backChoices(for:)` offers something by the setting.
 + (NSArray<MWMWatchCardItem *> *)cardsOfWorkout:(nullable MWMWatchWorkout *)workout

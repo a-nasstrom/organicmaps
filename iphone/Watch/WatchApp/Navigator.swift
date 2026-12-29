@@ -434,17 +434,19 @@ final class Navigator: ObservableObject {
           stops: stops + [Stop(name: destination.name, coordinate: destination.coordinate)])
   }
 
-  /// The letter of a stop on the map and in the route's points: A is the start, the stops B, C and on.
-  static func letter(ofStop index: Int) -> String {
-    let letters = Array("BCDEFGHIJKLMNOPQRSTUVWXYZ")
-    return index < letters.count ? String(letters[index]) : "\(index + 2)"
+  /// The start of the route followed was marked on the map, A: its stops keep their letters on the way.
+  private(set) var wasStartMarked = false
+
+  /// The letter of a stop on the map and in the route's points (wearable::GetStopLetter).
+  func letter(ofStop index: Int) -> String {
+    WatchLists.letter(ofStop: UInt(index), isStartMarked: startPoint != nil || wasStartMarked)
   }
 
   /// On the map: the phone's color.
   static let stopArgb: UInt32 = 0xFFFF_9800
 
   func letter(of stop: Stop) -> String {
-    stops.firstIndex(of: stop).map(Self.letter(ofStop:)) ?? ""
+    stops.firstIndex(of: stop).map(letter(ofStop:)) ?? ""
   }
 
   /// The stop goes into the middle of the way, where it lengthens it least: the core's rule.
@@ -1395,6 +1397,7 @@ final class Navigator: ObservableObject {
     cancelWaitingForPosition()
     planned = nil
     // The guidance goes from the user: to a start chosen on the map by the approach.
+    wasStartMarked = wasStartMarked || startPoint != nil
     startPoint = nil
     phase = .navigating
     failedResume = nil
@@ -1863,7 +1866,7 @@ final class Navigator: ObservableObject {
     FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops,
                   isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest, approach: approach,
                   breaks: routeBreaks.isEmpty ? nil : routeBreaks, outingName: destination.outingName,
-                  backMark: destination.backMark)
+                  backMark: destination.backMark, isStartMarked: wasStartMarked)
       .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
@@ -2148,6 +2151,7 @@ final class Navigator: ObservableObject {
     dropRoute()
     plannedPoints = []
     dismissMissingMaps()
+    wasStartMarked = false
     startPoint = nil
     waitingDestination = nil
     isAppending = false
@@ -2211,6 +2215,7 @@ final class Navigator: ObservableObject {
   }
 
   private func take(_ asked: Asked) {
+    wasStartMarked = resumingRoute?.isStartMarked == true
     destination = asked.destination
     stops = asked.stops
     startPoint = asked.startPoint
@@ -2831,9 +2836,11 @@ struct FollowedRoute: Codable {
   var outingName: String?
   /// `Navigator.Destination.backMark`; nil for any other route and in files from before it was kept.
   var backMark: Int?
+  /// `Navigator.wasStartMarked`; nil in files from before it was kept.
+  var isStartMarked: Bool?
 
   init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool,
-       approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?) {
+       approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?, isStartMarked: Bool) {
     routeType = type.rawValue
     self.name = name
     self.line = line
@@ -2844,6 +2851,7 @@ struct FollowedRoute: Codable {
     self.breaks = breaks
     self.outingName = outingName
     self.backMark = backMark
+    self.isStartMarked = isStartMarked
   }
 
   var isRoads: Bool { roads ?? false }

@@ -1624,12 +1624,14 @@ final class MapModel: NSObject, ObservableObject {
   /// The stops of the route, numbered in their order as on the phone, its start when it is not the user and its finish
   /// while it waits for a start; the `planned` one has the flag before its route is built.
   func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?,
-                finish: CLLocationCoordinate2D?, planned: CLLocationCoordinate2D?) {
+                finish: CLLocationCoordinate2D?, planned: CLLocationCoordinate2D?, wasStartMarked: Bool) {
     // The phone's colors of intermediate and start route points.
     let startColor: UInt32 = 0xFF1E_96F0
     let finishColor: UInt32 = 0xFF4C_AF50
     stopMarks = coordinates.enumerated().map {
-      WatchMapBookmark(coordinate: $1, argb: Navigator.stopArgb, name: Navigator.letter(ofStop: $0), routePoint: true)
+      WatchMapBookmark(coordinate: $1, argb: Navigator.stopArgb,
+                       name: WatchLists.letter(ofStop: UInt($0), isStartMarked: start != nil || wasStartMarked),
+                       routePoint: true)
     } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) },
          finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) },
          planned.map {

@@ -269,6 +269,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeStopIndex(way: DoubleArray, lat: Double, lon: Double): Int
 
+    /** wearable::GetStopLetter. */
+    @JvmStatic
+    external fun nativeStopLetter(index: Int, isStartMarked: Boolean): String
+
     /** Another choice begins: what [nativePick] told last is forgotten. */
     @JvmStatic
     external fun nativeResetPick(map: Long)

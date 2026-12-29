@@ -468,6 +468,13 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeStopIn
       wearable::GetStopIndex(points.front(), stops, points.back(), mercator::FromLatLon(lat, lon)));
 }
 
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeStopLetter(JNIEnv * env, jclass,
+                                                                                        jint index,
+                                                                                        jboolean isStartMarked)
+{
+  return env->NewStringUTF(wearable::GetStopLetter(static_cast<size_t>(index), isStartMarked == JNI_TRUE).c_str());
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeResetPick(JNIEnv *, jclass, jlong handle)
 {
   Map(handle).ResetPick();

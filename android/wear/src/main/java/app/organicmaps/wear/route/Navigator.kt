@@ -206,6 +206,10 @@ internal class Navigator(
     var startPoint by mutableStateOf<Point?>(null)
         internal set
 
+    /** The start of the route followed was marked on the map, A: its stops keep their letters on the way. */
+    var wasStartMarked = false
+        private set
+
     /** A finish chosen while no start is known: the route is built once there is one. */
     var waitingDestination by mutableStateOf<Point?>(null)
         private set
@@ -324,6 +328,7 @@ internal class Navigator(
         }
         positionWait.end()
         planned = null
+        wasStartMarked = wasStartMarked || startPoint != null
         startPoint = null
         failedResume = null
         isAppending = false
@@ -503,7 +508,7 @@ internal class Navigator(
 
     private fun writeFollowed(data: RouteData) {
         val name = destination?.name.orEmpty()
-        val entry = FollowedRoute.Entry(entersAtNearest, data, destination)
+        val entry = FollowedRoute.Entry(entersAtNearest, data, destination, wasStartMarked)
         FollowedRoute(type, name, data.line, stops, !isFollowingTrack, entry).write(followedFile)
     }
 
@@ -652,6 +657,7 @@ internal class Navigator(
         followedFile.delete()
         updateActive()
         missingMaps = null
+        wasStartMarked = false
         startPoint = null
         waitingDestination = null
         isAppending = false
@@ -848,6 +854,7 @@ internal class Navigator(
     }
 
     private fun take(asked: PlannedRoute) {
+        wasStartMarked = resumingRoute?.entry?.isStartMarked == true
         destination = asked.destination
         stops = asked.stops
         startPoint = asked.startPoint
@@ -924,7 +931,11 @@ private class PlanOnMap(private val model: MapModel) {
 
 /** Of a stop, as on the map. */
 internal fun Navigator.letterOf(stop: UUID): String =
-    stops.indexOfFirst { it.id == stop }.takeIf { it >= 0 }?.let(::stopLetter).orEmpty()
+    stops.indexOfFirst { it.id == stop }.takeIf { it >= 0 }?.let(::letterOfStop).orEmpty()
+
+/** On the map and in the route's points (wearable::GetStopLetter); with [start], of the route on the map. */
+internal fun Navigator.letterOfStop(index: Int, start: Navigator.Point? = startPoint): String =
+    WearMapNative.nativeStopLetter(index, isStartMarked = start != null || wasStartMarked)
 
 /** Planning, or navigating, to skip one: the core's rule. */
 internal val Navigator.canRemoveStop: Boolean
@@ -970,7 +981,6 @@ private const val KEY_TYPE = "type"
 private const val KEY_CHOSEN_KIND = "chosenKind"
 private const val KEY_APPROACH_IN_WORKOUT = "approachInWorkout"
 private const val FOLLOWED_FILE = "workout.route"
-private const val STOP_LETTERS = "BCDEFGHIJKLMNOPQRSTUVWXYZ"
 private const val MS_PER_S = 1000.0
 private const val MS_PER_S_LONG = 1000L
 private const val NANOS_PER_S = 1e9
@@ -995,9 +1005,6 @@ internal fun arrivalDayMark(nowMillis: Long, arrivalMillis: Long): String {
         )
     return if (days > 0) " +$days" else ""
 }
-
-/** A stop's letter as the phone's route marks: B, C… after the start's A, then numbers. */
-internal fun stopLetter(index: Int): String = STOP_LETTERS.getOrNull(index)?.toString() ?: (index + 2).toString()
 
 /**
  * Whether the map shows the route about to be built whole: a new one, or one changed in a list (a bookmark for its

@@ -18,6 +18,7 @@ import java.io.File
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -117,6 +118,23 @@ class NavigatorPlannedTest {
     private fun routerCalls(): List<String> {
         val calls = mockingDetails(navigator.router).invocations.map { it.method.name }
         return calls.filter { it in setOf("putAside", "dropAside", "takeBack") }
+    }
+
+    /** The stops keep their letters on the way: the start they came after is not on the map any more. */
+    @Test
+    fun goingFromAMarkedStart() {
+        followFirst()
+        assertFalse(navigator.wasStartMarked)
+        navigator.cancel()
+        planFirst()
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        built(first)
+        assertFalse(navigator.wasStartMarked)
+        navigator.start()
+        assertNull(navigator.startPoint)
+        assertTrue(navigator.wasStartMarked)
+        navigator.cancel()
+        assertFalse(navigator.wasStartMarked)
     }
 
     @Test

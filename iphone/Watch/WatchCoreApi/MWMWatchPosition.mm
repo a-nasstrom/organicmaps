@@ -198,6 +198,11 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
   return static_cast<NSInteger>(wearable::GetStopIndex(point(start), points, point(finish), point(stop)));
 }
 
++ (NSString *)letterOfStop:(NSUInteger)index startMarked:(BOOL)isStartMarked
+{
+  return @(wearable::GetStopLetter(index, isStartMarked).c_str());
+}
+
 + (NSArray<NSNumber *> *)settings
 {
   return Numbers(wearable::screen::GetSettings(false /* hasHealthConnect */));

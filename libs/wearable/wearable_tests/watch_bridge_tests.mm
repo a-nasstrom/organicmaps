@@ -1107,6 +1107,8 @@ UNIT_TEST(WatchBridge_StopIndexIsTheCore)
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.305) among:stops from:at(14.30) to:at(14.33)], 0, ());
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.315) among:stops from:at(14.30) to:at(14.33)], 1, ());
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.325) among:stops from:at(14.30) to:at(14.33)], 2, ());
+  TEST_EQUAL([MWMWatchLists letterOfStop:1 startMarked:NO].UTF8String, std::string("B"), ());
+  TEST_EQUAL([MWMWatchLists letterOfStop:1 startMarked:YES].UTF8String, std::string("C"), ());
 }
 
 UNIT_TEST(WatchBridge_PointDirection)

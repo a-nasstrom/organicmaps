@@ -85,6 +85,13 @@ size_t GetStopIndex(m2::PointD const & start, std::vector<m2::PointD> const & st
   return best;
 }
 
+std::string GetStopLetter(size_t index, bool isStartMarked)
+{
+  size_t constexpr kLetters = 26;
+  size_t const point = index + (isStartMarked ? 1 : 0);
+  return point < kLetters ? std::string(1, static_cast<char>('A' + point)) : std::to_string(point + 1);
+}
+
 std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways, m2::PointD const & point,
                                                double radius)
 {

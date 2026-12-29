@@ -327,7 +327,7 @@ struct RouteOverviewScreen: View {
         Label {
           MarqueeText(text: stop.name)
         } icon: {
-          Text(Navigator.letter(ofStop: index))
+          Text(navigator.letter(ofStop: index))
             .font(.footnote.weight(.bold))
             .frame(width: 22, height: 22)
             .background(.orange, in: Circle())
