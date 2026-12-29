@@ -2037,7 +2037,8 @@ Rules:
 - From afar an icon is the same glyph without its circle, small and in the same color; a peak is a triangle. Gates,
   barriers, masts and the like never have a circle and are a bit translucent. Metro logos are the cities' own.
 - Water, huts, shelters, camp sites, peaks, passes and viewpoints are 11 % bigger than the rest: 20 points, not 18.
-- A tap is told from a spring and a castle from ruins; with "Outdoors" off, in the phone's style, they are not.
+- A tap is told from a spring and ruins from a castle. With "Outdoors" off, in the phone's style, they are not: both waters
+  are a drop, both others a tower.
 - Numbers of houses are shown from zoom 18 on, not from 16: on a small screen they are noise before.
 - Light and dark have colors of the watches' own: calmer greens, bluer water, an outline around every name, in the dark
   one weaker shading (`kDarkShadeStrength`). With "Outdoors" off the map and its contour lines are the phone's.

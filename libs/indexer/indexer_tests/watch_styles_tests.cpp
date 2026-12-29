@@ -59,11 +59,11 @@ std::vector<TypeEntry> GetStructure(DrulesFormat fmt)
   return std::move(fmt.types);
 }
 
-// The watches tell a tap from a spring and a castle from ruins, and number houses from zoom 18 on.
+// The watches tell a tap from a spring and ruins from a castle, have no circles from afar but have the ones of cable
+// cars earlier, and number houses from zoom 18 on.
 void MakeAsOnWatches(TypeEntry & type)
 {
   static std::set<std::string> const kTaps = {"amenity-drinking_water", "amenity-water_point", "man_made-water_tap"};
-  bool const isCastle = type.name == "historic-fort" || type.name.starts_with("historic-castle");
   for (auto & e : type.elements)
   {
     if (!e.symbol)
@@ -71,8 +71,12 @@ void MakeAsOnWatches(TypeEntry & type)
     auto & name = e.symbol->name;
     if (kTaps.contains(type.name) && name.starts_with("drinking-water-"))
       name = "tap" + name.substr(name.rfind('-'));
-    else if (isCastle && name.starts_with("remains-"))
-      name = "castle" + name.substr(name.rfind('-'));
+    else if (type.name == "historic-ruins")
+      name = "ruins-m";
+    else if ((name == "airport-m" && e.scale <= 12) || (name == "archaeological-site-m" && e.scale <= 13))
+      name.back() = 's';
+    else if ((name == "cable-car-s" || name == "funicular-s") && e.scale == 14)
+      name.back() = 'm';
   }
   if (type.name == "building-address")
     std::erase_if(type.elements, [](auto const & e) { return e.scale < 18; });
@@ -125,9 +129,23 @@ UNIT_TEST(WatchStyles_IconsByMeaning)
   for (std::string const type : {"amenity-water_point", "man_made-water_tap", "natural-spring", "man_made-water_well"})
     TEST_EQUAL(GetSymbol(watch, type + "-drinking_water_no", 15), "drinking-water-no-m", (type));
   TEST_EQUAL(GetSymbol(watch, "natural-spring", 15), "drinking-water-m", ());
-  TEST_EQUAL(GetSymbol(watch, "historic-castle", 13), "castle-s", ());
-  TEST_EQUAL(GetSymbol(watch, "historic-castle", 16), "castle-m", ());
-  TEST_EQUAL(GetSymbol(watch, "historic-ruins", 16), "remains-m", ());
+  TEST_EQUAL(GetSymbol(watch, "historic-castle", 16), "remains-m", ());
+  TEST_EQUAL(GetSymbol(watch, "historic-ruins", 16), "ruins-m", ());
+  TEST_EQUAL(GetSymbol(watch, "aerialway-station", 13), "cable-car-s", ());
+  TEST_EQUAL(GetSymbol(watch, "aerialway-station", 14), "cable-car-m", ());
+
+  // From afar no icon has a circle; a star is a capital, a dot a flagpole.
+  for (auto const & type : watch.types)
+  {
+    for (auto const & e : type.elements)
+    {
+      if (e.scale > 12 || !e.symbol)
+        continue;
+      auto const & name = e.symbol->name;
+      TEST(!name.ends_with("-m") || name == "star-m" || name == "dot-m" || name.starts_with("subway"),
+           (type.name, e.scale, name));
+    }
+  }
 }
 
 UNIT_TEST(WatchStyles_LoadAloneAndOnlyWhenUsed)

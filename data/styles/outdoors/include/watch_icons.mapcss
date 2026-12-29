@@ -27,17 +27,24 @@ node|z15-[man_made=water_tap][drinking_water=not],
 node|z15-[amenity=water_point][drinking_water=not]
 {icon-image: drinking-water-no-m.svg;}
 
-/* A castle is told from ruins. */
-node|z12-14[historic=fort],
-area|z12-14[historic=fort],
-node|z12-14[historic=castle],
-area|z12-14[historic=castle]
-{icon-image: castle-s.svg;}
-node|z15-[historic=fort],
-area|z15-[historic=fort],
-node|z15-[historic=castle],
-area|z15-[historic=castle]
-{icon-image: castle-m.svg;}
+/* Ruins are told from a castle, which is what the common symbol shows. */
+node|z15-[historic=ruins][name]
+{icon-image: ruins-m.svg;}
+node|z17-[historic=ruins][!name]
+{icon-image: ruins-m.svg;}
+
+/* From afar only small icons, without circles. */
+area|z11-12[aeroway=aerodrome][aerodrome=international],
+node|z11-12[aeroway=aerodrome][aerodrome=international]
+{icon-image: airport-s.svg;}
+node|z12-13[historic=archaeological_site][name]
+{icon-image: archaeological-site-s.svg;}
+
+/* As large as huts and shelters are at this zoom: a small one is lost on a trail. */
+node|z14[aerialway=station]
+{icon-image: cable-car-m.svg;}
+node|z14[railway=station][station=funicular]
+{icon-image: funicular-m.svg;}
 
 /* Numbers of houses are noise on a small screen until a house is what is looked for. */
 node|z16-17[addr:housenumber][addr:street],
