@@ -482,6 +482,12 @@ struct MapScreen: View {
       Button(L("delete"), role: .destructive, action: draft.drop)
       Button(L("cancel"), role: .cancel) {}
     }
+    .confirmationDialog(L("unknown_current_position"), isPresented: $draft.isAskingForStart,
+                        titleVisibility: .visible) {
+      Button(String(format: L("watch_from_point"), "A"), action: app.buildDraftFromFirstPoint)
+      Button(L("watch_wait_for_gps"), action: draft.waitForUser)
+      Button(L("cancel"), role: .cancel) {}
+    }
     .sheet(item: $navigator.arrival, onDismiss: {
       navigator.recording = nil
       app.isRecoverySaved = false

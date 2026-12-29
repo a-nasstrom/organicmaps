@@ -2023,7 +2023,8 @@ all. The map stays where the user has it. For now on Apple Watch only.
 | A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
 | A point put, not accepted | the length of the whole way to it, large; "C · +490 m" | blue check: accepts it |
 | All accepted, two or more | the length, large; "From me · A–D", from A "A–D" | green: the route, its overview opens |
-| The same, the position not known yet | the length from A; "Finding GPS · A–D" | green: the route waits for the position on the map |
+| The same, the position not known yet | the length from A; "Finding GPS · A–D" | green: asks where to start |
+| "Wait for GPS" answered | the same words, the points as they are | blue "Route from": starts at A after all |
 | The same, no way or no map from the user to A | the length; "no way" or the map's name | blue "Route from": starts at A |
 | A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
 | The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here" ("Замкнуть", 9 letters or so in every language), the bin |
@@ -2031,7 +2032,15 @@ all. The map stays where the user has it. For now on Apple Watch only.
 Where it starts:
 - At the user, however far A is (the user's choice): the way to A is the first leg, looked for, drawn and counted as any
   other. The route is made as "Route to" with stops, from the position as it is then. A position not known yet brings
-  the leg when it comes; the route made meanwhile waits for it, as "Route to" does.
+  the leg when it comes.
+- Without a position yet the green button and "Back here" ask, over "Your location hasn't been determined yet" (the
+  owner's choice): "From point A" makes the route from A at once, for this route only, the points still start at the
+  user; "Wait for GPS" keeps the points on the map; the cross changes nothing. The way from the user to A comes with the
+  position then, as an [approach](#approach-to-the-start).
+- While the position is waited for, all is as before it: a tap puts the next point or chooses one, a long tap picks. Any
+  of them ends the wait, and so do the cross (only the wait, the points stay), no way between the points and a location
+  turned off. With the position the route is made, a round one round; its overview opens, but over no other screen, as
+  for a "Route to" that waited.
 - At A without the location access or with the location off, and by the user's own choice in A's dial, for the whole
   draft: "Route from" starts at A, "From me" at the user again. The way there is then the approach of a route from a
   chosen start, not counted.
@@ -2074,13 +2083,14 @@ Rules:
   meanwhile.
 
 Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `SetUser`, `SetCanLocate`, `SetStartsAtUser`,
-`Tap`, `Put`, `Accept`, `Remove`, `Back`, `SetRoute`, `GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`),
+`Tap`, `Put`, `Accept`, `Remove`, `Back`, `AsksForStart`, `WaitForUser`, `TakeAwaited`, `MakeRoute`, `SetRoute`,
+`GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`),
 `FindDraftLeg`;
 `UserLayer::SetDraft`, `UserMark::m_isChosen`; `GetStopLetter` (`pick_point.hpp`); `screen::GetLeastMoveClear`
 (`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
 
 watchOS: `RouteDraft.swift` (the legs one after another, the button's 0.5 s, `DraftStartDial`, `AppModel.startDraft`,
-`buildDraft`, `reopenDraft`), `MapCardKind.draft`, `MapPin`, `MapModel.setDraft`, `Navigator.draftLeg`; the bridge
+`makeDraftRoute`, `buildDraft`, `buildAwaitedDraft`, `reopenDraft`), `MapCardKind.draft`, `MapPin`, `MapModel.setDraft`, `Navigator.draftLeg`; the bridge
 `MWMWatchRouteDraft.h`, `MWMWatchRouter.draftLeg(from:to:type:)`, `MWMWatchMap.setDraft`.
 
 Wear OS: to be done, but for the letters (`Navigator.letterOfStop`). The core's list has "By points" only for a watch
@@ -2095,8 +2105,9 @@ the check open no overview; B tapped, moved, the cross: it is back; a point besi
 map moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its
 finish; the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria. With the
 position at 46.6320,14.2890 the way begins there and the overview's list has A and B; A's dial, "Route from": shorter by
-the way to A, the overview's stop is B. Without a position the green button waits on the map, the cross leads back to
-the points.
+the way to A, the overview's stop is B. Without a position the green button asks; "Wait for GPS", then a tap: the point D,
+the button is green again; "Wait for GPS", then the position: the overview from the user; "From point A", then the
+position: the arrival is later, "To the start" is in the overview, the green dashed way on the map.
 
 ## The ends of a planned route
 

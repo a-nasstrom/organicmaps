@@ -1025,10 +1025,33 @@ public:
     return [m_draft setLeg:[[MWMWatchDraftLeg alloc] initWithLeg:std::move(leg)] forIdentifier:id];
   }
   void ForgetLegs() override { [m_draft forgetLegs]; }
+  void WaitForUser(bool isRound) override { [m_draft waitForUserRound:isRound]; }
+  void StopWaiting() override { [m_draft stopWaiting]; }
+  std::optional<bool> TakeAwaited() override
+  {
+    NSNumber * isRound = [m_draft takeAwaited];
+    return isRound ? std::optional<bool>(isRound.boolValue) : std::nullopt;
+  }
+  std::vector<Mark> MakeRoute(bool isRound, bool isFromFirstPoint) override
+  {
+    MWMWatchRoutePoints * route = [m_draft makeRouteRound:isRound fromFirstPoint:isFromFirstPoint];
+    std::vector<Mark> marks;
+    auto const add = [&marks](MWMWatchRoutePoint * point)
+    { marks.push_back({From(point.coordinate), point.name.UTF8String}); };
+    if (route.start)
+      add(route.start);
+    for (MWMWatchRoutePoint * stop in route.stops)
+      add(stop);
+    add(route.finish);
+    return marks;
+  }
 
   bool CanPut() override { return m_draft.canPut; }
   bool IsEmpty() override { return m_draft.isEmpty; }
   bool StartsAtUser() override { return m_draft.startsAtUser; }
+  bool AsksForStart() override { return m_draft.asksForStart; }
+  bool IsWaiting() override { return m_draft.isWaiting; }
+  bool IsRoundAwaited() override { return m_draft.isRoundAwaited; }
   wearable::RouteDraft::Cross GetCross() override { return static_cast<wearable::RouteDraft::Cross>(m_draft.cross); }
   wearable::RouteDraft::Card GetCard() override
   {

@@ -25,6 +25,7 @@ SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Build);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Remove);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, OfStart);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, FromFirstPoint);
+SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, BuildFromFirstPoint);
 SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, None);
 SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, User);
 SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, FirstPoint);
@@ -239,6 +240,50 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
     [result addObject:[[MWMWatchRoutePoint alloc] initWithName:@(point.m_name.c_str())
                                                     coordinate:ToCoordinate(point.m_point)]];
   return result;
+}
+
+- (BOOL)asksForStart
+{
+  return _draft->AsksForStart();
+}
+
+- (void)waitForUserRound:(BOOL)isRound
+{
+  _draft->WaitForUser(isRound);
+}
+
+- (void)stopWaiting
+{
+  _draft->StopWaiting();
+}
+
+- (BOOL)isWaiting
+{
+  return _draft->IsWaiting();
+}
+
+- (BOOL)isRoundAwaited
+{
+  return _draft->IsRoundAwaited();
+}
+
+- (NSNumber *)takeAwaited
+{
+  auto const isRound = _draft->TakeAwaited();
+  return isRound ? @(*isRound) : nil;
+}
+
+- (MWMWatchRoutePoints *)makeRouteRound:(BOOL)isRound fromFirstPoint:(BOOL)isFromFirstPoint
+{
+  auto const toPoint = [](wearable::RouteDraft::Point const & point)
+  { return [[MWMWatchRoutePoint alloc] initWithName:@(point.m_name.c_str()) coordinate:ToCoordinate(point.m_point)]; };
+  auto const route = _draft->MakeRoute(isRound, isFromFirstPoint);
+  NSMutableArray<MWMWatchRoutePoint *> * stops = [NSMutableArray array];
+  for (auto const & stop : route.m_stops)
+    [stops addObject:toPoint(stop)];
+  return [[MWMWatchRoutePoints alloc] initWithStart:route.m_start ? toPoint(*route.m_start) : nil
+                                              stops:stops
+                                             finish:route.m_finish ? toPoint(*route.m_finish) : nil];
 }
 
 - (void)setRoute:(MWMWatchRoutePoints *)route

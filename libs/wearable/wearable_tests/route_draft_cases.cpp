@@ -4,6 +4,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <iomanip>
 #include <sstream>
@@ -37,10 +38,28 @@ public:
   void Back() override { m_draft->Back(); }
   bool SetLeg(uint32_t id, RouteDraft::Leg && leg) override { return m_draft->SetLeg(id, std::move(leg)); }
   void ForgetLegs() override { m_draft->ForgetLegs(); }
+  void WaitForUser(bool isRound) override { m_draft->WaitForUser(isRound); }
+  void StopWaiting() override { m_draft->StopWaiting(); }
+  std::optional<bool> TakeAwaited() override { return m_draft->TakeAwaited(); }
+  std::vector<Mark> MakeRoute(bool isRound, bool isFromFirstPoint) override
+  {
+    auto const route = m_draft->MakeRoute(isRound, isFromFirstPoint);
+    std::vector<Mark> marks;
+    auto const add = [&marks](RouteDraft::Point const & point)
+    { marks.push_back({mercator::ToLatLon(point.m_point), point.m_name}); };
+    if (route.m_start)
+      add(*route.m_start);
+    std::ranges::for_each(route.m_stops, add);
+    add(*route.m_finish);
+    return marks;
+  }
 
   bool CanPut() override { return m_draft->CanPut(); }
   bool IsEmpty() override { return m_draft->IsEmpty(); }
   bool StartsAtUser() override { return m_draft->StartsAtUser(); }
+  bool AsksForStart() override { return m_draft->AsksForStart(); }
+  bool IsWaiting() override { return m_draft->IsWaiting(); }
+  bool IsRoundAwaited() override { return m_draft->IsRoundAwaited(); }
   RouteDraft::Cross GetCross() override { return m_draft->GetCross(); }
   RouteDraft::Card GetCard() override { return m_draft->GetCard(); }
   std::vector<Mark> GetMarks() override
@@ -108,7 +127,9 @@ std::string Tell(Target & target)
   };
 
   out << DebugPrint(target.GetCard()) << "; cross " << DebugPrint(target.GetCross()) << "; can put " << target.CanPut()
-      << "; empty " << target.IsEmpty() << "; from the user " << target.StartsAtUser() << "; marks";
+      << "; empty " << target.IsEmpty() << "; from the user " << target.StartsAtUser()
+      << (target.AsksForStart() ? ", asks" : "") << (target.IsWaiting() ? ", waits" : "")
+      << (target.IsRoundAwaited() ? " for a round one" : "") << "; marks";
   for (auto const & m : target.GetMarks())
     mark(m);
   if (auto const pin = target.GetPin())
@@ -206,7 +227,37 @@ void TestScenario(Target & target)
   auto const user = [&](int east, bool isNew)
   { both([=](Target & t) { TEST_EQUAL(t.SetUser(At(east)), isNew, (east)); }); };
   both([](Target & t) { t.SetCanLocate(true); });
+  // The position waited for.
+  auto const made = [&](bool isRound, bool isFromFirstPoint)
+  {
+    auto const tell = [=](Target & t)
+    {
+      std::string names;
+      for (auto const & point : t.MakeRoute(isRound, isFromFirstPoint))
+        names += point.m_letter + ";";
+      return names;
+    };
+    auto const expected = tell(core);
+    TEST_EQUAL(tell(target), expected, (step));
+  };
+  for (bool const isRound : {false, true})
+  {
+    both([=](Target & t)
+    {
+      t.WaitForUser(isRound);
+      TEST(!t.TakeAwaited(), ());
+    });
+    both([](Target & t) { t.Back(); });
+    both([=](Target & t) { t.WaitForUser(isRound); });
+    both([](Target & t) { t.StopWaiting(); });
+    both([=](Target & t) { t.WaitForUser(isRound); });
+    made(isRound, true /* isFromFirstPoint */);
+    both([](Target &) {});
+  }
+  both([](Target & t) { t.WaitForUser(true /* isRound */); });
   user(-2, true);
+  both([](Target & t) { TEST_EQUAL(t.TakeAwaited(), std::optional(true), ()); });
+  made(true /* isRound */, false /* isFromFirstPoint */);
   user(-2, false);
   answer({NoWay});
   both([](Target & t) { t.SetCanLocate(false); });

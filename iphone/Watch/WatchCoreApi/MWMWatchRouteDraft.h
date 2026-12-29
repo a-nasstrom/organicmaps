@@ -36,6 +36,8 @@ typedef NS_ENUM(NSInteger, MWMWatchDraftButton) {
   MWMWatchDraftButtonOfStart,
   /// No way from the user: the route starts at the first point instead.
   MWMWatchDraftButtonFromFirstPoint,
+  /// While the position is waited for: the route is made from the first point after all.
+  MWMWatchDraftButtonBuildFromFirstPoint,
 } NS_SWIFT_NAME(WatchDraftButton);
 
 /// Where the route could start instead.
@@ -134,6 +136,18 @@ NS_SWIFT_NAME(WatchRouteDraft)
 
 /// The points in their order, without the user's; a round route ends at the first of them.
 - (NSArray<MWMWatchRoutePoint *> *)routeRound:(BOOL)isRound NS_SWIFT_NAME(route(isRound:));
+/// The route is to start at the user, whose position is not known: they are asked before it is made.
+@property(nonatomic, readonly) BOOL asksForStart;
+/// Until the position comes, a touch of the points or the cross.
+- (void)waitForUserRound:(BOOL)isRound NS_SWIFT_NAME(waitForUser(isRound:));
+- (void)stopWaiting;
+@property(nonatomic, readonly, getter=isWaiting) BOOL waiting;
+@property(nonatomic, readonly, getter=isRoundAwaited) BOOL roundAwaited;
+/// The position is there: whether the route to make now is a round one, a BOOL told once; else nil.
+- (nullable NSNumber *)takeAwaited;
+/// To be planned, from the user or from the first point; that by the answer is for this route only.
+- (MWMWatchRoutePoints *)makeRouteRound:(BOOL)isRound
+                         fromFirstPoint:(BOOL)isFromFirstPoint NS_SWIFT_NAME(makeRoute(isRound:isFromFirstPoint:));
 /// Back from the route planned of them: its points, changed there or not, are the draft's.
 - (void)setRoute:(MWMWatchRoutePoints *)route NS_SWIFT_NAME(setRoute(_:));
 /// The accepted points.

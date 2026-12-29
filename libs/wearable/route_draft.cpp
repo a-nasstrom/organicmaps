@@ -53,7 +53,10 @@ void RouteDraft::SetCanLocate(bool canLocate)
 {
   m_canLocate = canLocate;
   if (!canLocate)
+  {
     m_user.reset();
+    StopWaiting();
+  }
   UpdateLegs();
 }
 
@@ -61,11 +64,13 @@ void RouteDraft::SetStartsAtUser(bool startsAtUser)
 {
   m_startsAtUser = startsAtUser;
   m_chosen.reset();
+  StopWaiting();
   UpdateLegs();
 }
 
 void RouteDraft::Tap(m2::PointD const & finger, double radius, Point const & target)
 {
+  StopWaiting();
   if (!m_pin)
   {
     auto const nearest = std::ranges::min_element(
@@ -86,6 +91,7 @@ void RouteDraft::Put(Point const & target)
     return;
   size_t const index = m_pin ? m_pin->m_index : m_chosen.value_or(m_points.size());
   m_chosen.reset();
+  StopWaiting();
   m_pin = {index, target};
   UpdateLegs();
 }
@@ -113,13 +119,14 @@ void RouteDraft::Remove()
 
 RouteDraft::Cross RouteDraft::GetCross() const
 {
-  if (m_pin || m_chosen)
+  if (m_pin || m_chosen || IsWaiting())
     return Cross::Back;
   return m_points.size() > 1 ? Cross::Ask : Cross::End;
 }
 
 void RouteDraft::Back()
 {
+  StopWaiting();
   m_pin.reset();
   m_chosen.reset();
   UpdateLegs();
@@ -133,8 +140,43 @@ std::vector<RouteDraft::Point> RouteDraft::GetRoute(bool isRound) const
   return points;
 }
 
+void RouteDraft::WaitForUser(bool isRound)
+{
+  // Of "back here" the first point is still chosen.
+  m_pin.reset();
+  m_chosen.reset();
+  m_awaitedRound = isRound;
+  UpdateLegs();
+}
+
+std::optional<bool> RouteDraft::TakeAwaited()
+{
+  if (!m_user)
+    return {};
+  return std::exchange(m_awaitedRound, {});
+}
+
+RoutePoints RouteDraft::MakeRoute(bool isRound, bool isFromFirstPoint)
+{
+  StopWaiting();
+  m_isMadeWithoutUser = isFromFirstPoint && StartsAtUser();
+  RoutePoints route;
+  route.m_stops = GetRoute(isRound);
+  if (route.m_stops.empty())
+    return route;
+  route.m_finish = std::move(route.m_stops.back());
+  route.m_stops.pop_back();
+  if ((isFromFirstPoint || !StartsAtUser()) && !route.m_stops.empty())
+  {
+    route.m_start = std::move(route.m_stops.front());
+    route.m_stops.erase(route.m_stops.begin());
+  }
+  return route;
+}
+
 void RouteDraft::SetRoute(RoutePoints const & route)
 {
+  StopWaiting();
   auto points = route.m_stops;
   if (route.m_start)
     points.insert(points.begin(), *route.m_start);
@@ -143,7 +185,10 @@ void RouteDraft::SetRoute(RoutePoints const & route)
 
   auto const isSame = [](Point const & a, Point const & b)
   { return a.m_point.EqualDxDy(b.m_point, mercator::kPointEqualityEps); };
-  bool const startsAtUser = !route.m_start;
+  // One of the points at its start for want of a position is not the user's choice, another place is.
+  bool const startsAtUser =
+      !route.m_start ||
+      (m_isMadeWithoutUser && std::ranges::any_of(m_points, [&](auto const & p) { return isSame(p, *route.m_start); }));
   if (startsAtUser == StartsAtUser() &&
       (std::ranges::equal(points, GetRoute(false), isSame) || std::ranges::equal(points, GetRoute(true), isSame)))
     return;
@@ -283,6 +328,9 @@ bool RouteDraft::SetLeg(uint32_t id, Leg && leg)
 {
   if (!IsAwaited(id))
     return false;
+  // No position helps then: the card tells it.
+  if (leg.m_result == LegResult::NoWay)
+    StopWaiting();
   std::ranges::find(m_legs, id, &KeptLeg::m_id)->m_leg = std::move(leg);
   return true;
 }
@@ -328,7 +376,7 @@ RouteDraft::Card RouteDraft::GetCard() const
   auto const length = GetLength(way.m_points);
   card.m_title = Card::Title::Length;
   card.m_length = (length.m_isExact ? "" : "≈ ") + Format(length.m_meters);
-  card.m_button = m_pin ? Card::Button::Accept : Card::Button::Build;
+  card.m_button = m_pin ? Card::Button::Accept : IsWaiting() ? Card::Button::BuildFromFirstPoint : Card::Button::Build;
   card.m_isEnabled = !noWay;
   auto const setNoWay = [&card](size_t index)
   {
@@ -586,6 +634,7 @@ std::string DebugPrint(RouteDraft::Card::Button button)
   case RouteDraft::Card::Button::Remove: return "Remove";
   case RouteDraft::Card::Button::OfStart: return "OfStart";
   case RouteDraft::Card::Button::FromFirstPoint: return "FromFirstPoint";
+  case RouteDraft::Card::Button::BuildFromFirstPoint: return "BuildFromFirstPoint";
   }
   UNREACHABLE();
 }

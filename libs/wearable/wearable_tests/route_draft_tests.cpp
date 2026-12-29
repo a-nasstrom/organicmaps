@@ -644,6 +644,152 @@ UNIT_TEST(RouteDraft_NoWayFromTheUser)
   TEST_EQUAL(Tell(draft), "≈ 330 m | from me · A–B | Build", ());
 }
 
+// The start, "user" for the user, the stops and the finish, by their names.
+std::string Tell(RoutePoints const & route)
+{
+  std::string text = route.m_start ? route.m_start->m_name : "user";
+  for (auto const & stop : route.m_stops)
+    text += " " + stop.m_name;
+  return text + " > " + route.m_finish->m_name;
+}
+
+// The start is asked for only when it is at the user and their position is not known.
+UNIT_TEST(RouteDraft_AsksForStart)
+{
+  auto draft = Make(3);
+  TEST(!draft.AsksForStart(), ("Without the location access"));
+  TEST_EQUAL(Tell(draft.MakeRoute(false, false)), "P0 P1 > P2", ());
+  draft.SetCanLocate(true);
+  TEST(draft.AsksForStart(), ());
+  // Not answered: nothing changes, also with the first point tapped for "back here".
+  Tap(draft, 0);
+  TEST(draft.AsksForStart(), ());
+  TEST_EQUAL(Tell(draft), "Point A | TapMap | OfStart FirstPoint Back", ());
+  draft.SetStartsAtUser(false);
+  TEST(!draft.AsksForStart(), ("The user's own choice"));
+  draft.SetStartsAtUser(true);
+  TEST(draft.AsksForStart(), ());
+  draft.SetUser(At(-2));
+  TEST(!draft.AsksForStart(), ());
+  TEST_EQUAL(Tell(draft.MakeRoute(false, false)), "user P0 P1 > P2", ());
+  draft.SetCanLocate(false);
+  TEST(!draft.AsksForStart(), ());
+}
+
+UNIT_TEST(RouteDraft_WaitsForTheUser)
+{
+  for (bool const isRound : {false, true})
+  {
+    auto draft = Make(3);
+    draft.SetCanLocate(true);
+    auto const wait = [&]
+    {
+      // Of "back here" the first point is tapped.
+      if (isRound)
+        Tap(draft, 0);
+      draft.WaitForUser(isRound);
+      TEST(draft.IsWaiting(), ());
+      TEST_EQUAL(draft.IsRoundAwaited(), isRound, ());
+      TEST_EQUAL(Tell(draft), "200 m | locating · A–C | BuildFromFirstPoint", ("The points as they are"));
+      TEST_EQUAL(Letters(draft), "ABC", ());
+      TEST_EQUAL(draft.GetLines().size(), 2, ());
+      TEST_EQUAL(draft.GetCross(), RouteDraft::Cross::Back, ());
+      TEST(!draft.TakeAwaited(), ("No position yet"));
+    };
+    auto const isOver = [&](char const * how)
+    {
+      TEST(!draft.IsWaiting() && !draft.TakeAwaited(), (how));
+      TEST(draft.AsksForStart(), (how));
+    };
+
+    // The cross ends only the wait, the next one is the points'.
+    wait();
+    draft.Back();
+    isOver("The cross");
+    TEST_EQUAL(Tell(draft), "200 m | locating · A–C | Build", ());
+    TEST_EQUAL(Letters(draft), "ABC", ());
+    TEST_EQUAL(draft.GetCross(), RouteDraft::Cross::Ask, ());
+
+    // A tap on the map puts the next point, one on a point chooses it, as without the wait.
+    wait();
+    Tap(draft, 3);
+    isOver("A tap");
+    TEST_EQUAL(Letters(draft), "ABC?D", ());
+    draft.Back();
+    wait();
+    Tap(draft, 1);
+    isOver("A tap on a point");
+    TEST_EQUAL(Letters(draft), "AB!C", ());
+    Tap(draft, 1);
+    wait();
+    draft.Put(Place(4));
+    isOver("Put");
+    draft.Back();
+    wait();
+    draft.StopWaiting();
+    isOver("The platform");
+
+    // From the first point after all, for this route only: back from it the points start at the user.
+    wait();
+    auto const made = draft.MakeRoute(isRound, true /* isFromFirstPoint */);
+    TEST_EQUAL(Tell(made), isRound ? "P0 P1 P2 > P0" : "P0 P1 > P2", ());
+    isOver("Made");
+    draft.SetRoute(made);
+    TEST_EQUAL(Tell(draft), "200 m | locating · A–C | Build", ());
+    TEST(draft.AsksForStart(), ());
+
+    // The position: told once, the route goes from there.
+    wait();
+    draft.SetUser(At(-2));
+    TEST(draft.IsWaiting(), ("Until it is taken"));
+    TEST_EQUAL(draft.TakeAwaited(), std::optional(isRound), ());
+    TEST(!draft.TakeAwaited() && !draft.IsWaiting(), ());
+    TEST_EQUAL(Tell(draft.MakeRoute(isRound, false)), isRound ? "user P0 P1 P2 > P0" : "user P0 P1 > P2", ());
+  }
+}
+
+UNIT_TEST(RouteDraft_WaitIsOverWithoutHope)
+{
+  auto draft = Make(2);
+  draft.SetCanLocate(true);
+  draft.WaitForUser(false);
+  draft.SetCanLocate(false);
+  TEST(!draft.IsWaiting(), ("The access is taken back"));
+  TEST_EQUAL(Tell(draft), "100 m | A–B | Build", ());
+
+  // No way between the points: no position helps.
+  draft.SetCanLocate(true);
+  draft.ForgetLegs();
+  draft.WaitForUser(false);
+  TEST(draft.IsWaiting(), ());
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::NoWay}), ());
+  TEST(!draft.IsWaiting(), ());
+  TEST_EQUAL(Tell(draft), "≈ 110 m | NoWay B | Build off", ());
+}
+
+// The route made from the first point for want of a position, changed in its overview.
+UNIT_TEST(RouteDraft_BackFromARouteWithoutUser)
+{
+  auto draft = Make(3);
+  draft.SetCanLocate(true);
+  auto const make = [&draft] { return draft.MakeRoute(false, true /* isFromFirstPoint */); };
+  // Turned round: the points so, still from the user.
+  make();
+  draft.SetRoute({Place(2), {Place(1)}, Place(0)});
+  TEST(draft.StartsAtUser(), ());
+  TEST_EQUAL(GetPlaces(draft), (Points{At(2), At(1), At(0)}), ());
+  // Another place is the start by the user's choice.
+  make();
+  draft.SetRoute({Place(5), {Place(1)}, Place(0)});
+  TEST(!draft.StartsAtUser(), ());
+  TEST_EQUAL(GetPlaces(draft), (Points{At(5), At(1), At(0)}), ());
+  // So is one of them when the position was known.
+  draft.SetStartsAtUser(true);
+  draft.MakeRoute(false, false);
+  draft.SetRoute({Place(5), {Place(1)}, Place(0)});
+  TEST(!draft.StartsAtUser(), ());
+}
+
 UNIT_TEST(RouteDraft_LegsRealMap)
 {
   char const * path = std::getenv("OMIM_ROUTE_MAP");

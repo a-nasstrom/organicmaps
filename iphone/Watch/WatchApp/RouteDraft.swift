@@ -39,6 +39,12 @@ final class RouteDraft: ObservableObject {
   fileprivate var viewLeft: (center: CLLocationCoordinate2D, zoom: Double)?
   /// The cross would lose more than a point: asked first.
   @Published var isAsking = false
+  /// The route is to start at the user, whose position is not known: asked whether to start at the first point.
+  @Published var isAskingForStart = false
+  /// The route asked about is a round one.
+  fileprivate var isRoundAsked = false
+  /// The position waited for is there: the route is to be made now, a round one or not.
+  var onAwaited: ((Bool) -> Void)?
 
   init(navigator: Navigator, map: MapModel) {
     self.navigator = navigator
@@ -49,7 +55,14 @@ final class RouteDraft: ObservableObject {
       .removeDuplicates()
       // The navigator tells it before it is so.
       .receive(on: DispatchQueue.main)
-      .sink { [weak self] _ in self?.show() }
+      .sink { [weak self] _ in
+        guard let self else { return }
+        // Not told while it was not open.
+        if map.mayLocate {
+          userDidMove(to: map.myLocation?.coordinate)
+        }
+        show()
+      }
       .store(in: &subscriptions)
     map.user.$coordinate
       .sink { [weak self] in self?.userDidMove(to: $0) }
@@ -67,6 +80,40 @@ final class RouteDraft: ObservableObject {
   private func userDidMove(to coordinate: CLLocationCoordinate2D?) {
     guard isOpen, let coordinate, core?.setUser(coordinate) == true else { return }
     show()
+    if isWaiting {
+      // The navigator is told of the position after the map.
+      Task { self.takeAwaited() }
+    }
+  }
+
+  private func takeAwaited() {
+    guard isOpen, let isRound = core?.takeAwaited()?.boolValue else { return }
+    onAwaited?(isRound)
+  }
+
+  fileprivate var asksForStart: Bool {
+    core?.asksForStart == true
+  }
+
+  /// The points stay on the map; any touch of them ends it.
+  func waitForUser() {
+    core?.waitForUser(isRound: isRoundAsked)
+    guardButton()
+    didChange()
+    // It came during the question.
+    takeAwaited()
+  }
+
+  var isWaiting: Bool {
+    core?.isWaiting == true
+  }
+
+  fileprivate var isRoundAwaited: Bool {
+    core?.isRoundAwaited == true
+  }
+
+  fileprivate func makeRoute(isRound: Bool, isFromFirstPoint: Bool) -> WatchRoutePoints? {
+    core?.makeRoute(isRound: isRound, isFromFirstPoint: isFromFirstPoint)
   }
 
   /// On the map: not while its route is planned or waits for the position, nor during an outing.
@@ -85,10 +132,6 @@ final class RouteDraft: ObservableObject {
   }
 
   /// Rather than at its first point; their position may be waited for.
-  var startsAtUser: Bool {
-    core?.startsAtUser == true
-  }
-
   func start(atUser: Bool) {
     core?.startsAtUser = atUser
     guardButton()
@@ -100,17 +143,13 @@ final class RouteDraft: ObservableObject {
     guard core != nil else { return }
     core = nil
     isAsking = false
+    isAskingForStart = false
     didChange()
-  }
-
-  /// The points in their order, without the user's; a round route ends at the first of them.
-  func route(isRound: Bool) -> [WatchRoutePoint] {
-    core?.route(isRound: isRound) ?? []
   }
 
   /// Those of the route planned of them, as it was closed. True when one of them is new.
   func setRoute(_ points: WatchRoutePoints) -> Bool {
-    let places = { Set(self.route(isRound: false).map { [$0.coordinate.latitude, $0.coordinate.longitude] }) }
+    let places = { Set((self.core?.route(isRound: false) ?? []).map { [$0.coordinate.latitude, $0.coordinate.longitude] }) }
     let known = places()
     core?.setRoute(points)
     didChange()
@@ -135,6 +174,8 @@ final class RouteDraft: ObservableObject {
   /// A long tap: the mark in the map's middle, over what is under the finger.
   func pick(atScreenPoint point: CGPoint) async {
     guard let tap = await map.tap(atScreenPoint: point), isOpen, core?.canPut == true else { return }
+    core?.stopWaiting()
+    didChange()
     map.startPicking(at: tap.place?.coordinate ?? tap.coordinate)
   }
 
@@ -189,7 +230,9 @@ final class RouteDraft: ObservableObject {
 
   private func show() {
     let options = Options(type: navigator.preferredType)
-    if isOpen, options != self.options {
+    if !isOpen {
+      core?.stopWaiting()
+    } else if options != self.options {
       self.options = options
       core?.forgetLegs()
     }
@@ -249,7 +292,7 @@ struct DraftStartDial: View {
       otherStart,
       card.canGoBack
         ? SpeedDialAction(id: 2, icon: AnyView(back), label: L("watch_back_here"), color: palette.good,
-                          isEnabled: card.isEnabled) { app.buildDraft(isRound: true) }
+                          isEnabled: card.isEnabled) { app.makeDraftRoute(isRound: true) }
         : nil,
       SpeedDialAction(id: 3, icon: AnyView(RouteIcon.remove.image(size: 22)), label: L("delete"),
                       color: palette.primaryText, perform: draft.remove),
@@ -274,7 +317,8 @@ extension AppModel {
     switch card.button {
     case .search: path = [.search]
     case .accept: draft.accept()
-    case .build: buildDraft(isRound: false)
+    case .build: makeDraftRoute(isRound: false)
+    case .buildFromFirstPoint: buildDraft(isRound: draft.isRoundAwaited, isFromFirstPoint: true)
     case .remove: draft.remove()
     case .fromFirstPoint: draft.start(atUser: false)
     // Its own dial.
@@ -283,18 +327,41 @@ extension AppModel {
     }
   }
 
-  /// One route from the user, or from the first point, through the others; the points stay to come back to them. As
-  /// "Route to", it waits on the map for a position not known yet.
-  func buildDraft(isRound: Bool) {
-    var points = draft.route(isRound: isRound).map {
-      Navigator.Stop(name: $0.name.isEmpty ? Self.coordinatesText($0.coordinate) : $0.name, coordinate: $0.coordinate)
+  /// The user is asked first when it is to start at them and their position is not known yet.
+  func makeDraftRoute(isRound: Bool) {
+    guard draft.asksForStart else { return buildDraft(isRound: isRound, isFromFirstPoint: false) }
+    draft.isRoundAsked = isRound
+    draft.isAskingForStart = true
+  }
+
+  /// The answer to that question.
+  func buildDraftFromFirstPoint() {
+    buildDraft(isRound: draft.isRoundAsked, isFromFirstPoint: true)
+  }
+
+  /// One route from the user, or from the first point, through the others; the points stay to come back to them.
+  func buildDraft(isRound: Bool, isFromFirstPoint: Bool) {
+    guard let route = draft.makeRoute(isRound: isRound, isFromFirstPoint: isFromFirstPoint), let end = route.finish
+    else { return }
+    let stop = { (point: WatchRoutePoint) in
+      Navigator.Stop(name: point.name.isEmpty ? Self.coordinatesText(point.coordinate) : point.name,
+                     coordinate: point.coordinate)
     }
-    guard points.count > 1, let finish = points.popLast() else { return }
+    let finish = stop(end)
     draft.viewLeft = (map.center, map.zoom)
-    navigator.setStart(draft.startsAtUser ? nil : points.removeFirst())
+    navigator.setStart(route.start.map(stop))
     navigator.plan(to: Navigator.Destination(name: finish.name, coordinate: finish.coordinate,
-                                             type: navigator.preferredType), through: points)
+                                             type: navigator.preferredType), through: route.stops.map(stop))
     path = navigator.phase == .building ? [.routeOverview] : []
+  }
+
+  /// The position waited for came: as "Route to" waited for, its route comes over no other screen.
+  func buildAwaitedDraft(isRound: Bool) {
+    let shown = path
+    buildDraft(isRound: isRound, isFromFirstPoint: false)
+    if !shown.isEmpty {
+      path = shown
+    }
   }
 
   /// Its route is not to be: the points are on the map again, as they were in it, where the user had the map; with one

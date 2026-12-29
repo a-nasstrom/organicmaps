@@ -396,6 +396,7 @@ final class AppModel: ObservableObject {
       guard let self else { return }
       catalogVersion = await downloader.dataVersion
     }
+    draft.onAwaited = { [weak self] in self?.buildAwaitedDraft(isRound: $0) }
     map.onLocation = { [weak self] location in
       guard let self else { return }
       navigator.distanceFilterMeters = map.distanceFilterMeters

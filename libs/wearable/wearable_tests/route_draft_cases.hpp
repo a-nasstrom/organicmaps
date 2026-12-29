@@ -52,10 +52,18 @@ public:
   virtual void Back() = 0;
   virtual bool SetLeg(uint32_t id, RouteDraft::Leg && leg) = 0;
   virtual void ForgetLegs() = 0;
+  virtual void WaitForUser(bool isRound) = 0;
+  virtual void StopWaiting() = 0;
+  virtual std::optional<bool> TakeAwaited() = 0;
+  // The start, if it is a chosen one, the stops and the finish, by their names in the mark's letter.
+  virtual std::vector<Mark> MakeRoute(bool isRound, bool isFromFirstPoint) = 0;
 
   virtual bool CanPut() = 0;
   virtual bool IsEmpty() = 0;
   virtual bool StartsAtUser() = 0;
+  virtual bool AsksForStart() = 0;
+  virtual bool IsWaiting() = 0;
+  virtual bool IsRoundAwaited() = 0;
   virtual RouteDraft::Cross GetCross() = 0;
   virtual RouteDraft::Card GetCard() = 0;
   virtual std::vector<Mark> GetMarks() = 0;

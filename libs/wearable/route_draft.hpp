@@ -80,6 +80,21 @@ public:
 
   // The points in their order as checkpoints of the route, without the user's; a round one ends at the first of them.
   std::vector<Point> GetRoute(bool isRound) const;
+
+  // The route is to start at the user, and their position is not known: before it is made they are asked whether to
+  // start at the first point or to wait.
+  bool AsksForStart() const { return StartsAtUser() && !m_user; }
+  // The position is waited for, the points as they are. Any touch of the points or the cross ends that, and so does
+  // no way between them or a lost location access; the platform too, for what is not told here.
+  void WaitForUser(bool isRound);
+  void StopWaiting() { m_awaitedRound.reset(); }
+  bool IsWaiting() const { return m_awaitedRound.has_value(); }
+  bool IsRoundAwaited() const { return m_awaitedRound.value_or(false); }
+  // Once the position is there: the route waited for is to be made now, true for a round one. Told once.
+  std::optional<bool> TakeAwaited();
+  // To be planned: from the user, or from the first point; that by the answer to the question is for this route only,
+  // the points start at the user as before.
+  RoutePoints MakeRoute(bool isRound, bool isFromFirstPoint);
   // Back from the route planned of them, its points changed there or not: they are the draft's now, the finish the last
   // one. The legs between those that stay are kept. A round route of GetRoute as it was leaves the draft as it is.
   void SetRoute(RoutePoints const & route);
@@ -166,6 +181,8 @@ public:
       OfStart,
       // No way or no map from the user, all else is there: the route starts at the first point instead.
       FromFirstPoint,
+      // While the position is waited for: the route is made from the first point after all.
+      BuildFromFirstPoint,
     };
     // Where the route could start instead.
     enum class OtherStart : uint8_t
@@ -247,6 +264,10 @@ private:
   std::optional<m2::PointD> m_user;
   bool m_canLocate = false;
   bool m_startsAtUser = true;
+  // The route waited for is a round one.
+  std::optional<bool> m_awaitedRound;
+  // The route made last starts at the first point only for want of a position (MakeRoute).
+  bool m_isMadeWithoutUser = false;
   std::vector<KeptLeg> m_legs;
   uint32_t m_lastId = 0;
 };

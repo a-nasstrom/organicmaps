@@ -533,7 +533,7 @@ struct OpenMapCard: View {
     case .accept: .goOn(systemImage: "checkmark", label: L("watch_pick_point"))
     case .build: .start(systemImage: RouteIcon.byPointsSymbol, label: L("watch_by_points"))
     case .remove: .remove(label: L("delete"))
-    case .fromFirstPoint: .place(.routeFrom)
+    case .fromFirstPoint, .buildFromFirstPoint: .place(.routeFrom)
     default: nil
     }
     let isLength = card.title == .length
