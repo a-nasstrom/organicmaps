@@ -561,12 +561,19 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
 private fun AccessNotes(state: AppState): Boolean {
     when {
         state.isAskingLocation -> {
-            // Refused for good, or the location is switched off: Continue opens the settings.
-            val isInSettings = state.locationLack == LocationLack.REFUSED ||
-                state.locationLack == LocationLack.SWITCHED_OFF
+            // Refused for good, or the location is switched off: Continue opens the settings, the app's or the watch's.
+            val (title, text) =
+                when (state.locationLack) {
+                    LocationLack.REFUSED -> R.string.watch_location_off_title to R.string.watch_location_off_text
+
+                    LocationLack.SWITCHED_OFF ->
+                        R.string.watch_location_switched_off_title to R.string.watch_location_switched_off_text
+
+                    else -> LOCATION_TITLE to LOCATION_TEXT
+                }
             AccessNoteScreen(
-                title = stringResource(if (isInSettings) R.string.watch_location_off_title else LOCATION_TITLE),
-                text = stringResource(if (isInSettings) R.string.watch_location_off_text else LOCATION_TEXT),
+                title = stringResource(title),
+                text = stringResource(text),
                 onAnswer = state::answerLocation,
             )
         }

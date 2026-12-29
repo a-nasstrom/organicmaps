@@ -505,6 +505,8 @@ final class MapModel: NSObject, ObservableObject {
   @Published fileprivate(set) var isAskingLocation = false
   /// Location access refused or restricted: a navigation or a recording is told why it shows no position.
   @Published fileprivate(set) var isLocationDenied = false
+  /// Denied to every app: the switch of the whole watch is off.
+  @Published fileprivate(set) var isLocationSwitchedOff = false
   /// What waits for the location access (`canLocate`).
   fileprivate var afterLocation: (() -> Void)?
   @Published var isTellingLocationOff = false
@@ -2860,6 +2862,11 @@ extension MapModel {
     status == .denied || status == .restricted
   }
 
+  /// Asked away from the main thread, which it may hold up.
+  private nonisolated static func areLocationServicesOn() async -> Bool {
+    CLLocationManager.locationServicesEnabled()
+  }
+
   /// Whether the positions may come. Without the access the note tells why and asks for it, `retry` running once it is
   /// given, as on Wear OS; refused before, the note names the settings: watchOS lets no app open them, so what was
   /// asked for is the user's to do again.
@@ -2879,6 +2886,7 @@ extension MapModel {
 
   private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
     isLocationDenied = Self.isDenied(status)
+    Task { isLocationSwitchedOff = await !Self.areLocationServicesOn() }
     updateLocating()
     // Told also at the launch, before any answer.
     if status == .notDetermined {

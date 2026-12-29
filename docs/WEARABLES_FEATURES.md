@@ -321,9 +321,9 @@ Rules:
   tells that it is waited for, and the first one builds the route; "Route from" on another place builds it too. Without
   the location access the start is asked for: no position will come.
 - What needs the position (its button, a route's or a recording's start, a direction) opens the note of the location
-  access when none can come, and goes on by itself once it can. On Wear OS so does the location switched off for the
-  whole watch (`LocationLack`): the same note, its Continue opens the watch's location settings. watchOS tells that as
-  a refused access itself, and lets no app open its settings.
+  access when none can come, and goes on by itself once it can. So does the location switched off for the whole watch,
+  told by its own words: on Wear OS (`LocationLack`) Continue opens the watch's location settings; watchOS lets no app
+  open them and tells the switch as a refused access, so the app asks for it too (`MapModel.isLocationSwitchedOff`).
 - "Route from" with a finish chosen builds the route again from there, a start chosen before is replaced.
 - "Add destination" of the overview takes one place, as on the phone: once it is taken, the next one tapped is a place
   as any other, its "Route to" moves the finish. The cross before that leaves the route as it was; "Already on the
