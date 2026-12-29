@@ -13,6 +13,10 @@
 
 #include <condition_variable>
 #include <functional>
+#include <iterator>
+#include <list>
+#include <memory>
+#include <mutex>
 #include <thread>
 
 namespace coastlines_generator
@@ -88,6 +92,8 @@ class DoDifference
   std::vector<RegionT> m_res;
 
 public:
+  using Regions = std::vector<RegionT>;
+
   explicit DoDifference(RegionT const & rgn)
   {
     m_res.push_back(rgn);
@@ -102,6 +108,12 @@ public:
       m_res.push_back(r);
     else
       m2::IntersectRegions(m_res.front(), r, m_res);
+  }
+
+  /// The land of the cell: the first region is the cell itself.
+  Regions TakeLand()
+  {
+    return Regions(std::make_move_iterator(m_res.begin() + 1), std::make_move_iterator(m_res.end()));
   }
 
   size_t GetPointsCount() const
@@ -180,15 +192,26 @@ public:
   using TIndex = m4::Tree<m2::RegionI>;
   using TProcessResultFunc = std::function<void(TCell const &, coastlines_generator::DoDifference &)>;
 
+  // Smaller levels are split in any case, to cut large regions step by step.
   static int constexpr kStartLevel = 4;
   static int constexpr kHighLevel = 10;
   static int constexpr kMaxPoints = 20000;
 
 protected:
+  using Regions = coastlines_generator::DoDifference::Regions;
+
+  struct Task
+  {
+    TCell m_cell;
+    // The land of the parent cell, or nullptr for the whole index. A cell is cut from its parent: it is much faster
+    // than to cut a continent again for every small cell.
+    std::shared_ptr<Regions const> m_land;
+  };
+
   struct Context
   {
     std::mutex mutexTasks;
-    std::list<TCell> listTasks;
+    std::list<Task> listTasks;
     std::condition_variable listCondVar;
     size_t inWork = 0;
     TProcessResultFunc processResultFunc;
@@ -200,14 +223,13 @@ protected:
   RegionInCellSplitter(Context & ctx, TIndex const & index) : m_ctx(ctx), m_index(index) {}
 
 public:
-  static bool Process(size_t numThreads, size_t baseScale, TIndex const & index, TProcessResultFunc funcResult)
+  static bool Process(size_t numThreads, TIndex const & index, TProcessResultFunc funcResult)
   {
     /// @todo Replace with base::ComputationalThreadPool
 
     Context ctx;
 
-    for (size_t i = 0; i < TCell::TotalCellsOnLevel(baseScale); ++i)
-      ctx.listTasks.push_back(TCell::FromBitsAndLevel(i, static_cast<int>(baseScale)));
+    ctx.listTasks.push_back({TCell::Root(), nullptr});
 
     ctx.processResultFunc = funcResult;
 
@@ -226,8 +248,11 @@ public:
     return ctx.listTasks.empty();
   }
 
-  bool ProcessCell(TCell const & cell)
+  /// @return The land to split between the children of the cell, nullptr if the cell is done.
+  std::shared_ptr<Regions const> ProcessCell(Task const & task)
   {
+    TCell const & cell = task.m_cell;
+
     // get rect cell
     double minX, minY, maxX, maxY;
     CellIdConverter<mercator::Bounds, TCell>::GetCellBounds(cell, minX, minY, maxX, maxY);
@@ -241,14 +266,21 @@ public:
     // Do 'and' with all regions and accumulate the result, including bound region.
     // In 'odd' parts we will have an ocean.
     DoDifference doDiff(rectR);
-    m_index.ForEachInRect(GetLimitRect(rectR), std::bind<void>(std::ref(doDiff), std::placeholders::_1));
+    if (task.m_land)
+    {
+      for (auto const & region : *task.m_land)
+        if (rectR.GetRect().IsIntersect(region.GetRect()))
+          doDiff(region);
+    }
+    else
+      m_index.ForEachInRect(GetLimitRect(rectR), std::bind<void>(std::ref(doDiff), std::placeholders::_1));
 
     // Check if too many points for feature.
-    if (cell.Level() < kHighLevel && doDiff.GetPointsCount() >= kMaxPoints)
-      return false;
+    if (cell.Level() < kStartLevel || (cell.Level() < kHighLevel && doDiff.GetPointsCount() >= kMaxPoints))
+      return std::make_shared<Regions const>(doDiff.TakeLand());
 
     m_ctx.processResultFunc(cell, doDiff);
-    return true;
+    return nullptr;
   }
 
   void operator()()
@@ -261,18 +293,18 @@ public:
       if (m_ctx.listTasks.empty())
         break;
 
-      TCell currentCell = m_ctx.listTasks.front();
+      Task const task = std::move(m_ctx.listTasks.front());
       m_ctx.listTasks.pop_front();
       ++m_ctx.inWork;
       lock.unlock();
 
-      bool const done = ProcessCell(currentCell);
+      auto const land = ProcessCell(task);
 
       lock.lock();
       // return to queue not ready cells
-      if (!done)
+      if (land)
         for (int8_t i = 0; i < TCell::MAX_CHILDREN; ++i)
-          m_ctx.listTasks.push_back(currentCell.Child(i));
+          m_ctx.listTasks.push_back({task.m_cell.Child(i), land});
       --m_ctx.inWork;
       m_ctx.listCondVar.notify_all();
     }
@@ -287,8 +319,7 @@ std::vector<feature::FeatureBuilder> CoastlineFeaturesGenerator::GetFeatures(siz
   std::mutex featuresMutex;
 
   RegionInCellSplitter::Process(
-      maxThreads, RegionInCellSplitter::kStartLevel, m_tree,
-      [&](RegionInCellSplitter::TCell const & cell, coastlines_generator::DoDifference & cellData)
+      maxThreads, m_tree, [&](RegionInCellSplitter::TCell const & cell, coastlines_generator::DoDifference & cellData)
   {
     feature::FeatureBuilder fb;
     fb.SetCoastCell(cell.ToInt64(RegionInCellSplitter::kHighLevel + 1));
