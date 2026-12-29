@@ -205,7 +205,8 @@ both apps: a dictionary with a protocol version, a kind and a binary property li
 
 Maps can also be downloaded by the watch itself (Maps -> Download), so the watch works without the
 phone: a background `URLSession` in `iphone/Watch/WatchApp/MapDownloader.swift` over the watch's
-Wi-Fi or LTE, or through the iPhone when the system routes it there. A download goes on while the app
+Wi-Fi or LTE, or through the iPhone when the system routes it there; without "Maps over mobile data"
+neither over LTE nor over a link the system calls expensive. A download goes on while the app
 is in the background, the file is checked against the catalog's size and hash before it is
 installed, and the next server is tried when one fails. WorldCoasts comes with the first map; maps
 older than the app's data version get an update button.

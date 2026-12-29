@@ -225,9 +225,14 @@ NSArray<MWMWatchCatalogNode *> * ToNodes(std::vector<wearable::MapsCatalog::Node
   return static_cast<MWMWatchDownloadState>(wearable::map_download::GetActiveState(isChecking, hasNetwork));
 }
 
-+ (NSString *)waitingForNetworkKey
++ (BOOL)isSilentAfter:(NSTimeInterval)seconds
 {
-  return @(wearable::map_download::kWaitingForNetworkKey);
+  return wearable::map_download::IsSilent(seconds);
+}
+
++ (NSString *)waitingKeyWithMobileData:(BOOL)allowsMobileData
+{
+  return @(wearable::map_download::GetWaitingKey(allowsMobileData).c_str());
 }
 
 + (MWMWatchTap)downloadTap:(MWMWatchDownloadState)download

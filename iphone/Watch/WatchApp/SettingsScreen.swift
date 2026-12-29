@@ -12,7 +12,7 @@ struct SettingsScreen: View {
   @AppStorage(Navigator.lapsKey) private var laps = false
   @AppStorage(Navigator.backSettingKey) private var backSetting = WatchBackSetting.track
   @AppStorage(WatchPanelForm.key) private var panelForm = WatchPanelForm.usual
-  @AppStorage(MapDownloader.allowsCellularKey) private var allowsCellular = true
+  @AppStorage(MapDownloader.mobileDataKey) private var allowsMobileData = true
 
   var body: some View {
     List {
@@ -123,7 +123,9 @@ struct SettingsScreen: View {
         MarqueeText(text: L("kilometres")).tag(false)
         MarqueeText(text: L("miles")).tag(true)
       }
-    case .mobileData: Toggle(row: L("mobile_data"), isOn: $allowsCellular)
+    case .mobileData:
+      Toggle(row: L("watch_maps_mobile_data"), isOn: $allowsMobileData)
+        .onChange(of: allowsMobileData) { MapDownloader.shared.mobileDataChanged() }
     case .version:
       if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
         Text(String(format: L("version"), version))

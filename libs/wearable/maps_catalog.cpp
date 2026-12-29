@@ -482,6 +482,18 @@ DownloadState GetActiveState(bool isChecking, bool hasNetwork)
   return hasNetwork ? DownloadState::Downloading : DownloadState::Waiting;
 }
 
+bool IsSilent(double secondsWithoutBytes)
+{
+  // Longer than a server takes to answer over the phone's link, short enough to be told while the user looks.
+  double constexpr kSilenceSeconds = 10;
+  return secondsWithoutBytes >= kSilenceSeconds;
+}
+
+std::string GetWaitingKey(bool allowsMobileData)
+{
+  return allowsMobileData ? "watch_download_waiting_network" : "watch_download_waiting_wifi";
+}
+
 MapRow GetLocalMapRow(bool isDamaged, Known known, bool isOutdated, DownloadState download)
 {
   switch (download)

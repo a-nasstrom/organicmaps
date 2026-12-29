@@ -31,13 +31,13 @@ class LocalMapStatusTest {
         assertEquals(2, MapDownloads.State.Checking.code())
         assertEquals(3, MapDownloads.State.Failed.code())
         // Going on without a network it may use: wearable::map_download::DownloadState::Waiting.
-        assertEquals(4, MapDownloads.State.Downloading(0.4f, 1000, isWaiting = true).code())
+        assertEquals(4, MapDownloads.State.Downloading(0.4f, 1000, waitingKey = "watch_download_waiting_wifi").code())
     }
 
     @Test
     fun onlyRunningDownloadsAreActive() {
         assertTrue(MapDownloads.State.Downloading(0.4f, 1000).isActive())
-        assertTrue(MapDownloads.State.Downloading(0.4f, 1000, isWaiting = true).isActive())
+        assertTrue(MapDownloads.State.Downloading(0.4f, 1000, waitingKey = "watch_download_waiting_wifi").isActive())
         assertTrue(MapDownloads.State.Checking.isActive())
         assertFalse(MapDownloads.State.Failed.isActive())
         assertFalse((null as MapDownloads.State?).isActive())
@@ -49,7 +49,7 @@ class LocalMapStatusTest {
         val asked = Cancelling("Austria_Carinthia", "Carinthia")
         fun isAsked(state: MapDownloads.State) = asked.isGoingOn(mapOf(asked.id to state))
         assertTrue(isAsked(MapDownloads.State.Downloading(0.4f, 1000)))
-        assertTrue(isAsked(MapDownloads.State.Downloading(0.4f, 1000, isWaiting = true)))
+        assertTrue(isAsked(MapDownloads.State.Downloading(0.4f, 1000, waitingKey = "watch_download_waiting_wifi")))
         assertFalse(isAsked(MapDownloads.State.Checking))
         assertFalse(isAsked(MapDownloads.State.Failed))
         assertFalse(asked.isGoingOn(mapOf("Slovenia_East" to MapDownloads.State.Downloading(0.4f, 1000))))

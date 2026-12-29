@@ -238,7 +238,7 @@ How every step goes:
   search in the names of 42 languages by the system's input (typed or dictated); downloads by the watch (WorkManager,
   a `dataSync` foreground service, over Wi-Fi or the watch's mobile data asked for while they run, the hash
   checked, the next server on failure), the world maps with the first map, the progress in the lists and on the
-  missing map's card; the mobile data setting.
+  missing map's card; the setting "Maps over mobile data".
 - W2.2 done: updates and terrain. A map older than the catalog's data version is outdated (its version from the
   core, `GetMapVersions`): "Outdated" on its row, a tap downloads it again, the new file replaces the old one and is
   registered anew. "Update All" with its size downloads the outdated maps, missing world maps and the missing terrain

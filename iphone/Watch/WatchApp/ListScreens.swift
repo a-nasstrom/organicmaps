@@ -537,7 +537,7 @@ extension MapDownloader {
   /// The download's wearable::map_download::DownloadState: one going on waits without a network it may use.
   func coreState(of id: String) -> DownloadState {
     switch states[id] {
-    case .downloading: WatchMapsCatalog.activeState(checking: false, hasNetwork: hasNetwork)
+    case .downloading: WatchMapsCatalog.activeState(checking: false, hasNetwork: !silent.contains(id))
     case .checking: .checking
     case .failed: .failed
     case nil: .none
@@ -549,7 +549,8 @@ extension MapDownloader {
     switch states[id] {
     case .downloading(let progress):
       let percent = "\(Int(progress * 100)) %"
-      return coreState(of: id) == .waiting ? "\(percent) • \(L(WatchMapsCatalog.waitingForNetworkKey))" : percent
+      guard coreState(of: id) == .waiting else { return percent }
+      return "\(percent) • \(L(WatchMapsCatalog.waitingKey(allowsMobileData: Self.allowsMobileData)))"
     case .checking: return "100 %"
     case .failed:
       guard let failure = failures[id] else { return L("downloader_status_failed") }

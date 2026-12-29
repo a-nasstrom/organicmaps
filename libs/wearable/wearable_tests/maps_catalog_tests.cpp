@@ -406,6 +406,15 @@ UNIT_TEST(MapDownload_Rows)
   TEST_EQUAL(tap(false, Known::Yes, false, DownloadState::Waiting), Tap::Cancel, ());
   TEST_EQUAL(GetDownloadTap(DownloadState::Waiting, Failure::None, false), Tap::Cancel, ());
 
+  // No byte for some seconds is a network lost; a short pause is not.
+  TEST(!IsSilent(0), ());
+  TEST(!IsSilent(9.9), ());
+  TEST(IsSilent(10), ());
+  TEST(IsSilent(3600), ());
+  // What it waits for by the setting of maps over mobile data.
+  TEST_EQUAL(GetWaitingKey(true /* allowsMobileData */), "watch_download_waiting_network", ());
+  TEST_EQUAL(GetWaitingKey(false), "watch_download_waiting_wifi", ());
+
   // A map of the catalog, or a download's own row.
   TEST_EQUAL(GetDownloadTap(kNone, Failure::None, false), Tap::Download, ());
   TEST_EQUAL(GetDownloadTap(kNone, Failure::None, true), Tap::None, ("Stored"));

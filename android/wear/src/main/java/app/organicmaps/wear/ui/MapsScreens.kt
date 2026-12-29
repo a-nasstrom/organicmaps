@@ -609,11 +609,7 @@ internal fun statusText(
     is MapDownloads.State.Downloading -> {
         val percent = percentText(download.progress)
         // Going on without a network it may use: told so, as on watchOS.
-        if (download.isWaiting) {
-            percent + " • " + WearStrings.localizedString(CatalogNative.nativeWaitingForNetworkKey())
-        } else {
-            percent
-        }
+        download.waitingKey?.let { "$percent • ${WearStrings.localizedString(it)}" } ?: percent
     }
 
     MapDownloads.State.Checking -> "100 %"
