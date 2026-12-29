@@ -40,8 +40,7 @@ namespace wearable
 {
 namespace
 {
-// Symbols are drawn for this density: 2x screens, the Apple Watch and most Wear OS watches.
-std::string_view constexpr kSymbolsDensity = "xhdpi";
+// Symbols are drawn for 2x screens: the Apple Watch and most Wear OS watches.
 double constexpr kSymbolsDensityScale = 2.0;
 
 // On an outing, before the visual scale: read at a glance, a little over the map's usual labels.
@@ -268,13 +267,19 @@ DataSource & WearableFramework::GetDataSource()
   return *m_dataSource;
 }
 
+std::string WearableFramework::ReadSymbolsFile(std::string const & extension) const
+{
+  auto const folder = GetSymbolsFolder(GetView(m_params.m_style));
+  std::string content;
+  ReaderPtr<Reader>(GetPlatform().GetReader(base::JoinPath("symbols_watch", folder, "symbols." + extension)))
+      .ReadAsString(content);
+  return content;
+}
+
 void WearableFramework::LoadSymbols()
 {
-  // The light or dark symbols of the current style.
-  std::string symbolsXml;
-  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.xml", kSymbolsDensity)).ReadAsString(symbolsXml);
   m_symbols = {};
-  CHECK(m_symbols.Load(symbolsXml), ("No symbols in symbols.xml"));
+  CHECK(m_symbols.Load(ReadSymbolsFile("xml")), ("No symbols in symbols.xml"));
 }
 
 void WearableFramework::UpdateRelations()
@@ -823,7 +828,7 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
     for (auto const & source : sources)
       for (auto const & overlay : *source.m_overlays)
         if (IsPlaceBadge(overlay.m_kind))
-          places.push_back({GetBadgeSymbol(overlay.m_kind),
+          places.push_back({GetPlaceKind(overlay.m_kind),
                             FromScreen(tilted, overlay.m_position * source.m_scale + source.m_offset)});
     // The place the user looks at stays whatever its turn, before the others beside it.
     std::optional<size_t> selected;

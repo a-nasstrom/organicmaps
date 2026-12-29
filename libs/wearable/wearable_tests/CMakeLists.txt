@@ -6,6 +6,7 @@ set(SRC
   daylight_tests.cpp
   elevation_profile_tests.cpp
   enum_names_tests.cpp
+  list_icons_tests.cpp
   look_tests.cpp
   map_labels_tests.cpp
   maps_catalog_tests.cpp
@@ -67,6 +68,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE wearable)
 if (APPLE)
   target_sources(${PROJECT_NAME} PRIVATE
     watch_bridge_tests.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapIcon.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapLabels.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchPosition.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm

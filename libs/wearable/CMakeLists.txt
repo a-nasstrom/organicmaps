@@ -11,6 +11,8 @@ set(SRC
   elevation_profile.hpp
   guidance.cpp
   guidance.hpp
+  list_icons.cpp
+  list_icons.hpp
   look.cpp
   look.hpp
   map_labels.cpp

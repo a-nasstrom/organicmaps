@@ -20,7 +20,6 @@ import android.view.Choreographer
 import android.view.Surface
 import app.organicmaps.wear.core.WearCore
 import app.organicmaps.wear.core.WearMapNative
-import app.organicmaps.wear.route.AheadKind
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
@@ -88,12 +87,7 @@ internal data class MapMark(
  * cached.
  * Public methods may be called from the UI thread.
  */
-internal class MapRenderer(
-    private val density: Float,
-    private val language: String,
-    pin: Drawable,
-    badgeSymbols: Map<AheadKind, Drawable>,
-) {
+internal class MapRenderer(private val density: Float, private val language: String, pin: Drawable, mark: Drawable) {
     /** Paths end with a slash. Terrain files are kept as on the phone, "<terrain>/<version>/<id>.twm". */
     data class Paths(val maps: String, val terrain: String)
 
@@ -135,7 +129,7 @@ internal class MapRenderer(
     private var look = Look()
     private var symbols: Bitmap? = null
     private val margin = (FRAME_MARGIN_DP * density).roundToInt()
-    private val labels = LabelPainter(badgeSymbols)
+    private val labels = LabelPainter(mark)
     private val positionPainter = PositionPainter(density)
     private val userPainter = UserPainter()
     private val pinPainter = PinPainter(pin, density)

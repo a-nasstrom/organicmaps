@@ -35,13 +35,14 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import app.organicmaps.wear.map.MapIcon
 import kotlin.math.ceil
 
 /** Above the cards, which a notice must leave their room: in one line. */
 internal val LocalNoticeOneLine = staticCompositionLocalOf { false }
 
-/** A spinner without an icon; in the text's color without its own; turned by degrees. */
-internal class Sign(val icon: Int?, val color: Color? = null, val rotation: Float = 0f)
+/** A spinner without an icon; in the text's color without its own; turned by degrees; of a place, the map's. */
+internal class Sign(val icon: Int?, val color: Color? = null, val rotation: Float = 0f, val mapIcon: MapIcon? = null)
 
 /** A number after a notice's words, never running with them nor cut (V-45); [widest] keeps its place as it changes. */
 internal class NoticeValue(val text: String, val widest: List<String> = emptyList())
@@ -225,6 +226,7 @@ private fun Number(value: NoticeValue, style: TextStyle, alignment: Alignment) {
 
 @Composable
 private fun SignView(sign: Sign) {
+    if (sign.mapIcon != null) return MapGlyphView(sign.mapIcon, STATUS_ICON, palette.noticeText)
     if (sign.icon == null) return Waiting(Modifier.size(STATUS_ICON), strokeWidth = 2.dp)
     Icon(
         painterResource(sign.icon),

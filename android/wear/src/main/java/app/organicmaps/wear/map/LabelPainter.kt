@@ -9,7 +9,6 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import app.organicmaps.wear.core.WearMapNative
-import app.organicmaps.wear.route.AheadKind
 import java.nio.ByteBuffer
 
 /**
@@ -17,7 +16,7 @@ import java.nio.ByteBuffer
  * moved, turned and scaled to the camera between its compositions; a label only goes to its place there, upright and in
  * its size, but a text along a line turns with the line. Render thread only.
  */
-internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) {
+internal class LabelPainter(private val mark: Drawable) {
     private class Icon(val src: Rect, val center: PointF, val width: Float, val height: Float)
 
     private class Label(
@@ -31,9 +30,9 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
 
     private class Capsule(val label: Label, val width: Float, val height: Float, val fill: Int)
 
+    /** Of a mark of the outing, or a dot with a plain center; the places' are among the icons. */
     private class Badge(
-        /** None for a dot with a plain center. */
-        val symbol: AheadKind?,
+        val isDot: Boolean,
         val center: PointF,
         val radius: Float,
         val symbolSize: Float,
@@ -177,18 +176,17 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     private fun drawBadge(canvas: Canvas, badge: Badge, x: Float, y: Float) {
         fill.color = badge.fill
         canvas.drawCircle(x, y, badge.radius, fill)
-        if (badge.symbol == null) {
+        if (badge.isDot) {
             fill.color = badge.color
             canvas.drawCircle(x, y, badge.symbolSize / 2, fill)
             return
         }
-        val symbol = badgeSymbols[badge.symbol] ?: return
         val half = (badge.symbolSize / 2).toInt()
-        symbol.setTint(badge.color)
-        symbol.setBounds(-half, -half, half, half)
+        mark.setTint(badge.color)
+        mark.setBounds(-half, -half, half, half)
         canvas.save()
         canvas.translate(x, y)
-        symbol.draw(canvas)
+        mark.draw(canvas)
         canvas.restore()
     }
 
@@ -216,7 +214,7 @@ internal class LabelPainter(private val badgeSymbols: Map<AheadKind, Drawable>) 
     )
 
     private fun readBadge(buffer: ByteBuffer) = Badge(
-        symbol = AheadKind.entries.getOrNull(buffer.int),
+        isDot = buffer.get().toInt() != 0,
         center = PointF(buffer.float, buffer.float),
         radius = buffer.float,
         symbolSize = buffer.float,

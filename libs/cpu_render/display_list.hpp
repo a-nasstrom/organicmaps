@@ -117,7 +117,7 @@ enum class OverlayForm : uint8_t
   Plain,
   // The text alone in a rounded pill.
   Capsule,
-  // The kind's symbol, drawn by the platform, in a circle.
+  // The icon without its text, or a mark's circle, drawn by the platform.
   Badge,
 };
 

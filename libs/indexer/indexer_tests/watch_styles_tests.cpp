@@ -9,6 +9,7 @@
 
 #include "base/scope_guard.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -16,7 +17,8 @@
 #include <utility>
 #include <vector>
 
-// The styles of the watches' views: outdoors in other colors, from a file that the phone apps do not have.
+// The styles of the watches' views: outdoors in other colors and with a few icons of their own, from a file that the
+// phone apps do not have.
 namespace watch_styles_tests
 {
 using namespace drule;
@@ -57,7 +59,40 @@ std::vector<TypeEntry> GetStructure(DrulesFormat fmt)
   return std::move(fmt.types);
 }
 
-UNIT_TEST(WatchStyles_DifferFromOutdoorsOnlyInColors)
+// The watches tell a tap from a spring and ruins from a castle, have no circles from afar but have the ones of cable
+// cars earlier, and number houses from zoom 18 on.
+void MakeAsOnWatches(TypeEntry & type)
+{
+  static std::set<std::string> const kTaps = {"amenity-drinking_water", "amenity-water_point", "man_made-water_tap"};
+  for (auto & e : type.elements)
+  {
+    if (!e.symbol)
+      continue;
+    auto & name = e.symbol->name;
+    if (kTaps.contains(type.name) && name.starts_with("drinking-water-"))
+      name = "tap" + name.substr(name.rfind('-'));
+    else if (type.name == "historic-ruins")
+      name = "ruins-m";
+    else if ((name == "airport-m" && e.scale <= 12) || (name == "archaeological-site-m" && e.scale <= 13))
+      name.back() = 's';
+    else if ((name == "cable-car-s" || name == "funicular-s") && e.scale == 14)
+      name.back() = 'm';
+  }
+  if (type.name == "building-address")
+    std::erase_if(type.elements, [](auto const & e) { return e.scale < 18; });
+}
+
+std::string GetSymbol(DrulesFormat const & fmt, std::string const & type, int zoom)
+{
+  auto const it = std::find_if(fmt.types.begin(), fmt.types.end(), [&](auto const & t) { return t.name == type; });
+  TEST(it != fmt.types.end(), (type));
+  for (auto const & e : it->elements)
+    if (e.scale == zoom && e.symbol)
+      return e.symbol->name;
+  return {};
+}
+
+UNIT_TEST(WatchStyles_DifferFromOutdoorsInColorsAndFewIcons)
 {
   auto const outdoors = DecodeRules(MapStyleOutdoorsDark);
   auto const watch = DecodeRules(MapStyleOutdoorsNeonBlue);
@@ -67,15 +102,50 @@ UNIT_TEST(WatchStyles_DifferFromOutdoorsOnlyInColors)
         StyleAndName{MapStyleOutdoorsWatchLight, "light"}, StyleAndName{MapStyleOutdoorsWatchDark, "dark"}})
     TEST_EQUAL(watch.variants.at(GetStyleReader().GetDrawingRulesVariant(style)), name, (style));
 
-  TEST(watch.ruleCounts == outdoors.ruleCounts, ());
+  // Without the numbers of houses at zooms 16 and 17.
+  auto counts = outdoors.ruleCounts;
+  counts[kRuleCaptions] -= 2;
+  TEST(watch.ruleCounts == counts, ());
   for (auto const & overrides : watch.overrides)
     TEST(overrides.empty(), ());
 
-  auto const expected = GetStructure(outdoors);
+  auto expected = GetStructure(outdoors);
+  for (auto & type : expected)
+    MakeAsOnWatches(type);
   auto const actual = GetStructure(watch);
   TEST_EQUAL(actual.size(), expected.size(), ());
   for (size_t i = 0; i < expected.size(); ++i)
     TEST(actual[i] == expected[i], (expected[i].name, actual[i].name));
+}
+
+UNIT_TEST(WatchStyles_IconsByMeaning)
+{
+  auto const watch = DecodeRules(MapStyleOutdoorsWatchLight);
+  for (std::string const type : {"amenity-drinking_water", "amenity-water_point", "man_made-water_tap"})
+  {
+    TEST_EQUAL(GetSymbol(watch, type, 14), "tap-s", (type));
+    TEST_EQUAL(GetSymbol(watch, type, 15), "tap-m", (type));
+  }
+  for (std::string const type : {"amenity-water_point", "man_made-water_tap", "natural-spring", "man_made-water_well"})
+    TEST_EQUAL(GetSymbol(watch, type + "-drinking_water_no", 15), "drinking-water-no-m", (type));
+  TEST_EQUAL(GetSymbol(watch, "natural-spring", 15), "drinking-water-m", ());
+  TEST_EQUAL(GetSymbol(watch, "historic-castle", 16), "remains-m", ());
+  TEST_EQUAL(GetSymbol(watch, "historic-ruins", 16), "ruins-m", ());
+  TEST_EQUAL(GetSymbol(watch, "aerialway-station", 13), "cable-car-s", ());
+  TEST_EQUAL(GetSymbol(watch, "aerialway-station", 14), "cable-car-m", ());
+
+  // From afar no icon has a circle; a star is a capital, a dot a flagpole.
+  for (auto const & type : watch.types)
+  {
+    for (auto const & e : type.elements)
+    {
+      if (e.scale > 12 || !e.symbol)
+        continue;
+      auto const & name = e.symbol->name;
+      TEST(!name.ends_with("-m") || name == "star-m" || name == "dot-m" || name.starts_with("subway"),
+           (type.name, e.scale, name));
+    }
+  }
 }
 
 UNIT_TEST(WatchStyles_LoadAloneAndOnlyWhenUsed)

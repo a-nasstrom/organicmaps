@@ -326,7 +326,7 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
   };
 
   size_t trails = 0;
-  for (int const zoom : {12, 14, 17})
+  for (int const zoom : {12, 14, 17, 18})
   {
     auto const dark = render(MapStyleOutdoorsDark, true /* trails */, zoom);
     for (auto const style :
@@ -334,7 +334,11 @@ UNIT_CLASS_TEST(TileRendererTest, TileRenderer_WatchStyles)
     {
       auto const list = render(style, true /* trails */, zoom);
       TEST_EQUAL(list.m_geometry.size(), dark.m_geometry.size(), (style, zoom));
-      TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
+      // Numbers of houses are shown from zoom 18 on.
+      if (zoom == 17)
+        TEST_LESS(list.m_overlays.size(), dark.m_overlays.size(), (style));
+      else
+        TEST_EQUAL(list.m_overlays.size(), dark.m_overlays.size(), (style, zoom));
       TEST_NOT_EQUAL(list.m_backgroundColor, dark.m_backgroundColor, (style, zoom));
 
       // The roads over the trails keep the colors of the style, but the cycleways; of a path only the alpha may change.

@@ -123,11 +123,15 @@ struct MarqueeText: View {
 struct MarqueeLabel: View {
   let title: String
   let systemImage: String
+  let mapIcon: WatchMapIcon?
   let below: String?
+  @ScaledMetric(relativeTo: .body) private var iconSize = 24.0
 
-  init(_ title: String, systemImage: String, below: String? = nil) {
+  /// With the map's icon in place of the image, if there is one.
+  init(_ title: String, systemImage: String, mapIcon: WatchMapIcon? = nil, below: String? = nil) {
     self.title = title
     self.systemImage = systemImage
+    self.mapIcon = mapIcon
     self.below = below
   }
 
@@ -142,7 +146,11 @@ struct MarqueeLabel: View {
         }
       }
     } icon: {
-      Image(systemName: systemImage)
+      if let mapIcon {
+        MapIconView(icon: mapIcon, size: iconSize)
+      } else {
+        Image(systemName: systemImage)
+      }
     }
     .labelStyle(.row)
   }

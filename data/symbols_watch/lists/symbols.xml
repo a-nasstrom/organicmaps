@@ -1,0 +1,33 @@
+<!DOCTYPE skin>
+<root>
+ <file height="512" width="512">
+  <symbol maxX="68" maxY="68" minX="0" minY="0" name="wifi"/>
+  <symbol maxX="136" maxY="68" minX="68" minY="0" name="viewpoint"/>
+  <symbol maxX="204" maxY="68" minX="136" minY="0" name="toilets"/>
+  <symbol maxX="272" maxY="68" minX="204" minY="0" name="theatre"/>
+  <symbol maxX="340" maxY="68" minX="272" minY="0" name="supermarket"/>
+  <symbol maxX="408" maxY="68" minX="340" minY="0" name="shop-bicycle"/>
+  <symbol maxX="476" maxY="68" minX="408" minY="0" name="shop"/>
+  <symbol maxX="68" maxY="136" minX="0" minY="68" name="shelter"/>
+  <symbol maxX="136" maxY="136" minX="68" minY="68" name="second_hand_shop"/>
+  <symbol maxX="204" maxY="136" minX="136" minY="68" name="restaurant"/>
+  <symbol maxX="272" maxY="136" minX="204" minY="68" name="remains"/>
+  <symbol maxX="340" maxY="136" minX="272" minY="68" name="recycling"/>
+  <symbol maxX="408" maxY="136" minX="340" minY="68" name="postbox"/>
+  <symbol maxX="476" maxY="136" minX="408" minY="68" name="police"/>
+  <symbol maxX="68" maxY="204" minX="0" minY="136" name="playground"/>
+  <symbol maxX="136" maxY="204" minX="68" minY="136" name="pharmacy"/>
+  <symbol maxX="204" maxY="204" minX="136" minY="136" name="peak"/>
+  <symbol maxX="272" maxY="204" minX="204" minY="136" name="parking"/>
+  <symbol maxX="340" maxY="204" minX="272" minY="136" name="hotel"/>
+  <symbol maxX="408" maxY="204" minX="340" minY="136" name="hospital"/>
+  <symbol maxX="476" maxY="204" minX="408" minY="136" name="fuel"/>
+  <symbol maxX="68" maxY="272" minX="0" minY="204" name="drinking-water"/>
+  <symbol maxX="136" maxY="272" minX="68" minY="204" name="caravan_site"/>
+  <symbol maxX="204" maxY="272" minX="136" minY="204" name="bus"/>
+  <symbol maxX="272" maxY="272" minX="204" minY="204" name="bar"/>
+  <symbol maxX="340" maxY="272" minX="272" minY="204" name="bank"/>
+  <symbol maxX="408" maxY="272" minX="340" minY="204" name="atm"/>
+  <symbol maxX="476" maxY="272" minX="408" minY="204" name="alpine_hut"/>
+ </file>
+</root>

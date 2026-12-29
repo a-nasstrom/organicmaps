@@ -64,7 +64,7 @@ JNI consumers get the `DisplayList` as a flat buffer instead of one JNI call per
 Text is the one thing that needs the platform during layout: label collision needs text sizes, so
 the placer asks a `cpu_render::TextMeasurer` supplied by the backend. Shaping and drawing stay on the
 platform (CoreText, Android `Paint`), which avoids bundling FreeType and HarfBuzz on the watch. Icons
-come from the same `symbols.png` atlas as the main apps; their rects are read from `symbols.xml`.
+come from an atlas as the main apps' one, `symbols.png`; their rects are read from `symbols.xml`.
 
 Areas are stored in `.mwm` as triangles. A backend fills all triangles of one area as a single path
 (nonzero winding) so that anti-aliasing does not show seams between triangles.
@@ -158,8 +158,8 @@ See [`libs/wearable/wearable_framework.hpp`](../libs/wearable/wearable_framework
 - **Places** (`WearableFramework::GetPlaceAt`): the named object nearest to a tap, as the phone's
   place page selects one; sharing uses the phone's links (`ge0::GenerateHttpShowMapUrl`).
 - **Map styles** (`WearableFramework::SetStyle`): the default or the outdoors style, light or dark,
-  switched without reloading the classificator, as `Framework::MarkMapStyle` does; the symbols are
-  the light or dark ones of the style.
+  switched without reloading the classificator, as `Framework::MarkMapStyle` does. The symbols are the
+  watches' own, an atlas for each view (`data/symbols_watch`, made of `data/styles/map_icons`).
   The outdoors styles of all four views are the phone's in other colors
   (`data/styles/outdoors/{watch_light,watch_dark,neon,roadster}/colors.mapcss`), in a file of their own,
   `drules_watch.bin`, that only the watch apps have; each is loaded when it is first chosen.
