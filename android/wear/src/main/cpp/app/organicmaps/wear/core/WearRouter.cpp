@@ -156,6 +156,31 @@ void WearRouter::Clear()
 {
   std::lock_guard lock(m_guidanceMutex);
   m_guidance.reset();
+  m_aside.Drop();
+}
+
+void WearRouter::PutAside()
+{
+  std::lock_guard lock(m_guidanceMutex);
+  if (m_guidance)
+    m_aside.Put(Planned{std::move(*m_guidance), m_type, m_followsTrack});
+  m_guidance.reset();
+}
+
+void WearRouter::DropAside()
+{
+  m_aside.Drop();
+}
+
+void WearRouter::TakeBack()
+{
+  auto planned = m_aside.TakeBack();
+  if (!planned)
+    return;
+  std::lock_guard lock(m_guidanceMutex);
+  m_guidance.emplace(std::move(planned->m_guidance));
+  m_type = planned->m_type;
+  m_followsTrack = planned->m_followsTrack;
 }
 
 void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)

@@ -3,6 +3,7 @@
 #include "wearable/guidance.hpp"
 #include "wearable/personal_pace.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/route_aside.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/voice_notices.hpp"
 
@@ -90,6 +91,11 @@ public:
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);
   void Clear();
+  // Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside); once it is there, the
+  // kept one goes; without it the kept one is followed again.
+  void PutAside();
+  void DropAside();
+  void TakeBack();
 
   // The guidance at a position, see NavigationState.read in Kotlin for the layout; empty without a route.
   std::vector<uint8_t> Update(location::GpsInfo const & info);
@@ -154,6 +160,14 @@ private:
 
   DataSource & m_dataSource;
   wearable::RouteBuilder m_builder;
+  // The route planned while another is built, with its way of travel.
+  struct Planned
+  {
+    wearable::Guidance m_guidance;
+    RouteType m_type;
+    bool m_followsTrack;
+  };
+  wearable::RouteAside<Planned> m_aside;
   // The guidance's pace is read from the main thread while the router's one learns it.
   mutable std::mutex m_guidanceMutex;
   std::optional<wearable::Guidance> m_guidance;

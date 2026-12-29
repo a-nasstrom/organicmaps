@@ -236,7 +236,7 @@ extension AppModel {
     }
     let isIdle = navigator.phase == .idle
     // As a place's, over a planned route too.
-    if navigator.phase != .building, let trail = trailPreview?.trail {
+    if !navigator.isBuilding, let trail = trailPreview?.trail {
       return .trail(ObjectIdentifier(trail))
     }
     if let step = navigator.step(canLocate: !map.isLocationDenied) {
@@ -261,7 +261,7 @@ extension AppModel {
   }
 
   var showsPlaceCard: Bool {
-    selection != nil && navigator.phase != .building
+    selection != nil && !navigator.isBuilding
   }
 
   /// One step back.
@@ -352,6 +352,9 @@ struct OpenMapCard: View {
       }
     }
     .onChange(of: isLeaving ? nil : askedPlace, initial: true) { _, place in app.map.askedStop = place }
+    .onChange(of: navigator.isBuildingOnTheWay, initial: true) { _, isBuilding in
+      app.map.isBuildingOnTheWay = isBuilding
+    }
     .onChange(of: asked, initial: true, change)
     .onChange(of: kind == .step(.building), initial: true) { _, isBuilding in
       if isBuilding {

@@ -485,6 +485,11 @@ static_assert(wearable::kLookColorsCount == 33);
   return _heading.GetWayCourse(routeCourse);
 }
 
+- (BOOL)isStillAlong:(double)routeCourse
+{
+  return _heading.IsStillAlong(routeCourse);
+}
+
 - (double)lastWay
 {
   return _heading.GetLastWay().value_or(-1);

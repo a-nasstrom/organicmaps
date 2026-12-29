@@ -465,7 +465,7 @@ UNIT_TEST(NavigationScreen_StopAskedAnchor)
     {
       auto const anchor = GetFollowedAnchor(size, isRound, panel, true /* isLow */, true /* isStopAsked */);
       TEST_EQUAL(anchor, GetFollowedAnchor(size, isRound, panel, false, true), (size));
-      TEST_ALMOST_EQUAL_ABS(anchor.y, kAskedHeight, 1 / size.y, (size));
+      TEST_ALMOST_EQUAL_ABS(anchor.y, kOverCardHeight, 1 / size.y, (size));
       TEST_EQUAL(anchor.x, GetFollowedAnchor(size, isRound, panel, true).x, (size));
     }
   }
@@ -493,7 +493,7 @@ UNIT_TEST(NavigationScreen_AskedZoom)
                         kLongAgo, tilt);
   };
   double const pxPerMeter = 1 / wearable::GetMetersPerPixel(position.m_lat, 18, kTile);
-  double const below = cardTop - kAskedHeight * size.y;
+  double const below = cardTop - kOverCardHeight * size.y;
   // Behind the user, whichever way they go: so far as fits with the spare, the zoom stays; twice as far, a level out.
   double const fits = below / (1 + kAskedSpare) / pxPerMeter - 1;
   for (auto const & [stop, heading] : {std::pair{at(-fits, 0), 0.0}, {at(0, -fits), 90.0}, {at(fits, 0), 180.0}})

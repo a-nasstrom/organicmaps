@@ -18,6 +18,8 @@ import androidx.wear.compose.material3.Icon
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.askedName
+import app.organicmaps.wear.route.isBuilding
 import app.organicmaps.wear.route.wantedPoint
 import kotlin.math.roundToInt
 
@@ -43,7 +45,8 @@ internal sealed interface RouteStep {
     data object Starting : RouteStep
 }
 
-internal fun Navigator.step(canLocate: Boolean) = routeStep(phase, wantedPoint, isWaitingForPosition, canLocate)
+internal fun Navigator.step(canLocate: Boolean) =
+    if (isBuilding) RouteStep.Building else routeStep(phase, wantedPoint, isWaitingForPosition, canLocate)
 
 internal fun routeStep(
     phase: Navigator.Phase,
@@ -62,7 +65,8 @@ internal fun routeStep(
 internal fun Navigator.goBack(step: RouteStep) = when (step) {
     RouteStep.Starting -> cancelWaitingForPosition()
     is RouteStep.Ask, RouteStep.Locating -> stopAsking()
-    RouteStep.Building, RouteStep.Ready -> cancel()
+    RouteStep.Building -> cancelBuilding()
+    RouteStep.Ready -> cancel()
 }
 
 /** What the card tells of the [step], called so among the cards. */
@@ -92,7 +96,7 @@ internal fun Navigator.cardContent(step: RouteStep, id: Any): MapCardContent {
                     stringResource(R.string.watch_route_building),
                     stringResource(R.string.watch_route_calculating),
                 ),
-                below = destination?.name?.takeIf { it.isNotEmpty() }?.let { MapCardContent.Line(it) },
+                below = askedName.takeIf { it.isNotEmpty() }?.let { MapCardContent.Line(it) },
                 main = MapCardContent.Main.Wait,
             )
 

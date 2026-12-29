@@ -161,7 +161,7 @@ internal class Guide(
         object : Runnable {
             override fun run() {
                 if (navigator.phase != Navigator.Phase.NAVIGATING) return
-                if (navigator.workout.isPaused) {
+                if (navigator.workout.isPaused && !navigator.isBuilding) {
                     navigator.workout.outing()?.let(router::arrivalSeconds)?.let { navigator.arrivalSeconds = it }
                     // The sunset against the arrival that grows with the pause, each minute as on the way.
                     checkEachMinute()
@@ -206,11 +206,14 @@ internal class Guide(
     /**
      * The guidance at a position, one at a time on the router's thread. A position that comes meanwhile waits, the
      * newest only, and is guided by next: standing still no later one comes, and the last place, the pin reached, must
-     * not be lost (watchos F15).
+     * not be lost (watchos F15). So does one while another route is built on the way: on the same thread, the route
+     * followed put aside.
      */
     fun update(location: Location) {
         if (navigator.phase != Navigator.Phase.NAVIGATING) return
-        if (isUpdating) {
+        if (isUpdating || navigator.isBuilding) {
+            // Not for the moment a position is matched in.
+            if (navigator.isBuilding || waitingLocation != null) model.holdRouteSnap()
             waitingLocation = location
             return
         }
@@ -249,6 +252,13 @@ internal class Guide(
         }
     }
 
+    /** The other route did not come: on along this one, by the position that waited. */
+    fun goOn() {
+        val location = waitingLocation ?: return
+        waitingLocation = null
+        update(location)
+    }
+
     private fun didUpdate(newState: NavigationState, location: Location) {
         if (newState.isFinished) {
             taps.arrival()
@@ -276,7 +286,7 @@ internal class Guide(
             checkEachMinute()
             tellNearAhead()
         }
-        if (leaving.isEmpty()) rebuildWhenLost(newState, location)
+        if (leaving.isEmpty() && !navigator.isBuilding) rebuildWhenLost(newState, location)
         onProgress?.invoke()
     }
 

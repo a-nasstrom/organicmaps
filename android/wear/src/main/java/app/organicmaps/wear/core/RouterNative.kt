@@ -366,6 +366,16 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeClear(router: Long)
 
+    /** The route planned is kept while another is built in its place (wearable::RouteAside). */
+    @JvmStatic
+    external fun nativePutAside(router: Long)
+
+    @JvmStatic
+    external fun nativeDropAside(router: Long)
+
+    @JvmStatic
+    external fun nativeTakeBack(router: Long)
+
     /** The kept route, see WearRouter::GetRouteData; empty without one. */
     @JvmStatic
     external fun nativeRouteData(router: Long): ByteArray

@@ -373,6 +373,13 @@ NS_SWIFT_SENDABLE
 - (void)cancel;
 - (void)clearRoute;
 
+/// Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside).
+- (void)putRouteAside;
+/// The other one is there: the kept one goes.
+- (void)dropRouteAside;
+/// It did not come: the kept one is followed again.
+- (void)takeRouteBack;
+
 /// The kept route as interleaved latitude and longitude 32-bit floats, nil without a route.
 @property(nonatomic, readonly, nullable) NSData * routeLatLons;
 @property(nonatomic, readonly) double routeDistanceMeters;

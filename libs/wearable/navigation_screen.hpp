@@ -168,12 +168,13 @@ bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned);
 // free. Down, the middle; low (IsPositionLow), kAheadHeight, but on a round screen no lower than leaves the way's name
 // under it whole (kWayNameRoom) beside the panel.
 double constexpr kAheadHeight = 0.75;
-// Turned or north up, while the card asks whether to skip a stop passed by (MissedStop::IsAsked): so high that what is
-// behind is seen over the card, as far from the cross at the top as the largest round screen needs.
-double constexpr kAskedHeight = 0.36;
+// Turned or north up, over a card that comes on the way: it asks whether to skip a stop passed by
+// (MissedStop::IsAsked), or a way back is built. So high that what is behind is seen over the card, as far from the
+// cross at the top as the largest round screen needs.
+double constexpr kOverCardHeight = 0.36;
 
 m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow,
-                             bool isStopAsked = false);
+                             bool isOverCard = false);
 
 // The zoom once that card comes, the map following the position: from the one shown out, at most so many levels, until
 // the stop is seen over the card, this share farther too, as the user goes on; at the last level the least share will

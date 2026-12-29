@@ -41,6 +41,7 @@ set(SRC
   power_policy.hpp
   route_ahead.cpp
   route_ahead.hpp
+  route_aside.hpp
   route_builder.cpp
   map_matching.cpp
   map_matching.hpp

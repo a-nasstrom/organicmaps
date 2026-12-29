@@ -623,6 +623,21 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeClear(J
   router_jni::Router(handle).Clear();
 }
 
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePutAside(JNIEnv *, jclass, jlong handle)
+{
+  router_jni::Router(handle).PutAside();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDropAside(JNIEnv *, jclass, jlong handle)
+{
+  router_jni::Router(handle).DropAside();
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeTakeBack(JNIEnv *, jclass, jlong handle)
+{
+  router_jni::Router(handle).TakeBack();
+}
+
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv * env, jclass,
                                                                                          jlong handle)
 {

@@ -15,6 +15,7 @@ import app.organicmaps.wear.route.RouterThread
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.TrailShape
 import app.organicmaps.wear.route.WorkoutSummary
+import app.organicmaps.wear.route.follow
 import app.organicmaps.wear.route.routeTo
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 

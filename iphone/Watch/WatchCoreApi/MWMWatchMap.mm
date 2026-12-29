@@ -629,13 +629,10 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return wearable::screen::IsPositionLow(isOuting, isFollowing, isMapTurned);
 }
 
-+ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
-                       panelWidth:(double)panelWidth
-                              low:(BOOL)isLow
-                        stopAsked:(BOOL)isStopAsked
++ (CGPoint)followedAnchorInSizePx:(CGSize)sizePx panelWidth:(double)panelWidth low:(BOOL)isLow overCard:(BOOL)isOverCard
 {
   auto const anchor = wearable::screen::GetFollowedAnchor({sizePx.width, sizePx.height}, false /* isRound */,
-                                                          panelWidth, isLow, isStopAsked);
+                                                          panelWidth, isLow, isOverCard);
   return CGPointMake(anchor.x, anchor.y);
 }
 

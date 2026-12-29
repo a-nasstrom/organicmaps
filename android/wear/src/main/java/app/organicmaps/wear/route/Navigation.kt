@@ -99,7 +99,8 @@ internal data class NavigationState(
     /** In a break of a way back: the way there is the map's proposal, off it a new one is built, nothing is told. */
     val isInBreak: Boolean = false,
 ) {
-    data class Snap(val lat: Double, val lon: Double, val course: Double)
+    /** [isHeld]: of an earlier position, the guidance waits; its [course] turns nothing then. */
+    data class Snap(val lat: Double, val lon: Double, val course: Double, val isHeld: Boolean = false)
 
     companion object {
         /** The layout of WearRouter::Update; null for an empty buffer, without a route. */

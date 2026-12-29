@@ -72,6 +72,15 @@ internal class RouterThread(
 
     fun clear() = thread.execute { if (router != 0L) RouterNative.nativeClear(router) }
 
+    /** Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside). */
+    fun putAside() = thread.execute { if (router != 0L) RouterNative.nativePutAside(router) }
+
+    /** The other one is there: the kept one goes. */
+    fun dropAside() = thread.execute { if (router != 0L) RouterNative.nativeDropAside(router) }
+
+    /** It did not come: the kept one is followed again. */
+    fun takeBack() = thread.execute { if (router != 0L) RouterNative.nativeTakeBack(router) }
+
     fun setVoiceLocale(locale: String) = run({ RouterNative.nativeSetVoiceLocale(it, locale) }) {}
 
     val recalculatingText: String
