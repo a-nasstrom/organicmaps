@@ -44,8 +44,8 @@ final class RouteDraft: ObservableObject {
     self.navigator = navigator
     self.map = map
     navigator.$phase
-      .combineLatest(navigator.$activity)
-      .map { $0 == .idle && $1 == nil }
+      .combineLatest(navigator.$activity, navigator.$waitingDestination)
+      .map { $0 == .idle && $1 == nil && $2 == nil }
       .removeDuplicates()
       // The navigator tells it before it is so.
       .receive(on: DispatchQueue.main)
@@ -54,6 +54,14 @@ final class RouteDraft: ObservableObject {
     map.user.$coordinate
       .sink { [weak self] in self?.userDidMove(to: $0) }
       .store(in: &subscriptions)
+    map.$mayLocate
+      .removeDuplicates()
+      .dropFirst()
+      .sink { [weak self] in
+        self?.core?.setCanLocate($0)
+        self?.show()
+      }
+      .store(in: &subscriptions)
   }
 
   private func userDidMove(to coordinate: CLLocationCoordinate2D?) {
@@ -61,27 +69,29 @@ final class RouteDraft: ObservableObject {
     show()
   }
 
-  /// On the map: not while its route is planned, nor during an outing.
+  /// On the map: not while its route is planned or waits for the position, nor during an outing.
   var isOpen: Bool {
-    core != nil && navigator.phase == .idle && navigator.activity == nil
+    core != nil && navigator.phase == .idle && navigator.activity == nil && navigator.waitingDestination == nil
   }
 
   func start(at coordinate: CLLocationCoordinate2D, name: String) {
     let core = WatchRouteDraft(start: coordinate, name: name)
-    if let user = map.myLocation?.coordinate {
+    core.setCanLocate(map.mayLocate)
+    if map.mayLocate, let user = map.myLocation?.coordinate {
       core.setUser(user)
     }
     self.core = core
     didChange()
   }
 
-  /// Rather than at its first point.
+  /// Rather than at its first point; their position may be waited for.
   var startsAtUser: Bool {
     core?.startsAtUser == true
   }
 
   func start(atUser: Bool) {
     core?.startsAtUser = atUser
+    guardButton()
     didChange()
   }
 
@@ -257,25 +267,25 @@ extension AppModel {
     case .accept: draft.accept()
     case .build: buildDraft(isRound: false)
     case .remove: draft.remove()
+    case .fromFirstPoint: draft.start(atUser: false)
     // Its own dial.
     case .ofStart: break
     @unknown default: break
     }
   }
 
-  /// One route from the user, or from the first point, through the others; the points stay to come back to them.
+  /// One route from the user, or from the first point, through the others; the points stay to come back to them. As
+  /// "Route to", it waits on the map for a position not known yet.
   func buildDraft(isRound: Bool) {
     var points = draft.route(isRound: isRound).map {
       Navigator.Stop(name: $0.name.isEmpty ? Self.coordinatesText($0.coordinate) : $0.name, coordinate: $0.coordinate)
     }
     guard points.count > 1, let finish = points.popLast() else { return }
     draft.viewLeft = (map.center, map.zoom)
-    let start = draft.startsAtUser ? nil : points.removeFirst()
-    navigator.setStart(start)
-    navigator.build(to: Navigator.Destination(name: finish.name, coordinate: finish.coordinate,
-                                              type: navigator.preferredType),
-                    from: start?.location ?? map.myLocation, stops: points)
-    path = [.routeOverview]
+    navigator.setStart(draft.startsAtUser ? nil : points.removeFirst())
+    navigator.plan(to: Navigator.Destination(name: finish.name, coordinate: finish.coordinate,
+                                             type: navigator.preferredType), through: points)
+    path = navigator.phase == .building ? [.routeOverview] : []
   }
 
   /// Its route is not to be: the points are on the map again, where the user had it.

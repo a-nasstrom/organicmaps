@@ -42,6 +42,7 @@ public:
 
   virtual void Start(ms::LatLon const & place, std::string const & name) = 0;
   virtual bool SetUser(ms::LatLon const & user) = 0;
+  virtual void SetCanLocate(bool canLocate) = 0;
   virtual void SetStartsAtUser(bool startsAtUser) = 0;
   virtual void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place,
                    std::string const & name) = 0;

@@ -24,6 +24,7 @@ SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Accept);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Build);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Remove);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, OfStart);
+SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, FromFirstPoint);
 SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, None);
 SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, User);
 SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, FirstPoint);
@@ -70,6 +71,7 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
     _otherStart = static_cast<MWMWatchDraftOtherStart>(card.m_otherStart);
     _canGoBack = card.m_canGoBack;
     _fromUser = card.m_isFromUser;
+    _locating = card.m_isLocating;
     _letter = @(card.m_letter.c_str());
     _length = @(card.m_length.c_str());
     _text = @(card.m_text.c_str());
@@ -183,6 +185,11 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
 - (BOOL)setUser:(CLLocationCoordinate2D)user
 {
   return _draft->SetUser(ToPoint(user));
+}
+
+- (void)setCanLocate:(BOOL)canLocate
+{
+  _draft->SetCanLocate(canLocate);
 }
 
 - (BOOL)startsAtUser

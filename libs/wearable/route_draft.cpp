@@ -44,8 +44,17 @@ bool RouteDraft::SetUser(m2::PointD const & user)
       return false;
   }
   m_user = user;
+  m_canLocate = true;
   UpdateLegs();
   return true;
+}
+
+void RouteDraft::SetCanLocate(bool canLocate)
+{
+  m_canLocate = canLocate;
+  if (!canLocate)
+    m_user.reset();
+  UpdateLegs();
 }
 
 void RouteDraft::SetStartsAtUser(bool startsAtUser)
@@ -256,8 +265,11 @@ void RouteDraft::ForgetLegs()
 RouteDraft::Card RouteDraft::GetCard() const
 {
   auto const way = GetShownWay();
-  auto const noWay = FindLeg(LegResult::NoWay);
-  auto const noMap = FindLeg(LegResult::NoMap);
+  auto const noWay = FindLeg(way, LegResult::NoWay);
+  auto const noMap = FindLeg(way, LegResult::NoMap);
+  auto const & userLeg = GetUserLeg(way);
+  bool const noUserWay = userLeg && userLeg->m_result == LegResult::NoWay;
+  bool const noUserMap = userLeg && userLeg->m_result == LegResult::NoMap;
   Card card;
   if (m_chosen)
   {
@@ -265,35 +277,20 @@ RouteDraft::Card RouteDraft::GetCard() const
     card.m_button = Card::Button::Remove;
     if (*m_chosen != 0)
       return card;
-    if (m_user)
-      card.m_otherStart = way.m_first != 0 ? Card::OtherStart::FirstPoint : Card::OtherStart::User;
+    if (m_canLocate)
+      card.m_otherStart = m_startsAtUser ? Card::OtherStart::FirstPoint : Card::OtherStart::User;
     card.m_canGoBack = m_points.size() > 1;
     if (card.m_canGoBack || card.m_otherStart != Card::OtherStart::None)
       card.m_button = Card::Button::OfStart;
-    card.m_isEnabled = !card.m_canGoBack || !noWay;
+    card.m_isEnabled = !card.m_canGoBack || (!noWay && !noUserWay);
     return card;
   }
 
-  auto const setNoWay = [&]
-  {
-    card.m_details = Card::Details::NoWay;
-    card.m_letter = GetLetter(m_pin ? m_pin->m_index : *noWay - way.m_first);
-  };
-  auto const setNoMap = [&]
-  {
-    card.m_details = Card::Details::NoMap;
-    card.m_text = GetLeg(way.m_points[*noMap - 1], way.m_points[*noMap]).m_leg->m_mapId;
-  };
-
   if (m_points.size() == 1 && (!m_pin || way.m_points.size() == 1))
   {
-    // The first one alone, moved or not: the next is wanted, unless the user's way to it is not there.
-    card.m_letter = GetLetter(m_pin || noWay || noMap ? 0 : 1);
+    // The first one alone, moved or not: the next is wanted.
+    card.m_letter = GetLetter(m_pin ? 0 : 1);
     card.m_button = m_pin ? Card::Button::Accept : Card::Button::Search;
-    if (noWay)
-      setNoWay();
-    else if (noMap)
-      setNoMap();
     return card;
   }
 
@@ -302,22 +299,53 @@ RouteDraft::Card RouteDraft::GetCard() const
   card.m_length = (length.m_isExact ? "" : "≈ ") + Format(length.m_meters);
   card.m_button = m_pin ? Card::Button::Accept : Card::Button::Build;
   card.m_isEnabled = !noWay;
+  auto const setNoWay = [&card](size_t index)
+  {
+    card.m_details = Card::Details::NoWay;
+    card.m_letter = GetLetter(index);
+  };
+  auto const setNoMap = [&card](size_t index, std::string const & mapId)
+  {
+    card.m_details = Card::Details::NoMap;
+    card.m_letter = GetLetter(index);
+    card.m_text = mapId;
+  };
   if (noWay)
   {
-    setNoWay();
+    setNoWay(m_pin ? m_pin->m_index : *noWay - way.m_first);
     return card;
   }
   if (!m_pin)
   {
+    // With another map missing the overview offers them all.
+    if (noUserWay || (noUserMap && !noMap))
+    {
+      if (noUserWay)
+        setNoWay(0);
+      else
+        setNoMap(0, userLeg->m_mapId);
+      card.m_button = Card::Button::FromFirstPoint;
+      return card;
+    }
     card.m_details = Card::Details::Text;
     card.m_text = GetLetter(0) + "–" + GetLetter(m_points.size() - 1);
-    card.m_isFromUser = way.m_first != 0;
+    card.m_isFromUser = StartsAtUser();
+    card.m_isLocating = card.m_isFromUser && !m_user;
     return card;
   }
   card.m_letter = GetLetter(m_pin->m_index);
   if (noMap)
   {
-    setNoMap();
+    setNoMap(m_pin->m_index, GetLeg(way.m_points[*noMap - 1], way.m_points[*noMap]).m_leg->m_mapId);
+    return card;
+  }
+  // Told of the first point, its check works: the route can start there.
+  if (m_pin->m_index == 0 && (noUserWay || noUserMap))
+  {
+    if (noUserWay)
+      setNoWay(0);
+    else
+      setNoMap(0, userLeg->m_mapId);
     return card;
   }
   // How much longer the route becomes, of a point moved maybe shorter.
@@ -364,9 +392,7 @@ RouteDraft::Way RouteDraft::GetShownWay() const
 RouteDraft::Way RouteDraft::MakeWay(std::vector<m2::PointD> && points) const
 {
   Way way{std::move(points)};
-  if (way.m_points.empty() || !m_user)
-    return way;
-  if (m_startsAtUser.value_or(mercator::DistanceOnEarth(*m_user, way.m_points.front()) <= kMaxFromUserMeters))
+  if (!way.m_points.empty() && m_user && StartsAtUser())
   {
     way.m_points.insert(way.m_points.begin(), *m_user);
     way.m_first = 1;
@@ -403,11 +429,10 @@ RouteDraft::Length RouteDraft::GetLength(std::vector<m2::PointD> const & points)
   return length;
 }
 
-std::optional<size_t> RouteDraft::FindLeg(LegResult result) const
+std::optional<size_t> RouteDraft::FindLeg(Way const & way, LegResult result) const
 {
-  auto const way = GetShownWay();
   auto const & points = way.m_points;
-  for (size_t i = 1; i < points.size(); ++i)
+  for (size_t i = way.m_first + 1; i < points.size(); ++i)
   {
     if (m_pin && !IsOfPin(way, i - 1))
       continue;
@@ -416,6 +441,12 @@ std::optional<size_t> RouteDraft::FindLeg(LegResult result) const
       return i;
   }
   return {};
+}
+
+std::optional<RouteDraft::Leg> const & RouteDraft::GetUserLeg(Way const & way) const
+{
+  static std::optional<Leg> const kNone;
+  return way.m_first != 0 ? GetLeg(way.m_points[0], way.m_points[1]).m_leg : kNone;
 }
 
 void RouteDraft::UpdateLegs()
@@ -523,6 +554,7 @@ std::string DebugPrint(RouteDraft::Card::Button button)
   case RouteDraft::Card::Button::Build: return "Build";
   case RouteDraft::Card::Button::Remove: return "Remove";
   case RouteDraft::Card::Button::OfStart: return "OfStart";
+  case RouteDraft::Card::Button::FromFirstPoint: return "FromFirstPoint";
   }
   UNREACHABLE();
 }
@@ -544,7 +576,7 @@ std::string DebugPrint(RouteDraft::Card const & card)
   std::string const title = card.m_title == RouteDraft::Card::Title::Point ? "Point " + card.m_letter : card.m_length;
   std::string details = DebugPrint(card.m_details);
   if (card.m_details == Text)
-    details = (card.m_isFromUser ? "from me · " : "") + card.m_text;
+    details = (card.m_isLocating ? "locating · " : card.m_isFromUser ? "from me · " : "") + card.m_text;
   else if (card.m_details != TapMap)
     details += " " + card.m_letter + (card.m_details == NoMap ? " " + card.m_text : "");
   std::string button = DebugPrint(card.m_button);

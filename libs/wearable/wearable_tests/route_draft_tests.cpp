@@ -449,7 +449,7 @@ UNIT_TEST(RouteDraft_FromTheUser)
   TEST_EQUAL(Tell(draft), "400 m | A · +100 m | Accept", ());
 }
 
-// From the first point: without a position, far from the user, or by its buttons.
+// From the first point: without the location access or by its buttons.
 UNIT_TEST(RouteDraft_FromTheFirstPoint)
 {
   auto draft = Make(2);
@@ -458,7 +458,11 @@ UNIT_TEST(RouteDraft_FromTheFirstPoint)
   Tap(draft, 0);
   TEST_EQUAL(Tell(draft), "Point A | TapMap | OfStart Back", ("No position to start from"));
   Tap(draft, 0);
-  // A position that comes later.
+  // The access is there, the position comes later.
+  draft.SetCanLocate(true);
+  TEST(draft.StartsAtUser(), ());
+  TEST_EQUAL(Tell(draft), "100 m | locating · A–B | Build", ());
+  TEST(!draft.GetLegToFind(), ());
   TEST(draft.SetUser(At(-2)), ());
   FindLegs(draft);
   TEST_EQUAL(Tell(draft), "300 m | from me · A–B | Build", ());
@@ -480,25 +484,21 @@ UNIT_TEST(RouteDraft_FromTheFirstPoint)
   draft.SetStartsAtUser(true);
   TEST(draft.StartsAtUser(), ());
 
-  // Far: 10 km are some 90 steps.
-  RouteDraft far(Place(0));
-  far.SetUser(At(-91));
-  TEST(!far.StartsAtUser(), ());
-  TEST(!far.GetLegToFind(), ());
-  // Nearer by itself, on the way there.
-  far.SetUser(At(-89));
-  TEST(far.StartsAtUser(), ());
-  far.SetUser(At(-91));
-  TEST(far.StartsAtUser(), ("Its way is looked for: not another before it is found"));
-  FindLegs(far);
-  far.SetUser(At(-92));
-  TEST(!far.StartsAtUser(), ());
-  // The choice holds over the distance.
-  far.SetStartsAtUser(true);
-  TEST(far.StartsAtUser(), ());
-  FindLegs(far);
-  far.SetUser(At(-200));
-  TEST(far.StartsAtUser(), ());
+  // However far the user is.
+  FindLegs(draft);
+  draft.SetUser(At(-1000));
+  TEST(draft.StartsAtUser(), ());
+  TEST(draft.GetLegToFind(), ());
+
+  // The access is taken back.
+  draft.SetCanLocate(false);
+  TEST(!draft.StartsAtUser(), ());
+  TEST(!draft.GetLegToFind(), ());
+  Tap(draft, 1);
+  TEST_EQUAL(Tell(draft), "Point A | TapMap | Remove", ());
+  Tap(draft, 1);
+  draft.SetCanLocate(true);
+  TEST(draft.StartsAtUser() && !draft.GetLegToFind(), ("The old position is not theirs any more"));
 }
 
 UNIT_TEST(RouteDraft_UserMoves)
@@ -523,27 +523,46 @@ UNIT_TEST(RouteDraft_UserMoves)
   TEST_EQUAL(Tell(draft), "500 m | from me · A–B | Build", ());
 }
 
+// The route can start at the first point instead: by the card's button at once.
 UNIT_TEST(RouteDraft_NoWayFromTheUser)
 {
   RouteDraft draft(Place(0));
   draft.SetUser(At(-2));
   TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::NoWay}), ());
-  TEST_EQUAL(Tell(draft), "Point A | NoWay A | Search", ("The next point may still be found"));
+  TEST_EQUAL(Tell(draft), "Point B | TapMap | Search", ());
   Tap(draft, 1);
   FindLegs(draft);
   TEST_EQUAL(Tell(draft), "≈ 320 m | B · +100 m | Accept", ());
   draft.Accept();
-  TEST_EQUAL(Tell(draft), "≈ 320 m | NoWay A | Build off", ());
-  // It can start at the point instead.
+  TEST_EQUAL(Tell(draft), "≈ 320 m | NoWay A | FromFirstPoint", ());
   Tap(draft, 0);
   TEST_EQUAL(Tell(draft), "Point A | TapMap | OfStart FirstPoint Back off", ());
+  // Moved to where there is no way either: it can be accepted all the same.
+  Tap(draft, 0, 1);
+  auto const moved = draft.GetLegToFind();
+  TEST(moved && moved->m_from == At(-2), ());
+  TEST(draft.SetLeg(moved->m_id, {RouteDraft::LegResult::NoWay}), ());
+  FindLegs(draft);
+  TEST_EQUAL(DebugPrint(draft.GetCard().m_details), "NoWay", ());
+  TEST(draft.GetCard().m_isEnabled, ());
+  draft.Back();
   draft.SetStartsAtUser(false);
   TEST_EQUAL(Tell(draft), "100 m | A–B | Build", ());
 
-  RouteDraft noMap(Place(0));
-  noMap.SetUser(At(-2));
-  TEST(noMap.SetLeg(noMap.GetLegToFind()->m_id, {RouteDraft::LegResult::NoMap, 0, {}, {}, "Slovenia_West"}), ());
-  TEST_EQUAL(Tell(noMap), "Point A | NoMap A Slovenia_West | Search", ());
+  // Another leg without a way: nothing helps but its points.
+  draft.SetStartsAtUser(true);
+  draft.ForgetLegs();
+  while (auto const leg = draft.GetLegToFind())
+    TEST(draft.SetLeg(leg->m_id, {RouteDraft::LegResult::NoWay}), ());
+  TEST_EQUAL(Tell(draft), "≈ 330 m | NoWay B | Build off", ());
+
+  // No map of the user's own place; with more of them missing the overview offers all.
+  draft.ForgetLegs();
+  RouteDraft::Leg const noMap{RouteDraft::LegResult::NoMap, 0, {}, {}, "Slovenia_West"};
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, RouteDraft::Leg(noMap)), ());
+  TEST_EQUAL(Tell(draft), "≈ 330 m | NoMap A Slovenia_West | FromFirstPoint", ());
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, RouteDraft::Leg(noMap)), ());
+  TEST_EQUAL(Tell(draft), "≈ 330 m | from me · A–B | Build", ());
 }
 
 UNIT_TEST(RouteDraft_LegsRealMap)

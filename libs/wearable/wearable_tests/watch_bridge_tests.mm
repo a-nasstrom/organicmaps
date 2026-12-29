@@ -1005,6 +1005,7 @@ public:
     m_draft = [[MWMWatchRouteDraft alloc] initWithStart:To(place) name:@(name.c_str())];
   }
   bool SetUser(ms::LatLon const & user) override { return [m_draft setUser:To(user)]; }
+  void SetCanLocate(bool canLocate) override { [m_draft setCanLocate:canLocate]; }
   void SetStartsAtUser(bool startsAtUser) override { m_draft.startsAtUser = startsAtUser; }
   void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
   {
@@ -1038,6 +1039,7 @@ public:
             static_cast<Card::OtherStart>(card.otherStart),
             static_cast<bool>(card.canGoBack),
             static_cast<bool>(card.isFromUser),
+            static_cast<bool>(card.isLocating),
             card.letter.UTF8String,
             card.length.UTF8String,
             card.text.UTF8String};

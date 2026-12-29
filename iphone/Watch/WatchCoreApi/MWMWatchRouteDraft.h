@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, MWMWatchDraftButton) {
   MWMWatchDraftButtonRemove,
   /// Of the first point: the other start, back here, and the removal.
   MWMWatchDraftButtonOfStart,
+  /// No way from the user: the route starts at the first point instead.
+  MWMWatchDraftButtonFromFirstPoint,
 } NS_SWIFT_NAME(WatchDraftButton);
 
 /// Where the route could start instead.
@@ -47,13 +49,15 @@ NS_SWIFT_NAME(WatchDraftCard)
 @property(nonatomic, readonly) MWMWatchDraftTitle title;
 @property(nonatomic, readonly) MWMWatchDraftDetails details;
 @property(nonatomic, readonly) MWMWatchDraftButton button;
-/// Of the button; of "back here" of the last one.
+/// Of the button; of "back here" of the first point's.
 @property(nonatomic, readonly, getter=isEnabled) BOOL enabled;
-/// Of the last button.
+/// Of the first point's button.
 @property(nonatomic, readonly) MWMWatchDraftOtherStart otherStart;
 @property(nonatomic, readonly) BOOL canGoBack;
 /// Before the text: "from me".
 @property(nonatomic, readonly, getter=isFromUser) BOOL fromUser;
+/// In its place: the position is waited for.
+@property(nonatomic, readonly, getter=isLocating) BOOL locating;
 @property(nonatomic, readonly) NSString * letter;
 @property(nonatomic, readonly) NSString * length;
 @property(nonatomic, readonly) NSString * text;
@@ -114,7 +118,9 @@ NS_SWIFT_NAME(WatchRouteDraft)
 
 /// At every fix; NO when nothing changes.
 - (BOOL)setUser:(CLLocationCoordinate2D)user;
-/// The user's own choice: the route starts at them, once their position is known, or at the first point.
+/// Whether a position is to come at all: else the route starts at the first point.
+- (void)setCanLocate:(BOOL)canLocate;
+/// The user's own choice, set: at them or at the first point.
 @property(nonatomic) BOOL startsAtUser;
 
 /// Of the finger, the points already there within the radius; elsewhere the pin comes to the place under it.

@@ -564,12 +564,17 @@ final class Navigator: ObservableObject {
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
     guard canChangeRoute else { return }
-    // From the user at once; without a position yet, once it is known.
+    plan(to: destination, through: canAddStop ? stops : [])
+  }
+
+  /// From the start chosen, or from the user: at once; without a position yet, once it is known.
+  func plan(to destination: Destination, through stops: [Stop]) {
     guard planningStart != nil else {
+      self.stops = stops
       waitingDestination = destination
       return
     }
-    build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
+    build(to: destination, from: planningStart, stops: stops)
   }
 
   /// Where the way to the next place chosen comes from: the finish while destinations are added, else the start chosen
@@ -603,7 +608,7 @@ final class Navigator: ObservableObject {
   private func buildWaiting() {
     guard let waiting = waitingDestination, let start = planningStart else { return }
     guard let trail = waiting.trail else {
-      build(to: waiting, from: start)
+      build(to: waiting, from: start, stops: stops)
       return
     }
     waitingTrailTask?.cancel()
@@ -647,7 +652,8 @@ final class Navigator: ObservableObject {
   func routePoint(near coordinate: CLLocationCoordinate2D, radiusMeters: Double) -> (stop: Stop, kind: PointKind)? {
     guard !isFollowingTrack else { return nil }
     let tap = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    var points = stops.map { ($0, PointKind.stop) }
+    // Not those waiting for the position with their finish.
+    var points = waitingDestination == nil ? stops.map { ($0, PointKind.stop) } : []
     if let startPoint {
       points.append((startPoint, .start))
     }

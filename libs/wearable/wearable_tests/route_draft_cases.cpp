@@ -21,6 +21,7 @@ public:
     m_draft.emplace(RouteDraft::Point{mercator::FromLatLon(place), name});
   }
   bool SetUser(ms::LatLon const & user) override { return m_draft->SetUser(mercator::FromLatLon(user)); }
+  void SetCanLocate(bool canLocate) override { m_draft->SetCanLocate(canLocate); }
   void SetStartsAtUser(bool startsAtUser) override { m_draft->SetStartsAtUser(startsAtUser); }
   void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
   {
@@ -204,8 +205,12 @@ void TestScenario(Target & target)
   // From the user, once their position is known, then from the first point by its button, and back.
   auto const user = [&](int east, bool isNew)
   { both([=](Target & t) { TEST_EQUAL(t.SetUser(At(east)), isNew, (east)); }); };
+  both([](Target & t) { t.SetCanLocate(true); });
   user(-2, true);
   user(-2, false);
+  answer({NoWay});
+  both([](Target & t) { t.SetCanLocate(false); });
+  user(-2, true);
   answer({Found, 170, line(-2, 0), {}, {}});
   user(-4, true);
   tap(0, 2);

@@ -34,8 +34,6 @@ public:
   static size_t constexpr kMaxPoints = 26;
   // After the card's button became another one under the finger, a second quick tap does nothing this long.
   static double constexpr kButtonGuardSeconds = 0.5;
-  // Farther from the user, in a straight line, the route starts at its first point: one planned from home.
-  static double constexpr kMaxFromUserMeters = 10000;
 
   struct Point
   {
@@ -51,10 +49,13 @@ public:
   // The user's position, mercator, at every fix. False when nothing changes: the way from there is looked for again
   // only once they are RouteBuilder::kApproachMeters away from where it began, and not before it is found.
   bool SetUser(m2::PointD const & user);
-  // The route starts at the user, once their position is known, or at the first point: the user's own choice, for the
-  // whole draft.
+  // Whether a position is to come at all: without the location access, or with the location off, the route starts at
+  // the first point.
+  void SetCanLocate(bool canLocate);
+  // The user's own choice, for the whole draft: at them, as by default, or at the first point.
   void SetStartsAtUser(bool startsAtUser);
-  bool StartsAtUser() const { return GetAcceptedWay().m_first != 0; }
+  // Also while their position is waited for: the way from there comes with it.
+  bool StartsAtUser() const { return m_startsAtUser && m_canLocate; }
 
   // A tap on the map: on an accepted point, within the radius, mercator, it is chosen, one chosen already is let go;
   // elsewhere the pin comes to the target, the map's object under the finger or the point tapped. While there is a pin,
@@ -164,6 +165,8 @@ public:
       Remove,
       // Of the first point: m_otherStart, back here, and Remove.
       OfStart,
+      // No way or no map from the user, all else is there: the route starts at the first point instead.
+      FromFirstPoint,
     };
     // Where the route could start instead.
     enum class OtherStart : uint8_t
@@ -176,13 +179,15 @@ public:
     Title m_title = Title::Point;
     Details m_details = Details::TapMap;
     Button m_button = Button::Search;
-    // Of the button; of "back here" of the last one.
+    // Of the button; of "back here" of OfStart.
     bool m_isEnabled = true;
-    // Of the last button.
+    // Of OfStart.
     OtherStart m_otherStart = OtherStart::None;
     bool m_canGoBack = false;
     // Before m_text: "from me".
     bool m_isFromUser = false;
+    // In place of "from me": the position is waited for, the length is without the way from there.
+    bool m_isLocating = false;
     std::string m_letter;
     // Of the whole route, "≈" while a leg is only a straight line.
     std::string m_length;
@@ -228,8 +233,11 @@ private:
   // Whether the leg from this point of the way to the next one is the pin's.
   bool IsOfPin(Way const & way, size_t from) const;
   Length GetLength(std::vector<m2::PointD> const & points) const;
-  // The first shown leg with this answer, by the index of its end in the way; only the pin's while there is one.
-  std::optional<size_t> FindLeg(LegResult result) const;
+  // The first shown leg between the points with this answer, by the index of its end in the way; only the pin's while
+  // there is one.
+  std::optional<size_t> FindLeg(Way const & way, LegResult result) const;
+  // The answer of the leg from the user, if they are in the way.
+  std::optional<Leg> const & GetUserLeg(Way const & way) const;
   // Kept are the legs shown and those to go back to.
   void UpdateLegs();
 
@@ -238,8 +246,8 @@ private:
   std::optional<size_t> m_chosen;
   // Where the way from the user begins.
   std::optional<m2::PointD> m_user;
-  // The user's choice.
-  std::optional<bool> m_startsAtUser;
+  bool m_canLocate = false;
+  bool m_startsAtUser = true;
   std::vector<KeptLeg> m_legs;
   uint32_t m_lastId = 0;
 };

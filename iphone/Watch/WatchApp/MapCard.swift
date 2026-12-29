@@ -519,7 +519,8 @@ struct OpenMapCard: View {
 
   private var byPoints: MapCardContent {
     guard let card = draft.card else { return MapCardContent(title: .init(text: "")) }
-    let text = card.isFromUser ? "\(L("watch_from_me")) · \(card.text)" : card.text
+    let from = card.isLocating ? L("watch_gps_wait") : card.isFromUser ? L("watch_from_me") : nil
+    let text = [from, card.text].compactMap(\.self).joined(separator: " · ")
     let details: MapCardContent.Line = switch card.details {
     case .noWay: .init(text: L("dialog_routing_unable_locate_route"), isError: true)
     case .noMap: .init(text: "\(L("watch_no_maps")) · \(draftMapName)")
@@ -532,6 +533,7 @@ struct OpenMapCard: View {
     case .accept: .goOn(systemImage: "checkmark", label: L("watch_pick_point"))
     case .build: .start(systemImage: RouteIcon.byPointsSymbol, label: L("watch_by_points"))
     case .remove: .remove(label: L("delete"))
+    case .fromFirstPoint: .place(.routeFrom)
     default: nil
     }
     let isLength = card.title == .length

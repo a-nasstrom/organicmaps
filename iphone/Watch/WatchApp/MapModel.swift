@@ -512,6 +512,8 @@ final class MapModel: NSObject, ObservableObject {
   @Published fileprivate(set) var isLocationDenied = false
   /// Denied to every app: the switch of the whole watch is off.
   @Published fileprivate(set) var isLocationSwitchedOff = false
+  /// Positions are to come, sooner or later.
+  @Published fileprivate(set) var mayLocate = false
   /// What waits for the location access (`canLocate`).
   fileprivate var afterLocation: (() -> Void)?
   @Published var isTellingLocationOff = false
@@ -562,6 +564,7 @@ final class MapModel: NSObject, ObservableObject {
     // The system asks after the app's note (RootScreen).
     isAskingLocation = locationManager.authorizationStatus == .notDetermined
     isLocationDenied = Self.isDenied(locationManager.authorizationStatus)
+    mayLocate = Self.isAllowed(locationManager.authorizationStatus)
     updateLocating()
     accuracyFollower.onLocation = { [weak self] in self?.didUpdateAccuracy($0) }
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
@@ -2721,8 +2724,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Set once: each set would redraw the views watching it.
   fileprivate func updateLocating() {
-    let isLocating = myLocation == nil
-      && [.authorizedAlways, .authorizedWhenInUse].contains(locationManager.authorizationStatus)
+    let isLocating = myLocation == nil && Self.isAllowed(locationManager.authorizationStatus)
     if isLocating != self.isLocating {
       self.isLocating = isLocating
     }
@@ -2905,6 +2907,10 @@ extension MapModel {
     status == .denied || status == .restricted
   }
 
+  fileprivate static func isAllowed(_ status: CLAuthorizationStatus) -> Bool {
+    status == .authorizedAlways || status == .authorizedWhenInUse
+  }
+
   /// Asked away from the main thread, which it may hold up.
   private nonisolated static func areLocationServicesOn() async -> Bool {
     CLLocationManager.locationServicesEnabled()
@@ -2929,6 +2935,8 @@ extension MapModel {
 
   private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
     isLocationDenied = Self.isDenied(status)
+    // With the switch of the whole watch off it is denied too.
+    mayLocate = Self.isAllowed(status)
     Task { isLocationSwitchedOff = await !Self.areLocationServicesOn() }
     updateLocating()
     // Told also at the launch, before any answer.

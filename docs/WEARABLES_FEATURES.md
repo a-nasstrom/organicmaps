@@ -2015,20 +2015,23 @@ all. The map stays where the user has it. For now on Apple Watch only.
 
 | Step | Words | Button |
 |---|---|---|
-| A alone | "Point B"; "tap the map"; "Point A" and "no way" when there is none to it | blue: the search, what is found is put and shown |
+| A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
 | A point put, not accepted | the length of the whole way to it, large; "C · +490 m" | blue check: accepts it |
 | All accepted, two or more | the length, large; "From me · A–D", from A "A–D" | green: the route, its overview opens |
+| The same, the position not known yet | the length from A; "Finding GPS · A–D" | green: the route waits for the position on the map |
+| The same, no way or no map from the user to A | the length; "no way" or the map's name | blue "Route from": starts at A |
 | A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
 | The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here", the bin |
 
 Where it starts:
-- At the user, once their position is known: the way to A is the first leg, looked for, drawn and counted as any other.
-  The route is made as "Route to" with stops, from the position as it is then.
-- At A without a position, or farther than 10 km from it in a straight line, a tour planned from home (our choice): the
-  way there is then the approach of a route from a chosen start, not counted. A position that comes later moves the
-  start to the user.
-- The user's own choice, by A's dial, is over both, for the whole draft: "Route from" starts at A, "From me" at the
-  user.
+- At the user, however far A is (the user's choice): the way to A is the first leg, looked for, drawn and counted as any
+  other. The route is made as "Route to" with stops, from the position as it is then. A position not known yet brings
+  the leg when it comes; the route made meanwhile waits for it, as "Route to" does.
+- At A without the location access or with the location off, and by the user's own choice in A's dial, for the whole
+  draft: "Route from" starts at A, "From me" at the user again. The way there is then the approach of a route from a
+  chosen start, not counted.
+- No way or no map from the user to A, with all the rest found, is no dead end: the card's button starts at A. With
+  another map missing too the route is made, its overview offers them all.
 - The user's way is looked for again once they are more than 60 m from where it began, as an approach is, and not before
   the one looked for is found.
 - The first point marked is A after the route is made too, on the map, in the overview, on the card of a stop passed by.
@@ -2061,8 +2064,8 @@ Rules:
 - Not offered while a route is planned, during an outing and while the phone guides. The menu's button is away
   meanwhile.
 
-Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `SetUser`, `SetStartsAtUser`, `Tap`, `Put`,
-`Accept`, `Remove`, `Back`, `GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`), `FindDraftLeg`;
+Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `SetUser`, `SetCanLocate`, `SetStartsAtUser`,
+`Tap`, `Put`, `Accept`, `Remove`, `Back`, `GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`), `FindDraftLeg`;
 `UserLayer::SetDraft`, `UserMark::m_isChosen`; `GetStopLetter` (`pick_point.hpp`); `screen::GetLeastMoveClear`
 (`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
 
@@ -2082,7 +2085,8 @@ the check open no overview; B tapped, moved, the cross: it is back; a point besi
 map moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its
 finish; the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria. With the
 position at 46.6320,14.2890 the way begins there and the overview's list has A and B; A's dial, "Route from": shorter by
-the way to A, the overview's stop is B; at 46.45,14.289 the route starts at A by itself.
+the way to A, the overview's stop is B. Without a position the green button waits on the map, the cross leads back to
+the points.
 
 ## Map marks
 
