@@ -354,8 +354,8 @@
     <string name="watch_skip_stop">%s dayanacağını ötür</string>
     <!-- Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). -->
     <string name="watch_compass">Kompas</string>
-    <!-- Apple Watch app: a short hint under the Compass setting: what turning it off does. -->
-    <string name="watch_compass_hint">Söndürülüb: ox yalnız hərəkətdə dönür, batareyaya qənaət</string>
+    <!-- Watch apps: the hint under the Compass setting: what turning it off gives. One short line, two at most on the smallest watch. -->
+    <string name="watch_compass_hint">Söndürülüb: enerjiyə qənaət</string>
     <!-- Watch apps: what the screen reader calls the button over the map that opens the + and the - (zoom_in, zoom_out); never on the screen. A noun, one short word. -->
     <string name="watch_zoom">Miqyas</string>
     <!-- Apple Watch app: the way from the user to a route's start when it is far (the approach), before the route and not counted in it; followed by its distance and time, or shown before what is left of it while navigating. -->
@@ -374,8 +374,8 @@
     <string name="watch_maps_missing_along">Yolun bir hissəsi üçün saatda xəritə yoxdur</string>
     <!-- Apple Watch app: the title of the short note shown before the system asks for location access. -->
     <string name="watch_location_access_title">Yeriniz</string>
-    <!-- Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. -->
-    <string name="watch_location_access_text">Xəritədə yeriniz, oradan marşrutlar və naviqasiya üçün; o saatda qalır. Sonra saat soruşacaq: tətbiqdən istifadə edərkən icazə verin.</string>
+    <!-- Watch apps: the note before the system asks for location access: what it is for, that it stays on the watch, and who asks next. Short: the answer under it is seen as the screen opens on the smallest watch. -->
+    <string name="watch_location_access_text">Xəritə və naviqasiya üçün; saatda qalır. Sonra saat soruşacaq.</string>
     <!-- Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. -->
     <string name="watch_workout_walk">Gəzinti</string>
     <!-- Apple Watch app: a workout metric: the current pace, minutes per kilometer or mile over the last half minute. -->
@@ -510,6 +510,10 @@
     <string name="watch_heart_rate">Ürək döyüntüsü</string>
     <!-- Watch apps: the unit of the heart rate, only read aloud by the screen reader after the number, as "Heart rate 120 beats per minute"; never on the screen. In languages with cases as after a large number. -->
     <string name="watch_beats_per_minute">vuruş/dəqiqə</string>
+    <!-- Watch apps: the lowest value of a chart, only read aloud by the screen reader, before the number with its unit: "Elevation, Minimum 526 m, Maximum 610 m"; never on the screen. A whole word, not a shortened one. -->
+    <string name="watch_told_minimum">Minimum</string>
+    <!-- Watch apps: the highest value of a chart, only read aloud by the screen reader, before the number with its unit: "Elevation, Minimum 526 m, Maximum 610 m"; never on the screen. A whole word, not a shortened one. -->
+    <string name="watch_told_maximum">Maksimum</string>
     <!-- Apple Watch app: the steps taken since the start of a navigation. -->
     <string name="watch_steps">Addımlar</string>
     <!-- Apple Watch app: the average speed since the start of a navigation. -->
