@@ -945,8 +945,14 @@
 /* Watch apps: why a map download failed: the connection broke off or the file came incomplete. A retry continues it. */
 "watch_download_interrupted" = "डाउनलोड बाधित हुआ";
 
-/* Apple Watch app: after the progress of a map download that goes on but has no network it may use (none at all, or only mobile data when that is off); it continues by itself when there is one again. */
+/* Watch apps: after the progress of a map download that goes on but has no network; it continues by itself when there is one again. */
 "watch_download_waiting_network" = "नेटवर्क की प्रतीक्षा…";
+
+/* Watch apps: after the progress of a map download, in place of watch_download_waiting_network when maps may not come over mobile data (watch_maps_mobile_data is off); it continues by itself on Wi-Fi. */
+"watch_download_waiting_wifi" = "Wi-Fi की प्रतीक्षा…";
+
+/* Watch apps settings: a switch; off, maps and terrain are downloaded on the watch over Wi-Fi only, neither over its own mobile data nor over the phone's. Short, one line. */
+"watch_maps_mobile_data" = "मोबाइल डेटा से नक्शे";
 
 /* Watch: title of the catalog's section with the map of the place shown on the map, when the position is not known */
 "watch_download_on_map" = "मानचित्र पर";
