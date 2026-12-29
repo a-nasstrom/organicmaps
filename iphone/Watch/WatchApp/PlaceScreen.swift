@@ -509,7 +509,7 @@ struct PlaceDial: View {
   var body: some View {
     SpeedDial(name: "place", label: L("watch_place_actions"), actions: app.placeActions.map { action in
       SpeedDialAction(id: action.rawValue, icon: AnyView(action.icon.image(size: 22)),
-                      label: action.title(ofRoutePoint: app.selection?.pointKind),
+                      label: action.title(ofRoutePoint: app.selection?.pointKind), word: action.word,
                       color: action.isMain ? palette.action : palette.primaryText, isMain: action.isMain) {
         app.perform(action)
         app.closePlace()
@@ -533,6 +533,16 @@ extension WatchPlaceAction {
     case .addToMarks: .save
     case .removeFromMarks: .saved
     @unknown default: .finish
+    }
+  }
+
+  /// Beside its button on the map, where the title is too long for it.
+  var word: String? {
+    switch self {
+    case .addStop: L("watch_add_stop_short")
+    case .addDestination: L("watch_add_destination_short")
+    case .removeFromMarks: L("watch_remove_from_marks_short")
+    default: nil
     }
   }
 

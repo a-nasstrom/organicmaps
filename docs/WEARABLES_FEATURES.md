@@ -333,6 +333,8 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
   fourth.
 - Icons only, an action's word beside it the first three times it is shown: "Route from" and "Direction" are both arrows,
   and the words lie over the point. The one beside the main button has no room for a word. VoiceOver reads them always.
+- A word is one line, shorter than what VoiceOver and TalkBack say where that is long ("Из меток" for "Убрать из меток":
+  the strings `watch_*_short`); one still too long runs, with reduced motion it ends in an ellipsis.
 - A single action is the main button itself: a point of the route and the direction's have the bin there, navigating the
   heart. Double Tap opens the dial, then does "Route to"; never a removal.
 - While it is open the card is not seen but keeps its place, or the map would slide, and the bar at the top is hidden:

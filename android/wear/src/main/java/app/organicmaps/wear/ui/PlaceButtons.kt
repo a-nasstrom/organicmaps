@@ -24,7 +24,7 @@ internal fun BoxScope.PlaceDial(state: AppState, screen: Dp) {
             SpeedDialAction(action.ordinal, look.icon, look.label, look.tint, action.isMain) {
                 state.perform(action)
                 state.clearSelection()
-            }
+            }.apply { word = look.word }
         }
     if (actions.isEmpty()) return
     SpeedDial(
@@ -97,7 +97,8 @@ internal val PlaceAction.isMain: Boolean
 internal val PlaceAction.isMark: Boolean
     get() = this == PlaceAction.ADD_TO_MARKS || this == PlaceAction.REMOVE_FROM_MARKS
 
-internal class PlaceActionLook(val icon: Int, val label: Int, val tint: Color)
+/** [word]: beside its button on the map, where the label is too long for it. */
+internal class PlaceActionLook(val icon: Int, val label: Int, val tint: Color, val word: Int = label)
 
 /** [pointKind]: the place is this point of the route. */
 @Composable
@@ -110,10 +111,20 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
         PlaceAction.ROUTE_FROM -> PlaceActionLook(R.drawable.ic_route_start, R.string.p2p_from_here, white)
 
         PlaceAction.ADD_STOP ->
-            PlaceActionLook(R.drawable.ic_route_add_stop, R.string.placepage_add_stop, white)
+            PlaceActionLook(
+                R.drawable.ic_route_add_stop,
+                R.string.placepage_add_stop,
+                white,
+                word = R.string.watch_add_stop_short,
+            )
 
         PlaceAction.ADD_DESTINATION ->
-            PlaceActionLook(R.drawable.ic_route_add_next, R.string.route_add_destination, palette.flagTo)
+            PlaceActionLook(
+                R.drawable.ic_route_add_next,
+                R.string.route_add_destination,
+                palette.flagTo,
+                word = R.string.watch_add_destination_short,
+            )
 
         PlaceAction.REMOVE_POINT -> {
             val isStop = pointKind == Navigator.PointKind.STOP
@@ -130,6 +141,11 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
             PlaceActionLook(R.drawable.ic_heart, R.string.watch_add_to_marks, palette.heartOutline)
 
         PlaceAction.REMOVE_FROM_MARKS ->
-            PlaceActionLook(R.drawable.ic_heart_filled, R.string.watch_remove_from_marks, palette.heartFilled)
+            PlaceActionLook(
+                R.drawable.ic_heart_filled,
+                R.string.watch_remove_from_marks,
+                palette.heartFilled,
+                word = R.string.watch_remove_from_marks_short,
+            )
     }
 }
