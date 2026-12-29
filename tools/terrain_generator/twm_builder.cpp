@@ -470,6 +470,7 @@ bool CheckTwm(BlockHeights const & heights, terrain::GridBlock const & block, st
     std::vector<size_t> histogram(1 << 16);
     std::vector<bool> covered(heights.m_data.size());
     double sum = 0;
+    size_t sunk = 0;
     auto const add = [&](int64_t x, int64_t y, double height)
     {
       if (x < 0 || y < 0 || x >= heights.m_cols || y >= heights.m_rows)
@@ -481,6 +482,7 @@ bool CheckTwm(BlockHeights const & heights, terrain::GridBlock const & block, st
       double const difference = height - heights.m_data[i];
       sum += difference;
       ++histogram[static_cast<size_t>(std::ceil(std::abs(difference) - 1e-6))];
+      sunk += height < 0 && IsSea(heights.View(), x, y);
     };
 
     auto const & points = data.m_mesh.GetPoints();
@@ -548,7 +550,8 @@ bool CheckTwm(BlockHeights const & heights, terrain::GridBlock const & block, st
       --max;
     LOG(LINFO, ("Geometry", g, "triangles:", triangles.size() / 3, "patches:", data.m_rasterPatches.size(),
                 "area:", double(area) / expected, "nodes:", double(count) / covered.size(), "mean:", sum / count,
-                "difference 50%:", percentile(0.5), "90%:", percentile(0.9), "99%:", percentile(0.99), "max:", max));
+                "difference 50%:", percentile(0.5), "90%:", percentile(0.9), "99%:", percentile(0.99), "max:", max,
+                "sea below zero:", sunk));
   }
   return isWhole;
 }

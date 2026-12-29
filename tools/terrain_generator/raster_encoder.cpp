@@ -1,5 +1,7 @@
 #include "tools/terrain_generator/raster_encoder.hpp"
 
+#include "tools/terrain_generator/tin_builder.hpp"
+
 #include "terrain/sz3_decoder.hpp"
 #include "terrain/sz3_profile.hpp"
 
@@ -46,22 +48,16 @@ Bytes MakeFrame(sz3::FrameLossless lossless, Bytes const & stream)
   }
   return frame;
 }
-}  // namespace
 
-RasterPayload EncodeRaster(std::vector<Altitude> const & heights, uint32_t cellsX, uint32_t cellsY, uint32_t maxError)
+Bytes EncodeFrame(std::vector<Altitude> const & heights, uint32_t nodesX, uint32_t nodesY, double maxError)
 {
-  CHECK(maxError >= 1 && maxError <= 3, (maxError, "The perimeter corrections take 3 bits"));
-  uint32_t const nodesX = cellsX + 1, nodesY = cellsY + 1;
-  CHECK_EQUAL(heights.size(), size_t{nodesX} * nodesY, ());
-  auto const [minimum, maximum] = std::minmax_element(heights.begin(), heights.end());
-
   Bytes best;
   for (auto const interpolation : {SZ3::INTERP_ALGO_LINEAR, SZ3::INTERP_ALGO_CUBIC})
   {
     for (uint8_t const direction : {0, 1})
     {
       auto config = sz3::MakeConfig(nodesX, nodesY);
-      config.absErrorBound = maxError + 0.49;
+      config.absErrorBound = maxError;
       config.interpAlgo = interpolation;
       config.interpDirection = direction;
       std::vector<float> values(heights.begin(), heights.end());
@@ -76,10 +72,34 @@ RasterPayload EncodeRaster(std::vector<Altitude> const & heights, uint32_t cells
       }
     }
   }
+  return best;
+}
+}  // namespace
 
-  auto const decoded = DecodeSz3(best, nodesX, nodesY, *minimum, *maximum);
-  for (size_t i = 0; i < heights.size(); ++i)
-    CHECK_LESS_OR_EQUAL(std::abs(decoded[i] - heights[i]), static_cast<int>(maxError), (i));
+RasterPayload EncodeRaster(std::vector<Altitude> const & heights, uint32_t cellsX, uint32_t cellsY, uint32_t maxError)
+{
+  CHECK(maxError >= 1 && maxError <= 3, (maxError, "The perimeter corrections take 3 bits"));
+  uint32_t const nodesX = cellsX + 1, nodesY = cellsY + 1;
+  CHECK_EQUAL(heights.size(), size_t{nodesX} * nodesY, ());
+  auto const [minimum, maximum] = std::minmax_element(heights.begin(), heights.end());
+
+  Bytes best;
+  std::vector<Altitude> decoded;
+  HeightsView const view{heights.data(), nodesX, nodesX, nodesY};
+  // A patch with the sea may need less error, down to none.
+  for (uint32_t error = maxError;; --error)
+  {
+    best = EncodeFrame(heights, nodesX, nodesY, error + 0.49);
+    decoded = DecodeSz3(best, nodesX, nodesY, *minimum, *maximum);
+    bool isSeaFlat = true;
+    for (size_t i = 0; i < heights.size(); ++i)
+    {
+      CHECK_LESS_OR_EQUAL(std::abs(decoded[i] - heights[i]), static_cast<int>(error), (i));
+      isSeaFlat = isSeaFlat && (decoded[i] == 0 || !IsSea(view, i % nodesX, i / nodesX));
+    }
+    if (isSeaFlat)
+      break;
+  }
 
   RasterPerimeter const perimeter(cellsX, cellsY);
   std::vector<uint32_t> corrections;
