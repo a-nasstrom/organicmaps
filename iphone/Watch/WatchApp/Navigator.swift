@@ -50,6 +50,8 @@ final class Navigator: ObservableObject {
     var backMark: Int?
     /// "To here" of a trail while its start is not known: its nearest point then is the finish.
     var trail: WatchTrail?
+    /// The place asked for, once the route is built: it ends on the way there, maybe some meters off.
+    var asked: CLLocationCoordinate2D?
 
     static func == (lhs: Destination, rhs: Destination) -> Bool {
       lhs.name == rhs.name && lhs.type == rhs.type && lhs.coordinate.latitude == rhs.coordinate.latitude &&
@@ -85,6 +87,9 @@ final class Navigator: ObservableObject {
     didSet {
       if phase == .navigating {
         wantedEnd = nil
+      }
+      if phase == .idle, oldValue == .building || oldValue == .preview {
+        pointsLeft = routePoints
       }
     }
   }
@@ -432,7 +437,22 @@ final class Navigator: ObservableObject {
   private var routePoints: WatchRoutePoints {
     WatchRoutePoints(start: startPoint.map { WatchRoutePoint(name: $0.name, coordinate: $0.coordinate) },
                      stops: stops.map { WatchRoutePoint(name: $0.name, coordinate: $0.coordinate) },
-                     finish: destination.map { WatchRoutePoint(name: $0.name, coordinate: $0.coordinate) })
+                     finish: destination.map { WatchRoutePoint(name: $0.name, coordinate: $0.asked ?? $0.coordinate) })
+  }
+
+  /// Of the planned route closed or not found, as they were then: the points it was made of are these on the map again.
+  private var pointsLeft: WatchRoutePoints?
+
+  func takePointsLeft() -> WatchRoutePoints? {
+    defer { pointsLeft = nil }
+    return pointsLeft
+  }
+
+  /// The bin of the finish: there is no route any more, its other points are left.
+  func cancelWithoutFinish() {
+    let points = routePoints
+    cancel()
+    pointsLeft = WatchRoutePoints(start: points.start, stops: points.stops, finish: nil)
   }
 
   func rows(of end: WatchRouteEnd, canLocate: Bool) -> [WatchEndRow] {
@@ -724,7 +744,9 @@ final class Navigator: ObservableObject {
   func removeFinish() {
     guard phase == .preview, !isFollowingTrack, let destination else { return }
     guard let last = stops.last else {
+      let start = routePoints.start
       dropRoute()
+      pointsLeft = WatchRoutePoints(start: start, stops: [], finish: nil)
       return
     }
     build(to: Destination(name: last.name, coordinate: last.coordinate, type: destination.type), from: planningStart,
@@ -2203,6 +2225,11 @@ final class Navigator: ObservableObject {
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
     onNextStart = nil
+    if phase == .idle, let waitingDestination {
+      pointsLeft = WatchRoutePoints(start: routePoints.start, stops: routePoints.stops,
+                                    finish: WatchRoutePoint(name: waitingDestination.name,
+                                                            coordinate: waitingDestination.coordinate))
+    }
     savePace(force: true)
     // The navigation is over: no route to take again after a kill. Not at the start of a build, which may be the
     // rebuild of a recovered one (review 2 R3-10: a second kill then lost it).
@@ -2478,6 +2505,7 @@ final class Navigator: ObservableObject {
     missingMaps = missing.isEmpty ? nil : MissingMaps(ids: missing, blocksRoute: false)
     let polyline = WatchPolyline(coordinates: latLons)
     if let last = polyline.latLons.last {
+      destination?.asked = destination?.asked ?? destination?.coordinate
       destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
     }
     routeBreaks = route.breaks

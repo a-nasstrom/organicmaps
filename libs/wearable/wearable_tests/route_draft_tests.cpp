@@ -348,6 +348,85 @@ UNIT_TEST(RouteDraft_Route)
 }
 
 // A way there and back is one line, solid where any leg of it is.
+// Back from the overview.
+UNIT_TEST(RouteDraft_SetRoute)
+{
+  // As the platforms give the points back.
+  auto const place = [](int east)
+  {
+    auto place = Place(east);
+    place.m_point += m2::PointD(1e-10, -1e-10);
+    return place;
+  };
+  auto const make = [](bool startsAtUser = true)
+  {
+    auto draft = Make(3);
+    draft.SetUser(At(0, 5));
+    draft.SetStartsAtUser(startsAtUser);
+    FindLegs(draft);
+    return draft;
+  };
+  auto const from = [](std::optional<RouteDraft::LegToFind> const & leg) { return leg ? leg->m_from : m2::PointD(); };
+
+  {
+    // As it was, round or not: the point chosen stays so too.
+    auto draft = make();
+    Tap(draft, 0);
+    draft.SetRoute({{}, {place(0), place(1)}, place(2)});
+    TEST_EQUAL(Letters(draft), "A!BC", ());
+    draft.SetRoute({{}, {place(0), place(1), place(2)}, place(0)});
+    TEST_EQUAL(Letters(draft), "A!BC", ());
+    TEST(!draft.GetLegToFind(), ());
+  }
+  {
+    // One more: only its leg is looked for.
+    auto draft = make();
+    draft.SetRoute({{}, {place(0), place(1), place(2)}, place(4)});
+    TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2), place(4).m_point}), ());
+    TEST_EQUAL(from(draft.GetLegToFind()), At(2), ());
+    FindLegs(draft);
+    TEST_EQUAL(Tell(draft), "900 m | from me · A–D | Build", ());
+    TEST(draft.StartsAtUser(), ());
+  }
+  {
+    // One less.
+    auto draft = make();
+    draft.SetRoute({{}, {place(0)}, place(2)});
+    TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(2)}), ());
+    TEST_EQUAL(from(draft.GetLegToFind()), At(0), ());
+    draft.SetRoute({{}, {place(0)}, {}});
+    TEST_EQUAL(GetPlaces(draft), (Points{At(0)}), ("Without its finish"));
+    draft.SetRoute({});
+    TEST(draft.IsEmpty(), ());
+  }
+  {
+    // To the user's place: a point there.
+    auto draft = make();
+    draft.SetRoute({{}, {place(0), place(1), place(2)}, RouteDraft::Point{At(0, 5), "me"}});
+    TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2), At(0, 5)}), ());
+  }
+  {
+    // The start changed there, both ways.
+    auto draft = make();
+    draft.SetRoute({place(0), {place(1)}, place(2)});
+    TEST(!draft.StartsAtUser(), ());
+    TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2)}), ());
+    TEST(!draft.GetLegToFind(), ());
+    draft.SetRoute({{}, {place(1)}, place(2)});
+    TEST(draft.StartsAtUser(), ());
+    TEST_EQUAL(GetPlaces(draft), (Points{At(1), At(2)}), ());
+  }
+  {
+    // Without the location access the start is the first point; the user's choice is still what it was.
+    auto draft = make();
+    draft.SetCanLocate(false);
+    draft.SetRoute({place(0), {place(1), place(2)}, place(6)});
+    TEST(!draft.StartsAtUser(), ());
+    draft.SetCanLocate(true);
+    TEST(draft.StartsAtUser(), ());
+  }
+}
+
 UNIT_TEST(RouteDraft_NoLineOverALine)
 {
   RouteDraft draft(Place(0));

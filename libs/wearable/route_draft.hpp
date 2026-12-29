@@ -80,6 +80,9 @@ public:
 
   // The points in their order as checkpoints of the route, without the user's; a round one ends at the first of them.
   std::vector<Point> GetRoute(bool isRound) const;
+  // Back from the route planned of them, its points changed there or not: they are the draft's now, the finish the last
+  // one. The legs between those that stay are kept. A round route of GetRoute as it was leaves the draft as it is.
+  void SetRoute(RoutePoints const & route);
 
   struct Mark
   {

@@ -391,7 +391,7 @@ struct RouteOverviewScreen: View {
         Spacer(minLength: 0)
         removeButton {
           app.path.removeAll()
-          navigator.cancel()
+          navigator.cancelWithoutFinish()
         }
       }
     } else {
@@ -539,7 +539,8 @@ extension AppModel {
     navigator.setEnd(end, to: .onMap, picked: WatchRoutePoint(name: name, coordinate: CLLocationCoordinate2D(
       latitude: latitude, longitude: longitude
     )))
-    dropShown()
+    // The route is of the same points and one more.
+    dropPreviews()
     closePlace()
   }
 }

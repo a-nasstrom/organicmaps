@@ -241,6 +241,11 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
   return result;
 }
 
+- (void)setRoute:(MWMWatchRoutePoints *)route
+{
+  _draft->SetRoute([route points]);
+}
+
 - (NSArray<MWMWatchDraftMark *> *)marks
 {
   NSMutableArray<MWMWatchDraftMark *> * result = [NSMutableArray array];

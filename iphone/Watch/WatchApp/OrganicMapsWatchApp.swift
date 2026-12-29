@@ -1007,6 +1007,11 @@ final class AppModel: ObservableObject {
   /// after it.
   func dropShown() {
     draft.drop()
+    dropPreviews()
+  }
+
+  /// The points stay: the route planned of them only changes.
+  func dropPreviews() {
     trailPreview = nil
     if wayPreview != nil {
       hideShownWay()
@@ -1160,7 +1165,7 @@ final class AppModel: ObservableObject {
   /// Adds the point to the route on its way, as the phone's "Add stop".
   func addStop(name: String, latitude: Double, longitude: Double) {
     navigator.addStop(name: name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
-    dropShown()
+    dropPreviews()
     closePlace()
   }
 
@@ -1216,11 +1221,12 @@ final class AppModel: ObservableObject {
   /// told and nothing changes.
   func route(to trail: WatchTrail) {
     path.removeAll()
+    let isEnd = wantedAction != nil
     Task {
       let point = await navigator.point(of: trail, from: navigator.wayFrom ?? map.center)
       // Its card closed or another's meanwhile.
       guard let point, trailPreview?.trail === trail, navigator.changeDestination(to: trail, at: point) else { return }
-      dropShown()
+      isEnd ? dropPreviews() : dropShown()
       closePlace()
       if navigator.phase == .building {
         plannedTrail = trail

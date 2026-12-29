@@ -108,6 +108,15 @@ final class RouteDraft: ObservableObject {
     core?.route(isRound: isRound) ?? []
   }
 
+  /// Those of the route planned of them, as it was closed. True when one of them is new.
+  func setRoute(_ points: WatchRoutePoints) -> Bool {
+    let places = { Set(self.route(isRound: false).map { [$0.coordinate.latitude, $0.coordinate.longitude] }) }
+    let known = places()
+    core?.setRoute(points)
+    didChange()
+    return !places().isSubset(of: known)
+  }
+
   /// Every point of it and all the way between them.
   var outline: [(Double, Double)] {
     core.map { WatchPolyline(coordinates: $0.outline).latLons } ?? []
@@ -288,14 +297,20 @@ extension AppModel {
     path = navigator.phase == .building ? [.routeOverview] : []
   }
 
-  /// Its route is not to be: the points are on the map again, where the user had it.
+  /// Its route is not to be: the points are on the map again, as they were in it, where the user had the map; with one
+  /// more all of them are shown.
   func reopenDraft() {
+    let points = navigator.takePointsLeft()
     guard draft.isOpen else { return }
+    let hasNew = points.map(draft.setRoute) == true
     // The first point is no start of another route.
     navigator.setStart(nil)
     if let view = draft.viewLeft {
       draft.viewLeft = nil
       map.show(view.center, zoom: view.zoom)
+    }
+    if hasNew {
+      showOnMap(draft.outline)
     }
     if path.last == .routeOverview {
       path.removeAll()

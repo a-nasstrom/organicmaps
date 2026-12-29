@@ -1143,6 +1143,23 @@ UNIT_TEST(WatchBridge_RouteEndsAreTheCore)
     MWMWatchRoutePoints * points = [[MWMWatchRoutePoints alloc] initWithStart:bridged(route.m_start)
                                                                         stops:stops
                                                                        finish:bridged(route.m_finish)];
+    // The draft takes the route's points: they are the same coming back.
+    auto const start = to(46.6, 14.301);
+    MWMWatchRouteDraft * draft = [[MWMWatchRouteDraft alloc] initWithStart:start name:@"P1"];
+    [draft setCanLocate:YES];
+    [draft setRoute:points];
+    std::vector<std::string> names, expected;
+    for (MWMWatchRoutePoint * p in [draft routeRound:NO])
+      names.emplace_back(p.name.UTF8String);
+    if (route.m_start)
+      expected.push_back(route.m_start->m_name);
+    for (auto const & stop : route.m_stops)
+      expected.push_back(stop.m_name);
+    if (route.m_finish)
+      expected.push_back(route.m_finish->m_name);
+    TEST_EQUAL(names, expected, (route));
+    TEST_EQUAL(static_cast<bool>(draft.startsAtUser), !route.m_start, (route));
+
     for (auto const end : {RouteEnd::Start, RouteEnd::Finish, RouteEnd::Next})
     {
       for (bool const canLocate : {false, true})

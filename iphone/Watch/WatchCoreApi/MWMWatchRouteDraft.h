@@ -134,6 +134,8 @@ NS_SWIFT_NAME(WatchRouteDraft)
 
 /// The points in their order, without the user's; a round route ends at the first of them.
 - (NSArray<MWMWatchRoutePoint *> *)routeRound:(BOOL)isRound NS_SWIFT_NAME(route(isRound:));
+/// Back from the route planned of them: its points, changed there or not, are the draft's.
+- (void)setRoute:(MWMWatchRoutePoints *)route NS_SWIFT_NAME(setRoute(_:));
 /// The accepted points.
 @property(nonatomic, readonly) NSArray<MWMWatchDraftMark *> * marks;
 @property(nonatomic, readonly, nullable) MWMWatchDraftMark * pin;

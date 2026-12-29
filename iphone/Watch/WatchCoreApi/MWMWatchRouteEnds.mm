@@ -1,4 +1,4 @@
-#import "MWMWatchRouteEnds.h"
+#import "MWMWatchRouteDraft+Core.h"
 
 #include "wearable/route_ends.hpp"
 

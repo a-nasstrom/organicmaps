@@ -133,6 +133,37 @@ std::vector<RouteDraft::Point> RouteDraft::GetRoute(bool isRound) const
   return points;
 }
 
+void RouteDraft::SetRoute(RoutePoints const & route)
+{
+  auto points = route.m_stops;
+  if (route.m_start)
+    points.insert(points.begin(), *route.m_start);
+  if (route.m_finish)
+    points.push_back(*route.m_finish);
+
+  auto const isSame = [](Point const & a, Point const & b)
+  { return a.m_point.EqualDxDy(b.m_point, mercator::kPointEqualityEps); };
+  bool const startsAtUser = !route.m_start;
+  if (startsAtUser == StartsAtUser() &&
+      (std::ranges::equal(points, GetRoute(false), isSame) || std::ranges::equal(points, GetRoute(true), isSame)))
+    return;
+
+  // The legs are known by the very points, and the platforms' coordinates are not quite the same.
+  for (auto & point : points)
+  {
+    auto const known = std::ranges::find_if(m_points, [&](Point const & other) { return isSame(point, other); });
+    if (known != m_points.end())
+      point = *known;
+  }
+  m_points = std::move(points);
+  m_pin.reset();
+  m_chosen.reset();
+  // Without the location access it starts at the first point whatever is chosen.
+  if (startsAtUser != StartsAtUser())
+    m_startsAtUser = startsAtUser;
+  UpdateLegs();
+}
+
 std::vector<RouteDraft::Mark> RouteDraft::GetMarks() const
 {
   std::vector<Mark> marks;

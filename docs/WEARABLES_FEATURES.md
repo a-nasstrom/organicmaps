@@ -2055,10 +2055,14 @@ Rules:
   under the length and its check is off; a tap elsewhere goes on. A map that is missing is told by its name, the check
   works, the overview offers the maps.
 - The map moves only for a point too near to the screen's edge, the cross or the card, and only as far as it needs;
-  after the route's Cancel it is where it was before the route was shown whole.
+  after the route's Cancel it is where it was before the route was shown whole, with a new point all of them are shown.
 - The points stay while the route is planned: its Cancel, its cross on the map and a route that could not be made lead
-  back to them. They stay over a dimmed screen, another screen and a free recording, which only hides them, not over a
-  killed app. The start of the navigation and a route, a trail or a direction taken from elsewhere drop them.
+  back to them, as they are in the route then: turned round, from another start, without one removed by its bin, with
+  one [added](#the-ends-of-a-planned-route) or a stop, its finish the last of them, my location too. The legs known stay
+  known. A route back to A by "Back here", not changed, leaves the points as they were. "Route to" and "Route from" on
+  another place make another route: the points go. They stay over a dimmed screen, another screen and a free recording,
+  which only hides them, not over a killed app. The start of the navigation and a route, a trail or a direction taken
+  from elsewhere drop them.
 - The legs go by the kept way of travel and its roads to avoid, straight for the ruler; when those or the maps change
   they are found again. One is looked for at a time, that of the pin first; it is stopped when its point moves on.
 - A stretch gone twice is drawn once, solid before dashed; a straight piece off any way is dashed, as in a route.
@@ -2066,7 +2070,8 @@ Rules:
   meanwhile.
 
 Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `SetUser`, `SetCanLocate`, `SetStartsAtUser`,
-`Tap`, `Put`, `Accept`, `Remove`, `Back`, `GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`), `FindDraftLeg`;
+`Tap`, `Put`, `Accept`, `Remove`, `Back`, `SetRoute`, `GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`),
+`FindDraftLeg`;
 `UserLayer::SetDraft`, `UserMark::m_isChosen`; `GetStopLetter` (`pick_point.hpp`); `screen::GetLeastMoveClear`
 (`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
 
@@ -2135,10 +2140,11 @@ Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `ScreenLists_P
 Regression checks, on 40 and 49 mm, at 46.6320,14.2890: a route to 46.6345,14.2800, the finish set to my location: the
 way there and back, the place is the stop A; the finish's list has the check at my location. By points from the user to
 A and B, the finish set to my location: A and B are both stops. Then the start set to A and to my location again: A and
-B are both there. The start on the map: the
-card asks for it, the cross leaves the route; a place's dial has "Route from" in blue, it is A then and the old A is B.
-Start, the finish is called "Start" for a route from the user. Back from the search with nothing taken: a place tapped
-is a place as any other. Leave the overview while its lines run and come back: the lines are at their start.
+B are both there. The start on the map: the card asks for it, the cross leaves the route; a place's dial has "Route
+from" in blue, it is A then and the old A is B. By points A, B, C from the user, "Add destination", the search, a water:
+the cross over the map shows A to D whole. Start, the finish is called "Start" for a route from the user. Back from the
+search with nothing taken: a place tapped is a place as any other. Leave the overview while its lines run and come back:
+the lines are at their start.
 
 ## Map marks
 
