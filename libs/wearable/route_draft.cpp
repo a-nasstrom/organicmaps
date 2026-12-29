@@ -1,5 +1,6 @@
 #include "wearable/route_draft.hpp"
 
+#include "wearable/pick_point.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_composition.hpp"
 
@@ -20,7 +21,7 @@ namespace
 {
 std::string GetLetter(size_t index)
 {
-  return std::string(1, static_cast<char>('A' + index));
+  return GetStopLetter(index, false /* isStartMarked */);
 }
 
 std::string Format(double meters)
@@ -30,6 +31,29 @@ std::string Format(double meters)
 }  // namespace
 
 RouteDraft::RouteDraft(Point const & start) : m_points({start}) {}
+
+bool RouteDraft::SetUser(m2::PointD const & user)
+{
+  if (m_user)
+  {
+    if (mercator::DistanceOnEarth(*m_user, user) <= RouteBuilder::kApproachMeters)
+      return false;
+    // Faster than it is found, it would never be.
+    auto const way = GetShownWay();
+    if (way.m_first != 0 && !GetLeg(way.m_points[0], way.m_points[1]).m_leg)
+      return false;
+  }
+  m_user = user;
+  UpdateLegs();
+  return true;
+}
+
+void RouteDraft::SetStartsAtUser(bool startsAtUser)
+{
+  m_startsAtUser = startsAtUser;
+  m_chosen.reset();
+  UpdateLegs();
+}
 
 void RouteDraft::Tap(m2::PointD const & finger, double radius, Point const & target)
 {
@@ -141,7 +165,8 @@ std::vector<DraftLine> RouteDraft::GetLines() const
   // The solid ones first: they take the stretches gone twice.
   std::vector<DraftLine> solid;
   std::vector<std::vector<m2::PointD>> toDash;
-  auto const points = GetShownPoints();
+  auto const way = GetShownWay();
+  auto const & points = way.m_points;
   for (size_t i = 1; i < points.size(); ++i)
   {
     auto const & leg = GetLeg(points[i - 1], points[i]).m_leg;
@@ -152,7 +177,7 @@ std::vector<DraftLine> RouteDraft::GetLines() const
       toDash.push_back({points[i - 1], points[i]});
       continue;
     }
-    if (IsOfPin(i - 1))
+    if (IsOfPin(way, i - 1))
     {
       toDash.push_back(leg->m_line);
       continue;
@@ -181,7 +206,7 @@ std::vector<DraftLine> RouteDraft::GetLines() const
 
 std::vector<m2::PointD> RouteDraft::GetOutline() const
 {
-  auto outline = GetShownPoints();
+  auto outline = GetShownWay().m_points;
   for (auto const & line : GetLines())
     outline.insert(outline.end(), line.m_points.begin(), line.m_points.end());
   return outline;
@@ -189,12 +214,13 @@ std::vector<m2::PointD> RouteDraft::GetOutline() const
 
 std::optional<RouteDraft::LegToFind> RouteDraft::GetLegToFind() const
 {
-  auto const points = GetShownPoints();
+  auto const way = GetShownWay();
+  auto const & points = way.m_points;
   for (bool const isOfPin : {true, false})
   {
     for (size_t i = 1; i < points.size(); ++i)
     {
-      if (IsOfPin(i - 1) != isOfPin)
+      if (IsOfPin(way, i - 1) != isOfPin)
         continue;
       auto const & leg = GetLeg(points[i - 1], points[i]);
       if (!leg.m_leg)
@@ -206,7 +232,7 @@ std::optional<RouteDraft::LegToFind> RouteDraft::GetLegToFind() const
 
 bool RouteDraft::IsAwaited(uint32_t id) const
 {
-  auto const points = GetShownPoints();
+  auto const points = GetShownWay().m_points;
   for (size_t i = 1; i < points.size(); ++i)
     if (auto const & leg = GetLeg(points[i - 1], points[i]); leg.m_id == id)
       return !leg.m_leg;
@@ -229,59 +255,82 @@ void RouteDraft::ForgetLegs()
 
 RouteDraft::Card RouteDraft::GetCard() const
 {
-  bool const hasWay = !FindLeg(LegResult::NoWay);
+  auto const way = GetShownWay();
+  auto const noWay = FindLeg(LegResult::NoWay);
+  auto const noMap = FindLeg(LegResult::NoMap);
   Card card;
   if (m_chosen)
   {
     card.m_letter = GetLetter(*m_chosen);
-    bool const canGoBack = *m_chosen == 0 && m_points.size() > 1;
-    card.m_button = canGoBack ? Card::Button::BackOrRemove : Card::Button::Remove;
-    card.m_isEnabled = !canGoBack || hasWay;
+    card.m_button = Card::Button::Remove;
+    if (*m_chosen != 0)
+      return card;
+    if (m_user)
+      card.m_otherStart = way.m_first != 0 ? Card::OtherStart::FirstPoint : Card::OtherStart::User;
+    card.m_canGoBack = m_points.size() > 1;
+    if (card.m_canGoBack || card.m_otherStart != Card::OtherStart::None)
+      card.m_button = Card::Button::OfStart;
+    card.m_isEnabled = !card.m_canGoBack || !noWay;
     return card;
   }
 
-  auto const points = GetShownPoints();
-  if (points.size() < 2)
+  auto const setNoWay = [&]
   {
-    // The first one alone, moved or not: the next is wanted.
-    card.m_letter = GetLetter(m_pin ? 0 : 1);
+    card.m_details = Card::Details::NoWay;
+    card.m_letter = GetLetter(m_pin ? m_pin->m_index : *noWay - way.m_first);
+  };
+  auto const setNoMap = [&]
+  {
+    card.m_details = Card::Details::NoMap;
+    card.m_text = GetLeg(way.m_points[*noMap - 1], way.m_points[*noMap]).m_leg->m_mapId;
+  };
+
+  if (m_points.size() == 1 && (!m_pin || way.m_points.size() == 1))
+  {
+    // The first one alone, moved or not: the next is wanted, unless the user's way to it is not there.
+    card.m_letter = GetLetter(m_pin || noWay || noMap ? 0 : 1);
     card.m_button = m_pin ? Card::Button::Accept : Card::Button::Search;
+    if (noWay)
+      setNoWay();
+    else if (noMap)
+      setNoMap();
     return card;
   }
 
-  auto const length = GetLength(points);
+  auto const length = GetLength(way.m_points);
   card.m_title = Card::Title::Length;
   card.m_length = (length.m_isExact ? "" : "≈ ") + Format(length.m_meters);
   card.m_button = m_pin ? Card::Button::Accept : Card::Button::Build;
-  card.m_isEnabled = hasWay;
-  if (auto const index = FindLeg(LegResult::NoWay))
+  card.m_isEnabled = !noWay;
+  if (noWay)
   {
-    card.m_details = Card::Details::NoWay;
-    card.m_letter = GetLetter(m_pin ? m_pin->m_index : *index);
+    setNoWay();
     return card;
   }
   if (!m_pin)
   {
     card.m_details = Card::Details::Text;
     card.m_text = GetLetter(0) + "–" + GetLetter(m_points.size() - 1);
+    card.m_isFromUser = way.m_first != 0;
     return card;
   }
   card.m_letter = GetLetter(m_pin->m_index);
-  if (auto const index = FindLeg(LegResult::NoMap))
+  if (noMap)
   {
-    card.m_details = Card::Details::NoMap;
-    card.m_text = GetLeg(points[*index - 1], points[*index]).m_leg->m_mapId;
+    setNoMap();
     return card;
   }
   // How much longer the route becomes, of a point moved maybe shorter.
-  auto const ofPin = [index = m_pin->m_index](std::vector<m2::PointD> const & points)
+  auto const getOfPin = [this](Way const & way)
   {
+    size_t const index = m_pin->m_index + way.m_first;
     size_t const begin = std::max<size_t>(index, 1) - 1;
-    size_t const end = std::min(index + 2, points.size());
-    return std::vector(points.begin() + static_cast<ptrdiff_t>(begin), points.begin() + static_cast<ptrdiff_t>(end));
+    size_t const end = std::min(index + 2, way.m_points.size());
+    return GetLength(
+        {way.m_points.begin() + static_cast<ptrdiff_t>(begin), way.m_points.begin() + static_cast<ptrdiff_t>(end)});
   };
-  auto const after = GetLength(ofPin(points));
-  auto const before = GetLength(ofPin(GetAcceptedPoints()));
+  auto const after = getOfPin(way);
+  auto const before = getOfPin(GetAcceptedWay());
   double const added = after.m_meters - before.m_meters;
   card.m_details = Card::Details::Text;
   card.m_text = card.m_letter + " · " + (after.m_isExact && before.m_isExact ? "" : "≈ ") + (added < 0 ? "−" : "+") +
@@ -289,24 +338,40 @@ RouteDraft::Card RouteDraft::GetCard() const
   return card;
 }
 
-std::vector<m2::PointD> RouteDraft::GetAcceptedPoints() const
+RouteDraft::Way RouteDraft::GetAcceptedWay() const
 {
   std::vector<m2::PointD> points;
   points.reserve(m_points.size() + 1);
   for (auto const & point : m_points)
     points.push_back(point.m_point);
-  return points;
+  return MakeWay(std::move(points));
 }
 
-std::vector<m2::PointD> RouteDraft::GetShownPoints() const
+RouteDraft::Way RouteDraft::GetShownWay() const
 {
-  auto points = GetAcceptedPoints();
+  std::vector<m2::PointD> points;
+  points.reserve(m_points.size() + 2);
+  for (auto const & point : m_points)
+    points.push_back(point.m_point);
   if (m_pin)
   {
     points.resize(std::max(points.size(), m_pin->m_index + 1));
     points[m_pin->m_index] = m_pin->m_point.m_point;
   }
-  return points;
+  return MakeWay(std::move(points));
+}
+
+RouteDraft::Way RouteDraft::MakeWay(std::vector<m2::PointD> && points) const
+{
+  Way way{std::move(points)};
+  if (way.m_points.empty() || !m_user)
+    return way;
+  if (m_startsAtUser.value_or(mercator::DistanceOnEarth(*m_user, way.m_points.front()) <= kMaxFromUserMeters))
+  {
+    way.m_points.insert(way.m_points.begin(), *m_user);
+    way.m_first = 1;
+  }
+  return way;
 }
 
 RouteDraft::KeptLeg const & RouteDraft::GetLeg(m2::PointD const & from, m2::PointD const & to) const
@@ -317,9 +382,12 @@ RouteDraft::KeptLeg const & RouteDraft::GetLeg(m2::PointD const & from, m2::Poin
   return *it;
 }
 
-bool RouteDraft::IsOfPin(size_t from) const
+bool RouteDraft::IsOfPin(Way const & way, size_t from) const
 {
-  return m_pin && (m_pin->m_index == from || m_pin->m_index == from + 1);
+  if (!m_pin)
+    return false;
+  size_t const index = m_pin->m_index + way.m_first;
+  return index == from || index == from + 1;
 }
 
 RouteDraft::Length RouteDraft::GetLength(std::vector<m2::PointD> const & points) const
@@ -337,10 +405,11 @@ RouteDraft::Length RouteDraft::GetLength(std::vector<m2::PointD> const & points)
 
 std::optional<size_t> RouteDraft::FindLeg(LegResult result) const
 {
-  auto const points = GetShownPoints();
+  auto const way = GetShownWay();
+  auto const & points = way.m_points;
   for (size_t i = 1; i < points.size(); ++i)
   {
-    if (m_pin && !IsOfPin(i - 1))
+    if (m_pin && !IsOfPin(way, i - 1))
       continue;
     auto const & leg = GetLeg(points[i - 1], points[i]).m_leg;
     if (leg && leg->m_result == result)
@@ -354,7 +423,7 @@ void RouteDraft::UpdateLegs()
   std::vector<KeptLeg> legs;
   auto const has = [](std::vector<KeptLeg> const & legs, m2::PointD const & from, m2::PointD const & to)
   { return std::ranges::find_if(legs, [&](KeptLeg const & leg) { return leg.m_from == from && leg.m_to == to; }); };
-  for (auto const & points : {GetShownPoints(), GetAcceptedPoints()})
+  for (auto const & points : {GetShownWay().m_points, GetAcceptedWay().m_points})
   {
     for (size_t i = 1; i < points.size(); ++i)
     {
@@ -453,7 +522,18 @@ std::string DebugPrint(RouteDraft::Card::Button button)
   case RouteDraft::Card::Button::Accept: return "Accept";
   case RouteDraft::Card::Button::Build: return "Build";
   case RouteDraft::Card::Button::Remove: return "Remove";
-  case RouteDraft::Card::Button::BackOrRemove: return "BackOrRemove";
+  case RouteDraft::Card::Button::OfStart: return "OfStart";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(RouteDraft::Card::OtherStart start)
+{
+  switch (start)
+  {
+  case RouteDraft::Card::OtherStart::None: return "None";
+  case RouteDraft::Card::OtherStart::User: return "User";
+  case RouteDraft::Card::OtherStart::FirstPoint: return "FirstPoint";
   }
   UNREACHABLE();
 }
@@ -464,9 +544,14 @@ std::string DebugPrint(RouteDraft::Card const & card)
   std::string const title = card.m_title == RouteDraft::Card::Title::Point ? "Point " + card.m_letter : card.m_length;
   std::string details = DebugPrint(card.m_details);
   if (card.m_details == Text)
-    details = card.m_text;
+    details = (card.m_isFromUser ? "from me · " : "") + card.m_text;
   else if (card.m_details != TapMap)
     details += " " + card.m_letter + (card.m_details == NoMap ? " " + card.m_text : "");
-  return title + " | " + details + " | " + DebugPrint(card.m_button) + (card.m_isEnabled ? "" : " off");
+  std::string button = DebugPrint(card.m_button);
+  if (card.m_otherStart != RouteDraft::Card::OtherStart::None)
+    button += " " + DebugPrint(card.m_otherStart);
+  if (card.m_canGoBack)
+    button += " Back";
+  return title + " | " + details + " | " + button + (card.m_isEnabled ? "" : " off");
 }
 }  // namespace wearable

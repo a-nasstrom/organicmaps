@@ -23,7 +23,10 @@ SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Search);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Accept);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Build);
 SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, Remove);
-SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, BackOrRemove);
+SAME_NUMBER(MWMWatchDraftButton, wearable::RouteDraft::Card::Button, OfStart);
+SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, None);
+SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, User);
+SAME_NUMBER(MWMWatchDraftOtherStart, wearable::RouteDraft::Card::OtherStart, FirstPoint);
 #undef SAME_NUMBER
 
 namespace
@@ -64,6 +67,9 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
     _details = static_cast<MWMWatchDraftDetails>(card.m_details);
     _button = static_cast<MWMWatchDraftButton>(card.m_button);
     _enabled = card.m_isEnabled;
+    _otherStart = static_cast<MWMWatchDraftOtherStart>(card.m_otherStart);
+    _canGoBack = card.m_canGoBack;
+    _fromUser = card.m_isFromUser;
     _letter = @(card.m_letter.c_str());
     _length = @(card.m_length.c_str());
     _text = @(card.m_text.c_str());
@@ -172,6 +178,21 @@ NSData * ToFloats(std::vector<m2::PointD> const & points)
   if (self)
     _draft.emplace(wearable::RouteDraft::Point{ToPoint(start), name.UTF8String});
   return self;
+}
+
+- (BOOL)setUser:(CLLocationCoordinate2D)user
+{
+  return _draft->SetUser(ToPoint(user));
+}
+
+- (BOOL)startsAtUser
+{
+  return _draft->StartsAtUser();
+}
+
+- (void)setStartsAtUser:(BOOL)startsAtUser
+{
+  _draft->SetStartsAtUser(startsAtUser);
 }
 
 - (void)tapAt:(CLLocationCoordinate2D)finger

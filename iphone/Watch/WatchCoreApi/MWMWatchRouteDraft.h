@@ -30,9 +30,16 @@ typedef NS_ENUM(NSInteger, MWMWatchDraftButton) {
   MWMWatchDraftButtonAccept,
   MWMWatchDraftButtonBuild,
   MWMWatchDraftButtonRemove,
-  /// Of the first point: back here, and the removal.
-  MWMWatchDraftButtonBackOrRemove,
+  /// Of the first point: the other start, back here, and the removal.
+  MWMWatchDraftButtonOfStart,
 } NS_SWIFT_NAME(WatchDraftButton);
+
+/// Where the route could start instead.
+typedef NS_ENUM(NSInteger, MWMWatchDraftOtherStart) {
+  MWMWatchDraftOtherStartNone,
+  MWMWatchDraftOtherStartUser,
+  MWMWatchDraftOtherStartFirstPoint,
+} NS_SWIFT_NAME(WatchDraftOtherStart);
 
 /// What the card tells and does (wearable::RouteDraft::Card).
 NS_SWIFT_NAME(WatchDraftCard)
@@ -42,6 +49,11 @@ NS_SWIFT_NAME(WatchDraftCard)
 @property(nonatomic, readonly) MWMWatchDraftButton button;
 /// Of the button; of "back here" of the last one.
 @property(nonatomic, readonly, getter=isEnabled) BOOL enabled;
+/// Of the last button.
+@property(nonatomic, readonly) MWMWatchDraftOtherStart otherStart;
+@property(nonatomic, readonly) BOOL canGoBack;
+/// Before the text: "from me".
+@property(nonatomic, readonly, getter=isFromUser) BOOL fromUser;
 @property(nonatomic, readonly) NSString * letter;
 @property(nonatomic, readonly) NSString * length;
 @property(nonatomic, readonly) NSString * text;
@@ -100,6 +112,11 @@ NS_SWIFT_NAME(WatchRouteDraft)
 - (instancetype)initWithStart:(CLLocationCoordinate2D)start name:(NSString *)name;
 - (instancetype)init NS_UNAVAILABLE;
 
+/// At every fix; NO when nothing changes.
+- (BOOL)setUser:(CLLocationCoordinate2D)user;
+/// The user's own choice: the route starts at them, once their position is known, or at the first point.
+@property(nonatomic) BOOL startsAtUser;
+
 /// Of the finger, the points already there within the radius; elsewhere the pin comes to the place under it.
 - (void)tapAt:(CLLocationCoordinate2D)finger
     radiusMeters:(double)radiusMeters
@@ -114,7 +131,7 @@ NS_SWIFT_NAME(WatchRouteDraft)
 /// The cross's one step.
 - (void)back;
 
-/// The points in their order; a round route ends where it starts.
+/// The points in their order, without the user's; a round route ends at the first of them.
 - (NSArray<MWMWatchDraftPoint *> *)routeRound:(BOOL)isRound NS_SWIFT_NAME(route(isRound:));
 /// The accepted points.
 @property(nonatomic, readonly) NSArray<MWMWatchDraftMark *> * marks;

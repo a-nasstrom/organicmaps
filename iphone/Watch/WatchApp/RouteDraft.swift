@@ -51,6 +51,14 @@ final class RouteDraft: ObservableObject {
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in self?.show() }
       .store(in: &subscriptions)
+    map.user.$coordinate
+      .sink { [weak self] in self?.userDidMove(to: $0) }
+      .store(in: &subscriptions)
+  }
+
+  private func userDidMove(to coordinate: CLLocationCoordinate2D?) {
+    guard isOpen, let coordinate, core?.setUser(coordinate) == true else { return }
+    show()
   }
 
   /// On the map: not while its route is planned, nor during an outing.
@@ -59,7 +67,21 @@ final class RouteDraft: ObservableObject {
   }
 
   func start(at coordinate: CLLocationCoordinate2D, name: String) {
-    core = WatchRouteDraft(start: coordinate, name: name)
+    let core = WatchRouteDraft(start: coordinate, name: name)
+    if let user = map.myLocation?.coordinate {
+      core.setUser(user)
+    }
+    self.core = core
+    didChange()
+  }
+
+  /// Rather than at its first point.
+  var startsAtUser: Bool {
+    core?.startsAtUser == true
+  }
+
+  func start(atUser: Bool) {
+    core?.startsAtUser = atUser
     didChange()
   }
 
@@ -71,7 +93,7 @@ final class RouteDraft: ObservableObject {
     didChange()
   }
 
-  /// The points in their order; a round route ends where it starts.
+  /// The points in their order, without the user's; a round route ends at the first of them.
   func route(isRound: Bool) -> [WatchDraftPoint] {
     core?.route(isRound: isRound) ?? []
   }
@@ -181,20 +203,38 @@ final class RouteDraft: ObservableObject {
   }
 }
 
-/// What can be done with the first point: the way ends there too, or it goes.
+/// What can be done with the first point: the route starts there or at the user, ends there too, or it goes.
 struct DraftStartDial: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var draft: RouteDraft
 
   var body: some View {
+    SpeedDial(name: "draft", label: L("watch_place_actions"), actions: actions, isOpen: $app.isPlaceDialOpen,
+              isMain: false)
+  }
+
+  private var actions: [SpeedDialAction] {
+    guard let card = draft.card else { return [] }
+    let otherStart: SpeedDialAction? = switch card.otherStart {
+    case .firstPoint:
+      SpeedDialAction(id: 0, icon: AnyView(RouteIcon.start.image(size: 22)), label: L("p2p_from_here"),
+                      color: palette.primaryText) { draft.start(atUser: false) }
+    case .user:
+      SpeedDialAction(id: 1, icon: AnyView(Image(systemName: "location.fill").font(.system(size: 18))),
+                      label: L("watch_from_me"), color: palette.primaryText) { draft.start(atUser: true) }
+    default: nil
+    }
     let back = Image(systemName: "arrow.triangle.capsulepath").font(.system(size: 18))
-    SpeedDial(name: "draft", label: L("watch_place_actions"), actions: [
-      SpeedDialAction(id: 0, icon: AnyView(back), label: L("watch_back_here"), color: palette.good,
-                      isEnabled: draft.card?.isEnabled == true) { app.buildDraft(isRound: true) },
-      SpeedDialAction(id: 1, icon: AnyView(RouteIcon.remove.image(size: 22)), label: L("delete"),
+    return [
+      otherStart,
+      card.canGoBack
+        ? SpeedDialAction(id: 2, icon: AnyView(back), label: L("watch_back_here"), color: palette.good,
+                          isEnabled: card.isEnabled) { app.buildDraft(isRound: true) }
+        : nil,
+      SpeedDialAction(id: 3, icon: AnyView(RouteIcon.remove.image(size: 22)), label: L("delete"),
                       color: palette.primaryText, perform: draft.remove),
-    ], isOpen: $app.isPlaceDialOpen, isMain: false)
+    ].compactMap { $0 }
   }
 }
 
@@ -218,22 +258,23 @@ extension AppModel {
     case .build: buildDraft(isRound: false)
     case .remove: draft.remove()
     // Its own dial.
-    case .backOrRemove: break
+    case .ofStart: break
     @unknown default: break
     }
   }
 
-  /// One route from the first point through the others; the points stay to come back to them.
+  /// One route from the user, or from the first point, through the others; the points stay to come back to them.
   func buildDraft(isRound: Bool) {
-    let points = draft.route(isRound: isRound).map {
+    var points = draft.route(isRound: isRound).map {
       Navigator.Stop(name: $0.name.isEmpty ? Self.coordinatesText($0.coordinate) : $0.name, coordinate: $0.coordinate)
     }
-    guard points.count > 1, let start = points.first, let finish = points.last else { return }
+    guard points.count > 1, let finish = points.popLast() else { return }
     draft.viewLeft = (map.center, map.zoom)
+    let start = draft.startsAtUser ? nil : points.removeFirst()
     navigator.setStart(start)
     navigator.build(to: Navigator.Destination(name: finish.name, coordinate: finish.coordinate,
                                               type: navigator.preferredType),
-                    from: start.location, stops: Array(points.dropFirst().dropLast()))
+                    from: start?.location ?? map.myLocation, stops: points)
     path = [.routeOverview]
   }
 

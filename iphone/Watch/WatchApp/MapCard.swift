@@ -519,13 +519,14 @@ struct OpenMapCard: View {
 
   private var byPoints: MapCardContent {
     guard let card = draft.card else { return MapCardContent(title: .init(text: "")) }
+    let text = card.isFromUser ? "\(L("watch_from_me")) · \(card.text)" : card.text
     let details: MapCardContent.Line = switch card.details {
     case .noWay: .init(text: L("dialog_routing_unable_locate_route"), isError: true)
     case .noMap: .init(text: "\(L("watch_no_maps")) · \(draftMapName)")
-    case .text: .init(text: card.text, spoken: card.text.signsInWords)
+    case .text: .init(text: text, spoken: text.signsInWords)
     default: .init(text: L("watch_tap_map"))
     }
-    // The first point's two are in its dial, over the card.
+    // The first point's are in its dial, over the card.
     let main: MapCardContent.Main? = switch card.button {
     case .search: .goOn(systemImage: "magnifyingglass", label: L("search"))
     case .accept: .goOn(systemImage: "checkmark", label: L("watch_pick_point"))

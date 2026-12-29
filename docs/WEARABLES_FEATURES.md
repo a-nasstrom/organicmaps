@@ -2008,18 +2008,32 @@ History: step 12 of the plan.
 
 ## A route by points
 
-What the user sees: "By points" of a place's dial makes the place the point A, and each tap on the map puts the next one,
-with a red pin and its letter; the leg to it is dashed until the blue check accepts it, then B is a letter as a route's
-stops have. So on to Z, and the green button makes one route of them all. The map stays where the user has it. For now on
-Apple Watch only.
+What the user sees: "By points" of a place's dial makes the place the point A, with the way there from where the user
+is, and each tap on the map puts the next one, with a red pin and its letter; the leg to it is dashed until the blue
+check accepts it, then B is a letter as a route's stops have. So on to Z, and the green button makes one route of them
+all. The map stays where the user has it. For now on Apple Watch only.
 
 | Step | Words | Button |
 |---|---|---|
-| A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
+| A alone | "Point B"; "tap the map"; "Point A" and "no way" when there is none to it | blue: the search, what is found is put and shown |
 | A point put, not accepted | the length of the whole way to it, large; "C · +490 m" | blue check: accepts it |
-| All accepted, two or more | the length, large; "A–D" | green: the route, its overview opens |
+| All accepted, two or more | the length, large; "From me · A–D", from A "A–D" | green: the route, its overview opens |
 | A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
-| The same with A, two points or more | "Point A"; "tap the map" | a dial of two: "Back here", the bin |
+| The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here", the bin |
+
+Where it starts:
+- At the user, once their position is known: the way to A is the first leg, looked for, drawn and counted as any other.
+  The route is made as "Route to" with stops, from the position as it is then.
+- At A without a position, or farther than 10 km from it in a straight line, a tour planned from home (our choice): the
+  way there is then the approach of a route from a chosen start, not counted. A position that comes later moves the
+  start to the user.
+- The user's own choice, by A's dial, is over both, for the whole draft: "Route from" starts at A, "From me" at the
+  user.
+- The user's way is looked for again once they are more than 60 m from where it began, as an approach is, and not before
+  the one looked for is found.
+- The first point marked is A after the route is made too, on the map, in the overview, on the card of a stop passed by.
+  So it is for every route with stops: from the user they are A, B, C, from a chosen start B, C, D. A chosen start keeps
+  them so on the way, when its own mark is gone, and over a killed app.
 
 Rules:
 - A tap elsewhere moves the point not accepted; the accepted one that was tapped too: it is then not accepted, under the
@@ -2027,11 +2041,12 @@ Rules:
   [picked point](#picking-a-point), whatever else the map has there; else on a place's icon the point is the place, with
   its name.
 - A long tap brings the mark of a picked point, its check puts and accepts the point at once. At Z a tap puts nothing.
-- "Back here" makes the route at once, with A as its finish too.
-- The cross goes one step back: the point not accepted goes, or returns to where it was; a tapped one is let go; else the
-  points go. With two accepted or more that is asked first.
-- The check becomes the green button under the finger: no button acts for 0.5 s after it, nor after the bin (our choice).
-  Double Tap accepts and makes the route, it never removes.
+- "Back here" makes the route at once, with A as its finish too, wherever it starts. To end at the user a tap on the
+  position puts a point there: its dot takes no tap.
+- The cross goes one step back: the point not accepted goes, or returns to where it was; a tapped one is let go; else
+  the points go. With two accepted or more that is asked first.
+- The check becomes the green button under the finger: no button acts for 0.5 s after it, nor after the bin (our
+  choice). Double Tap accepts and makes the route, it never removes.
 - A leg not found yet counts by its straight length, the number has "≈", every button works. No way to a point is told
   under the length and its check is off; a tap elsewhere goes on. A map that is missing is told by its name, the check
   works, the overview offers the maps.
@@ -2040,28 +2055,34 @@ Rules:
 - The points stay while the route is planned: its Cancel, its cross on the map and a route that could not be made lead
   back to them. They stay over a dimmed screen, another screen and a free recording, which only hides them, not over a
   killed app. The start of the navigation and a route, a trail or a direction taken from elsewhere drop them.
-- The legs go by the kept way of travel and its roads to avoid, straight for the ruler; when those or the maps change they
-  are found again. One is looked for at a time, that of the pin first; it is stopped when its point moves on.
+- The legs go by the kept way of travel and its roads to avoid, straight for the ruler; when those or the maps change
+  they are found again. One is looked for at a time, that of the pin first; it is stopped when its point moves on.
 - A stretch gone twice is drawn once, solid before dashed; a straight piece off any way is dashed, as in a route.
-- Not offered while a route is planned, during an outing and while the phone guides. The menu's button is away meanwhile.
+- Not offered while a route is planned, during an outing and while the phone guides. The menu's button is away
+  meanwhile.
 
-Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `Tap`, `Put`, `Accept`, `Remove`, `Back`,
-`GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`), `FindDraftLeg`; `UserLayer::SetDraft`, `UserMark::m_isChosen`;
-`screen::GetLeastMoveClear` (`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
+Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `SetUser`, `SetStartsAtUser`, `Tap`, `Put`,
+`Accept`, `Remove`, `Back`, `GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`), `FindDraftLeg`;
+`UserLayer::SetDraft`, `UserMark::m_isChosen`; `GetStopLetter` (`pick_point.hpp`); `screen::GetLeastMoveClear`
+(`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
 
 watchOS: `RouteDraft.swift` (the legs one after another, the button's 0.5 s, `DraftStartDial`, `AppModel.startDraft`,
 `buildDraft`, `reopenDraft`), `MapCardKind.draft`, `MapPin`, `MapModel.setDraft`, `Navigator.draftLeg`; the bridge
 `MWMWatchRouteDraft.h`, `MWMWatchRouter.draftLeg(from:to:type:)`, `MWMWatchMap.setDraft`.
 
-Wear OS: to be done. The core's list has "By points" only for a watch that asks for it (`m_canGoByPoints`).
+Wear OS: to be done, but for the letters (`Navigator.letterOfStop`). The core's list has "By points" only for a watch
+that asks for it (`m_canGoByPoints`).
 
-Tests: `route_draft_tests.cpp`, `route_draft_cases.cpp` with `WatchBridge_RouteDraftIsTheCore`,
+Tests: `route_draft_tests.cpp`, `route_draft_cases.cpp` with `WatchBridge_RouteDraftIsTheCore`, `PickPoint_StopLetter`,
+`NavigatorPlannedTest.goingFromAMarkedStart`, `FollowedRouteTest.keepsWhetherTheStartWasMarked`,
 `ScreenLists_PlaceActions`, `NavigationScreen_LeastMoveClear`, the draft's lines and marks in `user_layer_tests.cpp`.
 
 Regression checks, on 40 and 49 mm, at 46.6335,14.2860, zoom 14.6: four points by taps, the map still; two quick taps on
-the check open no overview; B tapped, moved, the cross: it is back; a point beside the cross and one at the edge: the map
-moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its finish;
-the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria.
+the check open no overview; B tapped, moved, the cross: it is back; a point beside the cross and one at the edge: the
+map moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its
+finish; the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria. With the
+position at 46.6320,14.2890 the way begins there and the overview's list has A and B; A's dial, "Route from": shorter by
+the way to A, the overview's stop is B; at 46.45,14.289 the route starts at A by itself.
 
 ## Map marks
 

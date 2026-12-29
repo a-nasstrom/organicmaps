@@ -41,6 +41,8 @@ public:
   virtual ~Target() = default;
 
   virtual void Start(ms::LatLon const & place, std::string const & name) = 0;
+  virtual bool SetUser(ms::LatLon const & user) = 0;
+  virtual void SetStartsAtUser(bool startsAtUser) = 0;
   virtual void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place,
                    std::string const & name) = 0;
   virtual void Put(ms::LatLon const & place, std::string const & name) = 0;
@@ -52,6 +54,7 @@ public:
 
   virtual bool CanPut() = 0;
   virtual bool IsEmpty() = 0;
+  virtual bool StartsAtUser() = 0;
   virtual RouteDraft::Cross GetCross() = 0;
   virtual RouteDraft::Card GetCard() = 0;
   virtual std::vector<Mark> GetMarks() = 0;

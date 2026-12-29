@@ -456,7 +456,7 @@ struct MapScreen: View {
         // Beside the panel, at the left in every language, on the map's side.
         PlaceDial()
           .environment(\.layoutDirection, isPlaceBesidePanel ? .leftToRight : layoutDirection)
-      } else if card == .draft, draft.card?.button == .backOrRemove, !isLuminanceReduced {
+      } else if card == .draft, draft.card?.button == .ofStart, !isLuminanceReduced {
         DraftStartDial()
           .environment(\.layoutDirection, layoutDirection)
       }

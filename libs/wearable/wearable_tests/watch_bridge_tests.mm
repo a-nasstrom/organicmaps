@@ -1004,6 +1004,8 @@ public:
   {
     m_draft = [[MWMWatchRouteDraft alloc] initWithStart:To(place) name:@(name.c_str())];
   }
+  bool SetUser(ms::LatLon const & user) override { return [m_draft setUser:To(user)]; }
+  void SetStartsAtUser(bool startsAtUser) override { m_draft.startsAtUser = startsAtUser; }
   void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
   {
     [m_draft tapAt:To(finger) radiusMeters:radiusMeters place:To(place) name:@(name.c_str())];
@@ -1023,6 +1025,7 @@ public:
 
   bool CanPut() override { return m_draft.canPut; }
   bool IsEmpty() override { return m_draft.isEmpty; }
+  bool StartsAtUser() override { return m_draft.startsAtUser; }
   wearable::RouteDraft::Cross GetCross() override { return static_cast<wearable::RouteDraft::Cross>(m_draft.cross); }
   wearable::RouteDraft::Card GetCard() override
   {
@@ -1032,6 +1035,9 @@ public:
             static_cast<Card::Details>(card.details),
             static_cast<Card::Button>(card.button),
             static_cast<bool>(card.isEnabled),
+            static_cast<Card::OtherStart>(card.otherStart),
+            static_cast<bool>(card.canGoBack),
+            static_cast<bool>(card.isFromUser),
             card.letter.UTF8String,
             card.length.UTF8String,
             card.text.UTF8String};

@@ -24,8 +24,9 @@ struct DraftLine
 };
 
 // A route the user makes of points on the map, before it is built: the points accepted, the pin of the one that is not,
-// the point tapped, and the legs between them, each found by itself. What a touch does and what the card tells is
-// decided here for both watches; they draw it, find the legs asked for and give them back. Not thread safe.
+// the point tapped, and the legs between them, each found by itself. It starts at the user, whose way to the first
+// point is a leg as any other, or at that point. What a touch does and what the card tells is decided here for both
+// watches; they draw it, find the legs asked for and give them back. Not thread safe.
 class RouteDraft
 {
 public:
@@ -33,6 +34,8 @@ public:
   static size_t constexpr kMaxPoints = 26;
   // After the card's button became another one under the finger, a second quick tap does nothing this long.
   static double constexpr kButtonGuardSeconds = 0.5;
+  // Farther from the user, in a straight line, the route starts at its first point: one planned from home.
+  static double constexpr kMaxFromUserMeters = 10000;
 
   struct Point
   {
@@ -44,6 +47,14 @@ public:
 
   // The point the route is made from is the first one, accepted.
   explicit RouteDraft(Point const & start);
+
+  // The user's position, mercator, at every fix. False when nothing changes: the way from there is looked for again
+  // only once they are RouteBuilder::kApproachMeters away from where it began, and not before it is found.
+  bool SetUser(m2::PointD const & user);
+  // The route starts at the user, once their position is known, or at the first point: the user's own choice, for the
+  // whole draft.
+  void SetStartsAtUser(bool startsAtUser);
+  bool StartsAtUser() const { return GetAcceptedWay().m_first != 0; }
 
   // A tap on the map: on an accepted point, within the radius, mercator, it is chosen, one chosen already is let go;
   // elsewhere the pin comes to the target, the map's object under the finger or the point tapped. While there is a pin,
@@ -70,7 +81,7 @@ public:
   Cross GetCross() const;
   void Back();
 
-  // The points in their order as checkpoints of the route; a round one ends where it starts.
+  // The points in their order as checkpoints of the route, without the user's; a round one ends at the first of them.
   std::vector<Point> GetRoute(bool isRound) const;
 
   struct Mark
@@ -151,8 +162,15 @@ public:
       Accept,
       Build,
       Remove,
-      // Of the first point: back here, and Remove.
-      BackOrRemove,
+      // Of the first point: m_otherStart, back here, and Remove.
+      OfStart,
+    };
+    // Where the route could start instead.
+    enum class OtherStart : uint8_t
+    {
+      None,
+      User,
+      FirstPoint,
     };
 
     Title m_title = Title::Point;
@@ -160,6 +178,11 @@ public:
     Button m_button = Button::Search;
     // Of the button; of "back here" of the last one.
     bool m_isEnabled = true;
+    // Of the last button.
+    OtherStart m_otherStart = OtherStart::None;
+    bool m_canGoBack = false;
+    // Before m_text: "from me".
+    bool m_isFromUser = false;
     std::string m_letter;
     // Of the whole route, "≈" while a leg is only a straight line.
     std::string m_length;
@@ -189,14 +212,23 @@ private:
     bool m_isExact = true;
   };
 
-  // The points with the pin in its place.
-  std::vector<m2::PointD> GetShownPoints() const;
-  std::vector<m2::PointD> GetAcceptedPoints() const;
+  // What the legs go through.
+  struct Way
+  {
+    std::vector<m2::PointD> m_points;
+    // The index of the first point there: the user is before it when the route starts there.
+    size_t m_first = 0;
+  };
+
+  // With the pin in its place.
+  Way GetShownWay() const;
+  Way GetAcceptedWay() const;
+  Way MakeWay(std::vector<m2::PointD> && points) const;
   KeptLeg const & GetLeg(m2::PointD const & from, m2::PointD const & to) const;
-  // Whether the leg between these two shown points is the pin's.
-  bool IsOfPin(size_t from) const;
+  // Whether the leg from this point of the way to the next one is the pin's.
+  bool IsOfPin(Way const & way, size_t from) const;
   Length GetLength(std::vector<m2::PointD> const & points) const;
-  // The first shown leg with this answer, by the index of its end; only the pin's while there is one.
+  // The first shown leg with this answer, by the index of its end in the way; only the pin's while there is one.
   std::optional<size_t> FindLeg(LegResult result) const;
   // Kept are the legs shown and those to go back to.
   void UpdateLegs();
@@ -204,6 +236,10 @@ private:
   std::vector<Point> m_points;
   std::optional<Pin> m_pin;
   std::optional<size_t> m_chosen;
+  // Where the way from the user begins.
+  std::optional<m2::PointD> m_user;
+  // The user's choice.
+  std::optional<bool> m_startsAtUser;
   std::vector<KeptLeg> m_legs;
   uint32_t m_lastId = 0;
 };
@@ -218,5 +254,6 @@ std::string DebugPrint(RouteDraft::LegResult result);
 std::string DebugPrint(RouteDraft::Card::Title title);
 std::string DebugPrint(RouteDraft::Card::Details details);
 std::string DebugPrint(RouteDraft::Card::Button button);
+std::string DebugPrint(RouteDraft::Card::OtherStart start);
 std::string DebugPrint(RouteDraft::Card const & card);
 }  // namespace wearable

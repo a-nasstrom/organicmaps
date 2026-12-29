@@ -20,6 +20,8 @@ public:
   {
     m_draft.emplace(RouteDraft::Point{mercator::FromLatLon(place), name});
   }
+  bool SetUser(ms::LatLon const & user) override { return m_draft->SetUser(mercator::FromLatLon(user)); }
+  void SetStartsAtUser(bool startsAtUser) override { m_draft->SetStartsAtUser(startsAtUser); }
   void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
   {
     auto const reach = mercator::RectByCenterLatLonAndSizeInMeters(finger.m_lat, finger.m_lon, radiusMeters).SizeX();
@@ -37,6 +39,7 @@ public:
 
   bool CanPut() override { return m_draft->CanPut(); }
   bool IsEmpty() override { return m_draft->IsEmpty(); }
+  bool StartsAtUser() override { return m_draft->StartsAtUser(); }
   RouteDraft::Cross GetCross() override { return m_draft->GetCross(); }
   RouteDraft::Card GetCard() override { return m_draft->GetCard(); }
   std::vector<Mark> GetMarks() override
@@ -104,7 +107,7 @@ std::string Tell(Target & target)
   };
 
   out << DebugPrint(target.GetCard()) << "; cross " << DebugPrint(target.GetCross()) << "; can put " << target.CanPut()
-      << "; empty " << target.IsEmpty() << "; marks";
+      << "; empty " << target.IsEmpty() << "; from the user " << target.StartsAtUser() << "; marks";
   for (auto const & m : target.GetMarks())
     mark(m);
   if (auto const pin = target.GetPin())
@@ -198,6 +201,17 @@ void TestScenario(Target & target)
   tap(0);
   tap(0, 2);
   accept();
+  // From the user, once their position is known, then from the first point by its button, and back.
+  auto const user = [&](int east, bool isNew)
+  { both([=](Target & t) { TEST_EQUAL(t.SetUser(At(east)), isNew, (east)); }); };
+  user(-2, true);
+  user(-2, false);
+  answer({Found, 170, line(-2, 0), {}, {}});
+  user(-4, true);
+  tap(0, 2);
+  both([](Target & t) { t.SetStartsAtUser(false); });
+  tap(0, 2);
+  both([](Target & t) { t.SetStartsAtUser(true); });
   while (!core.IsEmpty())
   {
     both([](Target & t)
