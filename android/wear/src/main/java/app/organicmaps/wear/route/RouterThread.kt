@@ -279,7 +279,7 @@ internal fun followOnThread(router: Long, type: RouteType, by: Course, user: Pai
                     user.second,
                 )
 
-            Course.Roads -> RouteResult.ERROR.ordinal
+            Course.Roads, is Course.OfLoop -> RouteResult.ERROR.ordinal
         }
     return when (val result = RouteResult.entries[code]) {
         RouteResult.SUCCESS ->

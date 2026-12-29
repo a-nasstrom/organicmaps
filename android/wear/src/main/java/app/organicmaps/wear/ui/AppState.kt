@@ -170,6 +170,9 @@ internal class AppState(
     /** A country whose maps a long tap on its region asked for: the download screen opens it. */
     var openDownload by mutableStateOf<String?>(null)
 
+    /** A round trip was dropped by its cross: the list of those found with it opens. */
+    var opensLoops by mutableStateOf(false)
+
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
 

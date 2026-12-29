@@ -33,6 +33,7 @@ import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.letterOf
+import app.organicmaps.wear.route.showWhole
 import kotlinx.coroutines.flow.first
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
@@ -126,13 +127,25 @@ private fun Screens(state: AppState) {
             navController.popBackStack(Screen.MAP, inclusive = false)
             navController.navigate(Screen.summary(ended))
         }
-        // A long tap on a region zoomed out opens the maps of its country.
-        val country = state.openDownload
-        LaunchedEffect(country) {
-            if (country != null) {
-                state.openDownload = null
-                navController.navigate(Screen.download(country))
-            }
+        AskedScreens(state, navController)
+    }
+}
+
+// Opened by what is done on the map.
+@Composable
+private fun AskedScreens(state: AppState, navController: NavHostController) {
+    // A long tap on a region zoomed out opens the maps of its country.
+    val country = state.openDownload
+    LaunchedEffect(country) {
+        if (country != null) {
+            state.openDownload = null
+            navController.navigate(Screen.download(country))
+        }
+    }
+    LaunchedEffect(state.opensLoops) {
+        if (state.opensLoops) {
+            state.opensLoops = false
+            navController.navigate(Screen.LOOP) { popUpTo(Screen.MAP) }
         }
     }
 }
@@ -430,20 +443,23 @@ private fun NavGraphBuilder.trailScreens(state: AppState, navController: NavHost
     }
     composable(Screen.TRAIL) { state.openTrail?.let { TrailScreen(state, it, toMap) } }
     composable(Screen.LOOP) {
-        LoopScreen(state) {
-            toMap()
-            navController.navigate(Screen.ROUTE)
-        }
+        LoopScreen(state) { navController.navigate(Screen.ROUTE) }
     }
 }
 
 // The planned route's overview, the roads to avoid and the maps a route needs.
 private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHostController) {
+    val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
     composable(Screen.ROUTE) {
         RouteOverviewScreen(
             state,
-            onAppend = { navController.popBackStack(Screen.MAP, inclusive = false) },
-            onClose = { navController.popBackStack(Screen.MAP, inclusive = false) },
+            onMap = {
+                state.navigator.showWhole()
+                toMap()
+            },
+            onAppend = toMap,
+            // Not from the list of the found round trips, opened as one of them is dropped.
+            onClose = { if (navController.currentDestination?.route == Screen.ROUTE) toMap() },
         )
     }
     composable(Screen.NAVIGATION) {
@@ -465,7 +481,6 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         MetricChoicesScreen(state, metric) { navController.popBackStack() }
     }
     composable(Screen.AHEAD) {
-        val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
         AheadScreen(state, onShow = toMap, onClose = toMap)
     }
     composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }

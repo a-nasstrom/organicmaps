@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,28 +32,16 @@ import androidx.wear.compose.material3.MaterialTheme
 /**
  * The one main answer of a screen, along the arc at its bottom: seen at once over the list, which ends above it (the
  * system's own comes only at the list's end). Its word is short and never runs: smaller or in two lines where a
- * language has it longer. [main]: pressed without a touch too.
+ * language has it longer.
  */
 @Composable
-internal fun MainAnswer(
-    label: Int,
-    onClick: () -> Unit,
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
-    main: MainAction? = null,
-    state: AnswerState = AnswerState.READY,
-) {
-    EdgeButton(onClick, main?.modifier ?: Modifier, EdgeButtonSize.Small, state != AnswerState.DISABLED, colors) {
-        val word: @Composable () -> Unit = {
+internal fun MainAnswer(label: Int, onClick: () -> Unit, colors: ButtonColors = ButtonDefaults.buttonColors()) {
+    EdgeButton(onClick, buttonSize = EdgeButtonSize.Small, colors = colors) {
+        Box(Modifier.widerThanGiven()) {
             WrappingText(stringResource(label), LocalTextStyle.current.copy(textAlign = TextAlign.Center))
         }
-        val isWaiting = state == AnswerState.WAITING
-        if (isWaiting) Waiting(Modifier.size(SPINNER))
-        Box(if (isWaiting) Modifier.padding(start = 4.dp) else Modifier.widerThanGiven()) { main?.Hint(word) ?: word() }
     }
 }
-
-/** Waiting: with the spinner, pressed all the same. */
-internal enum class AnswerState { READY, DISABLED, WAITING }
 
 // The system leaves a wide margin beside the word, which a longer one needs.
 internal fun Modifier.widerThanGiven() = layout { measurable, given ->
@@ -140,7 +127,6 @@ internal fun ScaledDialog(visible: Boolean, onDismiss: () -> Unit, content: @Com
     Dialog(visible, onDismiss) { ScaledToWatch(content) }
 }
 
-private val SPINNER = 20.dp
 private val WORD_EXTRA = 24.dp
 private val ANSWER_FADE = 10.dp
 

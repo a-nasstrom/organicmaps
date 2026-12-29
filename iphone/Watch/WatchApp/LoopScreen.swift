@@ -15,13 +15,10 @@ struct LoopScreen: View {
   @AppStorage("WatchLoopGrade") private var grade = 3
   /// An eighth of the compass from the north clockwise, or -1 for any direction.
   @AppStorage("WatchLoopDirection") private var direction = -1
-  /// Nil before a search.
-  @State private var loops: [WatchLoop]?
   /// While searching.
   @State private var progress: Double?
   /// Of the last search: the answer of a stopped one is not shown.
   @State private var searchNumber = 0
-  @State private var searchStart: CLLocationCoordinate2D?
 
   private var unitMeters: Double { model.imperialUnits ? 1609.344 : 1000 }
   /// One of them, whichever was stored.
@@ -32,9 +29,22 @@ struct LoopScreen: View {
       list
         // The results come below the button: shown, not left out of sight (the full run: it looked as if the button
         // did nothing).
-        .onChange(of: loops?.count) { _, count in
+        .onChange(of: app.foundLoops?.loops.count) { _, count in
           if count != nil {
             withMotion { proxy.scrollTo(Self.resultsID, anchor: .top) }
+          }
+        }
+        // Opened with those found before: at the one looked at.
+        .task {
+          guard let found = app.foundLoops else { return }
+          // Again once the rows there are laid out: till then their place is a guess.
+          for _ in 0 ..< 2 {
+            try? await Task.sleep(for: .milliseconds(50))
+            if let chosen = found.chosen.flatMap(found.loops.firstIndex) {
+              proxy.scrollTo(chosen, anchor: .center)
+            } else {
+              proxy.scrollTo(Self.resultsID, anchor: .top)
+            }
           }
         }
     }
@@ -91,24 +101,23 @@ struct LoopScreen: View {
           Button(action: find) { MarqueeText(text: L("watch_loop_find")) }
         }
       }
-      if let loops {
+      if let found = app.foundLoops {
         Section {
-          if loops.isEmpty {
+          if found.loops.isEmpty {
             Text(L("watch_loop_not_found"))
               .foregroundStyle(.secondary)
           }
-          ForEach(Array(loops.enumerated()), id: \.offset) { _, loop in
+          ForEach(Array(found.loops.enumerated()), id: \.offset) { _, loop in
             Button {
-              if let searchStart {
-                app.follow(loop, from: searchStart, type: type)
-              }
+              app.follow(loop, from: found.start, type: found.type)
             } label: {
-              row(loop)
+              row(loop, isChosen: loop == found.chosen)
             }
+            .accessibilityAddTraits(loop == found.chosen ? .isSelected : [])
           }
         } header: {
           // How many were found.
-          let title = "\(L("watch_loop_title")) · \(loops.count)"
+          let title = "\(L("watch_loop_title")) · \(found.loops.count)"
           Text(title)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -128,7 +137,7 @@ struct LoopScreen: View {
       // At once a length of the new way of travel.
       length = WatchLists.loopLength(isBicycle: value == .bicycle, nearest: length)
       type = value
-      loops = nil
+      app.foundLoops = nil
     } label: {
       // The chosen one filled, as a segmented control.
       Image(systemName: image)
@@ -168,7 +177,7 @@ struct LoopScreen: View {
 
   /// Its shape, length and climb; under them the place it goes round, which tells it apart from the others (the
   /// core's rule, the same as on Wear OS).
-  private func row(_ loop: WatchLoop) -> some View {
+  private func row(_ loop: WatchLoop, isChosen: Bool) -> some View {
     HStack(spacing: 6) {
       LoopOutline(loop: loop, color: ElevationView.slopeColors[min(max(loop.grade, 1), 5) - 1])
         .frame(width: 30, height: 30)
@@ -182,10 +191,20 @@ struct LoopScreen: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         let place = WatchLists.loopPlace(loop.waypointNames)
-        if !place.isEmpty {
-          MarqueeText(text: place)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+        if !place.isEmpty || isChosen {
+          HStack(spacing: 4) {
+            MarqueeText(text: place)
+              .foregroundStyle(.secondary)
+            // Here the numbers stay whole.
+            if isChosen {
+              Spacer(minLength: 0)
+              Image(systemName: "checkmark")
+                .fontWeight(.semibold)
+                .foregroundStyle(palette.good)
+                .accessibilityHidden(true)
+            }
+          }
+          .font(.footnote)
         }
       }
     }
@@ -193,15 +212,14 @@ struct LoopScreen: View {
 
   private func find() {
     let start = model.myLocation?.coordinate ?? model.center
-    searchStart = start
-    loops = nil
+    app.foundLoops = nil
     progress = 0
     searchNumber += 1
     let number = searchNumber
     let lengthMeters = Double(chosenLength) * unitMeters
     let grade = clamped($grade, 0 ... 5).wrappedValue
     let bearing = direction >= 0 ? Double(direction) * 45 : nil
-    Task {
+    Task { [type] in
       let found = await navigator.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,
                                         bearing: bearing) { share in
         DispatchQueue.main.async {
@@ -212,7 +230,7 @@ struct LoopScreen: View {
       }
       guard number == searchNumber else { return }
       progress = nil
-      loops = found
+      app.foundLoops = AppModel.FoundLoops(loops: found, start: start, type: type)
     }
   }
 
