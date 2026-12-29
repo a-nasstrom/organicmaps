@@ -73,6 +73,7 @@ internal class MapFit(val host: Host) {
     private var isFitPending = false
     private var hasControls = false
     private var focus: Pair<Double, Double>? = null
+    private var isFocusLeast = false
     private var focusAt = 0L
 
     /** The area of the latitude and longitude pairs, the [ends] (latitude and longitude pairs) clear; none for all. */
@@ -201,9 +202,13 @@ internal class MapFit(val host: Host) {
         host.slideTo(lat, lon)
     }
 
-    /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
-    fun setFocus(point: Pair<Double, Double>?) {
+    /**
+     * The selected place or the pin, until the user moves the map: clear of the controls that come with it; with
+     * [movesLeast] the map goes no farther than it needs.
+     */
+    fun setFocus(point: Pair<Double, Double>?, movesLeast: Boolean = false) {
         focus = point
+        isFocusLeast = movesLeast
         focusAt = SystemClock.uptimeMillis()
         if (point != null) fitted = null
         keepFocusClear()
@@ -260,7 +265,7 @@ internal class MapFit(val host: Host) {
         if (tileSize == 0 || width == 0) return
         val camera = host.cameraToBe()
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
-        val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
+        val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen(), isFocusLeast)
         if (move[0] == 0f && move[1] == 0f) return
         // Where it is to be on the map the slide leaves, turned as it is now.
         val slid =

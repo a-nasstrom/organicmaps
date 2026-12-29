@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.addStop
 import app.organicmaps.wear.route.appendDestination
 import app.organicmaps.wear.route.isBuilding
@@ -49,11 +50,13 @@ internal val AppState.placeActions: List<PlaceAction>
             phase = navigator.phase,
             isRecording = navigator.workout.isRunning,
             isAlongTrack = navigator.isFollowingTrack,
-            isAddingDestinations = navigator.isAppending,
+            wantedEnd = RouteEnd.NEXT.takeIf { navigator.isAppending },
             isRoutePoint = place.routePoint != null,
             isDirectionTarget = place.isDirection && direction.isSet,
             hasPhoneRoute = isShowingPhoneRoute,
             isMarked = isSaved(place),
+            canGoByPoints = false,
+            isOnPage = false,
         )
     }
 

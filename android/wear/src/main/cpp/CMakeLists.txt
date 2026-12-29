@@ -2,9 +2,11 @@ project(organicmaps_wear C CXX)
 
 # The watch's JNI bridge to libs/wearable: no drape, no map::Framework (docs/WEARABLES_WEAROS.md).
 set(SRC
+  app/organicmaps/wear/core/Bytes.hpp
   app/organicmaps/wear/core/WearCatalog.cpp
   app/organicmaps/wear/core/WearCatalog.hpp
   app/organicmaps/wear/core/WearCatalogJni.cpp
+  app/organicmaps/wear/core/WearDraftJni.cpp
   app/organicmaps/wear/core/WearLibraryJni.cpp
   app/organicmaps/wear/core/WearMap.cpp
   app/organicmaps/wear/core/WearMap.hpp

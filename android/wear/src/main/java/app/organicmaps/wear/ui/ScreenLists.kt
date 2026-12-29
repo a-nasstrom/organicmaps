@@ -3,6 +3,7 @@ package app.organicmaps.wear.ui
 import app.organicmaps.wear.core.SidePanelNative
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteEnd
 
 /**
  * What both watch apps list and in which order, from the core once (wearable/screen_lists.hpp), as MWMWatchLists on
@@ -115,26 +116,33 @@ internal object ScreenLists {
     ): List<MenuEntry> = WearMapNative.nativeOutingMenu(isPhoneGuiding, hasPosition, hasDirection, canSkipStop)
         .map { MenuEntry.entries[it] }
 
-    /** What can be done with the selected place now: the rules and their order are the core's. */
+    /**
+     * What can be done with the selected place now: the rules and their order are the core's. [isOnPage]: of the
+     * place's own page.
+     */
     @Suppress("LongParameterList")
     fun placeActions(
         phase: Navigator.Phase,
         isRecording: Boolean,
         isAlongTrack: Boolean,
-        isAddingDestinations: Boolean,
+        wantedEnd: RouteEnd?,
         isRoutePoint: Boolean,
         isDirectionTarget: Boolean,
         hasPhoneRoute: Boolean,
         isMarked: Boolean,
+        canGoByPoints: Boolean,
+        isOnPage: Boolean,
     ): List<PlaceAction> = WearMapNative.nativePlaceActions(
         phase.ordinal,
         isRecording,
         isAlongTrack,
-        isAddingDestinations,
+        wantedEnd?.ordinal ?: -1,
         isRoutePoint,
         isDirectionTarget,
         hasPhoneRoute,
         isMarked,
+        canGoByPoints,
+        isOnPage,
     ).map { PlaceAction.entries[it] }
 
     fun settings(): List<SettingsRow> = WearMapNative.nativeSettings().map { SettingsRow.entries[it] }

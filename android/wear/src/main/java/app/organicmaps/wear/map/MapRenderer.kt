@@ -73,6 +73,8 @@ internal data class MapMark(
     val shape: Shape,
     /** A point of the route: larger, over it, its letter inside, as the phone's. */
     val isRoutePoint: Boolean = false,
+    /** Of a route by points, the one tapped: larger, with a ring. */
+    val isChosen: Boolean = false,
 ) {
     /** wearable::MarkShape order. */
     enum class Shape { DOT, HEART, HALO, FINISH }
@@ -348,9 +350,17 @@ internal class MapRenderer(private val density: Float, private val language: Str
                 Array(marks.size) { marks[it].name },
                 IntArray(marks.size) { marks[it].shape.ordinal },
                 BooleanArray(marks.size) { marks[it].isRoutePoint },
+                marks.indexOfFirst { it.isChosen },
             )
             needsCompose = true
             requestDisplay()
+        }
+    }
+
+    /** The legs of a route by points (DraftNative.nativeLines); empty ones clear them. */
+    fun setDraft(lines: ByteArray) {
+        changeMap {
+            WearMapNative.nativeSetDraft(map, lines)
         }
     }
 

@@ -1,3 +1,4 @@
+#include "app/organicmaps/wear/core/Bytes.hpp"
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
@@ -369,11 +370,9 @@ JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return result;
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMarks(JNIEnv * env, jclass, jlong handle,
-                                                                                   jdoubleArray lats, jdoubleArray lons,
-                                                                                   jintArray colors, jobjectArray names,
-                                                                                   jintArray shapes,
-                                                                                   jbooleanArray routePoints)
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMarks(
+    JNIEnv * env, jclass, jlong handle, jdoubleArray lats, jdoubleArray lons, jintArray colors, jobjectArray names,
+    jintArray shapes, jbooleanArray routePoints, jint chosen)
 {
   jsize const count = env->GetArrayLength(lats);
   std::vector<double> latValues(count), lonValues(count);
@@ -390,10 +389,27 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMar
   {
     auto const name = static_cast<jstring>(env->GetObjectArrayElement(names, i));
     marks.push_back({mercator::FromLatLon(latValues[i], lonValues[i]), static_cast<uint32_t>(colorValues[i]),
-                     ToString(env, name), routePointValues[i] != 0, static_cast<wearable::MarkShape>(shapeValues[i])});
+                     ToString(env, name), routePointValues[i] != 0, static_cast<wearable::MarkShape>(shapeValues[i]),
+                     i == chosen});
     env->DeleteLocalRef(name);
   }
   Map(handle).SetMarks(std::move(marks));
+}
+
+// The legs of a route by points, from DraftNative.nativeLines; empty bytes clear them.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetDraft(JNIEnv * env, jclass, jlong handle,
+                                                                                   jbyteArray lines)
+{
+  std::vector<uint8_t> bytes(static_cast<size_t>(env->GetArrayLength(lines)));
+  env->GetByteArrayRegion(lines, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<jbyte *>(bytes.data()));
+  wear::ByteReader reader(std::move(bytes));
+  std::vector<wearable::DraftLine> draft(reader.IsEmpty() ? 0 : static_cast<size_t>(reader.Raw<int32_t>()));
+  for (auto & line : draft)
+  {
+    line.m_isDashed = reader.Raw<uint8_t>() != 0;
+    line.m_points = reader.LatLons();
+  }
+  Map(handle).SetDraft(std::move(draft));
 }
 
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeUserFrame(
@@ -907,19 +923,21 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeO
 }
 
 JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePlaceActions(
-    JNIEnv * env, jclass, jint phase, jboolean isRecording, jboolean isAlongTrack, jboolean isAddingDestinations,
-    jboolean isRoutePoint, jboolean isDirectionTarget, jboolean hasPhoneRoute, jboolean isMarked)
+    JNIEnv * env, jclass, jint phase, jboolean isRecording, jboolean isAlongTrack, jint wantedEnd,
+    jboolean isRoutePoint, jboolean isDirectionTarget, jboolean hasPhoneRoute, jboolean isMarked,
+    jboolean canGoByPoints, jboolean isOnPage)
 {
-  // The start and the finish are not chosen from the overview there yet.
-  auto const wantedEnd = isAddingDestinations ? std::optional(wearable::RouteEnd::Next) : std::nullopt;
+  auto const end = wantedEnd < 0 ? std::nullopt : std::optional(static_cast<wearable::RouteEnd>(wantedEnd));
   return ToIntArray(env,
                     wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
                                                        .m_isRecording = static_cast<bool>(isRecording),
                                                        .m_isAlongTrack = static_cast<bool>(isAlongTrack),
-                                                       .m_wantedEnd = wantedEnd,
+                                                       .m_wantedEnd = end,
                                                        .m_isRoutePoint = static_cast<bool>(isRoutePoint),
                                                        .m_isDirectionTarget = static_cast<bool>(isDirectionTarget),
                                                        .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                                       .m_canGoByPoints = static_cast<bool>(canGoByPoints),
+                                                       .m_isOnPage = static_cast<bool>(isOnPage),
                                                        .m_isMarked = static_cast<bool>(isMarked)}));
 }
 
@@ -1208,14 +1226,16 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nati
 }
 
 // How far to move the map so that the point (x, y) comes clear of the controls, x and y in pixels: zero while it is
-// (wearable::screen::GetMoveClear).
+// (wearable::screen::GetMoveClear); isLeast: no farther than it needs (GetLeastMoveClear).
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMoveClear(
-    JNIEnv * env, jclass, jfloatArray point, jfloatArray controls, jfloatArray freeArea, jfloatArray screen)
+    JNIEnv * env, jclass, jfloatArray point, jfloatArray controls, jfloatArray freeArea, jfloatArray screen,
+    jboolean isLeast)
 {
   float xy[2];
   env->GetFloatArrayRegion(point, 0, 2, xy);
-  auto const move =
-      wearable::screen::GetMoveClear({xy[0], xy[1]}, MakeScreen(env, controls, screen), ToRect(env, freeArea));
+  auto const seen = MakeScreen(env, controls, screen);
+  auto const move = isLeast ? wearable::screen::GetLeastMoveClear({xy[0], xy[1]}, seen)
+                            : wearable::screen::GetMoveClear({xy[0], xy[1]}, seen, ToRect(env, freeArea));
   float const result[] = {static_cast<float>(move.x), static_cast<float>(move.y)};
   jfloatArray array = env->NewFloatArray(2);
   env->SetFloatArrayRegion(array, 0, 2, result);

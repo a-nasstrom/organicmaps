@@ -114,7 +114,7 @@ struct PlaceState
   bool m_isDirectionTarget = false;
   // The phone's route is shown: no direction beside it.
   bool m_hasPhoneRoute = false;
-  // The watch makes routes by points (Wear OS does not yet), the phone does not guide and no start is chosen.
+  // The phone does not guide and no start is chosen.
   bool m_canGoByPoints = false;
   // Not the buttons over the map: the place's own page has room for the mark beside them.
   bool m_isOnPage = false;

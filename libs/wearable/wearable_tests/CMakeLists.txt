@@ -96,6 +96,7 @@ if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
   target_sources(${PROJECT_NAME} PRIVATE
     wear_bridge_tests.cpp
     ${WEAR_CORE}/WearCatalog.cpp
+    ${WEAR_CORE}/WearDraftJni.cpp
     ${WEAR_CORE}/WearMap.cpp
     ${WEAR_CORE}/WearRouter.cpp
     ${WEAR_CORE}/WearRouterJni.cpp
