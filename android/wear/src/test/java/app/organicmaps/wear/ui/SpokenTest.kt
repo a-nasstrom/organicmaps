@@ -12,10 +12,20 @@ class SpokenTest {
             R.string.watch_elevation -> "Elevation"
             R.string.placepage_distance -> "Distance"
             R.string.watch_heart_rate -> "Heart rate"
-            R.string.watch_beats_per_minute -> "beats per minute"
-            else -> error("Unknown word")
+            else -> word(it)
         }
     }
+
+    private fun word(name: Int) = when (name) {
+        R.string.watch_beats_per_minute -> "beats per minute"
+        R.string.watch_average -> "Avg."
+        R.string.watch_told_minimum -> "Minimum"
+        R.string.watch_told_maximum -> "Maximum"
+        else -> error("Unknown word")
+    }
+
+    private fun chart(name: String, values: List<Double>, average: Double? = null, most: Double? = null) =
+        chartInWords(name, ChartFigures(values, average, most), ::word) { "${it.toInt()} m" }
 
     @Test
     fun signsAreNamed() {
@@ -29,6 +39,15 @@ class SpokenTest {
     @Test
     fun heartRateHasItsUnit() {
         assertEquals("26 Dec, 5.1 km, 45 min, Heart rate 95 beats per minute", words("26 Dec • 5.1 km • 45 min • ♥ 95"))
+    }
+
+    @Test
+    fun aChartIsItsNameItsLeastAndItsMost() {
+        assertEquals("Elevation, Minimum 526 m, Maximum 610 m", chart("Elevation", listOf(540.0, 526.0, 610.0, 580.0)))
+        // The most of the readings, not of the smoothed line.
+        assertEquals("Heart, Avg. 5 m, Minimum 3 m, Maximum 9 m", chart("Heart", listOf(3.0, 7.0), 5.0, most = 9.0))
+        // Nothing yet.
+        assertEquals("Speed", chart("Speed", emptyList()))
     }
 
     @Test

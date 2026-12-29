@@ -20,14 +20,10 @@ struct QuestionScreen<Answers: View>: View {
     ScrollView {
       VStack(spacing: 8) {
         VStack(spacing: 8) {
-          if let image {
-            Image(systemName: image)
-              .font(.title2)
-              .foregroundStyle(color)
-          }
           if let title {
-            Text(title)
+            heading(title)
               .font(.headline)
+              .accessibilityLabel(title)
           }
           if let text {
             Text(text)
@@ -40,7 +36,7 @@ struct QuestionScreen<Answers: View>: View {
         .scenePadding(.horizontal)
         answers
       }
-      .padding(.top, image == nil ? -Self.raise : 0)
+      .padding(.top, -Self.raise)
     }
     .mask {
       Rectangle()
@@ -52,6 +48,12 @@ struct QuestionScreen<Answers: View>: View {
     // gives to what it shows.
     .background { palette.panel.padding(-40).ignoresSafeArea() }
     .interactiveDismissDisabled()
+  }
+
+  /// The sign in the title's own line, not over it: the first answer is seen as the screen opens on the smallest watch.
+  private func heading(_ title: String) -> Text {
+    guard let image else { return Text(title) }
+    return Text("\(Text(Image(systemName: image)).foregroundStyle(color)) \(title)")
   }
 }
 

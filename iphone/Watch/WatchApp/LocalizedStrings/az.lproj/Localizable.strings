@@ -504,8 +504,8 @@
 /* Watch apps settings: the compass, which turns the small triangle at the position where the watch looks and, when asked, the map. The position button is "My Position" (core_my_position). */
 "watch_compass" = "Kompas";
 
-/* Apple Watch app: a short hint under the Compass setting: what turning it off does. */
-"watch_compass_hint" = "Söndürülüb: ox yalnız hərəkətdə dönür, batareyaya qənaət";
+/* Watch apps: the hint under the Compass setting: what turning it off gives. One short line, two at most on the smallest watch. */
+"watch_compass_hint" = "Söndürülüb: enerjiyə qənaət";
 
 /* Watch apps: what the screen reader calls the button over the map that opens the + and the - (zoom_in, zoom_out); never on the screen. A noun, one short word. */
 "watch_zoom" = "Miqyas";
@@ -534,14 +534,14 @@
 /* Apple Watch app: the title of the short note shown before the system asks for location access. */
 "watch_location_access_title" = "Yeriniz";
 
-/* Apple Watch app: the short note before the system asks for location access: what it is for, that it stays on the watch, and what comes next. */
-"watch_location_access_text" = "Xəritədə yeriniz, oradan marşrutlar və naviqasiya üçün; o saatda qalır. Sonra saat soruşacaq: tətbiqdən istifadə edərkən icazə verin.";
+/* Watch apps: the note before the system asks for location access: what it is for, that it stays on the watch, and who asks next. Short: the answer under it is seen as the screen opens on the smallest watch. */
+"watch_location_access_text" = "Xəritə və naviqasiya üçün; saatda qalır. Sonra saat soruşacaq.";
 
 /* Apple Watch app: the title of the short note shown before the system asks for Motion and Fitness access, as the system names it. */
 "watch_motion_access_title" = "Hərəkət və fitnes";
 
-/* Apple Watch app: the short note before the system asks for Motion and Fitness access: what it is for and what comes next. */
-"watch_motion_access_text" = "Saat istirahət etdiyinizi görür və batareyaya qənaət üçün dəqiq GPS-i dayandırır. Sonra saat soruşacaq.";
+/* Apple Watch app: the note before the system asks for Motion and Fitness access: what it is for and who asks next. Short: the answer under it is seen as the screen opens on the smallest watch. */
+"watch_motion_access_text" = "İstirahət edərkən dəqiq GPS dayanır. Sonra saat soruşacaq.";
 
 /* Watch apps: a kind of workout a recording is started as (the recording menu, the Action button of Apple Watch Ultra): on foot. */
 "watch_workout_walk" = "Gəzinti";
@@ -750,6 +750,12 @@
 /* Watch apps: the unit of the heart rate, only read aloud by the screen reader after the number, as "Heart rate 120 beats per minute"; never on the screen. In languages with cases as after a large number. */
 "watch_beats_per_minute" = "vuruş/dəqiqə";
 
+/* Watch apps: the lowest value of a chart, only read aloud by the screen reader, before the number with its unit: "Elevation, Minimum 526 m, Maximum 610 m"; never on the screen. A whole word, not a shortened one. */
+"watch_told_minimum" = "Minimum";
+
+/* Watch apps: the highest value of a chart, only read aloud by the screen reader, before the number with its unit: "Elevation, Minimum 526 m, Maximum 610 m"; never on the screen. A whole word, not a shortened one. */
+"watch_told_maximum" = "Maksimum";
+
 /* Apple Watch app: the steps taken since the start of a navigation. */
 "watch_steps" = "Addımlar";
 
@@ -765,8 +771,8 @@
 /* Apple Watch app: the title of the short note shown before the system asks for Health access. */
 "watch_health_access_title" = "Sağlamlıq məlumatları";
 
-/* Apple Watch app: the short note before the system asks for Health access: what the data is for and what comes next. */
-"watch_health_access_text" = "Məşq xülasələri üçün nəbz, addımlar və kalorilər. Sonra Sağlamlıq icazə istəyəcək: görmək üçün icazə verin.";
+/* Apple Watch app: the note before the system asks for Health access: what the data is for and that the Health app asks next. Short: the answer under it is seen as the screen opens on the smallest watch. */
+"watch_health_access_text" = "Məşq xülasələri üçün nəbz, addımlar və kalorilər. Sonra Sağlamlıq soruşacaq.";
 
 /* Apple Watch app: the iPhone sends nothing while it navigates the route it sent to the watch: out of reach, or without its position. */
 "watch_iphone_not_connected" = "iPhone qoşulmayıb.";

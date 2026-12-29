@@ -523,7 +523,7 @@ struct WorkoutSummaryScreen: View {
       }
       if summary.speeds.count > 1 {
         Section("\(L("watch_speed")), \(Measurement<UnitSpeed>.speedUnit)") {
-          speedChart
+          speedChart(most: analysis.maxSpeed)
         }
       }
       if summary.samples.filter({ $0.altitude != nil }).count > 1 {
@@ -604,7 +604,7 @@ struct WorkoutSummaryScreen: View {
     return result
   }
 
-  private var speedChart: some View {
+  private func speedChart(most: Double) -> some View {
     let imperial = MapModel.isImperial
     let factor = imperial ? 2.236936 : 3.6
     let points = Self.smoothed(summary.speeds.map { ($0.time / 60, $0.speed * factor) }, window: 0.5)
@@ -618,12 +618,14 @@ struct WorkoutSummaryScreen: View {
           .foregroundStyle(.cyan)
           .interpolationMethod(.catmullRom)
       }
+      .accessibilityHidden(true)
     }
     .chartXScale(domain: 0 ... WorkoutCharts.minutes(of: summary.samples))
     .chartXAxis { WorkoutCharts.timeAxis(of: summary.samples) }
     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
     .frame(height: 80)
     .padding(.top, WorkoutCharts.topPadding)
+    .told(Spoken.chart("watch_speed", points.map { $0.1 / factor }, most: most, format: Measurement.speed))
   }
 
   /// The same end as on Wear OS: just ended, Done first and prominent (Save, as the phone asks when its track
@@ -935,8 +937,6 @@ struct WorkoutHeartRateChart: View, Equatable {
           + Text(" · \(L("watch_maximum")) ").foregroundColor(.secondary)
           + Text("\(Int(maximum.rounded()))").foregroundColor(color(maximum)))
           .font(.caption2)
-          .accessibilityLabel([("watch_average", average), ("watch_maximum", maximum)]
-            .map { Spoken.named($0, Spoken.beats("\(Int($1.rounded()))")) }.joined(separator: ", "))
       }
       Chart {
         ForEach(points.indices, id: \.self) { index in
@@ -946,10 +946,12 @@ struct WorkoutHeartRateChart: View, Equatable {
             // Through the points without overshooting them, unlike Catmull-Rom.
             .interpolationMethod(.monotone)
         }
+        .accessibilityHidden(true)
         if let average {
           RuleMark(y: .value("bpm", average))
             .foregroundStyle(color(average).opacity(0.5))
             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .accessibilityHidden(true)
         }
       }
       .chartYScale(domain: (lowest - 10) ... (highest + 10))
@@ -959,6 +961,9 @@ struct WorkoutHeartRateChart: View, Equatable {
       .frame(height: 80)
       .padding(.top, WorkoutCharts.topPadding)
     }
+    .told(Spoken.chart("watch_heart_rate", points.map(\.1), average: average, most: maximum) {
+      Spoken.beats("\(Int($0.rounded()))")
+    })
   }
 }
 
@@ -991,6 +996,7 @@ struct WorkoutAltitudeChart: View, Equatable {
           .foregroundStyle(palette.good)
           .interpolationMethod(.catmullRom)
       }
+      .accessibilityHidden(true)
     }
     .chartYScale(domain: (low - padding) ... (high + padding))
     .chartXScale(domain: 0 ... length)
@@ -1006,5 +1012,6 @@ struct WorkoutAltitudeChart: View, Equatable {
     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
     .frame(height: 80)
     .padding(.top, WorkoutCharts.topPadding)
+    .told(Spoken.chart("watch_elevation", points.map(\.1)) { Measurement.altitude(Int($0.rounded())) })
   }
 }

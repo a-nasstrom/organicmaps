@@ -42,6 +42,27 @@ internal fun signsInWords(text: String, word: (Int) -> String): String {
 /** A name and its value: "Distance 1.2 km". */
 internal fun Context.named(name: Int, value: String): String = getString(name) + " " + value
 
+/** What is told of a chart's values: the [most] may be known better than from the drawn line, which is smoothed. */
+internal class ChartFigures(values: List<Double>, average: Double? = null, most: Double? = null) {
+    val named =
+        listOf(
+            R.string.watch_average to average,
+            R.string.watch_told_minimum to values.minOrNull(),
+            R.string.watch_told_maximum to (most ?: values.maxOrNull()),
+        )
+}
+
+/** A chart in one text, in place of its line: its name, the average where it is told, the least and the most. */
+internal fun chartInWords(
+    name: String,
+    figures: ChartFigures,
+    word: (Int) -> String,
+    format: (Double) -> String,
+): String {
+    val told = figures.named.mapNotNull { (figure, value) -> value?.let { word(figure) + " " + format(it) } }
+    return (listOf(name) + told).joinToString(", ")
+}
+
 /** A bar of progress, which tells nothing by itself: "Downloading 38 %". */
 @Composable
 internal fun Modifier.toldProgress(name: Int, progress: Float): Modifier =
