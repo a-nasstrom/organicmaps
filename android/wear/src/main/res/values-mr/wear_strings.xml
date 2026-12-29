@@ -332,6 +332,14 @@
     <string name="watch_gps_wait">GPS ची प्रतीक्षा</string>
     <!-- Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. -->
     <string name="watch_tap_map">नकाशावर टॅप करा</string>
+    <!-- Watch apps: a button of a place on the map, beside "Route to" and "Route from": the route is made of points tapped on the map one after another, this place is the first. As short as possible: one or two words. -->
+    <string name="watch_by_points">बिंदूंनुसार</string>
+    <!-- Watch apps: the title of the narrow card at the bottom of the map: a point of the route made of points on the map, %s is its letter from A to Z. -->
+    <string name="watch_point_letter">बिंदू %s</string>
+    <!-- Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. As short as possible. -->
+    <string name="watch_back_here">इथे परत</string>
+    <!-- Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. -->
+    <string name="watch_delete_points_question">सर्व बिंदू हटवायचे?</string>
     <!-- Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. -->
     <string name="watch_no_maps">नकाशे नाहीत</string>
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->

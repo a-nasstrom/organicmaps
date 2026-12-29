@@ -471,6 +471,18 @@
 /* Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. */
 "watch_tap_map" = "tryk på kortet";
 
+/* Watch apps: a button of a place on the map, beside "Route to" and "Route from": the route is made of points tapped on the map one after another, this place is the first. As short as possible: one or two words. */
+"watch_by_points" = "Via punkter";
+
+/* Watch apps: the title of the narrow card at the bottom of the map: a point of the route made of points on the map, %s is its letter from A to Z. */
+"watch_point_letter" = "Punkt %@";
+
+/* Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. As short as possible. */
+"watch_back_here" = "Tilbage hertil";
+
+/* Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. */
+"watch_delete_points_question" = "Slet alle punkter?";
+
 /* Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. */
 "watch_no_maps" = "Ingen kort";
 
