@@ -440,7 +440,7 @@ one round button, and one cross at the top right, in the place of "my position",
 |---|---|---|---|
 | An end is asked for | "Destination" or "Start point", "tap the map" | blue: the search | asks no more |
 | The position is waited for, to build from it | "Finding GPS" | the system's spinner | drops the finish |
-| The route is built | "Building…", the finish's name | the spinner | drops the route |
+| The route is built | "Building…", the finish's name | the spinner | drops it, back to the one planned before |
 | It is ready | its length, large; its climb and time | green, the way of travel: starts | drops the route |
 | Go waits for a recent position | "Finding GPS", the length | the spinner | ends the wait, the route stays |
 
@@ -459,6 +459,10 @@ Rules:
 - A route by the roads shows its start, stops and finish as soon as it is built, the finish with its flag: the map moves
   once, and the line comes where they are. Only where the route would be shown whole: one changed on the map leaves the
   map as it is. Not built, by the cross or a failure, the map goes back to following, unless the user moved it.
+- Another route in place of one planned (another finish, start, stop or way of travel, a round trip, a trail): the
+  planned one stays on the map with its stops, as it lies, till the new one is there. Not built, by the cross, a failure
+  or a map missing, the planned one is the way again with its card, points, way of travel and guidance, and the message
+  is over it. Once the missing maps are there, the other one is built; their screen closed before, it is not.
 - A trail, a track and the phone's route are on the map already: it stays until the route is there.
 - The ruler has its length alone, neither a time nor a start. Without a name "Building…" is alone, in the middle of the
   height.
@@ -468,8 +472,9 @@ Rules:
 - The screen readers say the whole phrases ("Planning the route…", "Waiting for GPS…") and once that the building began.
 - In a language written from right to left the words and the button are as those of the place's card of that watch.
 
-Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is a line. Tests:
-`UserLayer_FinishOfRouteBuilt`.
+Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is a line; `RouteAside`
+(`route_aside.hpp`), the planned route's guidance while another is built. Tests: `UserLayer_FinishOfRouteBuilt`,
+`RouteAside_*`, `WearBridge_PlannedRoute*`, `WatchBridge_PlannedRoute*`, `NavigatorPlannedTest` (Wear OS).
 
 watchOS: `MapCard.swift` (`MapCardPlate`, the place's card too; `MapCardContent`, `MapCard`), `NavigationRoute.swift`
 (`RouteStep`, `Navigator.step`, `goBack`, `cardContent`), `Navigator.plannedPoints`, `MapModel.setPlanned`.
@@ -1366,7 +1371,7 @@ What the user sees:
   between two downloaded maps are not drawn.
 - A route that needs maps not on the watch: instead of an error, "Maps needed" with the phone's text, each
   map with its size and progress, "Download All", and "The route is built once they are on the watch": it
-  is built again by itself when the last one arrives. Closing the screen drops it.
+  is built again by itself when the last one arrives. Closing the screen drops it; the one planned before stays.
 - A track or a trail leaving the maps: in the route overview, "No maps on the watch for part of the way"
   with the same rows; when they arrive the route is built again (better along the roads there).
 - Before each system request for access, a short note of the app: what it is for and that the watch asks

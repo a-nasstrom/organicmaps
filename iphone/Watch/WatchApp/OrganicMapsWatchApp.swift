@@ -461,8 +461,11 @@ final class AppModel: ObservableObject {
       .store(in: &subscriptions)
     navigator.$stops
       .combineLatest(navigator.$startPoint, navigator.$waitingDestination, navigator.$plannedPoints)
-      .sink { [weak self] stops, start, finish, planned in
-        self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate, finish: finish?.coordinate,
+      .combineLatest(navigator.$replacedPoints)
+      .sink { [weak self] points, replaced in
+        let (stops, start, finish, planned) = points
+        let shown = replaced ?? (stops, start)
+        self?.map.setStops(shown.stops.map(\.coordinate), start: shown.start?.coordinate, finish: finish?.coordinate,
                            planned: planned.last)
       }
       .store(in: &subscriptions)

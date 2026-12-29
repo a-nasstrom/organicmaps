@@ -153,6 +153,13 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePace
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuting(JNIEnv *, jclass, jlong, jlong,
                                                                                    jdouble, jdouble, jdouble);
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(JNIEnv *, jclass, jlong, jint,
+                                                                               jdoubleArray, jdoubleArray, jboolean,
+                                                                               jdouble, jdouble, jboolean);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeClear(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePutAside(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDropAside(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeTakeBack(JNIEnv *, jclass, jlong);
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(JNIEnv *, jclass, jlong,
                                                                                            jlong, jdouble, jdouble,
                                                                                            jdouble);
@@ -1030,6 +1037,91 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
       Java_app_organicmaps_wear_core_RouterNative_nativeArrivalSeconds(
           env, nullptr, handle, paused.m_id, paused.m_movingSeconds, paused.m_restSeconds, paused.m_doneMeters),
       leftSeconds * (1 + rides.Get()), 1e-6, ());
+}
+// A route planned is the way again, guided as before, when another asked for in its place does not come: as
+// Navigator.kt calls the router. Planned with the ruler, which needs no map; by the roads none is found without one.
+UNIT_TEST(WearBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  wearable::WearableFramework framework({});
+  wear::WearRouter router(framework.GetDataSource());
+  auto const handle = reinterpret_cast<jlong>(&router);
+  double constexpr kLat = 46.62;
+  double constexpr kLon = 14.30;
+  int constexpr kFoot = 0;
+  int constexpr kRuler = 4;
+  // From the user to the finish this far east, through the stops.
+  auto const build = [&](int type, std::vector<double> const & east)
+  {
+    std::vector<double> lats = {kLat};
+    std::vector<double> lons = {kLon};
+    for (double const lon : east)
+    {
+      lats.push_back(kLat);
+      lons.push_back(kLon + lon);
+    }
+    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(env, nullptr, handle, type, jni.Doubles(lats),
+                                                                   jni.Doubles(lons), false, 0, 0, false);
+  };
+  auto const data = [&]
+  { return FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(env, nullptr, handle)); };
+  auto const putAside = [&] { Java_app_organicmaps_wear_core_RouterNative_nativePutAside(env, nullptr, handle); };
+  auto const takeBack = [&] { Java_app_organicmaps_wear_core_RouterNative_nativeTakeBack(env, nullptr, handle); };
+
+  // None planned before: none is back.
+  putAside();
+  TEST_NOT_EQUAL(build(kFoot, {0.02}), 0, ());
+  takeBack();
+  TEST(data().empty(), ());
+
+  TEST_EQUAL(build(kRuler, {0.01}), 0, ());
+  auto const planned = data();
+  TEST(!planned.empty(), ());
+
+  // Another finish, then a stop added: no way to them.
+  for (auto const & east : {std::vector<double>{0.02}, std::vector<double>{0.005, 0.01}})
+  {
+    putAside();
+    TEST(data().empty(), ("Not taken for the new one's"));
+    TEST_NOT_EQUAL(build(kFoot, east), 0, ());
+    takeBack();
+    TEST(data() == planned, (east));
+  }
+
+  // Given up by the user as it was already built; and one asked for before the last was shown.
+  putAside();
+  TEST_EQUAL(build(kRuler, {0.03}), 0, ());
+  putAside();
+  TEST_EQUAL(build(kRuler, {0.04}), 0, ());
+  TEST(data() != planned, ());
+  takeBack();
+  TEST(data() == planned, ());
+
+  // Start guides along it.
+  auto const & state = FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(
+      env, nullptr, handle, 100, kLat, kLon + 0.005, 5, 5, -1));
+  size_t at = 5 * sizeof(int32_t) + sizeof(double);
+  double const left = Take<double>(state, at);
+  TEST_ALMOST_EQUAL_ABS(left, 382.0, 5.0, ("Half of its way"));
+
+  // On the way another one not found leaves it followed, without being put aside.
+  TEST_NOT_EQUAL(build(kFoot, {0.02}), 0, ());
+  TEST(data() == planned, ());
+
+  // The new one is there: it is the route planned now.
+  putAside();
+  TEST_EQUAL(build(kRuler, {0.03}), 0, ());
+  Java_app_organicmaps_wear_core_RouterNative_nativeDropAside(env, nullptr, handle);
+  auto const next = data();
+  takeBack();
+  TEST(data() == next, ());
+
+  // Dropped by the user: none is back.
+  putAside();
+  Java_app_organicmaps_wear_core_RouterNative_nativeClear(env, nullptr, handle);
+  takeBack();
+  TEST(data().empty(), ());
 }
 // The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
 UNIT_TEST(WearBridge_WantsTerrainIsTheCore)

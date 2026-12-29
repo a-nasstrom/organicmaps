@@ -53,6 +53,12 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.changeType
+import app.organicmaps.wear.route.followFromStart
+import app.organicmaps.wear.route.moveStop
+import app.organicmaps.wear.route.removeFinish
+import app.organicmaps.wear.route.removeStop
+import app.organicmaps.wear.route.reverse
 import app.organicmaps.wear.route.stopLetter
 import java.util.Date
 import kotlin.math.max
@@ -84,8 +90,10 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
         points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
         if (navigator.canAppendDestination) appendRow(navigator, onAppend)
-        navigator.route?.elevation?.let { elevation -> lines { ElevationChart(elevation, navigator.type) } }
-        navigator.route?.composition?.let { composition -> lines { CompositionView(composition) } }
+        // Not of the route planned before while another is built.
+        val route = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }
+        route?.elevation?.let { elevation -> lines { ElevationChart(elevation, navigator.type) } }
+        route?.composition?.let { composition -> lines { CompositionView(composition) } }
         if (navigator.canSwap || navigator.canReverse) {
             row { modifier, transformation ->
                 FilledTonalButton(
@@ -99,7 +107,8 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         }
         row { modifier, transformation ->
             FilledTonalButton(
-                onClick = navigator::cancel,
+                onClick =
+                    if (navigator.phase == Navigator.Phase.BUILDING) navigator::cancelBuilding else navigator::cancel,
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
@@ -305,18 +314,16 @@ internal val Navigator.Light.warning: Int
 
 // The way from the user to a chosen start, in green as on the map.
 private fun ListRows.approach(navigator: Navigator) {
-    val route = navigator.route ?: return
+    val route = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW } ?: return
     if (route.approach.distanceMeters <= 0) return
     approachRow(route)
     // Before the start: whether the workout takes it in.
-    if (navigator.phase == Navigator.Phase.PREVIEW) {
-        toggle(
-            R.string.watch_approach_in_workout,
-            navigator.includesApproachInWorkout,
-            R.string.watch_approach_in_workout_hint,
-        ) {
-            navigator.includeApproachInWorkout(it)
-        }
+    toggle(
+        R.string.watch_approach_in_workout,
+        navigator.includesApproachInWorkout,
+        R.string.watch_approach_in_workout_hint,
+    ) {
+        navigator.includeApproachInWorkout(it)
     }
 }
 

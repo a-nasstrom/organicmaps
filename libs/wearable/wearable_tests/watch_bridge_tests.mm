@@ -6,6 +6,7 @@
 #include "wearable/list_icons.hpp"
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
+#include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
 #include "platform/distance.hpp"
@@ -23,6 +24,7 @@
 #include <ctime>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -34,8 +36,9 @@
 // its conversion of the date and its latch), takeEvents, end, a release for a kill and recoverFromJournal:. The bridge
 // reads its own clocks (the monotonic clock_gettime_nsec_np and NSDate); this test sets both to the journal's time,
 // from outside the bridge. What it tells is compared with what the core showed live. The guidance needs a map object
-// (MWMWatchMap) to build a router; the state's conversion (MWMWatchNavigationState) is compared on the guided fixtures,
-// the router's own update: is not. The Swift code that reads all this is not covered.
+// (MWMWatchMap) to build a router, of which only the core is given here; the state's conversion
+// (MWMWatchNavigationState) is compared on the guided fixtures, the router's own update: is not. The Swift code that
+// reads all this is not covered.
 //
 // Mutations tried, each failing these tests (2026-12-21): the motion flag inverted in setMotionStill:; the latitude
 // and the longitude swapped in addLocation:; tick not ticking; ascent and descent swapped in the snapshot; the
@@ -43,6 +46,24 @@
 
 @interface MWMWatchNavigationState (Parity)
 - (instancetype)initWithState:(wearable::RouteFollower::State const &)state offRouteCount:(NSInteger)offRouteCount;
+@end
+
+// All a router takes of MWMWatchMap, which is not built here.
+@interface CoreOfMap : NSObject
+@property(nonatomic, readonly) wearable::WearableFramework & framework;
+@end
+
+@implementation CoreOfMap
+{
+  std::unique_ptr<wearable::WearableFramework> _core;
+}
+
+- (wearable::WearableFramework &)framework
+{
+  if (!_core)
+    _core = std::make_unique<wearable::WearableFramework>(wearable::WearableFramework::Params());
+  return *_core;
+}
 @end
 
 namespace watch_bridge_tests
@@ -1010,6 +1031,61 @@ UNIT_TEST(WatchBridge_CardsFollowTheWayBack)
   WatchTarget target;
   TestCards(target, [&](wearable::BackSetting setting, bool countsLaps)
   { return read(target.GetWorkout(), setting, countsLaps); });
+}
+
+// A route planned is the way again when another asked for in its place does not come, as Navigator.swift calls the
+// router. Planned with the ruler, which needs no map; by the roads none is found without one.
+UNIT_TEST(WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
+{
+  auto * map = [CoreOfMap new];
+  auto * router = [[MWMWatchRouter alloc] initWithMap:static_cast<MWMWatchMap *>(static_cast<id>(map))];
+  auto const build = [&](MWMWatchRouteType type, double east, NSArray<CLLocation *> * stops)
+  {
+    return [router buildRouteFrom:CLLocationCoordinate2DMake(46.62, 14.30)
+                              via:stops
+                               to:CLLocationCoordinate2DMake(46.62, 14.30 + east)
+                             type:type
+                          goingOn:NO];
+  };
+  // None planned before: none is back.
+  [router putRouteAside];
+  TEST(build(MWMWatchRouteTypePedestrian, 0.02, @[]) != MWMWatchRouteResultSuccess, ());
+  [router takeRouteBack];
+  TEST(!router.routeLatLons, ());
+
+  TEST(build(MWMWatchRouteTypeRuler, 0.01, @[]) == MWMWatchRouteResultSuccess, ());
+  NSData * planned = router.routeLatLons;
+  double const meters = router.routeDistanceMeters;
+  TEST_GREATER(meters, 0, ());
+
+  // Another finish, then a stop added: no way to them.
+  auto * stop = [[CLLocation alloc] initWithLatitude:46.62 longitude:14.305];
+  for (NSArray<CLLocation *> * stops in @[@[], @[stop]])
+  {
+    [router putRouteAside];
+    TEST(!router.routeLatLons, ("Not taken for the new one's"));
+    TEST(build(MWMWatchRouteTypePedestrian, stops.count == 0 ? 0.02 : 0.01, stops) != MWMWatchRouteResultSuccess, ());
+    [router takeRouteBack];
+    TEST([router.routeLatLons isEqualToData:planned], (stops.count));
+    TEST_EQUAL(router.routeDistanceMeters, meters, ());
+  }
+
+  // Given up by the user as it was already built.
+  [router putRouteAside];
+  TEST(build(MWMWatchRouteTypeRuler, 0.03, @[]) == MWMWatchRouteResultSuccess, ());
+  [router takeRouteBack];
+  TEST([router.routeLatLons isEqualToData:planned], ());
+
+  // The new one is there; dropped by the user, none is back.
+  [router putRouteAside];
+  TEST(build(MWMWatchRouteTypeRuler, 0.03, @[]) == MWMWatchRouteResultSuccess, ());
+  [router dropRouteAside];
+  [router takeRouteBack];
+  TEST_GREATER(router.routeDistanceMeters, 2 * meters, ());
+  [router putRouteAside];
+  [router clearRoute];
+  [router takeRouteBack];
+  TEST(!router.routeLatLons, ());
 }
 
 // The labels go to the app as the core placed them, each image once.

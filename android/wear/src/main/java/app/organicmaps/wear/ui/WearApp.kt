@@ -33,6 +33,7 @@ import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.letterOf
+import kotlinx.coroutines.flow.first
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
 @Composable
@@ -548,7 +549,10 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
     MessageDialog(navigator.errorMessage) { navigator.errorMessage = null }
     val blocking = navigator.missingMaps?.takeIf { it.blocksRoute }
     LaunchedEffect(blocking?.ids) {
-        if (blocking != null) navController.navigate(Screen.MISSING_MAPS)
+        if (blocking == null) return@LaunchedEffect
+        navController.navigate(Screen.MISSING_MAPS)
+        navController.currentBackStackEntryFlow.first { it.destination.route != Screen.MISSING_MAPS }
+        navigator.dismissMissingMaps()
     }
 }
 

@@ -192,17 +192,42 @@ final class Navigator: ObservableObject {
     var ids: [String]
     /// The route could not be built: the screen of the maps shows instead of the route.
     var blocksRoute: Bool
+
+    /// Nil when all of them are on the watch.
+    func without(_ countries: [String]) -> MissingMaps? {
+      let left = ids.filter { !countries.contains($0) }
+      return left.isEmpty ? nil : MissingMaps(ids: left, blocksRoute: blocksRoute)
+    }
   }
 
   @Published private(set) var missingMaps: MissingMaps?
   /// The last route asked for, built again when its missing maps arrive.
   private var retryBuild: (() -> Void)?
 
-  /// The maps' screen is closed without them: the route is not built again.
+  /// The maps' screen is closed without them: the route is not built again; the one planned before it stays.
   func dismissMissingMaps() {
-    missingMaps = nil
-    retryBuild = nil
+    missingMaps = planned?.missingMaps
+    retryBuild = planned?.retryBuild
   }
+
+  /// The route planned, as it was asked for: the way again when another asked for in its place does not come. Its line
+  /// and numbers stay meanwhile.
+  private struct Planned {
+    var destination: Destination
+    var stops: [Stop]
+    var startPoint: Stop?
+    var isFollowingTrack: Bool
+    var trail: (trail: WatchTrail, entry: CLLocationCoordinate2D?, reverse: Bool)?
+    var track: (parts: [WatchPolyline], name: String)?
+    var isTrackNamed: Bool
+    var followsFromStart: Bool
+    var missingMaps: MissingMaps?
+    var retryBuild: (() -> Void)?
+  }
+
+  private var planned: Planned?
+  /// Of the route planned while another is built in its place: it alone is on the map meanwhile.
+  @Published private(set) var replacedPoints: (stops: [Stop], start: Stop?)?
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.route", qos: .userInitiated)
   /// Keeps the guidance running with the screen off.
@@ -326,15 +351,12 @@ final class Navigator: ObservableObject {
     self.router = router
     let countries = map.countryIds
     queue.async { router.setCountries(countries) }
-    guard var missing = missingMaps else { return }
-    missing.ids.removeAll { countries.contains($0) }
-    guard missing.ids.isEmpty else {
-      missingMaps = missing
-      return
-    }
-    missingMaps = nil
+    let missingOfPlanned = planned?.missingMaps?.without(countries)
+    planned?.missingMaps = missingOfPlanned
+    guard let missing = missingMaps else { return }
+    missingMaps = missing.without(countries)
     // Built again once they are all there: after the router has them (its queue is serial).
-    if missing.blocksRoute ? phase == .idle : phase == .preview {
+    if missingMaps == nil, phase == .preview || (missing.blocksRoute && phase == .idle) {
       retryBuild?()
     }
   }
@@ -349,7 +371,11 @@ final class Navigator: ObservableObject {
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     // From a start chosen on the map, the way there from the user is the approach.
     let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
-    retryBuild = { [weak self] in self?.build(to: destination, from: location, stops: stops, isNewWay: isNewWay) }
+    let startPoint = startPoint
+    retryBuild = { [weak self] in
+      self?.startPoint = startPoint
+      self?.build(to: destination, from: location, stops: stops, isNewWay: isNewWay)
+    }
     build(destination, isTrack: false, isNewWay: isNewWay, from: location, missing: { router, start in
       router.missingMaps(from: start, via: points, to: destination.coordinate)
     }) { router, start in
@@ -363,7 +389,7 @@ final class Navigator: ObservableObject {
     if phase == .building {
       self.stops = stops
       startsWhenBuilt = wasNavigating
-      if let location, recoveredLine == nil {
+      if let location, recoveredLine == nil, planned == nil {
         plannedPoints = [location.coordinate] + stops.map(\.coordinate) + [destination.coordinate]
       }
     }
@@ -827,6 +853,9 @@ final class Navigator: ObservableObject {
                      _ body: @escaping @Sendable (WatchRouter, CLLocationCoordinate2D) -> WatchRouteResult) {
     guard let router else { return }
     guard let location else {
+      if phase == .preview, let planned {
+        restore(planned)
+      }
       errorKey = "current_location_unknown_error_title"
       return
     }
@@ -840,7 +869,11 @@ final class Navigator: ObservableObject {
     } else if phase != .building {
       showsWhole = false
     }
-    dropRoute()
+    if planned == nil {
+      dropRoute()
+    } else {
+      putAside()
+    }
     waitingDestination = nil
     missingMaps = nil
     self.destination = destination
@@ -849,6 +882,7 @@ final class Navigator: ObservableObject {
       plannedPoints = []
     }
     phase = .building
+    let number = routeNumber
     let start = location.coordinate
     queue.async {
       let result = body(router, start)
@@ -865,7 +899,7 @@ final class Navigator: ObservableObject {
                         arrival: router.plannedArrivalSeconds, entersAtNearest: router.entersAtNearest,
                         breaks: router.wayBackBreaks.map(\.doubleValue), ground: router.groundSegments)
       DispatchQueue.main.async {
-        guard self.destination == destination, self.phase == .building else { return }
+        guard number == self.routeNumber, self.phase == .building else { return }
         self.didBuild(result, route: route, missing: missingIds)
       }
     }
@@ -1324,6 +1358,7 @@ final class Navigator: ObservableObject {
       return
     }
     cancelWaitingForPosition()
+    planned = nil
     // The guidance goes from the user: to a start chosen on the map by the approach.
     startPoint = nil
     phase = .navigating
@@ -2077,8 +2112,57 @@ final class Navigator: ObservableObject {
     isAppending = false
   }
 
+  /// The cross of a route being built: the one planned before it is the way again; without one, none.
+  func cancelBuilding() {
+    guard let planned else {
+      cancel()
+      return
+    }
+    routeNumber += 1
+    router?.cancel()
+    onNextStart = nil
+    returnTo(planned)
+  }
+
+  /// Another is built in place of the route planned, which stays on the map till then.
+  private func putAside() {
+    routeNumber += 1
+    cancelWaitingForPosition()
+    startsWhenBuilt = false
+    router?.cancel()
+    let router = router
+    queue.async { router?.putRouteAside() }
+    replacedPoints = planned.map { ($0.stops, $0.startPoint) }
+    stops = []
+  }
+
+  private func returnTo(_ planned: Planned) {
+    let router = router
+    queue.async { router?.takeRouteBack() }
+    startsWhenBuilt = false
+    restore(planned)
+    replacedPoints = nil
+    phase = .preview
+  }
+
+  private func restore(_ planned: Planned) {
+    destination = planned.destination
+    stops = planned.stops
+    startPoint = planned.startPoint
+    isFollowingTrack = planned.isFollowingTrack
+    lastTrail = planned.trail
+    lastTrack = planned.track
+    isTrackNamed = planned.isTrackNamed
+    followsFromStart = planned.followsFromStart
+    missingMaps = planned.missingMaps
+    retryBuild = planned.retryBuild
+    UserDefaults.standard.set(planned.destination.type.rawValue, forKey: Constants.routeTypeKey)
+  }
+
   private func dropRoute() {
     routeNumber += 1
+    planned = nil
+    replacedPoints = nil
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
@@ -2223,15 +2307,21 @@ final class Navigator: ObservableObject {
       if let resumed, activity != nil, result != .cancelled {
         failedResume = resumed
       }
+      let retry = retryBuild
+      if let planned {
+        returnTo(planned)
+      } else {
+        phase = .idle
+        destination = nil
+        startsWhenBuilt = false
+      }
       if result == .needMoreMaps, !missing.isEmpty {
         missingMaps = MissingMaps(ids: missing, blocksRoute: true)
+        retryBuild = retry
       } else if result != .cancelled {
         errorKey = Self.errorKey(result)
         logger.warning("No route: \(result.rawValue)")
       }
-      phase = .idle
-      destination = nil
-      startsWhenBuilt = false
       return
     }
     missingMaps = missing.isEmpty ? nil : MissingMaps(ids: missing, blocksRoute: false)
@@ -2259,6 +2349,15 @@ final class Navigator: ObservableObject {
     arrivalSeconds = route.arrival
     entersAtNearest = route.entersAtNearest || resumed?.entersAtNearest == true
     phase = .preview
+    if let destination {
+      planned = Planned(destination: destination, stops: stops, startPoint: startPoint,
+                        isFollowingTrack: isFollowingTrack, trail: lastTrail, track: lastTrack,
+                        isTrackNamed: isTrackNamed, followsFromStart: followsFromStart, missingMaps: missingMaps,
+                        retryBuild: retryBuild)
+      replacedPoints = nil
+      let router = router
+      queue.async { router?.dropRouteAside() }
+    }
     if startsWhenBuilt {
       startsWhenBuilt = false
       start(byUser: false)

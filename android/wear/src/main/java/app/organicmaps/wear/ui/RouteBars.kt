@@ -62,7 +62,8 @@ internal fun routeStep(
 internal fun Navigator.goBack(step: RouteStep) = when (step) {
     RouteStep.Starting -> cancelWaitingForPosition()
     is RouteStep.Ask, RouteStep.Locating -> stopAsking()
-    RouteStep.Building, RouteStep.Ready -> cancel()
+    RouteStep.Building -> cancelBuilding()
+    RouteStep.Ready -> cancel()
 }
 
 /** What the card tells of the [step], called so among the cards. */

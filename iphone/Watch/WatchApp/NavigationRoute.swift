@@ -33,7 +33,8 @@ extension Navigator {
     switch step {
     case .starting: cancelWaitingForPosition()
     case .ask where isAppending: isAppending = false
-    case .ask, .locating, .building, .ready: cancel()
+    case .building: cancelBuilding()
+    case .ask, .locating, .ready: cancel()
     }
   }
 
@@ -197,7 +198,7 @@ struct RouteOverviewScreen: View {
         }
         Button(row: L("cancel"), role: .cancel) {
           app.path.removeAll()
-          navigator.cancel()
+          isBuilding ? navigator.cancelBuilding() : navigator.cancel()
         }
       }
     }

@@ -11,6 +11,7 @@
 #include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
+#include "wearable/route_aside.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/start_countdown.hpp"
 #include "wearable/voice_notices.hpp"
@@ -493,6 +494,8 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   wearable::WearableFramework const * _framework;
   std::optional<wearable::Guidance> _guidance;
   MWMWatchRouteType _type;
+  /// The route planned while another is built, with its way of travel.
+  wearable::RouteAside<std::pair<wearable::Guidance, MWMWatchRouteType>> _aside;
   // The guidance's pace is read from the main thread while the router's queue learns it.
   std::mutex _paceMutex;
   wearable::PersonalPace::Bands _footPace;
@@ -1028,6 +1031,30 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   std::lock_guard lock(_paceMutex);
   _guidance.reset();
+  _aside.Drop();
+}
+
+- (void)putRouteAside
+{
+  std::lock_guard lock(_paceMutex);
+  if (_guidance)
+    _aside.Put(std::pair(std::move(*_guidance), _type));
+  _guidance.reset();
+}
+
+- (void)dropRouteAside
+{
+  _aside.Drop();
+}
+
+- (void)takeRouteBack
+{
+  auto planned = _aside.TakeBack();
+  if (!planned)
+    return;
+  std::lock_guard lock(_paceMutex);
+  _guidance.emplace(std::move(planned->first));
+  _type = planned->second;
 }
 
 - (NSData *)routeLatLons

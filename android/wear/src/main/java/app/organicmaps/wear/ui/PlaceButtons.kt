@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.addStop
+import app.organicmaps.wear.route.appendDestination
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
 /**

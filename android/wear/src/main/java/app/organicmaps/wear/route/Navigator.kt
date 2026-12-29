@@ -84,6 +84,17 @@ internal class Navigator(
     private var buildNumber = 0
     private var retryBuild: (() -> Unit)? = null
 
+    private var planned: PlannedRoute? = null
+
+    private val replaced get() = planned?.takeIf { phase == Phase.BUILDING }
+
+    /** Another route is built in place of the one planned, which alone is on the map meanwhile. */
+    val isReplacing get() = replaced != null
+
+    /** The points of the route on the map. */
+    val shownStops get() = replaced?.stops ?: stops
+    val shownStart get() = if (isReplacing) replaced?.startPoint else startPoint
+
     // A stop taken out while navigating: the new route is followed at once.
     private var startsWhenBuilt = false
 
@@ -282,7 +293,7 @@ internal class Navigator(
         }
 
     /** A start chosen by the user, or the user's position. */
-    private val planningStart: Pair<Double, Double>?
+    internal val planningStart: Pair<Double, Double>?
         get() = startPoint?.let { it.lat to it.lon } ?: model.myPosition()
 
     /**
@@ -315,6 +326,7 @@ internal class Navigator(
             return
         }
         positionWait.end()
+        planned = null
         startPoint = null
         failedResume = null
         isAppending = false
@@ -538,9 +550,8 @@ internal class Navigator(
         val missing = missingMaps ?: return
         val left = missing.ids.filterNot { it in countryMaps }
         missingMaps = if (left.isEmpty()) null else missing.copy(ids = left)
-        if (left.isEmpty() && (if (missing.blocksRoute) phase == Phase.IDLE else phase == Phase.PREVIEW)) {
-            retryBuild?.invoke()
-        }
+        val isWaited = phase == Phase.PREVIEW || (missing.blocksRoute && phase == Phase.IDLE)
+        if (left.isEmpty() && isWaited) retryBuild?.invoke()
     }
 
     /** "Route to": the place becomes the finish; stops stay while they can be added. */
@@ -645,34 +656,6 @@ internal class Navigator(
         retryBuild = { goBack(choice, name, outingName) }
     }
 
-    /** The trail, the track or the round trip the other way. */
-    fun reverse() {
-        val finish = destination ?: return
-        if (!canReverse) return
-        when (val current = course) {
-            is Course.OfTrail -> build(finish, emptyList(), current.copy(isReversed = !current.isReversed))
-
-            is Course.OfTrack ->
-                build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
-
-            Course.Roads -> build(finish, stops.reversed())
-
-            // Started once built, never planned.
-            is Course.OfWayBack -> Unit
-        }
-    }
-
-    /** The trail or track entered at its start rather than at its nearest point. */
-    fun followFromStart() {
-        val finish = destination ?: return
-        if (phase != Phase.PREVIEW || !entersAtNearest) return
-        when (val current = course) {
-            is Course.OfTrail -> build(finish, emptyList(), current.copy(fromStart = true))
-            is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(current.latLons, current.hasApproach, true))
-            is Course.OfWayBack, Course.Roads -> Unit
-        }
-    }
-
     fun keepType(newType: RouteType) {
         type = newType
         prefs.edit().putInt(KEY_TYPE, newType.code).apply()
@@ -692,57 +675,6 @@ internal class Navigator(
             current != null && phase != Phase.IDLE && !isFollowingTrack -> build(current, stops)
             else -> onPointsChanged?.invoke()
         }
-    }
-
-    /** The stop goes into the middle of the way, where it lengthens it least: the core's rule. */
-    fun addStop(name: String, lat: Double, lon: Double) {
-        val finish = destination ?: return
-        if (!canAddStop) return
-        val start = planningStart ?: return
-        val way = listOf(start) + stops.map { it.lat to it.lon } + (finish.lat to finish.lon)
-        val index = WearMapNative.nativeStopIndex(way.flatMap { it.toList() }.toDoubleArray(), lat, lon)
-        build(finish, stops.toMutableList().apply { add(index, Point(name, lat, lon)) })
-    }
-
-    /** The place becomes the finish, the old finish the last stop, as the phone's "Add destination". */
-    fun appendDestination(name: String, lat: Double, lon: Double) {
-        val finish = destination ?: return
-        if (!canAppendDestination) return
-        isAppending = false
-        build(Point(name, lat, lon), stops + finish)
-    }
-
-    fun removeStop(stop: Point) {
-        val finish = destination?.takeIf { canRemoveStop } ?: return
-        if (phase == Phase.NAVIGATING && guide.leaveOut(stop)) return
-        build(finish, stops.filter { it.id != stop.id })
-    }
-
-    /** A stop earlier (-1) or later (+1) on the way. */
-    fun moveStop(stop: Point, offset: Int) {
-        val finish = destination ?: return
-        val index = stops.indexOfFirst { it.id == stop.id }
-        val other = index + offset
-        if (index < 0 || other !in stops.indices) return
-        val moved = stops.toMutableList()
-        moved[index] = moved[other].also { moved[other] = moved[index] }
-        build(finish, moved)
-    }
-
-    /** The last stop becomes the finish; without stops the route goes. */
-    fun removeFinish() {
-        if (stops.isEmpty()) {
-            cancel()
-        } else {
-            build(stops.last(), stops.dropLast(1))
-        }
-    }
-
-    fun changeType(newType: RouteType) {
-        if (newType == type) return
-        keepType(newType)
-        val finish = destination ?: return
-        if (phase != Phase.IDLE) build(finish, stops, course)
     }
 
     /** The chosen start and the finish change places, the stops reversed. */
@@ -775,8 +707,20 @@ internal class Navigator(
         if (isAppending) isAppending = false else cancel()
     }
 
+    /** The cross of a route being built: the one planned before it is the way again; without one, none. */
+    fun cancelBuilding() {
+        val kept = planned ?: return cancel()
+        ++buildNumber
+        router.cancel()
+        onNextStart = null
+        returnTo(kept)
+    }
+
+    /** The maps' screen is left without them: the route planned stays, the other is not built once they are there. */
     fun dismissMissingMaps() {
-        missingMaps = null
+        val kept = planned?.takeIf { missingMaps?.blocksRoute == true } ?: return
+        missingMaps = kept.missing.mapsWithout(router.countries)
+        retryBuild = kept.missing.retryBuild
     }
 
     /** [onRouterGone] runs once the router no longer reads the map's data, on its thread. */
@@ -790,16 +734,24 @@ internal class Navigator(
     }
 
     // `isNewWay`: chosen from a list or by its card, not a change of the route planned.
-    private fun build(finish: Point, via: List<Point>, by: Course = Course.Roads, isNewWay: Boolean = false) {
+    internal fun build(finish: Point, via: List<Point>, by: Course = Course.Roads, isNewWay: Boolean = false) {
         val start = planningStart
         if (start == null) {
+            if (phase == Phase.PREVIEW) planned?.let(::restore)
             errorMessage = R.string.current_location_unknown_error_title
             return
         }
-        retryBuild = { build(finish, via, by, isNewWay) }
+        val from = startPoint
+        val buildType = type
+        retryBuild = {
+            startPoint = from
+            keepType(buildType)
+            build(finish, via, by, isNewWay)
+        }
         val wasNavigating = phase == Phase.NAVIGATING
         isShownWhole = showsWhole(isNewWay, isMapSeen, phase, isShownWhole)
-        dropRoute()
+        if (planned == null) dropRoute() else putAside()
+        missingMaps = null
         waitingDestination = null
         startsWhenBuilt = wasNavigating
         destination = finish
@@ -808,7 +760,6 @@ internal class Navigator(
         phase = Phase.BUILDING
         onPointsChanged?.invoke()
         val number = ++buildNumber
-        val buildType = type
         val points = listOf(start) + via.map { it.lat to it.lon } + (finish.lat to finish.lon)
         if (plannedFinish != null && isShownWhole) plan.show(points) else plan.end()
         val user = if (startPoint != null) model.myPosition() else null
@@ -834,16 +785,7 @@ internal class Navigator(
         }
         if (result.code != RouteResult.SUCCESS || data == null) {
             if (resumed != null && workout.isRunning && result.code != RouteResult.CANCELLED) failedResume = resumed
-            phase = Phase.IDLE
-            updateActive()
-            destination = null
-            plan.leave()
-            if (result.code == RouteResult.NEED_MORE_MAPS && result.missing.isNotEmpty()) {
-                missingMaps = MissingMaps(result.missing, blocksRoute = true)
-            } else if (result.code != RouteResult.CANCELLED) {
-                errorMessage = result.code.messageKey
-            }
-            onPointsChanged?.invoke()
+            didNotBuild(result)
             return
         }
         // The finish where the route ends, on the road.
@@ -859,6 +801,9 @@ internal class Navigator(
         renderer.setRoute(data.line, data.approach.line, data.parts(course.routeName(destination)))
         arrivalSeconds = data.arrivalSeconds
         checkDaylight()
+        router.dropAside()
+        val missing = PlannedRoute.Missing(missingMaps, retryBuild)
+        planned = PlannedRoute(destination, stops, startPoint, course, type, missing)
         if (startsWhenBuilt) {
             start(isByUser = false)
             return
@@ -880,8 +825,56 @@ internal class Navigator(
         daylight = daylightAt(finish, arrivalSeconds)
     }
 
+    // The message is over the route planned before, if any.
+    private fun didNotBuild(result: BuildResult) {
+        val retry = retryBuild
+        val kept = planned
+        if (kept != null) {
+            returnTo(kept)
+        } else {
+            phase = Phase.IDLE
+            updateActive()
+            destination = null
+            plan.leave()
+            onPointsChanged?.invoke()
+        }
+        if (result.code == RouteResult.NEED_MORE_MAPS && result.missing.isNotEmpty()) {
+            missingMaps = MissingMaps(result.missing, blocksRoute = true)
+            retryBuild = retry
+        } else if (result.code != RouteResult.CANCELLED) {
+            errorMessage = result.code.messageKey
+        }
+    }
+
+    // Another is built in place of the route planned, which stays on the map till then.
+    private fun putAside() {
+        ++buildNumber
+        router.cancel()
+        router.putAside()
+        positionWait.end()
+    }
+
+    private fun returnTo(kept: PlannedRoute) {
+        router.takeBack()
+        startsWhenBuilt = false
+        restore(kept)
+        phase = Phase.PREVIEW
+        onPointsChanged?.invoke()
+    }
+
+    private fun restore(kept: PlannedRoute) {
+        destination = kept.destination
+        stops = kept.stops
+        startPoint = kept.startPoint
+        course = kept.course
+        keepType(kept.type)
+        missingMaps = kept.missing.mapsWithout(router.countries)
+        retryBuild = kept.missing.retryBuild
+    }
+
     private fun dropRoute() {
         ++buildNumber
+        planned = null
         startsWhenBuilt = false
         guide.reset()
         model.setNavigating(false)
@@ -916,7 +909,7 @@ internal val Navigator.wantedPoint: Navigator.PointKind?
 internal val Navigator.plannedFinish: Navigator.Point?
     get() =
         destination.takeIf {
-            phase == Navigator.Phase.BUILDING && !isFollowingTrack && recoveredLine == null
+            phase == Navigator.Phase.BUILDING && !isReplacing && !isFollowingTrack && recoveredLine == null
         }
 
 /** The points of a route being built on the map, as MapModel.setPlanned on watchOS. */
