@@ -50,6 +50,9 @@ cpu_render::ColorArgb constexpr kHaloFillAlpha = 0x55000000;
 // Of a route point with its number or letter inside, as the phone's.
 float constexpr kRoutePointRadius = 8;
 float constexpr kRoutePointFontSize = 11;
+float constexpr kChosenPointRadius = 10;
+float constexpr kChosenPointRingWidth = 2;
+float constexpr kChosenPointFontSize = 13;
 // The start of a route from the user's position: a ring, not to be taken for the position itself.
 float constexpr kRouteStartRadius = 3.5;
 float constexpr kRouteStartRingWidth = 2;
@@ -411,10 +414,18 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     AddDashed(line, m_look.m_approach, clipRect, toScreen, frame);
   for (auto const & line : m_ground)
     AddDashed(line, m_look.m_route, clipRect, toScreen, frame);
-  for (auto const & part : m_routeParts)
-    AddLine(part, MakeLineStyle(m_look.m_routeOutline, routeOutlineWidth), clipRect, toScreen, frame);
-  for (auto const & part : m_routeParts)
-    AddLine(part, MakeLineStyle(m_look.m_route, routeWidth), clipRect, toScreen, frame);
+  for (auto const & line : m_draft)
+    if (line.m_isDashed)
+      AddDashed(line.m_points, m_look.m_route, clipRect, toScreen, frame);
+  for (auto const & style :
+       {MakeLineStyle(m_look.m_routeOutline, routeOutlineWidth), MakeLineStyle(m_look.m_route, routeWidth)})
+  {
+    for (auto const & part : m_routeParts)
+      AddLine(part, style, clipRect, toScreen, frame);
+    for (auto const & line : m_draft)
+      if (!line.m_isDashed)
+        AddLine(line.m_points, style, clipRect, toScreen, frame);
+  }
   if (zoom >= kChevronMinZoom)
     for (auto const & part : m_routeParts)
       AddRouteChevrons(part, clipRect, toScreen, frame);
@@ -524,11 +535,17 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       continue;
     }
     cpu_render::ColorArgb const color = m_hasPlainMarks ? m_look.m_stop : mark.m_color;
-    frame.m_marks.push_back({center, kRoutePointRadius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter});
+    float const radius = mark.m_isChosen ? kChosenPointRadius : kRoutePointRadius;
+    // Its ring under it, apart from it by its outline.
+    if (mark.m_isChosen)
+      frame.m_marks.push_back(
+          {center, (radius + kMarkOutlineWidth) * vs, kChosenPointRingWidth * vs, m_look.m_stopLetter, color});
+    frame.m_marks.push_back({center, radius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter});
     auto & label = frame.m_labels.emplace_back();
     label.m_position = center;
     label.m_text = mark.m_name;
-    label.m_textStyle = {kRoutePointFontSize * vs, m_look.m_stopLetter, color};
+    label.m_textStyle = {(mark.m_isChosen ? kChosenPointFontSize : kRoutePointFontSize) * vs, m_look.m_stopLetter,
+                         color};
     label.m_priority = kRoutePointPriority;
     label.m_isTarget = false;
     label.m_kind = cpu_render::OverlayKind::RoutePoint;

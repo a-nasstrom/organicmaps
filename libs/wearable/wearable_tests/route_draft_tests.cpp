@@ -1,0 +1,440 @@
+#include "testing/testing.hpp"
+
+#include "wearable/route_builder.hpp"
+#include "wearable/route_draft.hpp"
+#include "wearable/wearable_framework.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/file_name_utils.hpp"
+#include "base/string_utils.hpp"
+
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace route_draft_tests
+{
+using namespace wearable;
+using Points = std::vector<m2::PointD>;
+
+double constexpr kRadius = 1e-4;
+
+// About 110 m apart to the east.
+m2::PointD At(int east, int north = 0)
+{
+  return mercator::FromLatLon(north * 0.001, east * 0.001);
+}
+
+RouteDraft::Point Place(int east, int north = 0)
+{
+  return {At(east, north), "P" + std::to_string(east)};
+}
+
+RouteDraft::Leg Found(double meters, Points line)
+{
+  return {RouteDraft::LegResult::Found, meters, std::move(line), {}, {}};
+}
+
+void Tap(RouteDraft & draft, int east, int north = 0)
+{
+  draft.Tap(At(east, north), kRadius, Place(east, north));
+}
+
+// Straight, 100 m for each step.
+void FindLegs(RouteDraft & draft)
+{
+  while (auto const leg = draft.GetLegToFind())
+  {
+    double const steps = mercator::DistanceOnEarth(leg->m_from, leg->m_to) / mercator::DistanceOnEarth(At(0), At(1));
+    TEST(draft.SetLeg(leg->m_id, Found(100 * steps, {leg->m_from, leg->m_to})), ());
+  }
+}
+
+RouteDraft Make(int count)
+{
+  RouteDraft draft(Place(0));
+  for (int i = 1; i < count; ++i)
+  {
+    Tap(draft, i);
+    draft.Accept();
+  }
+  FindLegs(draft);
+  return draft;
+}
+
+// The card, with plain spaces before the units.
+std::string Tell(RouteDraft const & draft)
+{
+  auto text = DebugPrint(draft.GetCard());
+  while (strings::ReplaceFirst(text, platform::kNarrowNonBreakingSpace, " "))
+    ;
+  return text;
+}
+
+std::string Letters(RouteDraft const & draft)
+{
+  std::string letters;
+  for (auto const & mark : draft.GetMarks())
+    letters += mark.m_letter + (mark.m_isChosen ? "!" : "");
+  if (auto const pin = draft.GetPin())
+    letters += "?" + pin->m_letter;
+  return letters;
+}
+
+Points GetPlaces(RouteDraft const & draft, bool isRound = false)
+{
+  Points places;
+  for (auto const & point : draft.GetRoute(isRound))
+    places.push_back(point.m_point);
+  return places;
+}
+
+// The table of docs/WEARABLES_FEATURES.md, row by row.
+UNIT_TEST(RouteDraft_CardSteps)
+{
+  RouteDraft draft(Place(0));
+  TEST_EQUAL(Tell(draft), "Point B | TapMap | Search", ());
+  TEST_EQUAL(Letters(draft), "A", ());
+  TEST(!draft.GetLegToFind(), ());
+
+  // Put: usable at once, the length straight until the way is found.
+  Tap(draft, 1);
+  TEST_EQUAL(Letters(draft), "A?B", ());
+  TEST_EQUAL(Tell(draft), "≈ 110 m | B · ≈ +110 m | Accept", ());
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "100 m | B · +100 m | Accept", ());
+  // Another tap moves it.
+  Tap(draft, 3);
+  TEST_EQUAL(Letters(draft), "A?B", ());
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "300 m | B · +300 m | Accept", ());
+  draft.Accept();
+  TEST_EQUAL(Letters(draft), "AB", ());
+  TEST_EQUAL(Tell(draft), "300 m | A–B | Build", ());
+
+  Tap(draft, 5);
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "500 m | C · +200 m | Accept", ());
+  draft.Accept();
+  TEST_EQUAL(Tell(draft), "500 m | A–C | Build", ());
+
+  // Tapped points; the first one has two things to do.
+  Tap(draft, 3);
+  TEST_EQUAL(Letters(draft), "AB!C", ());
+  TEST_EQUAL(Tell(draft), "Point B | TapMap | Remove", ());
+  Tap(draft, 0);
+  TEST_EQUAL(Letters(draft), "A!BC", ());
+  TEST_EQUAL(Tell(draft), "Point A | TapMap | BackOrRemove", ());
+  // Tapped again it is let go.
+  Tap(draft, 0);
+  TEST_EQUAL(Letters(draft), "ABC", ());
+  // Alone there is nowhere to go back from.
+  RouteDraft alone(Place(0));
+  Tap(alone, 0);
+  TEST_EQUAL(Tell(alone), "Point A | TapMap | Remove", ());
+  Tap(alone, 4);
+  TEST_EQUAL(Tell(alone), "Point A | TapMap | Accept", ());
+}
+
+// Which point a tap means: the nearest one in reach of the finger, before what lies on the map there.
+UNIT_TEST(RouteDraft_TapOnAPoint)
+{
+  auto draft = Make(3);
+  double const near = At(1).x - At(0).x;
+  draft.Tap(At(1) + m2::PointD(0.4 * near, 0), 0.7 * near, {At(9), "Object"});
+  TEST_EQUAL(Letters(draft), "AB!C", ());
+  draft.Back();
+  draft.Tap(At(1) + m2::PointD(0.4 * near, 0), 0.3 * near, {At(9), "Object"});
+  TEST_EQUAL(Letters(draft), "ABC?D", ());
+  TEST_EQUAL(draft.GetPin()->m_point, At(9), ("The object under the finger"));
+  // While there is a pin a tap on a point moves the pin onto it: a way there and back.
+  Tap(draft, 0);
+  TEST_EQUAL(Letters(draft), "ABC?D", ());
+  TEST_EQUAL(draft.GetPin()->m_point, At(0), ());
+  draft.Accept();
+  TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2), At(0)}), ());
+}
+
+UNIT_TEST(RouteDraft_Cross)
+{
+  using enum RouteDraft::Cross;
+  RouteDraft draft(Place(0));
+  TEST_EQUAL(draft.GetCross(), End, ());
+  Tap(draft, 1);
+  TEST_EQUAL(draft.GetCross(), Back, ());
+  draft.Back();
+  TEST_EQUAL(Letters(draft), "A", ());
+  TEST_EQUAL(draft.GetCross(), End, ());
+
+  draft = Make(2);
+  TEST_EQUAL(draft.GetCross(), Ask, ("Two points are work done"));
+  Tap(draft, 1);
+  TEST_EQUAL(draft.GetCross(), Back, ());
+  draft.Back();
+  TEST_EQUAL(Letters(draft), "AB", ());
+  TEST_EQUAL(draft.GetCross(), Ask, ());
+}
+
+UNIT_TEST(RouteDraft_Remove)
+{
+  // At the start, in the middle, at the end: the letters close up.
+  std::vector<std::pair<int, Points>> const cases = {
+      {0, {At(1), At(2), At(3)}}, {1, {At(0), At(2), At(3)}}, {3, {At(0), At(1), At(2)}}};
+  for (auto const & [index, left] : cases)
+  {
+    auto draft = Make(4);
+    Tap(draft, index);
+    draft.Remove();
+    TEST_EQUAL(Letters(draft), "ABC", (index));
+    TEST_EQUAL(GetPlaces(draft), left, (index));
+    // Only the leg over the one removed in the middle is new.
+    auto const leg = draft.GetLegToFind();
+    TEST_EQUAL(leg.has_value(), index == 1, (index));
+    if (leg)
+      TEST(leg->m_from == At(0) && leg->m_to == At(2), ());
+  }
+
+  auto draft = Make(3);
+  for (std::string const letters : {"AB", "A", ""})
+  {
+    draft.Tap(draft.GetMarks().front().m_point, kRadius, Place(9));
+    draft.Remove();
+    TEST_EQUAL(Letters(draft), letters, ());
+  }
+  TEST(draft.IsEmpty(), ());
+  // Nothing chosen, nothing removed.
+  draft = Make(2);
+  draft.Remove();
+  TEST_EQUAL(Letters(draft), "AB", ());
+}
+
+UNIT_TEST(RouteDraft_MoveAndPutBack)
+{
+  auto draft = Make(3);
+  Tap(draft, 1);
+  Tap(draft, 1, 1);
+  // The same letter, both its legs looked for and dashed.
+  TEST_EQUAL(Letters(draft), "AC?B", ());
+  TEST_EQUAL(draft.GetLines().size(), 2, ("From A to the pin, on to C"));
+  TEST(draft.GetLines().front().m_isDashed, ());
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "280 m | B · +83 m | Accept", ());
+  draft.Back();
+  TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2)}), ());
+  TEST(!draft.GetLegToFind(), ("The legs of its place were kept"));
+  TEST_EQUAL(Tell(draft), "200 m | A–C | Build", ());
+
+  // A shorter way after the move.
+  draft = Make(3);
+  Tap(draft, 2);
+  Tap(draft, 1, 0);
+  // The tap fell on B: with a chosen point another one is chosen instead.
+  TEST_EQUAL(Letters(draft), "AB!C", ());
+  Tap(draft, 2);
+  draft.Put({At(1) + (At(2) - At(1)) * 0.5, ""});
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "150 m | C · −50 m | Accept", ());
+  draft.Accept();
+  TEST_EQUAL(Letters(draft), "ABC", ());
+  TEST_EQUAL(Tell(draft), "150 m | A–C | Build", ());
+}
+
+// Asked for once each, the pin's first; an answer that comes after its point moved on is dropped.
+UNIT_TEST(RouteDraft_LegsToFind)
+{
+  RouteDraft draft(Place(0));
+  Tap(draft, 1);
+  draft.Accept();
+  Tap(draft, 3);
+  auto const ofPin = draft.GetLegToFind();
+  TEST(ofPin && ofPin->m_from == At(1) && ofPin->m_to == At(3), ());
+  Tap(draft, 2);
+  TEST(!draft.IsAwaited(ofPin->m_id), ());
+  TEST(!draft.SetLeg(ofPin->m_id, Found(1, {At(1), At(3)})), ());
+  auto const moved = draft.GetLegToFind();
+  TEST(moved && moved->m_to == At(2), ());
+  TEST(draft.IsAwaited(moved->m_id), ());
+  TEST(draft.SetLeg(moved->m_id, Found(150, {At(1), At(2)})), ());
+  TEST(!draft.SetLeg(moved->m_id, Found(1, {At(1), At(2)})), ("Once"));
+
+  // One leg still missing.
+  TEST_EQUAL(Tell(draft), "≈ 260 m | C · +150 m | Accept", ());
+  draft.Accept();
+  TEST_EQUAL(Tell(draft), "≈ 260 m | A–C | Build", ());
+  auto const first = draft.GetLegToFind();
+  TEST(first && first->m_from == At(0) && first->m_to == At(1), ());
+  TEST(draft.SetLeg(first->m_id, Found(120, {At(0), At(1)})), ());
+  TEST_EQUAL(Tell(draft), "270 m | A–C | Build", ());
+  TEST(!draft.GetLegToFind(), ());
+
+  // By another way of travel all of them again.
+  draft.ForgetLegs();
+  TEST(!draft.SetLeg(first->m_id, Found(1, {At(0), At(1)})), ());
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "200 m | A–C | Build", ());
+}
+
+UNIT_TEST(RouteDraft_NoWayAndNoMap)
+{
+  auto draft = Make(2);
+  Tap(draft, 2);
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::NoWay}), ());
+  TEST_EQUAL(Tell(draft), "≈ 210 m | NoWay C | Accept off", ());
+  TEST_EQUAL(draft.GetLines().size(), 1, ("No line where there is no way"));
+  // Elsewhere there is one.
+  Tap(draft, 3);
+  FindLegs(draft);
+  TEST_EQUAL(Tell(draft), "300 m | C · +200 m | Accept", ());
+
+  Tap(draft, 4);
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::NoMap, 0, {}, {}, "Slovenia_West"}), ());
+  TEST_EQUAL(Tell(draft), "≈ 430 m | NoMap C Slovenia_West | Accept", ());
+  TEST(draft.GetLines().front().m_isDashed, ("Straight to it"));
+  draft.Accept();
+  TEST_EQUAL(Tell(draft), "≈ 430 m | A–C | Build", ("Its overview tells the maps"));
+
+  // The way of the whole route tells what is not known here.
+  Tap(draft, 5);
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::Failed}), ());
+  TEST_EQUAL(Tell(draft), "≈ 550 m | D · ≈ +110 m | Accept", ());
+
+  // Without a point between them two others may have no way: nothing to build, but the points to change.
+  draft = Make(3);
+  Tap(draft, 1);
+  draft.Remove();
+  TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::NoWay}), ());
+  TEST_EQUAL(Tell(draft), "≈ 220 m | NoWay B | Build off", ());
+  Tap(draft, 0);
+  TEST_EQUAL(Tell(draft), "Point A | TapMap | BackOrRemove off", ());
+  // The pin's own legs count while there is one.
+  Tap(draft, 0, 1);
+  FindLegs(draft);
+  TEST(draft.GetCard().m_isEnabled, ());
+}
+
+UNIT_TEST(RouteDraft_AToZ)
+{
+  auto draft = Make(26);
+  TEST_EQUAL(Letters(draft), "ABCDEFGHIJKLMNOPQRSTUVWXYZ", ());
+  TEST_EQUAL(draft.GetCard().m_text, "A–Z", ());
+  TEST(!draft.CanPut(), ());
+  Tap(draft, 30);
+  TEST(!draft.GetPin(), ());
+  TEST_EQUAL(draft.GetRoute(true /* isRound */).size(), 27, ());
+  // One of them still moves, and with one less there is room.
+  Tap(draft, 25);
+  TEST(draft.CanPut(), ());
+  Tap(draft, 30);
+  TEST_EQUAL(draft.GetPin()->m_letter, "Z", ());
+  draft.Back();
+  Tap(draft, 3);
+  draft.Remove();
+  Tap(draft, 30);
+  TEST_EQUAL(draft.GetPin()->m_letter, "Z", ());
+}
+
+UNIT_TEST(RouteDraft_Route)
+{
+  auto draft = Make(3);
+  TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2)}), ());
+  TEST_EQUAL(GetPlaces(draft, true /* isRound */), (Points{At(0), At(1), At(2), At(0)}), ());
+  TEST_EQUAL(draft.GetRoute(false)[1].m_name, "P1", ());
+  // The pin is not of the route until accepted.
+  Tap(draft, 5);
+  TEST_EQUAL(GetPlaces(draft).size(), 3, ());
+}
+
+// A way there and back is one line, solid where any leg of it is.
+UNIT_TEST(RouteDraft_NoLineOverALine)
+{
+  RouteDraft draft(Place(0));
+  auto const answer = [&draft](Points const & line)
+  { TEST(draft.SetLeg(draft.GetLegToFind()->m_id, Found(100, Points(line))), ()); };
+  Tap(draft, 3);
+  answer({At(0), At(1), At(2), At(3)});
+  auto lines = draft.GetLines();
+  TEST_EQUAL(lines.size(), 1, ());
+  TEST(lines[0].m_isDashed, ());
+  draft.Accept();
+  lines = draft.GetLines();
+  TEST_EQUAL(lines.size(), 1, ());
+  TEST(!lines[0].m_isDashed, ());
+
+  // Back to the second and aside: only what is new is dashed.
+  Tap(draft, 1, 1);
+  answer({At(3), At(2), At(1), At(1, 1)});
+  lines = draft.GetLines();
+  TEST_EQUAL(lines.size(), 2, ());
+  TEST(lines[0].m_isDashed && lines[0].m_points == (Points{At(1), At(1, 1)}), (lines[0].m_points));
+  TEST(!lines[1].m_isDashed && lines[1].m_points == (Points{At(0), At(1), At(2), At(3)}), ());
+  TEST_GREATER(draft.GetOutline().size(), 6, ());
+
+  // Over the ground dashed, in its place along the way.
+  RouteDraft ground(Place(0));
+  Tap(ground, 3);
+  auto leg = Found(100, {At(0), At(1), At(2), At(3)});
+  leg.m_ground = {1};
+  TEST(ground.SetLeg(ground.GetLegToFind()->m_id, std::move(leg)), ());
+  ground.Accept();
+  lines = ground.GetLines();
+  TEST_EQUAL(lines.size(), 3, ());
+  TEST(lines[0].m_isDashed && lines[0].m_points == (Points{At(1), At(2)}), ());
+  TEST(!lines[1].m_isDashed && lines[1].m_points == (Points{At(0), At(1)}), ());
+  TEST(!lines[2].m_isDashed && lines[2].m_points == (Points{At(2), At(3)}), ());
+}
+
+// Two points at one place are allowed: a leg of no length.
+UNIT_TEST(RouteDraft_PointsAtOnePlace)
+{
+  auto draft = Make(2);
+  Tap(draft, 5);
+  Tap(draft, 1);
+  FindLegs(draft);
+  draft.Accept();
+  TEST_EQUAL(Letters(draft), "ABC", ());
+  TEST_EQUAL(draft.GetLines().size(), 1, ());
+  TEST(draft.GetCard().m_isEnabled, ());
+}
+
+UNIT_TEST(RouteDraft_LegsRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+
+  using enum RouteDraft::LegResult;
+  auto const walk = routing::VehicleType::Pedestrian;
+  auto const a = mercator::FromLatLon(46.63929, 14.27238);
+  auto const b = mercator::FromLatLon(46.63942, 14.26623);
+  auto const leg = FindDraftLeg(builder, walk, a, b);
+  TEST(leg && leg->m_result == Found, ());
+  TEST_GREATER(leg->m_meters, mercator::DistanceOnEarth(a, b), ());
+  TEST_GREATER(leg->m_line.size(), 2, ());
+  // The legs together are the route.
+  auto const c = mercator::FromLatLon(46.63959, 14.26174);
+  std::shared_ptr<routing::Route> route;
+  TEST_EQUAL(builder.Build(walk, {a, b, c}, route), routing::RouterResultCode::NoError, ());
+  TEST_ALMOST_EQUAL_ABS(leg->m_meters + FindDraftLeg(builder, walk, b, c)->m_meters, route->GetTotalDistanceMeters(),
+                        5.0, ());
+
+  auto const straight = FindDraftLeg(builder, {}, a, b);
+  TEST_ALMOST_EQUAL_ABS(straight->m_meters, mercator::DistanceOnEarth(a, b), 1e-6, ());
+  TEST_EQUAL(straight->m_line, (Points{a, b}), ());
+  TEST_EQUAL(FindDraftLeg(builder, walk, a, a)->m_meters, 0, ());
+
+  // To Ljubljana.
+  auto const far = FindDraftLeg(builder, walk, a, mercator::FromLatLon(46.0514, 14.5060));
+  TEST(far && far->m_result == NoMap, ());
+  TEST(far->m_mapId.starts_with("Slovenia"), (far->m_mapId));
+}
+}  // namespace route_draft_tests
