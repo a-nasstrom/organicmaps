@@ -73,6 +73,30 @@ public:
 private:
   std::string m_filename;
 };
+
+// For the cells of the sea. The app hides a cell of WorldCoasts.mwm when any map from its name is loaded, so the map
+// needs all the sea of such cells. The cells of |hidden| are of a file from another build, and are cut in another way.
+class SeaAffiliation : public AffiliationInterface
+{
+public:
+  struct Cell
+  {
+    m2::RectD m_rect;
+    std::vector<std::string> m_countries;
+  };
+
+  SeaAffiliation(AffiliationInterface const & affiliation, std::vector<Cell> hidden);
+
+  // AffiliationInterface overrides:
+  std::vector<std::string> GetAffiliations(FeatureBuilder const & fb) const override;
+  std::vector<std::string> GetAffiliations(m2::PointD const & point) const override;
+
+  bool HasCountryByName(std::string const & name) const override;
+
+private:
+  AffiliationInterface const & m_affiliation;
+  std::vector<Cell> m_hidden;
+};
 }  // namespace feature
 
 using AffiliationInterfacePtr = std::shared_ptr<feature::AffiliationInterface>;

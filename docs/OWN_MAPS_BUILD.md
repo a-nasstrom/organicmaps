@@ -42,12 +42,14 @@
 
 ## Один раз
 
+Сначала подготовить репозиторий по [INSTALL.md](INSTALL.md): подмодули и программы для сборки.
+
 ```bash
 cmake --preset release -B build-own-maps
 ```
 
 ```bash
-cmake --build build-own-maps --target generator_tool terrain_generator_tool coastline_generator_tool routes_builder_tool search_quality_tool
+cmake --build build-own-maps --target generator_tool mwm_diff_tool terrain_generator_tool coastline_generator_tool routes_builder_tool search_quality_tool
 ```
 
 ```bash
@@ -58,19 +60,23 @@ python3 -m venv own_maps/.venv
 own_maps/.venv/bin/pip install -r tools/python/own_maps/requirements.txt
 ```
 
-Настройки: скопировать `tools/python/own_maps/map_generator.ini` в `own_maps/build/map_generator.ini` и поправить в нём
-`OMIM_PATH` и `BUILD_PATH`.
+Настройки: скопировать и поправить в копии `OMIM_PATH` и `BUILD_PATH`.
+
+```bash
+mkdir -p own_maps/build own_maps/sources/osm own_maps/sources/heights/sonny_raw && cp tools/python/own_maps/map_generator.ini own_maps/build/
+```
 
 ## 1. Высоты
 
-Европа: архивы `N46E014.zip` и другие положить в `own_maps/sources/heights/sonny_raw` и перепаковать. Какие квадраты нужны,
-видно по границам страны; для Словении это N45E013–N45E015 и N46E013–N46E016.
+Европа: архивы `N46E014.zip` и другие положить в `own_maps/sources/heights/sonny_raw` и перепаковать. Каких квадратов не
+хватает для карт, скрипт напишет сам. У Sonny нет квадратов открытого моря: если не хватает именно такого, его надо сделать
+ровным нулём, добавив к команде, например, `--sea N44E012`. Без этого рельеф не соберётся.
 
 ```bash
-own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source sonny
+own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source sonny --maps Slovenia_East Slovenia_West
 ```
 
-Вне Европы скрипт сам скачает квадраты нужных карт, ключ не нужен. Папку `glo30` потом указать в `SRTM_PATH`:
+Вне Европы скрипт сам скачает квадраты нужных карт, море сделает нулём, ключ не нужен. Папку `glo30` потом указать в `SRTM_PATH`:
 
 ```bash
 own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source glo30 --maps Slovenia_East Slovenia_West
@@ -90,11 +96,15 @@ own_maps/.venv/bin/python tools/python/own_maps/build_coasts.py --tool build-own
 Положить свежую выгрузку и её `.md5` в `own_maps/sources/osm`, имя файла указано в `PLANET_URL`. Дальше:
 
 ```bash
-cd tools/python && ../../own_maps/.venv/bin/python -m maps_generator --config ../../own_maps/build/map_generator.ini --countries="Slovenia_*" --skip="IsolinesInfo,Descriptions,Popularity,MwmDiffs"
+(cd tools/python && ../../own_maps/.venv/bin/python -m maps_generator --config ../../own_maps/build/map_generator.ini --countries="Slovenia_*" --skip="IsolinesInfo,Descriptions,Popularity,MwmDiffs")
 ```
 
-Словения занимает около 14 минут, из них 8 идёт привязка адресов к улицам в один поток. Результат в `own_maps/build/maps/<дата>/<версия>/`. В журнале будет сообщение, что берег
+Словения занимает около 8 минут. Результат в `own_maps/build/maps/<дата>/<версия>/`. В журнале будет сообщение, что берег
 собрать не удалось и он загружается: так и должно быть, из выгрузки одной страны берег не собрать, берётся готовый из шага 2.
+
+Своя карта работает вместе с готовой картой мира `data/WorldCoasts.mwm`. Та прячет своё море там, где загружена карта страны,
+поэтому сборщик кладёт в карту страны всё спрятанное море (`--ready_world_coasts`). Если заменить `WorldCoasts.mwm` другим,
+карты надо пересобрать, иначе часть моря станет сушей.
 
 ## 4. Рельеф
 
@@ -106,20 +116,19 @@ own_maps/.venv/bin/python tools/python/own_maps/build_terrain.py --tool build-ow
 
 ## 5. Сверка с готовой картой
 
+Один раз скачать готовые карты для сравнения. Для маршрутов через границу нужны и соседи:
+
+```bash
+own_maps/.venv/bin/python tools/python/own_maps/mirror_maps.py fetch Slovenia Austria_Carinthia Croatia_Central "Italy_Friuli-Venezia Giulia_Trieste"
+```
+
 ```bash
 own_maps/.venv/bin/python tools/python/own_maps/compare_maps.py --tools build-own-maps --ready own_maps/ready/maps/261110 --own own_maps/build/maps/<дата>/<версия>
 ```
 
 Меньше минуты. Сравнивает размеры, число объектов каждого типа, 52 маршрута (машина, велосипед, пешком, в том числе через
 границу) и 28 поисковых запросов, печатает только отличия. Маршруты и запросы лежат в
-`tools/python/own_maps/compare/slovenia`; для новой страны нужна своя такая папка. Готовые карты для сравнения:
-
-```bash
-own_maps/.venv/bin/python tools/python/own_maps/mirror_maps.py fetch Slovenia
-```
-
-Для маршрутов через границу в папку готовых карт нужны и соседи: `Austria_Carinthia`, `Croatia_Central`,
-`Italy_Friuli-Venezia Giulia_Trieste`.
+`tools/python/own_maps/compare/slovenia`; для новой страны нужна своя такая папка.
 
 ## 6. Проба на часах в симуляторе
 
@@ -135,6 +144,17 @@ android/wear/scripts/copy_maps_to_watch.sh <эмулятор> own_maps/build/map
 
 Рельеф кладётся рядом, в `terrain/<версия>/`: на Apple Watch это папка `Documents` приложения, на Wear OS `files`. Готовые
 блоки `N45E012` и `N45E015` на это время убрать, они накрывают ту же землю.
+
+## 7. Проба на телефоне в эмуляторе
+
+Приложение телефона молча пропускает карты новее своего каталога (`data/countries.json`). Поэтому для пробы папку надо
+назвать номером не больше версии каталога, но не таким, как у готовых карт рядом, например `261109`:
+
+```bash
+adb push own_maps/build/maps/<дата>/<версия>/Slovenia_West.mwm /sdcard/Android/data/app.organicmaps.debug/files/261109/
+```
+
+Рельеф так же, в `files/terrain/261103/`. После пробы папки удалить. Для своего приложения вместо этого нужен свой каталог.
 
 ## Что важно помнить
 
@@ -152,8 +172,7 @@ android/wear/scripts/copy_maps_to_watch.sh <эмулятор> own_maps/build/map
 | Какие маршруты и тропы попадают в карту | `generator/route_relations.cpp` |
 | Высоты дорог | `generator/srtm_parser.*`, `generator/altitude_generator.*` |
 | Точность и размер рельефа | `tools/terrain_generator` |
-| Лишняя горизонталь «0» в море | `tools/terrain_generator` |
-| Привязка адресов в несколько потоков | `StageIndex` в `tools/python/maps_generator/generator/stages_declaration.py` |
-| Море | `tools/coastline_generator`, `generator/coastlines_generator.cpp` |
+| Привязка адресов к улицам, поиск | `generator/search_index_builder.cpp` |
+| Море | `tools/coastline_generator`, `generator/coastlines_generator.cpp`, `SeaAffiliation` в `generator/affiliation.*` |
 | Переходы между картами, скорость сборки | `generator/routing_index_generator.*` |
 | Какие метки OSM становятся какими объектами | `data/mapcss-mapping.csv`, `data/replaced_tags.txt` |

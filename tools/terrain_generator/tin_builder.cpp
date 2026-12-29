@@ -32,6 +32,13 @@ int64_t FloorDiv(int64_t a, int64_t b)
   return a / b - (a % b != 0 && (a < 0) != (b < 0));
 }
 
+// The interpolated |value| of the sea below zero is always an error.
+double GetError(double value, HeightsView const & heights, uint32_t x, uint32_t y, double maxError)
+{
+  double const error = std::abs(value - heights.Get(x, y));
+  return value < -1e-3 && IsSea(heights, x, y) ? maxError + error : error;
+}
+
 class Tin
 {
 public:
@@ -265,11 +272,11 @@ private:
       }
       if (minX > maxX)
         continue;
-      Altitude const * row = m_heights.m_data + y * m_heights.m_stride;
       auto const base = static_cast<float>(za + dzdy * (double(y) - a.y) + dzdx * (double(minX) - a.x));
       for (int64_t x = minX; x <= maxX; ++x)
       {
-        float const error = std::abs(base + dzdx * static_cast<float>(x - minX) - static_cast<float>(row[x]));
+        auto const error =
+            static_cast<float>(GetError(base + dzdx * static_cast<float>(x - minX), m_heights, x, y, m_maxError));
         if (error > worst)
         {
           worst = error;
@@ -299,9 +306,22 @@ private:
 };
 }  // namespace
 
+bool IsSea(HeightsView const & heights, uint32_t x, uint32_t y)
+{
+  if (heights.Get(x, y) != 0)
+    return false;
+  for (uint32_t j = y == 0 ? 0 : y - 1; j <= std::min(y + 1, heights.m_rows - 1); ++j)
+    for (uint32_t i = x == 0 ? 0 : x - 1; i <= std::min(x + 1, heights.m_cols - 1); ++i)
+      if (heights.Get(i, j) != 0)
+        return false;
+  return true;
+}
+
 std::vector<uint32_t> SimplifyLine(std::span<Altitude const> heights, double maxError)
 {
   CHECK_GREATER(heights.size(), 1, ());
+  auto const size = static_cast<uint32_t>(heights.size());
+  HeightsView const view{heights.data(), size, size, 1};
   std::vector<uint32_t> result = {0};
   std::vector<uint32_t> ends = {static_cast<uint32_t>(heights.size() - 1)};
   while (!ends.empty())
@@ -312,7 +332,7 @@ std::vector<uint32_t> SimplifyLine(std::span<Altitude const> heights, double max
     uint32_t split = end;
     for (uint32_t i = begin + 1; i < end; ++i)
     {
-      double const error = std::abs(heights[begin] + slope * (i - begin) - heights[i]);
+      double const error = GetError(heights[begin] + slope * (i - begin), view, i, 0, maxError);
       if (error > worst)
       {
         worst = error;

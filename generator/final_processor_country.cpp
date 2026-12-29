@@ -15,6 +15,8 @@
 #include "routing/speed_camera_prohibition.hpp"
 
 #include "indexer/classificator.hpp"
+#include "indexer/feature.hpp"
+#include "indexer/features_vector.hpp"
 #include "indexer/ftypes_matcher.hpp"
 
 #include "geometry/mercator.hpp"
@@ -287,12 +289,30 @@ void CountryFinalProcessor::AddAddresses()
   LOG(LINFO, ("Total addresses:", totalStats));
 }
 
+std::vector<feature::SeaAffiliation::Cell> CountryFinalProcessor::ReadReadySea() const
+{
+  std::vector<feature::SeaAffiliation::Cell> cells;
+  if (m_readyWorldCoastsFilename.empty())
+    return cells;
+  FeaturesVectorTest(m_readyWorldCoastsFilename)
+      .GetVector()
+      .ForEach([&cells](FeatureType & ft, uint32_t)
+  {
+    if (ft.GetGeomType() == GeomType::Area && ft.HasName())
+      cells.push_back(
+          {ft.GetLimitRect(FeatureType::BEST_GEOMETRY), strings::Tokenize<std::string>(ft.GetDefaultName(), ";")});
+  });
+  LOG(LINFO, ("Cells of the ready sea:", cells.size()));
+  return cells;
+}
+
 void CountryFinalProcessor::ProcessCoastline()
 {
   /// @todo We can remove MinSize at all.
   auto fbs = ReadAllDatRawFormat<serialization_policy::MaxAccuracy>(m_coastlineGeomFilename);
 
-  auto const affiliations = AppendToMwmTmp(fbs, *m_affiliations, m_temporaryMwmPath, m_threadsCount);
+  auto const affiliations =
+      AppendToMwmTmp(fbs, SeaAffiliation(*m_affiliations, ReadReadySea()), m_temporaryMwmPath, m_threadsCount);
   FeatureBuilderWriter<> collector(m_worldCoastsFilename);
   for (size_t i = 0; i < fbs.size(); ++i)
   {

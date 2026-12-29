@@ -84,6 +84,43 @@ UNIT_TEST(TerrainGenerator_Tin)
   }
 }
 
+// The flat sea next to a coast which is a bit below zero, both in a mesh and in a raster patch.
+UNIT_TEST(TerrainGenerator_FlatSea)
+{
+  uint32_t constexpr kSide = 65;
+  std::mt19937 random(5);
+  std::vector<Altitude> heights(kSide * kSide, 0);
+  for (uint32_t y = 0; y < kSide; ++y)
+    for (uint32_t x = 40 + y / 8; x < kSide; ++x)
+      heights[y * kSide + x] = static_cast<Altitude>(random() % 9) - 4;
+  HeightsView const view{heights.data(), kSide, kSide, kSide};
+  for (double const maxError : {10.0, 2.0})
+  {
+    auto const triangles = BuildTin(view, maxError);
+    CheckTin(view, triangles, maxError);
+    for (auto const & [a, b, c] : triangles)
+    {
+      auto const middle = (m2::PointD(a) + m2::PointD(b) + m2::PointD(c)) / 3.0;
+      if (middle.x < 38)
+        TEST_GREATER_OR_EQUAL(view.Get(a.x, a.y) + view.Get(b.x, b.y) + view.Get(c.x, c.y), 0, (a, b, c));
+    }
+  }
+  TEST_EQUAL(SimplifyLine(std::vector<Altitude>{0, 0, 0, 0, -4}, 5), (std::vector<uint32_t>{0, 2, 4}), ());
+
+  auto const payload = EncodeRaster(heights, kSide - 1, kSide - 1, 3);
+  auto const [min, max] = std::minmax_element(heights.begin(), heights.end());
+  terrain::RasterRecord record;
+  record.m_codec = payload.m_codec;
+  record.m_minAltitude = *min;
+  record.m_maxAltitude = *max;
+  auto const decoded = DecodeRasterPayload(record, payload.m_bytes, kSide - 1, kSide - 1);
+  for (size_t i = 0; i < heights.size(); ++i)
+    if (IsSea(view, i % kSide, i / kSide))
+      TEST_EQUAL(decoded[i], 0, (i));
+  TEST(IsSea(view, 0, 0), ());
+  TEST(!IsSea(view, 39, 0), ("It has the coast next to it"));
+}
+
 // The neighbor meshes have the same vertices on their common side.
 UNIT_TEST(TerrainGenerator_TinCommonSide)
 {

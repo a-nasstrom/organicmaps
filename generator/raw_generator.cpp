@@ -190,6 +190,7 @@ RawGenerator::FinalProcessorPtr RawGenerator::CreateCountryFinalProcessor(Affili
   {
     finalProcessor->SetCoastlines(m_genInfo.GetIntermediateFileName(WORLD_COASTS_FILE_NAME, ".geom"),
                                   m_genInfo.GetTmpFileName(WORLD_COASTS_FILE_NAME));
+    finalProcessor->SetReadyWorldCoasts(m_genInfo.m_readyWorldCoastsFilename);
   }
 
   finalProcessor->SetCityBoundariesFiles(m_genInfo.GetIntermediateFileName(CITY_BOUNDARIES_COLLECTOR_FILENAME));

@@ -14,7 +14,7 @@ struct RasterPayload
 };
 
 // The smallest encoding of the heights which decodes with at most |maxError| difference inside of the patch and
-// exactly on its perimeter. |maxError| is from 1 to 3 meters.
+// exactly on its perimeter. The sea stays zero, see IsSea. |maxError| is from 1 to 3 meters.
 RasterPayload EncodeRaster(std::vector<terrain::Altitude> const & heights, uint32_t cellsX, uint32_t cellsY,
                            uint32_t maxError);
 }  // namespace terrain_generator

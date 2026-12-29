@@ -17,7 +17,7 @@ import subprocess
 from pathlib import Path
 
 from blake3 import blake3
-from mirror_maps import block_origin, digest, limit_rect
+from mirror_maps import digest, is_under
 
 
 def main():
@@ -49,13 +49,7 @@ def main():
 
     coverage = {}
     for map_id in args.maps:
-        left, bottom, right, top = limit_rect(map_id)
-        coverage[map_id] = [
-            b["id"]
-            for b in blocks
-            for lon, lat in [block_origin(b["id"])]
-            if lon < right and lon + b["sx"] > left and lat < top and lat + b["sy"] > bottom
-        ]
+        coverage[map_id] = [b["id"] for b in blocks if is_under(b, map_id)]
         if not coverage[map_id]:
             raise SystemExit(f"No blocks under {map_id}")
     catalog = {"v": args.version, "blocks": blocks, "mwms": coverage}

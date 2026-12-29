@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <utility>
@@ -68,8 +67,7 @@ void SrtmTile::Init(std::string const & dir, ms::LatLon const & coord)
 
   // Original files are stored in zip archives. Alternatively, they can be loaded
   // from uncompressed files like "N34E012.hgt".
-  static bool const loadFromZip = static_cast<bool>(std::ifstream(cont));
-  if (loadFromZip)
+  if (Platform::IsFileExistsByFullPath(cont))
   {
     UnzipMemDelegate delegate(m_data);
     try
@@ -222,8 +220,7 @@ geometry::Altitude SrtmTileManager::GetHeight(ms::LatLon const & coord)
 // static
 SrtmTileManager::LatLonKey SrtmTileManager::GetKey(ms::LatLon const & coord)
 {
-  auto const tileCenter = SrtmTile::GetCenter(coord);
-  return {static_cast<int32_t>(tileCenter.m_lat), static_cast<int32_t>(tileCenter.m_lon)};
+  return {static_cast<int32_t>(std::floor(coord.m_lat)), static_cast<int32_t>(std::floor(coord.m_lon))};
 }
 
 SrtmTile const & SrtmTileManager::GetTile(ms::LatLon const & coord)
