@@ -69,4 +69,29 @@ UNIT_TEST(SrtmTile_Interpolation)
   TEST_EQUAL(height(100.4, 100), 40, ());
   TEST_EQUAL(height(100.6, 100), geometry::kInvalidAltitude, ());
 }
+
+// The tiles around zero are different, and an absent tile does not spoil the next ones.
+UNIT_TEST(SrtmTileManager_TilesAroundZero)
+{
+  using platform::tests_support::ScopedFile;
+  auto const makeTile = [](geometry::Altitude height)
+  {
+    std::string data(size_t{3601} * 3601 * 2, 0);
+    for (size_t i = 0; i < data.size(); i += 2)
+    {
+      data[i] = static_cast<char>(height >> 8);
+      data[i + 1] = static_cast<char>(height & 0xFF);
+    }
+    return data;
+  };
+  ScopedFile const northEast("N00E000.hgt", makeTile(100));
+  ScopedFile const northWest("N00W001.hgt", makeTile(200));
+  ScopedFile const southEast("S01E000.hgt", makeTile(300));
+
+  SrtmTileManager manager(GetPlatform().WritableDir());
+  TEST_EQUAL(manager.GetHeight({-0.5, -0.5}), geometry::kInvalidAltitude, ());
+  TEST_EQUAL(manager.GetHeight({0.5, 0.5}), 100, ());
+  TEST_EQUAL(manager.GetHeight({0.5, -0.5}), 200, ());
+  TEST_EQUAL(manager.GetHeight({-0.5, 0.5}), 300, ());
+}
 }  // namespace
