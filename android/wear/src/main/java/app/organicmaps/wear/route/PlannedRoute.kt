@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.metersBetween
+import java.util.UUID
 
 /**
  * A route as it was asked for: the one planned, the way again when another asked for in its place does not come, its
@@ -106,6 +107,15 @@ internal fun Navigator.reverse() {
         // Started once built, never planned.
         is Course.OfWayBack -> Unit
     }
+}
+
+/** The chosen start and the finish change places, the stops reversed. */
+internal fun Navigator.swapStartAndFinish() {
+    val start = startPoint ?: return
+    val finish = destination ?: return
+    if (!canSwap) return
+    startPoint = finish.copy(id = UUID.randomUUID())
+    build(start.copy(id = UUID.randomUUID()), stops.reversed())
 }
 
 /** The trail or track entered at its start rather than at its nearest point. */

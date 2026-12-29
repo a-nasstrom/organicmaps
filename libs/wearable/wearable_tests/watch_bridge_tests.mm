@@ -1264,6 +1264,13 @@ UNIT_TEST(WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
   double const meters = router.routeDistanceMeters;
   TEST_GREATER(meters, 0, ());
 
+  // The position came after it was planned: no way found to its start without a map, none needed at the start. The
+  // route is as it was.
+  TEST([router buildApproachFrom:CLLocationCoordinate2DMake(46.61, 14.30)] != MWMWatchRouteResultSuccess, ());
+  TEST([router buildApproachFrom:CLLocationCoordinate2DMake(46.62, 14.30)] == MWMWatchRouteResultSuccess, ());
+  TEST(!router.approachLatLons, ());
+  TEST([router.routeLatLons isEqualToData:planned], ());
+
   // Another finish, then a stop added: no way to them.
   auto * stop = [[CLLocation alloc] initWithLatitude:46.62 longitude:14.305];
   for (NSArray<CLLocation *> * stops in @[@[], @[stop]])

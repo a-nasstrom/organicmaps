@@ -338,6 +338,46 @@ UNIT_TEST(GuidanceSimulation_ApproachThenRoute)
   TEST(!guidance.IsOnApproach(), ());
 }
 
+// A route from a chosen start planned without a position: the way there comes with the first one, before the guidance
+// starts. Without it the user far away was off the route at once.
+UNIT_TEST(GuidanceSimulation_LateApproach)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  GpsSimulation simulation;
+  auto fixes = Simulate(*approach, simulation);
+  auto const along = Simulate(*route, simulation);
+  fixes.insert(fixes.end(), along.begin(), along.end());
+  auto const follow = [&fixes](Guidance & guidance)
+  {
+    size_t starts = 0, off = 0;
+    bool finished = false;
+    for (auto const & fix : fixes)
+    {
+      auto const state = guidance.Update(fix);
+      starts += state.m_routeStarted ? 1 : 0;
+      off += state.m_offRoute ? 1 : 0;
+      finished |= state.m_finished;
+    }
+    return std::tuple(starts, off > 0, finished);
+  };
+
+  Guidance without(route, VehicleType::Pedestrian);
+  TEST(std::get<1>(follow(without)), ("Off the route"));
+
+  Guidance guidance(route, VehicleType::Pedestrian);
+  double const seconds = guidance.GetPlannedArrivalSeconds();
+  double const meters = guidance.GetRoute().GetTotalDistanceMeters();
+  // No way found from there: the route is as it was.
+  guidance.OnApproachBuilt(RouterResultCode::RouteNotFound, nullptr);
+  TEST(!guidance.IsOnApproach(), ());
+  guidance.OnApproachBuilt(RouterResultCode::NoError, approach);
+  TEST(guidance.IsOnApproach(), ());
+  TEST_EQUAL(guidance.GetRoute().GetTotalDistanceMeters(), meters, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetPlannedArrivalSeconds(), seconds + approach->GetTotalTimeSec(), 1.0, ());
+  TEST(follow(guidance) == std::tuple(size_t{1}, false, true), ());
+}
+
 UNIT_TEST(GuidanceSimulation_StartReachedAnotherWay)
 {
   // The approach goes round by the west; the user walks straight to the start instead: the route begins there.

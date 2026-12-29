@@ -157,6 +157,7 @@ internal class Navigator(
     init {
         model.locationListeners += { location ->
             if (positionWait.isStillWaiting()) start(isByUser = false)
+            lateApproach.find()
             pendingRoute?.let { resumeRoute(it) }
             if (phase == Phase.IDLE && !trailGoal.isLooking) waitingDestination?.let(::buildWaiting)
             failedResume?.let {
@@ -322,8 +323,9 @@ internal class Navigator(
         // Not from the last known position of long ago (the core's bound): the next position starts it, as on watchOS.
         val position = model.lastLocation
         val age = position?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / NANOS_PER_S } ?: -1.0
-        if (!RouterNative.nativeIsPositionFreshForStart(age)) {
+        if (!RouterNative.nativeIsPositionFreshForStart(age) || lateApproach.isNeeded) {
             positionWait.begin(isAfterGo = isByUser)
+            lateApproach.find()
             return
         }
         positionWait.end()
@@ -639,15 +641,6 @@ internal class Navigator(
         }
     }
 
-    /** The chosen start and the finish change places, the stops reversed. */
-    fun swapStartAndFinish() {
-        val start = startPoint ?: return
-        val finish = destination ?: return
-        if (!canSwap) return
-        startPoint = finish.copy(id = UUID.randomUUID())
-        build(start.copy(id = UUID.randomUUID()), stops.reversed())
-    }
-
     /** Drops the route; a workout goes on until it is stopped. */
     fun cancel() {
         onNextStart = null
@@ -790,7 +783,22 @@ internal class Navigator(
         }
         model.showBuilt(data, isShownWhole)
         onPointsChanged?.invoke()
+        // The position came while the route was built.
+        lateApproach.find()
     }
+
+    private val lateApproach =
+        LateApproach(
+            router,
+            { route?.takeIf { phase == Phase.PREVIEW && startPoint != null && !it.isApproachKnown } },
+            model::myPosition,
+        ) {
+            route = it
+            renderer.setRoute(it.line, it.approach.line, it.parts(course.routeName(destination)))
+            arrivalSeconds = it.arrivalSeconds
+            checkDaylight()
+            if (positionWait.isStillWaiting()) start(isByUser = false)
+        }
 
     /**
      * As Navigator.checkDaylight: an arrival after the sunset or in the dark, by [arrivalSeconds] (the way left at the

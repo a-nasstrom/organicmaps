@@ -56,6 +56,7 @@ class NavigatorPlannedTest {
         })
     private val natives = mutableListOf<MockedStatic<*>>()
     private lateinit var navigator: Navigator
+    private val locationListeners = ArrayList<(Location) -> Unit>()
     private val first = route(14.31f)
 
     @Before
@@ -66,6 +67,7 @@ class NavigatorPlannedTest {
         natives += mockStatic(SessionNative::class.java)
         `when`(model.fit).thenReturn(mock(MapFit::class.java))
         `when`(model.myPosition()).thenReturn(46.62 to 14.30)
+        `when`(model.locationListeners).thenReturn(locationListeners)
         navigator =
             Navigator(
                 ApplicationProvider.getApplicationContext<Context>(),
@@ -86,10 +88,8 @@ class NavigatorPlannedTest {
         natives.forEach { it.close() }
     }
 
-    private fun route(lon: Float): RouteData {
-        val approach = Approach(FloatArray(0), 0.0, 0.0)
-        return RouteData(floatArrayOf(46.62f, 14.30f, 46.63f, lon), 1000.0, 900.0, approach, null, null)
-    }
+    private fun route(lon: Float, approach: Approach = Approach(FloatArray(0), 0.0, 0.0)): RouteData =
+        RouteData(floatArrayOf(46.62f, 14.30f, 46.63f, lon), 1000.0, 900.0, approach, null, null)
 
     private fun told(result: BuildResult) = builds.last().invoke(result)
 
@@ -135,6 +135,88 @@ class NavigatorPlannedTest {
         assertTrue(navigator.wasStartMarked)
         navigator.cancel()
         assertFalse(navigator.wasStartMarked)
+    }
+
+    /** The first position, or a next one. */
+    private fun locate() {
+        `when`(model.myPosition()).thenReturn(46.60 to 14.30)
+        val location = Location("gps")
+        locationListeners.forEach { it(location) }
+    }
+
+    private fun planFromAStartWithoutAPosition() {
+        `when`(model.myPosition()).thenReturn(null)
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        navigator.routeTo("Lendhafen", 46.63, 14.31)
+        built(late)
+    }
+
+    private val late = route(14.31f).apply { isApproachKnown = false }
+    private val withApproach =
+        route(14.31f, Approach(floatArrayOf(46.60f, 14.30f, 46.62f, 14.30f), 2200.0, 1800.0))
+
+    // What the router tells of the way to the start.
+    @Suppress("UNCHECKED_CAST")
+    private fun found(route: RouteData, by: (Nothing?) -> Unit = builds.last()) = (by as (Any?) -> Unit).invoke(route)
+
+    /** From a chosen start planned without a position: the way there comes with the first one, once. */
+    @Test
+    fun theApproachComesWithThePosition() {
+        planFromAStartWithoutAPosition()
+        assertSame(late, navigator.route)
+        val before = builds.size
+        locate()
+        locate()
+        assertEquals(before + 1, builds.size)
+        assertEquals(Navigator.Phase.PREVIEW, navigator.phase)
+        found(withApproach)
+        assertSame(withApproach, navigator.route)
+        assertEquals("Kardinalplatz", navigator.startPoint?.name)
+        locate()
+        assertEquals(before + 1, builds.size)
+    }
+
+    /** The position came while the route was built, then another one was asked for. */
+    @Test
+    fun theApproachComesAfterTheRoute() {
+        `when`(model.myPosition()).thenReturn(null)
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        navigator.routeTo("Lendhafen", 46.63, 14.31)
+        locate()
+        val before = builds.size
+        built(late)
+        assertEquals(before + 1, builds.size)
+        val approach = builds.last()
+        navigator.addStop("Kreuzbergl", 46.625, 14.305)
+        found(withApproach, by = approach)
+        assertSame("Not the way of the route planned meanwhile", late, navigator.route)
+        built(first)
+        assertSame(first, navigator.route)
+        assertEquals("Built with it", before + 2, builds.size)
+    }
+
+    /** Go before the way to the start is there: the guidance starts with it. */
+    @Test
+    fun theGuidanceWaitsForTheApproach() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        planFromAStartWithoutAPosition()
+        locate()
+        navigator.start()
+        assertEquals(Navigator.Phase.PREVIEW, navigator.phase)
+        assertTrue(navigator.isWaitingForPosition)
+        found(withApproach)
+        assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
+        assertSame(withApproach, navigator.route)
+        // The wait given up meanwhile.
+        navigator.cancel()
+        planFromAStartWithoutAPosition()
+        locate()
+        navigator.start()
+        navigator.cancelWaitingForPosition()
+        found(withApproach)
+        assertEquals(Navigator.Phase.PREVIEW, navigator.phase)
+        assertSame(withApproach, navigator.route)
     }
 
     @Test

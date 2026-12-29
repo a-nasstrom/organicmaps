@@ -230,6 +230,8 @@ final class Navigator: ObservableObject {
     var followsFromStart = false
     var missingMaps: MissingMaps?
     var retryBuild: (() -> Void)?
+    /// From a start chosen while the user's position was not known: the way there from them is still to be found.
+    var needsApproach = false
   }
 
   /// The route planned: the way again when another asked for in its place does not come. Its line and numbers stay
@@ -382,10 +384,11 @@ final class Navigator: ObservableObject {
     // From a start chosen on the map, the way there from the user is the approach.
     let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
     let startPoint = startPoint
-    let asked = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop, retryBuild: { [weak self] in
+    var asked = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop, retryBuild: { [weak self] in
       self?.startPoint = startPoint
       self?.build(to: destination, from: location, stops: stops, loop: loop)
     })
+    asked.needsApproach = startPoint != nil && phase != .navigating && user == nil
     build(asked, isNewWay: loop != nil, from: location, missing: { router, start in
       router.missingMaps(from: start, via: points, to: destination.coordinate)
     }) { router, start in
@@ -1466,6 +1469,11 @@ final class Navigator: ObservableObject {
       waitForPosition(afterGo: byUser)
       return
     }
+    if needsApproach {
+      waitForPosition(afterGo: byUser)
+      buildLateApproach()
+      return
+    }
     cancelWaitingForPosition()
     planned = nil
     // The guidance goes from the user: to a start chosen on the map by the approach.
@@ -2305,6 +2313,7 @@ final class Navigator: ObservableObject {
     followsFromStart = asked.followsFromStart
     missingMaps = asked.missingMaps
     retryBuild = asked.retryBuild
+    needsApproach = asked.needsApproach
     if !asked.isFollowingTrack {
       UserDefaults.standard.set(asked.destination.type.rawValue, forKey: Constants.routeTypeKey)
     }
@@ -2382,6 +2391,7 @@ final class Navigator: ObservableObject {
     if isStillWaitingForPosition {
       start(byUser: false)
     }
+    buildLateApproach()
     if phase == .idle, router != nil, waitingTrailTask == nil {
       buildWaiting()
     }
@@ -2524,7 +2534,7 @@ final class Navigator: ObservableObject {
       planned = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop,
                       isFollowingTrack: isFollowingTrack, trail: lastTrail, track: lastTrack,
                       isTrackNamed: isTrackNamed, followsFromStart: followsFromStart, missingMaps: missingMaps,
-                      retryBuild: retryBuild)
+                      retryBuild: retryBuild, needsApproach: needsApproach)
       replacedPoints = nil
       let router = router
       queue.async { router?.dropRouteAside() }
@@ -2532,6 +2542,46 @@ final class Navigator: ObservableObject {
     if startsWhenBuilt {
       startsWhenBuilt = false
       start(byUser: false)
+    } else {
+      // The position came while the route was built.
+      buildLateApproach()
+    }
+  }
+
+  private var needsApproach = false
+  private var isBuildingLateApproach = false
+
+  /// The planned route begins at a start chosen while the position was not known: with the first one the way there, as
+  /// it would have been built with the route, which stays. The guidance waits for it.
+  private func buildLateApproach() {
+    guard phase == .preview, needsApproach, !isBuildingLateApproach, let router, let user = lastLocation?.coordinate
+    else { return }
+    isBuildingLateApproach = true
+    let number = routeNumber
+    queue.async {
+      let result = router.buildApproach(from: user)
+      let latLons = router.approachLatLons
+      let (meters, seconds) = (router.approachDistanceMeters, router.approachTimeSeconds)
+      let arrival = router.plannedArrivalSeconds
+      DispatchQueue.main.async {
+        self.isBuildingLateApproach = false
+        guard number == self.routeNumber, self.phase == .preview, result != .cancelled else {
+          // Of a route planned meanwhile.
+          self.buildLateApproach()
+          return
+        }
+        // Without a way found the route is followed all the same.
+        self.needsApproach = false
+        self.planned?.needsApproach = false
+        self.approach = latLons.map { WatchPolyline(coordinates: $0) }
+        self.approachDistanceMeters = meters
+        self.approachTimeSeconds = seconds
+        self.arrivalSeconds = arrival
+        self.checkDaylight(force: true)
+        if self.isStillWaitingForPosition {
+          self.start(byUser: false)
+        }
+      }
     }
   }
 

@@ -877,7 +877,9 @@ Rules (the user's decisions, December 2026):
   a trail's first point. Starting at the user, there is none: within 60 m of the start the route starts at the
   user (as OsmAnd rejoins a track by a route only beyond 60 m).
 - The approach is the shortest way by the map for the route's way of travel (on foot, by bike), built when the
-  route is planned, so it is in sight before the start.
+  route is planned, so it is in sight before the start. Planned from a chosen start without a position yet, it comes
+  with the first one, the route as it is; the guidance starts only after it, also from Go's wait. Without it the user far
+  from the start would be off the route at once, led straight to the finish.
 - The route's length, time, heights, difficulty, surfaces and progress are its own; the arrival in the
   overview counts the approach's time too.
 - The approach ends within 25 m of the route's start, also reached another way than the approach's.
@@ -903,12 +905,14 @@ approach's `RouteFollower`, then the route's), `State::m_onApproach`, `m_toStart
 watchOS: `MWMWatchRouter` (`buildApproachFrom:`, `approachLatLons`, `approachDistanceMeters`,
 `approachTimeSeconds`, the state's `onApproach`, `toStartMeters`, `toStartSeconds`), `MWMWatchMap
 setApproachLatLons:`; `Navigator` (`approach`, `isOnApproach`, `isRouteStarted`, `includesApproachInWorkout`,
-`didReachRouteStart`, `rebuildApproach`), `WorkoutSession.start(for:collecting:)`, `beginCollecting()`;
+`didReachRouteStart`, `buildLateApproach`, `rebuildApproach`), `WorkoutSession.start(for:collecting:)`, `beginCollecting()`;
 `RouteOverview` (`approachRow`, the switch), `RemainingView` ("To the start"), `MapScreen` ("Route start").
 
-Wear OS: the same core; the workout's measuring from the route's start with Health Services.
+Wear OS: the same core; `LateApproach.kt`; the workout's measuring from the route's start with Health
+Services.
 
-Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_ApproachThenRoute` (on the approach the route's
+Tests: `GuidanceSimulation_LateApproach`, `NavigatorPlannedTest` (`theApproachComesWithThePosition` and after it),
+`WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt`; `guidance_simulation_tests.cpp`: `GuidanceSimulation_ApproachThenRoute` (on the approach the route's
 progress 0 and the way to the start shrinking, one "route start", then the route's two turns and its end),
 `GuidanceSimulation_StartReachedAnotherWay`; `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`
 (no approach without maps or within 60 m; from 800 m an approach of 1.2 km by the streets, 49 points, the

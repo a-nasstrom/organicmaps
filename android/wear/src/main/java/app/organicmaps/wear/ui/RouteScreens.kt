@@ -64,6 +64,7 @@ import app.organicmaps.wear.route.moveStop
 import app.organicmaps.wear.route.removeFinish
 import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.reverse
+import app.organicmaps.wear.route.swapStartAndFinish
 import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
