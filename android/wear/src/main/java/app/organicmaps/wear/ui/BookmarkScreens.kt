@@ -42,6 +42,7 @@ import app.organicmaps.wear.protocol.WearBookmarkList
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.addStop
 import app.organicmaps.wear.route.changeType
+import app.organicmaps.wear.route.follow
 
 /**
  * As the phone's bookmarks and tracks (BookmarksScreen in the watchOS app): the lists, each shown or hidden on the map

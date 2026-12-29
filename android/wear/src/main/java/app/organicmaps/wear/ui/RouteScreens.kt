@@ -53,6 +53,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.canReverse
 import app.organicmaps.wear.route.changeType
 import app.organicmaps.wear.route.followFromStart
 import app.organicmaps.wear.route.moveStop

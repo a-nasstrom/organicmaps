@@ -1123,6 +1123,67 @@ UNIT_TEST(WearBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
   takeBack();
   TEST(data().empty(), ());
 }
+
+// Back asked for on the way and not built: the guidance is as if it was never asked, with what was said.
+UNIT_TEST(WearBridge_FollowedRouteGoesOnWhenAnotherIsNotBuilt)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  wearable::WearableFramework framework({});
+  float constexpr kLat = 46.62f;
+  float constexpr kLon = 14.30f;
+  int constexpr kFoot = 0;
+  int constexpr kRuler = 4;
+  auto const build = [&](jlong handle, int type, std::vector<double> const & lats, std::vector<double> const & lons)
+  {
+    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(env, nullptr, handle, type, jni.Doubles(lats),
+                                                                   jni.Doubles(lons), false, 0, 0, false);
+  };
+  enum class Asked
+  {
+    Never,
+    NotFound,
+    GivenUp
+  };
+  // East, then north, along a track; asked for on both sides of the turn and right before it.
+  auto const walk = [&](Asked asked)
+  {
+    wear::WearRouter router(framework.GetDataSource());
+    auto const handle = reinterpret_cast<jlong>(&router);
+    router.SetVoiceLocale("en");
+    std::vector<float> const track = {kLat, kLon, kLat, kLon + 0.01f, kLat + 0.005f, kLon + 0.01f};
+    TEST_EQUAL(Java_app_organicmaps_wear_core_RouterNative_nativeFollowTrack(
+                   env, nullptr, handle, kFoot, jni.Floats(track), kLat, kLon, false, true),
+               0, ());
+    std::vector<std::vector<jbyte>> states;
+    for (int i = 0; i <= 150; ++i)
+    {
+      double const lat = kLat + std::max(i - 100, 0) * 0.0001;
+      double const lon = kLon + std::min(i, 100) * 0.0001;
+      states.push_back(FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeUpdate(
+          env, nullptr, handle, 100 + i * 6, lat, lon, 5, 1.3, i < 100 ? 90 : 0)));
+      if (asked == Asked::Never || (i != 25 && i != 98 && i != 120))
+        continue;
+      Java_app_organicmaps_wear_core_RouterNative_nativePutAside(env, nullptr, handle);
+      if (asked == Asked::NotFound)
+        TEST_NOT_EQUAL(build(handle, kFoot, {lat, kLat}, {lon, kLon}), 0, ());
+      else
+        TEST_EQUAL(build(handle, kRuler, {lat, kLat}, {lon, kLon}), 0, ());
+      Java_app_organicmaps_wear_core_RouterNative_nativeTakeBack(env, nullptr, handle);
+    }
+    return states;
+  };
+  auto const expected = walk(Asked::Never);
+  size_t at = 0;
+  TEST(Take<int32_t>(expected.back(), at) & (1 << 1), ("Finished"));
+  for (auto const asked : {Asked::NotFound, Asked::GivenUp})
+  {
+    auto const states = walk(asked);
+    for (size_t i = 0; i < expected.size(); ++i)
+      TEST(states[i] == expected[i], (static_cast<int>(asked), i));
+  }
+}
+
 // The barometer's pressure asks for the terrain under the user, as Workout.kt reads it before each position.
 UNIT_TEST(WearBridge_WantsTerrainIsTheCore)
 {

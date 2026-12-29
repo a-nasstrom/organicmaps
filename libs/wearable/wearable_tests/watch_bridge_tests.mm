@@ -20,12 +20,14 @@
 
 #import <objc/runtime.h>
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <filesystem>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 // The watchOS bridge's side of the parity harness. The watch app has no test target that runs without a simulator, so
@@ -1086,6 +1088,74 @@ UNIT_TEST(WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
   [router clearRoute];
   [router takeRouteBack];
   TEST(!router.routeLatLons, ());
+}
+
+// Back asked for on the way and not built: the guidance is as if it was never asked, with what was said.
+UNIT_TEST(WatchBridge_FollowedRouteGoesOnWhenAnotherIsNotBuilt)
+{
+  auto * map = [CoreOfMap new];
+  float constexpr kLat = 46.62f;
+  float constexpr kLon = 14.30f;
+  enum class Asked
+  {
+    Never,
+    NotFound,
+    GivenUp
+  };
+  // East, then north, along a track; asked for on both sides of the turn and right before it.
+  auto const walk = [&](Asked asked)
+  {
+    auto * router = [[MWMWatchRouter alloc] initWithMap:static_cast<MWMWatchMap *>(static_cast<id>(map))];
+    [router setVoiceLocale:@"en"];
+    router.followsTrack = YES;
+    std::vector<float> const track = {kLat, kLon, kLat, kLon + 0.01f, kLat + 0.005f, kLon + 0.01f};
+    auto const followed = [router followTrackLatLons:[NSData dataWithBytes:track.data()
+                                                                    length:track.size() * sizeof(float)]
+                                                from:CLLocationCoordinate2DMake(kLat, kLon)
+                                                type:MWMWatchRouteTypePedestrian
+                                            approach:NO
+                                           fromStart:YES];
+    TEST(followed == MWMWatchRouteResultSuccess, ());
+    std::vector<std::string> states;
+    for (int i = 0; i <= 150; ++i)
+    {
+      auto const at =
+          CLLocationCoordinate2DMake(kLat + std::max(i - 100, 0) * 0.0001, kLon + std::min(i, 100) * 0.0001);
+      auto * time = [NSDate dateWithTimeIntervalSince1970:100 + i * 6];
+      auto * location = [[CLLocation alloc] initWithCoordinate:at
+                                                      altitude:0
+                                            horizontalAccuracy:5
+                                              verticalAccuracy:5
+                                                        course:i < 100 ? 90 : 0
+                                                         speed:1.3
+                                                     timestamp:time];
+      auto * state = [router updateWithLocation:location];
+      states.push_back([NSString stringWithFormat:@"%f %f %f %d %d %ld %ld %@", state.distanceToEndMeters,
+                                                  state.completion, state.arrivalSeconds, state.stopReached,
+                                                  state.finished, static_cast<long>(state.notice),
+                                                  static_cast<long>(state.turn), state.voiceText]
+                           .UTF8String);
+      if (asked == Asked::Never || (i != 25 && i != 98 && i != 120))
+        continue;
+      [router putRouteAside];
+      auto const result =
+          [router buildRouteFrom:at
+                             via:@[]
+                              to:CLLocationCoordinate2DMake(kLat, kLon)
+                            type:asked == Asked::NotFound ? MWMWatchRouteTypePedestrian : MWMWatchRouteTypeRuler
+                         goingOn:NO];
+      TEST((result == MWMWatchRouteResultSuccess) == (asked == Asked::GivenUp), (i));
+      [router takeRouteBack];
+    }
+    return states;
+  };
+  auto const expected = walk(Asked::Never);
+  // Ahead of the turn and at it.
+  TEST_EQUAL(
+      std::count_if(expected.begin(), expected.end(), [](auto const & state) { return state.contains("Turn left"); }),
+      2, (expected));
+  for (auto const asked : {Asked::NotFound, Asked::GivenUp})
+    TEST_EQUAL(walk(asked), expected, (static_cast<int>(asked)));
 }
 
 // The labels go to the app as the core placed them, each image once.

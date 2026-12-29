@@ -440,7 +440,7 @@ one round button, and one cross at the top right, in the place of "my position",
 |---|---|---|---|
 | An end is asked for | "Destination" or "Start point", "tap the map" | blue: the search | asks no more |
 | The position is waited for, to build from it | "Finding GPS" | the system's spinner | drops the finish |
-| The route is built | "Building…", the finish's name | the spinner | drops it, back to the one planned before |
+| The route is built | "Building…", the finish's name | the spinner | drops it, back to the one before |
 | It is ready | its length, large; its climb and time | green, the way of travel: starts | drops the route |
 | Go waits for a recent position | "Finding GPS", the length | the spinner | ends the wait, the route stays |
 
@@ -463,6 +463,7 @@ Rules:
   planned one stays on the map with its stops, as it lies, till the new one is there. Not built, by the cross, a failure
   or a map missing, the planned one is the way again with its card, points, way of travel and guidance, and the message
   is over it. Once the missing maps are there, the other one is built; their screen closed before, it is not.
+- The same on the way, for [Back](#back-to-start): the route followed stays with its panel till the way back is there.
 - A trail, a track and the phone's route are on the map already: it stays until the route is there.
 - The ruler has its length alone, neither a time nor a start. Without a name "Building…" is alone, in the middle of the
   height.
@@ -474,7 +475,8 @@ Rules:
 
 Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is a line; `RouteAside`
 (`route_aside.hpp`), the planned route's guidance while another is built. Tests: `UserLayer_FinishOfRouteBuilt`,
-`RouteAside_*`, `WearBridge_PlannedRoute*`, `WatchBridge_PlannedRoute*`, `NavigatorPlannedTest` (Wear OS).
+`RouteAside_*`, `WearBridge_PlannedRoute*`, `WatchBridge_PlannedRoute*`, the same with `FollowedRoute`,
+`NavigatorPlannedTest` (Wear OS).
 
 watchOS: `MapCard.swift` (`MapCardPlate`, the place's card too; `MapCardContent`, `MapCard`), `NavigationRoute.swift`
 (`RouteStep`, `Navigator.step`, `goBack`, `cardContent`), `Navigator.plannedPoints`, `MapModel.setPlanned`.
@@ -978,6 +980,14 @@ At the start the outing ends, as at any finish. At a mark it goes on (the owner'
 voice and "You have arrived!" for 4 s, the route gone from the map, the recording as before; Back then leads to the start.
 
 Rules: the core's, one for both watches.
+- Asked for on the way, the route followed stays till the way back is there: its line, stops, panel and numbers, with
+  the "Building…" card beside them and the position over it (`GetFollowedAnchor`). The one router is busy, so the
+  numbers to the turn and the finish stand still meanwhile; the newest position waits. Not built, by the cross, a
+  failure or a map missing, the guidance goes on from that position: the stops passed stay passed, nothing is told
+  twice, the recording was never touched, the message is over it. No stop is skipped, nothing is rebuilt and the map
+  does not zoom by itself meanwhile.
+- The followed route's file changes only once the way back starts: killed while it is built, the outing comes back with
+  the route followed before.
 - Along the track: from its last point to the target's first pass (within 25 m, once 50 m away), with its small bends left
   out (5 m). Loops stay as walked. What was walked there and back (within 20 m of itself) is left out: on the way home
   already, Back leads on home. It takes 100 m of it, 25 m from the user on: the legs of hairpins are as near.
@@ -995,17 +1005,21 @@ Rules: the core's, one for both watches.
 Core: `way_back.*` (`GetBackChoices`, `GetWayBack`, `GetResumeWayBack`), `WorkoutSession::OnArrival`, `IsNavigation`,
 `RouteBuilder::BuildWayBack`, `RebuildWayBack`, `Guidance::GetBreaks`, `UserLayer::SetRoute` (its breaks).
 
-watchOS: `Navigator.backChoices`, `goBack`, `rebuildWayBack`, `routeBreaks`, `FollowedRoute.breaks`, `backMark`; `WaysBack`
-(`Cards.swift`); `SettingsScreen` (`.backLeads`); strings `watch_back_to_mark`, `watch_back_to_the_start`,
-`watch_back_leads`, `watch_back_ask`, `watch_back_same_way`, `watch_back_by_route`.
+watchOS: `Navigator.backChoices`, `goBack`, `coming` (the one built on the way), `rebuildWayBack`, `routeBreaks`,
+`FollowedRoute.breaks`, `backMark`; `WaysBack` (`Cards.swift`); `SettingsScreen` (`.backLeads`); strings
+`watch_back_to_mark`, `watch_back_to_the_start`, `watch_back_leads`, `watch_back_ask`,
+`watch_back_same_way`, `watch_back_by_route`.
 
-Wear OS: `Navigator.goBack`, `Workout.backChoices`, `wayBack`, `WayBack.kt`; `Guide.rebuild` (another way over a break);
+Wear OS: `Navigator.goBack`, `coming`, `Workout.backChoices`, `wayBack`, `WayBack.kt`; `Guide.rebuild` (another way over
+a break);
 `Workout.endsAtArrival`; `FollowedRoute.resumeWayBack` (its breaks and `backMark` are in the file);
 `BackDialog` (`Cards.kt`), `BackLeadsScreen`.
 
-Tests: `way_back_tests.cpp`, `user_layer_tests.cpp`, `TrailTest.kt`, `FollowedRouteTest.kt`.
+Tests: `way_back_tests.cpp`, `user_layer_tests.cpp`, `TrailTest.kt`, `FollowedRouteTest.kt`; the route followed kept:
+`WearBridge_FollowedRoute*`, `WatchBridge_FollowedRoute*`, `NavigatorPlannedTest` (`onTheWay…`, `killedWhile…`).
 
-Regression checks: record a walk, a mark, a pause by hand over 100 m of it, walk on; Back: the question; to the start:
+Regression checks: follow a route, Back, the cross while it is built: the guidance goes on. Record a walk, a mark, a
+pause by hand over 100 m of it, walk on; Back: the question; to the start:
 the breaks are dashed; walk off inside one: a new way; kill the app: Continue leads on, the breaks still dashed. Back to
 the mark: "You have arrived!", no summary, the time and the distance go on; then Back to the start: the summary there.
 

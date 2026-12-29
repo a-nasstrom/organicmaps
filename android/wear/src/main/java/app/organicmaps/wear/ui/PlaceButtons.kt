@@ -9,6 +9,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.addStop
 import app.organicmaps.wear.route.appendDestination
+import app.organicmaps.wear.route.isBuilding
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
 /**
@@ -38,7 +39,7 @@ internal fun BoxScope.PlaceDial(state: AppState, screen: Dp) {
 
 /** The place's card and buttons are up: a place is selected, and no route is being built. */
 internal val AppState.showsPlaceCard: Boolean
-    get() = selection != null && navigator.phase != Navigator.Phase.BUILDING
+    get() = selection != null && !navigator.isBuilding
 
 /** With the selected place, by what goes on: the core's rule. */
 internal val AppState.placeActions: List<PlaceAction>

@@ -1,6 +1,9 @@
 package app.organicmaps.wear.route
 
+import android.Manifest
+import android.app.Application
 import android.content.Context
+import android.location.Location
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouterNative
@@ -9,7 +12,9 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapFit
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
+import java.io.File
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -26,10 +31,11 @@ import org.mockito.Mockito.mockStatic
 import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-// The route planned stays when another asked for in its place does not come. Instrumented, the core's bridge loads no
-// library here.
+// The route planned stays when another asked for in its place does not come, the one followed goes on. Instrumented,
+// the core's bridge loads no library here.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], instrumentedPackages = ["app.organicmaps.wear.core"])
 class NavigatorPlannedTest {
@@ -51,7 +57,8 @@ class NavigatorPlannedTest {
 
     @Before
     fun plan() {
-        natives += told(RouterNative::class.java, "nativeArrivalLight" to longArrayOf(0, 0))
+        val light = "nativeArrivalLight" to longArrayOf(0, 0)
+        natives += told(RouterNative::class.java, light, "nativeIsPositionFreshForStart" to true)
         natives += told(WearMapNative::class.java, "nativeStopIndex" to 0, "nativeMayRemoveStop" to true)
         natives += mockStatic(SessionNative::class.java)
         `when`(model.fit).thenReturn(mock(MapFit::class.java))
@@ -247,4 +254,130 @@ class NavigatorPlannedTest {
         assertEquals(Navigator.Phase.IDLE, navigator.phase)
         assertNull(navigator.route)
     }
+
+    private val application = ApplicationProvider.getApplicationContext<Application>()
+    private val followed get() = FollowedRoute.read(File(application.filesDir, "workout.route"))
+    private val toStart = BackChoice(mark = 0, isByTrack = false)
+
+    /** On the way to Lendhafen, through Kreuzbergl; the walk began to the west. */
+    private fun followFirst() {
+        shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        planFirst()
+        navigator.start()
+        assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
+        `when`(workout.isRunning).thenReturn(true)
+        `when`(workout.type).thenReturn(RouteType.BICYCLE)
+        `when`(workout.wayBack(toStart)).thenReturn(WayBack(46.61, 14.28, FloatArray(0), IntArray(0)))
+    }
+
+    private fun assertFollowsFirst() {
+        assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
+        assertSame(first, navigator.route)
+        assertEquals("Lendhafen", navigator.destination?.name)
+        assertEquals(listOf("Kreuzbergl"), navigator.stops.map { it.name })
+        assertEquals(RouteType.PEDESTRIAN, navigator.type)
+        // What a killed app goes on along.
+        assertEquals("Lendhafen", followed?.name)
+        assertEquals(listOf("Kreuzbergl"), followed?.stops?.map { it.name })
+    }
+
+    @Test
+    fun onTheWayAWayBackIsNotFound() {
+        followFirst()
+        navigator.goBack(toStart, "Start")
+        assertTrue(navigator.isBuilding)
+        assertEquals("Start", navigator.askedName)
+        assertFollowsFirst()
+        // Its stop is not to be skipped now.
+        assertEquals(false, navigator.canRemoveStop)
+        val asked = builds.size
+        navigator.guide.update(mock(Location::class.java))
+        assertEquals("The position waits", asked, builds.size)
+        failed()
+        assertEquals("It is guided by", asked + 1, builds.size)
+        assertEquals(false, navigator.isBuilding)
+        assertFollowsFirst()
+        assertEquals(R.string.dialog_routing_unable_locate_route, navigator.errorMessage)
+        assertEquals(listOf("putAside", "takeBack"), routerCalls().takeLast(2))
+        assertEquals(0, calls(workout, "end"))
+    }
+
+    @Test
+    fun onTheWayTheCrossWhileAWayBackIsBuilt() {
+        followFirst()
+        navigator.goBack(toStart, "Start")
+        navigator.cancelBuilding()
+        assertEquals(false, navigator.isBuilding)
+        assertFollowsFirst()
+        assertNull(navigator.errorMessage)
+        // Its result comes late.
+        built(route(14.28f))
+        assertFollowsFirst()
+        assertEquals("takeBack", routerCalls().last())
+    }
+
+    @Test
+    fun onTheWayAWayBackWithoutItsMap() {
+        followFirst()
+        navigator.goBack(toStart, "Start")
+        failed(RouteResult.NEED_MORE_MAPS, listOf("Villach"))
+        assertFollowsFirst()
+        assertEquals(Navigator.MissingMaps(listOf("Villach"), blocksRoute = true), navigator.missingMaps)
+        navigator.mapsChanged(listOf("Villach"))
+        assertTrue(navigator.isBuilding)
+        failed(RouteResult.NEED_MORE_MAPS, listOf("Graz"))
+        // Their screen is left: not built once they are there.
+        navigator.dismissMissingMaps()
+        assertNull(navigator.missingMaps)
+        navigator.mapsChanged(listOf("Graz"))
+        assertEquals(false, navigator.isBuilding)
+        assertFollowsFirst()
+    }
+
+    @Test
+    fun onTheWayAWayBackIsFollowedAtOnce() {
+        followFirst()
+        navigator.goBack(toStart, "Start")
+        val back = route(14.28f)
+        built(back)
+        assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
+        assertSame(back, navigator.route)
+        assertEquals("Start", navigator.destination?.name)
+        assertEquals(0, navigator.destination?.backMark)
+        assertEquals(emptyList<Navigator.Point>(), navigator.stops)
+        assertEquals(RouteType.BICYCLE, navigator.type)
+        assertEquals("Start", followed?.name)
+        assertEquals("dropAside", routerCalls().last())
+        assertEquals(1, calls(workout, "begin"))
+        assertEquals(0, calls(workout, "end"))
+    }
+
+    @Test
+    fun aRecordingGoesOnWhenItsWayBackIsNotFound() {
+        `when`(workout.isRunning).thenReturn(true)
+        `when`(workout.type).thenReturn(RouteType.PEDESTRIAN)
+        `when`(workout.wayBack(toStart)).thenReturn(WayBack(46.61, 14.28, FloatArray(0), IntArray(0)))
+        navigator.goBack(toStart, "Start")
+        assertEquals(Navigator.Phase.BUILDING, navigator.phase)
+        failed()
+        assertEquals(Navigator.Phase.IDLE, navigator.phase)
+        assertNull(navigator.route)
+        assertEquals(0, calls(workout, "end"))
+        assertEquals(emptyList<String>(), routerCalls())
+    }
+
+    // Killed as the way back was built: the one followed before is taken again.
+    @Test
+    fun killedWhileAWayBackIsBuilt() {
+        followFirst()
+        navigator.goBack(toStart, "Start")
+        val again =
+            Navigator(application, renderer, model, mock(TurnTaps::class.java), mock(VoiceGuide::class.java), workout)
+        `when`(model.myPosition()).thenReturn(null)
+        again.resumeRecovered()
+        assertTrue(again.isWaitingToResume)
+        assertArrayEquals(first.line, again.recoveredLine, 0f)
+    }
+
+    private fun calls(of: Any, name: String) = mockingDetails(of).invocations.count { it.method.name == name }
 }

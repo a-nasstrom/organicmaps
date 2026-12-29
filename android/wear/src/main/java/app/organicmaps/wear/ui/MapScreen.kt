@@ -80,11 +80,13 @@ import androidx.core.view.ViewCompat
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.AskedStop
+import app.organicmaps.wear.map.CardOnTheWay
 import app.organicmaps.wear.map.MapSurfaceView
 import app.organicmaps.wear.map.MapTouches
 import app.organicmaps.wear.map.coordinateAt
 import app.organicmaps.wear.route.MissedStop
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.isBuilding
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -141,7 +143,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
         // The panel's part of the width also with the wrist down: the map is not moved by it.
         val panel = state.outingPanel(isRound)
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
-        val onCard = tellAskedStop(state, panel?.share)
+        val onCard = tellCardOnTheWay(state, panel?.share)
         if (state.ambient == null) {
             CompositionLocalProvider(LocalMapControls provides controls, LocalNoticeSeen provides isOnTop) {
                 MapButtons(state, maxWidth, maxHeight, links.menu.takeIf { panel == null })
@@ -155,7 +157,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     // under the screens opened over it, so a first composition's request is not enough.
     LaunchedEffect(isOnTop) { if (isOnTop) focus.requestFocus() else state.openZoomDial(false) }
     // Left for a route or the summary: no point is chosen any more.
-    val isLeft = state.navigator.phase == Navigator.Phase.BUILDING || state.navigator.arrival != null
+    val isLeft = state.navigator.isBuilding || state.navigator.arrival != null
     LaunchedEffect(isLeft) { if (isLeft) state.model.cancelPicking() }
     BackFromMap(state, links, stepBack)
 }
@@ -164,16 +166,21 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
 private val AppState.askedStop: MissedStop.Asked?
     get() = navigator.guide.missedStop.asked?.takeIf { openCard is OpenCard.MissedStop }
 
-// Tells the map of the stop with the card's place, which the modifier takes: in the map, which moves as a whole while a
-// screen over it goes. Kept as the panel's part is, with the wrist down.
+// Tells the map of the way back built on the way, and of the stop with the card's place, which the modifier takes: in
+// the map, which moves as a whole while a screen over it goes. Kept as the panel's part is, with the wrist down.
 @Composable
-private fun tellAskedStop(state: AppState, panelShare: Double?): Modifier {
+private fun tellCardOnTheWay(state: AppState, panelShare: Double?): Modifier {
     val asked = state.askedStop
+    val isBuilding = state.navigator.coming != null
     var top by remember(asked?.id, panelShare) { mutableStateOf<Float?>(null) }
     SideEffect {
         val edge = top
-        state.model.askedStop =
-            if (asked != null && edge != null) AskedStop(asked.stop.lat, asked.stop.lon, edge.toDouble()) else null
+        state.model.cardOnTheWay =
+            when {
+                isBuilding -> CardOnTheWay()
+                asked == null || edge == null -> null
+                else -> CardOnTheWay(AskedStop(asked.stop.lat, asked.stop.lon, edge.toDouble()))
+            }
     }
     return Modifier.onGloballyPositioned { if (asked != null) top = it.positionInParent().y }
 }

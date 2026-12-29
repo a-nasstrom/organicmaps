@@ -129,7 +129,7 @@ struct RootScreen: View {
       }
     }
     // Left for another screen or a route: no point is chosen any more.
-    .onChange(of: !app.path.isEmpty || navigator.phase == .building || navigator.arrival != nil) { _, isLeft in
+    .onChange(of: !app.path.isEmpty || navigator.isBuilding || navigator.arrival != nil) { _, isLeft in
       if isLeft {
         model.cancelPicking()
       }

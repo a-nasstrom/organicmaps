@@ -626,9 +626,9 @@ internal class MapModel(
     private fun followedView(): FollowedView {
         if (!isFollowing) return leftView
         if (widthPx == 0) return FollowedView.NORTH_UP
+        val isOverCard = cardOnTheWay != null
         val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing, isMapTurned)
-        val asks = askedStop != null
-        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow, asks)
+        val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow, isOverCard)
         return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
     }
 
@@ -648,17 +648,17 @@ internal class MapModel(
         }
 
     /**
-     * While it is asked about the followed position is over the card, and the map is zoomed out once for the stop to be
-     * seen: both go back as they were with the answer.
+     * While it is there the followed position is over it, and for a stop asked about the map is zoomed out once for the
+     * stop to be seen: both go back as they were after it.
      */
-    var askedStop: AskedStop? = null
+    var cardOnTheWay: CardOnTheWay? = null
         set(value) {
-            // Once for a question.
+            // Once for a card.
             if ((value == null) == (field == null)) return
             glideInPlace()
             field = value
             val position = shownCoordinate().takeIf { isFollowing }
-            askedZoom.change(value, position, followedView().heading, panelWidth)?.let(::zoomByItself)
+            askedZoom.change(value?.stop, position, followedView().heading, panelWidth)?.let(::zoomByItself)
             publish()
         }
 
@@ -792,8 +792,8 @@ internal class MapModel(
         }
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
-            // Not while the card shows where the stop is.
-            if (outing.isOuting && settings.autoZoom && askedStop == null) {
+            // Not while a card shows where a stop is, or that a way back is built.
+            if (outing.isOuting && settings.autoZoom && cardOnTheWay == null) {
                 zooming.auto(isBicycle, positionHeading.speed)?.let(::zoomByItself)
             }
         }
@@ -888,7 +888,7 @@ internal class MapModel(
                 isDragging = isDragging,
                 zoomedByHandAt = zooming.ringAt,
                 followedPx = if (isFollowing) followedView().place(widthPx, heightPx) else null,
-                isStopAsked = askedStop != null,
+                isOverCard = cardOnTheWay != null,
                 controls = fit.allControls,
                 panelMark = panelMark,
                 pickMark = picking.mark(restPlace),

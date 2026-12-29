@@ -6,6 +6,9 @@ import app.organicmaps.wear.core.WearMapNative
 /** The card asks whether to skip a stop passed by; the card's upper edge on the screen. */
 internal data class AskedStop(val lat: Double, val lon: Double, val cardTopPx: Double)
 
+/** A card where the followed position is: of a stop asked about, or of a way back built on the way. */
+internal data class CardOnTheWay(val stop: AskedStop? = null)
+
 /** The map is zoomed out once for an [AskedStop] to be seen over the card, and back with the answer. */
 internal class AskedZoom(private val zooming: MapZooming, private val map: MapFit.Host, private val isRound: Boolean) {
     private var before: Double? = null

@@ -374,7 +374,7 @@ bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned)
   return isOuting && isFollowing && isMapTurned;
 }
 
-m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow, bool isStopAsked)
+m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double panelWidth, bool isLow, bool isOverCard)
 {
   ASSERT_GREATER_OR_EQUAL(panelWidth, 0, ());
   ASSERT_LESS(panelWidth, 1, ());
@@ -385,8 +385,8 @@ m2::PointD GetFollowedAnchor(m2::PointD const & sizePx, bool isRound, double pan
             0.5 + std::floor((down - 0.5) * sizePx.y) / sizePx.y};
   };
   double const across = 0.5 + panelWidth / 2;
-  if (isStopAsked)
-    return at(across, kAskedHeight);
+  if (isOverCard)
+    return at(across, kOverCardHeight);
   if (!isLow)
     return at(across, 0.5);
   if (!isRound)
@@ -407,7 +407,7 @@ double GetAskedZoom(double zoom, AskedView const & view, double secondsSinceZoom
     return zoom;
   m2::PointD const & size = view.m_sizePx;
   auto const anchor =
-      GetFollowedAnchor(size, view.m_isRound, view.m_panelWidth, false /* isLow */, true /* isStopAsked */);
+      GetFollowedAnchor(size, view.m_isRound, view.m_panelWidth, false /* isLow */, true /* isOverCard */);
   m2::PointD const position(anchor.x * size.x, anchor.y * size.y);
   m2::PointD const way = mercator::FromLatLon(view.m_stop) - mercator::FromLatLon(view.m_position);
   // On the flat map turned as shown, y down.

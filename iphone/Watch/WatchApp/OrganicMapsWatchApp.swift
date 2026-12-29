@@ -668,7 +668,7 @@ final class AppModel: ObservableObject {
     // Also when the iPhone is lost: what it had left last is searched forward from.
     navigator.takeOver(phoneRoute: polyline, name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
                        metersLeft: phone.details?.remainingDistance?.meters, from: map.myLocation)
-    if navigator.phase != .building {
+    if !navigator.isBuilding {
       navigator.onNextStart = nil
       isShowingPhoneRoute = false
     }

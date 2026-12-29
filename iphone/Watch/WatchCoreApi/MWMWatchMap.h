@@ -275,11 +275,11 @@ NS_SWIFT_SENDABLE
                     following:(BOOL)isFollowing
                        turned:(BOOL)isMapTurned NS_SWIFT_NAME(isPositionLow(isOuting:isFollowing:isMapTurned:));
 /// The position's place while the map follows it, as fractions of the screen: beside a panel of this share of the width
-/// at the left edge, or low, or over the card that asks about a stop (wearable::screen::GetFollowedAnchor).
+/// at the left edge, or low, or over a card that comes on the way (wearable::screen::GetFollowedAnchor).
 + (CGPoint)followedAnchorInSizePx:(CGSize)sizePx
                        panelWidth:(double)panelWidth
                               low:(BOOL)isLow
-                        stopAsked:(BOOL)isStopAsked NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isLow:isStopAsked:));
+                         overCard:(BOOL)isOverCard NS_SWIFT_NAME(followedAnchor(sizePx:panelWidth:isLow:isOverCard:));
 /// The zoom once that card comes, for the stop to be seen over its upper edge; `zoom` itself for none
 /// (wearable::screen::GetAskedZoom). The tilt as +tiltOnOuting: tells on an outing.
 - (double)askedZoomFrom:(double)zoom

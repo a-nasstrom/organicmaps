@@ -51,8 +51,8 @@ internal data class MapScene(
     val zoomedByHandAt: Long = 0,
     /** Where the map keeps the position it follows, x and y in pixels; null once it is moved. */
     val followedPx: FloatArray? = null,
-    /** The card asks about a stop behind the position. */
-    val isStopAsked: Boolean = false,
+    /** The position is over a card that came on the way. */
+    val isOverCard: Boolean = false,
     /** What lies over the map: fours of left, top, right, bottom in pixels. */
     val controls: FloatArray = FloatArray(0),
     /** The minimal panel's of them, which the names keep off. */
@@ -704,8 +704,8 @@ internal class MapRenderer(private val density: Float, private val language: Str
             }
         }
         val size = MapSize(widthPx, heightPx, tileSizePx, look.largeFont)
-        // What is behind the position is looked at while a stop there is asked about.
-        val named = position.takeUnless { current.isStopAsked }
+        // Over a card what is behind the position, a stop asked about, is looked at, or the name has no room.
+        val named = position.takeUnless { current.isOverCard }
         direction.prepare(current, size, map, labels.wayNameFrame(named))
         val wayName = labels.placeWayName(named, direction.frames) { isNameWhole(current, it) }
         scaleRing.draw(canvas, current, size, position, listOfNotNull(wayName, direction.textFrame))

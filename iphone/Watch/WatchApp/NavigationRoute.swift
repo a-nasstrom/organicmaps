@@ -17,7 +17,7 @@ enum RouteStep: Hashable {
 extension Navigator {
   /// Without the location access no position will come: only a start on the map helps.
   func step(canLocate: Bool) -> RouteStep? {
-    if phase == .building {
+    if isBuilding {
       return .building
     }
     if phase == .preview, isWaitingForPosition {
@@ -47,7 +47,7 @@ extension Navigator {
     case .locating:
       return MapCardContent(title: waitingLine, main: .wait)
     case .building:
-      let name = destination?.name ?? ""
+      let name = askedName
       return MapCardContent(title: .init(text: L("watch_route_building"), spoken: L("watch_route_calculating")),
                             details: name.isEmpty ? nil : .init(text: name), main: .wait)
     case .starting:
