@@ -342,6 +342,10 @@
     <string name="watch_back_here">חזרה לכאן</string>
     <!-- Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. -->
     <string name="watch_delete_points_question">למחוק את כל הנקודות?</string>
+    <!-- Watch apps: a button of the question over it, "Your location hasn't been determined yet", asked when a route made of points on the map is to start at the user: it starts at its first point instead, %s is its letter, A. As short as possible. -->
+    <string name="watch_from_point">מנקודה %s</string>
+    <!-- Watch apps: the other button of that question (see watch_from_point): the route is made once the position is known. As short as possible. -->
+    <string name="watch_wait_for_gps">להמתין ל-GPS</string>
     <!-- Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. -->
     <string name="watch_no_maps">אין מפות</string>
     <!-- Apple Watch app: shown while navigating, when a new route is being planned after the user left the route. -->
