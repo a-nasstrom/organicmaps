@@ -25,6 +25,7 @@ set(SRC
   rest_ratio_tests.cpp
   resume_real_map_tests.cpp
   route_ahead_tests.cpp
+  route_aside_tests.cpp
   route_builder_tests.cpp
   route_rebuild_tests.cpp
   scale_ring_tests.cpp

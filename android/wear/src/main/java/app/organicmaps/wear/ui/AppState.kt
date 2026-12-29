@@ -37,6 +37,8 @@ import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.canRemoveStop
 import app.organicmaps.wear.route.plannedFinish
+import app.organicmaps.wear.route.removeFinish
+import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.routePoint
 import app.organicmaps.wear.route.stopLetter
 import app.organicmaps.wear.showsPhoneRouteAtOnce
@@ -664,10 +666,10 @@ internal class AppState(
         }
         // The route's points as the phone's: the stops lettered in their order, a chosen start "A", a finish waiting
         // for a start "B".
-        navigator.stops.forEachIndexed { index, stop ->
+        navigator.shownStops.forEachIndexed { index, stop ->
             marks.add(routeMark(stop, STOP_COLOR, stopLetter(index)))
         }
-        navigator.startPoint?.let { marks.add(routeMark(it, START_COLOR, START_LETTER)) }
+        navigator.shownStart?.let { marks.add(routeMark(it, START_COLOR, START_LETTER)) }
         navigator.waitingDestination?.let { marks.add(routeMark(it, FINISH_COLOR, FINISH_LETTER)) }
         // Its flag before its route is built.
         navigator.plannedFinish?.let {

@@ -3,6 +3,7 @@ package app.organicmaps.wear.map
 import android.location.Location
 import android.os.SystemClock
 import app.organicmaps.wear.core.WearMapNative
+import app.organicmaps.wear.route.NavigationState
 
 /**
  * The watch's look and the user's way, smoothed by the core as on watchOS (wearable::PositionHeading): the compass and
@@ -42,7 +43,12 @@ internal class PositionHeading {
      * Where the user goes: along the route while on it, else the last trusted course, held while slower; negative
      * before the first one.
      */
-    fun wayCourse(routeCourse: Double?): Double = WearMapNative.nativeHeadingWayCourse(heading, routeCourse ?: -1.0)
+    fun wayCourse(snap: NavigationState.Snap?): Double =
+        WearMapNative.nativeHeadingWayCourse(heading, snap?.takeUnless { it.isHeld }?.course ?: -1.0)
+
+    /** The snap while the guidance waits: none once the user goes another way than the route went there. */
+    fun hold(snap: NavigationState.Snap?): NavigationState.Snap? =
+        snap?.takeIf { WearMapNative.nativeHeadingStillAlong(heading, it.course) }?.copy(isHeld = true)
 
     /** An outing goes on: it begins without the course held from before it. */
     fun setOuting(isOuting: Boolean) {

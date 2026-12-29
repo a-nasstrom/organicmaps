@@ -34,6 +34,14 @@ struct RootScreen: View {
             })
   }
 
+  private var isShowingError: Binding<Bool> {
+    Binding(get: { navigator.errorKey != nil }, set: { isShown in
+      if !isShown {
+        navigator.errorKey = nil
+      }
+    })
+  }
+
   var body: some View {
     if hasCrownIndicator {
       screens
@@ -121,7 +129,7 @@ struct RootScreen: View {
       }
     }
     // Left for another screen or a route: no point is chosen any more.
-    .onChange(of: !app.path.isEmpty || navigator.phase == .building || navigator.arrival != nil) { _, isLeft in
+    .onChange(of: !app.path.isEmpty || navigator.isBuilding || navigator.arrival != nil) { _, isLeft in
       if isLeft {
         model.cancelPicking()
       }
@@ -138,6 +146,19 @@ struct RootScreen: View {
     })) {
       AccessNote(image: "figure.walk.motion", color: palette.good, title: L("watch_motion_access_title"),
                  text: L("watch_motion_access_text"), answer: model.answerMotion)
+    }
+    // Instead of the route that needs them: the maps to download, the route built when they are there. Over
+    // the overview too, where another way of travel is chosen.
+    .sheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
+                                set: {
+                                  if !$0 {
+                                    navigator.dismissMissingMaps()
+                                  }
+                                })) {
+      MissingMapsScreen()
+    }
+    .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
+      Button(L("ok")) {}
     }
     // The rebuilds gave up for now (wearable::RouteRebuild): told once over whatever screen is open, as on Wear OS;
     // the watch still tries as the user moves on.
@@ -495,18 +516,6 @@ struct MapScreen: View {
     .sheet(item: $app.placeDetails) { place in
       PlaceScreen(place: place)
     }
-    // Instead of the route that needs them: the maps to download, the route built when they are there.
-    .sheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
-                                set: {
-                                  if !$0 {
-                                    navigator.dismissMissingMaps()
-                                  }
-                                })) {
-      MissingMapsScreen()
-    }
-    .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
-      Button(L("ok")) {}
-    }
     .alert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
       Button(L("ok")) {}
     }
@@ -651,14 +660,6 @@ struct MapScreen: View {
     case .phoneRoute: L("watch_hide_on_watch")
     default: L("close")
     }
-  }
-
-  private var isShowingError: Binding<Bool> {
-    Binding(get: { navigator.errorKey != nil }, set: { isShown in
-      if !isShown {
-        navigator.errorKey = nil
-      }
-    })
   }
 }
 

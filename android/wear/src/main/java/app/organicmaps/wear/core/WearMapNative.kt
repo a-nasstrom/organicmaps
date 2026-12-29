@@ -661,6 +661,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingWayCourse(heading: Long, routeCourse: Double): Double
 
+    /** Whether the user still goes the way the route went where it was matched last, or stands. */
+    @JvmStatic
+    external fun nativeHeadingStillAlong(heading: Long, routeCourse: Double): Boolean
+
     /** An outing goes on: it begins without the course held from before it. */
     @JvmStatic
     external fun nativeHeadingOuting(heading: Long, isOuting: Boolean)
@@ -837,7 +841,7 @@ internal object WearMapNative {
 
     /**
      * The position's place while the map follows it, as fractions of the screen's width and height: beside a panel of
-     * this share of the width at the left edge, or low, or over the card that asks about a stop
+     * this share of the width at the left edge, or low, or over a card that comes on the way
      * (wearable::screen::GetFollowedAnchor).
      */
     @Suppress("LongParameterList")
@@ -848,7 +852,7 @@ internal object WearMapNative {
         isRound: Boolean,
         panelWidth: Double,
         isLow: Boolean,
-        isStopAsked: Boolean,
+        isOverCard: Boolean,
     ): DoubleArray
 
     /**

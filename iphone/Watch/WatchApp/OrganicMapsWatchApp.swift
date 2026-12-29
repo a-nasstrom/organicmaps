@@ -461,8 +461,11 @@ final class AppModel: ObservableObject {
       .store(in: &subscriptions)
     navigator.$stops
       .combineLatest(navigator.$startPoint, navigator.$waitingDestination, navigator.$plannedPoints)
-      .sink { [weak self] stops, start, finish, planned in
-        self?.map.setStops(stops.map(\.coordinate), start: start?.coordinate, finish: finish?.coordinate,
+      .combineLatest(navigator.$replacedPoints)
+      .sink { [weak self] points, replaced in
+        let (stops, start, finish, planned) = points
+        let shown = replaced ?? (stops, start)
+        self?.map.setStops(shown.stops.map(\.coordinate), start: shown.start?.coordinate, finish: finish?.coordinate,
                            planned: planned.last)
       }
       .store(in: &subscriptions)
@@ -665,7 +668,7 @@ final class AppModel: ObservableObject {
     // Also when the iPhone is lost: what it had left last is searched forward from.
     navigator.takeOver(phoneRoute: polyline, name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
                        metersLeft: phone.details?.remainingDistance?.meters, from: map.myLocation)
-    if navigator.phase != .building {
+    if !navigator.isBuilding {
       navigator.onNextStart = nil
       isShowingPhoneRoute = false
     }

@@ -1012,6 +1012,13 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHea
   return reinterpret_cast<wearable::PositionHeading *>(heading)->GetWayCourse(routeCourse);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingStillAlong(JNIEnv *, jclass,
+                                                                                                jlong heading,
+                                                                                                jdouble routeCourse)
+{
+  return reinterpret_cast<wearable::PositionHeading const *>(heading)->IsStillAlong(routeCourse);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingOuting(JNIEnv *, jclass, jlong heading,
                                                                                         jboolean isOuting)
 {
@@ -1243,10 +1250,10 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIs
 // The position's place while the map follows it, as fractions of the screen (wearable::screen::GetFollowedAnchor).
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFollowedAnchor(
     JNIEnv * env, jclass, jint widthPx, jint heightPx, jboolean isRound, jdouble panelWidth, jboolean isLow,
-    jboolean isStopAsked)
+    jboolean isOverCard)
 {
   m2::PointD const anchor = wearable::screen::GetFollowedAnchor(
-      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isLow, isStopAsked);
+      m2::PointD(static_cast<double>(widthPx), static_cast<double>(heightPx)), isRound, panelWidth, isLow, isOverCard);
   return ToDoubles(env, {anchor.x, anchor.y});
 }
 

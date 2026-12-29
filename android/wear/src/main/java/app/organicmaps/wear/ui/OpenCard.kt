@@ -86,7 +86,7 @@ internal data class Openable(
                 hasPlace -> null
 
                 // As a place's, over a planned route too.
-                trail != null && phase != Navigator.Phase.BUILDING -> OpenCard.OfTrail(trail)
+                trail != null && step != RouteStep.Building -> OpenCard.OfTrail(trail)
 
                 step != null -> OpenCard.Step(step)
 

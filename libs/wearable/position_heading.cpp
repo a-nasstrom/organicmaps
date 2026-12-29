@@ -60,6 +60,8 @@ double constexpr kStepBackNoises = 5;
 double constexpr kGpsCourseLagSeconds = 3;
 // Within a quarter turn of a way is along it.
 double constexpr kAlongDegrees = 90;
+// A correction onto the route's line is good within this of its way: at it, half as far off the line (our choice).
+double constexpr kStillAlongDegrees = 30;
 // Gone this far (or the fix's accuracy when larger) since the route turned, the user has turned with it or not: went
 // straight on past the turn when farther than this from the route's new way (our choices).
 double constexpr kTurnTakenMeters = 8;
@@ -760,6 +762,14 @@ double PositionHeading::GetWayCourse(double routeCourse)
   m_routeCourses.back().m_course = routeCourse;
   m_routeCourses.back().m_seconds = m_seconds;
   return IsTurnPassed() ? course : routeCourse;
+}
+
+bool PositionHeading::IsStillAlong(double routeCourse) const
+{
+  if (routeCourse < 0)
+    return false;
+  auto const course = GetCourse();
+  return !course || DegreesApart(*course, routeCourse) <= kStillAlongDegrees;
 }
 
 bool PositionHeading::IsTurnPassed() const

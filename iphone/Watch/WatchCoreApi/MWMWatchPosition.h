@@ -331,6 +331,8 @@ NS_SWIFT_NAME(WatchHeading)
 /// Where the user goes: along the route while on it, else the last trusted course, held while slower. `routeCourse`
 /// negative off the route.
 - (double)wayCourseOnRoute:(double)routeCourse NS_SWIFT_NAME(wayCourse(routeCourse:));
+/// Whether the user still goes the way the route went where it was matched last, or stands.
+- (BOOL)isStillAlong:(double)routeCourse NS_SWIFT_NAME(isStillAlong(_:));
 /// The last way known at all, however old, only for the mark of an outing that knows nothing better.
 @property(nonatomic, readonly) double lastWay;
 /// The GPS's speed, else the speed of the last positions while fresh; negative when not known.

@@ -43,6 +43,7 @@ import app.organicmaps.wear.route.Loop
 import app.organicmaps.wear.route.LoopRequest
 import app.organicmaps.wear.route.LoopSettings
 import app.organicmaps.wear.route.RouteType
+import app.organicmaps.wear.route.follow
 
 /**
  * A round trip where no trail fits, as LoopScreen in the watchOS app: on foot or by bicycle, about how long, how hard
