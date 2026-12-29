@@ -378,7 +378,10 @@ final class MapModel: NSObject, ObservableObject {
 
   private(set) var center: CLLocationCoordinate2D {
     didSet {
-      cameraMoves.send()
+      // Following, it is set over the same place too, at each step of the arrow's turn.
+      if center.latitude != oldValue.latitude || center.longitude != oldValue.longitude {
+        cameraMoves.send()
+      }
       pickMoved()
     }
   }
