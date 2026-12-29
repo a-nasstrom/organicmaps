@@ -156,9 +156,9 @@ internal object CatalogNative {
     @JvmStatic
     external fun nativeActiveState(isChecking: Boolean, hasNetwork: Boolean): Int
 
-    /** The string key of a download waiting for its network. */
+    /** The string key of what a waiting download waits for: any network, or Wi-Fi. */
     @JvmStatic
-    external fun nativeWaitingForNetworkKey(): String
+    external fun nativeWaitingKey(allowsMobileData: Boolean): String
 
     /** wearable::map_download::DownloadState's codes. */
     const val STATE_CHECKING = 2

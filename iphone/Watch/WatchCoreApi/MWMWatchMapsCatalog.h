@@ -148,8 +148,10 @@ NS_SWIFT_SENDABLE
 /// A download going on: being checked, waiting for a network it may use, or downloading.
 + (MWMWatchDownloadState)activeStateChecking:(BOOL)isChecking
                                   hasNetwork:(BOOL)hasNetwork NS_SWIFT_NAME(activeState(checking:hasNetwork:));
-/// The string key of a download waiting for its network.
-@property(class, nonatomic, readonly) NSString * waitingForNetworkKey;
+/// Whether a download without a byte for so long waits for its network.
++ (BOOL)isSilentAfter:(NSTimeInterval)seconds NS_SWIFT_NAME(isSilent(after:));
+/// The string key of what a waiting download waits for.
++ (NSString *)waitingKeyWithMobileData:(BOOL)allowsMobileData NS_SWIFT_NAME(waitingKey(allowsMobileData:));
 /// The row of a map on the watch and what a tap on it does.
 + (MWMWatchMapRow)localMapRowDamaged:(BOOL)isDamaged
                                known:(MWMWatchKnown)known

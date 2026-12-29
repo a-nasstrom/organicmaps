@@ -97,14 +97,12 @@ internal class AppSession private constructor(private val app: Context, platform
         workout.onMarks = renderer::setOutingMarks
         navigator =
             Navigator(app, renderer, model, taps, voice, workout)
-        // The setting the waiting rows follow, after a restart too (review 9), until a download starts with its own.
         downloads.allowsMobileData = settings.mobileData
         val maps =
             MapsState(
                 context = app,
                 renderer = renderer,
                 downloads = downloads,
-                allowsMobileData = { state.settings.mobileData },
                 onChanged = { hasMaps -> state.mapsChanged(hasMaps) },
             )
         val direction = directionState()
@@ -135,6 +133,7 @@ internal class AppSession private constructor(private val app: Context, platform
                     MapSettings.save(app, changed)
                     if (!changed.voice) voice.silence()
                     model.applySettings(changed)
+                    downloads.allowsMobileData = changed.mobileData
                     updateDirection()
                 },
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },

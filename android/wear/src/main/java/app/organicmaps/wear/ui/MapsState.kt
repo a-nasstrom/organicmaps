@@ -35,7 +35,6 @@ internal class MapsState(
     context: Context,
     private val renderer: MapRenderer,
     val downloads: MapDownloads,
-    private val allowsMobileData: () -> Boolean,
     private val onChanged: (Boolean) -> Unit,
 ) {
     /** What the phone's "Update All" downloads: maps older than the catalog's, missing world maps and terrain. */
@@ -149,7 +148,7 @@ internal class MapsState(
                 if (onRefused != null) onRefused(missingBytes) else downloads.refuse(wanted, missingBytes)
                 return@withCatalog
             }
-            set.sizes.filterKeys(::isIdle).forEach { (id, size) -> downloads.download(id, allowsMobileData(), size) }
+            set.sizes.filterKeys(::isIdle).forEach { (id, size) -> downloads.download(id, size) }
         }
     }
 

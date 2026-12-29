@@ -11,17 +11,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.LifecycleOwner
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.workDataOf
 import app.organicmaps.wear.core.CatalogNative
 import app.organicmaps.wear.core.WearCore
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * The maps being downloaded, as MapDownloader's states on watchOS: one unique work per map (MapDownloadWorker), so a
@@ -32,10 +36,12 @@ internal class MapDownloads(private val context: Context) {
     sealed interface State {
         /**
          * `remainingBytes` to download, 0 before the worker tells. Waiting: going on, but with no network it may use
-         * (the core's state); it continues by itself when there is one again.
+         * (the core's state), told by the string of `waitingKey`; it continues by itself when there is one again.
          */
-        data class Downloading(val progress: Float, val remainingBytes: Long = 0, val isWaiting: Boolean = false) :
-            State
+        data class Downloading(val progress: Float, val remainingBytes: Long = 0, val waitingKey: String? = null) :
+            State {
+            val isWaiting: Boolean get() = waitingKey != null
+        }
 
         data object Checking : State
 
@@ -89,11 +95,14 @@ internal class MapDownloads(private val context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val networks = HashMap<Network, Boolean>()
 
-    /** The last setting of mobile data the downloads were started with. */
+    /** Maps and terrain over mobile data too. The downloads going on follow it at once, those that wait too. */
     var allowsMobileData = true
         set(value) {
+            if (field == value) return
             field = value
-            updateNetwork()
+            work.setNetwork(infos, value)
+            hasNetwork = hasUsableNetwork()
+            showNetwork()
         }
     private var hasNetwork = isUsable(connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) })
 
@@ -128,11 +137,17 @@ internal class MapDownloads(private val context: Context) {
         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
         (allowsMobileData || capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
 
+    private fun hasUsableNetwork() = networks.values.any { isMetered -> !isMetered || allowsMobileData }
+
     private fun updateNetwork() {
-        val usable = networks.values.any { isMetered -> !isMetered || allowsMobileData }
+        val usable = hasUsableNetwork()
         if (usable == hasNetwork) return
         hasNetwork = usable
-        // The rows of the downloads going on follow.
+        showNetwork()
+    }
+
+    // The rows of the downloads going on follow.
+    private fun showNetwork() {
         if (infos.isNotEmpty()) update(infos)
     }
 
@@ -153,28 +168,15 @@ internal class MapDownloads(private val context: Context) {
     }
 
     /** A map of `sizeBytes`, unless it is being downloaded; again when it failed. */
-    fun download(id: String, allowsMobileData: Boolean, sizeBytes: Long) {
+    fun download(id: String, sizeBytes: Long) {
         val state = states[id]
         if (state != null && state != State.Failed) return
-        this.allowsMobileData = allowsMobileData
-        val request =
-            OneTimeWorkRequestBuilder<MapDownloadWorker>()
-                .setInputData(
-                    workDataOf(MapDownloadWorker.KEY_ID to id, MapDownloadWorker.KEY_MOBILE_DATA to allowsMobileData),
-                ).setConstraints(
-                    Constraints
-                        .Builder()
-                        .setRequiredNetworkType(if (allowsMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED)
-                        .build(),
-                ).addTag(TAG)
-                .addTag(ID_TAG + id)
-                .build()
         sizes[id] = sizeBytes
         refused = refused - id
         interrupted = interrupted - id
         failures = failures - id
         states = states + (id to State.Downloading(0f, sizeBytes))
-        work.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.REPLACE, request)
+        work.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.REPLACE, downloadRequest(id, allowsMobileData))
         onChanged?.invoke()
     }
 
@@ -222,7 +224,7 @@ internal class MapDownloads(private val context: Context) {
         val active = infos.filter { !it.state.isFinished }
         val activeWorks = active.map { it.id }.toSet()
         val activeIds =
-            active.mapNotNull { info -> info.tags.firstOrNull { it.startsWith(ID_TAG) }?.removePrefix(ID_TAG) }
+            active.mapNotNull { it.downloadId }
         files.execute {
             WearCore.init(context)
             val offered = PartialFiles.clean(context, activeWorks, activeIds.toSet())
@@ -244,7 +246,7 @@ internal class MapDownloads(private val context: Context) {
         val next = HashMap<String, State>()
         val reasons = HashMap<String, FailedDownload>()
         for (info in infos) {
-            val id = info.tags.firstOrNull { it.startsWith(ID_TAG) }?.removePrefix(ID_TAG) ?: continue
+            val id = info.downloadId ?: continue
             when (info.state) {
                 WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> {
                     seenActive.add(info.id)
@@ -276,16 +278,17 @@ internal class MapDownloads(private val context: Context) {
         val isChecking = info.progress.getBoolean(MapDownloadWorker.KEY_CHECKING, false)
         val state = CatalogNative.nativeActiveState(isChecking, hasNetwork)
         if (state == CatalogNative.STATE_CHECKING) return State.Checking
-        val isWaiting = state == CatalogNative.STATE_WAITING
+        val waitingKey =
+            if (state == CatalogNative.STATE_WAITING) CatalogNative.nativeWaitingKey(allowsMobileData) else null
         // Enqueued again for its network: where it stopped, as it is continued from there.
         if (MapDownloadWorker.KEY_PROGRESS !in info.progress.keyValueMap) {
             val shown = states[id] as? State.Downloading ?: State.Downloading(0f, sizes[id] ?: 0)
-            return shown.copy(isWaiting = isWaiting)
+            return shown.copy(waitingKey = waitingKey)
         }
         return State.Downloading(
             info.progress.getFloat(MapDownloadWorker.KEY_PROGRESS, 0f),
             info.progress.getLong(MapDownloadWorker.KEY_REMAINING_BYTES, 0),
-            isWaiting,
+            waitingKey,
         )
     }
 
@@ -309,9 +312,40 @@ internal class MapDownloads(private val context: Context) {
     }
 
     private companion object {
-        const val TAG = "map"
-        const val ID_TAG = "map:"
         const val WORK_PREFIX = "map-download:"
+    }
+}
+
+private const val TAG = "map"
+private const val ID_TAG = "map:"
+
+private val WorkInfo.downloadId: String? get() =
+    tags.firstOrNull { it.startsWith(ID_TAG) }?.removePrefix(ID_TAG)
+
+/** The work of a download, `work` when it is there already: over any network, or without mobile data over Wi-Fi. */
+internal fun downloadRequest(id: String, allowsMobileData: Boolean, work: UUID? = null): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<MapDownloadWorker>()
+        .setInputData(workDataOf(MapDownloadWorker.KEY_ID to id))
+        .setConstraints(
+            Constraints
+                .Builder()
+                .setRequiredNetworkType(if (allowsMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED)
+                .build(),
+        )
+        // As short as it can be: a download stopped for its network goes on soon after it has one.
+        .setBackoffCriteria(BackoffPolicy.LINEAR, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
+        .addTag(TAG)
+        .addTag(ID_TAG + id)
+        .apply { work?.let(::setId) }
+        .build()
+
+/**
+ * The downloads going on wait for the new network and stay the same works, so what they have downloaded is theirs. One
+ * that runs keeps its old network until it stops: over mobile data it stops itself (MapDownloadWorker).
+ */
+internal fun WorkManager.setNetwork(infos: List<WorkInfo>, allowsMobileData: Boolean) {
+    for (info in infos.filterNot { it.state.isFinished }) {
+        info.downloadId?.let { updateWork(downloadRequest(it, allowsMobileData, info.id)) }
     }
 }
 

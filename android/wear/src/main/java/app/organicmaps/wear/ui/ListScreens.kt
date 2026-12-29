@@ -381,7 +381,9 @@ private fun ListRows.settingsRow(
             choice(R.string.measurement_units, links.to(SettingChoice.UNITS)) { texts.units }
 
         ScreenLists.SettingsRow.MOBILE_DATA ->
-            toggle(R.string.mobile_data, settings.mobileData) { state.change(settings.copy(mobileData = it)) }
+            toggle(R.string.watch_maps_mobile_data, settings.mobileData) {
+                state.change(settings.copy(mobileData = it))
+            }
 
         ScreenLists.SettingsRow.HEALTH_CONNECT -> healthConnectRow(state)
 

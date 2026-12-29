@@ -2406,10 +2406,19 @@ asked first, over any screen (`CancelDownloadDialog` on both watches), with the 
 main one. A download over by itself under the question closes it.
 - A download goes on without its screen and without the app; it is in Maps.
 - Wherever a map to download is shown (Maps, the catalog, the maps a route needs, the card on the map) its second line
-  tells the same in the same words: its size; its progress; that it waits for a network; why it failed (no space with
-  how much to free, no network, not on the server, interrupted). In a row a tap retries, told in the line; on the card
-  the button beside the line does. A file the servers do not have is not offered again (`map_download::GetDownloadTap`,
+  tells the same in the same words: its size; its progress; that it waits for a network or for Wi-Fi; why it failed (no
+  space with how much to free, no network, not on the server, interrupted). In a row a tap retries, told in the line; on
+  the card the button beside the line does. A file the servers do not have is not offered again (`map_download::GetDownloadTap`,
   `GetFailureKey`).
+- "Maps over mobile data" (Settings, System) is on every watch and on by default; nothing is found out about LTE or a
+  SIM. Off, no map and no terrain comes over mobile data, the watch's own or the phone's: Wi-Fi and the copy from the
+  phone go on. A download then waits, "Waiting for Wi-Fi…" in place of "Waiting for the network…" (`GetWaitingKey`), and
+  goes on by itself. Changed while downloads go on or wait, it holds for them at once, and what has come is kept: on the
+  Apple Watch they move to the `URLSession` of the other choice, on Wear OS the same work gets the new constraint, and
+  one that runs over mobile data stops itself (it goes on 10 s after that stop at the earliest, WorkManager's least).
+- The Apple Watch tells the waiting by the download: no byte for 10 s (`IsSilent`), and the next byte ends it. A path
+  monitor finds no network on a real watch outside audio streaming and calls (Apple's TN3135), and a background session
+  does not tell that it waits. Wear OS knows its networks and tells at once.
 - A route being built, and a planned one, waits for the return after the crown on both watches: on Wear OS the build goes
   on there, on the Apple Watch once the app is back. Back from the map on Wear OS is the cross's step
   ([The way to a route](#the-way-to-a-route)).
