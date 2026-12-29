@@ -14,8 +14,16 @@ if [ -z "$SKIN_GENERATOR" ]; then
   SKIN_GENERATOR="$BUILD_DIR/skin_generator_tool"
 fi
 
+# Of libs/wearable/list_icons.cpp.
+LISTS=(
+  alpine_hut atm bank bar bus caravan_site drinking-water fuel hospital hotel parking peak pharmacy
+  playground police postbox recycling remains restaurant second_hand_shop shelter shop shop-bicycle supermarket theatre toilets
+  viewpoint wifi
+)
+
 QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" \
   python3 "$OMIM_PATH/tools/python/map_icons.py" "$OMIM_PATH/data" "$SKIN_GENERATOR" "$OMIM_PATH/data/symbols_watch" \
     --looks light dark neon roadster --pixels 36 --extra route-point-finish --styles \
     "default/include/*.mapcss" "outdoors/include/*.mapcss" "outdoors/watch_*/*.mapcss" \
-    "outdoors/neon/*.mapcss" "outdoors/roadster/*.mapcss"
+    "outdoors/neon/*.mapcss" "outdoors/roadster/*.mapcss" \
+    --lists "${LISTS[@]}"

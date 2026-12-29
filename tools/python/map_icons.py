@@ -27,43 +27,21 @@ GLYPH_IN_CIRCLE = 0.61
 HALO = 0.9
 QUIET_OPACITY = {"light": 0.7, "dark": 0.8, "neon": 0.7, "roadster": 0.7}
 
-COLORS = {
-    "water": "#0B9CC0",
-    "nature": "#2F8F4E",
-    "stay": "#7B52C7",
-    "food": "#DB7C1F",
-    "move": "#2B6BD1",
-    "sight": "#9A6237",
-    "serv": "#5C6F86",
-    "med": "#D13A3A",
-}
-NEON_COLORS = {
-    "water": "#45D0F5",
-    "nature": "#5BDB8C",
-    "stay": "#B99AFF",
-    "food": "#FFB454",
-    "move": "#7FB0FF",
-    "sight": "#E3B184",
-    "serv": "#B4C6DE",
-    "med": "#FF7A7A",
-}
-ROADSTER_COLORS = {
-    "water": "#62C6DE",
-    "nature": "#7CC98A",
-    "stay": "#C3A0EA",
-    "food": "#FFB454",
-    "move": "#8FB2F0",
-    "sight": "#E6B48C",
-    "serv": "#C9C2C0",
-    "med": "#FF8078",
-}
-# The folder of data/styles/default, what is under a small glyph, the colors of small glyphs, and the circle of the neon looks.
+# The folder of data/styles/default, what is under a small glyph, the column of colors.csv for small glyphs, and whether
+# the circles are dark with a rim, as in the neon looks.
 LOOKS = {
-    "light": ("light", "#FFFFFF", COLORS, None),
-    "dark": ("dark", "#14181C", ROADSTER_COLORS, None),
-    "neon": ("dark", "#07132F", NEON_COLORS, "#07132F"),
-    "roadster": ("dark", "#210A07", ROADSTER_COLORS, "#210A07"),
+    "light": ("light", "#FFFFFF", "circle", False),
+    "dark": ("dark", "#14181C", "roadster", False),
+    "neon": ("dark", "#07132F", "neon", True),
+    "roadster": ("dark", "#210A07", "roadster", True),
 }
+# The only glyphs of the lists: white, colored by the code.
+LISTS = "lists"
+
+
+def read_rows(data, name, key):
+    with open(data / ICONS / name, newline="") as f:
+        return {row[key]: row for row in csv.DictReader(f)}
 
 
 def style_icons(data, patterns):
@@ -88,16 +66,16 @@ def draw(data, glyph, x, y, size, ink, hole, stroke=0):
     )
 
 
-def circle_icon(data, look, group, glyph, size):
-    _, _, _, surface = LOOKS[look]
+def circle_icon(data, look, colors, group, glyph, size):
+    _, _, column, is_dark = LOOKS[look]
     r = size / 2
-    if surface:
-        ink, fill = LOOKS[look][2][group], surface
+    if is_dark:
+        ink, fill = colors[group][column], colors["surface"][column]
         edge, opacity = ink, 1
     else:
-        ink, fill = "#FFFFFF", COLORS[group]
+        ink, fill = "#FFFFFF", colors[group]["circle"]
         edge, opacity = ink, 0.85
-    width = r * (0.11 if surface else 0.07)
+    width = r * (0.11 if is_dark else 0.07)
     return (
         f'<circle cx="{r}" cy="{r}" r="{r - width / 2:.3f}" fill="{fill}"/>'
         + draw(data, glyph, r, r, size * GLYPH_IN_CIRCLE, ink, fill)
@@ -106,12 +84,12 @@ def circle_icon(data, look, group, glyph, size):
     )
 
 
-def small_icon(data, look, group, glyph, size):
-    _, halo, colors, _ = LOOKS[look]
+def small_icon(data, look, colors, group, glyph, size):
+    _, halo, column, _ = LOOKS[look]
     glyph_size = size - 2 * HALO
     c = size / 2
     return f'<g opacity="0.85">{draw(data, glyph, c, c, glyph_size, halo, halo, HALO)}</g>' + draw(
-        data, glyph, c, c, glyph_size, colors[group], halo
+        data, glyph, c, c, glyph_size, colors[group][column], halo
     )
 
 
@@ -119,7 +97,11 @@ def default_svg(data, look, name):
     return (data / STYLES / "default" / LOOKS[look][0] / "symbols" / f"{name}.svg").read_text()
 
 
-def make_svg(data, look, name, rows):
+def wrap_svg(size, body):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">{body}</svg>'
+
+
+def make_svg(data, look, colors, name, rows):
     if AS_IS.match(name):
         return default_svg(data, look, name)
     base, kind = re.fullmatch(r"(.*)-(xs|s|m|l)", name).groups() if name != "zero-icon" else (name, "m")
@@ -135,11 +117,11 @@ def make_svg(data, look, name, rows):
         return f'{svg[: head.end()]}<g opacity="{QUIET_OPACITY[look]}">{svg[head.end() :].replace("</svg>", "</g></svg>")}'
     if kind == "m":
         size = int(row["size"] or CIRCLE_SIZE)
-        body = circle_icon(data, look, group, row["glyph"], size)
+        body = circle_icon(data, look, colors, group, row["glyph"], size)
     else:
         size = SMALL_SIZES.get(name, SMALL_SIZE)
-        body = small_icon(data, look, group, row["small_glyph"] or row["glyph"], size)
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">{body}</svg>'
+        body = small_icon(data, look, colors, group, row["small_glyph"] or row["glyph"], size)
+    return wrap_svg(size, body)
 
 
 def pack_png(path):
@@ -179,6 +161,25 @@ def pack_png(path):
             f.write(struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data)))
 
 
+def write_atlas(skin_generator, out, pixels, svgs):
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, svg in svgs.items():
+            (Path(tmp) / f"{name}.svg").write_text(svg)
+        subprocess.run(
+            [
+                skin_generator,
+                f"--symbolWidth={pixels}",
+                f"--symbolHeight={pixels}",
+                f"--symbolsDir={tmp}",
+                f"--skinName={out}/basic",
+                "--skinSuffix=",
+            ],
+            check=True,
+        )
+    pack_png(out / "symbols.png")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path, help="the data folder")
@@ -188,30 +189,24 @@ def main():
     parser.add_argument("--pixels", type=int, required=True, help="width of an 18 units wide symbol, 36 for xhdpi")
     parser.add_argument("--styles", nargs="+", required=True, help="patterns of the .mapcss files in data/styles")
     parser.add_argument("--extra", nargs="*", default=[], help="symbols that no style has, drawn by the code")
+    parser.add_argument("--lists", nargs="*", default=[], help=f"icons whose white glyphs go to {LISTS}/")
+    parser.add_argument("--list-pixels", type=int, default=64, help="width of a glyph of --lists")
     args = parser.parse_args()
 
-    with open(args.data / ICONS / "icons.csv", newline="") as f:
-        rows = {row["icon"]: row for row in csv.DictReader(f)}
+    rows = read_rows(args.data, "icons.csv", "icon")
+    colors = read_rows(args.data, "colors.csv", "group")
     names = sorted(style_icons(args.data, args.styles).union(args.extra))
 
     for look in args.looks:
-        out = args.out / look
-        out.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory() as tmp:
-            for name in names:
-                (Path(tmp) / f"{name}.svg").write_text(make_svg(args.data, look, name, rows))
-            subprocess.run(
-                [
-                    args.skin_generator,
-                    f"--symbolWidth={args.pixels}",
-                    f"--symbolHeight={args.pixels}",
-                    f"--symbolsDir={tmp}",
-                    f"--skinName={out}/basic",
-                    "--skinSuffix=",
-                ],
-                check=True,
-            )
-        pack_png(out / "symbols.png")
+        svgs = {name: make_svg(args.data, look, colors, name, rows) for name in names}
+        write_atlas(args.skin_generator, args.out / look, args.pixels, svgs)
+    if args.lists:
+        size = CIRCLE_SIZE
+        svgs = {
+            name: wrap_svg(size, draw(args.data, rows[name]["glyph"], size / 2, size / 2, size, "#FFFFFF", "#000000"))
+            for name in args.lists
+        }
+        write_atlas(args.skin_generator, args.out / LISTS, args.list_pixels, svgs)
 
 
 if __name__ == "__main__":
