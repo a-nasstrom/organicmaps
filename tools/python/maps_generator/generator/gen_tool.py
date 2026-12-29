@@ -53,6 +53,7 @@ class GenTool:
         "output": str,
         "planet_version": str,
         "popular_places_data": str,
+        "ready_world_coasts": str,
         "srtm_path": str,
         "transit_path": str,
         "world_roads_path": str,

@@ -1430,7 +1430,7 @@ struct Labels
   };
   struct Badge
   {
-    int32_t m_symbol = 0;
+    bool m_isDot = false;
     m2::PointF m_center;
   };
 
@@ -1494,7 +1494,9 @@ struct Labels
     for (int32_t i = integer(); i > 0; --i)
     {
       Badge badge;
-      badge.m_symbol = integer();
+      uint8_t isDot = 0;
+      read(isDot);
+      badge.m_isDot = isDot != 0;
       badge.m_center = point();
       skip(4);  // the radius, the symbol's size and the colors
       m_badges.push_back(badge);
@@ -1697,29 +1699,29 @@ UNIT_TEST(WearBridge_MapLabelsOfAnOuting)
   TEST(map.SetOuting(outing), ());
   TEST(!map.SetOuting(outing), ("The same again places nothing"));
   Labels const during(map.PlaceOverlays(view, measurer));
-  TEST(during.m_icons.empty() && during.m_texts.empty(), (during.m_icons.size(), during.m_texts.size()));
+  // Only the icons of the places a hiker needs.
+  TEST(during.m_texts.empty() && during.m_badges.empty(), (during.m_texts.size(), during.m_badges.size()));
+  TEST_LESS(during.m_icons.size(), before.m_icons.size(), ());
   for (auto const & icon : before.m_icons)
   {
     // Unless a shown one is there now.
     auto const isNear = [&](auto const & shown) { return shown.m_center.Length(icon) < 100; };
     if (std::none_of(during.m_capsules.begin(), during.m_capsules.end(), isNear) &&
-        std::none_of(during.m_badges.begin(), during.m_badges.end(), isNear))
+        std::none_of(during.m_icons.begin(), during.m_icons.end(),
+                     [&](m2::PointF const & shown) { return shown.Length(icon) < 100; }))
       TEST(!isFound(icon), (icon));
   }
   for (auto const & capsule : during.m_capsules)
     TEST(isFound(capsule.m_center), (capsule.m_text));
-  for (auto const & badge : during.m_badges)
-  {
-    TEST(isFound(badge.m_center), (badge.m_symbol));
-    TEST_GREATER_OR_EQUAL(badge.m_symbol, 0, ());
-  }
+  for (auto const & icon : during.m_icons)
+    TEST(isFound(icon), (icon));
   // The finish of a route in Roadster is a dot: no symbol.
   auto const at = [&](double lon) { return mercator::FromLatLon(view.m_lat, lon); };
   map.SetStyle(true /* outdoors */, wearable::View::Roadster);
   map.SetRoute({at(view.m_lon), at(view.m_lon + 0.001)}, {});
   Labels const guided(map.PlaceOverlays(view, measurer));
   TEST_EQUAL(guided.m_badges.size(), 1, ());
-  TEST_EQUAL(guided.m_badges[0].m_symbol, -1, ());
+  TEST(guided.m_badges[0].m_isDot, ());
   map.SetRoute({}, {});
   // A mark dropped on the outing: a badge at once.
   map.SetOutingMarks({at(view.m_lon + 0.001)});

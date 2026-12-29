@@ -13,6 +13,7 @@ from typing import Dict
 from typing import List
 from typing import Optional
 from typing import Set
+from typing import Tuple
 from typing import Type
 from typing import Union
 
@@ -324,6 +325,29 @@ class PathProvider:
 COUNTRIES_NAMES = set(get_all_countries_list(PathProvider.borders_path()))
 
 
+def poly_rect(path: AnyStr) -> Tuple[float, float, float, float]:
+    with open(path) as f:
+        points = [tuple(map(float, xy)) for line in f if len(xy := line.split()) == 2 and line[0].isspace()]
+    lons, lats = zip(*points)
+    return min(lons), min(lats), max(lons), max(lats)
+
+
+def with_neighbours(borders: AnyStr, polys: List[AnyStr]) -> List[AnyStr]:
+    """Adds borders around the given ones. The generator splits features between the borders it knows by coarse
+    cells: without neighbours a map gets a strip of the foreign land, and no transitions between maps are found."""
+    margin = 0.5  # Wider than a cell.
+    rects = [poly_rect(os.path.join(borders, poly)) for poly in polys]
+    res = []
+    for poly in sorted(f for f in os.listdir(borders) if f.endswith(".poly")):
+        left, bottom, right, top = poly_rect(os.path.join(borders, poly))
+        if poly in polys or any(
+            left < r[2] + margin and right > r[0] - margin and bottom < r[3] + margin and top > r[1] - margin
+            for r in rects
+        ):
+            res.append(poly)
+    return res
+
+
 class Env:
     """
     Env provides a generation environment. It sets up instruments and paths,
@@ -527,11 +551,8 @@ class Env:
     def setup_borders(self):
         temp_borders = self.paths.generation_borders_path
         borders = PathProvider.borders_path()
-        for x in self.countries:
-            if x in WORLDS_NAMES:
-                continue
-
-            poly = f"{x}.poly"
+        polys = [f"{x}.poly" for x in self.countries if x not in WORLDS_NAMES]
+        for poly in with_neighbours(borders, polys):
             make_symlink(os.path.join(borders, poly), os.path.join(temp_borders, poly))
         make_symlink(temp_borders, os.path.join(self.paths.draft_path, "borders"))
 

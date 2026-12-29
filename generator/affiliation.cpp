@@ -5,6 +5,7 @@
 
 #include "geometry/mercator.hpp"
 
+#include "base/stl_helpers.hpp"
 #include "base/thread_pool_computational.hpp"
 
 #include <functional>
@@ -314,5 +315,39 @@ bool SingleAffiliation::HasCountryByName(std::string const & name) const
 std::vector<std::string> SingleAffiliation::GetAffiliations(m2::PointD const &) const
 {
   return {m_filename};
+}
+
+SeaAffiliation::SeaAffiliation(AffiliationInterface const & affiliation, std::vector<Cell> hidden)
+  : m_affiliation(affiliation)
+  , m_hidden(std::move(hidden))
+{
+  // Do not take the neighbors which only touch a cell.
+  double constexpr kTouch = 1e-4;
+  for (auto & cell : m_hidden)
+    cell.m_rect.Inflate(-std::min(kTouch, cell.m_rect.SizeX() / 2), -std::min(kTouch, cell.m_rect.SizeY() / 2));
+}
+
+std::vector<std::string> SeaAffiliation::GetAffiliations(FeatureBuilder const & fb) const
+{
+  auto result = m_affiliation.GetAffiliations(fb);
+  for (auto const & cell : m_hidden)
+  {
+    if (!cell.m_rect.IsIntersect(fb.GetLimitRect()))
+      continue;
+    for (auto const & country : cell.m_countries)
+      if (HasCountryByName(country) && !base::IsExist(result, country))
+        result.push_back(country);
+  }
+  return result;
+}
+
+std::vector<std::string> SeaAffiliation::GetAffiliations(m2::PointD const & point) const
+{
+  return m_affiliation.GetAffiliations(point);
+}
+
+bool SeaAffiliation::HasCountryByName(std::string const & name) const
+{
+  return m_affiliation.HasCountryByName(name);
 }
 }  // namespace feature

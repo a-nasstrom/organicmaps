@@ -903,6 +903,32 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeLooks(): IntArray
 
+    /**
+     * The map's icon of a kind of place ahead for the lists (wearable::GetListIcon): its group and the rect of its
+     * glyph in [nativeListGlyphsPng]; empty for the user's marks, the stops and the finish.
+     */
+    @JvmStatic
+    external fun nativeAheadIcon(kind: Int): IntArray
+
+    /** The same for a category of the search, by its key. */
+    @JvmStatic
+    external fun nativeCategoryIcon(key: String): IntArray
+
+    /** Of a group in a view (wearable::GetIconColors): the circle, its rim, the glyph, and the glyph alone on black. */
+    @JvmStatic
+    external fun nativeIconColors(view: Int, group: Int): IntArray
+
+    /** Share of the circle's size, as the width of its rim. */
+    @JvmStatic
+    external fun nativeIconGlyphSize(): Double
+
+    @JvmStatic
+    external fun nativeIconRimWidth(view: Int): Double
+
+    /** The white glyphs of the lists' icons. */
+    @JvmStatic
+    external fun nativeListGlyphsPng(): ByteArray
+
     /** Meters on the ground in a pixel of the flat map at the latitude (wearable::GetMetersPerPixel). */
     @JvmStatic
     external fun nativeMetersPerPx(lat: Double, zoom: Double, tileSizePx: Int): Double

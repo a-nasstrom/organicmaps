@@ -23,7 +23,7 @@ public:
   virtual m2::PointF Measure(std::string const & text, float fontSize) const = 0;
 };
 
-// Icon rects in the symbols atlas (data/symbols/<density>/<style>/symbols.xml and symbols.png).
+// Icon rects in the symbols atlas (data/symbols_watch/<view>/symbols.xml and symbols.png).
 class SymbolAtlas
 {
 public:

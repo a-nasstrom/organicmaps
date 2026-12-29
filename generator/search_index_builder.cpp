@@ -16,6 +16,7 @@
 #include "indexer/feature_algo.hpp"
 #include "indexer/feature_visibility.hpp"
 #include "indexer/features_vector.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/postcodes_matcher.hpp"
 #include "indexer/road_shields_parser.hpp"
 #include "indexer/scales_patch.hpp"
@@ -438,6 +439,38 @@ std::optional<uint32_t> MatchObjectByName(std::string_view keyName, std::vector<
   return {};
 }
 
+// Reads only the objects which addresses are matched with: most of the features around an address are buildings.
+class AddressContext : public search::MwmContextBase
+{
+public:
+  AddressContext(MwmValue & value, MwmSet::MwmId const & mwmId, std::vector<bool> const & isTarget)
+    : MwmContextBase(value, mwmId)
+    , m_isTarget(isTarget)
+  {}
+
+  std::unique_ptr<FeatureType> GetFeature(uint32_t index) const override
+  {
+    return m_isTarget[index] ? MwmContextBase::GetFeature(index) : nullptr;
+  }
+
+  m2::PointD GetCenter(uint32_t index) const { return feature::GetCenter(*MwmContextBase::GetFeature(index)); }
+
+private:
+  std::vector<bool> const & m_isTarget;
+};
+
+// The objects which ReverseGeocoderBase::GetNearbyStreets and GetNearbyPlaces look for.
+std::vector<bool> GetAddressTargets(FilesContainerR const & container, uint32_t featuresCount)
+{
+  auto const & isStreetOrSquare = ftypes::IsStreetOrSquareChecker::Instance();
+  auto const & isLocality = ftypes::IsLocalityChecker::Instance();
+  auto const & isSuburb = ftypes::IsSuburbChecker::Instance();
+  std::vector<bool> result(featuresCount);
+  FeaturesVectorTest(container).GetVector().ForEach([&](FeatureType & ft, uint32_t index)
+  { result[index] = ft.HasName() && (isStreetOrSquare(ft) || isLocality(ft) || isSuburb(ft)); });
+  return result;
+}
+
 void BuildAddressTable(FilesContainerR & container, std::string const & addressDataFile, Writer & streetsWriter,
                        Writer & placesWriter, uint32_t threadsCount)
 {
@@ -457,7 +490,9 @@ void BuildAddressTable(FilesContainerR & container, std::string const & addressD
 
   // Thread-safe, because GetNearbyStreets/Places use only constant checkers from the ReverseGeocoder.
   search::ReverseGeocoderBase reverseGeocoder;
-  std::vector<std::unique_ptr<search::MwmContext>> contexts(threadsCount);
+  std::vector<MwmSet::MwmHandle> handles(threadsCount);
+  std::vector<std::unique_ptr<AddressContext>> contexts(threadsCount);
+  auto const isTarget = GetAddressTargets(container, featuresCount);
 
   std::atomic<uint32_t> address = 0;
   std::atomic<uint32_t> missing = 0;
@@ -466,18 +501,26 @@ void BuildAddressTable(FilesContainerR & container, std::string const & addressD
   double constexpr kStreetRadiusM = 2000;
   double constexpr kPlaceRadiusM = 4000;
 
+  uint32_t constexpr kFeaturesPart = 1024;
+  std::atomic<uint32_t> nextFeature = 0;
+
   std::vector<uint32_t> streets(featuresCount, kInvalidFeatureId);
   std::vector<uint32_t> places(featuresCount, kInvalidFeatureId);
 
   // Thread working function.
   auto const fn = [&](uint32_t threadIdx)
   {
-    auto const fc = static_cast<uint64_t>(featuresCount);
-    auto const beg = static_cast<uint32_t>(fc * threadIdx / threadsCount);
-    auto const end = static_cast<uint32_t>(fc * (threadIdx + 1) / threadsCount);
-
-    for (uint32_t i = beg; i < end; ++i)
+    // Addresses are not spread evenly over the features: the threads take them in small parts.
+    for (uint32_t i = 0, end = 0;; ++i)
     {
+      if (i == end)
+      {
+        i = nextFeature.fetch_add(kFeaturesPart);
+        end = i + kFeaturesPart;
+      }
+      if (i >= featuresCount)
+        return;
+
       auto const street = addrs[i].Get(feature::AddressData::Type::Street);
       auto const place = addrs[i].Get(feature::AddressData::Type::Place);
       if (street.empty() && place.empty())
@@ -487,9 +530,7 @@ void BuildAddressTable(FilesContainerR & container, std::string const & addressD
 
       std::optional<uint32_t> streetId, placeId;
 
-      auto ft = contexts[threadIdx]->GetFeature(i);
-      CHECK(ft, ());
-      auto const center = feature::GetCenter(*ft);
+      auto const center = contexts[threadIdx]->GetCenter(i);
 
       if (!street.empty())
       {
@@ -526,8 +567,8 @@ void BuildAddressTable(FilesContainerR & container, std::string const & addressD
   std::vector<std::thread> threads;
   for (uint32_t i = 0; i < threadsCount; ++i)
   {
-    auto handle = dataSource.GetMwmHandleById(mwmId);
-    contexts[i] = std::make_unique<search::MwmContext>(std::move(handle));
+    handles[i] = dataSource.GetMwmHandleById(mwmId);
+    contexts[i] = std::make_unique<AddressContext>(*handles[i].GetValue(), mwmId, isTarget);
     threads.emplace_back(fn, i);
   }
 

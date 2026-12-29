@@ -64,8 +64,8 @@ UNIT_TEST(MapLabels_Forms)
   {
     TEST(GetLabelForm(kind, true /* isOuting */) == form, (kind));
     // Looking at the map without an outing: as it was.
-    if (form == OverlayForm::Badge)
-      TEST_EQUAL(DebugPrint(GetBadgeSymbol(kind)), DebugPrint(kind), ());
+    if (IsPlaceBadge(kind))
+      TEST_EQUAL(DebugPrint(GetPlaceKind(kind)), DebugPrint(kind), ());
     TEST(GetLabelForm(kind, false /* isOuting */) == OverlayForm::Plain, (kind));
   }
 }
@@ -102,6 +102,8 @@ UNIT_TEST(MapLabels_DressForOuting)
       TEST_EQUAL(overlay.m_textOffsetY, overlay.m_kind == OverlayKind::SavedPlace ? 7 : 0, (overlay.m_kind));
       break;
     case OverlayForm::Badge:
+      if (IsPlaceBadge(overlay.m_kind))
+        break;
       TEST_EQUAL(overlay.m_fillColor, look.m_badge, (overlay.m_kind));
       TEST_EQUAL(overlay.m_textStyle.m_color, look.m_badgeSymbol, (overlay.m_kind));
       break;
@@ -109,13 +111,35 @@ UNIT_TEST(MapLabels_DressForOuting)
   }
 }
 
-// Roadster's badges are dots; the route's points stay in the form they came in.
+// A place is its icon of the map in the circle, at any zoom.
+UNIT_TEST(MapLabels_PlaceIcons)
+{
+  TEST_EQUAL(GetPlaceIcon(OverlayKind::Water, "drinking-water-s"), "drinking-water-m", ());
+  TEST_EQUAL(GetPlaceIcon(OverlayKind::Shelter, "alpine_hut-m"), "alpine_hut-m", ());
+  TEST_EQUAL(GetPlaceIcon(OverlayKind::Shelter, "alpine_hut-xs"), "alpine_hut-m", ());
+  TEST_EQUAL(GetPlaceIcon(OverlayKind::Water, ""), "drinking-water-m", ());
+  TEST_EQUAL(GetPlaceIcon(OverlayKind::Toilets, ""), "toilets-m", ());
+  TEST_EQUAL(GetPlaceIcon(OverlayKind::Shelter, ""), "shelter-m", ());
+
+  FakeMeasurer const measurer;
+  for (auto const view : {View::Light, View::Roadster})
+  {
+    std::vector<Overlay> overlays = {MakeOverlay(OverlayKind::Shelter)};
+    overlays[0].m_symbol = "alpine_hut-s";
+    DressForOuting(overlays, {view, 10, 0}, measurer);
+    TEST_EQUAL(overlays[0].m_form, OverlayForm::Badge, (view));
+    TEST_EQUAL(overlays[0].m_symbol, "alpine_hut-m", (view));
+    TEST(!overlays[0].m_isDot, (view));
+  }
+}
+
+// Roadster's marks are dots; the route's points stay in the form they came in.
 UNIT_TEST(MapLabels_Dots)
 {
   FakeMeasurer const measurer;
   for (auto const view : {View::Light, View::Dark, View::NeonBlue, View::Roadster})
   {
-    std::vector<Overlay> overlays = {MakeOverlay(OverlayKind::Water), MakeOverlay(OverlayKind::RoutePoint),
+    std::vector<Overlay> overlays = {MakeOverlay(OverlayKind::Mark), MakeOverlay(OverlayKind::RoutePoint),
                                      MakeOverlay(OverlayKind::Place)};
     overlays[1].m_form = OverlayForm::Badge;
     overlays[1].m_isDot = true;

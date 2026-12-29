@@ -3,12 +3,14 @@
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
 
+#include "wearable/list_icons.hpp"
 #include "wearable/phone_route.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/workout_route.hpp"
 
 #include "platform/distance.hpp"
 
+#import "MWMWatchMapIcon.h"
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
 #import "MWMWatchRouter.h"
@@ -893,6 +895,24 @@ UNIT_TEST(WatchBridge_MinimalPanelColor)
   TEST_EQUAL([MWMWatchMinimalPanel colorOfState:MWMWatchMinimalStateUsual inView:MWMWatchViewNeonBlue], 0, ());
 }
 
+UNIT_TEST(WatchBridge_MapIcons)
+{
+  using namespace wearable;
+  auto * water = [MWMWatchMapIcon iconOfAhead:MWMWatchAheadKindWater];
+  TEST(water, ());
+  TEST_EQUAL(CGImageGetWidth(water.glyph), 64, ());
+  TEST_EQUAL(CGImageGetHeight(water.glyph), 64, ());
+  TEST(![MWMWatchMapIcon iconOfAhead:MWMWatchAheadKindFinish], ());
+  TEST([MWMWatchMapIcon iconOfCategory:@"category_eat"], ());
+  TEST(![MWMWatchMapIcon iconOfCategory:@"category_unknown"], ());
+  auto const colors = [water colorsInView:MWMWatchViewNeonBlue];
+  auto const expected = GetIconColors(View::NeonBlue, IconGroup::Water);
+  TEST_EQUAL(colors.surface, expected.m_surface, ());
+  TEST_EQUAL(colors.rim, expected.m_rim, ());
+  TEST_EQUAL(colors.glyph, expected.m_glyph, ());
+  TEST_EQUAL(colors.rimWidth, GetIconRimWidth(View::NeonBlue), ());
+}
+
 UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
 {
   for (int flags = 0; flags < 16; ++flags)
@@ -1002,8 +1022,7 @@ UNIT_TEST(WatchBridge_MapLabels)
   cpu_render::PlacedOverlays placed;
   placed.m_texts = {text, text};
   placed.m_capsules = {capsule};
-  // The finish as a dot has no symbol of the places ahead.
-  placed.m_badges = {{OverlayKind::Toilets, {30, 40}, 12, 15, 0xFF111111, 0xFF222222},
+  placed.m_badges = {{OverlayKind::Mark, {30, 40}, 12, 15, 0xFF111111, 0xFF222222},
                      {OverlayKind::Mark, {1, 2}},
                      {OverlayKind::RoutePoint, {3, 4}, 5, 6, 0xFF333333, 0xFF444444, true /* isDot */}};
 
@@ -1026,13 +1045,11 @@ UNIT_TEST(WatchBridge_MapLabels)
   TEST_EQUAL(labels.badges.count, 3, ());
   TEST(!labels.badges[0].isDot && !labels.badges[1].isDot && labels.badges[2].isDot, ());
   TEST_EQUAL(labels.badges[2].symbolSizePx, 6, ());
-  TEST_EQUAL(labels.badges[0].symbol, MWMWatchAheadKindToilets, ());
   TEST_EQUAL(labels.badges[0].centerPx.y, 40, ());
   TEST_EQUAL(labels.badges[0].radiusPx, 12, ());
   TEST_EQUAL(labels.badges[0].symbolSizePx, 15, ());
   TEST_EQUAL(labels.badges[0].fillArgb, 0xFF111111, ());
   TEST_EQUAL(labels.badges[0].symbolArgb, 0xFF222222, ());
-  TEST_EQUAL(labels.badges[1].symbol, MWMWatchAheadKindMark, ());
   TEST(!labels.wayName, ());
 
   placed.m_wayName = capsule;

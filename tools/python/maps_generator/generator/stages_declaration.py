@@ -43,6 +43,11 @@ def is_accepted(env: Env, stage: Type[Stage]) -> bool:
     return env.is_accepted_stage(stage)
 
 
+def _threads_per_map(env: Env) -> int:
+    # The long stages of a map use many threads: a few maps share all the cores.
+    return max(1, settings.THREADS_COUNT // len(env.get_tmp_mwm_names()))
+
+
 @outer_stage
 class StageDownloadAndConvertPlanet(Stage):
     def apply(self, env: Env, force_download: bool = True, **kwargs):
@@ -190,6 +195,7 @@ class StageIndex(Stage):
                     "us_postcodes_dataset": settings.US_POSTCODES_URL,
                 }
             )
+            kwargs["threads_count"] = _threads_per_map(env)
             steps.step_index(env, country, **kwargs)
 
 
@@ -247,6 +253,7 @@ class StageDescriptions(Stage):
 @country_stage
 class StageRouting(Stage):
     def apply(self, env: Env, country, **kwargs):
+        kwargs["threads_count"] = _threads_per_map(env)
         steps.step_routing(env, country, **kwargs)
 
 

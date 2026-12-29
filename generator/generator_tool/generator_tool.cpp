@@ -68,6 +68,9 @@ char const * GetDataPathHelp()
 DEFINE_bool(make_coasts, false, "Create intermediate file with coasts data.");
 DEFINE_bool(fail_on_coasts, false, "Stop and exit with '255' code if some coastlines are not merged.");
 DEFINE_bool(emit_coasts, false, "Push coasts features from intermediate file to out files/countries.");
+DEFINE_string(
+    ready_world_coasts, "",
+    "WorldCoasts.mwm from another build which the maps are used with: they get all the sea it hides for them.");
 
 // Generator settings and paths.
 DEFINE_string(osm_file_name, "", "Input osm area file.");
@@ -230,6 +233,7 @@ MAIN_WITH_ERROR_HANDLING([](int argc, char ** argv)
   genInfo.m_createWorld = FLAGS_generate_world;
   genInfo.m_makeCoasts = FLAGS_make_coasts;
   genInfo.m_emitCoasts = FLAGS_emit_coasts;
+  genInfo.m_readyWorldCoastsFilename = FLAGS_ready_world_coasts;
   genInfo.m_fileName = FLAGS_output;
   genInfo.m_idToWikidataFilename = FLAGS_idToWikidata;
   genInfo.m_complexHierarchyFilename = FLAGS_complex_hierarchy_data;
@@ -484,7 +488,7 @@ MAIN_WITH_ERROR_HANDLING([](int argc, char ** argv)
       if (FLAGS_make_cross_mwm)
       {
         BuildRoutingCrossMwmSection(path, dataFile, country, genInfo.m_intermediateDir, *countryParentGetter,
-                                    osmToFeatureFilename);
+                                    osmToFeatureFilename, threadsCount);
       }
 
       if (FLAGS_make_transit_cross_mwm)

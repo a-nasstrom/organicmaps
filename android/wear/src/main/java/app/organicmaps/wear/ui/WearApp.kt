@@ -44,6 +44,7 @@ internal fun WearApp(state: AppState) {
             CompositionLocalProvider(
                 LocalMainActions provides state.mainActions,
                 LocalPalette provides Palette.of(state.view),
+                LocalMapView provides state.view,
                 LocalMovesOn provides (state.ambient == null && !reducesMotion),
             ) {
                 Screens(state)

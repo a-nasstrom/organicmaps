@@ -30,44 +30,12 @@ struct SearchScreen: View {
         ForEach(WatchSearch.categoryKeys, id: \.self) { key in
           // As the phone: the category's name and a space is its query.
           NavigationLink(value: Screen.searchResults(L(key) + " ", isCategory: true)) {
-            MarqueeLabel(L(key), systemImage: Self.symbol(of: key))
+            MarqueeLabel(L(key), systemImage: "magnifyingglass", mapIcon: .of(category: key))
           }
         }
       }
     }
     .screenTitle(L("search"))
-  }
-
-  /// In place of the phone's category icons.
-  static func symbol(of key: String) -> String {
-    switch key {
-    case "category_eat": "fork.knife"
-    case "category_hotel": "bed.double"
-    case "category_food": "cart"
-    case "category_tourism": "camera"
-    case "category_wifi": "wifi"
-    case "category_transport": "bus"
-    case "category_fuel": "fuelpump"
-    case "category_parking": "parkingsign"
-    case "category_shopping": "bag"
-    case "category_secondhand": "tshirt"
-    case "category_atm": "banknote"
-    case "category_nightlife": "wineglass"
-    case "category_children": "figure.2.and.child.holdinghands"
-    case "category_bank": "building.columns"
-    case "category_entertainment": "theatermasks"
-    case "category_water": "drop"
-    case "category_hospital": "cross.case"
-    case "category_pharmacy": "pills"
-    case "category_recycling": "arrow.3.trianglepath"
-    case "category_rv": "car.side"
-    case "category_police": "shield"
-    case "category_toilet": "toilet"
-    case "category_shelter": "house.lodge"
-    case "category_bicycle": "bicycle"
-    case "category_post": "envelope"
-    default: "magnifyingglass"
-    }
   }
 }
 

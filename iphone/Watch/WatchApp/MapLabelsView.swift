@@ -124,7 +124,7 @@ private struct MapLabelsCanvas: View, Equatable {
       context.fill(Path(ellipseIn: inner), with: .color(Color(argb: badge.symbolArgb)))
       return
     }
-    var symbol = context.resolve(Image(systemName: badge.symbol.image))
+    var symbol = context.resolve(Image(systemName: WatchAheadKind.mark.image))
     symbol.shading = .color(Color(argb: badge.symbolArgb))
     // Within its square, in its own proportions.
     let fit = badge.symbolSizePx / max(symbol.size.width, symbol.size.height)

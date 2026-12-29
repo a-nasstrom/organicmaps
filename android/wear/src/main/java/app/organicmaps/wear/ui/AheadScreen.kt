@@ -7,11 +7,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
+import app.organicmaps.wear.map.MapIcon
 import app.organicmaps.wear.route.AheadKind
 import app.organicmaps.wear.route.AheadPoint
 import app.organicmaps.wear.route.Navigator
@@ -31,7 +31,7 @@ internal fun AheadScreen(state: AppState, onShow: () -> Unit, onClose: () -> Uni
     }
 }
 
-/** A place ahead: its sign in its kind's color, its name or kind, the distance, the time and the climbing to it. */
+/** A place ahead: its icon of the map or its sign, its name or kind, the distance, the time and the climbing to it. */
 internal fun ListRows.aheadRow(state: AppState, point: AheadPoint, onShow: () -> Unit) {
     row { modifier, transformation ->
         val context = LocalContext.current
@@ -44,7 +44,11 @@ internal fun ListRows.aheadRow(state: AppState, point: AheadPoint, onShow: () ->
             },
             modifier = modifier,
             transformation = transformation,
-            icon = { Icon(painterResource(point.kind.icon), contentDescription = null) },
+            icon = {
+                val kind = point.kind
+                MapIcon.of(kind)?.let { MapIconView(it, LIST_ICON) }
+                    ?: kind.sign?.let { Icon(painterResource(it), contentDescription = null, tint = aheadColor(kind)) }
+            },
             label = { Marquee(title) },
             secondaryLabel =
                 way?.let {
@@ -58,7 +62,6 @@ internal fun ListRows.aheadRow(state: AppState, point: AheadPoint, onShow: () ->
                         Marquee(parts.joinToString("  "))
                     }
                 },
-            colors = ButtonDefaults.filledTonalButtonColors(iconColor = aheadColor(point.kind)),
         )
     }
 }
@@ -75,7 +78,7 @@ private fun routeName(navigator: Navigator, point: AheadPoint): String? = when (
     else -> null
 }
 
-/** The watchOS app's colors of the kinds. */
+/** Of the notice of a place ahead, and of the signs that are not of the map: the watchOS app's colors. */
 internal fun aheadColor(kind: AheadKind): Color = when (kind) {
     AheadKind.WATER -> Color(0xFF64D2FF)
     AheadKind.TOILETS -> Color(0xFF0A84FF)

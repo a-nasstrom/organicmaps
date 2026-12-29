@@ -2249,7 +2249,9 @@ UNIT_TEST(WorkoutSession_FloorAfterSilentStop)
   live.Tick(kMonoStart + 81, kWallStart + 81'000);
   auto const contents = Read(path);
   TEST(contents, ());
-  TEST_EQUAL(std::get<Fix>(contents->m_records.back().m_data).m_speed, std::optional<double>(1.4), ());
+  auto const speed = std::get<Fix>(contents->m_records.back().m_data).m_speed;
+  TEST(speed, ());
+  TEST_ALMOST_EQUAL_ABS(*speed, 1.4, 1e-9, ());
   TEST_GREATER_OR_EQUAL(contents->m_records.back().m_timeMs, 80'000, ());
   TEST_EQUAL(WorkoutSession::Replay(*contents)->GetSnapshot(81), snapshot, ());
   std::filesystem::remove(path);

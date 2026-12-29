@@ -165,7 +165,7 @@ private fun Step(step: GuidanceStep) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
-            Icon(
+            step.mapIcon?.let { MapIconView(it, SIGN, isOutline = true) } ?: Icon(
                 painterResource(step.icon),
                 contentDescription = null,
                 modifier = Modifier.size(SIGN),
@@ -252,9 +252,14 @@ internal data class GlanceContent(val step: GuidanceStep?, val state: Navigation
 
 @Composable
 private fun color(step: GuidanceStep): Color = when (step.tone) {
-    GuidanceStep.Tone.PLACE -> (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: DIM
+    GuidanceStep.Tone.PLACE ->
+        step.mapIcon?.colors(LocalMapView.current)?.onBlack
+            ?: (step as? GuidanceStep.Near)?.let { aheadColor(it.point.kind) } ?: DIM
+
     GuidanceStep.Tone.GOOD -> palette.good
+
     GuidanceStep.Tone.NOTICE -> palette.accent
+
     GuidanceStep.Tone.WARNING -> palette.danger
 }
 

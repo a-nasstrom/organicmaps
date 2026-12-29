@@ -1,0 +1,52 @@
+/* The watches' own icons, over Icons.mapcss: the phone's style has one symbol for these places, see
+   ../../map_icons/README.md. */
+
+/* A tap is told from a spring, which keeps the drop. */
+node|z12-14[amenity=water_point],
+area|z12-14[amenity=water_point],
+node|z12-14[amenity=drinking_water],
+area|z12-14[amenity=drinking_water],
+node|z12-14[man_made=water_tap],
+area|z12-14[man_made=water_tap]
+{icon-image: tap-s.svg;}
+node|z15-[amenity=water_point],
+area|z15-[amenity=water_point],
+node|z15-[amenity=drinking_water],
+area|z15-[amenity=drinking_water],
+node|z15-[man_made=water_tap],
+area|z15-[man_made=water_tap]
+{icon-image: tap-m.svg;}
+/* Again over the two above, as in Icons.mapcss: not for drinking. */
+node|z12-13[man_made=water_tap][drinking_water=not],
+node|z12-13[amenity=water_point][drinking_water=not]
+{icon-image: none;}
+node|z14[man_made=water_tap][drinking_water=not],
+node|z14[amenity=water_point][drinking_water=not]
+{icon-image: drinking-water-no-s.svg;}
+node|z15-[man_made=water_tap][drinking_water=not],
+node|z15-[amenity=water_point][drinking_water=not]
+{icon-image: drinking-water-no-m.svg;}
+
+/* Ruins are told from a castle, which is what the common symbol shows. */
+node|z15-[historic=ruins][name]
+{icon-image: ruins-m.svg;}
+node|z17-[historic=ruins][!name]
+{icon-image: ruins-m.svg;}
+
+/* From afar only small icons, without circles. */
+area|z11-12[aeroway=aerodrome][aerodrome=international],
+node|z11-12[aeroway=aerodrome][aerodrome=international]
+{icon-image: airport-s.svg;}
+node|z12-13[historic=archaeological_site][name]
+{icon-image: archaeological-site-s.svg;}
+
+/* As large as huts and shelters are at this zoom: a small one is lost on a trail. */
+node|z14[aerialway=station]
+{icon-image: cable-car-m.svg;}
+node|z14[railway=station][station=funicular]
+{icon-image: funicular-m.svg;}
+
+/* Numbers of houses are noise on a small screen until a house is what is looked for. */
+node|z16-17[addr:housenumber][addr:street],
+node|z16-17[addr:housenumber][addr:street]::int_name
+{text: none;}

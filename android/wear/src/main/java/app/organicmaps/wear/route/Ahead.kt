@@ -6,17 +6,20 @@ import app.organicmaps.wear.core.WearStrings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** What may lie ahead on a route (wearable::AheadKind, in its order), named by the map's type or by a string. */
-internal enum class AheadKind(val icon: Int, private val type: String?, private val title: Int = 0) {
-    WATER(R.drawable.ic_ahead_water, "amenity-drinking_water"),
-    TOILETS(R.drawable.ic_ahead_toilets, "amenity-toilets"),
-    SHELTER(R.drawable.ic_ahead_shelter, "amenity-shelter"),
-    HUT(R.drawable.ic_ahead_hut, "tourism-wilderness_hut"),
-    VIEWPOINT(R.drawable.ic_ahead_viewpoint, "tourism-viewpoint"),
-    PEAK(R.drawable.ic_ahead_peak, "natural-peak"),
-    MARK(R.drawable.ic_mark, null, R.string.core_my_places),
-    STOP(R.drawable.ic_route_add_stop, null, R.string.watch_stop),
-    FINISH(R.drawable.ic_route_finish, null, R.string.watch_finish),
+/**
+ * What may lie ahead on a route (wearable::AheadKind, in its order), named by the map's type or by a string. The places
+ * of the map have its icons ([app.organicmaps.wear.map.MapIcon]), the others a [sign].
+ */
+internal enum class AheadKind(private val type: String?, val sign: Int? = null, private val title: Int = 0) {
+    WATER("amenity-drinking_water"),
+    TOILETS("amenity-toilets"),
+    SHELTER("amenity-shelter"),
+    HUT("tourism-wilderness_hut"),
+    VIEWPOINT("tourism-viewpoint"),
+    PEAK("natural-peak"),
+    MARK(null, R.drawable.ic_mark, R.string.core_my_places),
+    STOP(null, R.drawable.ic_route_add_stop, R.string.watch_stop),
+    FINISH(null, R.drawable.ic_route_finish, R.string.watch_finish),
     ;
 
     /** The stops and the finish have their own notices. */

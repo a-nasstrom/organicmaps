@@ -312,8 +312,8 @@ void WriteVarUintArray(Cont const & v, Sink & sink)
 /// @name Special functions to read/write varint array when each value stores a control bit "has next".
 /// Useful for short (>90% have 1 value) arrays.
 /// @{
-template <class Sink>
-void WriteVarUInt32SortedShortArray(std::vector<uint32_t> const & cont, Sink & sink)
+template <class ContT, class Sink>
+void WriteVarUInt32SortedShortArray(ContT const & cont, Sink & sink)
 {
   CHECK(!cont.empty(), ());
   CHECK(base::IsSortedAndUnique(cont), ());

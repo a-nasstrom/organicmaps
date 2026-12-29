@@ -636,7 +636,9 @@ void FeatureBuilder::SerializeForMwm(SupportingData & data, serial::GeometryCodi
     uint64_t const encoded =
         coding::EncodePointDeltaAsUint(PointDToPointU(m_center, params.GetCoordBits()), params.GetBasePoint());
     CHECK_GREATER(bits::NumHiZeroBits64(encoded), 1, ());
-    WriteVarUint(sink, encoded << 1);  // Relations control bit
+    WriteVarUint(sink, (encoded << 1) | (data.m_relations.empty() ? 0 : 1));  // Relations control bit
+    if (!data.m_relations.empty())
+      WriteVarUInt32SortedShortArray(data.m_relations, sink);
     return;
   }
 
@@ -664,7 +666,7 @@ void FeatureBuilder::SerializeForMwm(SupportingData & data, serial::GeometryCodi
     }
 
     // Relations control bit
-    bitSink.Write(0, 1);
+    bitSink.Write(data.m_relations.empty() ? 0 : 1, 1);
   }
 
   if (type == GeomType::Line)
@@ -711,6 +713,9 @@ void FeatureBuilder::SerializeForMwm(SupportingData & data, serial::GeometryCodi
       WriteVarUintArray(data.m_trgOffset, sink);
     }
   }
+
+  if (!data.m_relations.empty())
+    WriteVarUInt32SortedShortArray(data.m_relations, sink);
 }
 
 bool FeatureBuilder::IsValid() const

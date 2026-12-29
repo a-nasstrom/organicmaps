@@ -110,6 +110,7 @@ auto constexpr TMP_OFFSETS_EXT = OFFSET_EXT EXTENSION_TMP;
 #define MAXSPEEDS_FILENAME "maxspeeds.csv"
 #define BOUNDARY_POSTCODES_FILENAME "boundary_postcodes.bin"
 #define CITY_BOUNDARIES_COLLECTOR_FILENAME "city_boundaries_collector.bin"
+#define ROUTE_RELATIONS_FILENAME "route_relations.bin"
 #define CROSS_MWM_OSM_WAYS_DIR "cross_mwm_osm_ways"
 #define TEMP_ADDR_EXTENSION ".tempaddr"
 

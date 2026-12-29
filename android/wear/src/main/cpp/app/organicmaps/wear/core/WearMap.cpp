@@ -5,10 +5,6 @@
 
 #include "wearable/place_info.hpp"
 
-#include "indexer/map_style_reader.hpp"
-
-#include "coding/reader.hpp"
-
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
@@ -258,9 +254,7 @@ std::vector<double> WearMap::GetCountryMapsBounds() const
 
 std::string WearMap::GetSymbolsPng() const
 {
-  std::string png;
-  ReaderPtr<Reader>(GetStyleReader().GetResourceReader("symbols.png", "xhdpi")).ReadAsString(png);
-  return png;
+  return m_framework.ReadSymbolsPng();
 }
 
 wearable::Viewport WearMap::MakeViewport(View const & view)
@@ -404,8 +398,8 @@ std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
 }
 
 // Moved flag, then the icons (rect in the atlas, rect on the screen), the labels (text, font size, color, halo color,
-// center, angle), the capsules (a label, width, height, fill), the badges (wearable::AheadKind, center, radius, the
-// symbol's size, fill, the symbol's color) and, after its flag, the capsule of the way's name, its center from the
+// center, angle), the capsules (a label, width, height, fill), the badges (whether a dot, center, radius, the symbol's
+// size, fill, the symbol's color) and, after its flag, the capsule of the way's name, its center from the
 // user's position.
 std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
 {
@@ -455,7 +449,7 @@ std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextM
   w.I32(static_cast<int32_t>(m_placed.m_badges.size()));
   for (auto const & badge : m_placed.m_badges)
   {
-    w.I32(badge.m_isDot ? -1 : static_cast<int32_t>(wearable::GetBadgeSymbol(badge.m_kind)));
+    w.U8(badge.m_isDot ? 1 : 0);
     w.F32(badge.m_center.x);
     w.F32(badge.m_center.y);
     w.F32(badge.m_radius);

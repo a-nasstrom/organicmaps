@@ -60,6 +60,8 @@ struct GenerateInfo
 
   std::string m_complexHierarchyFilename;
 
+  std::string m_readyWorldCoastsFilename;
+
   uint32_t m_versionDate = 0;
 
   std::vector<std::string> m_bucketNames;

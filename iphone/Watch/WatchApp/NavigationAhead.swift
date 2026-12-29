@@ -79,7 +79,7 @@ extension Navigator {
   }
 }
 
-/// A place ahead as a tile: its sign in its kind's color, its name or kind, and the way to it: distance, time
+/// A place ahead as a tile: its icon of the map or its sign, its name or kind, and the way to it: distance, time
 /// and climbing.
 private struct AheadRow: View {
   @Environment(\.palette) private var palette
@@ -105,10 +105,14 @@ private struct AheadRow: View {
 
   private var row: some View {
     HStack(spacing: 6) {
-      Image(systemName: point.kind.image)
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(point.kind.color)
-        .frame(width: 20)
+      if let icon = WatchMapIcon.of(point.kind) {
+        MapIconView(icon: icon, size: 20)
+      } else {
+        Image(systemName: point.kind.image)
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(point.kind.color)
+          .frame(width: 20)
+      }
       VStack(alignment: .leading, spacing: 0) {
         MarqueeText(text: point.title(stopName: stopName))
           .font(.system(size: 14, weight: .semibold))
@@ -140,21 +144,16 @@ private struct AheadRow: View {
 }
 
 extension WatchAheadKind {
+  /// Of what is not a place of the map: those have its icons (WatchMapIcon).
   var image: String {
     switch self {
-    case .water: "drop.fill"
-    case .toilets: "toilet.fill"
-    case .shelter: "tent.fill"
-    case .hut: "house.lodge.fill"
-    case .viewpoint: "binoculars.fill"
-    case .peak: "mountain.2.fill"
-    case .mark: "mappin"
     case .stop: "mappin.circle.fill"
     case .finish: "flag.checkered"
-    @unknown default: "mappin"
+    default: "mappin"
     }
   }
 
+  /// Of its notice, and of the sign of what is not a place of the map.
   var color: Color {
     switch self {
     case .water: .cyan
