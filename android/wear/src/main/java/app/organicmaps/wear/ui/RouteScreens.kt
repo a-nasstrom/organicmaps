@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -539,7 +540,10 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Canvas(Modifier.fillMaxWidth().withinScreen().height(CHART_HEIGHT).padding(vertical = 4.dp)) {
+        val heights = listOf(elevation.minAltitude, elevation.maxAltitude).map { it.toDouble() }
+        val name = stringResource(R.string.watch_elevation)
+        val told = chartInWords(name, ChartFigures(heights), LocalContext.current::getString, PlaceTexts::altitudeValue)
+        Canvas(Modifier.fillMaxWidth().withinScreen().told(told).height(CHART_HEIGHT).padding(vertical = 4.dp)) {
             val length = elevation.length
             val low = elevation.altitudes.min()
             val span = max(elevation.altitudes.max() - low, MIN_SPAN)
@@ -583,14 +587,11 @@ internal fun DifficultyDot(elevation: Elevation, type: RouteType) {
 /** Of a grade from 1 easy to 5. */
 internal fun gradeColor(grade: Int): Color = SLOPE_COLORS[grade.coerceIn(1, SLOPE_COLORS.size) - 1]
 
-// The lowest and the highest points in one short line: the round screen is narrow under the chart.
+// The lowest and the highest points in one short line: the round screen is narrow under the chart, which tells them.
 @Composable
 private fun ColumnScope.AltitudeRange(elevation: Elevation) {
     val low = PlaceTexts.altitudeValue(elevation.minAltitude.toDouble())
     val high = PlaceTexts.altitudeValue(elevation.maxAltitude.toDouble())
-    val description =
-        stringResource(R.string.elevation_profile_min_elevation) + " " + low + ", " +
-            stringResource(R.string.elevation_profile_max_elevation) + " " + high
     Text(
         "$low – $high",
         style = MaterialTheme.typography.bodyExtraSmall,
@@ -599,7 +600,7 @@ private fun ColumnScope.AltitudeRange(elevation: Elevation) {
             Modifier
                 .align(Alignment.CenterHorizontally)
                 .withinScreen()
-                .semantics { contentDescription = description },
+                .clearAndSetSemantics {},
         maxLines = 1,
     )
 }

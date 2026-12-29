@@ -97,10 +97,14 @@ internal fun HeartRateChart(samples: List<Sample>, average: Double?, maximum: Do
             average?.let { R.string.watch_average to "${it.roundToInt()}" },
             maximum?.let { R.string.watch_maximum to "${it.roundToInt()}" },
         )
-    val told = figures.joinToString(SEPARATOR) { (name, value) -> context.named(name, value) }
-    val said = figures.joinToString(", ") { (name, value) -> context.named(name, context.beats(value)) }
+    val shown = figures.joinToString(SEPARATOR) { (name, value) -> context.named(name, value) }
     val plain = palette.heartFilled
-    ChartCard(R.string.watch_heart_rate, plain, told, said) {
+    val name = stringResource(R.string.watch_heart_rate)
+    val told =
+        chartInWords(name, ChartFigures(points.map { it.y }, average, maximum), context::getString) {
+            context.beats("${it.roundToInt()}")
+        }
+    ChartCard(name, plain, shown, told) {
         drawChart(points, HEART_PADDING, level = average) { heartColor(it, maxHeartRate, plain) }
     }
 }
@@ -109,9 +113,14 @@ internal fun HeartRateChart(samples: List<Sample>, average: Double?, maximum: Do
 internal fun SpeedChart(samples: List<Sample>, maxSpeed: Double, imperial: Boolean) {
     val context = LocalContext.current
     val points = remember(samples) { ChartData.smoothed(ChartData.speeds(samples), window = 30.0) }
-    val told = stringResource(R.string.watch_maximum) + " " + WorkoutTexts.speed(context, maxSpeed, imperial)
+    val shown = context.named(R.string.watch_maximum, WorkoutTexts.speed(context, maxSpeed, imperial))
     val color = Metric.Tone.SPEED.color
-    ChartCard(R.string.watch_speed, color, told) {
+    val name = stringResource(R.string.watch_speed)
+    val told =
+        chartInWords(name, ChartFigures(points.map { it.y }, most = maxSpeed), context::getString) {
+            WorkoutTexts.speed(context, it, imperial)
+        }
+    ChartCard(name, color, shown, told) {
         drawChart(points, padding = 0.1, fill = true) { color }
     }
 }
@@ -125,33 +134,37 @@ internal fun AltitudeChart(samples: List<Sample>) {
             ChartData.smoothed(samples.mapNotNull { s -> s.altitude?.let { ChartPoint(s.meters, it) } }, window = 50.0)
         }
     if (points.size < 2) return
-    val low = PlaceTexts.altitudeValue(points.minOf { it.y })
-    val high = PlaceTexts.altitudeValue(points.maxOf { it.y })
+    val heights = points.map { it.y }
+    val low = PlaceTexts.altitudeValue(heights.min())
+    val high = PlaceTexts.altitudeValue(heights.max())
     val color = Metric.Tone.DISTANCE.color
-    ChartCard(R.string.watch_elevation, color, "$low – $high") {
+    val name = stringResource(R.string.watch_elevation)
+    val told = chartInWords(name, ChartFigures(heights), LocalContext.current::getString, PlaceTexts::altitudeValue)
+    ChartCard(name, color, "$low – $high", told) {
         drawChart(points, HEIGHT_PADDING, fill = true) { color }
     }
 }
 
-// Its title, the chart over the whole width and one short line of its figures in the middle, where the rim is narrow.
+// Its title, the chart over the whole width and one short line of its figures in the middle, where the rim is narrow;
+// told in one text.
 @Composable
-private fun ChartCard(title: Int, color: Color, told: String, said: String = told, draw: DrawScope.() -> Unit) {
+private fun ChartCard(title: String, color: Color, figures: String, told: String, draw: DrawScope.() -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().told(told).padding(horizontal = 14.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Marquee(
-            stringResource(title),
+            title,
             modifier = Modifier.fillMaxWidth().withinScreen(),
             style = MaterialTheme.typography.labelSmall,
             color = color,
         )
         Canvas(Modifier.fillMaxWidth().withinScreen().height(CHART_HEIGHT), onDraw = draw)
-        if (told.isNotEmpty()) {
+        if (figures.isNotEmpty()) {
             Text(
-                told,
-                modifier = Modifier.withinScreen().said(said),
+                figures,
+                modifier = Modifier.withinScreen(),
                 style = MaterialTheme.typography.bodyExtraSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

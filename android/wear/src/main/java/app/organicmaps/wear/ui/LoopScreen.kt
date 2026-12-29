@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -211,9 +212,11 @@ private fun NotFound() {
 
 @Composable
 private fun TypeButtons(asked: LoopSettings, onChoose: (RouteType) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (type in listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)) {
-            TypeButton(type, asked, Modifier.weight(1f)) { onChoose(type) }
+    InDensity(LocalDensity.current, wanted = PRESSED) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (type in listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)) {
+                TypeButton(type, asked, Modifier.weight(1f)) { onChoose(type) }
+            }
         }
     }
 }
@@ -250,13 +253,15 @@ private fun Stepper(
             style = MaterialTheme.typography.bodyExtraSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(STEP)) {
-                Icon(painterResource(R.drawable.ic_minus), contentDescription = after(-1))
-            }
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { value() }
-            FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(STEP)) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = after(1))
+        InDensity(LocalDensity.current, wanted = PRESSED) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(STEP)) {
+                    Icon(painterResource(R.drawable.ic_minus), contentDescription = after(-1))
+                }
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { value() }
+                FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(STEP)) {
+                    Icon(painterResource(R.drawable.ic_plus), contentDescription = after(1))
+                }
             }
         }
     }
@@ -307,6 +312,9 @@ private const val MILE_M = 1609.344
 private const val KILOMETER_M = 1000.0
 private const val EIGHTH_TURN = 45.0
 private val STEP = 40.dp
+
+// Of a button drawn at 0.8 of its size near the round rim (withinScreen), still a finger's 48 dp.
+private val PRESSED = 60.dp
 private val SHAPE = 32.dp
 private val CHOSEN = 16.dp
 private val ARROW = 18.dp

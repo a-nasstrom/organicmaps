@@ -200,19 +200,23 @@ struct ElevationView: View {
                                            endPoint: .bottom))
           .interpolationMethod(.monotone)
       }
+      .accessibilityHidden(true)
       ForEach(points) { point in
         LineMark(x: .value("distance", point.distance), y: .value("altitude", point.altitude))
           .foregroundStyle(gradient)
           .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
           .interpolationMethod(.monotone)
       }
+      .accessibilityHidden(true)
       if let markPoint {
         RuleMark(x: .value("distance", markPoint.distance))
           .foregroundStyle(.blue.opacity(0.6))
           .lineStyle(StrokeStyle(lineWidth: 1))
+          .accessibilityHidden(true)
         PointMark(x: .value("distance", markPoint.distance), y: .value("altitude", markPoint.altitude))
           .foregroundStyle(.blue)
           .symbolSize(40)
+          .accessibilityHidden(true)
       }
       ForEach(points2.compactMap { pair in pair.0.map { ($0, pair.1) } }, id: \.0.id) { point, color in
         RuleMark(x: .value("distance", point.distance))
@@ -298,6 +302,9 @@ struct ElevationView: View {
       }
     }
     .frame(height: showsTotals ? 100 : 130)
+    .told(Spoken.chart("watch_elevation", [elevation.minAltitude, elevation.maxAltitude].map(Double.init)) {
+      Measurement.altitude(Int($0))
+    })
   }
 
   /// Interpolated between the chart's points.

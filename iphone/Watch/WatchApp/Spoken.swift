@@ -17,6 +17,17 @@ enum Spoken {
     named("watch_heart_rate", beats("\(Int(value.rounded()))"))
   }
 
+  /// A chart in one text, in place of its points and axes: its name, the average where it is told, the least and the
+  /// most of its [values]; the [most] known better than from the drawn line, which is smoothed. The marks themselves are
+  /// hidden: the system tells them by the code's names of the axes.
+  static func chart(_ key: String, _ values: [Double], average: Double? = nil, most: Double? = nil,
+                    format: (Double) -> String) -> String {
+    let figures = [("watch_average", average), ("watch_told_minimum", values.min()),
+                   ("watch_told_maximum", most ?? values.max())]
+    return ([L(key)] + figures.compactMap { name, value in value.map { named(name, format($0)) } })
+      .joined(separator: ", ")
+  }
+
   /// The facts of a place: what it is, how far and how high.
   static func placeFacts(types: String?, distance: String?, elevation: Double?) -> String {
     [types, distance.map { named("placepage_distance", $0) },

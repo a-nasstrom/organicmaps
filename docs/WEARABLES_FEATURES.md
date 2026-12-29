@@ -2754,6 +2754,7 @@ What the user hears: VoiceOver and TalkBack say the same words on both watches, 
 | A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km · ↗ 202 m" |
 | The arrow of a turn | the voice's words: "Turn left." |
 | A row of laps, zones or splits | one text, with the units of its header |
+| A chart | its name, its least and its most with their units: "Elevation, Minimum 526 m, Maximum 610 m"; the average heart rate too |
 | A download | "Downloading… 38 %"; in the list of maps the name, the share and "Cancel" |
 | The map | "Map", with the way to the direction's point; its actions: zoom in, zoom out, pick a point |
 
@@ -2761,12 +2762,13 @@ Rules:
 - A number is told with what it is and its unit, unless the unit says it: "1.2 km, 14 min".
 - What only decorates is hidden: the chevrons, the icons beside their words.
 - Nothing of it is seen: the screens are the same with and without it.
+- On watchOS the marks of a chart are hidden: the system tells each by the names of the axes in the code, in English.
 - On watchOS an element is framed as it is seen (`told`): a running line is wider than the screen, and took the frame of
   its button out of it.
 
-Wear OS: `Spoken.kt` (`told`, `said`, `signsInWords`), `View.addSpokenActions` (`MapScreen.kt`). Tests: `SpokenTest`.
+Wear OS: `Spoken.kt` (`told`, `said`, `signsInWords`, `chartInWords`), `View.addSpokenActions` (`MapScreen.kt`). Tests: `SpokenTest`.
 
-watchOS: `Spoken.swift` (`told`, `signsInWords`, `SpokenMap`), `WatchTurn.words` (`TurnGlyph.swift`).
+watchOS: `Spoken.swift` (`told`, `signsInWords`, `Spoken.chart`, `SpokenMap`), `WatchTurn.words` (`TurnGlyph.swift`).
 
 ## GPS simulator
 
