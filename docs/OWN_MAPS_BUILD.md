@@ -15,13 +15,15 @@
 | Море всей планеты | [osmdata](https://osmdata.openstreetmap.de/data/coastlines.html), [coastlines-split-4326.zip](https://osmdata.openstreetmap.de/download/coastlines-split-4326.zip), 932 МБ | ODbL | раз в полгода или год |
 | Высоты, Европа | [Sonny](https://sonny.4lima.de/), `DTM Europe 1"` | CC BY 4.0, указать автора | с новой версией (сейчас v25) |
 | Высоты, вне Европы | [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/) или [GEDTM30](https://codeberg.org/openlandmap/GEDTM30) | свободная с указанием авторства; CC BY 4.0 | один раз, только квадраты нужной страны |
+| Глубины моря, **ещё не добавлены** | [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), как в готовых картах; для Европы подробнее [EMODnet](https://emodnet.ec.europa.eu/en/bathymetry) | общественное достояние; у EMODnet проверить для выпуска 2024 | один раз |
 | Границы карт | `data/borders/*.poly` в репозитории | | |
 | Карта мира для мелких масштабов | `data/World.mwm`, `data/WorldCoasts.mwm` в репозитории, готовые | | |
 
 Копии береговой линии и Sonny лежат на общем диске Google. Ссылки и путь к ключу в файле `own_maps/DRIVE.md`; он только на
 этом компьютере, в git его нет.
 
-Описаний мест, популярности и общественного транспорта в своих картах нет, это решение владельца.
+Описаний мест, популярности и общественного транспорта в своих картах нет, это решение владельца. Глубин моря пока тоже
+нет, море ровное; их добавим, это шаг G4a [плана](MAPS_GENERATOR_PLAN.md).
 
 ## Папка `own_maps/`
 
