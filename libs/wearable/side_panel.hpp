@@ -187,13 +187,14 @@ double constexpr kTurnHereMeters = 10;
 //  not measured here      |                  |
 SidePanel GetSidePanel(SidePanelInput const & input);
 
-// What the minimal panel's color tells, the first that holds, in the order of the notices.
+// What the minimal panel's color and sign tell, the first that holds, in the order of the notices: the color alone is
+// not seen by everyone, nor in the sun. All but Usual have a sign.
 enum class MinimalState : uint8_t
 {
   Usual,
   Rerouting,
   PositionLost,
-  // Against the route: the sign to turn around takes the number's place.
+  // Against the route: the sign to turn around.
   WrongWay,
   OffRoute,
   // By the user, who alone ends it; or by itself, ending as the user moves: the signs of OutingState tell them apart.
@@ -201,10 +202,16 @@ enum class MinimalState : uint8_t
   AutoPaused,
 };
 
-// One number, or the turn as it comes near; the rest is a tap away, in the cards.
+// One number, or the turn as it comes near; the rest is a tap away, in the cards. The state's sign is over the number
+// in place of its unit, or beside the turn.
 struct MinimalPanel
 {
   MinimalState m_state = MinimalState::Usual;
+  // The state's sign in place of the number and the turn: to turn around, or when the number is a distance. Under the
+  // sign, without its unit, it would be read as the way back to the route.
+  bool m_isSignAlone = false;
+  // Off the route, in place of the number: how far it is, under the state's sign; none when not known.
+  std::optional<double> m_metersToRoute;
   // The usual panel's large number.
   SidePanel::Field m_main;
   // In the number's place while the usual panel emphasises it: the sign with its distance, or alone when it is here.

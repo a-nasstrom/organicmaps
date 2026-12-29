@@ -211,11 +211,19 @@ Rules: the core's, one for both watches.
 - The color tells the state, the first that holds, as the notices are ordered: a route built again and a lost position
   (`Look::m_accent`), against the route or off it (`m_danger`), a pause (`m_pause`). The number, the sign and the rim take
   it; in the usual state each has its own.
-- A pause has its sign too, as on the usual panel and the dimmed screen: two bars, the user's own, until the user goes
-  on; the bars in a circle, the auto-pause, over by itself as the user moves (`MinimalState::Paused`, `AutoPaused`). It is
-  over the number, in place of its unit (a speed: a pause is only of a workout measured here), or beside the near turn.
-  What is told before a pause (off the route, no position) has no such sign.
-- Against the route the sign to turn around takes the number's place.
+- The color is not all: each state but the usual one has its sign (`MinimalState`), as on the usual panel and the dimmed
+  screen. No position: the crossed out location; a route built again: two round arrows, still, not the notice's sign on
+  Wear OS, whose arrow would be read as a turn without its words; the user's pause: two bars; the auto-pause, over by
+  itself as the user moves: the bars in a circle. It is over the number, in place of its unit, or beside the near turn.
+- Under a sign the number is much smaller than alone, so that both have air around them inside the rim (the user's word),
+  and a wide one, "12,5", is about as high as "0,0".
+- Off the route the sign of warning has the distance back to it below, laid out as a near turn, in place of the number
+  (`MinimalPanel::m_metersToRoute`), as the usual panel tells it. While the distance is not known the sign is over the
+  number.
+- Against the route the sign to turn around is alone, in the number's place (`MinimalPanel::m_isSignAlone`). So is any
+  state's sign when the number is a distance, along the phone's route: under the sign, without its unit, it would be read
+  as the way back.
+- A screen reader has the state's words, off the route the distance back, then the number or the turn.
 - While a route is built again the old one's turn is not shown.
 - The rim is the part of the route done; without a route there is none.
 - The map has the panel's width back (`GetPanelShare` is 0): the followed position is in the middle of the screen, low
@@ -315,9 +323,9 @@ Rules:
   tells that it is waited for, and the first one builds the route; "Route from" on another place builds it too. Without
   the location access the start is asked for: no position will come.
 - What needs the position (its button, a route's or a recording's start, a direction) opens the note of the location
-  access when none can come, and goes on by itself once it can. On Wear OS so does the location switched off for the
-  whole watch (`LocationLack`): the same note, its Continue opens the watch's location settings. watchOS tells that as
-  a refused access itself, and lets no app open its settings.
+  access when none can come, and goes on by itself once it can. So does the location switched off for the whole watch,
+  told by its own words: on Wear OS (`LocationLack`) Continue opens the watch's location settings; watchOS lets no app
+  open them and tells the switch as a refused access, so the app asks for it too (`MapModel.isLocationSwitchedOff`).
 - "Route from" with a finish chosen builds the route again from there, a start chosen before is replaced.
 - "Add destination" of the overview takes one place, as on the phone: once it is taken, the next one tapped is a place
   as any other, its "Route to" moves the finish. The cross before that leaves the route as it was; "Already on the

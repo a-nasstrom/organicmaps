@@ -116,7 +116,7 @@ Line ToLine(MinimalPanel const & panel)
   auto const & turn = panel.m_turn;
   return MakeLine("minimal", {E(panel.m_state), E(panel.m_main.m_metric), panel.m_main.m_value,
                               turn ? Value(turn->m_meters) : Value(), B(turn && turn->m_isDistanceShown),
-                              panel.m_progress, panel.m_share});
+                              panel.m_progress, panel.m_share, B(panel.m_isSignAlone), panel.m_metersToRoute});
 }
 
 Line ToLine(MapState const & state)

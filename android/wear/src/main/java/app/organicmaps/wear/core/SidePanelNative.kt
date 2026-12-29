@@ -73,7 +73,9 @@ internal object SidePanelNative {
         const val IS_TURN_DISTANCE_SHOWN = 4
         const val PROGRESS = 5
         const val SHARE = 6
-        const val SIZE = 7
+        const val IS_SIGN_ALONE = 7
+        const val METERS_TO_ROUTE = 8
+        const val SIZE = 9
     }
 
     init {

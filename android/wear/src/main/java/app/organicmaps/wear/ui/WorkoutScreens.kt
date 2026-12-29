@@ -118,7 +118,7 @@ internal fun StopSign(workout: Workout) {
 @Composable
 internal fun NoPositionSign(size: Dp = PAUSE_ICON) {
     Icon(
-        painterResource(R.drawable.ic_my_location),
+        painterResource(R.drawable.ic_location_off),
         contentDescription = stringResource(R.string.watch_waiting_for_gps),
         tint = palette.accent,
         modifier = Modifier.size(size),

@@ -866,7 +866,8 @@ Line AskSidePanel(Line const & in)
     MWMWatchPanelTurn * turn = panel.turn;
     return MakeLine("minimal", {static_cast<double>(panel.state), static_cast<double>(panel.mainField.metric),
                                 Known(panel.mainField.value), turn ? std::optional<double>(turn.meters) : std::nullopt,
-                                turn.isDistanceShown ? 1.0 : 0.0, Known(panel.progress), panel.share});
+                                turn.isDistanceShown ? 1.0 : 0.0, Known(panel.progress), panel.share,
+                                panel.isSignAlone ? 1.0 : 0.0, Known(panel.metersToRoute)});
   }
   if (in.m_key == "map_in")
   {

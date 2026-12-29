@@ -310,6 +310,10 @@
     <string name="watch_location_off_title">L\'accés a la ubicació està desactivat</string>
     <!-- Apple Watch app: under "Location access is off": where to allow it; on Wear OS Continue opens the app settings. -->
     <string name="watch_location_off_text">Permet la ubicació per a Organic Maps a la configuració.</string>
+    <!-- Watch apps: the title of the note when the location (GPS) is switched off for the whole watch in its settings; not the same as watch_location_off_title, the access refused to this app. -->
+    <string name="watch_location_switched_off_title">La ubicació està desactivada</string>
+    <!-- Watch apps: under "Location is off" (watch_location_switched_off_title): where to turn it on; on Wear OS Continue opens these settings. -->
+    <string name="watch_location_switched_off_text">Activa la ubicació a la configuració del rellotge.</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Auto: the GPS pauses while the user rests. Keep it very short. -->
     <string name="watch_gps_auto_hint">Pausa en els descansos</string>
     <!-- Apple Watch app settings, under the GPS accuracy option Maximum: the most exact track, but the battery drains faster. Keep it very short. -->

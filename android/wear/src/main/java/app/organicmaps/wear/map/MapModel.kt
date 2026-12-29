@@ -34,8 +34,8 @@ internal class MapModel(
     /** Tells the position button where the north is and whether the map follows the position. */
     var onButtonChanged: (() -> Unit)? = null
 
-    /** The camera moved, by the finger, the crown or the position. */
-    var onCameraMoved: (() -> Unit)? = null
+    /** The map is drawn anew: the camera may have moved, or only the arrow turned. */
+    var onCameraDrawn: (() -> Unit)? = null
 
     /** A position came, for the guidance. */
     val locationListeners = ArrayList<(Location) -> Unit>()
@@ -900,7 +900,7 @@ internal class MapModel(
                 pickMark = picking.mark(restPlace),
             ),
         )
-        onCameraMoved?.invoke()
+        onCameraDrawn?.invoke()
     }
 
     // The dot or the arrow at the drawn position (wearable::PositionMarker); before the first fix of a recovered

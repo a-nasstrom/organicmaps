@@ -137,6 +137,11 @@ MinimalPanel GetMinimalPanel(SidePanelInput const & input, bool isRerouting)
     // The finish's too: the number that tells the same distance is not beside it here.
     panel.m_turn->m_isDistanceShown = usual.m_turn->m_meters >= kTurnHereMeters;
   }
+  if (panel.m_state == MinimalState::OffRoute)
+    panel.m_metersToRoute = usual.m_metersToRoute;
+  bool const isDistance = usual.m_main.m_metric == Metric::RemainingDistance;
+  panel.m_isSignAlone = panel.m_state == MinimalState::WrongWay ||
+                        (panel.m_state != MinimalState::Usual && isDistance && !panel.m_metersToRoute && !panel.m_turn);
   panel.m_progress = usual.m_progress;
   panel.m_share = GetPanelShare(input.m_isRoundScreen, PanelForm::Minimal);
   return panel;

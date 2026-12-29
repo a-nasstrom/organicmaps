@@ -152,7 +152,7 @@ internal class AppSession private constructor(private val app: Context, platform
         phoneLists.start()
         state.library.onChanged = state::updateMarks
         model.onButtonChanged = state::refresh
-        model.onCameraMoved = state::cameraMoved
+        model.onCameraDrawn = state::cameraDrawn
         model.picking.stops = { if (navigator.canRemoveStop) navigator.stops else emptyList() }
         phoneRoute.onChanged = state::phoneRouteChanged
         phoneRoute.onArrived = state::phoneRouteArrived
@@ -192,7 +192,7 @@ internal class AppSession private constructor(private val app: Context, platform
             main.post {
                 state.hasMaps = shown != null
                 shown?.let(model::showMaps)
-                state.cameraMoved()
+                state.checkMissingMap()
             }
         }
         updateDirection()

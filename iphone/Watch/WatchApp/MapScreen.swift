@@ -123,8 +123,10 @@ struct RootScreen: View {
     }
     .sheet(isPresented: $model.isTellingLocationOff) {
       // Nothing to choose: told once.
-      QuestionScreen(image: "location.slash.fill", color: palette.accent, title: L("watch_location_off_title"),
-                     text: L("watch_location_off_text")) {
+      let isSwitchedOff = model.isLocationSwitchedOff
+      QuestionScreen(image: "location.slash.fill", color: palette.accent,
+                     title: L(isSwitchedOff ? "watch_location_switched_off_title" : "watch_location_off_title"),
+                     text: L(isSwitchedOff ? "watch_location_switched_off_text" : "watch_location_off_text")) {
         AnswerButton(title: L("ok"), kind: .main) { model.isTellingLocationOff = false }
       }
     }

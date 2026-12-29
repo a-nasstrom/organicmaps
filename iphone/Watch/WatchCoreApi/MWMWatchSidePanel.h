@@ -177,12 +177,12 @@ typedef NS_ENUM(NSInteger, MWMWatchPanelForm) {
   MWMWatchPanelFormMinimal,
 } NS_SWIFT_NAME(WatchPanelForm);
 
-/// What the minimal panel's color tells (wearable::screen::MinimalState).
+/// What the minimal panel's color and sign tell (wearable::screen::MinimalState).
 typedef NS_ENUM(NSInteger, MWMWatchMinimalState) {
   MWMWatchMinimalStateUsual,
   MWMWatchMinimalStateRerouting,
   MWMWatchMinimalStatePositionLost,
-  /// Against the route: the sign to turn around takes the number's place.
+  /// Against the route: the sign to turn around.
   MWMWatchMinimalStateWrongWay,
   MWMWatchMinimalStateOffRoute,
   /// By the user, or by itself, ending as the user moves.
@@ -201,6 +201,10 @@ NS_SWIFT_NAME(WatchMinimalPanel)
 - (instancetype)init NS_UNAVAILABLE;
 
 @property(nonatomic, readonly) MWMWatchMinimalState state;
+/// The state's sign in place of the number and the turn; else it is over the number, or beside the turn.
+@property(nonatomic, readonly) BOOL isSignAlone;
+/// Off the route, in the number's place under the state's sign: how far it is; nil when not known.
+@property(nonatomic, readonly, nullable) NSNumber * metersToRoute;
 @property(nonatomic, readonly) MWMWatchPanelField * mainField;
 /// In the number's place while it is there.
 @property(nonatomic, readonly, nullable) MWMWatchPanelTurn * turn;
