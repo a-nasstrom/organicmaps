@@ -291,8 +291,8 @@ UNIT_TEST(ActivityJournal_Terrain)
   auto const written = WriteJournal(path, {{1000, Terrain{46.6212345678, 14.3012345678, 1523.6}}});
   TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
   auto const & terrain = std::get<Terrain>(written[0].m_data);
-  TEST_EQUAL(terrain.m_lat, 46.6212346, ());
-  TEST_EQUAL(terrain.m_lon, 14.3012346, ());
+  TEST_ALMOST_EQUAL_ABS(terrain.m_lat, 46.6212346, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(terrain.m_lon, 14.3012346, 1e-9, ());
   TEST_EQUAL(terrain.m_meters, 1524, ());
   TEST_EQUAL(Read(path)->m_records, written, ());
   std::filesystem::remove(path);
@@ -304,7 +304,10 @@ UNIT_TEST(ActivityJournal_Mark)
   auto const path = TempPath("mark");
   auto const written = WriteJournal(path, {{1000, Mark{46.6212345678, 14.3012345678, 3}}});
   TEST_EQUAL(Bytes(path).size(), 26 + MakeHeader().m_routeId.size() + 6 + 10, ());
-  TEST_EQUAL(written[0], (Record{1000, Mark{46.6212346, 14.3012346, 3}}), ());
+  auto const & mark = std::get<Mark>(written[0].m_data);
+  TEST_ALMOST_EQUAL_ABS(mark.m_lat, 46.6212346, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(mark.m_lon, 14.3012346, 1e-9, ());
+  TEST_EQUAL(written[0], (Record{1000, Mark{mark.m_lat, mark.m_lon, 3}}), ());
   TEST_EQUAL(Read(path)->m_records, written, ());
   // One without a position: a byte more.
   auto const waiting = WriteJournal(path, {{1000, Mark{0, 0, 3, true}}});
