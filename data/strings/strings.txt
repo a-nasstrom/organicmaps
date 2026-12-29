@@ -59629,7 +59629,7 @@ zh-Hant = 語音搜尋
 
 [choose_on_map]
 comment = Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair
-tags = android-app,apple-maps
+tags = android-app,android-wear,apple-maps,apple-watch
 en = Choose on map
 af = Kies op die kaart
 ar = اختر على الخريطة
