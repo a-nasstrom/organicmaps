@@ -5,4 +5,5 @@
 #import "MWMWatchSearch.h"
 #import "MWMWatchPower.h"
 #import "MWMWatchPosition.h"
+#import "MWMWatchMapIcon.h"
 #import "MWMWatchSidePanel.h"

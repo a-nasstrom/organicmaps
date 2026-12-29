@@ -116,14 +116,27 @@ std::optional<OverlayForm> GetLabelForm(OverlayKind kind, bool isOuting)
   UNREACHABLE();
 }
 
-AheadKind GetBadgeSymbol(OverlayKind kind)
+AheadKind GetPlaceKind(OverlayKind kind)
 {
   switch (kind)
   {
   case OverlayKind::Water: return AheadKind::Water;
   case OverlayKind::Toilets: return AheadKind::Toilets;
   case OverlayKind::Shelter: return AheadKind::Shelter;
-  case OverlayKind::Mark: return AheadKind::Mark;
+  default: UNREACHABLE();
+  }
+}
+
+std::string GetPlaceIcon(OverlayKind kind, std::string const & symbol)
+{
+  // From afar the map's are small, without the circle.
+  if (auto const size = symbol.rfind('-'); size != std::string::npos)
+    return symbol.substr(0, size) + "-m";
+  switch (kind)
+  {
+  case OverlayKind::Water: return "drinking-water-m";
+  case OverlayKind::Toilets: return "toilets-m";
+  case OverlayKind::Shelter: return "shelter-m";
   default: UNREACHABLE();
   }
 }
@@ -161,6 +174,11 @@ void DressForOuting(std::vector<Overlay> & overlays, OutingStyle const & style, 
     if (form == OverlayForm::Plain)
       continue;
     overlay.m_form = form;
+    if (IsPlaceBadge(overlay.m_kind))
+    {
+      overlay.m_symbol = GetPlaceIcon(overlay.m_kind, overlay.m_symbol);
+      continue;
+    }
     bool const isCapsule = overlay.m_form == OverlayForm::Capsule;
     overlay.m_fillColor = isCapsule ? look.m_capsule : look.m_badge;
     overlay.m_textStyle = {style.m_fontSize, isCapsule ? look.m_capsuleText : look.m_badgeSymbol, 0 /* haloColor */};

@@ -259,6 +259,29 @@ UNIT_TEST(OverlayPlacer_BadgesApart)
   TEST_EQUAL(place(2.1f * width).m_badges.size(), 2, ());
 }
 
+// With an icon it is the icon, in its size, and its name is only told on a tap.
+UNIT_TEST(OverlayPlacer_IconBadge)
+{
+  Overlay spring = MakeLabel({100, 100}, "Spring", 5);
+  spring.m_form = OverlayForm::Badge;
+  spring.m_symbol = "cafe";
+  auto placed = Place({spring});
+  TEST(placed.m_badges.empty() && placed.m_texts.empty(), ());
+  TEST_EQUAL(placed.m_symbols.size(), 1, ());
+  TEST_EQUAL(placed.m_symbols[0].m_name, "cafe", ());
+  TEST_EQUAL(placed.m_symbols[0].m_rect, m2::RectF(90, 90, 110, 110), ());
+  TEST_EQUAL(placed.m_targets.size(), 1, ());
+  TEST_EQUAL(placed.m_targets[0].m_name, "Spring", ());
+
+  // A badge's width at least between two of them.
+  auto other = spring;
+  other.m_priority = 4;
+  other.m_position.x = 138;
+  TEST_EQUAL(Place({other, spring}).m_symbols.size(), 1, ());
+  other.m_position.x = 142;
+  TEST_EQUAL(Place({other, spring}).m_symbols.size(), 2, ());
+}
+
 UNIT_TEST(OverlayPlacer_TakenRect)
 {
   FakeMeasurer const measurer;

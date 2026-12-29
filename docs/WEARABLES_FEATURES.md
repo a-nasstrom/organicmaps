@@ -1540,15 +1540,15 @@ History: step 5 of the plan.
 ## Ahead
 
 What the user sees: navigating, after the route's numbers, a page "Ahead ›" with what matters most on the way,
-each as a row: its sign in its kind's color, its name (or kind; a name of a number alone, as a shelter's "1",
+each as a row: its icon of the map (a sign for a stop, the finish and a mark of the user), its name (or kind; a name of a number alone, as a shelter's "1",
 with its kind), and the way to it: distance, time by the route, climbing (not where the row is too narrow for all
 three). The page never scrolls (the pages
 turn by swiping): as many rows as fit on the watch, in this order of importance: the next water, toilets and
 two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), else the next stop or the finish;
 shown in their order along the route. The title opens the whole list, to the finish, with the way back. A tap
 on a row shows the place on the map. When
-one comes within 100 m: a gentle tap (`.notification`, not a turn's) and its name with its sign for 6 s over
-the map, never over a turn closer than 150 m.
+one comes within 100 m: a gentle tap (`.notification`, not a turn's) and its name with its icon's glyph for 6 s over
+the map, on a plate in its kind's color, never over a turn closer than 150 m.
 
 Rules:
 - The map's places within 80 m of the route (our choice: a spring a short walk off the path counts, a hut across
@@ -1563,7 +1563,7 @@ Rules:
 - Each place is told once; one passed already (a rebuild, a jump of the position) is not.
 
 Core: `route_ahead.*` (`AheadKind`, `AheadPoint`, `AheadMark`, `route_ahead::FindAhead`, `GetTimeAt`,
-`GetAscentBetween`, `kCorridorMeters`, `kSamePlaceMeters`).
+`GetAscentBetween`, `kCorridorMeters`, `kSamePlaceMeters`). The icons: [The map's icons in lists](#the-maps-icons-in-lists).
 
 watchOS: `MWMWatchAheadPoint`, `MWMWatchRouter.ahead(markLatLons:markNames:stops:)`,
 `ascent(distances:altitudes:from:to:)`; `Navigator.ahead`, `nearAhead`, `findAhead`, `tellNearAhead`,
@@ -2062,12 +2062,14 @@ on watchOS, which has no Swift tests: a fresh app, and one with each turned off.
 ## The map of an outing
 
 What the user sees: during a navigation or a recording the map names settlements, peaks and volcanoes in capsules,
-shows water, shelters, toilets and the user's marks as round badges, and keeps mountain passes and saddles; streets, house numbers and the rest are not named.
+shows water, huts, shelters and toilets by their icons with the circle, at zooms where the map has them small too, and
+the user's marks as round badges, and keeps mountain passes and saddles; streets, house numbers and the rest are not
+named.
 Under the position is the name of the way being followed. The map leans back all the while.
 
 Rules:
-- On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next badges ahead are
-  shown; off it all of them. A place selected keeps its badge.
+- On the route (within 30 m; left at 60 m, so that one stray position changes nothing) only the next places ahead are
+  shown; off it all of them. A place selected keeps its icon.
 - A place's name is shown whole or not at all: beside the panel, inside the rim, under the clock, with the same gap as
   the way's name, and off the position's mark, which is lost on a white capsule. It is looked at where the name is now,
   as the map moves.
@@ -2099,7 +2101,7 @@ Rules:
   the slide, no second one follows it (`MapModel.keepFocusClear`, `MapFit` on Wear OS).
 - An area shown on an outing (a route, a track) is as much smaller as it needs to be whole on the leaned map.
 
-Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
+Core: `libs/wearable/map_labels.*` (`GetLabelForm`, `GetPlaceIcon`, `PlacesAhead`, `FollowedWay`), `screen::IsNameWhole`,
 `screen::GetFollowedAnchor`, `screen::IsPositionLow`, `screen::FitOnScreen`, `WearableFramework::SetOuting`, `GetFrame`, `IsSeen`, `UserLayer::SetOuting`, `IsMapTurned`,
 `tilt.*`; `libs/cpu_render/outdoor_places.*` (`IsPass`).
 
@@ -2539,8 +2541,7 @@ Rules:
   rather than being cut there. A line that fits is not faded.
 - On Wear OS the icons of a list have one width, and its captions begin on one line (`IconSlot` in `ListRows.kt`).
 - The flag, the bin and the heart have one color by what they tell on every screen, as on watchOS: the flag that leads
-  to a place is of the action, the flag of the finish is of the text (green among the places ahead, as each kind has its
-  color there, and warm in the side panel's line), a removal is red, a saved place's heart is filled and red, the outline
+  to a place is of the action, the flag of the finish is of the text (green among the places ahead, and warm in the side panel's line), a removal is red, a saved place's heart is filled and red, the outline
   is of the text. On Wear OS they are named in `LocalPalette.kt`.
 
 Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
@@ -2554,6 +2555,26 @@ system's formatter: it writes "km/hour" in English, and "мл", a milliliter, fo
 
 watchOS: `Measurement.speedUnit`, `paceUnit`, `speed`, `altitude` (`NavigationTiles.swift`). Wear OS: `WorkoutTexts`,
 `PlaceTexts`.
+
+## The map's icons in lists
+
+What the user sees: the categories of the search and the places ahead on the route have the map's own icons: the same
+glyph in the same circle, in Neon Blue and Roadster a dark circle with a colored rim, as on the map shown.
+
+Rules:
+- On a colored plate of a notice is the glyph alone, in the color of its text: the plate is the circle.
+- On the dimmed screen of Wear OS it is the rim and the glyph in a light color, without a filled circle.
+- The finish, the stops and the user's marks are not places of the map and keep their signs.
+- The icons are not read out, the name in the row is.
+
+Core: `libs/wearable/list_icons.*` (`GetListIcon`, `GetIconColors`): which icon a kind or a category has and the colors
+of the groups, those of `data/styles/map_icons/colors.csv`. The glyphs, white, are in `data/symbols_watch/lists`, made of
+the same drawings as the map's.
+
+watchOS: `MapIconView.swift` (`MapIconView`, `MapGlyphView`), `MWMWatchMapIcon`. Wear OS: `MapIconView.kt`, `MapIcon.kt`.
+
+Tests: `list_icons_tests.cpp` (the icons and the colors are the map's), `WatchBridge_MapIcons`, `MapLabels_PlaceIcons`,
+`OverlayPlacer_IconBadge`.
 
 ## Language of a query
 

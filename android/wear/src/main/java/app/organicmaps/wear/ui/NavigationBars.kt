@@ -171,6 +171,7 @@ private fun StepPanel(step: GuidanceStep, north: Float) {
                         else -> step.icon
                     },
                 rotation = course?.let { it.toFloat() + north } ?: 0f,
+                mapIcon = step.mapIcon,
             ).takeIf { warning == null },
         color = panelColor(step),
     )

@@ -153,6 +153,7 @@ struct NoticePanel: View {
       // A place ahead is near, a few seconds.
       if let point = navigator.nearAhead {
         StatusPanel(text: point.title(stopName: nil), systemImage: point.kind.image,
+                    mapIcon: .of(point.kind),
                     color: point.kind == .water ? palette.waterSurface : point.kind.color)
       }
     default:
@@ -172,6 +173,8 @@ struct StatusPanel: View {
   @Environment(\.layoutDirection) private var layoutDirection
   let text: String
   let systemImage: String?
+  /// Of a place of the map, in place of the image.
+  var mapIcon: WatchMapIcon?
   let color: Color
   /// The text's without its own.
   var imageColor: Color?
@@ -310,7 +313,11 @@ struct StatusPanel: View {
   }
 
   @ViewBuilder private var sign: some View {
-    if let systemImage {
+    if let mapIcon {
+      // As narrow as the signs: beside the smallest watch's panel a wider one is left out.
+      MapGlyphView(icon: mapIcon, size: 15, color: palette.noticeText)
+        .padding(.horizontal, -2.5)
+    } else if let systemImage {
       Image(systemName: systemImage)
         .font(Font(Self.font as CTFont))
         .rotationEffect(.degrees(imageRotation))

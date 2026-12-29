@@ -9,10 +9,12 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.organicmaps.wear.MapActivity
 import app.organicmaps.wear.R
+import app.organicmaps.wear.map.MapIcon
 import app.organicmaps.wear.ui.PlaceTexts
 import kotlin.math.roundToInt
 
@@ -26,7 +28,9 @@ internal class NavigationTask(private val context: Context, private val navigato
     private var shown: Content? = null
     private var lastUpdate = 0L
 
-    private data class Content(val icon: Int, val step: String, val left: String)
+    private data class Content(val icon: Int, val step: String, val left: String, val mapIcon: MapIcon? = null) {
+        fun hasSignOf(other: Content) = icon == other.icon && mapIcon == other.mapIcon
+    }
 
     /** Not without the location access: the service's type `location` would make the system throw. */
     fun start() {
@@ -45,7 +49,7 @@ internal class NavigationTask(private val context: Context, private val navigato
         val old = shown
         if (content == old) return
         val now = SystemClock.elapsedRealtime()
-        if (old != null && content.icon == old.icon && now - lastUpdate < UPDATE_MS) return
+        if (old != null && content.hasSignOf(old) && now - lastUpdate < UPDATE_MS) return
         lastUpdate = now
         manager?.notify(NOTIFICATION_ID, build(context, content))
         shown = content
@@ -72,6 +76,7 @@ internal class NavigationTask(private val context: Context, private val navigato
             step?.icon ?: navigator.type.icon,
             step?.text(context) ?: context.getString(R.string.map),
             left.orEmpty(),
+            step?.mapIcon,
         )
     }
 
@@ -98,10 +103,13 @@ internal class NavigationTask(private val context: Context, private val navigato
                     Intent(context, MapActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
+            val sign =
+                content.mapIcon?.let { IconCompat.createWithBitmap(it.glyphBitmap()) }
+                    ?: IconCompat.createWithResource(context, content.icon)
             val builder =
                 NotificationCompat
                     .Builder(context, CHANNEL)
-                    .setSmallIcon(content.icon)
+                    .setSmallIcon(sign)
                     .setContentTitle(content.step)
                     .setContentText(content.left)
                     .setContentIntent(open)
@@ -111,7 +119,7 @@ internal class NavigationTask(private val context: Context, private val navigato
                     .setSilent(true)
             OngoingActivity
                 .Builder(context, NOTIFICATION_ID, builder)
-                .setStaticIcon(content.icon)
+                .setStaticIcon(sign.toIcon(context))
                 .setTouchIntent(open)
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                 .setStatus(Status.Builder().addTemplate(content.step).build())

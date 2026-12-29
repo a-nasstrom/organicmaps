@@ -14,7 +14,7 @@ struct WatchPalette: Equatable {
     \.goodSurface: .green, \.warningSurface: .orange, \.dangerSurface: .red,
   ]
 
-  private let view: WatchView
+  let view: WatchView
   private let look: WatchLook
 
   private init(_ view: WatchView) {

@@ -1,6 +1,7 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
+#include "wearable/list_icons.hpp"
 #include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
 #include "wearable/point_direction.hpp"
@@ -70,6 +71,16 @@ jbyteArray ToBytes(JNIEnv * env, void const * data, size_t size)
   jbyteArray array = env->NewByteArray(static_cast<jsize>(size));
   env->SetByteArrayRegion(array, 0, static_cast<jsize>(size), static_cast<jbyte const *>(data));
   return array;
+}
+
+// The group and the glyph's rect, nothing without an icon.
+jintArray ToIntArray(JNIEnv * env, std::optional<wearable::ListIcon> const & icon)
+{
+  if (!icon)
+    return ToIntArray(env, std::vector<int>());
+  auto const rect = wearable::GetListGlyphRect(*icon);
+  return ToIntArray(
+      env, std::vector<float>{static_cast<float>(icon->m_group), rect.minX(), rect.minY(), rect.maxX(), rect.maxY()});
 }
 
 wear::WearMap & Map(jlong handle)
@@ -1363,6 +1374,44 @@ JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeL
     looks.insert(looks.end(), colors.begin(), colors.end());
   }
   return ToIntArray(env, looks);
+}
+
+// The map's icons in the lists (wearable/list_icons.hpp).
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeAheadIcon(JNIEnv * env, jclass,
+                                                                                         jint kind)
+{
+  return ToIntArray(env, wearable::GetListIcon(static_cast<wearable::AheadKind>(kind)));
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeCategoryIcon(JNIEnv * env, jclass,
+                                                                                            jstring key)
+{
+  return ToIntArray(env, wearable::GetListIcon(ToString(env, key)));
+}
+
+JNIEXPORT jintArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIconColors(JNIEnv * env, jclass,
+                                                                                          jint view, jint group)
+{
+  auto const colors =
+      wearable::GetIconColors(static_cast<wearable::View>(view), static_cast<wearable::IconGroup>(group));
+  return ToIntArray(
+      env, std::vector<wearable::IconColors::Color>{colors.m_surface, colors.m_rim, colors.m_glyph, colors.m_onBlack});
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIconGlyphSize(JNIEnv *, jclass)
+{
+  return wearable::kIconGlyphSize;
+}
+
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIconRimWidth(JNIEnv *, jclass, jint view)
+{
+  return wearable::GetIconRimWidth(static_cast<wearable::View>(view));
+}
+
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeListGlyphsPng(JNIEnv * env, jclass)
+{
+  std::string const png = wearable::ReadListGlyphsPng();
+  return ToBytes(env, png.data(), png.size());
 }
 
 // The ring of scale while the user zooms (wearable/scale_ring.hpp).

@@ -200,6 +200,7 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
     if (overlay.m_isTarget)
       result.m_targets.push_back({rect, position, overlay.m_text, overlay.m_featureId});
   };
+  std::vector<m2::RectF> badges;
   for (auto const & [overlay, source] : candidates)
   {
     m2::PointF const position = overlay->m_position * source->m_scale + source->m_offset;
@@ -248,18 +249,23 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
 
     if (overlay->m_form == OverlayForm::Badge)
     {
+      m2::RectF const * icon = overlay->m_symbol.empty() ? nullptr : m_atlas.Find(overlay->m_symbol);
       float const size = overlay->m_textStyle.m_fontSize * kBadgeSymbolSize;
-      float const radius = size * kBadgeRadius;
+      float const radius = icon ? icon->SizeX() * m_symbolScale / 2 : size * kBadgeRadius;
       m2::RectF const rect = MakeRect(position, {2 * radius, 2 * radius});
       // From center to center, with a badge's width between them.
-      auto const isNear = [&](PlacedBadge const & badge)
-      { return badge.m_center.Length(position) < badge.m_radius + 3 * radius; };
-      if (collisions.Intersects(rect) || std::any_of(result.m_badges.begin(), result.m_badges.end(), isNear))
+      auto const isNear = [&](m2::RectF const & badge)
+      { return m2::PointF(badge.Center()).Length(position) < static_cast<float>(badge.SizeX()) / 2 + 3 * radius; };
+      if (collisions.Intersects(rect) || std::any_of(badges.begin(), badges.end(), isNear))
         continue;
+      badges.push_back(rect);
       collisions.Add(rect);
       addTarget(*overlay, rect, position);
-      result.m_badges.push_back({overlay->m_kind, position, radius, size, overlay->m_fillColor,
-                                 overlay->m_textStyle.m_color, overlay->m_isDot});
+      if (icon)
+        result.m_symbols.push_back({overlay->m_symbol, rect});
+      else
+        result.m_badges.push_back({overlay->m_kind, position, radius, size, overlay->m_fillColor,
+                                   overlay->m_textStyle.m_color, overlay->m_isDot});
       continue;
     }
 

@@ -1,7 +1,5 @@
 #import "MWMWatchMapLabels+Core.h"
 
-#include "wearable/map_labels.hpp"
-
 @implementation MWMWatchMapLabel
 
 - (instancetype)initWithImage:(CGImageRef)image center:(m2::PointF const &)center size:(CGSize)size angle:(double)angle
@@ -41,8 +39,6 @@
   if (self)
   {
     _isDot = badge.m_isDot;
-    if (!badge.m_isDot)
-      _symbol = static_cast<MWMWatchAheadKind>(wearable::GetBadgeSymbol(badge.m_kind));
     _centerPx = CGPointMake(badge.m_center.x, badge.m_center.y);
     _radiusPx = badge.m_radius;
     _symbolSizePx = badge.m_symbolSize;

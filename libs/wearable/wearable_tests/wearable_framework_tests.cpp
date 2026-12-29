@@ -297,6 +297,10 @@ UNIT_TEST(WearableFramework_SymbolsOfEveryView)
       TEST_GREATER(count, 1000, (style));
       TEST(missing.empty(), (style, missing));
       TEST(framework.GetSymbolAtlas().Find("route-point-finish"), (style));
+      using Kind = cpu_render::OverlayKind;
+      for (auto const & icon : {GetPlaceIcon(Kind::Water, ""), GetPlaceIcon(Kind::Toilets, ""),
+                                GetPlaceIcon(Kind::Shelter, ""), GetPlaceIcon(Kind::Shelter, "alpine_hut-s")})
+        TEST(framework.GetSymbolAtlas().Find(icon), (style, icon));
     }
   }
   // One for each view, the same with outdoors and without.
@@ -748,8 +752,8 @@ UNIT_TEST(WearableFramework_SelectedPlaceStays)
   auto const getBadges = [&]
   {
     std::vector<m2::PointF> centers;
-    for (auto const & badge : framework.PlaceOverlays(viewport, {}, measurer, water).m_badges)
-      centers.push_back(badge.m_center);
+    for (auto const & symbol : framework.PlaceOverlays(viewport, {}, measurer, water).m_symbols)
+      centers.emplace_back(symbol.m_rect.Center());
     return centers;
   };
   Outing const outing{true, {}, 400, false, {400, 400}};

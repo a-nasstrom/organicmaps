@@ -33,7 +33,7 @@ std::string GetSymbolsFolder(View view);
 
 // The neon views carry almost nothing on the map: the route's points are small marks in its colors and not pictures.
 bool HasPlainMarks(View view);
-// Roadster's places are dots with a pale center, without a symbol.
+// Roadster's marks are dots with a pale center, without a symbol.
 bool HasDotBadges(View view);
 
 // The colors of a view by what they tell, not by the widget they are in: 0xAARRGGBB. A widget may lay a surface over
@@ -79,7 +79,7 @@ struct Look
   // A name on the map while guided: the way's, a place's.
   Color m_capsule;
   Color m_capsuleText;
-  // A place a hiker needs or a mark, as a round symbol on the map.
+  // A mark of the outing, as a round symbol on the map.
   Color m_badge;
   Color m_badgeSymbol;
 

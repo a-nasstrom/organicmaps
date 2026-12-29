@@ -828,7 +828,7 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
     for (auto const & source : sources)
       for (auto const & overlay : *source.m_overlays)
         if (IsPlaceBadge(overlay.m_kind))
-          places.push_back({GetBadgeSymbol(overlay.m_kind),
+          places.push_back({GetPlaceKind(overlay.m_kind),
                             FromScreen(tilted, overlay.m_position * source.m_scale + source.m_offset)});
     // The place the user looks at stays whatever its turn, before the others beside it.
     std::optional<size_t> selected;

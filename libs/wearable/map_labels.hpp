@@ -41,8 +41,11 @@ struct Outing
 // How an overlay of this kind is drawn; nothing when it is hidden, and then a tap does not find it either.
 std::optional<cpu_render::OverlayForm> GetLabelForm(cpu_render::OverlayKind kind, bool isOuting);
 
-// A badge's symbol is that of the places ahead on a route.
-AheadKind GetBadgeSymbol(cpu_render::OverlayKind kind);
+// What a badge's place is among those ahead on a route.
+AheadKind GetPlaceKind(cpu_render::OverlayKind kind);
+
+// The map's icon in its circle for a place's badge, by the one the map has for it at this zoom, if any.
+std::string GetPlaceIcon(cpu_render::OverlayKind kind, std::string const & symbol);
 
 struct OutingStyle
 {

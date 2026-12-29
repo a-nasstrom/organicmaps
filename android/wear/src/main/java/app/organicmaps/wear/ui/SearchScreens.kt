@@ -6,7 +6,6 @@ import android.content.Context
 import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -33,11 +32,12 @@ import androidx.wear.input.wearableExtender
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.FoundPlace
+import app.organicmaps.wear.map.MapIcon
 import app.organicmaps.wear.map.distanceText
 
 /**
  * As the phone's search (SearchScreen in the watchOS app): a query typed or dictated in the system's input, the recent
- * ones and the categories with the phone's icons; each opens what is found.
+ * ones and the categories with the map's icons; each opens what is found.
  */
 @Composable
 internal fun SearchScreen(state: AppState, history: SearchHistory, onSearch: (String, Boolean) -> Unit) {
@@ -83,9 +83,7 @@ internal fun SearchScreen(state: AppState, history: SearchHistory, onSearch: (St
                     onClick = { onSearch(category.name + " ", true) },
                     modifier = modifier,
                     transformation = transformation,
-                    icon = {
-                        Image(painterResource(category.icon), contentDescription = null, modifier = Modifier.size(ICON))
-                    },
+                    icon = { MapIconView(category.icon, LIST_ICON) },
                     label = { Marquee(category.name) },
                 )
             }
@@ -179,16 +177,14 @@ private fun detailsText(details: String, closed: String?, closedColor: Color) = 
     }
 }
 
-private class Category(val name: String, val icon: Int)
+private class Category(val name: String, val icon: MapIcon)
 
-// The category's translated name and the phone's icon of it, "category_eat" as ic_category_eat; null for a key the
-// watch has neither for.
+// The category's translated name and the map's icon of it; null for a key the watch has neither for.
 @SuppressLint("DiscouragedApi")
 private fun category(context: Context, key: String): Category? {
     val name = context.resources.getIdentifier(key, "string", context.packageName)
-    val icon = context.resources.getIdentifier("ic_$key", "drawable", context.packageName)
-    if (name == 0 || icon == 0) return null
-    return Category(context.getString(name), icon)
+    val icon = MapIcon.of(key)
+    return if (name == 0 || icon == null) null else Category(context.getString(name), icon)
 }
 
 // The system's input, typed or dictated, as the watch's text fields are.
@@ -208,5 +204,4 @@ private fun searchInput(hint: String) = RemoteInputIntentHelper.createActionRemo
 }
 
 private const val QUERY_KEY = "query"
-private val ICON = 24.dp
 private val PROGRESS = 32.dp
