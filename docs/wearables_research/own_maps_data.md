@@ -122,6 +122,12 @@ Sonny, берег раз в полгода или год. Выгрузки OSM �
 | [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), он же в готовых файлах | 15″, около 450 м | весь мир | общественное достояние |
 | [EMODnet](https://emodnet.ec.europa.eu/en/bathymetry), выпуск 2024 | 1/16′, около 115 м | моря Европы | у выпуска 2020 CC BY 4.0, для 2024 проверить; не для судовождения |
 
+У ETOPO брать сетку 15″, вариант Ice surface (`surface`), формат GeoTIFF:
+[папка](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/), 288 файлов по 15 × 15 градусов,
+весь мир около 5 ГБ, без ключа. В имени файла северо-западный угол. Берегу Словении хватает одного,
+[N60E000](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N60E000_surface.tif),
+33 МБ. Bedrock (скала подо льдом) отличается только в Гренландии и Антарктиде, SourceID и Geoid не нужны.
+
 Что учесть:
 - Глубины нужны только рельефу. Высоты дорог генератор читает из тех же квадратов, поэтому глубины держать отдельно, иначе
   мосты и паромы окажутся под водой.
