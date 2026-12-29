@@ -310,6 +310,28 @@ UNIT_TEST(NavigationScreen_MoveClear)
   TEST_EQUAL(moved, GetFreeArea(screen).Center(), ());
 }
 
+UNIT_TEST(NavigationScreen_LeastMoveClear)
+{
+  Screen const screen = WatchPreview();
+  TEST_EQUAL(GetLeastMoveClear({81, 100}, screen), m2::PointD::Zero(), ());
+  // Everywhere clear after it, and no point nearer is.
+  for (double x = 0; x <= 162; x += 9)
+  {
+    for (double y = 0; y <= 197; y += 9)
+    {
+      m2::PointD const point(x, y);
+      auto const move = GetLeastMoveClear(point, screen);
+      TEST(IsClear(point + move, screen), (point, move));
+      TEST_EQUAL(move == m2::PointD::Zero(), IsClear(point, screen), (point));
+      for (int angle = 0; angle < 360; angle += 10)
+      {
+        m2::PointD const nearer = m2::Rotate(m2::PointD(move.Length() * 0.95, 0), math::DegToRad(double(angle)));
+        TEST(move == m2::PointD::Zero() || !IsClear(point + nearer, screen), (point, move, nearer));
+      }
+    }
+  }
+}
+
 UNIT_TEST(NavigationScreen_FollowsControls)
 {
   // The route's buttons coming with its overview fit it again; the turn sign's width changing later never moves it.

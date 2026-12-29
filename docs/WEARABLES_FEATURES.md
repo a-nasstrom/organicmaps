@@ -28,7 +28,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
-[Round trip variants](#round-trip-variants),
+[Round trip variants](#round-trip-variants), [A route by points](#a-route-by-points),
 [Map marks](#map-marks), [The map's look](#the-maps-look), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -309,7 +309,9 @@ a tap beside the buttons fold it.
 
 | State | Actions, in order |
 |---|---|
-| No route, a start chosen or not | Route to, Route from, Direction, Add to marks |
+| No route | Route to, Route from, [By points](#a-route-by-points), Direction; Add to marks is on the place's own page |
+| No route, a start chosen; on Wear OS without one too | Route to, Route from, Direction, Add to marks |
+| The phone's route shown | Route to, Route from, By points, Add to marks |
 | A free walk or ride | Route to, Direction, Add to marks |
 | A route planned | Route to (its finish moves, the stops stay), Add stop, Route from |
 | Adding a destination, from the route's overview | Add destination, Add to marks |
@@ -332,6 +334,7 @@ Rules:
   trail" takes nothing, the next place is still waited for.
 - "Add stop" goes where it lengthens the way least in straight lines, not always before the finish; from a bookmark too.
 - A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
+- The dial has four at most: "By points" takes the heart's place there, a tap on the card's words opens the page with it.
 - How far the place is comes from one formula, the core's: the same number on the card, on the place's page, in the
   search results, on the plate of a picked point and beside the direction's mark (the systems' own rounded one distance
   to 300 and to 310 ft). It goes with the position while the card is open.
@@ -358,8 +361,8 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
 
 Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex`, `FormatDistance` (`pick_point.hpp`).
 
-watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; the place's
-own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
+watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions(onPage:)`, `perform`; the place's
+own page has the same actions as icons and always the heart, which leaves the page open), `Navigator.addStop`,
 `waitingDestination`, `DistanceReader`, `UserPosition`; the bridge `WatchLists.placeActions`,
 `index(ofStop:...)`, `MWMWatchMap.formattedDistance(from:to:)`.
 
@@ -409,6 +412,7 @@ too.
 | Open | Words | Button | A tap on the words |
 |---|---|---|---|
 | A point being [chosen](#picking-a-point) | what is under the mark; the distance, without a position the coordinates | blue: takes it | the same |
+| A [route by points](#a-route-by-points) | by its step | by its step | all its points on the map |
 | A [trail](#tracks-and-trails) | its name; its length and climb | the blue flag "To here", as on a place's dial: a route to it; none while a route is followed | its page |
 | The way of a past workout | its name; its length and climb | green: follows it | its summary |
 | The [phone's route](#the-phones-route) before the start | its length, large; where it goes and the time, else "Route from phone" | green: starts it on the watch | the whole route on the map |
@@ -922,7 +926,7 @@ History: after step 2 of the plan.
 What the user sees: what goes on now first, without a header and only when there is something: Stop, or the phone's
 route, or "Go on with the watch" and the phone's Stop, then "Clear the direction". Under it three groups:
 - Start: Record Track, Round trip.
-- Route to a place: Search, Map Point, Bookmarks and Tracks, Trails nearby.
+- Route to a place: Search, Bookmarks and Tracks, Trails nearby.
 - More: History, Maps, Map Styles and Layers, Share My Location, Settings.
 
 Rules: the core's, one for both watches.
@@ -930,7 +934,8 @@ Rules: the core's, one for both watches.
   the core, the platforms only name and draw it.
 - While a recording runs there is no "Record Track"; Round trip stays, so no group is ever without a row. Without a
   position there is no "Share My Location".
-- "Map Point" is called as the card it opens. The button with the check mark and the screen reader's action stay "Pick a
+- "Map Point" is only in the menu of an outing, where a tap on the map opens no card; without one a tap or a long tap does
+  it. It is called as the card it opens. The button with the check mark and the screen reader's action stay "Pick a
   point": there it is what is done.
 - "Trails nearby" lists only the trails; the round trip is a row of the menu, not of that screen.
 - During an outing its [cards](#cards) take the menu's place, with a few of its rows, without groups.
@@ -2001,6 +2006,63 @@ meanwhile; the difficulty's "−" down to "Auto" with grey bars, "+" up to 5 and
 
 History: step 12 of the plan.
 
+## A route by points
+
+What the user sees: "By points" of a place's dial makes the place the point A, and each tap on the map puts the next one,
+with a red pin and its letter; the leg to it is dashed until the blue check accepts it, then B is a letter as a route's
+stops have. So on to Z, and the green button makes one route of them all. The map stays where the user has it. For now on
+Apple Watch only.
+
+| Step | Words | Button |
+|---|---|---|
+| A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
+| A point put, not accepted | the length of the whole way to it, large; "C · +490 m" | blue check: accepts it |
+| All accepted, two or more | the length, large; "A–D" | green: the route, its overview opens |
+| A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
+| The same with A, two points or more | "Point A"; "tap the map" | a dial of two: "Back here", the bin |
+
+Rules:
+- A tap elsewhere moves the point not accepted; the accepted one that was tapped too: it is then not accepted, under the
+  same letter, both its legs are dashed. A tap within 12 points of an accepted one is on it, as of a
+  [picked point](#picking-a-point), whatever else the map has there; else on a place's icon the point is the place, with
+  its name.
+- A long tap brings the mark of a picked point, its check puts and accepts the point at once. At Z a tap puts nothing.
+- "Back here" makes the route at once, with A as its finish too.
+- The cross goes one step back: the point not accepted goes, or returns to where it was; a tapped one is let go; else the
+  points go. With two accepted or more that is asked first.
+- The check becomes the green button under the finger: no button acts for 0.5 s after it, nor after the bin (our choice).
+  Double Tap accepts and makes the route, it never removes.
+- A leg not found yet counts by its straight length, the number has "≈", every button works. No way to a point is told
+  under the length and its check is off; a tap elsewhere goes on. A map that is missing is told by its name, the check
+  works, the overview offers the maps.
+- The map moves only for a point too near to the screen's edge, the cross or the card, and only as far as it needs;
+  after the route's Cancel it is where it was before the route was shown whole.
+- The points stay while the route is planned: its Cancel, its cross on the map and a route that could not be made lead
+  back to them. They stay over a dimmed screen, another screen and a free recording, which only hides them, not over a
+  killed app. The start of the navigation and a route, a trail or a direction taken from elsewhere drop them.
+- The legs go by the kept way of travel and its roads to avoid, straight for the ruler; when those or the maps change they
+  are found again. One is looked for at a time, that of the pin first; it is stopped when its point moves on.
+- A stretch gone twice is drawn once, solid before dashed; a straight piece off any way is dashed, as in a route.
+- Not offered while a route is planned, during an outing and while the phone guides. The menu's button is away meanwhile.
+
+Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `Tap`, `Put`, `Accept`, `Remove`, `Back`,
+`GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`), `FindDraftLeg`; `UserLayer::SetDraft`, `UserMark::m_isChosen`;
+`screen::GetLeastMoveClear` (`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
+
+watchOS: `RouteDraft.swift` (the legs one after another, the button's 0.5 s, `DraftStartDial`, `AppModel.startDraft`,
+`buildDraft`, `reopenDraft`), `MapCardKind.draft`, `MapPin`, `MapModel.setDraft`, `Navigator.draftLeg`; the bridge
+`MWMWatchRouteDraft.h`, `MWMWatchRouter.draftLeg(from:to:type:)`, `MWMWatchMap.setDraft`.
+
+Wear OS: to be done. The core's list has "By points" only for a watch that asks for it (`m_canGoByPoints`).
+
+Tests: `route_draft_tests.cpp`, `route_draft_cases.cpp` with `WatchBridge_RouteDraftIsTheCore`,
+`ScreenLists_PlaceActions`, `NavigationScreen_LeastMoveClear`, the draft's lines and marks in `user_layer_tests.cpp`.
+
+Regression checks, on 40 and 49 mm, at 46.6335,14.2860, zoom 14.6: four points by taps, the map still; two quick taps on
+the check open no overview; B tapped, moved, the cross: it is back; a point beside the cross and one at the edge: the map
+moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its finish;
+the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria.
+
 ## Map marks
 
 What the user sees: the phone's bookmarks as discs in their color with a white rim over a soft shadow and
@@ -2255,8 +2317,8 @@ SurfaceFlinger --latency` of the map's surface tells no new frames after the fad
 
 ## Picking a point
 
-What the user sees: a long press under the finger is not exact. "Map Point" in the menu, during an outing too, or
-without an outing moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
+What the user sees: a long press under the finger is not exact. "Map Point" in the menu of an outing, or
+without one moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
 under it by the finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The
 [card](#the-one-card-over-the-map) tells what is under the mark (an object, a summit, a junction, else "Map Point") and
 how far it is from the user. The blue check, or a tap on the words, opens the usual card of a place: the route there,

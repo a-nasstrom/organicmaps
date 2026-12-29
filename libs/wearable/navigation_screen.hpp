@@ -105,6 +105,8 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
 // How far to move the map, in pixels, so that the point on the screen comes clear of the controls: nothing while it
 // is, else into the free area's middle.
 m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::RectD const & freeArea);
+// No farther than it needs: while points are put one after another, the map stays where the user has it.
+m2::PointD GetLeastMoveClear(m2::PointD const & point, Screen const & screen);
 
 // A double tap on the map toggles between two zooms, both watches alike (the owner's choice, run fixes P1-6): a watch
 // without a crown or a bezel zooms both ways by it. Close: the path with its bends and the contour lines around it, a

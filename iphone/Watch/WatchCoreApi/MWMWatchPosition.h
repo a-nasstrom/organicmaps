@@ -65,6 +65,7 @@ typedef NS_ENUM(NSInteger, MWMWatchPlaceAction) {
   MWMWatchPlaceActionClearDirection,
   MWMWatchPlaceActionAddToMarks,
   MWMWatchPlaceActionRemoveFromMarks,
+  MWMWatchPlaceActionByPoints,
 } NS_SWIFT_NAME(WatchPlaceAction);
 
 /// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
@@ -152,7 +153,9 @@ NS_SWIFT_NAME(WatchLists)
                              directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
                                       marked:(BOOL)isMarked
-    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:isAddingDestinations:isRoutePoint:isDirectionTarget:hasPhoneRoute:isMarked:));
+                                    byPoints:(BOOL)canGoByPoints
+                                      onPage:(BOOL)isOnPage
+    NS_SWIFT_NAME(placeActions(phase:isRecording:isAlongTrack:isAddingDestinations:isRoutePoint:isDirectionTarget:hasPhoneRoute:isMarked:canGoByPoints:isOnPage:));
 /// Where a new stop goes among those of a planned route (wearable::GetStopIndex).
 + (NSInteger)indexOfStop:(CLLocation *)stop
                    among:(NSArray<CLLocation *> *)stops

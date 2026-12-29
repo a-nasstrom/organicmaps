@@ -417,6 +417,8 @@ final class MapModel: NSObject, ObservableObject {
   private var highlightedTrail = [WatchMapTrack]()
   private var selectionMark: WatchMapBookmark?
   private var stopMarks = [WatchMapBookmark]()
+  /// Of a route by points.
+  private var draftMarks = [WatchMapBookmark]()
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
@@ -1156,6 +1158,14 @@ final class MapModel: NSObject, ObservableObject {
     saveState()
   }
 
+  /// As the user had it before a route was shown whole.
+  func show(_ coordinate: CLLocationCoordinate2D, zoom: Double) {
+    show(coordinate)
+    self.zoom = zoom
+    requestRender()
+    saveState()
+  }
+
   /// The map's one slide: to where its center goes, a new one in place of the one going on. Two at once would add up.
   private var slide: (end: CLLocationCoordinate2D, task: Task<Void, Never>)?
 
@@ -1364,7 +1374,7 @@ final class MapModel: NSObject, ObservableObject {
   private var followsAfterPlan = false
   private var isFitting = false
   /// The selected place or the pin, until the user moves the map: clear of the controls that come with it.
-  private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
+  private var focus: (coordinate: CLLocationCoordinate2D, movesLeast: Bool, setAt: TimeInterval)?
 
   /// Whether a place's name is seen whole there on the screen, in pixels, or hidden: beside the panel and under the
   /// clock, the band of the controls over the whole top; not under the position's mark or the minimal panel.
@@ -1411,9 +1421,10 @@ final class MapModel: NSObject, ObservableObject {
       || MWMWatchMap.followsControls(secondsAfterFit: now - fitted.fitAt, secondsAfterShown: now - fitted.shownAt)
   }
 
-  func setFocus(_ coordinate: CLLocationCoordinate2D?) {
+  /// `movesLeast`: points are put one after another, the map stays where the user has it as far as it can.
+  func setFocus(_ coordinate: CLLocationCoordinate2D?, movesLeast: Bool = false) {
     stopSlide()
-    focus = coordinate.map { ($0, ProcessInfo.processInfo.systemUptime) }
+    focus = coordinate.map { ($0, movesLeast, ProcessInfo.processInfo.systemUptime) }
     if coordinate != nil {
       fitted = nil
     }
@@ -1484,8 +1495,9 @@ final class MapModel: NSObject, ObservableObject {
   private func keepFocusClear(waitsForCard: Bool = false) {
     guard let focus, let map, sizePx.width > 0 else { return }
     let point = screenPointPx(of: focus.coordinate, map: map, camera: slide == nil ? camera : slidCamera)
-    let move = MWMWatchMap.move(of: point, controls: controlsPx, freeAreaPx: freeAreaPx, sizePx: sizePx,
-                                pxPerPoint: scale)
+    let move = focus.movesLeast
+      ? MWMWatchMap.leastMove(of: point, controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
+      : MWMWatchMap.move(of: point, controls: controlsPx, freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
     guard move != .zero else { return }
     stopFollowing()
     startSlide(to: centerShowing(focus.coordinate, at: CGPoint(x: point.x + move.x, y: point.y + move.y), map: map,
@@ -1626,6 +1638,19 @@ final class MapModel: NSObject, ObservableObject {
     updateTracks()
   }
 
+  /// The letters of a route by points and the legs between them.
+  func setDraft(marks: [WatchDraftMark], lines: [WatchDraftLine]) {
+    guard !marks.isEmpty || !draftMarks.isEmpty else { return }
+    draftMarks = marks.map {
+      let mark = WatchMapBookmark(coordinate: $0.coordinate, argb: Navigator.stopArgb, name: $0.letter, routePoint: true)
+      mark.isChosen = $0.isChosen
+      return mark
+    }
+    let core = core
+    queue.async { core.map?.setDraft(lines) }
+    updateTracks()
+  }
+
   /// The place selected on the map, marked with a pin; nil hides it.
   func setSelection(_ coordinate: CLLocationCoordinate2D?) {
     // The phone's selection pin is red.
@@ -1644,6 +1669,15 @@ final class MapModel: NSObject, ObservableObject {
     var place: WatchPlace?
     /// From the point to the object's icon or label, 0 on it.
     var placeDistanceMeters = 0.0
+
+    /// On its icon, not within the fingertip a long tap allows (our choice: about the icon's half).
+    var touchedPlace: WatchPlace? {
+      placeDistanceMeters <= radiusMeters * 0.35 ? place : nil
+    }
+
+    func meters(ofPoints points: CGFloat) -> Double {
+      radiusMeters * points / fingertip
+    }
   }
 
   private static let fingertip: CGFloat = 22
@@ -1725,7 +1759,7 @@ final class MapModel: NSObject, ObservableObject {
 
   private func updateTracks() {
     let tracks = collectionTracks + highlightedTrail
-    let bookmarks = collectionBookmarks + stopMarks + [selectionMark].compactMap { $0 }
+    let bookmarks = collectionBookmarks + stopMarks + draftMarks + [selectionMark].compactMap { $0 }
     let core = core
     queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
     requestRender()

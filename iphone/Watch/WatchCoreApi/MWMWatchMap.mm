@@ -1,6 +1,7 @@
 #import "MWMWatchMap+Core.h"
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPlaceInfo+Core.h"
+#import "MWMWatchRouteDraft.h"
 
 #import "WatchCanvas.hpp"
 
@@ -431,6 +432,16 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   _framework->GetUserLayer().SetRegions(std::move(regions));
 }
 
+- (void)setDraft:(NSArray<MWMWatchDraftLine *> *)lines
+{
+  [self setNeedsPlacement];
+  std::vector<wearable::DraftLine> draft;
+  draft.reserve(lines.count);
+  for (MWMWatchDraftLine * line in lines)
+    draft.push_back({ToMercator(line.latLons), static_cast<bool>(line.isDashed)});
+  _framework->GetUserLayer().SetDraft(std::move(draft));
+}
+
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks
 {
   [self setNeedsPlacement];
@@ -444,7 +455,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   {
     marks.push_back({mercator::FromLatLon(bookmark.coordinate.latitude, bookmark.coordinate.longitude), bookmark.argb,
                      bookmark.name.UTF8String, static_cast<bool>(bookmark.routePoint),
-                     static_cast<wearable::MarkShape>(bookmark.shape)});
+                     static_cast<wearable::MarkShape>(bookmark.shape), static_cast<bool>(bookmark.isChosen)});
   }
   _framework->GetUserLayer().SetTracksAndBookmarks(std::move(lines), std::move(marks));
 }
@@ -734,6 +745,15 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   auto const move =
       wearable::screen::GetMoveClear({point.x, point.y}, MakeScreen(controls, sizePx, pxPerPoint), ToRect(freeAreaPx));
+  return CGPointMake(move.x, move.y);
+}
+
++ (CGPoint)leastMoveOfPoint:(CGPoint)point
+                   controls:(NSArray<NSNumber *> *)controls
+                     sizePx:(CGSize)sizePx
+                 pxPerPoint:(double)pxPerPoint
+{
+  auto const move = wearable::screen::GetLeastMoveClear({point.x, point.y}, MakeScreen(controls, sizePx, pxPerPoint));
   return CGPointMake(move.x, move.y);
 }
 

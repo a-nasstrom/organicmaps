@@ -1,0 +1,136 @@
+#import <CoreLocation/CoreLocation.h>
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// What the cross does with a route by points (wearable::RouteDraft::Cross).
+typedef NS_ENUM(NSInteger, MWMWatchDraftCross) {
+  MWMWatchDraftCrossBack,
+  /// The user is asked first.
+  MWMWatchDraftCrossAsk,
+  MWMWatchDraftCrossEnd,
+} NS_SWIFT_NAME(WatchDraftCross);
+
+typedef NS_ENUM(NSInteger, MWMWatchDraftTitle) {
+  /// "Point B".
+  MWMWatchDraftTitlePoint,
+  MWMWatchDraftTitleLength,
+} NS_SWIFT_NAME(WatchDraftTitle);
+
+typedef NS_ENUM(NSInteger, MWMWatchDraftDetails) {
+  MWMWatchDraftDetailsTapMap,
+  MWMWatchDraftDetailsText,
+  MWMWatchDraftDetailsNoWay,
+  /// The text is the id of the map.
+  MWMWatchDraftDetailsNoMap,
+} NS_SWIFT_NAME(WatchDraftDetails);
+
+typedef NS_ENUM(NSInteger, MWMWatchDraftButton) {
+  MWMWatchDraftButtonSearch,
+  MWMWatchDraftButtonAccept,
+  MWMWatchDraftButtonBuild,
+  MWMWatchDraftButtonRemove,
+  /// Of the first point: back here, and the removal.
+  MWMWatchDraftButtonBackOrRemove,
+} NS_SWIFT_NAME(WatchDraftButton);
+
+/// What the card tells and does (wearable::RouteDraft::Card).
+NS_SWIFT_NAME(WatchDraftCard)
+@interface MWMWatchDraftCard : NSObject
+@property(nonatomic, readonly) MWMWatchDraftTitle title;
+@property(nonatomic, readonly) MWMWatchDraftDetails details;
+@property(nonatomic, readonly) MWMWatchDraftButton button;
+/// Of the button; of "back here" of the last one.
+@property(nonatomic, readonly, getter=isEnabled) BOOL enabled;
+@property(nonatomic, readonly) NSString * letter;
+@property(nonatomic, readonly) NSString * length;
+@property(nonatomic, readonly) NSString * text;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+NS_SWIFT_NAME(WatchDraftPoint)
+@interface MWMWatchDraftPoint : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+@property(nonatomic, readonly) NSString * name;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+NS_SWIFT_NAME(WatchDraftMark)
+@interface MWMWatchDraftMark : NSObject
+@property(nonatomic, readonly) CLLocationCoordinate2D coordinate;
+@property(nonatomic, readonly) NSString * letter;
+@property(nonatomic, readonly, getter=isChosen) BOOL chosen;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+NS_SWIFT_NAME(WatchDraftLine)
+@interface MWMWatchDraftLine : NSObject
+/// Interleaved latitude and longitude floats.
+@property(nonatomic, readonly) NSData * latLons;
+@property(nonatomic, readonly, getter=isDashed) BOOL dashed;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// A leg without an answer yet: MWMWatchRouter finds it.
+NS_SWIFT_NAME(WatchDraftLegToFind)
+@interface MWMWatchDraftLegToFind : NSObject
+@property(nonatomic, readonly) uint32_t identifier;
+@property(nonatomic, readonly) CLLocationCoordinate2D from;
+@property(nonatomic, readonly) CLLocationCoordinate2D to;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The router's answer for a leg.
+NS_SWIFT_NAME(WatchDraftLeg)
+@interface MWMWatchDraftLeg : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+/// The route the user makes of points on the map (wearable::RouteDraft): what a touch does and what the card tells is
+/// the core's. Not thread safe.
+NS_SWIFT_NAME(WatchRouteDraft)
+@interface MWMWatchRouteDraft : NSObject
+
+/// A second quick tap on the card's button that became another one does nothing this long.
+@property(class, nonatomic, readonly) NSTimeInterval buttonGuardSeconds;
+
+/// A tap this near a point, on the screen, is on it.
+@property(class, nonatomic, readonly) double tapReachPoints;
+
+- (instancetype)initWithStart:(CLLocationCoordinate2D)start name:(NSString *)name;
+- (instancetype)init NS_UNAVAILABLE;
+
+/// Of the finger, the points already there within the radius; elsewhere the pin comes to the place under it.
+- (void)tapAt:(CLLocationCoordinate2D)finger
+    radiusMeters:(double)radiusMeters
+           place:(CLLocationCoordinate2D)place
+            name:(NSString *)name NS_SWIFT_NAME(tap(at:radiusMeters:place:name:));
+- (void)putAt:(CLLocationCoordinate2D)place name:(NSString *)name NS_SWIFT_NAME(put(at:name:));
+@property(nonatomic, readonly) BOOL canPut;
+- (void)accept;
+- (void)remove;
+@property(nonatomic, readonly, getter=isEmpty) BOOL empty;
+@property(nonatomic, readonly) MWMWatchDraftCross cross;
+/// The cross's one step.
+- (void)back;
+
+/// The points in their order; a round route ends where it starts.
+- (NSArray<MWMWatchDraftPoint *> *)routeRound:(BOOL)isRound NS_SWIFT_NAME(route(isRound:));
+/// The accepted points.
+@property(nonatomic, readonly) NSArray<MWMWatchDraftMark *> * marks;
+@property(nonatomic, readonly, nullable) MWMWatchDraftMark * pin;
+@property(nonatomic, readonly) NSArray<MWMWatchDraftLine *> * lines;
+/// All that is to be seen of the route whole, interleaved as the lines.
+@property(nonatomic, readonly) NSData * outline;
+@property(nonatomic, readonly) MWMWatchDraftCard * card;
+
+@property(nonatomic, readonly, nullable) MWMWatchDraftLegToFind * legToFind;
+- (BOOL)isAwaited:(uint32_t)legIdentifier;
+/// NO for one not awaited any more.
+- (BOOL)setLeg:(MWMWatchDraftLeg *)leg forIdentifier:(uint32_t)identifier NS_SWIFT_NAME(setLeg(_:for:));
+/// For another way of travel, or other maps.
+- (void)forgetLegs;
+
+@end
+
+NS_ASSUME_NONNULL_END

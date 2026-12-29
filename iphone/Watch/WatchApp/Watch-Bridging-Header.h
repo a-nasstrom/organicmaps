@@ -1,5 +1,6 @@
 #import "MWMWatchMap.h"
 #import "MWMWatchMapsCatalog.h"
+#import "MWMWatchRouteDraft.h"
 #import "MWMWatchRouter.h"
 #import "MWMWatchPlaceInfo.h"
 #import "MWMWatchSearch.h"

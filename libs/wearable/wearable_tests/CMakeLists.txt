@@ -42,6 +42,8 @@ set(SRC
   parity_fixtures.hpp
   parity_tests.cpp
   route_composition_tests.cpp
+  route_draft_cases.cpp
+  route_draft_cases.hpp
   route_draft_tests.cpp
   route_follower_tests.cpp
   route_generator_tests.cpp
@@ -73,6 +75,7 @@ if (APPLE)
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapIcon.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchMapLabels.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchPosition.mm
+    ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouteDraft.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchRouter.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/MWMWatchSidePanel.mm
     ${OMIM_ROOT}/iphone/Watch/WatchCoreApi/WatchCanvas.mm

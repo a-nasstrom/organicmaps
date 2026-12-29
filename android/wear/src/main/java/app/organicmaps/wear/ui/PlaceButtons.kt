@@ -86,6 +86,8 @@ internal fun AppState.perform(action: PlaceAction) {
         }
 
         PlaceAction.ADD_TO_MARKS, PlaceAction.REMOVE_FROM_MARKS -> toggleSaved(place, title)
+
+        PlaceAction.BY_POINTS -> error("Not offered here yet")
     }
 }
 
@@ -147,5 +149,7 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
                 palette.heartFilled,
                 word = R.string.watch_remove_from_marks_short,
             )
+
+        PlaceAction.BY_POINTS -> error("Not offered here yet")
     }
 }

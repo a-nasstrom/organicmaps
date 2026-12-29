@@ -285,6 +285,32 @@ m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::Rec
   return (Area(freeArea) > 0 ? freeArea.Center() : allowed.Center()) - point;
 }
 
+m2::PointD GetLeastMoveClear(m2::PointD const & point, Screen const & screen)
+{
+  m2::RectD const allowed = Allowed(screen);
+  auto const obstacles = Obstacles(screen);
+  // The nearest clear point is right across, or on an edge of what is in the way.
+  std::vector<double> xs = {std::clamp(point.x, allowed.minX(), allowed.maxX())};
+  std::vector<double> ys = {std::clamp(point.y, allowed.minY(), allowed.maxY())};
+  for (auto const & o : obstacles)
+  {
+    xs.insert(xs.end(), {o.minX(), o.maxX()});
+    ys.insert(ys.end(), {o.minY(), o.maxY()});
+  }
+  std::optional<m2::PointD> best;
+  for (double const x : xs)
+  {
+    for (double const y : ys)
+    {
+      m2::PointD const candidate(x, y);
+      if (IsClear(candidate, allowed, obstacles) &&
+          (!best || candidate.SquaredLength(point) < best->SquaredLength(point)))
+        best = candidate;
+    }
+  }
+  return best ? *best - point : m2::PointD::Zero();
+}
+
 std::optional<ZoomDial> GetZoomDial(Screen const & others, m2::PointD const & beside, double targetPx, double circlePx,
                                     std::optional<m2::PointD> const & position)
 {

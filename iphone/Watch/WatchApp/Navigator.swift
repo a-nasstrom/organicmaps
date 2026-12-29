@@ -954,6 +954,18 @@ final class Navigator: ObservableObject {
     router?.cancel()
   }
 
+  /// A leg of a route by points, by itself: the route kept stays; nil when stopped.
+  func draftLeg(_ leg: WatchDraftLegToFind, type: WatchRouteType) async -> WatchDraftLeg? {
+    guard let router else { return nil }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.draftLeg(from: leg.from, to: leg.to, type: type)) }
+    }
+  }
+
+  func cancelDraftLeg() {
+    router?.cancel()
+  }
+
   /// Where "To here" of the trail leads; nil when it cannot be read.
   func point(of trail: WatchTrail, from start: CLLocationCoordinate2D) async -> WatchTrailPoint? {
     guard let router else { return nil }

@@ -1,0 +1,253 @@
+import Combine
+import CoreLocation
+import SwiftUI
+
+/// A route the user makes of points on the map (docs/WEARABLES_FEATURES.md, "A route by points"). What a touch does and
+/// what the card tells is the core's (WatchRouteDraft); here its legs are found one after another beside the navigator,
+/// which has no route yet, and the map shows it. Kept while its route is planned, to come back to it.
+@MainActor
+final class RouteDraft: ObservableObject {
+  /// Of the way of travel the legs were found by.
+  private struct Options: Equatable {
+    let type: WatchRouteType
+    let roads: WatchRoads
+    let isFlat: Bool
+    let isPaved: Bool
+
+    init(type: WatchRouteType) {
+      self.type = type
+      roads = WatchRouter.avoidedRoads(for: type)
+      isFlat = WatchRouter.prefersFlat(for: type)
+      isPaved = WatchRouter.prefersPaved(for: type)
+    }
+  }
+
+  private let navigator: Navigator
+  private let map: MapModel
+  private var subscriptions = Set<AnyCancellable>()
+  private var core: WatchRouteDraft?
+  private var options: Options?
+  /// The leg the router looks for.
+  private var soughtLeg: UInt32?
+  /// The card's button became another one under the finger: not pressed again until then.
+  private var isGuardedUntil = 0.0
+
+  /// Nil without points.
+  @Published private(set) var card: WatchDraftCard?
+  @Published private(set) var pin: WatchDraftMark?
+  /// The map before its route was shown on it whole.
+  fileprivate var viewLeft: (center: CLLocationCoordinate2D, zoom: Double)?
+  /// The cross would lose more than a point: asked first.
+  @Published var isAsking = false
+
+  init(navigator: Navigator, map: MapModel) {
+    self.navigator = navigator
+    self.map = map
+    navigator.$phase
+      .combineLatest(navigator.$activity)
+      .map { $0 == .idle && $1 == nil }
+      .removeDuplicates()
+      // The navigator tells it before it is so.
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in self?.show() }
+      .store(in: &subscriptions)
+  }
+
+  /// On the map: not while its route is planned, nor during an outing.
+  var isOpen: Bool {
+    core != nil && navigator.phase == .idle && navigator.activity == nil
+  }
+
+  func start(at coordinate: CLLocationCoordinate2D, name: String) {
+    core = WatchRouteDraft(start: coordinate, name: name)
+    didChange()
+  }
+
+  /// Another route is planned, or the guidance starts.
+  func drop() {
+    guard core != nil else { return }
+    core = nil
+    isAsking = false
+    didChange()
+  }
+
+  /// The points in their order; a round route ends where it starts.
+  func route(isRound: Bool) -> [WatchDraftPoint] {
+    core?.route(isRound: isRound) ?? []
+  }
+
+  /// Every point of it and all the way between them.
+  var outline: [(Double, Double)] {
+    core.map { WatchPolyline(coordinates: $0.outline).latLons } ?? []
+  }
+
+  /// The map stays as it is, moved only as far as a point at the screen's edge needs.
+  func tap(atScreenPoint point: CGPoint) async {
+    guard let tap = await map.tap(atScreenPoint: point), isOpen, let core else { return }
+    let place = tap.touchedPlace
+    core.tap(at: tap.coordinate, radiusMeters: tap.meters(ofPoints: WatchRouteDraft.tapReachPoints),
+             place: place?.coordinate ?? tap.coordinate, name: place?.name ?? "")
+    didChange()
+    map.setFocus(core.pin?.coordinate, movesLeast: true)
+  }
+
+  /// A long tap: the mark in the map's middle, over what is under the finger.
+  func pick(atScreenPoint point: CGPoint) async {
+    guard let tap = await map.tap(atScreenPoint: point), isOpen, core?.canPut == true else { return }
+    map.startPicking(at: tap.place?.coordinate ?? tap.coordinate)
+  }
+
+  func put(at coordinate: CLLocationCoordinate2D, name: String) {
+    core?.put(at: coordinate, name: name)
+    didChange()
+  }
+
+  func accept() {
+    core?.accept()
+    guardButton()
+    didChange()
+  }
+
+  func remove() {
+    core?.remove()
+    guardButton()
+    didChange()
+  }
+
+  /// One step back; with more to lose the user is asked.
+  func close() {
+    switch core?.cross {
+    case .back:
+      core?.back()
+      didChange()
+    case .ask: isAsking = true
+    default: drop()
+    }
+  }
+
+  var isButtonGuarded: Bool {
+    ProcessInfo.processInfo.systemUptime < isGuardedUntil
+  }
+
+  private func guardButton() {
+    isGuardedUntil = ProcessInfo.processInfo.systemUptime + WatchRouteDraft.buttonGuardSeconds
+  }
+
+  /// The router has other maps.
+  func mapsDidChange() {
+    core?.forgetLegs()
+    didChange()
+  }
+
+  private func didChange() {
+    if core?.isEmpty == true {
+      core = nil
+    }
+    show()
+  }
+
+  private func show() {
+    let options = Options(type: navigator.preferredType)
+    if isOpen, options != self.options {
+      self.options = options
+      core?.forgetLegs()
+    }
+    card = core?.card
+    pin = core?.pin
+    let shown = isOpen ? core : nil
+    map.setDraft(marks: shown?.marks ?? [], lines: shown?.lines ?? [])
+    findLegs()
+  }
+
+  private func findLegs() {
+    if let soughtLeg {
+      // Of a point moved on, or of a draft dropped. The navigator stops it for a route of its own.
+      if core?.isAwaited(soughtLeg) != true, navigator.phase == .idle {
+        navigator.cancelDraftLeg()
+      }
+      return
+    }
+    guard isOpen, let core, let options, let leg = core.legToFind else { return }
+    soughtLeg = leg.identifier
+    Task {
+      let found = await navigator.draftLeg(leg, type: options.type)
+      soughtLeg = nil
+      if let found, self.core === core, core.setLeg(found, for: leg.identifier) {
+        show()
+      } else {
+        findLegs()
+      }
+    }
+  }
+}
+
+/// What can be done with the first point: the way ends there too, or it goes.
+struct DraftStartDial: View {
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var draft: RouteDraft
+
+  var body: some View {
+    let back = Image(systemName: "arrow.triangle.capsulepath").font(.system(size: 18))
+    SpeedDial(name: "draft", label: L("watch_place_actions"), actions: [
+      SpeedDialAction(id: 0, icon: AnyView(back), label: L("watch_back_here"), color: palette.good,
+                      isEnabled: draft.card?.isEnabled == true) { app.buildDraft(isRound: true) },
+      SpeedDialAction(id: 1, icon: AnyView(RouteIcon.remove.image(size: 22)), label: L("delete"),
+                      color: palette.primaryText, perform: draft.remove),
+    ], isOpen: $app.isPlaceDialOpen, isMain: false)
+  }
+}
+
+@MainActor
+extension AppModel {
+  /// "By points": the selected place is the first one.
+  func startDraft() {
+    guard let selection else { return }
+    let name = selectionTitle
+    dropShown()
+    closePlace()
+    draft.start(at: selection.coordinate, name: name)
+  }
+
+  /// The card's round button.
+  func actOnDraft() {
+    guard let card = draft.card, card.isEnabled, !draft.isButtonGuarded else { return }
+    switch card.button {
+    case .search: path = [.search]
+    case .accept: draft.accept()
+    case .build: buildDraft(isRound: false)
+    case .remove: draft.remove()
+    // Its own dial.
+    case .backOrRemove: break
+    @unknown default: break
+    }
+  }
+
+  /// One route from the first point through the others; the points stay to come back to them.
+  func buildDraft(isRound: Bool) {
+    let points = draft.route(isRound: isRound).map {
+      Navigator.Stop(name: $0.name.isEmpty ? Self.coordinatesText($0.coordinate) : $0.name, coordinate: $0.coordinate)
+    }
+    guard points.count > 1, let start = points.first, let finish = points.last else { return }
+    draft.viewLeft = (map.center, map.zoom)
+    navigator.setStart(start)
+    navigator.build(to: Navigator.Destination(name: finish.name, coordinate: finish.coordinate,
+                                              type: navigator.preferredType),
+                    from: start.location, stops: Array(points.dropFirst().dropLast()))
+    path = [.routeOverview]
+  }
+
+  /// Its route is not to be: the points are on the map again, where the user had it.
+  func reopenDraft() {
+    guard draft.isOpen else { return }
+    // The first point is no start of another route.
+    navigator.setStart(nil)
+    if let view = draft.viewLeft {
+      draft.viewLeft = nil
+      map.show(view.center, zoom: view.zoom)
+    }
+    if path.last == .routeOverview {
+      path.removeAll()
+    }
+  }
+}

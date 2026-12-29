@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/list_icons.hpp"
@@ -14,6 +15,7 @@
 #import "MWMWatchMapIcon.h"
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
+#import "MWMWatchRouteDraft+Core.h"
 #import "MWMWatchRouter.h"
 #import "MWMWatchSidePanel.h"
 #import "WatchCanvas.hpp"
@@ -960,8 +962,8 @@ UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
 UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
 {
   using wearable::screen::OutingPhase;
-  // Every flag alone and none, in every phase.
-  for (int flag = -1; flag < 7; ++flag)
+  // Every flag alone and none, in every phase; the page tells only with the points.
+  for (int flag = -1; flag < 9; ++flag)
   {
     for (auto const phase : {OutingPhase::Idle, OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})
     {
@@ -973,7 +975,9 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
                                                         routePoint:flag == 3
                                                    directionTarget:flag == 6
                                                         phoneRoute:flag == 4
-                                                            marked:flag == 5])
+                                                            marked:flag == 5
+                                                          byPoints:flag >= 7
+                                                            onPage:flag == 8])
         actions.push_back(static_cast<wearable::screen::PlaceAction>(action.intValue));
       TEST_EQUAL(actions,
                  wearable::screen::GetPlaceActions({.m_phase = phase,
@@ -983,10 +987,117 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
                                                     .m_isRoutePoint = flag == 3,
                                                     .m_isDirectionTarget = flag == 6,
                                                     .m_hasPhoneRoute = flag == 4,
+                                                    .m_canGoByPoints = flag >= 7,
+                                                    .m_isOnPage = flag == 8,
                                                     .m_isMarked = flag == 5}),
                  (flag));
     }
   }
+}
+
+class BridgedDraft : public route_draft_cases::Target
+{
+public:
+  using Mark = route_draft_cases::Mark;
+
+  void Start(ms::LatLon const & place, std::string const & name) override
+  {
+    m_draft = [[MWMWatchRouteDraft alloc] initWithStart:To(place) name:@(name.c_str())];
+  }
+  void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
+  {
+    [m_draft tapAt:To(finger) radiusMeters:radiusMeters place:To(place) name:@(name.c_str())];
+  }
+  void Put(ms::LatLon const & place, std::string const & name) override
+  {
+    [m_draft putAt:To(place) name:@(name.c_str())];
+  }
+  void Accept() override { [m_draft accept]; }
+  void Remove() override { [m_draft remove]; }
+  void Back() override { [m_draft back]; }
+  bool SetLeg(uint32_t id, wearable::RouteDraft::Leg && leg) override
+  {
+    return [m_draft setLeg:[[MWMWatchDraftLeg alloc] initWithLeg:std::move(leg)] forIdentifier:id];
+  }
+  void ForgetLegs() override { [m_draft forgetLegs]; }
+
+  bool CanPut() override { return m_draft.canPut; }
+  bool IsEmpty() override { return m_draft.isEmpty; }
+  wearable::RouteDraft::Cross GetCross() override { return static_cast<wearable::RouteDraft::Cross>(m_draft.cross); }
+  wearable::RouteDraft::Card GetCard() override
+  {
+    using Card = wearable::RouteDraft::Card;
+    MWMWatchDraftCard * card = m_draft.card;
+    return {static_cast<Card::Title>(card.title),
+            static_cast<Card::Details>(card.details),
+            static_cast<Card::Button>(card.button),
+            static_cast<bool>(card.isEnabled),
+            card.letter.UTF8String,
+            card.length.UTF8String,
+            card.text.UTF8String};
+  }
+  std::vector<Mark> GetMarks() override
+  {
+    std::vector<Mark> marks;
+    for (MWMWatchDraftMark * mark in m_draft.marks)
+      marks.push_back(ToMark(mark));
+    return marks;
+  }
+  std::optional<Mark> GetPin() override
+  {
+    MWMWatchDraftMark * pin = m_draft.pin;
+    return pin ? std::optional(ToMark(pin)) : std::nullopt;
+  }
+  std::vector<route_draft_cases::Line> GetLines() override
+  {
+    std::vector<route_draft_cases::Line> lines;
+    for (MWMWatchDraftLine * line in m_draft.lines)
+      lines.push_back({ToLatLons(line.latLons), static_cast<bool>(line.isDashed)});
+    return lines;
+  }
+  std::vector<ms::LatLon> GetOutline() override { return ToLatLons(m_draft.outline); }
+  std::vector<Mark> GetRoute(bool isRound) override
+  {
+    std::vector<Mark> route;
+    for (MWMWatchDraftPoint * point in [m_draft routeRound:isRound])
+      route.push_back({From(point.coordinate), point.name.UTF8String});
+    return route;
+  }
+  std::optional<route_draft_cases::Leg> GetLegToFind() override
+  {
+    MWMWatchDraftLegToFind * leg = m_draft.legToFind;
+    if (!leg)
+      return {};
+    return route_draft_cases::Leg{leg.identifier, From(leg.from), From(leg.to)};
+  }
+  bool IsAwaited(uint32_t id) override { return [m_draft isAwaited:id]; }
+
+private:
+  static CLLocationCoordinate2D To(ms::LatLon const & place)
+  {
+    return CLLocationCoordinate2DMake(place.m_lat, place.m_lon);
+  }
+  static ms::LatLon From(CLLocationCoordinate2D place) { return {place.latitude, place.longitude}; }
+  static Mark ToMark(MWMWatchDraftMark * mark)
+  {
+    return {From(mark.coordinate), mark.letter.UTF8String, static_cast<bool>(mark.isChosen)};
+  }
+  static std::vector<ms::LatLon> ToLatLons(NSData * data)
+  {
+    auto const * floats = static_cast<float const *>(data.bytes);
+    std::vector<ms::LatLon> places;
+    for (size_t i = 0; i + 1 < data.length / sizeof(float); i += 2)
+      places.emplace_back(floats[i], floats[i + 1]);
+    return places;
+  }
+
+  MWMWatchRouteDraft * m_draft = nil;
+};
+
+UNIT_TEST(WatchBridge_RouteDraftIsTheCore)
+{
+  BridgedDraft draft;
+  route_draft_cases::TestScenario(draft);
 }
 
 UNIT_TEST(WatchBridge_StopIndexIsTheCore)

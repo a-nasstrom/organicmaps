@@ -43,6 +43,7 @@ internal object ScreenLists {
         CLEAR_DIRECTION,
         ADD_TO_MARKS,
         REMOVE_FROM_MARKS,
+        BY_POINTS,
     }
 
     enum class SettingsRow {

@@ -22,6 +22,7 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.navigator.workout)
         .environmentObject(app.navigator.voice)
         .environmentObject(app.downloader)
+        .environmentObject(app.draft)
     }
   }
 }
@@ -149,6 +150,8 @@ final class AppModel: ObservableObject {
   let library = WatchLibrary()
   let navigator = Navigator()
   let downloader = MapDownloader.shared
+  /// A route by points, beside the navigator.
+  private(set) lazy var draft = RouteDraft(navigator: navigator, map: map)
   /// Data versions of the maps on the watch and of the downloadable ones, to offer updates.
   @Published private(set) var mapVersions: [String: Int64] = [:]
   /// Maps whose files the core could not read: not on the map, downloaded again from the list.
@@ -216,8 +219,11 @@ final class AppModel: ObservableObject {
     if let info = selectionInfo, !info.title.isEmpty {
       return info.title
     }
-    return selection.name ?? selection.routePoint?.name
-      ?? String(format: "%.5f, %.5f", selection.coordinate.latitude, selection.coordinate.longitude)
+    return selection.name ?? selection.routePoint?.name ?? Self.coordinatesText(selection.coordinate)
+  }
+
+  static func coordinatesText(_ coordinate: CLLocationCoordinate2D) -> String {
+    String(format: "%.5f, %.5f", coordinate.latitude, coordinate.longitude)
   }
 
   /// Takes the selected route point out of the route, as the phone's "Remove stop".
@@ -273,8 +279,14 @@ final class AppModel: ObservableObject {
     UserDefaults.standard.set(searchHistory, forKey: Self.searchHistoryKey)
   }
 
-  /// A found place on the map with its card, from where the route from or to it is planned.
+  /// A found place on the map with its card, from where the route from or to it is planned; the next point of a route by
+  /// points.
   func show(_ found: WatchFoundPlace) {
+    if draft.isOpen {
+      draft.put(at: found.coordinate, name: found.name)
+      showOnMap([(found.coordinate.latitude, found.coordinate.longitude)])
+      return
+    }
     showOnMap([(found.coordinate.latitude, found.coordinate.longitude)])
     selection = SelectedPlace(name: found.name.isEmpty ? nil : found.name, coordinate: found.coordinate,
                               place: found.place)
@@ -367,6 +379,7 @@ final class AppModel: ObservableObject {
       }
       search?.mapsChanged()
       self.navigator.mapsDidChange(core)
+      draft.mapsDidChange()
       mapVersions = core.versions
       brokenMaps = core.brokenIds
     }
@@ -452,6 +465,10 @@ final class AppModel: ObservableObject {
           self?.plannedTrail = nil
         }
         self?.map.hideDirection(phase != .idle)
+        if phase == .idle {
+          // Once the navigator is.
+          Task { self?.reopenDraft() }
+        }
         if phase == .navigating {
           self?.dropDirection()
           // Looked at before it: not shown again after it.
@@ -633,7 +650,7 @@ final class AppModel: ObservableObject {
   /// route of the watch, no direction to a point, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
     navigator.phase == .idle && navigator.activity == nil && !hasDirection && navigator.arrival == nil && path.isEmpty &&
-      placeDetails == nil && !isPlaceDialOpen && phone.isSendCurrent
+      placeDetails == nil && !isPlaceDialOpen && !draft.isOpen && phone.isSendCurrent
   }
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
@@ -810,6 +827,10 @@ final class AppModel: ObservableObject {
   /// What is chosen comes to the screen's middle smoothly.
   func select(atScreenPoint point: CGPoint) async {
     guard mayMapTapOpenCard else { return }
+    if draft.isOpen {
+      await draft.pick(atScreenPoint: point)
+      return
+    }
     if map.isOnDirectionMark(point), let target = map.direction.shown {
       selectDirection(to: target)
       if map.direction.isTargetSeen {
@@ -865,14 +886,16 @@ final class AppModel: ObservableObject {
   /// moves the pin.
   func dropPin(atScreenPoint point: CGPoint) async {
     guard mayMapTapOpenCard else { return }
+    if draft.isOpen {
+      await draft.tap(atScreenPoint: point)
+      return
+    }
     if map.isOnDirectionMark(point), let target = map.direction.shown {
       selectDirection(to: target)
       return
     }
     guard let tap = await map.tap(atScreenPoint: point) else { return }
-    // On the icon, not within the fingertip a long tap allows (our choice: about the icon's half).
-    let onObjectShare = 0.35
-    let place = tap.place.flatMap { tap.placeDistanceMeters <= tap.radiusMeters * onObjectShare ? $0 : nil }
+    let place = tap.touchedPlace
     shownLines = nil
     trailPreview = nil
     if let point = navigator.routePoint(near: tap.coordinate, radiusMeters: tap.radiusMeters) {
@@ -909,10 +932,15 @@ final class AppModel: ObservableObject {
   }
 
   /// The point under the mark: its card, as of any place; of a stop of the route, to take it out; of the direction's
-  /// point, to clear it.
+  /// point, to clear it. The next one of a route by points, accepted.
   func takePicked() {
     guard let picked = map.pick.picked else { return }
     map.finishPicking()
+    if draft.isOpen {
+      draft.put(at: picked.coordinate, name: picked.kind == .point ? "" : Self.title(of: picked))
+      draft.accept()
+      return
+    }
     // Not one passed since it was told.
     if picked.kind == .stop, navigator.canRemoveStop,
        let point = navigator.routePoint(near: picked.coordinate, radiusMeters: 1), point.kind == .stop {
@@ -973,8 +1001,10 @@ final class AppModel: ObservableObject {
 
   @Published private(set) var wayPreview: WayPreview?
 
-  /// A trail or a way of a past workout looked at before what the user goes on to: not shown again after it.
-  private func dropShown() {
+  /// A trail, a way of a past workout or points of a route looked at before what the user goes on to: not shown again
+  /// after it.
+  func dropShown() {
+    draft.drop()
     trailPreview = nil
     if wayPreview != nil {
       hideShownWay()
@@ -1208,6 +1238,7 @@ final class AppModel: ObservableObject {
   func follow(_ trail: WatchTrail, type: WatchRouteType, reverse: Bool) {
     // The map and the progress of planning at once.
     let entry = trailPreview?.trail === trail ? trailPreview?.entry : nil
+    draft.drop()
     path.removeAll()
     // Without a position the planning fails at once: the trail stays shown.
     if map.myLocation != nil {
@@ -1221,6 +1252,7 @@ final class AppModel: ObservableObject {
 
   /// From its end nearer to the user, as a trail; the other way by the overview's reverse button.
   func follow(_ track: WatchBookmarks.Track, type: WatchRouteType) {
+    draft.drop()
     path.removeAll()
     var parts = track.parts
     if let location = map.myLocation, let first = parts.first?.latLons.first, let last = parts.last?.latLons.last {

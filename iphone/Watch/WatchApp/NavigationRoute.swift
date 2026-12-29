@@ -82,6 +82,8 @@ struct RouteOverviewScreen: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
+  /// Of its points the route may be made.
+  @EnvironmentObject private var draft: RouteDraft
 
   /// Cancel, the phone's reverse, the way to the map and Go, round and small, in the list: nothing stays over the heights
   /// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger.
@@ -221,14 +223,21 @@ struct RouteOverviewScreen: View {
         }
       }
     }
-    .screenTitle(navigator.isWaitingForPosition ? L("watch_waiting_for_gps")
-      : navigator.destination?.name ?? L("p2p_from_here"))
+    .screenTitle(title)
     .onChange(of: navigator.phase) { _, phase in
       // Closed when the route is dropped, as after a failure without a start chosen.
       if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
         app.path.removeAll()
       }
     }
+  }
+
+  private var title: String {
+    if navigator.isWaitingForPosition {
+      return L("watch_waiting_for_gps")
+    }
+    // Its finish is only the last of the points.
+    return draft.card != nil ? L("watch_by_points") : navigator.destination?.name ?? L("p2p_from_here")
   }
 
   /// The approach: to the start, how far and how long, in its line's green.

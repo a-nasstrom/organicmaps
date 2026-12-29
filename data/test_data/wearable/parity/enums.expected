@@ -9,6 +9,6 @@ Page Controls Fields Ahead MoreFields Elevation HeartRate
 PanelForm Usual Minimal
 PanelShow Hidden Whole Mark
 PickedKind Point Place Junction Stop Direction
-PlaceAction RouteTo RouteFrom AddStop AddDestination RemovePoint Direction ClearDirection AddToMarks RemoveFromMarks
+PlaceAction RouteTo RouteFrom AddStop AddDestination RemovePoint Direction ClearDirection AddToMarks RemoveFromMarks ByPoints
 SettingsRow OutingScreenGroup Panel Compass ZoomButtons Appearance StartCountdown MapGroup AutoZoom LargeLabels BookmarkNames OutingGroup AutoPause Laps StopConfirmation TurnTaps Voice GpsAccuracy MaxHeartRate RoutingOptions BackLeads SystemGroup Units MobileData HealthConnect Version
 View Light Dark NeonBlue Roadster

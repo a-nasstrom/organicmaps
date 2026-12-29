@@ -104,7 +104,7 @@ struct PlaceScreen: View {
   private var actions: some View {
     // As wide as the cards; four are in two rows on 40 mm, where one row leaves each less than a finger needs.
     ButtonRows(spacing: 6, minWidth: 38, height: max(rowHeight, 46), heightInTwoRows: rowHeight) {
-      ForEach(app.placeActions, id: \.self) { action in
+      ForEach(app.placeActions(onPage: true), id: \.self) { action in
         // Icons only, as large as they fit: the captions made them small.
         Button {
           app.perform(action)
@@ -507,7 +507,7 @@ struct PlaceDial: View {
   @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
-    SpeedDial(name: "place", label: L("watch_place_actions"), actions: app.placeActions.map { action in
+    SpeedDial(name: "place", label: L("watch_place_actions"), actions: app.placeActions(onPage: false).map { action in
       SpeedDialAction(id: action.rawValue, icon: AnyView(action.icon.image(size: 22)),
                       label: action.title(ofRoutePoint: app.selection?.pointKind), word: action.word,
                       color: action.isMain ? palette.action : palette.primaryText, isMain: action.isMain) {
@@ -532,6 +532,7 @@ extension WatchPlaceAction {
     case .direction: .direction
     case .addToMarks: .save
     case .removeFromMarks: .saved
+    case .byPoints: .byPoints
     @unknown default: .finish
     }
   }
@@ -557,6 +558,7 @@ extension WatchPlaceAction {
     case .clearDirection: L("watch_clear_direction")
     case .addToMarks: L("watch_add_to_marks")
     case .removeFromMarks: L("watch_remove_from_marks")
+    case .byPoints: L("watch_by_points")
     @unknown default: ""
     }
   }
@@ -565,7 +567,7 @@ extension WatchPlaceAction {
 @MainActor
 extension AppModel {
   /// With the selected place, by what goes on: the core's rule.
-  var placeActions: [WatchPlaceAction] {
+  func placeActions(onPage isOnPage: Bool) -> [WatchPlaceAction] {
     guard let selection else { return [] }
     let isMarked = library.isSaved(selection.coordinate.latitude, selection.coordinate.longitude)
     return WatchLists.placeActions(phase: navigator.outingPhase, isRecording: navigator.activity != nil,
@@ -573,7 +575,8 @@ extension AppModel {
                                    isAddingDestinations: navigator.isAppending,
                                    isRoutePoint: selection.routePoint != nil,
                                    isDirectionTarget: selection.isDirection && hasDirection,
-                                   hasPhoneRoute: isShowingPhoneRoute, isMarked: isMarked)
+                                   hasPhoneRoute: isShowingPhoneRoute, isMarked: isMarked,
+                                   canGoByPoints: navigator.wantedPoint == nil && !isPhoneGuiding, isOnPage: isOnPage)
       .compactMap { WatchPlaceAction(rawValue: $0.intValue) }
   }
 
@@ -597,6 +600,7 @@ extension AppModel {
       closePlace()
     case .addToMarks: library.save(name: name, latitude: latitude, longitude: longitude)
     case .removeFromMarks: library.unsave(latitude, longitude)
+    case .byPoints: startDraft()
     @unknown default: break
     }
   }
@@ -616,6 +620,10 @@ enum RouteIcon {
   case remove
   case save
   case saved
+  /// Through points of the map, one after another.
+  case byPoints
+
+  static let byPointsSymbol = "point.topleft.down.to.point.bottomright.curvepath"
 
   @ViewBuilder
   func image(size: CGFloat) -> some View {
@@ -638,6 +646,7 @@ enum RouteIcon {
     case .remove: Self.asset("ic_remove_route_point", size: size).modifier(RoleColor(role: \.danger))
     case .save: Self.symbol("heart", size: size * 0.85)
     case .saved: Self.symbol("heart.fill", size: size * 0.85).modifier(RoleColor(role: \.heart))
+    case .byPoints: Self.symbol(Self.byPointsSymbol, size: size * 0.85).modifier(RoleColor(role: \.accent))
     }
   }
 

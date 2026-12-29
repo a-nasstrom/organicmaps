@@ -7,6 +7,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class MWMWatchDraftLeg;
+
 @class MWMWatchAheadPoint;
 
 /// Kept in settings, followed routes and the history by these values: 2 was the car and 3 public transport, gone from
@@ -368,6 +370,12 @@ NS_SWIFT_SENDABLE
 /// Whether a navigation may start from a position this old (wearable::Guidance::IsFreshForStart); else it waits for
 /// the next one.
 + (BOOL)isPositionFreshForStart:(NSTimeInterval)age NS_SWIFT_NAME(isPositionFreshForStart(_:));
+
+/// A leg of a route by points (wearable::FindDraftLeg), the route kept as it is; nil when cancelled. On the router's
+/// queue.
+- (nullable MWMWatchDraftLeg *)draftLegFrom:(CLLocationCoordinate2D)from
+                                         to:(CLLocationCoordinate2D)to
+                                       type:(MWMWatchRouteType)type NS_SWIFT_NAME(draftLeg(from:to:type:));
 
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;

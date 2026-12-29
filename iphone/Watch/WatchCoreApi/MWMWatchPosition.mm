@@ -73,6 +73,7 @@ SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, Direction);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ClearDirection);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddToMarks);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemoveFromMarks);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ByPoints);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StartCountdown);
@@ -168,6 +169,8 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                              directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
                                       marked:(BOOL)isMarked
+                                    byPoints:(BOOL)canGoByPoints
+                                      onPage:(BOOL)isOnPage
 {
   return Numbers(wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
                                                     .m_isRecording = static_cast<bool>(isRecording),
@@ -176,6 +179,8 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
                                                     .m_isRoutePoint = static_cast<bool>(isRoutePoint),
                                                     .m_isDirectionTarget = static_cast<bool>(isDirectionTarget),
                                                     .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                                    .m_canGoByPoints = static_cast<bool>(canGoByPoints),
+                                                    .m_isOnPage = static_cast<bool>(isOnPage),
                                                     .m_isMarked = static_cast<bool>(isMarked)}));
 }
 
