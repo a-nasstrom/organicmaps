@@ -2033,7 +2033,7 @@ Where it starts:
 - At the user, however far A is (the user's choice): the way to A is the first leg, looked for, drawn and counted as any
   other. The route is made as "Route to" with stops, from the position as it is then. A position not known yet brings
   the leg when it comes.
-- Without a position yet the green button and "Back here" ask, over "Your location hasn't been determined yet" (the
+- Without a position yet the green button and "Back here" ask, under "Location not determined" (the
   owner's choice): "From point A" makes the route from A at once, for this route only, the points still start at the
   user; "Wait for GPS" keeps the points on the map; the cross changes nothing. The way from the user to A comes with the
   position then, as an [approach](#approach-to-the-start).

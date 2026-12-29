@@ -347,7 +347,6 @@ UNIT_TEST(RouteDraft_Route)
   TEST_EQUAL(GetPlaces(draft).size(), 3, ());
 }
 
-// A way there and back is one line, solid where any leg of it is.
 // Back from the overview.
 UNIT_TEST(RouteDraft_SetRoute)
 {
@@ -427,6 +426,7 @@ UNIT_TEST(RouteDraft_SetRoute)
   }
 }
 
+// A way there and back is one line, solid where any leg of it is.
 UNIT_TEST(RouteDraft_NoLineOverALine)
 {
   RouteDraft draft(Place(0));
