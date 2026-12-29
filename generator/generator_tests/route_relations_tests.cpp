@@ -51,7 +51,10 @@ UNIT_CLASS_TEST(TestRawGenerator, RouteRelations)
     relations[name].assign(ids.begin(), ids.end());
     // Relations are after the geometry in a record.
     if (ft->GetGeomType() == feature::GeomType::Line)
+    {
+      ft->ParseGeometry(FeatureType::BEST_GEOMETRY);
       TEST_EQUAL(ft->GetPointsCount(), 2, (name));
+    }
   }
   TEST_EQUAL(relations["A"], Ids(), ());
   TEST_EQUAL(relations["B"], Ids({hikingIdx, mtbIdx}), ());

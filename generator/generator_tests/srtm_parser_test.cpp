@@ -2,6 +2,7 @@
 
 #include "generator/srtm_parser.hpp"
 
+#include "platform/platform.hpp"
 #include "platform/platform_tests_support/scoped_file.hpp"
 
 #include <string>
@@ -54,7 +55,7 @@ UNIT_TEST(SrtmTile_Interpolation)
 
   platform::tests_support::ScopedFile const file("S36W013.hgt", data);
   SrtmTile tile;
-  tile.Init("" /* dir */, {-35.5, -12.5});
+  tile.Init(GetPlatform().WritableDir(), {-35.5, -12.5});
   TEST(tile.IsValid(), ());
 
   auto const height = [&tile](double x, double y) { return tile.GetHeight({-36 + y / 3600, -13 + x / 3600}); };
