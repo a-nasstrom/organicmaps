@@ -17,6 +17,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.edit
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.route.LocationLack
@@ -257,6 +258,11 @@ class MapActivity : ComponentActivity() {
             prefs.getFloat(KEY_LAT, 0f).toDouble(),
             prefs.getFloat(KEY_LON, 0f).toDouble(),
             prefs.getFloat(KEY_ZOOM, 0f).toDouble(),
+            if (!prefs.contains(KEY_PLACE_LAT)) {
+                null
+            } else {
+                prefs.getFloat(KEY_PLACE_LAT, 0f).toDouble() to prefs.getFloat(KEY_PLACE_LON, 0f).toDouble()
+            },
         )
     }
 
@@ -265,12 +271,16 @@ class MapActivity : ComponentActivity() {
     private fun saveCamera() {
         if (session.renderer.tileSizePx == 0 || !session.model.isCameraPlaced) return
         val camera = session.model.camera()
-        prefs()
-            .edit()
-            .putFloat(KEY_LAT, camera.lat.toFloat())
-            .putFloat(KEY_LON, camera.lon.toFloat())
-            .putFloat(KEY_ZOOM, camera.zoom.toFloat())
-            .apply()
+        prefs().edit {
+            putFloat(KEY_LAT, camera.lat.toFloat())
+            putFloat(KEY_LON, camera.lon.toFloat())
+            putFloat(KEY_ZOOM, camera.zoom.toFloat())
+            // Where the sun is asked of at the next start, until a position comes.
+            session.model.myPosition()?.let { (lat, lon) ->
+                putFloat(KEY_PLACE_LAT, lat.toFloat())
+                putFloat(KEY_PLACE_LON, lon.toFloat())
+            }
+        }
     }
 
     private companion object {
@@ -279,6 +289,8 @@ class MapActivity : ComponentActivity() {
         const val KEY_LAT = "lat"
         const val KEY_LON = "lon"
         const val KEY_ZOOM = "zoom"
+        const val KEY_PLACE_LAT = "placeLat"
+        const val KEY_PLACE_LON = "placeLon"
         const val KEY_LOCATION_ANSWERED = "locationAnswered"
         val LOCATION_ACCESS =
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

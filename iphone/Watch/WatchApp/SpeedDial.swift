@@ -5,6 +5,8 @@ struct SpeedDialAction: Identifiable {
   let id: Int
   let icon: AnyView
   let label: String
+  /// Shorter than the label, beside the button in one line; nil for the label.
+  var word: String?
   /// Of the icon; an icon with colors of its own keeps them.
   var color = Color.white
   var isEnabled = true
@@ -142,24 +144,26 @@ struct SpeedDial: View {
   }
 
   private func word(_ action: SpeedDialAction) -> some View {
-    Text(action.label)
-      .font(.footnote.weight(.semibold))
-      .foregroundStyle(palette.primaryText)
-      .lineLimit(2)
-      .multilineTextAlignment(.trailing)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.horizontal, 7)
-      .padding(.vertical, 3)
-      .background(palette.panel.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
-      // As high as its button's target.
-      .frame(minHeight: SpeedDialPlaces.step)
-      .contentShape(Rectangle())
-      .onTapGesture {
-        guard action.isEnabled else { return }
-        isOpen = false
-        action.perform()
-      }
-      .accessibilityHidden(true)
+    let word = action.word ?? action.label
+    // As wide as the word, or all there is where it runs.
+    return ViewThatFits(in: .horizontal) {
+      Text(word).lineLimit(1).fixedSize()
+      MarqueeText(text: word)
+    }
+    .font(.footnote.weight(.semibold))
+    .foregroundStyle(palette.primaryText)
+    .padding(.horizontal, 7)
+    .padding(.vertical, 3)
+    .background(palette.panel.opacity(0.85), in: RoundedRectangle(cornerRadius: 12))
+    // As high as its button's target.
+    .frame(minHeight: SpeedDialPlaces.step)
+    .contentShape(Rectangle())
+    .onTapGesture {
+      guard action.isEnabled else { return }
+      isOpen = false
+      action.perform()
+    }
+    .accessibilityHidden(true)
   }
 
   /// Counted for each action: another state brings new ones.

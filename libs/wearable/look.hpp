@@ -4,9 +4,13 @@
 
 #include "indexer/map_style.hpp"
 
+#include "geometry/latlon.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
+#include <optional>
 #include <string>
 
 namespace wearable
@@ -23,6 +27,28 @@ enum class View : uint8_t
 };
 
 std::string DebugPrint(View view);
+
+// The appearance setting.
+enum class Appearance : uint8_t
+{
+  // Dark while the sun is down.
+  Auto,
+  Light,
+  Dark,
+  NeonBlue,
+  Roadster,
+};
+
+struct CurrentView
+{
+  View m_view = View::Light;
+  // When to ask again, also without a new position; none when nothing changes it by itself.
+  std::optional<time_t> m_until;
+};
+
+// The view now. `place`: the user's last known position, else the saved middle of the map; without any the automatic
+// one is light.
+CurrentView GetCurrentView(Appearance appearance, std::optional<ms::LatLon> const & place, time_t now);
 
 // The map's style of a view. The neon views have one map, of the outdoors family, with the outdoors layer or without.
 MapStyle GetMapStyle(View view, bool outdoors);

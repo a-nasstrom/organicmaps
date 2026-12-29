@@ -33,6 +33,12 @@ enum class Light : uint8_t
 
 std::string DebugPrint(Light light);
 
+// Whether the sun is down there: after the sunset until the sunrise, and the whole polar night.
+bool IsNight(time_t now, double latitude, double longitude);
+// When to ask IsNight again: it does not change before, but for the second of the sunset itself. At the next sunrise or
+// sunset, and at the end of the UTC day, by which the polar day and night come and go.
+time_t GetNextNightCheck(time_t now, double latitude, double longitude);
+
 struct Evening
 {
   time_t m_sunset = 0;

@@ -225,10 +225,11 @@ internal class MapModel(
         private set
 
     private var settings = MapSettings()
-    private var lastAppearanceCheck = 0L
+    private val currentView = CurrentView(::applyStyle)
 
     /** The saved camera, if any: the first position then does not move the map to it. */
-    fun restore(lat: Double, lon: Double, zoom: Double) {
+    fun restore(lat: Double, lon: Double, zoom: Double, lastPlace: Pair<Double, Double>?) {
+        currentView.lastPlace = lastPlace
         centerOn(lat to lon)
         this.zoom = zoom
         hasSavedCenter = true
@@ -257,11 +258,10 @@ internal class MapModel(
         onButtonChanged?.invoke()
     }
 
-    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place, before the
-    // first position over the map's last one: no light map in the night until it comes.
+    // The light or dark style by the setting; automatic, dark while the sun is down at the user's place.
     private fun applyStyle() {
         val oldView = view
-        view = settings.view(myPosition() ?: (lat to lon).takeIf { hasSavedCenter })
+        view = currentView.at(settings.appearance, myPosition(), (lat to lon).takeIf { hasSavedCenter })
         renderer.setLook(settings.look(view))
         if (oldView != view) onButtonChanged?.invoke()
     }
@@ -501,6 +501,8 @@ internal class MapModel(
     /** The screen is bright, dimmed with the wrist down (Always On), or the app is in the background. */
     fun setScreen(visible: Boolean, alwaysOn: Boolean) {
         if (power.isVisible == visible && power.isAlwaysOn == alwaysOn) return
+        // The sun rose or set while the watch slept: before anything is drawn.
+        if (visible) applyStyle()
         power = power.copy(isVisible = visible, isAlwaysOn = alwaysOn)
         // A check missed while the watch slept is made now.
         markTracker.update()
@@ -793,11 +795,7 @@ internal class MapModel(
         positionHeading.onFix(location)
         updateMapHeading()
         locationListeners.forEach { it(location) }
-        val now = SystemClock.uptimeMillis()
-        if (settings.appearance == Appearance.AUTO && (isFirst || now - lastAppearanceCheck > APPEARANCE_CHECK_MS)) {
-            lastAppearanceCheck = now
-            applyStyle()
-        }
+        if (currentView.isOutdated(location.latitude, location.longitude)) applyStyle()
         if (isFollowing || followsFirst(isFirst)) {
             if (!isFollowing) isFollowing = true
             // Not while a card shows where a stop is, or that a way back is built.
@@ -941,9 +939,6 @@ private const val RETURN_DELAY_MS = 10_000L
 private const val MS_PER_S = 1000.0
 private const val FULL_TURN = 360.0
 
-// How often the automatic appearance checks the sun.
-private const val APPEARANCE_CHECK_MS = 60_000L
-
 /** An angle turned by a share of the shortest way toward another; whether it is there. */
 private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {
     val difference = MapCamera.angleDifference(angle, target)
@@ -957,19 +952,6 @@ private fun ends(latLons: FloatArray): DoubleArray =
 
 /** Moving and lost by a running workout's session (wearable::WorkoutSession::Snapshot), and its way of travel. */
 internal data class WorkoutMark(val isMoving: Boolean, val isLost: Boolean, val isBicycle: Boolean)
-
-private fun MapSettings.view(place: Pair<Double, Double>?): View = when (appearance) {
-    Appearance.LIGHT -> View.LIGHT
-
-    Appearance.DARK -> View.DARK
-
-    Appearance.NEON_BLUE -> View.NEON_BLUE
-
-    Appearance.ROADSTER -> View.ROADSTER
-
-    Appearance.AUTO ->
-        if (place != null && WearMapNative.nativeIsNight(place.first, place.second)) View.DARK else View.LIGHT
-}
 
 private fun MapSettings.look(view: View) = MapRenderer.Look(
     outdoors = outdoors,

@@ -18,7 +18,6 @@
 #include "geometry/mercator.hpp"
 
 #include "base/logging.hpp"
-#include "base/sunrise_sunset.hpp"
 #include "base/timer.hpp"
 
 #include <os/proc.h>
@@ -551,16 +550,15 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   [self clearTileImages];
 }
 
-+ (BOOL)isNightAt:(CLLocationCoordinate2D)coordinate
++ (MWMWatchCurrentView)currentViewWithAppearance:(MWMWatchAppearance)appearance at:(CLLocationCoordinate2D)place
 {
-  switch (GetDayTime(time(nullptr), coordinate.latitude, coordinate.longitude))
-  {
-  case DayTimeType::Day:
-  case DayTimeType::PolarDay: return NO;
-  case DayTimeType::Night:
-  case DayTimeType::PolarNight: return YES;
-  }
-  return NO;
+  time_t const now = time(nullptr);
+  std::optional<ms::LatLon> latLon;
+  if (CLLocationCoordinate2DIsValid(place))
+    latLon.emplace(place.latitude, place.longitude);
+  auto const current = wearable::GetCurrentView(static_cast<wearable::Appearance>(appearance), latLon, now);
+  return {static_cast<MWMWatchView>(current.m_view),
+          current.m_until ? static_cast<NSTimeInterval>(*current.m_until - now) : 0};
 }
 
 + (CGRect)freeAreaWithControls:(NSArray<NSNumber *> *)controls sizePx:(CGSize)sizePx pxPerPoint:(double)pxPerPoint

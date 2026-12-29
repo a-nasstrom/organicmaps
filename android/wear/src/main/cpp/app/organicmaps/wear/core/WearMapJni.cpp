@@ -19,8 +19,6 @@
 
 #include "geometry/mercator.hpp"
 
-#include "base/sunrise_sunset.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -353,18 +351,22 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetImp
   wearable::WearableFramework::SetImperialUnits(imperial);
 }
 
-// Whether the sun is down there now, for the automatic dark style (MWMWatchMap.isNightAt).
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeIsNight(JNIEnv *, jclass, jdouble lat,
-                                                                                      jdouble lon)
+// The view now (wearable::View) by the appearance setting at the place, NaN when none is known, and in how many seconds
+// to ask again, 0 for never (MWMWatchMap.currentView).
+JNIEXPORT jlongArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeCurrentView(JNIEnv * env, jclass,
+                                                                                            jint appearance,
+                                                                                            jdouble lat, jdouble lon)
 {
-  switch (GetDayTime(time(nullptr), lat, lon))
-  {
-  case DayTimeType::Day:
-  case DayTimeType::PolarDay: return JNI_FALSE;
-  case DayTimeType::Night:
-  case DayTimeType::PolarNight: return JNI_TRUE;
-  }
-  return JNI_FALSE;
+  time_t const now = time(nullptr);
+  std::optional<ms::LatLon> place;
+  if (!std::isnan(lat))
+    place.emplace(lat, lon);
+  auto const current = wearable::GetCurrentView(static_cast<wearable::Appearance>(appearance), place, now);
+  jlong const values[] = {static_cast<jlong>(current.m_view),
+                          current.m_until ? static_cast<jlong>(*current.m_until - now) : 0};
+  jlongArray const result = env->NewLongArray(2);
+  env->SetLongArrayRegion(result, 0, 2, values);
+  return result;
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeSetMarks(JNIEnv * env, jclass, jlong handle,

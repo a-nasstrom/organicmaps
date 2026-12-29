@@ -2,8 +2,11 @@
 
 #include "wearable/look.hpp"
 
+#include "base/timegm.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace look_tests
@@ -201,6 +204,45 @@ UNIT_TEST(Look_TextIsLegible)
     TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, look.m_warningSurface), isToday ? 3.1 : kMinContrast, (view));
     // As lively as the other places ahead: the owner prefers it to 4.5.
     TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, look.m_waterSurface), 3.0, (view));
+  }
+}
+// Automatic: by the sun there, asked again as it rises or sets; without a place light. A view chosen by the user stays,
+// whatever the sun does.
+UNIT_TEST(Look_CurrentView)
+{
+  ms::LatLon constexpr kKlagenfurt(46.62, 14.30);
+  ms::LatLon constexpr kTromso(69.65, 18.96);
+  time_t const day = base::TimeGM(2026, 12, 14, 12, 0, 0);
+  time_t const night = base::TimeGM(2026, 12, 14, 18, 0, 0);
+  time_t const june = base::TimeGM(2026, 6, 20, 23, 0, 0);
+
+  auto const atDay = GetCurrentView(Appearance::Auto, kKlagenfurt, day);
+  TEST_EQUAL(atDay.m_view, View::Light, ());
+  TEST(atDay.m_until, ());
+  TEST_EQUAL(GetCurrentView(Appearance::Auto, kKlagenfurt, *atDay.m_until - 1).m_view, View::Light, ());
+  TEST_EQUAL(GetCurrentView(Appearance::Auto, kKlagenfurt, *atDay.m_until).m_view, View::Dark, ());
+  auto const atNight = GetCurrentView(Appearance::Auto, kKlagenfurt, night);
+  TEST_EQUAL(atNight.m_view, View::Dark, ());
+  TEST(atNight.m_until, ());
+
+  // The polar night at noon, the polar day at midnight.
+  TEST_EQUAL(GetCurrentView(Appearance::Auto, kTromso, day).m_view, View::Dark, ());
+  TEST_EQUAL(GetCurrentView(Appearance::Auto, kTromso, june).m_view, View::Light, ());
+  TEST(GetCurrentView(Appearance::Auto, kTromso, june).m_until, ());
+
+  for (time_t const now : {day, night})
+  {
+    auto const nowhere = GetCurrentView(Appearance::Auto, {}, now);
+    TEST_EQUAL(nowhere.m_view, View::Light, (now));
+    TEST(!nowhere.m_until, (now));
+    for (auto const & [appearance, view] :
+         {std::pair{Appearance::Light, View::Light}, std::pair{Appearance::Dark, View::Dark},
+          std::pair{Appearance::NeonBlue, View::NeonBlue}, std::pair{Appearance::Roadster, View::Roadster}})
+    {
+      auto const chosen = GetCurrentView(appearance, kKlagenfurt, now);
+      TEST_EQUAL(chosen.m_view, view, (now));
+      TEST(!chosen.m_until, (now));
+    }
   }
 }
 }  // namespace look_tests

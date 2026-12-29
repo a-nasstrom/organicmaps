@@ -618,6 +618,15 @@
 /* Watch apps: instead of watch_add_to_marks for a place saved before. Short. */
 "watch_remove_from_marks" = "Eyða bókamerki";
 
+/* Watch apps: the word beside the round button that adds a stop to the route, on a map of a small screen; the screen reader says placepage_add_stop. One line of some 15 letters: where the full words are longer, a shorter saying of it, not the word for halting. */
+"watch_add_stop_short" = "Bæta við stoppi";
+
+/* Watch apps: as watch_add_stop_short, for route_add_destination: the route goes on to here. */
+"watch_add_destination_short" = "Bæta við áfangastað";
+
+/* Watch apps: as watch_add_stop_short, for watch_remove_from_marks. */
+"watch_remove_from_marks_short" = "Eyða bókamerki";
+
 /* Watch apps: a menu row while the direction to a place is shown on the map (see watch_direction): it is shown no more. Short. */
 "watch_clear_direction" = "Fjarlægja átt";
 
