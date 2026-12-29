@@ -413,7 +413,7 @@ type aerialway-station
   z13
     symbol name=cable-car-s priority=6500 min_distance=10
   z14
-    symbol name=cable-car-s priority=6500
+    symbol name=cable-car-m priority=6500
   z15
     symbol name=cable-car-m priority=6500
     caption primary[height=10 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3500
@@ -544,11 +544,11 @@ type aeroway-aerodrome-international
     caption primary[height=10 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-2800
   z11
     area color=#00172452/#002E0B11/#00D4BFF2/#00342A40 priority=-1970
-    symbol name=airport-m priority=7200
+    symbol name=airport-s priority=7200
     caption primary[height=11 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-2800
   z12
     area color=#0015224E/#002C0B10/#00D1C0EB/#0030263B priority=-1970
-    symbol name=airport-m priority=7200
+    symbol name=airport-s priority=7200
     caption primary[height=11 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] secondary[height=10 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-2800
   z13
     area color=#0015224E/#002C0B10/#00CFC1E8/#0030263B priority=-1970
@@ -8158,10 +8158,10 @@ type historic-anchor
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9790
 type historic-archaeological_site
   z12 if "name"
-    symbol name=archaeological-site-m priority=1550
+    symbol name=archaeological-site-s priority=1550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-8450
   z13 if "name"
-    symbol name=archaeological-site-m priority=1550
+    symbol name=archaeological-site-s priority=1550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-8450
   z14
     symbol name=archaeological-site-m priority=1550
@@ -8243,311 +8243,311 @@ type historic-cannon
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9790
 type historic-castle
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-castrum
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-defensive
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-fortified_church
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-fortress
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-hillfort
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-kremlin
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-manor
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-palace
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-shiro
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-castle-stately
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-city_gate
   z13
@@ -8596,31 +8596,31 @@ type historic-citywalls
     path_text primary[height=10 color=#008FB4E0/#00E0907F/#00333333/#00BEC3C8 stroke=#3301040C/#33040000/#4DFFFFFF/#4D0E1012] priority=2957
 type historic-fort
   z12
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z13
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z14
-    symbol name=castle-s priority=6550 min_distance=12
+    symbol name=remains-s priority=6550 min_distance=12
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z15
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z16
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z17
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z18
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z19
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
   z20
-    symbol name=castle-m priority=6550
+    symbol name=remains-m priority=6550
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3450
 type historic-gallows
   z15
@@ -8831,31 +8831,31 @@ type historic-pillory
     caption primary[height=11 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-8450
 type historic-ruins
   z15 if "name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9150
   z16 if "name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9150
   z17 if "name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9150
   z17 if "!name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
   z18 if "name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9150
   z18 if "!name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
   z19 if "name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9150
   z19 if "!name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
   z20 if "name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
     caption primary[height=10 color=#00B4D4F6/#00F0BCAE/#00333333/#00CCD0D4 stroke=#00000000/#00000000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-9150
   z20 if "!name"
-    symbol name=remains-m priority=850
+    symbol name=ruins-m priority=850
 type historic-ship
   z15
     symbol name=historic-ship-m priority=3050 min_distance=8
@@ -16378,7 +16378,7 @@ type railway-station-funicular
     symbol name=funicular-s priority=6250
     caption primary[height=10 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#6601040C/#66040000/#4DFFFFFF/#4D0E1012 dy=1 optional] secondary[height=9 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#6601040C/#66040000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3750
   z14
-    symbol name=funicular-s priority=6250
+    symbol name=funicular-m priority=6250
     caption primary[height=11 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] secondary[height=10 color=#00EAF6FF/#00FFE2DA/#00222222/#00DDE0E3 stroke=#4D01040C/#4D040000/#4DFFFFFF/#4D0E1012 dy=1 optional] priority=-3750
   z15
     symbol name=funicular-m priority=6250
