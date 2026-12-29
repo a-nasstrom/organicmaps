@@ -92,7 +92,7 @@ private fun Content(state: AppState, panel: MinimalPanel, color: Color?, width: 
     if (panel.isSignAlone) {
         panel.state.sign?.let { Symbol(it.icon, signColor, width * SIGN_ALONE) }
     } else if (panel.metersToRoute != null) {
-        SignOverDistance(width * SIGN, panel.metersToRoute, color, width) {
+        SignOverDistance(width * DISTANCE_LIFT, panel.metersToRoute, color, width) {
             Box(Modifier.size(width * SIGN), contentAlignment = Alignment.Center) {
                 panel.state.sign?.let { Symbol(it.icon, signColor, width * WARNING) }
             }
@@ -139,7 +139,7 @@ private val MinimalPanel.State.sign: StateSign?
     get() =
         when (this) {
             MinimalPanel.State.USUAL -> null
-            MinimalPanel.State.REROUTING -> StateSign(R.drawable.ic_update, margin = 1f / 24, ROUND_SIGN)
+            MinimalPanel.State.REROUTING -> StateSign(R.drawable.ic_update, margin = 1.7f / 24, ROUND_SIGN)
             MinimalPanel.State.POSITION_LOST -> StateSign(R.drawable.ic_location_off, margin = 1f / 24, ROUND_SIGN)
             MinimalPanel.State.WRONG_WAY -> StateSign(R.drawable.ic_turn_u_left, margin = 2f / 24)
             MinimalPanel.State.OFF_ROUTE -> StateSign(R.drawable.ic_error, margin = 3f / 24)
@@ -172,11 +172,15 @@ private fun TurnContent(
                 // Three beside each other: the exit's number, the arrow, the state's.
                 beside != null && turn.roundaboutExit > 0 -> SIGN_AMONG
 
+                beside != null -> if (shown.isDistanceShown) SIGN_BESIDE else SIGN
+
                 shown.isDistanceShown -> SIGN
 
                 else -> SIGN_ALONE
             }
-    SignOverDistance(sign, shown.meters.takeIf { shown.isDistanceShown }, color, width) {
+    // Two beside each other are as wide as the distance.
+    val lift = if (beside == null) DISTANCE_LIFT else BESIDE_LIFT
+    SignOverDistance(width * lift, shown.meters.takeIf { shown.isDistanceShown }, color, width) {
         Row(verticalAlignment = if (beside == null) Alignment.Bottom else Alignment.CenterVertically) {
             if (turn.roundaboutExit > 0) {
                 PanelText(turn.roundaboutExit.toString(), width.text(DISTANCE), color ?: palette.primaryText)
@@ -188,10 +192,10 @@ private fun TurnContent(
 }
 
 @Composable
-private fun SignOverDistance(size: Dp, meters: Double?, color: Color?, width: Dp, sign: @Composable () -> Unit) {
-    // The icon's own margin is the gap; the one over it is let out of the middle, or the distance would be at the rim.
-    val lift = if (meters != null) size * SIGN_MARGIN else 0.dp
-    Column(Modifier.absoluteOffset(y = -lift), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun SignOverDistance(lift: Dp, meters: Double?, color: Color?, width: Dp, sign: @Composable () -> Unit) {
+    val up = if (meters != null) lift else 0.dp
+    // The icon's own margin is the gap.
+    Column(Modifier.absoluteOffset(y = -up), horizontalAlignment = Alignment.CenterHorizontally) {
         sign()
         if (meters != null) {
             PanelText(
@@ -209,12 +213,14 @@ private fun SignOverDistance(size: Dp, meters: Double?, color: Color?, width: Dp
 private fun NumberContent(text: String, color: Color?, width: Dp, state: MinimalPanel.State) {
     val sign = state.sign
     val (number, unit) = splitUnit(text)
+    val (size, room) = if (sign == null) NUMBER to NUMBER_ROOM else SIGNED_NUMBER to SIGNED_ROOM
     Column(
+        Modifier.absoluteOffset(y = if (sign == null) 0.dp else -width * NUMBER_LIFT),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(width * GAP),
     ) {
         sign?.let { SmallSign(it, width * STATE, color ?: palette.primaryText) }
-        PanelText(number, width.text(NUMBER), color ?: palette.primaryText, width * NUMBER_ROOM)
+        PanelText(number, width.text(size), color ?: palette.primaryText, width * room)
         if (sign == null && unit.isNotEmpty()) {
             PanelText(unit, width.text(UNIT), color ?: palette.secondaryText, width * NUMBER_ROOM)
         }
@@ -269,8 +275,15 @@ private const val EDGE = 0.03f
 private const val NUMBER = 0.115f
 private const val NUMBER_ROOM = 0.175f
 private const val UNIT = 0.041f
+
+// Under a sign the wide number is lower, where the circle is narrower: smaller, and both a little higher than the
+// middle, for the rim to be as far from the one as from the other.
+private const val SIGNED_NUMBER = 0.105f
+private const val SIGNED_ROOM = 0.165f
+private const val NUMBER_LIFT = 0.012f
 private const val GAP = 0.018f
 private const val SIGN = 0.13f
+private const val SIGN_BESIDE = 0.115f
 private const val SIGN_ALONE = 0.17f
 private const val SIGN_AMONG = 0.1f
 
@@ -278,8 +291,9 @@ private const val SIGN_AMONG = 0.1f
 private const val WARNING = 0.115f
 private const val DISTANCE = 0.054f
 private const val DISTANCE_ROOM = 0.16f
+
+// Wider than the sign over it, as the number.
+private const val DISTANCE_LIFT = 0.026f
+private const val BESIDE_LIFT = 0.012f
 private const val STATE = 0.056f
 private const val SIDE_STATE = 0.05f
-
-// Of the icon's size.
-private const val SIGN_MARGIN = 0.08f
