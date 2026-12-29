@@ -1,0 +1,4 @@
+-r ../maps_generator/requirements.txt
+blake3
+numpy
+rasterio
