@@ -1143,6 +1143,10 @@ UNIT_TEST(WatchBridge_RouteEndsAreTheCore)
     MWMWatchRoutePoints * points = [[MWMWatchRoutePoints alloc] initWithStart:bridged(route.m_start)
                                                                         stops:stops
                                                                        finish:bridged(route.m_finish)];
+    auto const reversed = GetReversed(route, user);
+    MWMWatchRoutePoints * other = [points reversedForUser:bridged(user)];
+    TEST_EQUAL(other ? tell(other) : "none", reversed ? DebugPrint(*reversed) : "none", (route));
+
     // The draft takes the route's points: they are the same coming back.
     auto const start = to(46.6, 14.301);
     MWMWatchRouteDraft * draft = [[MWMWatchRouteDraft alloc] initWithStart:start name:@"P1"];

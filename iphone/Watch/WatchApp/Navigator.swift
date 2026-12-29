@@ -463,8 +463,11 @@ final class Navigator: ObservableObject {
   func setEnd(_ end: WatchRouteEnd, to choice: WatchEndChoice, picked: WatchRoutePoint? = nil) {
     wantedEnd = nil
     guard canChooseEnds else { return }
+    plan(routePoints.setting(end, to: choice, picked: picked, user: myPlace))
+  }
+
+  private func plan(_ points: WatchRoutePoints) {
     let type = destination?.type ?? preferredType
-    let points = routePoints.setting(end, to: choice, picked: picked, user: myPlace)
     let stops = points.stops.map { Stop(name: $0.name, coordinate: $0.coordinate) }
     startPoint = points.start.map { Stop(name: $0.name, coordinate: $0.coordinate) }
     if let finish = points.finish {
@@ -614,16 +617,6 @@ final class Navigator: ObservableObject {
 
   /// The round trip planned, until its points change.
   private(set) var loop: WatchLoop?
-
-  /// A round trip: one found, though the roads end it a little off its start, or the finish where it starts, through
-  /// stops.
-  private var isLoop: Bool {
-    if loop != nil { return true }
-    guard let destination, let start = planningStart, stops.count > 1 else { return false }
-    let sameStartMeters = 30.0
-    return start.distance(from: CLLocation(latitude: destination.coordinate.latitude,
-                                           longitude: destination.coordinate.longitude)) < sameStartMeters
-  }
 
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
@@ -783,16 +776,10 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// A route of points from a chosen start goes the other way, as the phone's swap button.
-  var canSwap: Bool {
-    startPoint != nil && !isFollowingTrack && destination != nil && phase == .preview
-  }
-
-  func swapStartAndFinish() {
-    guard canSwap, let startPoint, let destination else { return }
-    self.startPoint = Stop(name: destination.name, coordinate: destination.coordinate)
-    build(to: Destination(name: startPoint.name, coordinate: startPoint.coordinate, type: destination.type),
-          from: planningStart, stops: stops.reversed())
+  /// A route of points the other way round, by the core's rule (wearable::GetReversed): as the phone's swap of the start
+  /// and the finish, from the user its points in reverse.
+  private var pointsReversed: WatchRoutePoints? {
+    isFollowingTrack ? nil : routePoints.reversed(user: myPlace)
   }
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
@@ -906,7 +893,7 @@ final class Navigator: ObservableObject {
 
   /// Whether the route is along a trail and can go the other way, as the phone's reverse button.
   var canReverse: Bool {
-    (lastTrail != nil || lastTrack != nil || isLoop) && phase == .preview
+    phase == .preview && (lastTrail != nil || lastTrack != nil || loop != nil || pointsReversed != nil)
   }
 
   /// The track being followed, to follow it the other way.
@@ -921,9 +908,14 @@ final class Navigator: ObservableObject {
 
   func reverse() {
     guard let destination, phase == .preview else { return }
-    // A loop goes round the other way: through its stops in reverse.
-    if isLoop, lastTrack == nil, lastTrail == nil {
+    // A round trip found goes round the other way: through its stops in reverse, though the roads end it a little off
+    // its start.
+    if let loop, lastTrack == nil, lastTrail == nil {
       build(to: destination, from: planningStart, stops: stops.reversed(), loop: loop)
+      return
+    }
+    if let pointsReversed {
+      plan(pointsReversed)
       return
     }
     if let lastTrack {

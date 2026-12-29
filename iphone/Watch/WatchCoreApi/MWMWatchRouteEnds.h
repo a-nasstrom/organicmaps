@@ -64,6 +64,9 @@ NS_SWIFT_NAME(WatchRoutePoints)
                              picked:(nullable MWMWatchRoutePoint *)picked
                                user:(nullable MWMWatchRoutePoint *)user NS_SWIFT_NAME(setting(_:to:picked:user:));
 
+/// The other way round; nil when there is nothing to turn round.
+- (nullable MWMWatchRoutePoints *)reversedForUser:(nullable MWMWatchRoutePoint *)user NS_SWIFT_NAME(reversed(user:));
+
 /// So near to each other that there is no way between them.
 + (BOOL)isSamePlace:(CLLocationCoordinate2D)a as:(CLLocationCoordinate2D)b NS_SWIFT_NAME(isSamePlace(_:_:));
 @end

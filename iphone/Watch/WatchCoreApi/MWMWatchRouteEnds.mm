@@ -40,6 +40,16 @@ MWMWatchRoutePoint * FromCore(std::optional<wearable::RoutePoint> const & point)
   return [[MWMWatchRoutePoint alloc] initWithName:@(point->m_name.c_str())
                                        coordinate:CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon)];
 }
+
+MWMWatchRoutePoints * FromCore(wearable::RoutePoints const & route)
+{
+  NSMutableArray<MWMWatchRoutePoint *> * stops = [NSMutableArray array];
+  for (auto const & stop : route.m_stops)
+    [stops addObject:FromCore(std::optional(stop))];
+  return [[MWMWatchRoutePoints alloc] initWithStart:FromCore(route.m_start)
+                                              stops:stops
+                                             finish:FromCore(route.m_finish)];
+}
 }  // namespace
 
 @implementation MWMWatchRoutePoint
@@ -112,14 +122,14 @@ MWMWatchRoutePoint * FromCore(std::optional<wearable::RoutePoint> const & point)
                              picked:(MWMWatchRoutePoint *)picked
                                user:(MWMWatchRoutePoint *)user
 {
-  auto const route = wearable::SetRouteEnd([self points], static_cast<wearable::RouteEnd>(end),
-                                           static_cast<wearable::EndChoice>(choice), ToCore(picked), ToCore(user));
-  NSMutableArray<MWMWatchRoutePoint *> * stops = [NSMutableArray array];
-  for (auto const & stop : route.m_stops)
-    [stops addObject:FromCore(stop)];
-  return [[MWMWatchRoutePoints alloc] initWithStart:FromCore(route.m_start)
-                                              stops:stops
-                                             finish:FromCore(route.m_finish)];
+  return FromCore(wearable::SetRouteEnd([self points], static_cast<wearable::RouteEnd>(end),
+                                        static_cast<wearable::EndChoice>(choice), ToCore(picked), ToCore(user)));
+}
+
+- (MWMWatchRoutePoints *)reversedForUser:(MWMWatchRoutePoint *)user
+{
+  auto const route = wearable::GetReversed([self points], ToCore(user));
+  return route ? FromCore(*route) : nil;
 }
 
 + (BOOL)isSamePlace:(CLLocationCoordinate2D)a as:(CLLocationCoordinate2D)b

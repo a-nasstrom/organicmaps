@@ -6,6 +6,9 @@
 
 #include "base/assert.hpp"
 
+#include <algorithm>
+#include <utility>
+
 namespace wearable
 {
 namespace
@@ -102,6 +105,30 @@ RoutePoints SetRouteEnd(RoutePoints const & route, RouteEnd end, EndChoice choic
   if (!replaced || AreAtOnePlace(replaced, result.m_finish))
     return route;
   stops.push_back(*replaced);
+  return result;
+}
+
+std::optional<RoutePoints> GetReversed(RoutePoints const & route, std::optional<RoutePoint> const & user)
+{
+  if (!route.m_finish)
+    return {};
+  auto result = route;
+  std::ranges::reverse(result.m_stops);
+  if (route.m_start)
+  {
+    std::swap(result.m_start, result.m_finish);
+    return result;
+  }
+  if (!route.m_stops.empty() && !AreAtOnePlace(route.m_finish, user))
+  {
+    // The first point is the finish, the finish the first stop.
+    result.m_finish = result.m_stops.back();
+    result.m_stops.pop_back();
+    result.m_stops.insert(result.m_stops.begin(), *route.m_finish);
+  }
+  auto const isSame = [](RoutePoint const & a, RoutePoint const & b) { return IsSamePlace(a.m_point, b.m_point); };
+  if (std::ranges::equal(result.m_stops, route.m_stops, isSame) && isSame(*result.m_finish, *route.m_finish))
+    return {};
   return result;
 }
 

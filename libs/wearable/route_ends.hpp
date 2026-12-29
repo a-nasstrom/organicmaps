@@ -72,6 +72,10 @@ std::vector<EndRow> GetEndRows(RouteEnd end, RoutePoints const & route, std::opt
 RoutePoints SetRouteEnd(RoutePoints const & route, RouteEnd end, EndChoice choice,
                         std::optional<RoutePoint> const & picked, std::optional<RoutePoint> const & user);
 
+// The same points the other way round. From a chosen start the ends change places. From the user the start stays, and
+// so does a finish at the user's place. None when there is nothing to turn round.
+std::optional<RoutePoints> GetReversed(RoutePoints const & route, std::optional<RoutePoint> const & user);
+
 // So near to each other that there is no way between them to speak of.
 bool IsSamePlace(m2::PointD const & a, m2::PointD const & b);
 

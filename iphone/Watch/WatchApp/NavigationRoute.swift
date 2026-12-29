@@ -96,10 +96,9 @@ struct RouteOverviewScreen: View {
         Image(systemName: "xmark")
       }
       .accessibilityLabel(L("cancel"))
-      if isBuilding || navigator.canReverse || navigator.canSwap {
+      if isBuilding || navigator.canReverse {
         Button {
-          // A loop starts and ends at one point: it goes round the other way rather than swap them.
-          navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
+          navigator.reverse()
         } label: {
           Image(systemName: "arrow.up.arrow.down")
         }

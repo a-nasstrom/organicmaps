@@ -138,6 +138,34 @@ UNIT_TEST(RouteEnds_NoEqualPointsInARow)
   TEST_EQUAL(set(fromA, RouteEnd::Start, OnMap, nearB, kUser), "near B > C", ());
 }
 
+UNIT_TEST(RouteEnds_Reversed)
+{
+  auto const tell = [](RoutePoints const & route, std::optional<RoutePoint> const & user = kUser)
+  {
+    auto const reversed = GetReversed(route, user);
+    return reversed ? DebugPrint(*reversed) : "none";
+  };
+  // From the user.
+  TEST_EQUAL(tell({{}, {kA}, kB}), "user > B > A", ());
+  TEST_EQUAL(tell({{}, {kA, kB}, kC}), "user > C > B > A", ());
+  TEST_EQUAL(tell({{}, {kA, kB}, kC}, {}), "user > C > B > A", ("The position not known"));
+  TEST_EQUAL(tell(*GetReversed({{}, {kA, kB}, kC}, kUser)), "user > A > B > C", ("Twice"));
+  // Back to the user.
+  TEST_EQUAL(tell({{}, {kA, kB}, kUser}), "user > B > A > me", ());
+  TEST_EQUAL(tell({{}, {kA, kB, kC}, Place("near", 0.2)}), "user > C > B > A > near", ());
+  // Back to the first point.
+  TEST_EQUAL(tell({{}, {kA, kB, kC}, kA}), "user > A > C > B > A", ());
+  // Nothing to turn round.
+  TEST_EQUAL(tell({{}, {}, kC}), "none", ());
+  TEST_EQUAL(tell({{}, {kA}, kUser}), "none", ());
+  TEST_EQUAL(tell({{}, {kA, kB}, kA}), "none", ());
+  TEST_EQUAL(tell({kA, {}, {}}), "none", ());
+  // From a chosen start.
+  TEST_EQUAL(tell({kA, {}, kB}), "B > A", ());
+  TEST_EQUAL(tell({kA, {kB}, kC}), "C > B > A", ());
+  TEST_EQUAL(tell({kA, {kB, kC}, kA}), "A > C > B > A", ());
+}
+
 // To a place and back: what the new end replaces becomes the stop.
 UNIT_TEST(RouteEnds_NeverWithoutALength)
 {

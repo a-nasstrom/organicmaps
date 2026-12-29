@@ -2124,10 +2124,14 @@ Rules:
   "Finish", a stop its coordinates. Without a position yet the route waits for it on the map.
 - A trail tapped is the end by its point nearest to the way; the route's way of travel stays.
 - The bins of the rows stay. Without a finish its row is there too.
+- Reverse: from a chosen start the ends change places and the stops turn round. From the user the start stays, me > A >
+  B > C becomes me > C > B > A; a finish at the user's place stays too. Not there when it would change nothing: from
+  the user without stops, or there and back by one.
 - Not along a track or a trail, not while navigating, not of the phone's route. A [round trip](#round-trip-variants)
   found by the watch is a route by its points there: changed, it is an ordinary route.
 
-Core: `route_ends.*`: `GetEndRows`, `SetRouteEnd`, `IsSamePlace`; `PlaceState::m_wantedEnd` (`screen_lists.hpp`).
+Core: `route_ends.*`: `GetEndRows`, `SetRouteEnd`, `GetReversed`, `IsSamePlace`; `PlaceState::m_wantedEnd`
+(`screen_lists.hpp`).
 
 watchOS: `RouteEndScreen`, `AppModel.choose`, `takeWantedEnd`, `wantedAction` (`NavigationRoute.swift`),
 `Navigator.wantedEnd`, `rows(of:canLocate:)`, `setEnd`, `nameMyPlaces`; the bridge `MWMWatchRouteEnds.h`.
@@ -2142,9 +2146,9 @@ way there and back, the place is the stop A; the finish's list has the check at 
 A and B, the finish set to my location: A and B are both stops. Then the start set to A and to my location again: A and
 B are both there. The start on the map: the card asks for it, the cross leaves the route; a place's dial has "Route
 from" in blue, it is A then and the old A is B. By points A, B, C from the user, "Add destination", the search, a water:
-the cross over the map shows A to D whole. Start, the finish is called "Start" for a route from the user. Back from the
-search with nothing taken: a place tapped is a place as any other. Leave the overview while its lines run and come back:
-the lines are at their start.
+the cross over the map shows A to D whole; Reverse in the overview, the cross: D is the first. Start, the finish is
+called "Start" for a route from the user. Back from the search with nothing taken: a place tapped is a place as any
+other. Leave the overview while its lines run and come back: the lines are at their start.
 
 ## Map marks
 
