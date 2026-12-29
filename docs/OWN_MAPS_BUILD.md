@@ -25,7 +25,10 @@
 
 ## Папка `own_maps/`
 
-В git не попадает.
+В git не попадает. 29 декабря 2026 всё, кроме `DRIVE.md`, удалено, чтобы не занимать место: карта Словении собрана и
+проверена, итоги в [own_maps_data.md](wearables_research/own_maps_data.md). Чтобы собрать снова, идти по шагам с раздела
+«Один раз». Места нужно около 15 ГБ: море 2,4, промежуточные файлы Словении 9, программы 1, остальное исходники и готовые
+карты для сравнения.
 
 | Папка | Что там | Можно ли удалить |
 |---|---|---|
@@ -93,7 +96,13 @@ own_maps/.venv/bin/python tools/python/own_maps/build_coasts.py --tool build-own
 
 ## 3. Карты
 
-Положить свежую выгрузку и её `.md5` в `own_maps/sources/osm`, имя файла указано в `PLANET_URL`. Дальше:
+Скачать свежую выгрузку и её `.md5`, 300 МБ. Для другой страны поправить имя файла в `PLANET_URL` в `map_generator.ini`.
+
+```bash
+(cd own_maps/sources/osm && curl -fLO https://download.geofabrik.de/europe/slovenia-latest.osm.pbf && curl -fLO https://download.geofabrik.de/europe/slovenia-latest.osm.pbf.md5)
+```
+
+Дальше сама сборка:
 
 ```bash
 (cd tools/python && ../../own_maps/.venv/bin/python -m maps_generator --config ../../own_maps/build/map_generator.ini --countries="Slovenia_*" --skip="IsolinesInfo,Descriptions,Popularity,MwmDiffs")
@@ -126,7 +135,8 @@ own_maps/.venv/bin/python tools/python/own_maps/mirror_maps.py fetch Slovenia Au
 own_maps/.venv/bin/python tools/python/own_maps/compare_maps.py --tools build-own-maps --ready own_maps/ready/maps/261110 --own own_maps/build/maps/<дата>/<версия>
 ```
 
-Меньше минуты. Сравнивает размеры, число объектов каждого типа, 52 маршрута (машина, велосипед, пешком, в том числе через
+Папка `261110` называется по версии `data/countries.json`, после обновления каталога номер будет другим. Сверка идёт меньше
+минуты. Сравнивает размеры, число объектов каждого типа, 52 маршрута (машина, велосипед, пешком, в том числе через
 границу) и 28 поисковых запросов, печатает только отличия. Маршруты и запросы лежат в
 `tools/python/own_maps/compare/slovenia`; для новой страны нужна своя такая папка.
 
