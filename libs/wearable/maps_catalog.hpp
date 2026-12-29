@@ -230,8 +230,11 @@ enum class DownloadState : uint8_t
 // A download going on: being checked, waiting for a network it may use (one at all, or one without mobile data when
 // that is off), or downloading.
 DownloadState GetActiveState(bool isChecking, bool hasNetwork);
-// The text of a download waiting for its network.
-char constexpr kWaitingForNetworkKey[] = "watch_download_waiting_network";
+// Whether a download without a byte for so long waits for its network: watchOS tells an app nothing else of it on a
+// real watch (Apple's TN3135: outside audio streaming and calls a path monitor finds no path there).
+bool IsSilent(double secondsWithoutBytes);
+// The string key of what a waiting download waits for: any network, or Wi-Fi when maps may not come over mobile data.
+std::string GetWaitingKey(bool allowsMobileData);
 // Whether the catalog has a map: not known until the catalog has been read.
 enum class Known : uint8_t
 {

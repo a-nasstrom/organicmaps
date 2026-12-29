@@ -445,9 +445,10 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeActive
   return static_cast<jint>(wearable::map_download::GetActiveState(isChecking, hasNetwork));
 }
 
-JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeWaitingForNetworkKey(JNIEnv * env, jclass)
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeWaitingKey(JNIEnv * env, jclass,
+                                                                                        jboolean allowsMobileData)
 {
-  return env->NewStringUTF(wearable::map_download::kWaitingForNetworkKey);
+  return env->NewStringUTF(wearable::map_download::GetWaitingKey(allowsMobileData).c_str());
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CatalogNative_nativeDownloadTap(JNIEnv *, jclass, jint download,

@@ -1,6 +1,5 @@
 import CoreLocation
 import Foundation
-import Network
 import os
 import WatchKit
 
@@ -45,29 +44,35 @@ final class MapDownloader: NSObject, ObservableObject {
 
   private enum Constants {
     static let sessionId = "app.organicmaps.watch.maps"
+    static let wifiSessionId = "app.organicmaps.watch.maps.wifi"
     static let downloadsDirectory = "MapDownloads"
     static let metaTimeout: TimeInterval = 10
   }
 
-  /// Downloads over the watch's cellular connection too, as the phone's mobile data setting.
-  nonisolated static let allowsCellularKey = "WatchMobileData"
-  nonisolated static var allowsCellular: Bool {
-    UserDefaults.standard.object(forKey: allowsCellularKey) as? Bool ?? true
+  /// Maps and terrain over mobile data too, the watch's own or the phone's.
+  nonisolated static let mobileDataKey = "WatchMobileData"
+  nonisolated static var allowsMobileData: Bool {
+    UserDefaults.standard.object(forKey: mobileDataKey) as? Bool ?? true
   }
 
   /// Download ids of terrain blocks: the prefix and the block id, like "terrain/N45E012".
   nonisolated static let terrainPrefix = "terrain/"
 
   /// Maps and terrain blocks being downloaded or that failed, by download id.
-  @Published private(set) var states: [String: State] = [:]
+  @Published private(set) var states: [String: State] = [:] {
+    didSet { listen() }
+  }
+
   /// Why each failed download failed.
   @Published private(set) var failures: [String: Failure] = [:]
   /// The download a tap would cancel, until the answer (CancelDownloadDialog).
   @Published var cancelling: Named?
-  /// A network the downloads may use: one at all, and not only mobile data when that is off. Without it a download
-  /// going on waits, told so (the core's state, the full run's A3).
-  @Published private(set) var hasNetwork = true
-  private let pathMonitor = NWPathMonitor()
+  /// The downloads going on without a byte for so long that they wait for a network they may use, told so (the core's
+  /// state): the system goes on with them by itself, and says nothing of it for a background session.
+  @Published private(set) var silent: Set<String> = []
+  /// How long each has been without a byte while the app runs, in seconds.
+  private var silence: [String: TimeInterval] = [:]
+  private var listening: Task<Void, Never>?
   /// A downloaded and checked map file, by id, to install. Not set in a background relaunch, which makes only the
   /// downloader: the file is then put in place without the map (putInPlace).
   var onDownloaded: ((URL, String) -> Void)?
@@ -101,47 +106,108 @@ final class MapDownloader: NSObject, ObservableObject {
   /// The partial name of each download, from the catalog.
   private var partialNames: [String: String] = [:]
 
-  /// Tasks continued from resume data: they ask for a range, so their answer is 206, not 200.
-  private nonisolated let resumedTasks = OSAllocatedUnfairLock(initialState: Set<Int>())
   private var backgroundTasks: [WKURLSessionRefreshBackgroundTask] = []
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "download")
 
-  private lazy var session: URLSession = {
-    let configuration = URLSessionConfiguration.background(withIdentifier: Constants.sessionId)
+  /// A session for each choice of the networks: a request, and the data to resume it, would keep the choice it was made
+  /// with, a session holds for whatever goes on in it.
+  private lazy var anySession = makeSession(Constants.sessionId, allowsMobileData: true)
+  private lazy var wifiSession = makeSession(Constants.wifiSessionId, allowsMobileData: false)
+  private var session: URLSession { Self.allowsMobileData ? anySession : wifiSession }
+
+  private func makeSession(_ id: String, allowsMobileData: Bool) -> URLSession {
+    let configuration = URLSessionConfiguration.background(withIdentifier: id)
     configuration.sessionSendsLaunchEvents = true
     configuration.isDiscretionary = false
+    configuration.allowsCellularAccess = allowsMobileData
+    // The phone's link while the phone is on mobile data.
+    configuration.allowsExpensiveNetworkAccess = allowsMobileData
     return URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-  }()
+  }
 
   override private init() {
     super.init()
-    pathMonitor.pathUpdateHandler = { path in
-      // As the session's requests: any path, the phone's link included (an interface of type other, expensive when
-      // the phone is on mobile data), and the watch's own cellular one only when mobile data is allowed (review 9).
-      let isUsable = path.status == .satisfied
-        && (Self.allowsCellular || path.availableInterfaces.contains { $0.type != .cellular })
-      Task { @MainActor in
-        if self.hasNetwork != isUsable {
-          self.hasNetwork = isUsable
-        }
+    // Downloads started before the app was closed go on.
+    Task {
+      let running = await (anySession.allTasks + wifiSession.allTasks).filter { $0.taskDescription != nil }
+      for task in running {
+        guard let id = task.taskDescription, states[id] == nil else { continue }
+        let (expected, received) = (task.countOfBytesExpectedToReceive, task.countOfBytesReceived)
+        states[id] = .downloading(progress: expected > 0 ? Double(received) / Double(expected) : 0)
+        expectedBytes[id] = expected
+        writtenBytes[id] = received
+      }
+      let ids = Set(running.compactMap(\.taskDescription))
+      await findKeptDownloads(running: ids)
+      findFinishedDownloads(tasks: ids)
+      // The app was closed as they moved.
+      mobileDataChanged()
+    }
+  }
+
+  // MARK: - Network
+
+  /// The choice of "Maps over mobile data" changed: the downloads going on, those that wait too, go on by the new one at
+  /// once, from where they are.
+  func mobileDataChanged() {
+    // The words of those that wait.
+    objectWillChange.send()
+    let left = Self.allowsMobileData ? wifiSession : anySession
+    Task {
+      for case let task as URLSessionDownloadTask in await left.allTasks {
+        // A whole file is about to come.
+        guard let id = task.taskDescription, isDownloading(id),
+              task.countOfBytesReceived == 0 || task.countOfBytesReceived != task.countOfBytesExpectedToReceive
+        else { continue }
+        await move(id, resumeData: task.cancelByProducingResumeData())
       }
     }
-    pathMonitor.start(queue: DispatchQueue(label: "app.organicmaps.watch.network", qos: .utility))
-    // Downloads started before the app was closed go on.
-    session.getAllTasks { tasks in
-      let running = tasks.compactMap { task in
-        task.taskDescription.map { ($0, task.countOfBytesExpectedToReceive, task.countOfBytesReceived) }
+  }
+
+  private func move(_ id: String, resumeData data: Data?) async {
+    if data != nil, partialNames[id] == nil {
+      // Not known of a download started before the app was closed.
+      partialNames[id] = await withCatalog { $0.partialName(of: id) }
+    }
+    // Cancelled meanwhile.
+    guard isDownloading(id) else {
+      data.map(discard)
+      return
+    }
+    if let data {
+      keepResume(id, data)
+    } else {
+      states[id] = .downloading(progress: 0)
+    }
+    await start(id)
+  }
+
+  /// A task made of the resume data and cancelled makes the session delete the partial file.
+  private func discard(_ resumeData: Data) {
+    session.downloadTask(withResumeData: resumeData).cancel()
+  }
+
+  /// Counts the silence of the downloads while there are any; not by the clock, the app may be suspended.
+  private func listen() {
+    guard listening == nil, states.keys.contains(where: isDownloading) else { return }
+    listening = Task {
+      let step: TimeInterval = 1
+      while true {
+        let ids = states.keys.filter(isDownloading)
+        silence = Dictionary(uniqueKeysWithValues: ids.map { ($0, silence[$0] ?? 0) })
+        tellSilent()
+        if ids.isEmpty { break }
+        try? await Task.sleep(for: .seconds(step))
+        silence = silence.mapValues { $0 + step }
       }
-      Task { @MainActor in
-        for (id, expected, received) in running where self.states[id] == nil {
-          self.states[id] = .downloading(progress: expected > 0 ? Double(received) / Double(expected) : 0)
-          self.expectedBytes[id] = expected
-          self.writtenBytes[id] = received
-        }
-        let tasks = Set(running.map(\.0))
-        await self.findKeptDownloads(running: tasks)
-        self.findFinishedDownloads(tasks: tasks)
-      }
+      listening = nil
+    }
+  }
+
+  private func tellSilent() {
+    let now = Set(silence.filter { WatchMapsCatalog.isSilent(after: $0.value) }.keys)
+    if silent != now {
+      silent = now
     }
   }
 
@@ -248,8 +314,10 @@ final class MapDownloader: NSObject, ObservableObject {
   func cancel(_ id: String) {
     forget(id)
     cancelled.insert(id)
-    session.getAllTasks { tasks in
-      tasks.filter { $0.taskDescription == id }.forEach { $0.cancel() }
+    for session in [anySession, wifiSession] {
+      session.getAllTasks { tasks in
+        tasks.filter { $0.taskDescription == id }.forEach { $0.cancel() }
+      }
     }
   }
 
@@ -479,8 +547,7 @@ final class MapDownloader: NSObject, ObservableObject {
     let free = Self.freeBytes
     guard WatchMapsCatalog.stillFits(rest, free: free) else {
       let missing = WatchMapsCatalog.missingBytes(rest, free: free)
-      // A task made of the resume data and cancelled makes the session delete the partial file.
-      resume.map { session.downloadTask(withResumeData: $0.data).cancel() }
+      resume.map { discard($0.data) }
       fail(id, .noSpace, missingBytes: missing)
       return
     }
@@ -491,9 +558,7 @@ final class MapDownloader: NSObject, ObservableObject {
     } else {
       logger.info("Downloading \(id) from \(url.absoluteString)")
       writtenBytes[id] = 0
-      var request = URLRequest(url: url)
-      request.allowsCellularAccess = Self.allowsCellular
-      task = session.downloadTask(with: request)
+      task = session.downloadTask(with: url)
     }
     task.taskDescription = id
     task.resume()
@@ -596,15 +661,14 @@ final class MapDownloader: NSObject, ObservableObject {
       Task { await start(id) }
       return
     }
-    // The core's rule, as on Wear OS: kept to continue after a lost network or an interruption only. A task made of
-    // the resume data and cancelled makes the session delete the partial file.
+    // The core's rule, as on Wear OS: kept to continue after a lost network or an interruption only.
     if WatchMapsCatalog.keepsPartial(attempt), let data {
       if let receivedBytes {
         writtenBytes[id] = receivedBytes
       }
       keepResume(id, data)
     } else {
-      data.map { session.downloadTask(withResumeData: $0).cancel() }
+      data.map(discard)
     }
     fail(id, failure, missingBytes: missingBytes)
   }
@@ -623,13 +687,14 @@ final class MapDownloader: NSObject, ObservableObject {
 
   /// Keeps the system's background task until the session delivers its events.
   func handle(_ task: WKURLSessionRefreshBackgroundTask) {
-    _ = session
+    _ = (anySession, wifiSession)
     backgroundTasks.append(task)
   }
 
-  private func finishBackgroundTasks() {
-    backgroundTasks.forEach { $0.setTaskCompletedWithSnapshot(false) }
-    backgroundTasks.removeAll()
+  private func finishBackgroundTasks(of sessionId: String?) {
+    let isDone = { (task: WKURLSessionRefreshBackgroundTask) in task.sessionIdentifier == sessionId }
+    backgroundTasks.filter(isDone).forEach { $0.setTaskCompletedWithSnapshot(false) }
+    backgroundTasks.removeAll(where: isDone)
   }
 }
 
@@ -653,6 +718,8 @@ extension MapDownloader: URLSessionDownloadDelegate {
     Task { @MainActor in
       if case .downloading = self.states[id] {
         self.states[id] = .downloading(progress: progress)
+        self.silence[id] = 0
+        self.tellSilent()
         self.expectedBytes[id] = totalBytesExpectedToWrite
         self.writtenBytes[id] = totalBytesWritten
       }
@@ -665,7 +732,8 @@ extension MapDownloader: URLSessionDownloadDelegate {
     // The file is deleted when this method returns.
     var file: URL?
     let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-    let isRange = resumedTasks.withLock { $0.remove(downloadTask.taskIdentifier) != nil }
+    // Continued from resume data, also before the app was closed: the session asks for a range, answered by 206.
+    let isRange = downloadTask.currentRequest?.value(forHTTPHeaderField: "Range") != nil
     let answer = WatchMapsCatalog.answer(httpStatus: status, range: isRange)
     if answer == .fromStart || answer == .continues {
       // Named by the core, so that a launch after the app was gone finds it and installs it.
@@ -683,14 +751,7 @@ extension MapDownloader: URLSessionDownloadDelegate {
     Task { @MainActor in self.didDownload(id, file: file, httpStatus: status, answer: answer) }
   }
 
-  nonisolated func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64,
-                              expectedTotalBytes _: Int64) {
-    guard fileOffset > 0 else { return }
-    resumedTasks.withLock { _ = $0.insert(downloadTask.taskIdentifier) }
-  }
-
   nonisolated func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-    resumedTasks.withLock { _ = $0.remove(task.taskIdentifier) }
     guard let id = task.taskDescription, let error else { return }
     if (error as? URLError)?.code == .cancelled {
       return
@@ -735,7 +796,8 @@ extension MapDownloader: URLSessionDownloadDelegate {
       .contains(error.code)
   }
 
-  nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession _: URLSession) {
-    Task { @MainActor in self.finishBackgroundTasks() }
+  nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+    let id = session.configuration.identifier
+    Task { @MainActor in self.finishBackgroundTasks(of: id) }
   }
 }

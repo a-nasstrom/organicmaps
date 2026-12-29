@@ -74,6 +74,11 @@ internal data class MapSettings(
         /** What the trial's row goes through. */
         val TILT_CHOICES = listOf(TILT_AUTO, 0, 20, 25, 30, 35)
 
+        /** Maps and terrain over mobile data too, for a download that goes on without the app's screens. */
+        fun allowsMobileData(context: Context): Boolean = context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_MOBILE_DATA, MapSettings().mobileData)
+
         fun load(context: Context): MapSettings {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val defaults = MapSettings()

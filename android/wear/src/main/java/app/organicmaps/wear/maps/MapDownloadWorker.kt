@@ -21,6 +21,7 @@ import androidx.work.workDataOf
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.CatalogNative
 import app.organicmaps.wear.core.WearCore
+import app.organicmaps.wear.map.MapSettings
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -51,6 +52,10 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         it.startsWith(TerrainBlock.TERRAIN_PREFIX)
     }?.removePrefix(TerrainBlock.TERRAIN_PREFIX)
     private var lastWritten = 0L
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+
+    // Stopped for mobile data turned off: it goes on by itself on Wi-Fi.
+    private var isHeldBack = false
 
     // What one attempt ended with: a failure code of the core, NONE for the file installed.
     private class Attempt(val failure: Int, val missingBytes: Long = 0)
@@ -71,7 +76,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         val expected = if (block != null) CatalogNative.nativeTerrainBlockSize(block) else Catalog.node(id)?.sizeBytes
         // This worker's own file, the kept partial file taken into it (PartialFiles).
         val temp = PartialFiles.claim(applicationContext, id, getId())
-        val network = FastNetwork(applicationContext, inputData.getBoolean(KEY_MOBILE_DATA, true))
+        val network = FastNetwork(connectivity, MapSettings.allowsMobileData(applicationContext))
         var failure = DownloadFailure.NONE.code
         var missingBytes = 0L
         try {
@@ -85,16 +90,36 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
                 missingBytes = attempt.missingBytes
                 triesNext = CatalogNative.nativeTriesNextServer(attempt.failure)
             }
+            // Its Wi-Fi lost, too.
+            holdsBack(network.network)
         } finally {
             network.release()
         }
-        if (failure == DownloadFailure.NONE.code) failure = DownloadFailure.INTERRUPTED.code
+        return ended(temp, failure, missingBytes)
+    }
+
+    // Not installed: waiting for Wi-Fi, or failed.
+    private fun ended(temp: File, lastFailure: Int, missingBytes: Long): Result {
+        if (isHeldBack && !isStopped) {
+            PartialFiles.release(applicationContext, id, temp, keep = true)
+            return Result.retry()
+        }
+        val failure = if (lastFailure == DownloadFailure.NONE.code) DownloadFailure.INTERRUPTED.code else lastFailure
         // A partial file is kept only for a retry that can continue it (the core's rule); one the system stopped is
         // kept for the rerun of this work, one the user cancelled is not.
         val keep = if (isStopped) !isCancelledByUser() else CatalogNative.nativeKeepsPartial(failure)
         PartialFiles.release(applicationContext, id, temp, keep)
         Log.w(TAG, "Cannot download $id: ${DownloadFailure.of(failure)}")
         return Result.failure(workDataOf(KEY_ID to id, KEY_FAILURE to failure, KEY_MISSING_BYTES to missingBytes))
+    }
+
+    // Without mobile data a download goes on over Wi-Fi only, also one that began before it was turned off.
+    private fun holdsBack(network: Network?): Boolean {
+        if (!isHeldBack && !MapSettings.allowsMobileData(applicationContext)) {
+            val capabilities = connectivity.getNetworkCapabilities(network ?: connectivity.activeNetwork)
+            isHeldBack = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
+        }
+        return isHeldBack
     }
 
     // Below Android 12 the reason is not known: the file is kept, a part of the same file to continue.
@@ -138,6 +163,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
     // The whole file in `file`: a partial one of an earlier attempt is continued.
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
     private fun download(url: URL, file: File, network: Network?, name: String, expected: Long): Attempt {
+        if (holdsBack(network)) return Attempt(DownloadFailure.INTERRUPTED.code)
         if (expected > 0 && file.length() > expected) file.delete()
         val start = file.length()
         if (expected > 0 && start == expected) return Attempt(DownloadFailure.NONE.code)
@@ -173,7 +199,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
             connection.inputStream.use { input ->
                 FileOutputStream(file, continues).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
-                    while (!isStopped) {
+                    while (!isStopped && !holdsBack(network)) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
@@ -183,7 +209,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
                 }
             }
             when {
-                isStopped -> Attempt(DownloadFailure.INTERRUPTED.code)
+                isStopped || isHeldBack -> Attempt(DownloadFailure.INTERRUPTED.code)
 
                 total <= 0 || written == total -> Attempt(DownloadFailure.NONE.code)
 
@@ -239,8 +265,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
     }
 
     /** A fast network for the download, released after it; null when none comes in time (the default one then). */
-    private class FastNetwork(context: Context, allowsMobileData: Boolean) {
-        private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private class FastNetwork(private val connectivity: ConnectivityManager, allowsMobileData: Boolean) {
         private val available = CountDownLatch(1)
 
         @Volatile
@@ -273,7 +298,6 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
 
     companion object {
         const val KEY_ID = "id"
-        const val KEY_MOBILE_DATA = "mobileData"
         const val KEY_PROGRESS = "progress"
         const val KEY_CHECKING = "checking"
         const val KEY_REMAINING_BYTES = "remainingBytes"
