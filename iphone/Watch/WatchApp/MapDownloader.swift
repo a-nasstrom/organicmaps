@@ -101,8 +101,6 @@ final class MapDownloader: NSObject, ObservableObject {
   /// The partial name of each download, from the catalog.
   private var partialNames: [String: String] = [:]
 
-  /// Tasks continued from resume data: they ask for a range, so their answer is 206, not 200.
-  private nonisolated let resumedTasks = OSAllocatedUnfairLock(initialState: Set<Int>())
   private var backgroundTasks: [WKURLSessionRefreshBackgroundTask] = []
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "download")
 
@@ -665,7 +663,8 @@ extension MapDownloader: URLSessionDownloadDelegate {
     // The file is deleted when this method returns.
     var file: URL?
     let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-    let isRange = resumedTasks.withLock { $0.remove(downloadTask.taskIdentifier) != nil }
+    // Continued from resume data, also before the app was closed: the session asks for a range, answered by 206.
+    let isRange = downloadTask.currentRequest?.value(forHTTPHeaderField: "Range") != nil
     let answer = WatchMapsCatalog.answer(httpStatus: status, range: isRange)
     if answer == .fromStart || answer == .continues {
       // Named by the core, so that a launch after the app was gone finds it and installs it.
@@ -683,14 +682,7 @@ extension MapDownloader: URLSessionDownloadDelegate {
     Task { @MainActor in self.didDownload(id, file: file, httpStatus: status, answer: answer) }
   }
 
-  nonisolated func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64,
-                              expectedTotalBytes _: Int64) {
-    guard fileOffset > 0 else { return }
-    resumedTasks.withLock { _ = $0.insert(downloadTask.taskIdentifier) }
-  }
-
   nonisolated func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-    resumedTasks.withLock { _ = $0.remove(task.taskIdentifier) }
     guard let id = task.taskDescription, let error else { return }
     if (error as? URLError)?.code == .cancelled {
       return
