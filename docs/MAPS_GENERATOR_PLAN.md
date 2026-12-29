@@ -17,6 +17,7 @@ and how to serve the files (Drive or object storage behind a small server):
 | G2 | A trial build of one small country by `maps_generator` from an OSM extract | It opens, searches and routes; time, memory and the sections compared with the ready map are written down |
 | G3 | The trails written by the generator: `relations`, `rel_offs`, `rel_osmids`, the relations' bit of a feature | The trails of that country are the same as in the ready map; unit tests |
 | G4 | The terrain: heights to a mesh, the packer brought to format 3 | A block of ours is read by the app; heights differ from the ready one by no more than its error |
+| G4a | The depths of the sea in the terrain, as the ready blocks have them (the owner, 2026-12-29: to be added; not started) | Depth lines and the shading of the bottom by the coast of Slovenia are like the ready ones; roads, bridges and ferries keep their heights |
 | G5 | Regular builds of the chosen countries, an update without breaking the kept versions | Two updates in a row pass on their own |
 
 To settle with Organic Maps before an app of one's own brand uses their ready files: a written permission
