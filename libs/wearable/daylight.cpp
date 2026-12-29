@@ -26,6 +26,26 @@ std::string DebugPrint(Light light)
   UNREACHABLE();
 }
 
+bool IsNight(time_t now, double latitude, double longitude)
+{
+  auto const type = GetDayTime(now, latitude, longitude);
+  return type == DayTimeType::Night || type == DayTimeType::PolarNight;
+}
+
+time_t GetNextNightCheck(time_t now, double latitude, double longitude)
+{
+  time_t next = (now / kDaySeconds + 1) * kDaySeconds;
+  // The times are of UTC days, and the local day may be the one before or after.
+  for (time_t day = now - kDaySeconds; day <= now + kDaySeconds; day += kDaySeconds)
+  {
+    // The second of the sunset itself is of the day still where the sunset is of the same UTC day.
+    for (time_t const time : {GetSunriseTime(day, latitude, longitude), GetSunsetTime(day, latitude, longitude) + 1})
+      if (time > now)
+        next = std::min(next, time);
+  }
+  return next;
+}
+
 std::optional<Evening> GetEvening(time_t now, double latitude, double longitude)
 {
   // Only in the day: at night the way has begun in the dark.

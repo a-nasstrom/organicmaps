@@ -99,6 +99,8 @@ final class MapModel: NSObject, ObservableObject {
     static let latitudeKey = "WatchMapLatitude"
     static let longitudeKey = "WatchMapLongitude"
     static let zoomKey = "WatchMapZoom"
+    /// The user's last position.
+    static let placeKey = "WatchLastPlace"
     static let hikingTrailsKey = "WatchTrailsHiking"
     static let cyclingTrailsKey = "WatchTrailsCycling"
     static let outdoorsKey = "WatchMapOutdoors"
@@ -137,8 +139,6 @@ final class MapModel: NSObject, ObservableObject {
     static let pickSettleSeconds = 0.2
     static let appearanceKey = "WatchMapAppearance"
     static let tiltKey = "WatchMapTilt"
-    /// How often the automatic appearance checks the sun.
-    static let appearanceCheckInterval: TimeInterval = 60
     /// Frames composed while dragging, as the shifted last frame follows the finger in between.
     static let dragFrameInterval: TimeInterval = 1.0 / 15
     /// After the labels last moved with the map, as MWMWatchMap places them again.
@@ -153,6 +153,16 @@ final class MapModel: NSObject, ObservableObject {
     case dark
     case neonBlue
     case roadster
+
+    fileprivate var core: WatchAppearance {
+      switch self {
+      case .auto: .auto
+      case .light: .light
+      case .dark: .dark
+      case .neonBlue: .neonBlue
+      case .roadster: .roadster
+      }
+    }
   }
 
   /// The core map, used only on the render queue.
@@ -447,7 +457,12 @@ final class MapModel: NSObject, ObservableObject {
   @Published private(set) var view = WatchView.light
   /// The controls over the map are more or less see-through by it.
   var isDarkMap: Bool { view != .light }
-  private var lastAppearanceCheck = Date.distantPast
+  /// The user's last position of the time before, where the sun is asked of until the first one comes.
+  private let lastPlace: CLLocationCoordinate2D?
+  /// Where it was asked of last.
+  private var viewPlace: CLLocationCoordinate2D?
+  /// When the sun next rises or sets.
+  private var viewCheck: Task<Void, Never>?
 
   private let queue = DispatchQueue(label: "app.organicmaps.watch.render", qos: .userInitiated)
   private let core = Core()
@@ -511,6 +526,9 @@ final class MapModel: NSObject, ObservableObject {
     hasSavedCenter = defaults.object(forKey: Constants.latitudeKey) != nil
     center = CLLocationCoordinate2D(latitude: defaults.double(forKey: Constants.latitudeKey),
                                     longitude: defaults.double(forKey: Constants.longitudeKey))
+    lastPlace = (defaults.array(forKey: Constants.placeKey) as? [Double]).flatMap {
+      $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil
+    }
     zoom = defaults.object(forKey: Constants.zoomKey) == nil ? Constants.defaultZoom
       : defaults.double(forKey: Constants.zoomKey)
     showsHikingTrails = defaults.bool(forKey: Constants.hikingTrailsKey)
@@ -528,6 +546,7 @@ final class MapModel: NSObject, ObservableObject {
     gpsMode = WatchGpsMode(rawValue: defaults.integer(forKey: Constants.gpsModeKey)) ?? .auto
     super.init()
     powerState.gpsMode = gpsMode
+    updateView()
     MWMWatchMap.setImperialUnits(imperialUnits)
 
     locationManager.delegate = self
@@ -1719,21 +1738,41 @@ final class MapModel: NSObject, ObservableObject {
     applyStyle()
   }
 
-  private func applyStyle() {
-    guard map != nil else { return }
-    // Before the first position, by the sun over the map's last place: no light map in the night until it comes.
-    let place = myLocation?.coordinate ?? (hasSavedCenter ? center : nil)
-    let newView: WatchView = switch appearance {
-    case .light: .light
-    case .dark: .dark
-    case .neonBlue: .neonBlue
-    case .roadster: .roadster
-    case .auto: place.map { MWMWatchMap.isNight(at: $0) } ?? false ? .dark : .light
+  /// The view by the setting; automatic, dark while the sun is down at the user's place. Asked again once, when it next
+  /// rises or sets, also without a new position.
+  private func updateView() {
+    let place = myLocation?.coordinate ?? lastPlace ?? (hasSavedCenter ? center : nil)
+    viewPlace = place
+    let current = MWMWatchMap.currentView(appearance.core, at: place ?? kCLLocationCoordinate2DInvalid)
+    if view != current.view {
+      view = current.view
     }
-    let outdoors = isOutdoors
+    viewCheck?.cancel()
+    guard current.secondsToNext > 0 else { return }
+    viewCheck = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(current.secondsToNext))
+      guard !Task.isCancelled else { return }
+      self?.applyStyle()
+    }
+  }
+
+  /// The first position, or one far from where the sun was asked of: it rises and sets at another time there, four
+  /// minutes apart for a degree along the equator.
+  private func isFarFromViewPlace(_ place: CLLocationCoordinate2D) -> Bool {
+    guard let viewPlace else { return true }
+    return abs(viewPlace.latitude - place.latitude) > 1 || abs(viewPlace.longitude - place.longitude) > 1
+  }
+
+  private func applyStyle() {
+    updateView()
+    guard map != nil else { return }
+    let newView = view, outdoors = isOutdoors
     guard appliedStyle?.outdoors != outdoors || appliedStyle?.view != newView else { return }
+    // Changed out of sight: the map of the other view is not to be seen as the screen is back.
+    if !powerState.isVisible {
+      layer.frame = nil
+    }
     appliedStyle = (outdoors, newView)
-    view = newView
     let core = core
     queue.async { core.map?.setStyle(outdoors: outdoors, view: newView) }
     requestRender()
@@ -2606,8 +2645,7 @@ final class MapModel: NSObject, ObservableObject {
     updateMapHeading()
     onLocation?(location)
     dropTurnedSnap()
-    if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
-      lastAppearanceCheck = .now
+    if isFarFromViewPlace(location.coordinate) {
       applyStyle()
     }
     // The first position on a fresh install follows, unless an overview waits for its fit (review 7).
@@ -2655,6 +2693,12 @@ extension MapModel {
   /// The screen is bright, dimmed with the wrist down (Always On), or the app is in the background.
   func setScreen(isVisible: Bool, isAlwaysOn: Bool) {
     guard powerState.isVisible != isVisible || powerState.isAlwaysOn != isAlwaysOn else { return }
+    if isVisible {
+      // The sun rose or set while the app slept.
+      applyStyle()
+    } else if let place = myLocation?.coordinate {
+      UserDefaults.standard.set([place.latitude, place.longitude], forKey: Constants.placeKey)
+    }
     powerState.isVisible = isVisible
     powerState.isAlwaysOn = isAlwaysOn
     if !isVisible {

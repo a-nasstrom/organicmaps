@@ -5,6 +5,8 @@
 #include "base/sunrise_sunset.hpp"
 #include "base/timegm.hpp"
 
+#include <utility>
+
 namespace daylight_tests
 {
 using namespace wearable::daylight;
@@ -150,5 +152,59 @@ UNIT_TEST(Daylight_DaysAfter)
   TEST_EQUAL(GetDaysAfter(october, 2 * 3600, october + 105 * 60, kVienna), 0, ());
   // Before now (a finish passed): 0.
   TEST_EQUAL(GetDaysAfter(evening, kVienna, evening - 3600 * 30, kVienna), 0, ());
+}
+
+// The night is asked again only when told: nowhere it changes before, in the days around the equinox, the solstices and
+// where the polar day and night begin and end.
+UNIT_TEST(Daylight_NextNightCheck)
+{
+  time_t constexpr kStep = 60;
+  // Klagenfurt, Quito, Cape Town, Tokyo, Anchorage, Auckland, Tromsø, Longyearbyen, the pole.
+  std::pair<double, double> constexpr kPlaces[] = {{kLat, kLon},    {-0.18, -78.47},  {-33.92, 18.42},
+                                                   {35.68, 139.69}, {61.22, -149.90}, {-36.85, 174.76},
+                                                   {69.65, 18.96},  {78.22, 15.65},   {90, 0}};
+  time_t const starts[] = {base::TimeGM(2026, 3, 19, 0, 0, 0),  base::TimeGM(2026, 5, 17, 0, 0, 0),
+                           base::TimeGM(2026, 6, 20, 0, 0, 0),  base::TimeGM(2026, 7, 25, 0, 0, 0),
+                           base::TimeGM(2026, 11, 25, 0, 0, 0), base::TimeGM(2027, 1, 14, 0, 0, 0)};
+  for (auto const & [lat, lon] : kPlaces)
+  {
+    for (time_t const start : starts)
+    {
+      bool isNight = IsNight(start, lat, lon);
+      time_t next = GetNextNightCheck(start, lat, lon);
+      int checks = 0;
+      for (time_t now = start; now < start + 4 * 24 * 3600; now += kStep)
+      {
+        TEST_GREATER(next, now - kStep, (lat, lon));
+        if (now >= next)
+        {
+          isNight = IsNight(now, lat, lon);
+          next = GetNextNightCheck(now, lat, lon);
+          ++checks;
+        }
+        // Not at the second of the sunset itself.
+        if (now + 1 != next)
+          TEST_EQUAL(isNight, IsNight(now, lat, lon), (lat, lon, now));
+      }
+      // The sunrise, the sunset and the end of the UTC day.
+      TEST_LESS_OR_EQUAL(checks, 4 * 3, (lat, lon, start));
+    }
+  }
+}
+
+// To the second: at the sunset's own the sun is up still, at the next one it is night, and it was to be asked then.
+UNIT_TEST(Daylight_NightBySeconds)
+{
+  time_t const noon = base::TimeGM(2026, 12, 14, 11, 0, 0);
+  time_t const sunset = GetSunsetTime(noon, kLat, kLon);
+  TEST_EQUAL(GetNextNightCheck(noon, kLat, kLon), sunset + 1, ());
+  TEST(!IsNight(sunset, kLat, kLon), ());
+  TEST(IsNight(sunset + 1, kLat, kLon), ());
+  time_t const midnight = base::TimeGM(2026, 12, 15, 0, 0, 0);
+  TEST_EQUAL(GetNextNightCheck(sunset + 1, kLat, kLon), midnight, ());
+  time_t const sunrise = GetSunriseTime(midnight, kLat, kLon);
+  TEST_EQUAL(GetNextNightCheck(midnight, kLat, kLon), sunrise, ());
+  TEST(IsNight(sunrise - 1, kLat, kLon), ());
+  TEST(!IsNight(sunrise, kLat, kLon), ());
 }
 }  // namespace daylight_tests

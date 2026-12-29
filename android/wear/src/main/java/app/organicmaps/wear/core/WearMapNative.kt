@@ -172,9 +172,12 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeSetImperialUnits(imperial: Boolean)
 
-    /** Whether the sun is down there now, for the automatic dark style. */
+    /**
+     * The view now (View's number) by the appearance setting (Appearance's number) at the place, NaN when none is
+     * known, and in how many seconds to ask again, 0 for never.
+     */
     @JvmStatic
-    external fun nativeIsNight(lat: Double, lon: Double): Boolean
+    external fun nativeCurrentView(appearance: Int, lat: Double, lon: Double): LongArray
 
     @JvmStatic
     external fun nativeRenderTile(map: Long, x: Int, y: Int, zoom: Int): ByteArray

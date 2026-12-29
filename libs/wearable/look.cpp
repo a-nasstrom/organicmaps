@@ -1,5 +1,7 @@
 #include "wearable/look.hpp"
 
+#include "wearable/daylight.hpp"
+
 #include "base/assert.hpp"
 
 #include <bit>
@@ -141,6 +143,22 @@ std::string DebugPrint(View view)
   case View::Count: return "Count";
   }
   return "Unknown";
+}
+
+CurrentView GetCurrentView(Appearance appearance, std::optional<ms::LatLon> const & place, time_t now)
+{
+  switch (appearance)
+  {
+  case Appearance::Auto: break;
+  case Appearance::Light: return {View::Light, {}};
+  case Appearance::Dark: return {View::Dark, {}};
+  case Appearance::NeonBlue: return {View::NeonBlue, {}};
+  case Appearance::Roadster: return {View::Roadster, {}};
+  }
+  if (!place)
+    return {};
+  return {daylight::IsNight(now, place->m_lat, place->m_lon) ? View::Dark : View::Light,
+          daylight::GetNextNightCheck(now, place->m_lat, place->m_lon)};
 }
 
 MapStyle GetMapStyle(View view, bool outdoors)
