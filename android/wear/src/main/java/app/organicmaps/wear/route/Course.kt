@@ -4,6 +4,9 @@ package app.organicmaps.wear.route
 internal sealed interface Course {
     data object Roads : Course
 
+    /** By the roads through the points of a round trip; with others it is a route of its own. */
+    class OfLoop(val loop: Loop) : Course
+
     data class OfTrail(
         val trail: Trail,
         /** The tapped point of it, latitude and longitude. */
@@ -32,5 +35,5 @@ internal fun reversed(latLons: FloatArray) =
 internal fun Course.routeName(destination: Navigator.Point?): String = when (this) {
     is Course.OfTrail -> trail.name
     is Course.OfTrack -> destination?.name.orEmpty().takeIf { hasApproach }.orEmpty()
-    is Course.OfWayBack, Course.Roads -> ""
+    is Course.OfLoop, is Course.OfWayBack, Course.Roads -> ""
 }

@@ -16,10 +16,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import app.organicmaps.wear.R
+import app.organicmaps.wear.route.Loop
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.askedName
 import app.organicmaps.wear.route.isBuilding
+import app.organicmaps.wear.route.loop
 import app.organicmaps.wear.route.wantedPoint
 import kotlin.math.roundToInt
 
@@ -62,11 +64,16 @@ internal fun routeStep(
     else -> null
 }
 
-internal fun Navigator.goBack(step: RouteStep) = when (step) {
-    RouteStep.Starting -> cancelWaitingForPosition()
-    is RouteStep.Ask, RouteStep.Locating -> stopAsking()
-    RouteStep.Building -> cancelBuilding()
-    RouteStep.Ready -> cancel()
+/** Returns the round trip dropped, if it was one: the way back is to the others found with it. */
+internal fun Navigator.goBack(step: RouteStep): Loop? {
+    val loop = loop
+    when (step) {
+        RouteStep.Starting -> cancelWaitingForPosition()
+        is RouteStep.Ask, RouteStep.Locating -> stopAsking()
+        RouteStep.Building -> cancelBuilding()
+        RouteStep.Ready -> cancel()
+    }
+    return loop.takeIf { phase == Navigator.Phase.IDLE }
 }
 
 /** What the card tells of the [step], called so among the cards. */

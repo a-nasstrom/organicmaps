@@ -29,13 +29,16 @@ extension Navigator {
     return phase == .preview ? .ready : nil
   }
 
-  func goBack(from step: RouteStep) {
+  /// Returns the round trip dropped, if it was one: the way back is to the others found with it.
+  func goBack(from step: RouteStep) -> WatchLoop? {
+    let loop = loop
     switch step {
     case .starting: cancelWaitingForPosition()
     case .ask where isAppending: isAppending = false
     case .building: cancelBuilding()
     case .ask, .locating, .ready: cancel()
     }
+    return phase == .idle ? loop : nil
   }
 
   func cardContent(of step: RouteStep) -> MapCardContent {
@@ -80,19 +83,63 @@ struct RouteOverviewScreen: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var navigator: Navigator
 
-  /// Go pressed without a recent position: the wait in Go's place, a tap cancels it.
-  private var positionWait: some View {
-    Button(action: navigator.cancelWaitingForPosition) {
-      HStack(spacing: 8) {
-        ProgressView()
-          .frame(width: 20, height: 20)
-        VStack(alignment: .leading, spacing: 1) {
-          MarqueeText(text: L("watch_waiting_for_gps"))
-          Text(L("cancel"))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
+  /// Cancel, the phone's reverse, the way to the map and Go, round and small, in the list: nothing stays over the heights
+  /// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger.
+  private var actions: some View {
+    HStack(spacing: 0) {
+      let isBuilding = navigator.phase == .building
+      Button {
+        app.goBack(from: isBuilding ? .building : .ready)
+      } label: {
+        Image(systemName: "xmark")
       }
+      .accessibilityLabel(L("cancel"))
+      if isBuilding || navigator.canReverse || navigator.canSwap {
+        Button {
+          // A loop starts and ends at one point: it goes round the other way rather than swap them.
+          navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
+        } label: {
+          Image(systemName: "arrow.up.arrow.down")
+        }
+        .disabled(isBuilding)
+        .accessibilityLabel(L("reverse_route"))
+      }
+      if navigator.phase == .preview || isBuilding {
+        Button(action: app.showWholeRoute) {
+          Image(systemName: "map")
+        }
+        .disabled(isBuilding)
+        .accessibilityLabel(L("search_show_on_map"))
+        startButton(isBuilding: isBuilding)
+      }
+    }
+    .buttonStyle(RowCircleStyle())
+    .frame(maxWidth: .infinity)
+  }
+
+  /// Go; pressed without a recent position, the wait in its place, a tap cancels it: the title tells what is waited
+  /// for. Not of the ruler, which only measures.
+  @ViewBuilder
+  private func startButton(isBuilding: Bool) -> some View {
+    let type = navigator.destination?.type ?? navigator.preferredType
+    if navigator.isWaitingForPosition {
+      Button(action: navigator.cancelWaitingForPosition) {
+        ProgressView()
+          .frame(width: 18, height: 18)
+      }
+      .accessibilityLabel(L("watch_waiting_for_gps"))
+      .accessibilityHint(L("cancel"))
+    } else if type.isNavigable {
+      Button {
+        app.path.removeAll()
+        navigator.start()
+      } label: {
+        Image(systemName: type.systemImage)
+      }
+      .buttonStyle(RowCircleStyle(tint: palette.goodSurface))
+      .disabled(isBuilding)
+      .accessibilityLabel(L("p2p_start"))
+      .mainAction(!isBuilding)
     }
   }
 
@@ -101,33 +148,20 @@ struct RouteOverviewScreen: View {
       Section {
         TypePicker(selected: navigator.destination?.type ?? navigator.preferredType) { navigator.setType($0) }
           .buttonsRow()
-      }
-      Section {
+        // Lower than the usual row: with the buttons under it whole on 40 mm.
         summary
-      }
-      // Under the time and the length, as the phone's button under its route planning: named, so it is not
-      // taken for a mark, and over none of the list. What may be chosen before it follows, one swipe away.
-      // While the route is built anew (from the trail's start) it stays, not usable: gone, it brought Cancel under
-      // the finger.
-      let isBuilding = navigator.phase == .building
-      if navigator.phase == .preview || isBuilding, navigator.destination?.type.isNavigable ?? true {
-        Section {
-          if navigator.isWaitingForPosition {
-            positionWait
-          } else {
-            Button {
-              app.path.removeAll()
-              navigator.start()
-            } label: {
-              MarqueeLabel(L("p2p_start"),
-                           systemImage: (navigator.destination?.type ?? navigator.preferredType).systemImage)
-                .frame(maxWidth: .infinity)
-            }
-            .foregroundStyle(palette.fillText)
-            .listRowBackground(Capsule().fill(palette.good).opacity(isBuilding ? 0.4 : 1))
-            .disabled(isBuilding)
-            .mainAction(!isBuilding)
-          }
+          .frame(minHeight: 44)
+          .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+        actions
+          .buttonsRow()
+        // As planning a hike: the finish after the sunset or in the dark, with the sunset's time. Under the buttons, to
+        // leave them in sight; the arrival over them has its color.
+        if navigator.phase == .preview, let warning = navigator.daylightWarning {
+          Label(warning.text, systemImage: "sun.horizon.fill")
+            .font(.footnote)
+            .foregroundStyle(color(of: warning))
+            // Lines of whole words, as RowText.
+            .typesettingLanguage(.init(languageCode: .english))
         }
       }
       // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3).
@@ -186,23 +220,9 @@ struct RouteOverviewScreen: View {
           CompositionView(parts: RouteParts.ways(composition))
         }
       }
-      Section {
-        // As the phone's reverse button.
-        if navigator.canReverse || navigator.canSwap {
-          Button {
-            // A loop starts and ends at one point: it goes round the other way rather than swap them.
-            navigator.canReverse ? navigator.reverse() : navigator.swapStartAndFinish()
-          } label: {
-            MarqueeLabel(L("reverse_route"), systemImage: "arrow.up.arrow.down")
-          }
-        }
-        Button(row: L("cancel"), role: .cancel) {
-          app.path.removeAll()
-          isBuilding ? navigator.cancelBuilding() : navigator.cancel()
-        }
-      }
     }
-    .screenTitle(navigator.destination?.name ?? L("p2p_from_here"))
+    .screenTitle(navigator.isWaitingForPosition ? L("watch_waiting_for_gps")
+      : navigator.destination?.name ?? L("p2p_from_here"))
     .onChange(of: navigator.phase) { _, phase in
       // Closed when the route is dropped, as after a failure without a start chosen.
       if phase == .idle, navigator.startPoint == nil, app.path.last == .routeOverview {
@@ -228,6 +248,10 @@ struct RouteOverviewScreen: View {
         .foregroundStyle(palette.good)
     }
     .labelStyle(.row)
+  }
+
+  private func color(of warning: DaylightWarning) -> Color {
+    warning.isDark ? palette.danger : palette.accent
   }
 
   @ViewBuilder
@@ -263,16 +287,9 @@ struct RouteOverviewScreen: View {
         (Text(arrival, style: .time) + Text(dayMark)
           .font(.footnote)
           .foregroundStyle(.secondary))
+          .foregroundStyle(navigator.daylightWarning.map(color(of:)) ?? palette.primaryText)
           .accessibilityLabel(Spoken.named("watch_arrival",
                                            arrival.formatted(date: .omitted, time: .shortened) + dayMark))
-        // As planning a hike: the finish after the sunset or in the dark, with the sunset's time.
-        if let warning = navigator.daylightWarning {
-          Label(warning.text, systemImage: "sun.horizon.fill")
-            .font(.footnote)
-            .foregroundStyle(warning.isDark ? palette.danger : palette.accent)
-            // Lines of whole words, as RowText.
-            .typesettingLanguage(.init(languageCode: .english))
-        }
       }
     case .idle:
       // A start chosen, the finish not yet: it is chosen on the map, as on the phone.
@@ -380,6 +397,25 @@ struct RouteOverviewScreen: View {
     }
     .buttonStyle(.touchTarget(top: 14, leading: 22, bottom: 14, trailing: 8))
     .accessibilityLabel(L("delete"))
+  }
+}
+
+/// A small circle of a row of buttons in a list, pressed all over its share of the row.
+private struct RowCircleStyle: ButtonStyle {
+  @Environment(\.palette) private var palette
+  @Environment(\.isEnabled) private var isEnabled
+  var tint: Color?
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 15, weight: .semibold))
+      .foregroundStyle(palette.primaryText)
+      .frame(width: 34, height: 34)
+      .background(tint ?? palette.primaryText.opacity(0.16), in: Circle())
+      .opacity(isEnabled ? configuration.isPressed ? 0.6 : 1 : 0.4)
+      .padding(.top, 3)
+      .frame(maxWidth: 48, minHeight: 44, alignment: .top)
+      .contentShape(Rectangle())
   }
 }
 

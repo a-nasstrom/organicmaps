@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -68,12 +70,12 @@ import kotlin.math.roundToInt
 
 /**
  * The planned route, as RouteOverviewScreen in the watchOS app: the way of travel; its time at the user's pace and
- * length, the arrival and the light then; the approach to a chosen start; the maps it lacks along; its points, each
- * to move or remove, and the next destination; its heights; its surfaces and ways; the swap of the start and the
- * finish; Cancel.
+ * length, the arrival and the light then; Cancel, the reverse, the way to the map and Go; the approach to a chosen
+ * start; the maps it lacks along; its points, each to move or remove, and the next destination; its heights; its
+ * surfaces and ways.
  */
 @Composable
-internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose: () -> Unit) {
+internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onAppend: () -> Unit, onClose: () -> Unit) {
     val navigator = state.navigator
     var choosing by remember { mutableStateOf<Pair<Navigator.Point, Navigator.PointKind>?>(null) }
     // Closed when the route goes, as the watchOS screen.
@@ -82,9 +84,12 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         if (!isPlanning && navigator.startPoint == null) onClose()
     }
     val missingTitle = stringResource(R.string.watch_maps_missing_along)
-    ListScreen(overviewTitle(navigator), answer = startAnswer(navigator)) {
+    // The time, the length and what to do with the route are in sight as the screen opens.
+    ListScreen(overviewTitle(navigator), form = ListForm.TIGHT) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
+        plain { Actions(state, onMap) }
+        daylight(navigator)
         nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
@@ -95,28 +100,6 @@ internal fun RouteOverviewScreen(state: AppState, onAppend: () -> Unit, onClose:
         val route = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }
         route?.elevation?.let { elevation -> lines { ElevationChart(elevation, navigator.type) } }
         route?.composition?.let { composition -> lines { CompositionView(composition) } }
-        if (navigator.canSwap || navigator.canReverse) {
-            row { modifier, transformation ->
-                FilledTonalButton(
-                    onClick = if (navigator.canReverse) navigator::reverse else navigator::swapStartAndFinish,
-                    modifier = modifier,
-                    transformation = transformation,
-                    icon = { Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = null) },
-                    label = { Marquee(stringResource(R.string.reverse_route)) },
-                )
-            }
-        }
-        row { modifier, transformation ->
-            FilledTonalButton(
-                onClick =
-                    if (navigator.phase == Navigator.Phase.BUILDING) navigator::cancelBuilding else navigator::cancel,
-                modifier = modifier,
-                transformation = transformation,
-                icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
-                label = { Marquee(stringResource(R.string.cancel)) },
-                colors = dangerButtonColors(),
-            )
-        }
     }
     PointDialog(navigator, choosing) { choosing = null }
 }
@@ -146,36 +129,74 @@ private fun overviewTitle(navigator: Navigator): String {
     return navigator.destination?.name ?: stringResource(R.string.p2p_from_here)
 }
 
-// None where nothing can start.
-private fun startAnswer(navigator: Navigator): (@Composable () -> Unit)? {
-    val isBuilding = navigator.phase == Navigator.Phase.BUILDING && navigator.type.isNavigable
-    return if (navigator.canStart || isBuilding) ({ StartAnswer(navigator) }) else null
+// Cancel, the phone's reverse, the way to the map and Go, round and small, in the list: nothing stays over the heights
+// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger.
+@Composable
+private fun Actions(state: AppState, onMap: () -> Unit) {
+    val navigator = state.navigator
+    val isBuilding = navigator.phase == Navigator.Phase.BUILDING
+    val isReady = navigator.phase == Navigator.Phase.PREVIEW
+    Row(Modifier.fillMaxWidth().padding(horizontal = ACTIONS_PADDING), Arrangement.Center) {
+        ActionCircle(R.drawable.ic_close, R.string.cancel) {
+            state.goBack(if (isBuilding) RouteStep.Building else RouteStep.Ready)
+        }
+        if (isBuilding || navigator.canReverse || navigator.canSwap) {
+            ActionCircle(
+                R.drawable.ic_swap_vert,
+                R.string.reverse_route,
+                RoundLook(isEnabled = !isBuilding),
+                onClick = if (navigator.canReverse) navigator::reverse else navigator::swapStartAndFinish,
+            )
+        }
+        if (isReady || isBuilding) {
+            ActionCircle(R.drawable.ic_map, R.string.search_show_on_map, RoundLook(isEnabled = isReady), onMap)
+            if (navigator.type.isNavigable) StartCircle(navigator)
+        }
+    }
 }
 
-// The main action, green as on the phone. While the route is built anew (from the trail's start) it stays, not usable;
-// pressed without a recent position it is the wait, a tap cancels it.
+// Green as on the phone. Pressed without a recent position it is the wait, a tap cancels it: the title tells what is
+// waited for. Not of the ruler, which only measures.
 @Composable
-private fun StartAnswer(navigator: Navigator) {
+private fun RowScope.StartCircle(navigator: Navigator) {
     if (navigator.canStart && navigator.isWaitingForPosition) {
-        MainAnswer(
-            R.string.cancel,
-            navigator::cancelWaitingForPosition,
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            state = AnswerState.WAITING,
-        )
+        ActionCircle(null, R.string.cancel, onClick = navigator::cancelWaitingForPosition)
         return
     }
-    MainAnswer(
-        R.string.p2p_start,
-        navigator::start,
-        colors =
-            ButtonDefaults.filledTonalButtonColors(
-                containerColor = palette.goodSurface,
-                contentColor = palette.noticeText,
-            ),
-        main = rememberMainAction(R.string.p2p_start, navigator::start),
-        state = if (navigator.canStart) AnswerState.READY else AnswerState.DISABLED,
-    )
+    val main = if (navigator.canStart) rememberMainAction(R.string.p2p_start, navigator::start) else null
+    val look = RoundLook(main, RoundLook.Fill.GOOD, navigator.canStart)
+    ActionCircle(navigator.type.icon, R.string.p2p_start, look, navigator::start)
+}
+
+// Without an icon, the spinner.
+@Composable
+private fun RowScope.ActionCircle(icon: Int?, label: Int, look: RoundLook = RoundLook(), onClick: () -> Unit) {
+    val name = stringResource(label)
+    val main = look.main
+    val isGood = look.fill == RoundLook.Fill.GOOD
+    val fill = if (isGood) palette.goodSurface else palette.primaryText.copy(alpha = ACTION_ALPHA)
+    Box(
+        (main?.modifier ?: Modifier)
+            // Narrower where all four are not as wide as a finger needs: the round rim is beside them.
+            .weight(1f, fill = false)
+            .size(touchTarget())
+            .clickable(look.isEnabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        val shade = if (look.isEnabled) Modifier else Modifier.alpha(DISABLED_ALPHA)
+        Box(shade.size(ACTION_CIRCLE).background(fill, CircleShape), Alignment.Center) {
+            val face =
+                @Composable {
+                    if (icon == null) {
+                        Waiting(Modifier.size(ACTION_CIRCLE_ICON))
+                    } else {
+                        Icon(painterResource(icon), null, Modifier.size(ACTION_CIRCLE_ICON), palette.primaryText)
+                    }
+                }
+            if (main == null) face() else main.Hint(face)
+        }
+    }
 }
 
 // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3), as on
@@ -237,65 +258,72 @@ private fun TypePicker(navigator: Navigator) {
     }
 }
 
-// Its time at the user's pace and length, the arrival, the light then; while building, the spinner.
+// Its time at the user's pace and length, the arrival in the color of the light then; while building, the spinner.
 @Composable
 private fun Summary(navigator: Navigator) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { if (navigator.phase == Navigator.Phase.BUILDING) Building() else Totals(navigator) }
+}
+
+// Under the buttons, to leave them in sight.
+private fun ListRows.daylight(navigator: Navigator) {
+    val daylight = navigator.daylight.takeIf { navigator.phase == Navigator.Phase.PREVIEW } ?: return
+    plain {
+        Text(
+            daylightText(LocalContext.current, daylight),
+            style = MaterialTheme.typography.bodySmall,
+            color = daylight.color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.marquee(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private val Navigator.Daylight.color: Color
+    @Composable get() = if (isDark) palette.danger else palette.accent
+
+@Composable
+private fun Building() {
+    Waiting(Modifier.size(SPINNER))
+    Marquee(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun Totals(navigator: Navigator) {
     val context = LocalContext.current
     val route = navigator.route
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        when {
-            navigator.phase == Navigator.Phase.BUILDING -> {
-                Waiting(Modifier.size(SPINNER))
-                Marquee(stringResource(R.string.watch_route_calculating), style = MaterialTheme.typography.bodySmall)
-            }
-
-            route == null -> Text(
-                stringResource(R.string.choose_destination),
-                style = MaterialTheme.typography.bodySmall,
-            )
-
-            navigator.type == RouteType.RULER ->
-                Text(PlaceTexts.distance(route.distanceMeters), style = MaterialTheme.typography.titleMedium)
-
-            else -> {
-                val minutes = (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
-                val length =
-                    PlaceTexts.interval(context, minutes) + SEPARATOR + PlaceTexts.distance(route.distanceMeters)
-                Text(
-                    length,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.marquee().saidInWords(length),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // After the approach too, with the user's rests; "+1" on the next day.
-                val now = System.currentTimeMillis()
-                val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
-                val time = DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
-                Text(
-                    time,
-                    modifier = Modifier.said(context.named(R.string.watch_arrival, time)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                navigator.daylight?.let {
-                    Text(
-                        daylightText(context, it),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (it.isDark) palette.danger else palette.accent,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.marquee(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+    if (route == null) {
+        Text(stringResource(R.string.choose_destination), style = MaterialTheme.typography.bodySmall)
+        return
     }
+    if (navigator.type == RouteType.RULER) {
+        Text(PlaceTexts.distance(route.distanceMeters), style = MaterialTheme.typography.titleMedium)
+        return
+    }
+    val minutes = (route.timeSeconds / SECONDS_PER_MINUTE).roundToInt()
+    val length = PlaceTexts.interval(context, minutes) + SEPARATOR + PlaceTexts.distance(route.distanceMeters)
+    Text(
+        length,
+        style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.marquee().saidInWords(length),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    // After the approach too, with the user's rests; "+1" on the next day.
+    val now = System.currentTimeMillis()
+    val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
+    val time = DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+    Text(
+        time,
+        modifier = Modifier.said(context.named(R.string.watch_arrival, time)),
+        style = MaterialTheme.typography.bodySmall,
+        color = navigator.daylight?.color ?: MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 internal fun daylightText(context: Context, daylight: Navigator.Daylight): String {
@@ -678,6 +706,8 @@ private const val SECONDS_PER_MINUTE = 60.0
 private const val MS_PER_S = 1000.0
 private const val PICKER_ALPHA = 0.08f
 private const val SELECTED_ALPHA = 0.2f
+private const val ACTION_ALPHA = 0.16f
+private const val DISABLED_ALPHA = 0.4f
 private const val AREA_ALPHA = 0.12f
 private const val MIN_SPAN = 10f
 private const val SLOPE_STRETCHES = 80f
@@ -688,6 +718,9 @@ private const val PREFER_PAVED = 2
 // A target of 48 dp on the smallest watch too (only walk, ride and the ruler are left).
 private val TYPE_HEIGHT = 48.dp
 private val TYPE_ICON = 20.dp
+private val ACTIONS_PADDING = 12.dp
+private val ACTION_CIRCLE = 36.dp
+private val ACTION_CIRCLE_ICON = 18.dp
 private val SPINNER = 24.dp
 private val LETTER = 24.dp
 private val GRADE_DOT = 8.dp

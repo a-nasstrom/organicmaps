@@ -29,13 +29,17 @@ internal val Navigator.isBuilding: Boolean get() = phase == Navigator.Phase.BUIL
 /** Of the finish of the route being built or planned. */
 internal val Navigator.askedName: String get() = (coming?.destination ?: destination)?.name.orEmpty()
 
+/** The round trip planned, until its points change. */
+internal val Navigator.loop: Loop? get() = (course as? Course.OfLoop)?.loop
+
 /** A trail, a track or a round trip can go the other way. */
 internal val Navigator.canReverse: Boolean
     get() = phase == Navigator.Phase.PREVIEW && (isFollowingTrack || isLoop)
 
-// The finish where it starts, through stops.
+// One found, though the roads end it a little off its start, or the finish where it starts, through stops.
 private val Navigator.isLoop: Boolean
     get() {
+        if (loop != null) return true
         val finish = destination ?: return false
         val start = planningStart ?: return false
         return stops.size > 1 && metersBetween(start.first, start.second, finish.lat, finish.lon) < SAME_START_M
@@ -66,7 +70,7 @@ internal fun Navigator.follow(loop: Loop, request: LoopRequest, name: String) {
         loop.names.mapIndexed { i, pointName ->
             Navigator.Point(pointName, loop.points[i * 2].toDouble(), loop.points[i * 2 + 1].toDouble())
         }
-    build(Navigator.Point(name, request.lat, request.lon), via, isNewWay = true)
+    build(Navigator.Point(name, request.lat, request.lon), via, Course.OfLoop(loop), isNewWay = true)
 }
 
 /** Along the way of an earlier workout, from its end nearer to the user. */
@@ -97,7 +101,7 @@ internal fun Navigator.reverse() {
         is Course.OfTrack ->
             build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
 
-        Course.Roads -> build(finish, stops.reversed())
+        is Course.OfLoop, Course.Roads -> build(finish, stops.reversed(), current)
 
         // Started once built, never planned.
         is Course.OfWayBack -> Unit
@@ -111,7 +115,7 @@ internal fun Navigator.followFromStart() {
     when (val current = course) {
         is Course.OfTrail -> build(finish, emptyList(), current.copy(fromStart = true))
         is Course.OfTrack -> build(finish, emptyList(), Course.OfTrack(current.latLons, current.hasApproach, true))
-        is Course.OfWayBack, Course.Roads -> Unit
+        is Course.OfLoop, is Course.OfWayBack, Course.Roads -> Unit
     }
 }
 
@@ -154,7 +158,7 @@ internal fun Navigator.changeType(newType: RouteType) {
     if (newType == type) return
     keepType(newType)
     val finish = destination ?: return
-    if (phase != Navigator.Phase.IDLE) build(finish, stops, course)
+    if (phase != Navigator.Phase.IDLE) build(finish, stops, if (isFollowingTrack) course else Course.Roads)
 }
 
 /** The last stop becomes the finish; without stops the route goes. */

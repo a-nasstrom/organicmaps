@@ -456,6 +456,10 @@ final class AppModel: ObservableObject {
           self?.dropDirection()
           // Looked at before it: not shown again after it.
           self?.dropShown()
+          self?.foundLoops = nil
+        }
+        if let loop = self?.navigator.loop, self?.foundLoops?.loops.contains(loop) == true {
+          self?.foundLoops?.chosen = loop
         }
       }
       .store(in: &subscriptions)
@@ -1076,6 +1080,18 @@ final class AppModel: ObservableObject {
     path.removeAll()
   }
 
+  /// The round trips found, kept to compare until another search, another way of travel or the start of one.
+  struct FoundLoops {
+    let loops: [WatchLoop]
+    /// Where they start: the user's position, or the map's center.
+    let start: CLLocationCoordinate2D
+    let type: WatchRouteType
+    /// Planned last.
+    var chosen: WatchLoop?
+  }
+
+  @Published var foundLoops: FoundLoops?
+
   /// A round trip found by its length and grade, planned as a route through its points back to its start:
   /// from the user, or from the point it was found from.
   func follow(_ loop: WatchLoop, from start: CLLocationCoordinate2D, type: WatchRouteType) {
@@ -1089,8 +1105,16 @@ final class AppModel: ObservableObject {
     }
     navigator.build(to: Navigator.Destination(name: name, coordinate: start, type: type),
                     from: isUser ? map.myLocation : CLLocation(latitude: start.latitude, longitude: start.longitude),
-                    stops: stops, isNewWay: true)
-    path = [.routeOverview]
+                    stops: stops, loop: loop)
+    // Its card is the one on the map.
+    dropShown()
+    selection = nil
+    path.append(.routeOverview)
+  }
+
+  func showWholeRoute() {
+    path.removeAll()
+    map.showWholeRoute()
   }
 
   /// Plans a route from there, as the phone's "Route from": to the finish chosen next on the map.

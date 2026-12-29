@@ -129,7 +129,7 @@ internal class Navigator(
         private set
 
     /** Along a trail or a track: no stops, and off it the way back to it rather than another route. */
-    val isFollowingTrack: Boolean get() = course != Course.Roads
+    val isFollowingTrack: Boolean get() = course != Course.Roads && course !is Course.OfLoop
 
     // The route followed, for a workout recovered after a kill (FollowedRoute).
     private val followedFile = File(app.filesDir, FOLLOWED_FILE)
@@ -504,7 +504,7 @@ internal class Navigator(
     private fun writeFollowed(data: RouteData) {
         val name = destination?.name.orEmpty()
         val entry = FollowedRoute.Entry(entersAtNearest, data, destination)
-        FollowedRoute(type, name, data.line, stops, course == Course.Roads, entry).write(followedFile)
+        FollowedRoute(type, name, data.line, stops, !isFollowingTrack, entry).write(followedFile)
     }
 
     // Without the user's positions neither guidance nor a workout's way can go on, and without the location access
@@ -724,7 +724,7 @@ internal class Navigator(
         val user = if (startPoint != null) model.myPosition() else null
         router.run({ router ->
             when (by) {
-                Course.Roads -> buildOnThread(router, newType, points, user)
+                Course.Roads, is Course.OfLoop -> buildOnThread(router, newType, points, user)
                 else -> followOnThread(router, newType, by, start)
             }
         }) { result ->
@@ -1016,6 +1016,11 @@ internal fun showsWhole(isNewWay: Boolean, isMapSeen: Boolean, phase: Navigator.
     phase == Navigator.Phase.BUILDING -> wasToBe
 
     else -> false
+}
+
+/** The planned route on the map from its start to its finish. */
+internal fun Navigator.showWhole() {
+    route?.let { model.showBuilt(it, isWhole = true) }
 }
 
 private fun MapModel.showBuilt(route: RouteData, isWhole: Boolean) =

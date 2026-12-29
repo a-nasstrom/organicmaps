@@ -264,12 +264,19 @@ extension AppModel {
     selection != nil && !navigator.isBuilding
   }
 
+  /// To the map; from a round trip, to the others found with it.
+  func goBack(from step: RouteStep) {
+    let loop = navigator.goBack(from: step)
+    path = loop.map { foundLoops?.loops.contains($0) == true } == true ? [.loop] : []
+  }
+
   /// One step back.
   func close(_ card: MapCardKind) {
     switch card {
     case .point: map.cancelPicking()
     case .trail: trailPreview = nil
-    case .step(let step): navigator.goBack(from: step)
+    case .step(let step):
+      goBack(from: step)
     case .missedStop: navigator.keepAskedStop()
     case .way: hideShownWay()
     case .phoneRoute: hidePhoneRoute()

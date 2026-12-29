@@ -12,6 +12,8 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapFit
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
+import app.organicmaps.wear.ui.RouteStep
+import app.organicmaps.wear.ui.goBack
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -231,12 +233,86 @@ class NavigatorPlannedTest {
         failed()
         assertFirst()
         assertEquals(false, navigator.isFollowingTrack)
-        val points = floatArrayOf(46.63f, 14.32f, 46.64f, 14.33f)
-        val loop = Loop(points, listOf("Lake", "Hill"), 9000.0, 100.0, 2, FloatArray(0))
-        navigator.follow(loop, LoopRequest(RouteType.BICYCLE, 46.62, 14.30, 9000.0, 0, null), "Round trip")
+        navigator.follow(roundTrip, asked, "Round trip")
         assertEquals(2, navigator.stops.size)
         failed()
         assertFirst()
+    }
+
+    private val asked = LoopRequest(RouteType.BICYCLE, 46.62, 14.30, 9000.0, 0, null)
+    private val roundTrip =
+        Loop(floatArrayOf(46.63f, 14.32f, 46.64f, 14.33f), listOf("Lake", "Hill"), 9000.0, 100.0, 2, FloatArray(0))
+
+    private fun planRoundTrip() {
+        navigator.follow(roundTrip, asked, "Round trip")
+        built(route(14.30f))
+    }
+
+    @Test
+    fun theCrossOfARoundTripLeadsToTheOthers() {
+        planRoundTrip()
+        assertSame(roundTrip, navigator.loop)
+        assertSame(roundTrip, navigator.goBack(RouteStep.Ready))
+        assertEquals(Navigator.Phase.IDLE, navigator.phase)
+        assertNull(navigator.loop)
+        // Not built yet.
+        navigator.follow(roundTrip, asked, "Round trip")
+        assertSame(roundTrip, navigator.goBack(RouteStep.Building))
+        // The other way round it is the same one, by the roads through its points.
+        planRoundTrip()
+        navigator.reverse()
+        built(route(14.30f))
+        assertEquals(listOf("Hill", "Lake"), navigator.stops.map { it.name })
+        assertEquals(false, navigator.isFollowingTrack)
+        assertSame(roundTrip, navigator.goBack(RouteStep.Ready))
+    }
+
+    @Test
+    fun aRoundTripNotDroppedByTheCross() {
+        planFirst()
+        navigator.follow(roundTrip, asked, "Round trip")
+        assertNull(navigator.goBack(RouteStep.Building))
+        assertFirst()
+        planRoundTrip()
+        assertNull(navigator.goBack(RouteStep.Starting))
+        // Another one does not come.
+        navigator.addStop("Island", 46.60, 14.20)
+        failed()
+        assertSame(roundTrip, navigator.loop)
+    }
+
+    @Test
+    fun aChangedRoundTripIsARouteOfItsOwn() {
+        val changes =
+            listOf<() -> Unit>(
+                { navigator.addStop("Island", 46.60, 14.20) },
+                { navigator.removeStop(navigator.stops.first()) },
+                { navigator.moveStop(navigator.stops.first(), 1) },
+                { navigator.appendDestination("Island", 46.60, 14.20) },
+                { navigator.removeFinish() },
+                { navigator.changeType(RouteType.PEDESTRIAN) },
+                { navigator.routeFrom("Island", 46.60, 14.20) },
+            )
+        for (change in changes) {
+            planRoundTrip()
+            change()
+            assertEquals(Navigator.Phase.BUILDING, navigator.phase)
+            built(route(14.30f))
+            assertNull(navigator.loop)
+            assertNull(navigator.goBack(RouteStep.Ready))
+        }
+    }
+
+    @Test
+    fun thePlannedRouteIsShownWhole() {
+        fun shown() = mockingDetails(model).invocations.filter { it.method.name == "showAll" }.map { it.arguments[0] }
+        navigator.showWhole()
+        assertEquals(0, shown().size)
+        planFirst()
+        val before = shown().size
+        navigator.showWhole()
+        assertEquals(before + 1, shown().size)
+        assertArrayEquals(first.line, shown().last() as FloatArray, 0f)
     }
 
     @Test

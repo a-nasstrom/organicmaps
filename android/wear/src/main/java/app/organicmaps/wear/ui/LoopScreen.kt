@@ -102,18 +102,7 @@ internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
             scrollTarget()
             plain { SearchProgress(progress) }
         }
-        trails.loops?.let { loops ->
-            // How many were found.
-            section("$title · ${loops.size}")
-            scrollTarget()
-            if (loops.isEmpty()) plain { NotFound() }
-            loops.forEach { loop ->
-                loopRow(loop) {
-                    trails.loopRequest?.let { state.navigator.follow(loop, it, title) }
-                    onPlanned()
-                }
-            }
-        }
+        foundLoops(state, title, onPlanned)
     }
 }
 
@@ -160,11 +149,32 @@ private fun SearchProgress(progress: Double) {
     )
 }
 
-private fun ListRows.loopRow(loop: Loop, onClick: () -> Unit) {
+private fun ListRows.foundLoops(state: AppState, title: String, onPlanned: () -> Unit) {
+    val trails = state.trails
+    val loops = trails.loops ?: return
+    // How many were found.
+    section("$title · ${loops.size}")
+    scrollTarget()
+    if (loops.isEmpty()) plain { NotFound() }
+    loops.forEach { loop ->
+        val isChosen = loop == trails.chosenLoop
+        // Back in the list, to the one looked at.
+        if (isChosen) scrollTarget()
+        loopRow(loop, isChosen) {
+            trails.loopRequest?.let { state.navigator.follow(loop, it, title) }
+            // Its card is the one on the map.
+            state.dropShown()
+            state.clearSelection()
+            onPlanned()
+        }
+    }
+}
+
+private fun ListRows.loopRow(loop: Loop, isChosen: Boolean, onClick: () -> Unit) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.semantics { selected = isChosen },
             transformation = transformation,
             icon = {
                 // Where it goes from the start, the white dot.
@@ -173,10 +183,19 @@ private fun ListRows.loopRow(loop: Loop, onClick: () -> Unit) {
             label = { Marquee(PlaceTexts.distance(loop.meters) + "  ↗ " + PlaceTexts.altitudeValue(loop.ascent)) },
             // The place it goes round tells it apart from the others (the core's rule, the same as on watchOS).
             secondaryLabel =
-                WearMapNative.nativeLoopPlace(loop.names.toTypedArray()).takeIf { it.isNotEmpty() }?.let {
-                    { Marquee(it) }
+                WearMapNative.nativeLoopPlace(loop.names.toTypedArray()).takeIf { it.isNotEmpty() || isChosen }?.let {
+                    { LoopPlace(it, isChosen) }
                 },
         )
+    }
+}
+
+// The mark of the chosen one is here: the numbers over it stay whole.
+@Composable
+private fun LoopPlace(name: String, isChosen: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Marquee(name, Modifier.weight(1f))
+        if (isChosen) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(CHOSEN), tint = palette.good)
     }
 }
 
@@ -289,6 +308,7 @@ private const val KILOMETER_M = 1000.0
 private const val EIGHTH_TURN = 45.0
 private val STEP = 40.dp
 private val SHAPE = 32.dp
+private val CHOSEN = 16.dp
 private val ARROW = 18.dp
 private val GRADES =
     listOf(
