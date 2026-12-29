@@ -57,35 +57,51 @@ RoutePoints SetRouteEnd(RoutePoints const & route, RouteEnd end, EndChoice choic
                         std::optional<RoutePoint> const & picked, std::optional<RoutePoint> const & user)
 {
   auto result = route;
+  auto & stops = result.m_stops;
   if (end == RouteEnd::Start)
   {
-    result.m_start = choice == EndChoice::MyLocation ? std::nullopt : picked;
-    if (choice == EndChoice::OtherEnd)
+    switch (choice)
     {
-      CHECK(!route.m_stops.empty(), ());
-      result.m_start = route.m_stops.front();
-      result.m_stops.erase(result.m_stops.begin());
+    case EndChoice::MyLocation:
+      result.m_start = {};
+      if (route.m_start && route.m_finish)
+        stops.insert(stops.begin(), *route.m_start);
+      else if (route.m_start)
+        result.m_finish = route.m_start;
+      break;
+    case EndChoice::OtherEnd:
+      CHECK(!stops.empty(), ());
+      result.m_start = stops.front();
+      stops.erase(stops.begin());
+      break;
+    default: result.m_start = picked; break;
     }
+    // The user goes on from a stop at their place: only a chosen start makes it needless.
+    if (!stops.empty() && AreAtOnePlace(result.m_start, stops.front()))
+      stops.erase(stops.begin());
   }
   else
   {
-    if (end == RouteEnd::Next && route.m_finish)
-      result.m_stops.push_back(*route.m_finish);
+    bool const isKept = end == RouteEnd::Next || choice == EndChoice::MyLocation || choice == EndChoice::OtherEnd;
+    if (isKept && route.m_finish)
+      stops.push_back(*route.m_finish);
     switch (choice)
     {
     case EndChoice::MyLocation: result.m_finish = user; break;
     case EndChoice::OtherEnd: result.m_finish = route.m_start; break;
     default: result.m_finish = picked; break;
     }
+    if (!stops.empty() && AreAtOnePlace(stops.back(), result.m_finish))
+      stops.pop_back();
   }
 
   auto const getStart = [&user](RoutePoints const & route) { return route.m_start ? route.m_start : user; };
-  if (!result.m_stops.empty() || !AreAtOnePlace(getStart(result), result.m_finish))
+  if (!stops.empty() || !AreAtOnePlace(getStart(result), result.m_finish))
     return result;
   auto const replaced = end == RouteEnd::Start ? getStart(route) : route.m_finish;
   if (!replaced || AreAtOnePlace(replaced, result.m_finish))
     return route;
-  result.m_stops.push_back(*replaced);
+  stops.push_back(*replaced);
   return result;
 }
 

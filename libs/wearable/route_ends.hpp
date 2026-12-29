@@ -65,7 +65,9 @@ struct EndRow
 std::vector<EndRow> GetEndRows(RouteEnd end, RoutePoints const & route, std::optional<RoutePoint> const & user,
                                bool canLocate);
 
-// The route with its end chosen; picked: the point of OnMap, Search and Marks. The stops stay. Never one without a
+// The route with its end chosen; picked: the point of OnMap, Search and Marks, it replaces the end. The user's place
+// and the point at the other end drop none: the old start is the first stop then, or the finish of a route without one,
+// the old finish is the last stop. Never two chosen points at one place one after another, nor a route without a
 // length: from a place back to it without a stop, it goes through the end which the new one replaced.
 RoutePoints SetRouteEnd(RoutePoints const & route, RouteEnd end, EndChoice choice,
                         std::optional<RoutePoint> const & picked, std::optional<RoutePoint> const & user);

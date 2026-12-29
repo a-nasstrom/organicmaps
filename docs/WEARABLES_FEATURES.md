@@ -2022,7 +2022,7 @@ all. The map stays where the user has it. For now on Apple Watch only.
 | The same, the position not known yet | the length from A; "Finding GPS · A–D" | green: the route waits for the position on the map |
 | The same, no way or no map from the user to A | the length; "no way" or the map's name | blue "Route from": starts at A |
 | A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
-| The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here", the bin |
+| The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here" ("Замкнуть", 9 letters or so in every language), the bin |
 
 Where it starts:
 - At the user, however far A is (the user's choice): the way to A is the first leg, looked for, drawn and counted as any
@@ -2103,11 +2103,16 @@ from the user or from any point, to any point, there and back or a round one. Fo
 | Search, Marks | Their screens; what is taken there goes to this end | |
 
 Rules:
-- The place taken goes to the end that was opened, the stops stay. An added destination goes after the finish, which
-  becomes the last stop. One place is taken, the next one tapped is a place as any other.
-- Never a route without a length: when both ends would be within 30 m (our choice, about the error of a position between
-  houses) and there is no stop between them, the place that was at the end just changed becomes the stop. From the user
-  to B, the finish set to my location: there and back by B.
+- A place from the map, the search or the marks replaces the end that was opened, the stops stay. One place is taken,
+  the next one tapped is a place as any other.
+- My location and the point at the other end drop no point (the owner's choice): the old start is the first stop then,
+  the old finish the last one, as it is of an added destination. From A to B, the start set to my location: from the
+  user by A to B, and "A" in the same list brings the start back to A. By A to B, the finish set to my location: back
+  from B to the user. The bin of the start's row is what drops it. A start without a finish yet becomes the finish.
+- Two chosen points within 30 m (our choice, about the error of a position between houses) are never one after another:
+  the new end takes the stop's place. A stop at the user's own place stays, the start goes with them.
+- Never a route without a length: when both ends would be at one place without a stop between them, the place that was
+  at the end just changed becomes the stop.
 - A row that is in use already only closes the list.
 - My location is the start as the user goes, the finish is the place where they were when it was chosen. Once the
   navigation starts it is not "Your location" any more: a finish where the route began is "Start", another one
@@ -2128,7 +2133,9 @@ Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `ScreenLists_P
 `GuidanceSimulation_RoundRouteRealMap` (a round route is not over at its start and is over at its end).
 
 Regression checks, on 40 and 49 mm, at 46.6320,14.2890: a route to 46.6345,14.2800, the finish set to my location: the
-way there and back, the place is the stop A; the finish's list has the check at my location. The start on the map: the
+way there and back, the place is the stop A; the finish's list has the check at my location. By points from the user to
+A and B, the finish set to my location: A and B are both stops. Then the start set to A and to my location again: A and
+B are both there. The start on the map: the
 card asks for it, the cross leaves the route; a place's dial has "Route from" in blue, it is A then and the old A is B.
 Start, the finish is called "Start" for a route from the user. Back from the search with nothing taken: a place tapped
 is a place as any other. Leave the overview while its lines run and come back: the lines are at their start.

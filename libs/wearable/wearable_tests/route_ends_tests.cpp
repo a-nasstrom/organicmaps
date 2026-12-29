@@ -81,16 +81,22 @@ UNIT_TEST(RouteEnds_Start)
     TEST_EQUAL(Set(fromUser, RouteEnd::Start, choice), "new > A > B > C", (choice));
 
   RoutePoints const fromA{kA, {kB}, kC};
-  TEST_EQUAL(Set(fromA, RouteEnd::Start, MyLocation), "user > B > C", ());
+  TEST_EQUAL(Set(fromA, RouteEnd::Start, MyLocation), "user > A > B > C", ("The old start is a stop"));
+  TEST_EQUAL(Set({kA, {}, kB}, RouteEnd::Start, MyLocation), "user > A > B", ());
   TEST_EQUAL(Set(fromA, RouteEnd::Start, OtherEnd), "B > C", ());
   TEST_EQUAL(Set({kA, {}, {}}, RouteEnd::Start, OnMap), "new > ?", ());
+  // All there is to go to.
+  TEST_EQUAL(Set({kA, {}, {}}, RouteEnd::Start, MyLocation), "user > A", ());
+  // The user stands at the old start: a stop of theirs all the same, the route goes with them.
+  TEST_EQUAL(Set({kUser, {}, kC}, RouteEnd::Start, MyLocation), "user > me > C", ());
 }
 
 UNIT_TEST(RouteEnds_Finish)
 {
   RoutePoints const fromA{kA, {kB}, kC};
-  TEST_EQUAL(Set(fromA, RouteEnd::Finish, MyLocation), "A > B > me", ());
-  TEST_EQUAL(Set(fromA, RouteEnd::Finish, OtherEnd), "A > B > A", ());
+  TEST_EQUAL(Set(fromA, RouteEnd::Finish, MyLocation), "A > B > C > me", ("The old finish is a stop"));
+  TEST_EQUAL(Set(fromA, RouteEnd::Finish, OtherEnd), "A > B > C > A", ());
+  TEST_EQUAL(Set({{}, {kA}, kB}, RouteEnd::Finish, MyLocation), "user > A > B > me", ());
   TEST_EQUAL(Set({kA, {}, {}}, RouteEnd::Finish, MyLocation), "A > me", ());
   TEST_EQUAL(Set(fromA, RouteEnd::Next, MyLocation), "A > B > C > me", ());
   TEST_EQUAL(Set(fromA, RouteEnd::Next, OtherEnd), "A > B > C > A", ());
@@ -99,6 +105,37 @@ UNIT_TEST(RouteEnds_Finish)
     TEST_EQUAL(Set(fromA, RouteEnd::Finish, choice), "A > B > new", (choice));
     TEST_EQUAL(Set(fromA, RouteEnd::Next, choice), "A > B > C > new", (choice));
   }
+}
+
+// The start and the finish changed to the user's place or to the other end, one after another: no point is lost.
+UNIT_TEST(RouteEnds_ThereAndBack)
+{
+  auto const set = [](RoutePoints const & route, RouteEnd end, EndChoice choice)
+  { return SetRouteEnd(route, end, choice, {}, kUser); };
+
+  RoutePoints const fromA{kA, {}, kB};
+  auto const fromUser = set(fromA, RouteEnd::Start, MyLocation);
+  TEST_EQUAL(DebugPrint(fromUser), "user > A > B", ());
+  auto const again = set(fromUser, RouteEnd::Start, OtherEnd);
+  TEST_EQUAL(DebugPrint(again), "A > B", ());
+  TEST_EQUAL(DebugPrint(set(again, RouteEnd::Finish, OtherEnd)), "A > B > A", ());
+
+  auto const round = set(fromUser, RouteEnd::Finish, MyLocation);
+  TEST_EQUAL(DebugPrint(round), "user > A > B > me", ());
+  TEST_EQUAL(DebugPrint(set(round, RouteEnd::Finish, MyLocation)), "user > A > B > me", ("Once more"));
+  TEST_EQUAL(DebugPrint(set(round, RouteEnd::Start, OtherEnd)), "A > B > me", ());
+}
+
+UNIT_TEST(RouteEnds_NoEqualPointsInARow)
+{
+  auto const nearC = Place("near C", 30.2), nearB = Place("near B", 20.2);
+  auto const set = [](RoutePoints const & route, RouteEnd end, EndChoice choice, RoutePoint const & picked,
+                      RoutePoint const & user) { return DebugPrint(SetRouteEnd(route, end, choice, picked, user)); };
+  RoutePoints const fromA{kA, {kB}, kC};
+  TEST_EQUAL(set(fromA, RouteEnd::Finish, MyLocation, kNew, nearC), "A > B > near C", ());
+  TEST_EQUAL(set(fromA, RouteEnd::Next, OnMap, nearC, kUser), "A > B > near C", ());
+  TEST_EQUAL(set(fromA, RouteEnd::Finish, OnMap, nearB, kUser), "A > near B", ());
+  TEST_EQUAL(set(fromA, RouteEnd::Start, OnMap, nearB, kUser), "near B > C", ());
 }
 
 // To a place and back: what the new end replaces becomes the stop.
@@ -112,8 +149,8 @@ UNIT_TEST(RouteEnds_NeverWithoutALength)
   TEST_EQUAL(Set({{}, {}, kNew}, RouteEnd::Start, OnMap), "new > me > new", ());
   TEST_EQUAL(Set({kA, {}, kNew}, RouteEnd::Start, OnMap), "new > A > new", ());
   // With a stop nothing is added.
-  TEST_EQUAL(Set({{}, {kA}, kC}, RouteEnd::Finish, MyLocation), "user > A > me", ());
-  TEST_EQUAL(Set({kA, {kB}, kUser}, RouteEnd::Start, MyLocation), "user > B > me", ());
+  TEST_EQUAL(Set({{}, {kA}, kC}, RouteEnd::Finish, OnMap), "user > A > new", ());
+  TEST_EQUAL(Set({kA, {kB}, kUser}, RouteEnd::Start, MyLocation), "user > A > B > me", ());
   // Nothing was replaced: the route stays as it is.
   TEST_EQUAL(Set({kA, {}, {}}, RouteEnd::Finish, OtherEnd), "A > ?", ());
   TEST_EQUAL(Set({kNew, {}, {}}, RouteEnd::Finish, OnMap), "new > ?", ());
