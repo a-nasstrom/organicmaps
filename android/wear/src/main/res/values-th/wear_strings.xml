@@ -342,7 +342,9 @@
     <string name="watch_back_here">กลับมาที่นี่</string>
     <!-- Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. -->
     <string name="watch_delete_points_question">ลบจุดทั้งหมดหรือไม่</string>
-    <!-- Watch apps: a button of the question over it, "Your location hasn't been determined yet", asked when a route made of points on the map is to start at the user: it starts at its first point instead, %s is its letter, A. As short as possible. -->
+    <!-- Watch apps: the title of a question while the position is not known yet, over its answers watch_from_point and watch_wait_for_gps. A statement, without a full stop. As short as possible: two lines of about 15 letters. -->
+    <string name="watch_no_location">ยังไม่ได้ระบุตำแหน่ง</string>
+    <!-- Watch apps: a button of the question over it (watch_no_location), asked when a route made of points on the map is to start at the user: it starts at its first point instead, %s is its letter, A. As short as possible. -->
     <string name="watch_from_point">จากจุด %s</string>
     <!-- Watch apps: the other button of that question (see watch_from_point): the route is made once the position is known. As short as possible. -->
     <string name="watch_wait_for_gps">รอ GPS</string>
