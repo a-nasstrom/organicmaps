@@ -215,8 +215,8 @@ Rules: the core's, one for both watches.
   screen. No position: the crossed out location; a route built again: two round arrows, still, not the notice's sign on
   Wear OS, whose arrow would be read as a turn without its words; the user's pause: two bars; the auto-pause, over by
   itself as the user moves: the bars in a circle. It is over the number, in place of its unit, or beside the near turn.
-- On Wear OS what is under a sign is wider than it: the number is smaller there than alone, and both are a little higher
-  than the middle, so that the rim is as far from the one as from the other.
+- Under a sign the number is much smaller than alone, so that both have air around them inside the rim (the user's word),
+  and a wide one, "12,5", is about as high as "0,0".
 - Off the route the sign of warning has the distance back to it below, laid out as a near turn, in place of the number
   (`MinimalPanel::m_metersToRoute`), as the usual panel tells it. While the distance is not known the sign is over the
   number.

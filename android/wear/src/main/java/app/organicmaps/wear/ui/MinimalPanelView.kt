@@ -278,9 +278,9 @@ private const val UNIT = 0.041f
 
 // Under a sign the wide number is lower, where the circle is narrower: smaller, and both a little higher than the
 // middle, for the rim to be as far from the one as from the other.
-private const val SIGNED_NUMBER = 0.105f
+private const val SIGNED_NUMBER = 0.08f
 private const val SIGNED_ROOM = 0.165f
-private const val NUMBER_LIFT = 0.012f
+private const val NUMBER_LIFT = 0.01f
 private const val GAP = 0.018f
 private const val SIGN = 0.13f
 private const val SIGN_BESIDE = 0.115f
@@ -295,5 +295,5 @@ private const val DISTANCE_ROOM = 0.16f
 // Wider than the sign over it, as the number.
 private const val DISTANCE_LIFT = 0.026f
 private const val BESIDE_LIFT = 0.012f
-private const val STATE = 0.056f
+private const val STATE = 0.05f
 private const val SIDE_STATE = 0.05f

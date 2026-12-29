@@ -54,22 +54,24 @@ struct MinimalPanelView: View {
           .frame(height: 19 * scale)
       }
     } else if let turn = panel.turn {
-      signOver(distance: turn.isDistanceShown ? turn.meters : nil, color) {
+      signOver(distance: turn.isDistanceShown ? turn.meters : nil, color, lift: isAlone ? 2 : 1) {
         HStack(spacing: 1 * scale) {
           TurnGlyph(turn: details?.turn ?? .none, roundaboutExit: details?.roundaboutExit,
-                    size: (turn.isDistanceShown ? 19 : 27) * scale)
+                    size: turnSize(turn) * scale)
             .foregroundStyle(color ?? palette.turnArrow)
           sign(10)
         }
       }
     } else {
       let value = PanelValue(panel.mainField)
-      VStack(spacing: -1 * scale) {
-        sign(12)
+      VStack(spacing: (isAlone ? -1 : 1) * scale) {
+        sign(10)
         Text(value.number)
-          .font(digits(value.number.count < 3 ? 22 : 19))
+          .font(digits(isAlone ? (value.number.count < 3 ? 22 : 19) : 13.5))
+          // The chord inside the rim there, narrower under a sign: a wide one gets smaller.
+          .frame(maxWidth: (isAlone ? 32 : 27) * scale)
           .foregroundStyle(color ?? palette.primaryText)
-        if panel.state == .usual {
+        if isAlone {
           Text(value.unit)
             .font(.system(size: 9 * scale, weight: .semibold, design: .rounded))
             // As the distance under the turn: a longer one gets smaller, the number stays where it is.
@@ -80,7 +82,16 @@ struct MinimalPanelView: View {
     }
   }
 
-  private func signOver(distance: Double?, _ color: Color?, @ViewBuilder sign: () -> some View) -> some View {
+  /// Without a state's sign.
+  private var isAlone: Bool { panel.state == .usual }
+
+  /// Smaller with the state's sign beside it: together they are as wide as the circle.
+  private func turnSize(_ turn: WatchPanelTurn) -> CGFloat {
+    turn.isDistanceShown ? (isAlone ? 19 : 17) : (isAlone ? 27 : 22)
+  }
+
+  private func signOver(distance: Double?, _ color: Color?, lift: CGFloat = 2,
+                        @ViewBuilder sign: () -> some View) -> some View {
     VStack(spacing: -1 * scale) {
       sign()
       if let distance {
@@ -92,7 +103,7 @@ struct MinimalPanelView: View {
       }
     }
     // The distance a little higher, where the circle is wider.
-    .padding(.bottom, distance == nil ? 0 : 2 * scale)
+    .offset(y: distance == nil ? 0 : -lift * scale)
   }
 
   /// The state's, as on the usual panel and the dimmed screen; nothing in the usual state.
