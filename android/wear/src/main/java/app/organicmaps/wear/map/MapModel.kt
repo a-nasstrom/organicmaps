@@ -484,6 +484,15 @@ internal class MapModel(
         moveShown()
     }
 
+    /**
+     * The guidance waits, another route is built, and the user goes on: along the own course, not the route's where it
+     * was matched last, whose line the arrow stays on only until the way turns.
+     */
+    fun holdRouteSnap() {
+        routeSnap = positionHeading.hold(routeSnap)
+        updateMapHeading()
+    }
+
     fun setLocationAccess(granted: Boolean) {
         hasLocationAccess = granted
         updatePower()
@@ -611,9 +620,8 @@ internal class MapModel(
 
     // The latitude and longitude of the arrow: the position, moved onto the route as the guidance last did until it
     // matches the next one, not to jump between them.
-    internal fun shownCoordinate(): Pair<Double, Double>? = myLocation?.let {
-        (it.latitude + (routeSnap?.lat ?: 0.0)) to (it.longitude + (routeSnap?.lon ?: 0.0))
-    }
+    internal fun shownCoordinate(): Pair<Double, Double>? =
+        myLocation?.let { (it.latitude + (routeSnap?.lat ?: 0.0)) to (it.longitude + (routeSnap?.lon ?: 0.0)) }
 
     // While following, the map turns with the user or is north up.
     private fun navigationView(): FollowedView {
@@ -769,7 +777,7 @@ internal class MapModel(
 
     // Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
     // Negative before the first course.
-    private fun bearing(): Double = positionHeading.wayCourse(routeSnap?.course)
+    private fun bearing(): Double = positionHeading.wayCourse(routeSnap)
 
     private fun didUpdate(location: Location) {
         rest.onPosition(location)
@@ -901,8 +909,7 @@ internal class MapModel(
     // workout at its last journaled one, dimmed, as on watchOS (S11).
     private fun positionMark(camera: MapCamera): PositionMark? {
         val location = myLocation
-        val place =
-            if (location == null) resumedAt else shownPosition.place ?: shownCoordinate()
+        val place = if (location == null) resumedAt else shownPosition.place ?: shownCoordinate()
         val isDimmed = location == null || markTracker.isPositionLost
         return place?.let { positionMarker.at(it, view, camera.heading, isDimmed) }
     }

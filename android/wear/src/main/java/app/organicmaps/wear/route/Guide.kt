@@ -212,6 +212,8 @@ internal class Guide(
     fun update(location: Location) {
         if (navigator.phase != Navigator.Phase.NAVIGATING) return
         if (isUpdating || navigator.isBuilding) {
+            // Not for the moment a position is matched in.
+            if (navigator.isBuilding || waitingLocation != null) model.holdRouteSnap()
             waitingLocation = location
             return
         }

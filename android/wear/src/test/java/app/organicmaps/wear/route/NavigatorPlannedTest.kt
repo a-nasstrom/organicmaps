@@ -293,8 +293,14 @@ class NavigatorPlannedTest {
         val asked = builds.size
         navigator.guide.update(mock(Location::class.java))
         assertEquals("The position waits", asked, builds.size)
+        assertEquals("The map turns with the user meanwhile", 1, calls(model, "holdRouteSnap"))
         failed()
         assertEquals("It is guided by", asked + 1, builds.size)
+        // Matched for a moment: the next one only waits, but not two.
+        navigator.guide.update(mock(Location::class.java))
+        assertEquals(1, calls(model, "holdRouteSnap"))
+        navigator.guide.update(mock(Location::class.java))
+        assertEquals(2, calls(model, "holdRouteSnap"))
         assertEquals(false, navigator.isBuilding)
         assertFollowsFirst()
         assertEquals(R.string.dialog_routing_unable_locate_route, navigator.errorMessage)

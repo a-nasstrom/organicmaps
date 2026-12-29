@@ -661,6 +661,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeHeadingWayCourse(heading: Long, routeCourse: Double): Double
 
+    /** Whether the user still goes the way the route went where it was matched last, or stands. */
+    @JvmStatic
+    external fun nativeHeadingStillAlong(heading: Long, routeCourse: Double): Boolean
+
     /** An outing goes on: it begins without the course held from before it. */
     @JvmStatic
     external fun nativeHeadingOuting(heading: Long, isOuting: Boolean)

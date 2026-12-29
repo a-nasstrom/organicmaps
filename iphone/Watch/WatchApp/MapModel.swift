@@ -1998,6 +1998,13 @@ final class MapModel: NSObject, ObservableObject {
     moveShown()
   }
 
+  /// The guidance waits, another route is built, and the user goes on: the arrow stays on the line of the route
+  /// where it was matched last only until the way turns.
+  private func dropTurnedSnap() {
+    guard let snap = routeSnap, snap.isHeld, !positionHeading.isStillAlong(snap.course) else { return }
+    setRouteSnap(nil)
+  }
+
   /// Where the arrow is: the position, moved onto the route as the guidance last did until it matches the
   /// next one, not to jump between them.
   private var shownCoordinate: CLLocationCoordinate2D? {
@@ -2208,7 +2215,7 @@ final class MapModel: NSObject, ObservableObject {
   /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
   /// Negative before the first course.
   private var bearing: Double {
-    positionHeading.wayCourse(routeCourse: routeSnap?.course ?? -1)
+    positionHeading.wayCourse(routeCourse: routeSnap.map { $0.isHeld ? -1 : $0.course } ?? -1)
   }
 
   /// The recovered workout ended before a fix: its last position is no longer the user's.
@@ -2598,6 +2605,7 @@ final class MapModel: NSObject, ObservableObject {
     positionHeading.add(location)
     updateMapHeading()
     onLocation?(location)
+    dropTurnedSnap()
     if appearance == .auto, Date.now.timeIntervalSince(lastAppearanceCheck) > Constants.appearanceCheckInterval {
       lastAppearanceCheck = .now
       applyStyle()

@@ -628,16 +628,20 @@ Rules:
   two of them in a row (our choice): the way done tells it before the course does, which without the GPS's needs 30 m,
   and before the tap of "Turn around", which needs 20 m to be sure.
 - Between the guidance's results, the last correction is kept for the new positions, not to jump.
+- While the guidance waits, another route built on the way, the arrow and the map turn along the user's own course, not
+  the route's where it was matched last; the correction is kept until the course is 30° off that (our choice), then the
+  arrow is at the position itself.
 
 Core: `RouteFollower::Update`: `State::m_shownPoint`, `m_snapped`, `m_routeBearing` (`GetBearingAt`);
-`PositionHeading::GetWayCourse`.
+`PositionHeading::GetWayCourse`, `IsStillAlong`.
 
 watchOS: `MWMWatchNavigationState.shownCoordinate`, `Navigator.routeSnap`, `MapModel.setRouteSnap`,
-`shownCoordinate`, `bearing`.
+`dropTurnedSnap`, `shownCoordinate`, `bearing`.
 
-Wear OS: the same state; the offset kept between results.
+Wear OS: the same state; the offset kept between results, `MapModel.holdRouteSnap` while the guidance waits.
 
-Tests: `RouteFollower_SnapsWithinTheGpsError`, `GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
+Tests: `PositionHeading_TurnedWhileTheGuidanceWaits`, `RouteFollower_SnapsWithinTheGpsError`,
+`GuidanceSimulation_WayCourseTurnedBackAfterATurn`,
 `GuidanceSimulation_WayCourseOverShortPieces`, `GuidanceSimulation_WayCourseAtCorners`,
 `GuidanceSimulation_WayCourseRoundABend`, `GuidanceSimulation_WayCoursePastATurn`,
 `GuidanceSimulation_WayCourseForwardAgain`,
@@ -982,7 +986,8 @@ voice and "You have arrived!" for 4 s, the route gone from the map, the recordin
 Rules: the core's, one for both watches.
 - Asked for on the way, the route followed stays till the way back is there: its line, stops, panel and numbers, with
   the "Building…" card beside them and the position over it (`GetFollowedAnchor`). The one router is busy, so the
-  numbers to the turn and the finish stand still meanwhile; the newest position waits. Not built, by the cross, a
+  numbers to the turn and the finish stand still meanwhile; the newest position waits, the map turns along the user's
+  own course ([the position on the route](#position-on-the-route)). Not built, by the cross, a
   failure or a map missing, the guidance goes on from that position: the stops passed stay passed, nothing is told
   twice, the recording was never touched, the message is over it. No stop is skipped, nothing is rebuilt and the map
   does not zoom by itself meanwhile.

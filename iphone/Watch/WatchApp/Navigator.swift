@@ -174,6 +174,8 @@ final class Navigator: ObservableObject {
     var longitudeOffset: Double
     /// The way the user goes along the route there, degrees clockwise from the north: the route's, or back.
     var course: Double
+    /// Of an earlier position, the guidance waits: its course turns nothing.
+    var isHeld = false
   }
 
   @Published private(set) var routeSnap: RouteSnap?
@@ -2305,6 +2307,10 @@ final class Navigator: ObservableObject {
     guard let router else { return }
     // On the router's queue, busy with the build, the route followed put aside.
     guard !isUpdating, coming == nil else {
+      // Not for the moment a position is matched in.
+      if coming != nil || waitingLocation != nil {
+        routeSnap?.isHeld = true
+      }
       waitingLocation = location
       return
     }

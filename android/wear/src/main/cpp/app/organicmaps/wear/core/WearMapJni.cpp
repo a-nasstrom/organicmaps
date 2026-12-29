@@ -1012,6 +1012,13 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHea
   return reinterpret_cast<wearable::PositionHeading *>(heading)->GetWayCourse(routeCourse);
 }
 
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingStillAlong(JNIEnv *, jclass,
+                                                                                                jlong heading,
+                                                                                                jdouble routeCourse)
+{
+  return reinterpret_cast<wearable::PositionHeading const *>(heading)->IsStillAlong(routeCourse);
+}
+
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingOuting(JNIEnv *, jclass, jlong heading,
                                                                                         jboolean isOuting)
 {

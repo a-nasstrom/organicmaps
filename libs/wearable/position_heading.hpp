@@ -148,6 +148,9 @@ public:
   // course again some meters later, told by the positions, which do not lag. `routeCourse`: the way the user goes
   // along the route (RouteFollower::State::m_routeBearing), negative off it; negative without a course.
   double GetWayCourse(double routeCourse);
+  // Whether the user still goes the way the route went where the guidance matched it last, or stands: until it matches
+  // the next position the correction onto the route's line is good for that way alone. False without `routeCourse`.
+  bool IsStillAlong(double routeCourse) const;
   bool IsCourseTrusted() const { return m_isCourseTrusted; }
   // The GPS's speed, else the speed of the last positions while their course is fresh; negative when not known.
   double GetSpeed() const;

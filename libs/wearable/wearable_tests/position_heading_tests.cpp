@@ -3,6 +3,8 @@
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
 
+#include "geometry/distance_on_sphere.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -761,6 +763,68 @@ UNIT_TEST(PositionHeading_WayCourse)
   TEST_ALMOST_EQUAL_ABS(get(181, 90), 181.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(get(270, 90), 270.0, 1e-9, ());
   TEST_ALMOST_EQUAL_ABS(get(185, 5), 185.0, 1e-9, ());
+}
+
+// Another route is built for some seconds, the guidance waits with the way the route went before its turn: the map and
+// the arrow turn with the user, and the correction onto the line before the turn is dropped.
+UNIT_TEST(PositionHeading_TurnedWhileTheGuidanceWaits)
+{
+  double constexpr kBefore = 67;
+  double constexpr kAfter = 350;
+  double const metersPerDegree = ms::kEarthRadiusMeters * std::numbers::pi / 180;
+  for (bool const hasCourse : {true, false})
+  {
+    PositionHeading heading;
+    heading.SetOuting(true);
+    double lat = kLat;
+    double lon = kLon;
+    double seconds = 0;
+    auto const walk = [&](double course, double speed)
+    {
+      double const radians = course * std::numbers::pi / 180;
+      lat += speed * std::cos(radians) / metersPerDegree;
+      lon += speed * std::sin(radians) / (metersPerDegree * std::cos(kLat * std::numbers::pi / 180));
+      heading.SetMoving(true, ++seconds);
+      heading.OnFix(lat, lon, 5, hasCourse ? course : -1, speed, seconds);
+      heading.Advance(seconds + 0.9);
+    };
+    // Nothing known to leave: the correction stays; without the route's way there is nothing to keep it by.
+    TEST(heading.IsStillAlong(kBefore), ());
+    TEST(!heading.IsStillAlong(-1), ());
+    for (int i = 0; i < 40; ++i)
+    {
+      walk(kBefore, 2);
+      heading.GetWayCourse(kBefore);
+    }
+    // The guidance waits, the way goes on: as before.
+    for (int i = 0; i < 3; ++i)
+    {
+      walk(kBefore, 2);
+      TEST(heading.IsStillAlong(kBefore), (hasCourse));
+      TEST_ALMOST_EQUAL_ABS(heading.GetWayCourse(-1), kBefore, 1.0, (hasCourse));
+    }
+    // The turn, by the positions alone two steps of ten meters later.
+    int turned = 0;
+    int dropped = 0;
+    for (int i = 1; i <= 20; ++i)
+    {
+      walk(kAfter, 2);
+      if (turned == 0 && std::abs(Difference(heading.GetWayCourse(-1), kAfter)) < 10)
+        turned = i;
+      if (dropped == 0 && !heading.IsStillAlong(kBefore))
+        dropped = i;
+    }
+    TEST_GREATER(dropped, 0, (hasCourse));
+    TEST_LESS_OR_EQUAL(dropped, turned, (hasCourse));
+    TEST_LESS_OR_EQUAL(turned, hasCourse ? 4 : 13, (hasCourse));
+    // Within a quarter turn, the way before the turn would hold them.
+    TEST_ALMOST_EQUAL_ABS(heading.GetWayCourse(kBefore), kBefore, 1e-9, (hasCourse));
+    // Standing, the correction stays.
+    TEST(heading.IsStillAlong(kAfter), ());
+    for (int i = 0; i < 40; ++i)
+      walk(kAfter, 0);
+    TEST(!heading.GetCourse() && heading.IsStillAlong(kBefore), (hasCourse));
+  }
 }
 
 // The recheck's P3-1 on Wear OS: two turns of a route 8 m apart, 270, 192, then 159 degrees. The arrow and the map
