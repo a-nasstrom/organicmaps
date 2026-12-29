@@ -306,8 +306,12 @@ internal enum class PanelForm { USUAL, MINIMAL }
  * comes near. The notices stay the usual panel's: [PanelNotice.of] is asked with the turn of [SidePanel].
  */
 internal data class MinimalPanel(
-    /** What its color tells. */
+    /** What its color and its sign tell. */
     val state: State,
+    /** The state's sign in place of the number and the turn; else it is over the number, or beside the turn. */
+    val isSignAlone: Boolean,
+    /** Off the route, in the number's place under the state's sign: how far it is; null when not known. */
+    val metersToRoute: Double?,
     val main: SidePanel.Field,
     /** In the number's place while it is there. */
     val turn: SidePanel.Turn?,
@@ -316,7 +320,6 @@ internal data class MinimalPanel(
     /** Of the screen's width, taken from the map: none. */
     val share: Double,
 ) {
-    /** WRONG_WAY: the sign to turn around takes the number's place. */
     enum class State { USUAL, REROUTING, POSITION_LOST, WRONG_WAY, OFF_ROUTE, PAUSED, AUTO_PAUSED }
 
     companion object {
@@ -329,6 +332,8 @@ internal data class MinimalPanel(
             fun known(index: Int) = values[index].takeIf { !it.isNaN() }
             return MinimalPanel(
                 state = State.entries[values[Minimal.STATE].toInt()],
+                isSignAlone = values[Minimal.IS_SIGN_ALONE] != 0.0,
+                metersToRoute = known(Minimal.METERS_TO_ROUTE),
                 main = SidePanel.Field(Metric.entries[values[Minimal.MAIN_METRIC].toInt()], known(Minimal.MAIN_VALUE)),
                 turn =
                     known(Minimal.TURN_METERS)?.let {

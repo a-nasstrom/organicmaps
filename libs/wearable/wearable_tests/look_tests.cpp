@@ -206,6 +206,7 @@ UNIT_TEST(Look_TextIsLegible)
     TEST_GREATER_OR_EQUAL(Contrast(look.m_noticeText, look.m_waterSurface), 3.0, (view));
   }
 }
+
 // Automatic: by the sun there, asked again as it rises or sets; without a place light. A view chosen by the user stays,
 // whatever the sun does.
 UNIT_TEST(Look_CurrentView)
