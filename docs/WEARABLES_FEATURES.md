@@ -385,8 +385,8 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   (`ListLayout`; the system holds the row in the middle of the screen instead). A choice of two and the start of a
   recording stand in the middle of the screen when all of it fits (`ListForm.SHORT`).
 - The one main answer of a screen or a question is the button along the lower arc (`Answers.kt`), over the list and
-  seen at once: Start of a route's overview, Find of the round trip, Retry of what comes from the phone, Continue of
-  the permission notes and of an interrupted workout. Its word is short and never runs: smaller or in two lines where
+  seen at once: Find of the round trip, Retry of what comes from the phone, Continue of the permission notes and of an
+  interrupted workout. Its word is short and never runs: smaller or in two lines where
   a language has it longer. The other answers are the rows above it. A question of yes or no has the system's two
   buttons. All questions are drawn in the scale of the screens around them.
 - The discs are opaque: the system has no glass.
@@ -451,11 +451,16 @@ one round button, and one cross at the top right, in the place of "my position",
 | An end is asked for | "Destination" or "Start point", "tap the map" | blue: the search | asks no more |
 | The position is waited for, to build from it | "Finding GPS" | the system's spinner | drops the finish |
 | The route is built | "Building…", the finish's name | the spinner | drops it, back to the one before |
-| It is ready | its length, large; its climb and time | green, the way of travel: starts | drops the route |
+| It is ready | its length, large; its climb and time | green, the way of travel: starts | drops the route; from a round trip, to the others found |
 | Go waits for a recent position | "Finding GPS", the length | the spinner | ends the wait, the route stays |
 
 Rules:
 - A tap on the words of a built route opens its overview; at the other steps the words take the tap, not the map.
+- The overview has its actions in one row of small round buttons under the time and the length: Cancel, Reverse (where
+  the route can be), Show on Map, and Start in green, the way of travel its sign. All are in sight as it opens, on 40 mm
+  and 192 dp too, and scroll away with the list: nothing stays over the heights (the owner's choice of 2026-12-29).
+  While the route is built all but Cancel stay, not usable; Start waits for a position as a spinner, a tap ends it.
+- "Show on Map" closes the overview and shows the route whole, with its card. The overview's Cancel is the card's cross.
 - The disc under the spinner and under a download's ring is opaque: the map's names are not read through it.
 - From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
 - It comes and goes as a dial does, for 0.3 s (watchOS) or 0.25 s (Wear OS), at once with Reduce Motion. watchOS: the
@@ -1736,11 +1741,12 @@ History: step 8 of the plan.
 
 ## Finish after sunset
 
-What the user sees: on the route overview, under the arrival, "Arrival close to sunset · sunset 16:17" or
-"Arrival after sunset · sunset 16:17" in orange, or "Arrival after dark · sunset 16:17" in red when the finish at the
-user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same over the map for 8 s with a tap at the start, and again only when it gets worse
-(after the sunset, then in the dark), never over a turn closer than 150 m. A metric field "Until sunset" (by
-default on the walk's and ride's third page while navigating, and a choice of every kind).
+What the user sees: on the route overview the arrival in orange or red and, under the buttons, "Arrival close to sunset
+· sunset 16:17" or "Arrival after sunset · sunset 16:17" in orange, or "Arrival after dark · sunset 16:17" in red when
+the finish at the user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same
+over the map for 8 s with a tap at the start, and again only when it gets worse (after the sunset, then in the dark),
+never over a turn closer than 150 m. A metric field "Until sunset" (by default on the walk's and ride's third page
+while navigating, and a choice of every kind).
 
 Rules:
 - The arrival is the route's time left at the user's own pace with the rests (see Personal time on the route), with
@@ -1943,7 +1949,8 @@ direction too:
 0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
 rising scale in the grades' colors (green to red), its name only told by the screen reader; "Find" gives up to 3 loops
 from the user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
-(where it goes from the user at a glance), its real length and climbing. A tap opens it as any route.
+(where it goes from the user at a glance), its real length and climbing. A tap opens the overview, as any route's; the
+way back from it, its Cancel and the cross of its card on the map lead to the loops again, the one looked at marked.
 
 Rules:
 - Directions tried: any direction, every 60°; one asked, it and 40° to each side (a general direction, as
@@ -1956,6 +1963,8 @@ Rules:
   exact shared segments missed). So fewer than 3 may be offered. Two loops of the same length and climbing
   may still be offered on flat ground: their radius is fitted to the length; their ways differ.
 - The shape: 40 points evenly along the way.
+- The loops found are kept until another search or the start. The planned route is one of them until its points or its
+  way of travel change: then it is a route of its own, and the cross leads to the map.
 - The lengths offered: 1–60 by 1 on foot, 5–200 by 5 by bicycle, in kilometers or miles; a kept one is brought to the
   nearest offered. The maximum heart rate of the settings, a wheel too on Wear OS: by the age, then 120–220 by 5.
 - A wheel among the rows of a list turns after a tap, framed; on Wear OS scrolling the list lets it go. There a value

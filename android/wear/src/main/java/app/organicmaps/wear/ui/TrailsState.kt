@@ -16,6 +16,7 @@ import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.TrailShape
 import app.organicmaps.wear.route.WorkoutSummary
 import app.organicmaps.wear.route.follow
+import app.organicmaps.wear.route.loop
 import app.organicmaps.wear.route.routeTo
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
@@ -66,6 +67,10 @@ internal class TrailsState(
 
     /** The round trips found; null before a search. */
     var loops by mutableStateOf<List<Loop>?>(null)
+        private set
+
+    /** The one of them planned last. */
+    var chosenLoop by mutableStateOf<Loop?>(null)
         private set
 
     /** The share of the search done; null when none goes on. */
@@ -187,8 +192,12 @@ internal class TrailsState(
 
     /** The planned route is drawn, or gone: its trail is not highlighted any more. */
     fun routeChanged() {
-        // One looked at before the navigation is not shown again after it.
-        if (isShowing && navigator.phase == Navigator.Phase.NAVIGATING) show(null)
+        // What was looked at before the navigation is not shown again after it.
+        if (navigator.phase == Navigator.Phase.NAVIGATING) {
+            if (isShowing) show(null)
+            forgetLoops()
+        }
+        navigator.loop?.takeIf(::isFound)?.let { chosenLoop = it }
         if (planned == null || navigator.phase == Navigator.Phase.BUILDING) return
         planned = null
         updateHighlight()
@@ -196,7 +205,7 @@ internal class TrailsState(
 
     fun findLoops(request: LoopRequest) {
         val number = ++search
-        loops = null
+        forgetLoops()
         loopRequest = request
         loopProgress = 0.0
         router.run({ handle ->
@@ -225,7 +234,10 @@ internal class TrailsState(
 
     fun forgetLoops() {
         loops = null
+        chosenLoop = null
     }
+
+    fun isFound(loop: Loop?) = loop != null && loop in loops.orEmpty()
 
     /** Stopped, by its button or as its screen is left, a search tells nothing: not that there are none here. */
     fun cancelLoops() {

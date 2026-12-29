@@ -217,6 +217,7 @@ final class Navigator: ObservableObject {
     var destination: Destination
     var stops: [Stop] = []
     var startPoint: Stop?
+    var loop: WatchLoop?
     var isFollowingTrack = false
     var trail: (trail: WatchTrail, entry: CLLocationCoordinate2D?, reverse: Bool)?
     var track: (parts: [WatchPolyline], name: String)?
@@ -370,17 +371,17 @@ final class Navigator: ObservableObject {
   }
 
   /// A route to the destination through the stops. While navigating, the new route is followed at once.
-  /// `isNewWay`: a round trip chosen from its list, not a change of the route planned.
-  func build(to destination: Destination, from location: CLLocation?, stops: [Stop] = [], isNewWay: Bool = false) {
+  /// `loop`: a round trip chosen from its list, not a change of the route planned.
+  func build(to destination: Destination, from location: CLLocation?, stops: [Stop] = [], loop: WatchLoop? = nil) {
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     // From a start chosen on the map, the way there from the user is the approach.
     let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
     let startPoint = startPoint
-    let asked = Asked(destination: destination, stops: stops, startPoint: startPoint, retryBuild: { [weak self] in
+    let asked = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop, retryBuild: { [weak self] in
       self?.startPoint = startPoint
-      self?.build(to: destination, from: location, stops: stops, isNewWay: isNewWay)
+      self?.build(to: destination, from: location, stops: stops, loop: loop)
     })
-    build(asked, isNewWay: isNewWay, from: location, missing: { router, start in
+    build(asked, isNewWay: loop != nil, from: location, missing: { router, start in
       router.missingMaps(from: start, via: points, to: destination.coordinate)
     }) { router, start in
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type,
@@ -545,8 +546,13 @@ final class Navigator: ObservableObject {
     build(to: destination, from: planningStart, stops: moved)
   }
 
-  /// A round trip: the finish where it starts, through stops.
+  /// The round trip planned, until its points change.
+  private(set) var loop: WatchLoop?
+
+  /// A round trip: one found, though the roads end it a little off its start, or the finish where it starts, through
+  /// stops.
   private var isLoop: Bool {
+    if loop != nil { return true }
     guard let destination, let start = planningStart, stops.count > 1 else { return false }
     let sameStartMeters = 30.0
     return start.distance(from: CLLocation(latitude: destination.coordinate.latitude,
@@ -836,7 +842,7 @@ final class Navigator: ObservableObject {
     guard let destination, phase == .preview else { return }
     // A loop goes round the other way: through its stops in reverse.
     if isLoop, lastTrack == nil, lastTrail == nil {
-      build(to: destination, from: planningStart, stops: stops.reversed())
+      build(to: destination, from: planningStart, stops: stops.reversed(), loop: loop)
       return
     }
     if let lastTrack {
@@ -2196,6 +2202,7 @@ final class Navigator: ObservableObject {
     destination = asked.destination
     stops = asked.stops
     startPoint = asked.startPoint
+    loop = asked.loop
     isFollowingTrack = asked.isFollowingTrack
     lastTrail = asked.trail
     lastTrack = asked.track
@@ -2214,6 +2221,7 @@ final class Navigator: ObservableObject {
     planned = nil
     coming = nil
     replacedPoints = nil
+    loop = nil
     isFollowingTrack = false
     voice.reset()
     daylightWarning = nil
@@ -2417,7 +2425,7 @@ final class Navigator: ObservableObject {
     entersAtNearest = route.entersAtNearest || resumed?.entersAtNearest == true
     phase = .preview
     if let destination {
-      planned = Asked(destination: destination, stops: stops, startPoint: startPoint,
+      planned = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop,
                       isFollowingTrack: isFollowingTrack, trail: lastTrail, track: lastTrack,
                       isTrackNamed: isTrackNamed, followsFromStart: followsFromStart, missingMaps: missingMaps,
                       retryBuild: retryBuild)

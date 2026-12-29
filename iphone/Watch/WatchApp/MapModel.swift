@@ -1278,6 +1278,10 @@ final class MapModel: NSObject, ObservableObject {
     show(latLons, ends: [first.0, first.1, last.0, last.1])
   }
 
+  func showWholeRoute() {
+    shownRoute.map(showRoute)
+  }
+
   /// The points of a route being built: one move of the map, the line comes where they are. Empty once it is built or
   /// not to be: without a line the map goes back to following, unless the user moved it.
   func setPlanned(_ points: [CLLocationCoordinate2D], isWhole: Bool) {

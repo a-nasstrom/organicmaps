@@ -262,11 +262,11 @@ How every step goes:
   its own thread, one route at a time; a new one cancels the one before. The place page has "from here", "to here",
   a stop and the next destination; the map shows the route with its letters and flag, fitted above the bar, and a
   card asks for the missing end of a route with the search at hand. `RouteOverviewScreen` has the way of travel,
-  the time, the arrival and the light then, the points to move and remove, the height profile, the surfaces, the
-  reversal. A route without its maps opens `MissingMapsScreen`, which closes itself once they are downloaded and
-  the route is built; a ruler over missing maps offers them in the overview. The roads to avoid and the preferred
-  ways are in the settings and hold from the next build, as on the Apple Watch. Routes along tracks and trails
-  come with W3.7. Found on the way: a long tap near a route's point took its letter for
+  the time, the arrival and the light then, a row of round buttons (Cancel, Reverse, Show on Map, Start), the points to
+  move and remove, the height profile, the surfaces. A route without its maps opens `MissingMapsScreen`, which closes
+  itself once they are downloaded and the route is built; a ruler over missing maps offers them in the overview. The
+  roads to avoid and the preferred ways are in the settings and hold from the next build, as on the Apple Watch.
+  Routes along tracks and trails come with W3.7. Found on the way: a long tap near a route's point took its letter for
   a place of the map named "A" on both watches; the letters are no targets of a tap now (`Overlay::m_isTarget`,
   `OverlayPlacer_LabelsThatAreNoTargets`).
 - W3.3 done: the navigation. The green start of the planned route turns the map along the way with the position low

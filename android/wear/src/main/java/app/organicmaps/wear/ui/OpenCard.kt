@@ -123,11 +123,16 @@ internal val AppState.openCard: OpenCard?
             isRecording = navigator.workout.isRunning,
         ).card
 
+/** The map; from a round trip, the others found with it. */
+internal fun AppState.goBack(step: RouteStep) {
+    if (trails.isFound(navigator.goBack(step))) opensLoops = true
+}
+
 /** One step back. */
 internal fun AppState.close(card: OpenCard) = when (card) {
     OpenCard.Point -> model.cancelPicking()
     is OpenCard.OfTrail, is OpenCard.Way -> trails.show(null)
-    is OpenCard.Step -> navigator.goBack(card.step)
+    is OpenCard.Step -> goBack(card.step)
     is OpenCard.MissedStop -> navigator.guide.missedStop.close()
     OpenCard.PhoneRoute -> hidePhoneRoute()
     is OpenCard.MapToGet -> declineMissingMap()
