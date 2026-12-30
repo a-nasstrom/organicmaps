@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/compass_cases.hpp"
+#include "wearable/wearable_tests/loop_cases.hpp"
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
@@ -2172,6 +2173,17 @@ UNIT_TEST(WearBridge_CompassIsTheCore)
   { return Java_app_organicmaps_wear_core_CompassNative_nativeSide(nullptr, nullptr, north, side); },
                       [](double north, int turn)
   { return Java_app_organicmaps_wear_core_CompassNative_nativeTurn(nullptr, nullptr, north, turn); });
+}
+
+UNIT_TEST(WearBridge_LoopRequestIsTheCore)
+{
+  loop_cases::Test("Wear OS", [](loop_cases::Case const & c, ms::LatLon const & start, double meters)
+  {
+    auto const type = c.m_isBicycle ? wear::RouteType::Bicycle : wear::RouteType::Pedestrian;
+    double constexpr kNone = std::numeric_limits<double>::quiet_NaN();
+    return wear::ToLoopRequest(type, start, meters, c.m_climb, c.m_surface, c.m_side,
+                               c.m_towards.value_or(ms::LatLon(kNone, kNone)));
+  });
 }
 
 UNIT_TEST(WearBridge_DirectionIsTheCore)

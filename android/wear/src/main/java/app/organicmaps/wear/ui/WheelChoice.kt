@@ -102,7 +102,7 @@ internal fun <T> Wheel(
     }
 }
 
-/** A wheel in a list under its title: a tap makes it the active one, framed, as watchOS's. */
+/** A wheel in a list, told by its [title]: a tap makes it the active one, framed, as watchOS's. */
 @Composable
 internal fun <T> WheelRow(
     title: String,
@@ -111,24 +111,15 @@ internal fun <T> WheelRow(
     onActivate: () -> Unit,
     option: @Composable (T) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_MARGIN),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Marquee(
-            title,
-            style = MaterialTheme.typography.bodyExtraSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // Named by its title: the wheel inside tells its value.
-        val activating =
-            if (isActive) {
-                Modifier
-            } else {
-                Modifier.clickable(onClick = onActivate).semantics { contentDescription = title }
-            }
-        val frame = if (isActive) palette.accent else palette.secondaryText.copy(alpha = IDLE_FRAME_ALPHA)
+    // Named by its title: the wheel inside tells its value.
+    val activating =
+        if (isActive) {
+            Modifier
+        } else {
+            Modifier.clickable(onClick = onActivate).semantics { contentDescription = title }
+        }
+    val frame = if (isActive) palette.accent else palette.secondaryText.copy(alpha = IDLE_FRAME_ALPHA)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             modifier =
                 Modifier
@@ -177,7 +168,6 @@ private object KeepLeftover : NestedScrollConnection {
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }
 
-private val ROW_MARGIN = 10.dp
 private val NUMBER_MARGIN = 10.dp
 
 // Beside it the list is scrolled.

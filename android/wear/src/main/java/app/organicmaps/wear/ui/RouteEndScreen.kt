@@ -19,16 +19,18 @@ import app.organicmaps.wear.route.EndChoice
 import app.organicmaps.wear.route.EndRow
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteEnd
-import app.organicmaps.wear.route.canChooseEnds
+import app.organicmaps.wear.route.canTakeWantedEnd
 import app.organicmaps.wear.route.endRows
 import app.organicmaps.wear.route.hasPoint
 import app.organicmaps.wear.route.removePoint
 import app.organicmaps.wear.route.setEnd
+import app.organicmaps.wear.route.wantedEnd
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
 /**
  * What the [end] of the planned route may be, as RouteEndScreen in the watchOS app: my location, the point at the
- * other end, a place on the map, found or of the marks; the bin of the one there is.
+ * other end, a place on the map, found or of the marks; the bin of the one there is. Of a round trip to look for its
+ * start.
  */
 @Composable
 internal fun RouteEndScreen(state: AppState, end: RouteEnd, links: RouteEndLinks) {
@@ -50,8 +52,9 @@ internal fun RouteEndScreen(state: AppState, end: RouteEnd, links: RouteEndLinks
 private val RouteEnd.title: Int
     get() =
         when (this) {
-            RouteEnd.START -> R.string.choose_start_location
+            RouteEnd.START, RouteEnd.LOOP_START -> R.string.choose_start_location
             RouteEnd.FINISH -> R.string.choose_destination
+            RouteEnd.LOOP_TOWARDS -> R.string.watch_loop_towards
             RouteEnd.NEXT -> R.string.route_add_destination
         }
 
@@ -138,19 +141,23 @@ private fun AppState.choose(row: EndRow, end: RouteEnd, links: RouteEndLinks) = 
 /** What the place shown is taken for while an end of the route is wanted. */
 internal val Navigator.wantedAction: PlaceAction?
     get() =
-        when (wantedEnd.takeIf { canChooseEnds }) {
-            RouteEnd.START -> PlaceAction.ROUTE_FROM
-            RouteEnd.FINISH -> PlaceAction.ROUTE_TO
+        when (wantedEnd.takeIf { canTakeWantedEnd }) {
+            RouteEnd.START, RouteEnd.LOOP_START -> PlaceAction.ROUTE_FROM
+            RouteEnd.FINISH, RouteEnd.LOOP_TOWARDS -> PlaceAction.ROUTE_TO
             RouteEnd.NEXT -> PlaceAction.ADD_DESTINATION
             null -> null
         }
 
-/** The place is the end of the route wanted: the route is of the same points and one more. */
+/**
+ * The place is the end wanted: the route is of the same points and one more; of a round trip to look for, back to its
+ * settings.
+ */
 internal fun AppState.takeWantedEnd(name: String, lat: Double, lon: Double) {
     val end = navigator.wantedEnd ?: return
     clearSelection()
     dropPreviews()
     navigator.setEnd(end, EndChoice.ON_MAP, Navigator.Point(name, lat, lon))
+    if (end.isOfLoop) opensLoops = true
 }
 
 /** Of a mark's page. */

@@ -450,7 +450,19 @@ private fun NavGraphBuilder.trailScreens(state: AppState, navController: NavHost
     }
     composable(Screen.TRAIL) { state.openTrail?.let { TrailScreen(state, it, toMap) } }
     composable(Screen.LOOP) {
-        LoopScreen(state) { navController.navigate(Screen.ROUTE) }
+        LoopScreen(
+            state,
+            LoopLinks(
+                map = toMap,
+                wish = { navController.navigate(Screen.wish(it)) },
+                start = { navController.navigate(Screen.end(RouteEnd.LOOP_START)) },
+                planned = { navController.navigate(Screen.ROUTE) },
+            ),
+        )
+    }
+    composable(Screen.WISH, arguments = listOf(navArgument(Screen.ID) { type = NavType.IntType })) { entry ->
+        val wish = LoopWish.entries[entry.arguments?.getInt(Screen.ID) ?: 0]
+        LoopWishScreen(state, wish, back = { navController.popBackStack(Screen.LOOP, inclusive = false) }, toMap)
     }
 }
 
@@ -470,14 +482,16 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         )
     }
     composable(Screen.END, arguments = listOf(navArgument(Screen.ID) { type = NavType.IntType })) { entry ->
+        val end = RouteEnd.entries[entry.arguments?.getInt(Screen.ID) ?: 0]
+        val from = if (end.isOfLoop) Screen.LOOP else Screen.ROUTE
         val links =
             RouteEndLinks(
-                back = { navController.popBackStack(Screen.ROUTE, inclusive = false) },
+                back = { navController.popBackStack(from, inclusive = false) },
                 map = toMap,
                 search = { navController.navigate(Screen.SEARCH) },
                 marks = { navController.navigate(Screen.BOOKMARKS) },
             )
-        RouteEndScreen(state, RouteEnd.entries[entry.arguments?.getInt(Screen.ID) ?: 0], links)
+        RouteEndScreen(state, end, links)
     }
     composable(Screen.NAVIGATION) {
         NavigationScreen(
@@ -732,6 +746,7 @@ private object Screen {
     const val DOWNLOAD = "download/{$ID}"
     const val FIELD = "field/{$ID}"
     const val END = "end/{$ID}"
+    const val WISH = "wish/{$ID}"
     const val SUMMARY = "summary/{$ID}"
     const val MENU = "menu"
     const val LAYERS = "layers"
@@ -755,7 +770,10 @@ private object Screen {
 
     fun track(id: Long, index: Int) = "track/$id/$index"
 
-    /** What an end of the planned route may be. */
+    /** What may be wished of a round trip. */
+    fun wish(wish: LoopWish) = "wish/${wish.ordinal}"
+
+    /** What an end of the planned route, or the start of a round trip, may be. */
     fun end(end: RouteEnd) = "end/${end.ordinal}"
 
     /** What a field of the workout, a Metric's ordinal, shows instead. */

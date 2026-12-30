@@ -154,6 +154,7 @@ internal class AppSession private constructor(private val app: Context, platform
         navigator.onLocationNeeded = state::needLocation
         draft.onAwaited = state::buildAwaitedDraft
         state.trails.onNewWay = draft::drop
+        state.trails.onLoopEndTaken = { state.opensLoops = true }
         state.onHealthConnect = ::changeHealthConnect
         state.onMarkPlace = ::markPlace
         // To the phone's health data only once the user kept it, deleted there when deleted here (review 2 P1-9).

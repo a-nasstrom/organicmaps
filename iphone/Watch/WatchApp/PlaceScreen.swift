@@ -510,7 +510,10 @@ struct PlaceDial: View {
                              label: action.title(ofRoutePoint: app.selection?.pointKind), word: action.word,
                              color: isMain ? palette.action : palette.primaryText, isMain: isMain) {
         app.perform(action)
-        app.closePlace()
+        // Closed already, it may have led on to another screen.
+        if app.selection != nil {
+          app.closePlace()
+        }
       }
     }, isOpen: $app.isPlaceDialOpen, isMain: app.path.isEmpty)
   }
@@ -584,7 +587,9 @@ extension AppModel {
     let name = selectionTitle
     let latitude = selection.coordinate.latitude, longitude = selection.coordinate.longitude
     if action == wantedAction {
-      takeWantedEnd(name: name, latitude: latitude, longitude: longitude)
+      // The rows of a round trip have words for a place without a name.
+      let isBare = isSelectionUnnamed && navigator.wantedEnd?.isOfLoop == true
+      takeWantedEnd(name: isBare ? "" : name, latitude: latitude, longitude: longitude)
       return
     }
     switch action {

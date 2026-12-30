@@ -42,7 +42,7 @@ is. The details are in the documents it links:
 | 9 | done | A finish after sunset or in the dark warned of; "Until sunset" field | [Finish after sunset](WEARABLES_FEATURES.md#finish-after-sunset) |
 | 10 | done | Chevrons along the route; banners pass touches | [Route chevrons](WEARABLES_FEATURES.md#route-chevrons) |
 | 11 | done | Auto-pause, laps (a setting, off by default), short workouts, back at the start | [Auto-pause, laps](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts) |
-| 12 | done | Round trips in a direction, distinct variants with their shapes, difficulty as a scale from "Auto" | [Round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |
+| 12 | done | Round trips in a direction, distinct variants with their shapes, ranked by the surface and the climb asked, from any start | [Round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |
 | 13 | left | Complications, the Smart Stack, Control Center controls | [Plan](WEARABLES_PLAN.md#step-13-complications-and-the-smart-stack) |
 | 14 | left | Battery in sight: whether the charge lasts to the finish | [Plan](WEARABLES_PLAN.md#step-14-battery-in-sight) |
 | 15 | left | The workout mirrored on the iPhone, a Live Activity | [Plan](WEARABLES_PLAN.md#step-15-the-workout-mirrored-on-the-iphone) |

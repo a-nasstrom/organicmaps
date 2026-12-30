@@ -20,6 +20,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.WorkoutSummary
 import app.organicmaps.wear.route.letterOf
+import app.organicmaps.wear.route.wantedEnd
 import java.util.UUID
 
 /**
@@ -130,8 +131,13 @@ internal val AppState.openCard: OpenCard?
             isRecording = navigator.workout.isRunning,
         ).card
 
-/** The map; from a round trip, the others found with it. */
+/** The map; from a round trip, the others found with it; from an end of one to look for, its settings. */
 internal fun AppState.goBack(step: RouteStep) {
+    if (step is RouteStep.Ask && navigator.wantedEnd?.isOfLoop == true) {
+        navigator.wantedEnd = null
+        opensLoops = true
+        return
+    }
     if (trails.isFound(navigator.goBack(step))) opensLoops = true
 }
 

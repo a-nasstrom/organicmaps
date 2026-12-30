@@ -281,8 +281,14 @@ extension AppModel {
     selection != nil && !navigator.isBuilding
   }
 
-  /// To the map, to the points of a route by points there; from a round trip, to the others found with it.
+  /// To the map, to the points of a route by points there; from a round trip, to the others found with it; from an end
+  /// of one to look for, to its settings.
   func goBack(from step: RouteStep) {
+    if navigator.wantedEnd?.isOfLoop == true, case .ask = step {
+      navigator.wantedEnd = nil
+      path = [.loop]
+      return
+    }
     let loop = navigator.goBack(from: step)
     path = loop.map { foundLoops?.loops.contains($0) == true } == true ? [.loop] : []
   }

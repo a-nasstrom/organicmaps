@@ -18,10 +18,12 @@ import androidx.wear.compose.material3.Icon
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Loop
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.askedName
 import app.organicmaps.wear.route.isBuilding
 import app.organicmaps.wear.route.loop
+import app.organicmaps.wear.route.wantedEnd
 import app.organicmaps.wear.route.wantedPoint
 import kotlin.math.roundToInt
 
@@ -88,7 +90,12 @@ internal fun Navigator.cardContent(step: RouteStep, id: Any): MapCardContent {
     return when (step) {
         is RouteStep.Ask -> {
             val isStart = step.kind == Navigator.PointKind.START
-            val end = if (isStart) R.string.choose_start_location else R.string.choose_destination
+            val end =
+                when {
+                    wantedEnd == RouteEnd.LOOP_TOWARDS -> R.string.watch_loop_towards
+                    isStart -> R.string.choose_start_location
+                    else -> R.string.choose_destination
+                }
             MapCardContent(
                 id,
                 MapCardContent.Line(stringResource(end)),
@@ -176,9 +183,17 @@ internal fun RoundButton(
 }
 
 /** Blue goes on, green starts, red removes. */
-internal class RoundLook(val main: MainAction? = null, val fill: Fill = Fill.PANEL, val isEnabled: Boolean = true) {
+internal class RoundLook(
+    val main: MainAction? = null,
+    val fill: Fill = Fill.PANEL,
+    val isEnabled: Boolean = true,
+    val sign: CircleSign? = null,
+) {
     enum class Fill { PANEL, ACTION, GOOD, DANGER }
 }
+
+/** The sign of a circle that tells a [choice]: blue when it is chosen, gray while it is any. */
+internal class CircleSign(val choice: String, val isChosen: Boolean, val degrees: Float)
 
 internal const val PANEL_ALPHA = 0.8f
 private const val DISABLED_ALPHA = 0.4f

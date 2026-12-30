@@ -6,7 +6,6 @@
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_composition.hpp"
-#include "wearable/route_generator.hpp"
 #include "wearable/workout_analysis.hpp"
 
 #include "routing/route.hpp"
@@ -23,6 +22,7 @@
 #include "base/math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -399,17 +399,26 @@ std::optional<wearable::TrailPoint> WearRouter::GetTrailPoint(std::string const 
   return wearable::GetNearestTrailPoint(m_builder.BuildTrail(*id), user);
 }
 
-std::vector<uint8_t> WearRouter::FindLoops(RouteType type, m2::PointD const & start, double lengthMeters, int grade,
-                                           double bearing, std::function<void(double)> const & onProgress)
+wearable::LoopRequest ToLoopRequest(RouteType type, ms::LatLon const & start, double lengthMeters, int climb,
+                                    int surface, int side, ms::LatLon const & towards)
 {
-  size_t constexpr kMaxLoops = 3;
   wearable::LoopRequest request;
   request.m_type = ToVehicle(type);
-  request.m_start = start;
+  request.m_start = mercator::FromLatLon(start);
   request.m_lengthMeters = lengthMeters;
-  request.m_grade = grade;
-  if (bearing >= 0)
-    request.m_bearing = math::DegToRad(bearing);
+  request.m_climb = static_cast<wearable::LoopClimb>(climb);
+  request.m_surface = static_cast<wearable::LoopSurface>(surface);
+  if (side >= 0)
+    request.m_side = side;
+  if (!std::isnan(towards.m_lat))
+    request.m_towards = mercator::FromLatLon(towards);
+  return request;
+}
+
+std::vector<uint8_t> WearRouter::FindLoops(wearable::LoopRequest const & request,
+                                           std::function<void(double)> const & onProgress)
+{
+  size_t constexpr kMaxLoops = 3;
   auto const loops = wearable::LoopGenerator(m_builder).Generate(request, kMaxLoops, onProgress);
   ByteWriter w;
   w.Raw(static_cast<int32_t>(loops.size()));

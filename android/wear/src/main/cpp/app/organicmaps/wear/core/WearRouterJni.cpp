@@ -493,13 +493,14 @@ JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativ
 
 // `progress` is told the share done, on the same thread.
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindLoops(
-    JNIEnv * env, jclass, jlong handle, jint type, jdouble lat, jdouble lon, jdouble lengthMeters, jint grade,
-    jdouble bearing, jobject progress)
+    JNIEnv * env, jclass, jlong handle, jint type, jdouble lat, jdouble lon, jdouble lengthMeters, jint climb,
+    jint surface, jint side, jdouble towardsLat, jdouble towardsLon, jobject progress)
 {
   jmethodID const onProgress = env->GetMethodID(env->GetObjectClass(progress), "onProgress", "(D)V");
   return router_jni::ToJavaBytes(
-      env, router_jni::Router(handle).FindLoops(router_jni::Type(type), mercator::FromLatLon(lat, lon), lengthMeters,
-                                                grade, bearing, [env, progress, onProgress](double share)
+      env, router_jni::Router(handle).FindLoops(wear::ToLoopRequest(router_jni::Type(type), {lat, lon}, lengthMeters,
+                                                                    climb, surface, side, {towardsLat, towardsLon}),
+                                                [env, progress, onProgress](double share)
   { env->CallVoidMethod(progress, onProgress, share); }));
 }
 

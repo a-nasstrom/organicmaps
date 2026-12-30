@@ -146,6 +146,15 @@ UNIT_TEST(ScreenLists_PlaceActions)
              (Actions{RouteFrom, AddToMarks}), ());
   TEST_EQUAL(GetPlaceActions({.m_phase = OutingPhase::Preview, .m_isAlongTrack = true, .m_wantedEnd = RouteEnd::Start}),
              (Actions{RouteTo, AddToMarks}), ("A track has its own ends"));
+  // A round trip is looked for beside any planned route.
+  for (bool const isAlongTrack : {false, true})
+  {
+    PlaceState loop = {.m_phase = OutingPhase::Preview, .m_isAlongTrack = isAlongTrack};
+    loop.m_wantedEnd = RouteEnd::LoopStart;
+    TEST_EQUAL(GetPlaceActions(loop), (Actions{RouteFrom, AddToMarks}), ());
+    loop.m_wantedEnd = RouteEnd::LoopTowards;
+    TEST_EQUAL(GetPlaceActions(loop), (Actions{RouteTo, AddToMarks}), ());
+  }
 
   PlaceState guided = {.m_phase = OutingPhase::Navigating, .m_isRecording = true};
   TEST_EQUAL(GetPlaceActions(guided), (Actions{AddToMarks}), ());

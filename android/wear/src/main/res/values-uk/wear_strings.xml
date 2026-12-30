@@ -494,6 +494,24 @@
     <string name="watch_keep">Залишити</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
     <string name="watch_back_at_start">Ви повернулися до старту. Завершити тренування?</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: what the way goes along. -->
+    <string name="watch_loop_surface">Покриття</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): any. -->
+    <string name="watch_loop_surface_any">Будь-яке</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by forest tracks and paths. Short. -->
+    <string name="watch_loop_surface_trails">Більше стежок</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by paved roads. Short. -->
+    <string name="watch_loop_surface_paved">Більше асфальту</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: how much the way climbs. -->
+    <string name="watch_loop_climb">Набір висоти</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): any. -->
+    <string name="watch_loop_climb_any">Будь-який</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a flatter way. Short. -->
+    <string name="watch_loop_climb_flatter">Рівніше</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. -->
+    <string name="watch_loop_climb_hilly">З підйомами</string>
+    <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
+    <string name="watch_loop_towards">До точки на мапі</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
     <string name="watch_loop_direction">Напрямок</string>
     <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
@@ -530,8 +548,6 @@
     <string name="watch_compass_w">W</string>
     <!-- The letters of the compass on the watches' position button: the top of the watch looks northwest. Two letters at most, as maps and weather of the language write them; without such, the Latin ones. -->
     <string name="watch_compass_nw">NW</string>
-    <!-- Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. -->
-    <string name="watch_loop_grade_auto">Авто</string>
     <!-- Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. -->
     <string name="watch_approach_in_workout">Підхід у тренуванні</string>
     <!-- Apple Watch app: a short hint under the switch "Approach in the workout": what turning it off does. -->
@@ -628,22 +644,12 @@
     <string name="watch_back_ask">Питати щоразу</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">Старт</string>
-    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
+    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and wishes. -->
     <string name="watch_loop_title">Кільцевий маршрут</string>
-    <!-- The watches: a button that looks for round trips of the chosen length and difficulty; one short word. -->
+    <!-- The watches: a button that looks for round trips of the chosen length and wishes; one short word. -->
     <string name="watch_loop_find">Знайти</string>
     <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
     <string name="watch_loop_not_found">Кільцевого маршруту такої довжини тут не знайшлося. Спробуйте іншу довжину або старт.</string>
-    <!-- Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). -->
-    <string name="watch_loop_grade_1">Легкий</string>
-    <!-- Apple Watch app: the second of five difficulty grades of a route, from the easiest. -->
-    <string name="watch_loop_grade_2">Нескладний</string>
-    <!-- Apple Watch app: the middle of five difficulty grades of a route. -->
-    <string name="watch_loop_grade_3">Середній</string>
-    <!-- Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. -->
-    <string name="watch_loop_grade_4">Складний</string>
-    <!-- Apple Watch app: the hardest of five difficulty grades of a route. -->
-    <string name="watch_loop_grade_5">Дуже складний</string>
     <!-- Watch apps: the header of the last group of the main menu: the other things (history, maps, settings). Not "more details". -->
     <string name="watch_menu_more">Ще</string>
     <!-- Watch apps: the header of the first group of the main menu: the ways to start an outing (record a track, a round trip). Not "start moving". -->

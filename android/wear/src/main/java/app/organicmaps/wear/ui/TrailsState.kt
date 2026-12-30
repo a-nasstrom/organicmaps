@@ -18,6 +18,7 @@ import app.organicmaps.wear.route.WorkoutSummary
 import app.organicmaps.wear.route.follow
 import app.organicmaps.wear.route.loop
 import app.organicmaps.wear.route.routeTo
+import app.organicmaps.wear.route.wantedEnd
 import app.organicmaps.wear.route.wayFrom
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
@@ -83,6 +84,9 @@ internal class TrailsState(
 
     /** A trail or a way is followed: not the points of a route any more. */
     var onNewWay: (() -> Unit)? = null
+
+    /** A trail's point is an end of the round trip to look for: back to its settings. */
+    var onLoopEndTaken: (() -> Unit)? = null
 
     fun find() {
         nearby = null
@@ -178,7 +182,9 @@ internal class TrailsState(
             // Its card closed or another's meanwhile.
             if (!trail.isSame(preview?.trail)) return@find
             val isEnd = navigator.wantedAction != null
+            val isOfLoop = navigator.wantedEnd?.isOfLoop == true
             if (!navigator.routeTo(trail, goal)) return@find
+            if (isOfLoop) onLoopEndTaken?.invoke()
             if (!isEnd) onNewWay?.invoke()
             planned(trail)
         }
@@ -225,8 +231,11 @@ internal class TrailsState(
                     request.lat,
                     request.lon,
                     request.meters,
-                    request.grade,
-                    request.bearing ?: ANY_BEARING,
+                    request.climb.ordinal,
+                    request.surface.ordinal,
+                    request.side,
+                    request.ends.towards?.lat ?: Double.NaN,
+                    request.ends.towards?.lon ?: Double.NaN,
                     object : RouterNative.Progress {
                         override fun onProgress(share: Double) = router.onMain {
                             if (number == search && loopProgress != null) loopProgress = share
@@ -292,7 +301,6 @@ internal class TrailsState(
 
     private companion object {
         const val NEARBY_M = 5000.0
-        const val ANY_BEARING = -1.0
 
         // The orange of the watchOS app's shown ways.
         const val WAY_COLOR = 0xFFFF9800.toInt()

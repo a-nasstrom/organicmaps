@@ -23,7 +23,7 @@ class TrailsStateTest {
     private val navigator = mock(Navigator::class.java)
     private val trails =
         TrailsState(navigator, router, mock(MapModel::class.java), mock(MapRenderer::class.java))
-    private val request = LoopRequest(RouteType.PEDESTRIAN, 46.62, 14.3, 10_000.0, grade = 0, bearing = null)
+    private val request = LoopRequest(RouteType.PEDESTRIAN, 46.62, 14.3, 10_000.0)
 
     private fun cancelled() = mockingDetails(router).invocations.count { it.method.name == "cancel" }
 

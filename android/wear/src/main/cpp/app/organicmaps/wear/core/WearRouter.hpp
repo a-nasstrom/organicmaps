@@ -6,6 +6,7 @@
 #include "wearable/route_aside.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_draft.hpp"
+#include "wearable/route_generator.hpp"
 #include "wearable/voice_notices.hpp"
 
 #include "routing/routing_callbacks.hpp"
@@ -15,6 +16,7 @@
 
 #include "indexer/feature_decl.hpp"
 
+#include "geometry/latlon.hpp"
 #include "geometry/point2d.hpp"
 
 #include <cstdint>
@@ -39,6 +41,11 @@ enum class RouteType : int32_t
 };
 
 routing::VehicleType ToVehicle(RouteType type);
+
+// As LoopRequest in Kotlin has it: the climb and the surface by their places in the core's, the side negative for any,
+// NaN without a point to go towards.
+wearable::LoopRequest ToLoopRequest(RouteType type, ms::LatLon const & start, double lengthMeters, int climb,
+                                    int surface, int side, ms::LatLon const & towards);
 
 // What MWMWatchRouter does on watchOS: builds a route through the points with wearable::RouteBuilder, the
 // approach to its start from the user, keeps it in a wearable::Guidance with the user's pace for its time and
@@ -142,9 +149,8 @@ public:
   // "To here" of the trail; none when it cannot be read.
   std::optional<wearable::TrailPoint> GetTrailPoint(std::string const & map, uint32_t relation,
                                                     m2::PointD const & user);
-  // See Loop.readAll in Kotlin; `grade` 0 for any, the bearing in degrees, negative for any.
-  std::vector<uint8_t> FindLoops(RouteType type, m2::PointD const & start, double lengthMeters, int grade,
-                                 double bearing, std::function<void(double)> const & onProgress);
+  // See Loop.readAll in Kotlin.
+  std::vector<uint8_t> FindLoops(wearable::LoopRequest const & request, std::function<void(double)> const & onProgress);
 
   // Under the approach and the route.
   std::vector<std::string> FindMissingMapsAlongRoute();

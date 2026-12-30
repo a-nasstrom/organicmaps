@@ -82,6 +82,7 @@ struct RootScreen: View {
           case .importTracks: PhoneBookmarksScreen()
           case .search: SearchScreen()
           case .loop: LoopScreen()
+          case .loopWish(let wish): LoopWishScreen(wish: wish)
           case .searchResults(let query, let isCategory): SearchResultsScreen(query: query, isCategory: isCategory)
           }
         }
@@ -516,6 +517,7 @@ struct MapScreen: View {
             app.path.append(.menu)
           } label: {
             Image(systemName: "list.bullet")
+              .onMapBar(isDarkMap: model.isDarkMap)
           }
           .accessibilityLabel(L("menu"))
         }
@@ -587,11 +589,7 @@ struct MapScreen: View {
         }
       }
       .scaleEffect(model.isLocating ? 0.8 : 1)
-      .background {
-        if model.compassFace != nil, !model.isDarkMap {
-          CompassDisc()
-        }
-      }
+      .onMapBar(isDarkMap: model.isDarkMap)
       .overlay {
         if model.isLocating {
           LocatingRing()
@@ -677,6 +675,7 @@ struct MapScreen: View {
   private func closeButton(_ label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: "xmark")
+        .onMapBar(isDarkMap: model.isDarkMap)
     }
     .accessibilityLabel(label)
   }
@@ -839,8 +838,7 @@ private struct MapLayerView: View {
 /// the dimmed screen, of dashes then: an arc would look like something half done.
 private struct LocatingRing: View {
   private static let width: CGFloat = 2.5
-  private static let size = MapCircleStyle.size - width
-  private static let dash = Double.pi * size / 20
+  private static let dashes = 10.0
 
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -848,23 +846,31 @@ private struct LocatingRing: View {
   @State private var isTurned = false
 
   var body: some View {
-    Group {
-      if reduceMotion || isLuminanceReduced {
-        Circle()
-          .stroke(palette.primaryText, style: StrokeStyle(lineWidth: Self.width, dash: [Self.dash]))
-      } else {
-        Circle()
-          .trim(from: 0, to: 0.28)
-          .stroke(palette.primaryText, style: StrokeStyle(lineWidth: Self.width, lineCap: .round))
-          .rotationEffect(.degrees(isTurned ? 360 : 0))
-          .onAppear {
-            withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { isTurned = true }
-          }
-          .onDisappear { isTurned = false }
-      }
+    GeometryReader { geometry in
+      let size = geometry.size.height - Self.width
+      ring(size: size)
+        .frame(width: size, height: size)
+        .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
     }
-    .frame(width: Self.size, height: Self.size)
     .accessibilityHidden(true)
+  }
+
+  @ViewBuilder
+  private func ring(size: CGFloat) -> some View {
+    if reduceMotion || isLuminanceReduced {
+      Circle()
+        .stroke(palette.primaryText,
+                style: StrokeStyle(lineWidth: Self.width, dash: [.pi * size / (2 * Self.dashes)]))
+    } else {
+      Circle()
+        .trim(from: 0, to: 0.28)
+        .stroke(palette.primaryText, style: StrokeStyle(lineWidth: Self.width, lineCap: .round))
+        .rotationEffect(.degrees(isTurned ? 360 : 0))
+        .onAppear {
+          withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { isTurned = true }
+        }
+        .onDisappear { isTurned = false }
+    }
   }
 }
 
@@ -1096,5 +1102,31 @@ extension View {
         Color.clear.preference(key: MapControlFrames.self, value: isOver ? [geometry.frame(in: .global)] : [])
       }
     }
+  }
+}
+
+private extension View {
+  /// The sign of a button of the system's bar over the map. On a light map the system's glass is light, and the signs
+  /// are white: a darker disc is under them, of the circle's own size, or a lighter ring is left around it.
+  func onMapBar(isDarkMap: Bool) -> some View {
+    // The height the bar offers, that of its circle: another on each watch.
+    frame(idealHeight: MapCircleStyle.size, maxHeight: .infinity)
+      .background {
+        if !isDarkMap {
+          MapBarDisc()
+        }
+      }
+  }
+}
+
+private struct MapBarDisc: View {
+  private static let opacity = 0.35
+
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Circle()
+      .fill(palette.panel.opacity(Self.opacity))
+      .aspectRatio(1, contentMode: .fill)
   }
 }

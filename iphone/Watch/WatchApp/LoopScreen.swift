@@ -1,8 +1,92 @@
 import CoreLocation
 import SwiftUI
 
-/// A round trip where no trail fits: the way of travel, about how long and how hard; the routes found from
-/// the user (or the map's center) back to it, to plan as any route.
+/// What is wished of a round trip: each chosen in a list of its own, kept for the next time.
+enum LoopWish: String, CaseIterable {
+  case surface, climb, direction
+
+  var title: String { L("watch_loop_\(rawValue)") }
+}
+
+/// The wishes as they are stored.
+struct LoopWishes: DynamicProperty {
+  @AppStorage("WatchLoopSurface") var surface = WatchLoopSurface.any
+  @AppStorage("WatchLoopClimb") var climb = WatchLoopClimb.any
+  /// An eighth of the compass from the north clockwise, or -1 for any direction.
+  @AppStorage("WatchLoopDirection") var side = -1
+
+  func chosen(_ wish: LoopWish, towards: WatchRoutePoint?) -> LoopChoice {
+    switch wish {
+    case .surface: .surface(surface)
+    case .climb: .climb(climb)
+    case .direction: towards != nil ? .towards : .side(side)
+    }
+  }
+}
+
+/// A row of a wish's list.
+enum LoopChoice: Hashable {
+  case surface(WatchLoopSurface)
+  case climb(WatchLoopClimb)
+  /// -1 for any.
+  case side(Int)
+  case towards
+
+  static func all(of wish: LoopWish) -> [LoopChoice] {
+    switch wish {
+    case .surface: [WatchLoopSurface.any, .trails, .paved].map(surface)
+    case .climb: [WatchLoopClimb.any, .flatter, .hilly].map(climb)
+    case .direction: (-1 ... 7).map(side) + [.towards]
+    }
+  }
+
+  var isAny: Bool { [.surface(.any), .climb(.any), .side(-1)].contains(self) }
+
+  var title: String {
+    switch self {
+    case .surface(.trails): L("watch_loop_surface_trails")
+    case .surface(.paved): L("watch_loop_surface_paved")
+    case .surface: L("watch_loop_surface_any")
+    case .climb(.flatter): L("watch_loop_climb_flatter")
+    case .climb(.hilly): L("watch_loop_climb_hilly")
+    case .climb: L("watch_loop_climb_any")
+    case .side(let side): L("watch_direction_" + (side < 0 ? "any" : CompassFace.sides[side]))
+    case .towards: L("watch_loop_towards")
+    }
+  }
+
+  fileprivate var image: String {
+    switch self {
+    case .surface(.trails): "tree.fill"
+    case .surface(.paved): "road.lanes"
+    case .climb(.flatter): "arrow.right"
+    case .climb(.hilly): "mountain.2.fill"
+    case .side(0 ... 7): "location.north.fill"
+    case .towards: "mappin.and.ellipse"
+    default: "point.topleft.down.to.point.bottomright.curvepath"
+    }
+  }
+
+  /// Of the button and the row of the wish: any climb and any side have the sign of what they are about.
+  fileprivate var wishImage: String {
+    switch self {
+    case .climb(.any): "mountain.2.fill"
+    case .side(-1): "location.north.fill"
+    default: image
+    }
+  }
+
+  fileprivate func sign(ofWish: Bool = false) -> some View {
+    let degrees = if case .side(let side) = self { Double(max(side, 0)) * 45 } else { 0.0 }
+    return Image(systemName: ofWish ? wishImage : image)
+      .rotationEffect(.degrees(degrees))
+      // Right to left the turn is mirrored: the east would be on the left.
+      .environment(\.layoutDirection, .leftToRight)
+  }
+}
+
+/// A round trip where no trail fits: the way of travel, about how long, what is wished of it and where it starts; the
+/// routes found back to the start, to plan as any route.
 struct LoopScreen: View {
   @Environment(\.palette) private var palette
   @EnvironmentObject private var app: AppModel
@@ -11,14 +95,16 @@ struct LoopScreen: View {
   @AppStorage("WatchLoopType") private var type = WatchRouteType.pedestrian
   /// In kilometers or miles, as the units of the settings.
   @AppStorage("WatchLoopLength") private var length = 10
-  /// 0 for any difficulty (by the length alone), else 1 (easy) … 5.
-  @AppStorage("WatchLoopGrade") private var grade = 3
-  /// An eighth of the compass from the north clockwise, or -1 for any direction.
-  @AppStorage("WatchLoopDirection") private var direction = -1
+  private var wishes = LoopWishes()
   /// While searching.
   @State private var progress: Double?
+  /// The search begins with the first position.
+  @State private var isWaitingForUser = false
+  @State private var isAskingForStart = false
   /// Of the last search: the answer of a stopped one is not shown.
   @State private var searchNumber = 0
+  /// Not left for a list of a wish only.
+  @State private var isOpened = false
 
   private var unitMeters: Double { model.imperialUnits ? 1609.344 : 1000 }
   /// One of them, whichever was stored.
@@ -27,7 +113,7 @@ struct LoopScreen: View {
   var body: some View {
     ScrollViewReader { proxy in
       list
-        // The results come below the button: shown, not left out of sight (the full run: it looked as if the button
+        // The results come below the settings: shown, not left out of sight (the full run: it looked as if the button
         // did nothing).
         .onChange(of: app.foundLoops?.loops.count) { _, count in
           if count != nil {
@@ -36,17 +122,25 @@ struct LoopScreen: View {
         }
         // Opened with those found before: at the one looked at.
         .task {
-          guard let found = app.foundLoops else { return }
+          guard !isOpened else { return }
+          isOpened = true
+          guard let found = app.foundLoops, let chosen = found.chosen.flatMap(found.loops.firstIndex) else { return }
           // Again once the rows there are laid out: till then their place is a guess.
           for _ in 0 ..< 2 {
             try? await Task.sleep(for: .milliseconds(50))
-            if let chosen = found.chosen.flatMap(found.loops.firstIndex) {
-              proxy.scrollTo(chosen, anchor: .center)
-            } else {
-              proxy.scrollTo(Self.resultsID, anchor: .top)
-            }
+            proxy.scrollTo(chosen, anchor: .center)
           }
         }
+    }
+    .confirmationDialog(L("watch_no_location"), isPresented: $isAskingForStart, titleVisibility: .visible) {
+      Button(L("choose_on_map")) { app.chooseOnMap(.loopStart) }
+      Button(L("watch_wait_for_gps"), action: waitForUser)
+      Button(L("cancel"), role: .cancel) {}
+    }
+    .onChange(of: model.isLocating) {
+      if isWaitingForUser, model.myLocation != nil {
+        find()
+      }
     }
   }
 
@@ -55,13 +149,13 @@ struct LoopScreen: View {
   private var list: some View {
     List {
       Section {
-        HStack {
-          typeButton(.pedestrian, "figure.walk")
-          typeButton(.bicycle, "bicycle")
+        TypePicker(types: [.pedestrian, .bicycle], selected: type) { value in
+          // At once a length of the new way of travel.
+          length = WatchLists.loopLength(isBicycle: value == .bicycle, nearest: length)
+          type = value
+          app.foundLoops = nil
         }
         .buttonsRow()
-      }
-      Section(L("length")) {
         // Another wheel for each way of travel: SwiftUI crashes when the list of a turning one is replaced.
         LengthWheel(lengths: WatchLists.loopLengths(isBicycle: type == .bicycle).map(\.intValue),
                     unit: L(model.imperialUnits ? "mi" : "km"), chosen: chosenLength) { [type] in
@@ -71,34 +165,22 @@ struct LoopScreen: View {
           }
         }
         .id(type)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets())
-      }
-      // Each step lights one more bar of a rising scale; its name is only told.
-      Section {
-        Stepper(value: clamped($grade, 0 ... 5), in: 0 ... 5) {
-          GradeScale(grade: clamped($grade, 0 ... 5).wrappedValue)
-            .frame(maxWidth: .infinity)
-        }
-        .accessibilityLabel(L("elevation_profile_difficulty"))
-        .accessibilityValue(gradeTitle(clamped($grade, 0 ... 5).wrappedValue))
-      } header: {
-        Text(L("elevation_profile_difficulty"))
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-      }
-      Picker(row: L("watch_loop_direction"), selection: $direction) {
-        ForEach(-1 ... 7, id: \.self) { direction in
-          directionLabel(direction).tag(direction)
-        }
+        .buttonsRow()
+        actions
+          .buttonsRow()
       }
       Section {
-        if let progress {
-          ProgressView(value: progress)
-            .accessibilityLabel(L("watch_loop_title"))
-          Button(row: L("cancel"), role: .cancel, action: stop)
-        } else {
-          Button(action: find) { MarqueeText(text: L("watch_loop_find")) }
+        ForEach(LoopWish.allCases, id: \.self) { wish in
+          let choice = wishes.chosen(wish, towards: navigator.loopTowards)
+          NavigationLink(value: Screen.loopWish(wish)) {
+            label(wish.title, value: value(of: choice), isAny: choice.isAny) { choice.sign(ofWish: true) }
+          }
+        }
+        NavigationLink(value: Screen.routeEnd(.loopStart)) {
+          let start = navigator.loopStart
+          label(L("watch_start_point"), value: start.map(name(of:)) ?? L("p2p_your_location"), isAny: start == nil) {
+            Image(systemName: start == nil ? "location.fill" : "mappin.and.ellipse")
+          }
         }
       }
       if let found = app.foundLoops {
@@ -109,7 +191,7 @@ struct LoopScreen: View {
           }
           ForEach(Array(found.loops.enumerated()), id: \.offset) { _, loop in
             Button {
-              app.follow(loop, from: found.start, type: found.type)
+              app.follow(loop, of: found)
             } label: {
               row(loop, isChosen: loop == found.chosen)
             }
@@ -126,51 +208,79 @@ struct LoopScreen: View {
         .id(Self.resultsID)
       }
     }
-    .screenTitle(L("watch_loop_title"))
-    // A value stored out of bounds by an earlier build.
-    .onAppear { grade = min(max(grade, 0), 5) }
+    .screenTitle(L(isWaitingForUser ? "watch_waiting_for_gps" : "watch_loop_title"))
+    // Back from the map or its lists with nothing taken.
+    .onAppear {
+      navigator.wantedEnd = nil
+      // Those found from another start or towards another point.
+      if let found = app.foundLoops,
+         found.chosenStart != navigator.loopStart || found.towards != navigator.loopTowards {
+        app.foundLoops = nil
+      }
+    }
     .onDisappear(perform: stop)
   }
 
-  private func typeButton(_ value: WatchRouteType, _ image: String) -> some View {
-    Button {
-      // At once a length of the new way of travel.
-      length = WatchLists.loopLength(isBicycle: value == .bicycle, nearest: length)
-      type = value
-      app.foundLoops = nil
-    } label: {
-      // The chosen one filled, as a segmented control.
-      Image(systemName: image)
-        .font(.title3)
-        .foregroundStyle(type == value ? palette.panel : palette.primaryText)
-        .frame(maxWidth: .infinity, minHeight: 40)
-        .background(type == value ? palette.primaryText : palette.primaryText.opacity(0.15), in: Capsule())
-    }
-    // A row with several buttons needs a style, or a tap triggers all of them.
-    .buttonStyle(.touchTarget(top: 2, bottom: 2))
-    .accessibilityLabel(value.title)
-    .accessibilityAddTraits(type == value ? .isSelected : [])
-  }
-
-  /// The watch's stepper on a stored value let a tap past its bound (the grade became 6): kept within it.
-  private func clamped(_ value: Binding<Int>, _ range: ClosedRange<Int>) -> Binding<Int> {
-    Binding(get: { min(max(value.wrappedValue, range.lowerBound), range.upperBound) },
-            set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) })
-  }
-
-  private func directionLabel(_ direction: Int) -> some View {
-    HStack(spacing: 6) {
-      if direction < 0 {
-        Image(systemName: "circle.dotted")
-        MarqueeText(text: L("watch_direction_any"))
-      } else {
-        Image(systemName: "location.north.fill")
-          .rotationEffect(.degrees(Double(direction) * 45))
-          // Right to left the turn is mirrored: the east would be on the left.
-          .environment(\.layoutDirection, .leftToRight)
-        MarqueeText(text: L("watch_direction_\(CompassFace.sides[direction])"))
+  /// What is wished, each by its sign, blue when chosen, and Find; the search and its cancel in their place.
+  @ViewBuilder
+  private var actions: some View {
+    if progress != nil || isWaitingForUser {
+      HStack(spacing: 8) {
+        if let progress {
+          ProgressView(value: progress)
+            .accessibilityLabel(L("watch_loop_title"))
+        } else {
+          ProgressView()
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(L("watch_waiting_for_gps"))
+        }
+        Button(action: stop) { Image(systemName: "xmark") }
+          .buttonStyle(RowCircleStyle())
+          .accessibilityLabel(L("cancel"))
       }
+      .padding(.leading, 8)
+    } else {
+      HStack(spacing: 0) {
+        ForEach(LoopWish.allCases, id: \.self) { wish in
+          let choice = wishes.chosen(wish, towards: navigator.loopTowards)
+          Button { app.path.append(.loopWish(wish)) } label: { choice.sign(ofWish: true) }
+            .buttonStyle(RowCircleStyle(tint: choice.isAny ? nil : palette.action.opacity(0.3),
+                                        sign: choice.isAny ? palette.primaryText.opacity(0.7) : palette.action))
+            .accessibilityLabel(wish.title)
+            .accessibilityValue(value(of: choice))
+        }
+        Button(action: find) { Image(systemName: "magnifyingglass") }
+          .buttonStyle(RowCircleStyle(tint: palette.goodSurface))
+          .accessibilityLabel(L("watch_loop_find"))
+          .mainAction()
+      }
+      .frame(maxWidth: .infinity)
     }
+  }
+
+  /// Of a point its name, or what it is.
+  private func value(of choice: LoopChoice) -> String {
+    guard choice == .towards, let point = navigator.loopTowards else { return choice.title }
+    return name(of: point)
+  }
+
+  private func name(of point: WatchRoutePoint) -> String {
+    point.name.isEmpty ? L("core_placepage_unknown_place") : point.name
+  }
+
+  private func label(_ title: String, value: String, isAny: Bool, @ViewBuilder sign: () -> some View) -> some View {
+    Label {
+      VStack(alignment: .leading, spacing: 0) {
+        MarqueeText(text: title)
+        MarqueeText(text: value)
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+      }
+    } icon: {
+      sign()
+        .foregroundStyle(isAny ? AnyShapeStyle(.secondary) : AnyShapeStyle(palette.action))
+    }
+    .labelStyle(.row)
   }
 
   /// Its shape, length and climb; under them the place it goes round, which tells it apart from the others (the
@@ -209,17 +319,28 @@ struct LoopScreen: View {
   }
 
   private func find() {
-    let start = model.myLocation?.coordinate ?? model.center
+    isWaitingForUser = false
+    let chosen = navigator.loopStart
+    guard let start = chosen?.coordinate ?? model.myLocation?.coordinate else {
+      isAskingForStart = true
+      return
+    }
+    let request = WatchLoopRequest()
+    request.type = type
+    request.start = start
+    request.lengthMeters = Double(chosenLength) * unitMeters
+    request.climb = wishes.climb
+    request.surface = wishes.surface
+    request.side = wishes.side
+    let towards = navigator.loopTowards
+    request.towards = towards.map { CLLocation(latitude: $0.coordinate.latitude,
+                                               longitude: $0.coordinate.longitude) }
     app.foundLoops = nil
     progress = 0
     searchNumber += 1
     let number = searchNumber
-    let lengthMeters = Double(chosenLength) * unitMeters
-    let grade = clamped($grade, 0 ... 5).wrappedValue
-    let bearing = direction >= 0 ? Double(direction) * 45 : nil
     Task { [type] in
-      let found = await navigator.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,
-                                        bearing: bearing) { share in
+      let found = await navigator.loops(request) { share in
         DispatchQueue.main.async {
           if number == searchNumber, progress != nil {
             progress = share
@@ -228,16 +349,75 @@ struct LoopScreen: View {
       }
       guard number == searchNumber else { return }
       progress = nil
-      app.foundLoops = AppModel.FoundLoops(loops: found, start: start, type: type)
+      app.foundLoops = AppModel.FoundLoops(loops: found, start: start, chosenStart: chosen, towards: towards,
+                                           type: type)
+    }
+  }
+
+  private func waitForUser() {
+    guard model.canLocate(retry: waitForUser) else { return }
+    isWaitingForUser = true
+    // It came during the question.
+    if model.myLocation != nil {
+      find()
     }
   }
 
   /// Stopped, by its button or as its screen is left, a search tells nothing: not that there are none here.
   private func stop() {
+    isWaitingForUser = false
     guard progress != nil else { return }
     searchNumber += 1
     progress = nil
     navigator.cancelLoops()
+  }
+}
+
+/// The list of a wish: a tap chooses and leads back.
+struct LoopWishScreen: View {
+  let wish: LoopWish
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var app: AppModel
+  @EnvironmentObject private var navigator: Navigator
+  private var wishes = LoopWishes()
+
+  init(wish: LoopWish) {
+    self.wish = wish
+  }
+
+  var body: some View {
+    let chosen = wishes.chosen(wish, towards: navigator.loopTowards)
+    List(LoopChoice.all(of: wish), id: \.self) { choice in
+      Button { choose(choice) } label: {
+        HStack {
+          Label { MarqueeText(text: choice.title) } icon: { choice.sign() }
+            .labelStyle(.row)
+          if choice == chosen {
+            Spacer(minLength: 0)
+            Image(systemName: "checkmark")
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(palette.good)
+              .accessibilityHidden(true)
+          }
+        }
+      }
+      .accessibilityAddTraits(choice == chosen ? .isSelected : [])
+    }
+    .screenTitle(wish.title)
+  }
+
+  private func choose(_ choice: LoopChoice) {
+    switch choice {
+    case .surface(let surface): wishes.surface = surface
+    case .climb(let climb): wishes.climb = climb
+    case .side(let side):
+      wishes.side = side
+      navigator.loopTowards = nil
+    case .towards:
+      app.chooseOnMap(.loopTowards)
+      return
+    }
+    app.path.removeLast()
   }
 }
 
@@ -264,7 +444,7 @@ private struct LengthWheel: View {
     }
     .pickerStyle(.wheel)
     .labelsHidden()
-    .frame(height: 64)
+    .frame(height: 52)
   }
 }
 
@@ -299,27 +479,5 @@ private struct LoopOutline: View {
       context.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(palette.primaryText))
     }
     .accessibilityHidden(true)
-  }
-}
-
-/// Of the difficulty asked for, 0 for any.
-private func gradeTitle(_ grade: Int) -> String {
-  L(grade == 0 ? "watch_loop_grade_auto" : "watch_loop_grade_\(grade)")
-}
-
-/// Five bars rising from easy to very hard, lit up to the grade in the grades' colors; none for any difficulty.
-private struct GradeScale: View {
-  @Environment(\.palette) private var palette
-  let grade: Int
-
-  var body: some View {
-    HStack(alignment: .bottom, spacing: 4) {
-      ForEach(1 ... 5, id: \.self) { bar in
-        RoundedRectangle(cornerRadius: 2)
-          .fill(bar <= grade ? ElevationView.slopeColors[bar - 1] : palette.primaryText.opacity(0.2))
-          .frame(width: 7, height: 6 + CGFloat(bar) * 5)
-      }
-    }
-    .told(gradeTitle(grade))
   }
 }

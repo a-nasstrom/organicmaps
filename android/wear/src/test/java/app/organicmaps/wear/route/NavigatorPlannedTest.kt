@@ -436,7 +436,7 @@ class NavigatorPlannedTest {
         assertFirst()
     }
 
-    private val asked = LoopRequest(RouteType.BICYCLE, 46.62, 14.30, 9000.0, 0, null)
+    private val asked = LoopRequest(RouteType.BICYCLE, 46.62, 14.30, 9000.0)
     private val roundTrip =
         Loop(floatArrayOf(46.63f, 14.32f, 46.64f, 14.33f), listOf("Lake", "Hill"), 9000.0, 100.0, 2, FloatArray(0))
 

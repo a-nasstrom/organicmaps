@@ -9,6 +9,9 @@ typedef NS_ENUM(NSInteger, MWMWatchRouteEnd) {
   MWMWatchRouteEndFinish,
   /// One more place after the finish, which becomes the last stop.
   MWMWatchRouteEndNext,
+  /// Of a round trip to look for: where it starts and what it goes towards.
+  MWMWatchRouteEndLoopStart,
+  MWMWatchRouteEndLoopTowards,
 } NS_SWIFT_NAME(WatchRouteEnd);
 
 /// Where from (wearable::EndChoice).
