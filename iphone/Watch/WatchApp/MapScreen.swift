@@ -587,6 +587,11 @@ struct MapScreen: View {
         }
       }
       .scaleEffect(model.isLocating ? 0.8 : 1)
+      .background {
+        if model.compassFace != nil, !model.isDarkMap {
+          CompassDisc()
+        }
+      }
       .overlay {
         if model.isLocating {
           LocatingRing()

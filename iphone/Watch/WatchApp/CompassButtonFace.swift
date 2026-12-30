@@ -58,6 +58,20 @@ struct CompassButtonFace: View {
   }
 }
 
+/// Under the face on a light map: the system's glass is light there, and the letters are white. Of the circle's own size,
+/// or a lighter ring is left around it.
+struct CompassDisc: View {
+  private static let opacity = 0.35
+
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Circle()
+      .fill(palette.panel.opacity(Self.opacity))
+      .aspectRatio(1, contentMode: .fill)
+  }
+}
+
 /// An end of the needle at the top of the button: its left half in one tone, the right one in the other.
 private struct NeedleEnd: View {
   let left: Color

@@ -1144,7 +1144,10 @@ Rules:
   1.5 and 1.7 pt of a button of 32 pt. watchOS's circle is the system's, 30 pt on 40 mm and 37 pt on 49 mm: the face
   takes the height the bar offers.
 - On Wear OS the circle of the buttons over the map is 0.7 opaque on a dark map and 0.65 on a light one: at 0.5 the
-  map's names were read between the letters. watchOS's glass blurs what is under it.
+  map's names were read between the letters. watchOS's glass blurs what is under it, but on a light map it is light:
+  white on it had a contrast of 3.6. There the letters and the ends have a disc of the panel's color under them, 0.35
+  opaque, of the whole circle (`CompassDisc`): 7.1 on 40 mm, 6.2 on 49 mm. While the position is looked for the disc
+  keeps its size, only the face is smaller.
 - The letters are those of the maps and the weather of each language (`watch_compass_*`), two at most, "Ny" being one
   in Hungarian. Without such short ones, the Latin N, NE, E…: Ukrainian and Belarusian (their "ПнСх" has four),
   Hebrew, Persian, the languages of India and others. The screen reader tells the side's whole name.
