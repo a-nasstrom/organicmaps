@@ -28,7 +28,8 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
-[Round trip variants](#round-trip-variants),
+[Round trip variants](#round-trip-variants), [A route by points](#a-route-by-points),
+[The ends of a planned route](#the-ends-of-a-planned-route),
 [Map marks](#map-marks), [The map's look](#the-maps-look), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
 
@@ -309,10 +310,12 @@ a tap beside the buttons fold it.
 
 | State | Actions, in order |
 |---|---|
-| No route, a start chosen or not | Route to, Route from, Direction, Add to marks |
+| No route | Route to, Route from, [By points](#a-route-by-points), Direction; Add to marks is on the place's own page |
+| No route, a start chosen | Route to, Route from, Direction, Add to marks |
+| The phone's route shown | Route to, Route from, By points, Add to marks |
 | A free walk or ride | Route to, Direction, Add to marks |
 | A route planned | Route to (its finish moves, the stops stay), Add stop, Route from |
-| Adding a destination, from the route's overview | Add destination, Add to marks |
+| [An end of the route wanted](#the-ends-of-a-planned-route), from its overview | Route from, Route to or Add destination, whichever is wanted; Add to marks |
 | A track or a trail planned | Route to, Add to marks |
 | Navigating | Add to marks |
 | A point of the route (planned: any; navigating: a stop) | Remove stop; Delete for the start and the finish |
@@ -332,6 +335,7 @@ Rules:
   trail" takes nothing, the next place is still waited for.
 - "Add stop" goes where it lengthens the way least in straight lines, not always before the finish; from a bookmark too.
 - A place saved already has "Remove from marks" instead. No Direction while the phone's route is shown.
+- The dial has four at most: "By points" takes the heart's place there, a tap on the card's words opens the page with it.
 - How far the place is comes from one formula, the core's: the same number on the card, on the place's page, in the
   search results, on the plate of a picked point and beside the direction's mark (the systems' own rounded one distance
   to 300 and to 310 ft). It goes with the position while the card is open.
@@ -358,8 +362,8 @@ The dial (`SpeedDial.swift`, a trial for the owner; for any list of actions, not
 
 Core: `screen::GetPlaceActions` (`screen_lists.hpp`), `GetStopIndex`, `FormatDistance` (`pick_point.hpp`).
 
-watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions`, `perform`; the place's
-own page has the same actions as icons, there the heart leaves the page open), `Navigator.addStop`,
+watchOS: `PlaceScreen.swift` (`PlaceDial`, `AppModel.placeActions(onPage:)`, `perform`; the place's
+own page has the same actions as icons and always the heart, which leaves the page open), `Navigator.addStop`,
 `waitingDestination`, `DistanceReader`, `UserPosition`; the bridge `WatchLists.placeActions`,
 `index(ofStop:...)`, `MWMWatchMap.formattedDistance(from:to:)`.
 
@@ -409,6 +413,7 @@ too.
 | Open | Words | Button | A tap on the words |
 |---|---|---|---|
 | A point being [chosen](#picking-a-point) | what is under the mark; the distance, without a position the coordinates | blue: takes it | the same |
+| A [route by points](#a-route-by-points) | by its step | by its step | all its points on the map |
 | A [trail](#tracks-and-trails) | its name; its length and climb | the blue flag "To here", as on a place's dial: a route to it; none while a route is followed | its page |
 | The way of a past workout | its name; its length and climb | green: follows it | its summary |
 | The [phone's route](#the-phones-route) before the start | its length, large; where it goes and the time, else "Route from phone" | green: starts it on the watch | the whole route on the map |
@@ -468,7 +473,7 @@ Rules:
   which goes last. Wear OS: the button appears by the rim and the lens rises from the lower edge. The button takes taps
   from the first frame, and the map keeps clear of the whole card at once. Where another card takes its place, or the
   place's one becomes it on watchOS, and beside a panel nothing grows.
-- The climb and the time are one line, "↗ 1240 m · 7 h 45 min": too long, it runs as every line, with Reduce Motion it
+- The climb and the time are one line, "↗ 1240 m • 7 h 45 min": too long, it runs as every line, with Reduce Motion it
   ends in an ellipsis. The large length stands still. Without heights the time is alone.
 - Over the phone's route before its start the card is alone: the route's own is back after it.
 - A route by the roads shows its start, stops and finish as soon as it is built, the finish with its flag: the map moves
@@ -707,6 +712,8 @@ Rules:
   double tap shows it whole. Changed in a list over the map (a bookmark for its finish or a stop, the route's points,
   the way of travel) it is shown whole once: the change may be far from what the map shows. A place's page counts as
   the map: its place is there (`showsWhole` and `isMapSeen` in both `Navigator`s).
+- Shown whole, its ends, a chosen start and every stop are clear of the card and the buttons over the map, or, where the
+  points leave no room for that, the whole of it is in the area free of them (`screen::FitOnScreen`).
 - After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
   longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
   3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a
@@ -734,7 +741,7 @@ History: step 2 (rebuilt when off for sure), 8b91a10, 668cb22 (30 s limit).
 
 ## Off the route
 
-What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route · 50 m" with an arrow
+What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route • 50 m" with an arrow
 to the point of the route ahead to rejoin it (turned as the compass needle, by the north of the watch); the
 tap again after a minute, then after 2.5 and 6 minutes while it lasts; back on the route, a tap
 (`.directionUp`) and the next turn again. A position or two of drift beside the route is not told; the
@@ -863,7 +870,7 @@ History: the approach apart after step 2, 0c7e1b7, 53347c8.
 
 What the user sees: when a route's, a track's or a trail's start is far (over 60 m), the way there is the
 approach, apart from the route: a green dashed line (over a white outline, thinner than the route); in the
-route overview "To the start · 860 m · 11 min" and the switch "Approach in the workout"; while on it the
+route overview "To the start • 860 m • 11 min" and the switch "Approach in the workout"; while on it the
 usual turn notices and at the bottom "To the start 860 m"; at the start a tap and "Route start" for 4 s, the
 dashed line gone, the route guided from there.
 
@@ -872,7 +879,9 @@ Rules (the user's decisions, December 2026):
   a trail's first point. Starting at the user, there is none: within 60 m of the start the route starts at the
   user (as OsmAnd rejoins a track by a route only beyond 60 m).
 - The approach is the shortest way by the map for the route's way of travel (on foot, by bike), built when the
-  route is planned, so it is in sight before the start.
+  route is planned, so it is in sight before the start. Planned from a chosen start without a position yet, it comes
+  with the first one, the route as it is; the guidance starts only after it, also from Go's wait. Without it the user far
+  from the start would be off the route at once, led straight to the finish.
 - The route's length, time, heights, difficulty, surfaces and progress are its own; the arrival in the
   overview counts the approach's time too.
 - The approach ends within 25 m of the route's start, also reached another way than the approach's.
@@ -898,12 +907,14 @@ approach's `RouteFollower`, then the route's), `State::m_onApproach`, `m_toStart
 watchOS: `MWMWatchRouter` (`buildApproachFrom:`, `approachLatLons`, `approachDistanceMeters`,
 `approachTimeSeconds`, the state's `onApproach`, `toStartMeters`, `toStartSeconds`), `MWMWatchMap
 setApproachLatLons:`; `Navigator` (`approach`, `isOnApproach`, `isRouteStarted`, `includesApproachInWorkout`,
-`didReachRouteStart`, `rebuildApproach`), `WorkoutSession.start(for:collecting:)`, `beginCollecting()`;
+`didReachRouteStart`, `buildLateApproach`, `rebuildApproach`), `WorkoutSession.start(for:collecting:)`, `beginCollecting()`;
 `RouteOverview` (`approachRow`, the switch), `RemainingView` ("To the start"), `MapScreen` ("Route start").
 
-Wear OS: the same core; the workout's measuring from the route's start with Health Services.
+Wear OS: the same core; `LateApproach.kt`; the workout's measuring from the route's start with Health
+Services.
 
-Tests: `guidance_simulation_tests.cpp`: `GuidanceSimulation_ApproachThenRoute` (on the approach the route's
+Tests: `GuidanceSimulation_LateApproach`, `NavigatorPlannedTest` (`theApproachComesWithThePosition` and after it),
+`WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt`; `guidance_simulation_tests.cpp`: `GuidanceSimulation_ApproachThenRoute` (on the approach the route's
 progress 0 and the way to the start shrinking, one "route start", then the route's two turns and its end),
 `GuidanceSimulation_StartReachedAnotherWay`; `route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`
 (no approach without maps or within 60 m; from 800 m an approach of 1.2 km by the streets, 49 points, the
@@ -922,7 +933,7 @@ History: after step 2 of the plan.
 What the user sees: what goes on now first, without a header and only when there is something: Stop, or the phone's
 route, or "Go on with the watch" and the phone's Stop, then "Clear the direction". Under it three groups:
 - Start: Record Track, Round trip.
-- Route to a place: Search, Map Point, Bookmarks and Tracks, Trails nearby.
+- Route to a place: Search, Bookmarks and Tracks, Trails nearby.
 - More: History, Maps, Map Styles and Layers, Share My Location, Settings.
 
 Rules: the core's, one for both watches.
@@ -930,7 +941,8 @@ Rules: the core's, one for both watches.
   the core, the platforms only name and draw it.
 - While a recording runs there is no "Record Track"; Round trip stays, so no group is ever without a row. Without a
   position there is no "Share My Location".
-- "Map Point" is called as the card it opens. The button with the check mark and the screen reader's action stay "Pick a
+- "Map Point" is only in the menu of an outing, where a tap on the map opens no card; without one a tap or a long tap does
+  it. It is called as the card it opens. The button with the check mark and the screen reader's action stay "Pick a
   point": there it is what is done.
 - "Trails nearby" lists only the trails; the round trip is a row of the menu, not of that screen.
 - During an outing its [cards](#cards) take the menu's place, with a few of its rows, without groups.
@@ -1742,7 +1754,7 @@ History: step 8 of the plan.
 ## Finish after sunset
 
 What the user sees: on the route overview the arrival in orange or red and, under the buttons, "Arrival close to sunset
-· sunset 16:17" or "Arrival after sunset · sunset 16:17" in orange, or "Arrival after dark · sunset 16:17" in red when
+• sunset 16:17" or "Arrival after sunset • sunset 16:17" in orange, or "Arrival after dark • sunset 16:17" in red when
 the finish at the user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same
 over the map for 8 s with a tap at the start, and again only when it gets worse (after the sunset, then in the dark),
 never over a turn closer than 150 m. A metric field "Until sunset" (by default on the walk's and ride's third page
@@ -1779,7 +1791,7 @@ margin for a short and a long way, in Cape Town, Tromsø in August and Tokyo);
 `workout_metrics_tests` (the field on the walk's and ride's pages).
 
 Regression checks: with `Navigator.now` moved to the early afternoon (only for the check), a walk Klagenfurt to
-Villach shows "Arrival after dark · sunset 16:17" in red on the overview and over the map at the start, a ride
+Villach shows "Arrival after dark • sunset 16:17" in red on the overview and over the map at the start, a ride
 "Arrival after sunset" in orange; the field "Until sunset" counts down.
 
 History: step 9 of the plan.
@@ -1819,7 +1831,7 @@ What the user sees: walking or riding, the workout pauses while the user stands 
 the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
 time, the pace and the splits are the moving ones. With Laps on in the settings (off by default: a hiking
 tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand with
-its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is
+its card ("Lap"): "Lap 3 • 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is
 offered to be deleted: on its summary, on the Apple Watch on a screen of its own before it. A recording without a
 route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
 by default.
@@ -1860,7 +1872,7 @@ paused, a traffic light by bicycle, no speed from the GPS, the GPS silent while 
 laps by distance and by hand, back at the start of a loop and not too soon).
 
 Regression checks: record a walk (`simctl location start --speed=1.4`), then `simctl location set` to stand:
-"Paused" after some 15 s, the time stands; walk on: resumed; the Lap card: "Lap 1 · 1:50" over the
+"Paused" after some 15 s, the time stands; walk on: resumed; the Lap card: "Lap 1 • 1:50" over the
 map (with Laps on); stop under 400 m: the summary offers to delete it and lists the lap. Back at the start: a
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
@@ -2000,6 +2012,172 @@ meanwhile; the difficulty's "−" down to "Auto" with grey bars, "+" up to 5 and
 "Auto" finds loops; a row opens the route.
 
 History: step 12 of the plan.
+
+## A route by points
+
+What the user sees: "By points" of a place's dial makes the place the point A, with the way there from where the user
+is, and each tap on the map puts the next one, with a red pin and its letter; the leg to it is dashed until the blue
+check accepts it, then B is a letter as a route's stops have. So on to Z, and the green button makes one route of them
+all. The map stays where the user has it.
+
+| Step | Words | Button |
+|---|---|---|
+| A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
+| A point put, not accepted | the length of the whole way to it, large; "C • +490 m" | blue check: accepts it |
+| All accepted, two or more | the length, large; "From me • A–D", from A "A–D" | green: the route, its overview opens |
+| The same, the position not known yet | the length from A; "A–D" | green: asks where to start |
+| "Wait for GPS" answered | the same length; "Finding GPS • A–D", the points as they are | blue "Route from": starts at A after all |
+| The same, no way or no map from the user to A | the length; "no way" or the map's name | blue "Route from": starts at A |
+| A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
+| The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here" ("Замкнуть", 9 letters or so in every language), the bin |
+
+Where it starts:
+- At the user, however far A is (the user's choice): the way to A is the first leg, looked for, drawn and counted as any
+  other. The route is made as "Route to" with stops, from the position as it is then. A position not known yet brings
+  the leg when it comes.
+- Without a position yet the green button and "Back here" ask, under "Location not determined" (the
+  owner's choice): "From point A" makes the route from A at once, for this route only, the points still start at the
+  user; "Wait for GPS" keeps the points on the map; the cross changes nothing. The way from the user to A comes with the
+  position then, as an [approach](#approach-to-the-start).
+- While the position is waited for, all is as before it: a tap puts the next point or chooses one, a long tap picks. Any
+  of them ends the wait, and so do the cross (only the wait, the points stay), no way between the points and a location
+  turned off. With the position the route is made, a round one round; its overview opens, but over no other screen, as
+  for a "Route to" that waited.
+- At A without the location access or with the location off, and by the user's own choice in A's dial, for the whole
+  draft: "Route from" starts at A, "From me" at the user again. The way there is then the approach of a route from a
+  chosen start, not counted.
+- No way or no map from the user to A, with all the rest found, is no dead end: the card's button starts at A. With
+  another map missing too the route is made, its overview offers them all.
+- The user's way is looked for again once they are more than 60 m from where it began, as an approach is, and not before
+  the one looked for is found.
+- The first point marked is A after the route is made too, on the map, in the overview, on the card of a stop passed by.
+  So it is for every route with stops: from the user they are A, B, C, from a chosen start B, C, D. A chosen start keeps
+  them so on the way, when its own mark is gone, and over a killed app.
+
+Rules:
+- A tap elsewhere moves the point not accepted; the accepted one that was tapped too: it is then not accepted, under the
+  same letter, both its legs are dashed. A tap within 12 points of an accepted one is on it, as of a
+  [picked point](#picking-a-point), whatever else the map has there; else on a place's icon the point is the place, with
+  its name.
+- A long tap brings the mark of a picked point, its check puts and accepts the point at once. At Z a tap puts nothing.
+- "Back here" makes the route at once, with A as its finish too, wherever it starts. To end at the user a tap on the
+  position puts a point there: its dot takes no tap.
+- The cross goes one step back: the point not accepted goes, or returns to where it was; a tapped one is let go; else
+  the points go. With two accepted or more that is asked first.
+- The check becomes the green button under the finger: no button acts for 0.5 s after it, nor after the bin (our
+  choice). Double Tap accepts and makes the route, it never removes.
+- A leg not found yet counts by its straight length, the number has "≈", every button works. No way to a point is told
+  under the length and its check is off; a tap elsewhere goes on. A map that is missing is told by its name, the check
+  works, the overview offers the maps.
+- The map moves only for a point too near to the screen's edge, the cross or the card, and only as far as it needs;
+  after the route's Cancel it is where it was before the route was shown whole, with a new point all of them are shown.
+- The points stay while the route is planned: its Cancel, its cross on the map and a route that could not be made lead
+  back to them, as they are in the route then: turned round, from another start, without one removed by its bin, with
+  one [added](#the-ends-of-a-planned-route) or a stop, its finish the last of them, my location too. The legs known stay
+  known. A route back to A by "Back here", not changed, leaves the points as they were. "Route to" and "Route from" on
+  another place make another route: the points go. They stay over a dimmed screen, another screen and a free recording,
+  which only hides them, not over a killed app. The start of the navigation and a route, a trail or a direction taken
+  from elsewhere drop them.
+- The legs go by the kept way of travel and its roads to avoid, straight for the ruler; when those or the maps change
+  they are found again. One is looked for at a time, that of the pin first; it is stopped when its point moves on.
+- A stretch gone twice is drawn once, solid before dashed; a straight piece off any way is dashed, as in a route.
+- Not offered while a route is planned, during an outing and while the phone guides. The menu's button is away
+  meanwhile.
+
+Core: `route_draft.*`: `RouteDraft` (every rule but the search of a leg: `SetUser`, `SetCanLocate`, `SetStartsAtUser`,
+`Tap`, `Put`, `Accept`, `Remove`, `Back`, `AsksForStart`, `WaitForUser`, `TakeAwaited`, `MakeRoute`, `SetRoute`,
+`GetCard`, `GetMarks`, `GetLines`, `GetLegToFind`, `SetLeg`),
+`FindDraftLeg`;
+`UserLayer::SetDraft`, `UserMark::m_isChosen`; `GetStopLetter` (`pick_point.hpp`); `screen::GetLeastMoveClear`
+(`navigation_screen.hpp`); `PlaceAction::ByPoints`, `PlaceState::m_canGoByPoints`.
+
+watchOS: `RouteDraft.swift` (the legs one after another, the button's 0.5 s, `DraftStartDial`, `AppModel.startDraft`,
+`makeDraftRoute`, `buildDraft`, `buildAwaitedDraft`, `reopenDraft`), `MapCardKind.draft`, `MapPin`, `MapModel.setDraft`, `Navigator.draftLeg`; the bridge
+`MWMWatchRouteDraft.h`, `MWMWatchRouter.draftLeg(from:to:type:)`, `MWMWatchMap.setDraft`.
+
+Wear OS: `RouteDraft` (the legs one after another on the `RouterThread`, the button's 0.5 s), `DraftState`,
+`RoutePoints`; `DraftCard.kt` (`AppState.startDraft`, `actOnDraft`, `makeDraftRoute`, `buildDraft`, `buildAwaitedDraft`,
+`reopenDraft`, `DraftStartDial`, `DraftDialogs`), `OpenCard.Draft`, `MapPin`, `MapFit.setFocus` (`movesLeast`),
+`Navigator.takePointsLeft`; the bridge `DraftNative` (`WearDraftJni.cpp`), `RouterNative.nativeFindDraftLeg`,
+`WearMapNative.nativeSetDraft`. The card is the one along the lower arc with its button at the rim; with A chosen it is
+a place's, over the dial in the middle, as the arc leaves no room for a dial (our choice). The question without a
+position is the system's dialog with "Wait for GPS" as its main answer; Go of the overview waits for the position then,
+and for the way to A.
+
+Tests: `route_draft_tests.cpp`, `route_draft_cases.cpp` with `WatchBridge_RouteDraftIsTheCore` and
+`WearBridge_RouteDraftIsTheCore`, `RouteDraftTest`, `RoutePointsTest`, `OpenCardTest`, `PickPoint_StopLetter`,
+`NavigatorPlannedTest.aRouteClosedLeavesItsPoints`, `aRouteLeavesThePlacesAskedFor`,
+`NavigatorPlannedTest.goingFromAMarkedStart`, `FollowedRouteTest.keepsWhetherTheStartWasMarked`,
+`ScreenLists_PlaceActions`, `NavigationScreen_LeastMoveClear`, the draft's lines and marks in `user_layer_tests.cpp`.
+
+Regression checks, on 40 and 49 mm, 192 dp and xl, at 46.6335,14.2860, zoom 14.6: four points by taps, the map still;
+two quick taps on the check open no overview; B tapped, moved, the cross: it is back; a point beside the cross and one at the edge: the
+map moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its
+finish; the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria. With the
+position at 46.6320,14.2890 the way begins there and the overview's list has A and B; A's dial, "Route from": shorter by
+the way to A, the overview's stop is B. Without a position the green button asks; "Wait for GPS", then a tap: the point D,
+the button is green again; "Wait for GPS", then the position: the overview from the user; "From point A", then the
+position: the arrival is later, "To the start" is in the overview, the green dashed way on the map.
+
+## The ends of a planned route
+
+What the user sees: in the overview the start, the finish and "Add destination" are rows to tap. Each opens one short
+list: my location, the point at the route's other end, the map, the search, the marks. So a planned route is made one
+from the user or from any point, to any point, there and back or a round one.
+
+| Row | What it does | Not there |
+|---|---|---|
+| My location, first; checked while it is the start or the finish | The place at that moment | Of an added destination when the finish is there already; without the location access; without a position yet, but for the start in use |
+| The point at the other end, with its letter | For the start the first stop, which is a stop no more; for the finish and an added destination the chosen start | No stop; no start chosen; the end is there already |
+| On the map | The map, its card asks to tap it; the cross there leads back to the route | |
+| Search, Marks | Their screens; what is taken there goes to this end | |
+
+Rules:
+- A place from the map, the search or the marks replaces the end that was opened, the stops stay. One place is taken,
+  the next one tapped is a place as any other.
+- My location and the point at the other end drop no point (the owner's choice): the old start is the first stop then,
+  the old finish the last one, as it is of an added destination. From A to B, the start set to my location: from the
+  user by A to B, and "A" in the same list brings the start back to A. By A to B, the finish set to my location: back
+  from B to the user. The bin of the start's row is what drops it. A start without a finish yet becomes the finish.
+- Two chosen points within 30 m (our choice, about the error of a position between houses) are never one after another:
+  the new end takes the stop's place. A stop at the user's own place stays, the start goes with them.
+- Never a route without a length: when both ends would be at one place without a stop between them, the place that was
+  at the end just changed becomes the stop.
+- A row that is in use already only closes the list.
+- My location is the start as the user goes, the finish is the place where they were when it was chosen. Once the
+  navigation starts it is not "Your location" any more: a finish where the route began is "Start", another one
+  "Finish", a stop its coordinates. Without a position yet the route waits for it on the map.
+- A trail tapped is the end by its point nearest to the way; the route's way of travel stays.
+- The bins of the rows stay. Without a finish its row is there too.
+- Reverse: from a chosen start the ends change places and the stops turn round. From the user the start stays, me > A >
+  B > C becomes me > C > B > A; a finish at the user's place stays too. Not there when it would change nothing: from
+  the user without stops, or there and back by one.
+- Not along a track or a trail, not while navigating, not of the phone's route. A [round trip](#round-trip-variants)
+  found by the watch is a route by its points there: changed, it is an ordinary route.
+
+Core: `route_ends.*`: `GetEndRows`, `SetRouteEnd`, `GetReversed`, `IsSamePlace`; `PlaceState::m_wantedEnd`
+(`screen_lists.hpp`).
+
+watchOS: `RouteEndScreen`, `AppModel.choose`, `takeWantedEnd`, `wantedAction` (`NavigationRoute.swift`),
+`Navigator.wantedEnd`, `rows(of:canLocate:)`, `setEnd`, `nameMyPlaces`; the bridge `MWMWatchRouteEnds.h`.
+
+Wear OS: `RouteEndScreen`, `AppState.choose`, `takeWantedEnd`, `Navigator.wantedAction`; `RouteEnds.kt`
+(`Navigator.wantedEnd`, `endRows`, `setEnd`, `nameMyPlaces`, `wayFrom`); the bridge `RouteEndsNative`. The bin of an end
+is the last row of its list there, not a swipe.
+
+Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `WearBridge_RouteEndsAreTheCore`, `RoutePointsTest`,
+`NavigatorPlannedTest` (`theCrossOfAnEndWantedKeepsTheRoute`, `aStartWithoutAFinishWaitsForAnother`,
+`aRouteOfPointsIsTurnedByTheCore`), `ScreenLists_PlaceActions`,
+`GuidanceSimulation_RoundRouteRealMap` (a round route is not over at its start and is over at its end).
+
+Regression checks, on 40 and 49 mm, 192 dp and xl, at 46.6320,14.2890: a route to 46.6345,14.2800, the finish set to my
+location: the way there and back, the place is the stop A; the finish's list has the check at my location. By points from the user to
+A and B, the finish set to my location: A and B are both stops. Then the start set to A and to my location again: A and
+B are both there. The start on the map: the card asks for it, the cross leaves the route; a place's dial has "Route
+from" in blue, it is A then and the old A is B. By points A, B, C from the user, "Add destination", the search, a water:
+the cross over the map shows A to D whole; Reverse in the overview, the cross: D is the first. Start, the finish is
+called "Start" for a route from the user. Back from the search with nothing taken: a place tapped is a place as any
+other. Leave the overview while its lines run and come back: the lines are at their start.
 
 ## Map marks
 
@@ -2255,8 +2433,8 @@ SurfaceFlinger --latency` of the map's surface tells no new frames after the fad
 
 ## Picking a point
 
-What the user sees: a long press under the finger is not exact. "Map Point" in the menu, during an outing too, or
-without an outing moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
+What the user sees: a long press under the finger is not exact. "Map Point" in the menu of an outing, or
+without one moving the map after a long press puts a mark in the middle of the seen map: it stands, the map moves
 under it by the finger, the crown zooms around it with its [ring of scale](#ring-of-scale). The
 [card](#the-one-card-over-the-map) tells what is under the mark (an object, a summit, a junction, else "Map Point") and
 how far it is from the user. The blue check, or a tap on the words, opens the usual card of a place: the route there,
@@ -2406,10 +2584,10 @@ asked first, over any screen (`CancelDownloadDialog` on both watches), with the 
 main one. A download over by itself under the question closes it.
 - A download goes on without its screen and without the app; it is in Maps.
 - Wherever a map to download is shown (Maps, the catalog, the maps a route needs, the card on the map) its second line
-  tells the same in the same words: its size; its progress; that it waits for a network or for Wi-Fi; why it failed (no
-  space with how much to free, no network, not on the server, interrupted). In a row a tap retries, told in the line; on
-  the card the button beside the line does. A file the servers do not have is not offered again (`map_download::GetDownloadTap`,
-  `GetFailureKey`).
+  tells the same in the same words: its size; its progress with the size of its file, "38 % • 120 MB"; that it waits for
+  a network or for Wi-Fi; why it failed (no space with how much to free, no network, not on the server, interrupted). In
+  a row a tap retries, told in the line; on the card the button beside the line does. A file the servers do not have is
+  not offered again (`map_download::GetDownloadTap`, `GetFailureKey`).
 - "Maps over mobile data" (Settings, System) is on every watch and on by default; nothing is found out about LTE or a
   SIM. Off, no map and no terrain comes over mobile data, the watch's own or the phone's: Wi-Fi and the copy from the
   phone go on. A download then waits, "Waiting for Wi-Fi…" in place of "Waiting for the network…" (`GetWaitingKey`), and
@@ -2751,7 +2929,7 @@ What the user hears: VoiceOver and TalkBack say the same words on both watches, 
 | A choice of icons (walking, cycling, ruler) | its name and that it is selected |
 | A plus or a minus | the value it leads to: "Difficulty Moderate" (Wear OS); the system's stepper with its value (watchOS) |
 | A field of an outing or of a summary | its title, value and unit as one: "Heart rate, 95 beats per minute" |
-| A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km · ↗ 202 m" |
+| A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km • ↗ 202 m" |
 | The arrow of a turn | the voice's words: "Turn left." |
 | A row of laps, zones or splits | one text, with the units of its header |
 | A chart | its name, its least and its most with their units: "Elevation, Minimum 526 m, Maximum 610 m"; the average heart rate too |

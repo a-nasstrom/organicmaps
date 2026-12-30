@@ -45,6 +45,7 @@ internal data class Palette(
     val approach: Color,
     val chevron: Color,
     val stop: Color,
+    val start: Color,
     val stopLetter: Color,
     val position: Color,
     val positionRim: Color,
@@ -94,12 +95,13 @@ internal data class Palette(
             approach = colors.next(),
             chevron = colors.next(),
             stop = colors.next(),
+            start = colors.next(),
             stopLetter = colors.next(),
             position = colors.next(),
             positionRim = colors.next(),
             progressDone = colors.next(),
         )
 
-        private const val COLORS = 33
+        private const val COLORS = 34
     }
 }

@@ -32,6 +32,7 @@ import app.organicmaps.wear.map.Palette
 import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.letterOf
 import app.organicmaps.wear.route.showWhole
 import kotlinx.coroutines.flow.first
@@ -146,6 +147,12 @@ private fun AskedScreens(state: AppState, navController: NavHostController) {
         if (state.opensLoops) {
             state.opensLoops = false
             navController.navigate(Screen.LOOP) { popUpTo(Screen.MAP) }
+        }
+    }
+    LaunchedEffect(state.opensRoute) {
+        if (state.opensRoute) {
+            state.opensRoute = false
+            navController.navigate(Screen.ROUTE) { popUpTo(Screen.MAP) }
         }
     }
 }
@@ -457,10 +464,20 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
                 state.navigator.showWhole()
                 toMap()
             },
-            onAppend = toMap,
+            onEnd = { navController.navigate(Screen.end(it)) },
             // Not from the list of the found round trips, opened as one of them is dropped.
             onClose = { if (navController.currentDestination?.route == Screen.ROUTE) toMap() },
         )
+    }
+    composable(Screen.END, arguments = listOf(navArgument(Screen.ID) { type = NavType.IntType })) { entry ->
+        val links =
+            RouteEndLinks(
+                back = { navController.popBackStack(Screen.ROUTE, inclusive = false) },
+                map = toMap,
+                search = { navController.navigate(Screen.SEARCH) },
+                marks = { navController.navigate(Screen.BOOKMARKS) },
+            )
+        RouteEndScreen(state, RouteEnd.entries[entry.arguments?.getInt(Screen.ID) ?: 0], links)
     }
     composable(Screen.NAVIGATION) {
         NavigationScreen(
@@ -714,6 +731,7 @@ private object Screen {
     const val ROOT = "-"
     const val DOWNLOAD = "download/{$ID}"
     const val FIELD = "field/{$ID}"
+    const val END = "end/{$ID}"
     const val SUMMARY = "summary/{$ID}"
     const val MENU = "menu"
     const val LAYERS = "layers"
@@ -736,6 +754,9 @@ private object Screen {
     fun bookmark(id: Long, index: Int) = "bookmark/$id/$index"
 
     fun track(id: Long, index: Int) = "track/$id/$index"
+
+    /** What an end of the planned route may be. */
+    fun end(end: RouteEnd) = "end/${end.ordinal}"
 
     /** What a field of the workout, a Metric's ordinal, shows instead. */
     fun field(metric: Int) = "field/$metric"

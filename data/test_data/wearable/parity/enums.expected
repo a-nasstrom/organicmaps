@@ -1,4 +1,10 @@
 Card Pause Continue Mark Back Stop Lap
+DraftButton Search Accept Build Remove OfStart FromFirstPoint BuildFromFirstPoint
+DraftCross Back Ask End
+DraftDetails TapMap Text NoWay NoMap
+DraftOtherStart None User FirstPoint
+DraftTitle Point Length
+EndChoice MyLocation OtherEnd OnMap Search Marks
 MenuEntry Stop PhoneRoute GoOnWithWatch StopPhone ClearDirection SkipStop StartGroup Record RoundTrip PlaceGroup Search PickPoint Bookmarks Trails MoreGroup History Maps Layers ShareLocation Settings
 Metric ElapsedTime Distance CurrentPace AveragePace CurrentSpeed AverageSpeed HeartRate HeartRateZone Ascent Altitude Energy Steps RemainingDistance RemainingTime Arrival ClockTime TimeToSunset RemainingAscent
 MinimalState Usual Rerouting PositionLost WrongWay OffRoute Paused AutoPaused
@@ -9,6 +15,7 @@ Page Controls Fields Ahead MoreFields Elevation HeartRate
 PanelForm Usual Minimal
 PanelShow Hidden Whole Mark
 PickedKind Point Place Junction Stop Direction
-PlaceAction RouteTo RouteFrom AddStop AddDestination RemovePoint Direction ClearDirection AddToMarks RemoveFromMarks
+PlaceAction RouteTo RouteFrom AddStop AddDestination RemovePoint Direction ClearDirection AddToMarks RemoveFromMarks ByPoints
+RouteEnd Start Finish Next
 SettingsRow OutingScreenGroup Panel Compass ZoomButtons Appearance StartCountdown MapGroup AutoZoom LargeLabels BookmarkNames OutingGroup AutoPause Laps StopConfirmation TurnTaps Voice GpsAccuracy MaxHeartRate RoutingOptions BackLeads SystemGroup Units MobileData HealthConnect Version
 View Light Dark NeonBlue Roadster

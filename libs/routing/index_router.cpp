@@ -73,7 +73,8 @@ uint32_t constexpr kVisitPeriod = 40;
 
 double constexpr kLeapsStageContribution = 0.15;
 double constexpr kCandidatesStageContribution = 0.55;
-double constexpr kAlmostZeroContribution = 1e-7;
+// Of a leg of no length. As many of them as a route may have still add nothing seen to the whole progress.
+double constexpr kAlmostZeroContribution = 1e-9;
 // A* heuristic speed bound for transit; deliberately ignores high-speed rail.
 double constexpr kTransitMaxSpeedKMpH = 60.0;
 
@@ -863,7 +864,10 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
     std::vector<Segment> subroute;
     double contributionCoef = kAlmostZeroContribution;
     if (!AlmostEqualAbs(checkpointsLength, 0.0, 1e-5))
-      contributionCoef = mercator::DistanceOnEarth(startCheckpoint, finishCheckpoint) / checkpointsLength;
+    {
+      contributionCoef =
+          std::max(contributionCoef, mercator::DistanceOnEarth(startCheckpoint, finishCheckpoint) / checkpointsLength);
+    }
 
     AStarSubProgress subProgress(mercator::ToLatLon(startCheckpoint), mercator::ToLatLon(finishCheckpoint),
                                  contributionCoef);

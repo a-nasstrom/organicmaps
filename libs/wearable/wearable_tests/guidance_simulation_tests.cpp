@@ -338,6 +338,46 @@ UNIT_TEST(GuidanceSimulation_ApproachThenRoute)
   TEST(!guidance.IsOnApproach(), ());
 }
 
+// A route from a chosen start planned without a position: the way there comes with the first one, before the guidance
+// starts. Without it the user far away was off the route at once.
+UNIT_TEST(GuidanceSimulation_LateApproach)
+{
+  auto const route = MakeWalk();
+  auto const approach = MakeTrack({Offset(-300, -200), Offset(-300, 0), kWalkStart});
+  GpsSimulation simulation;
+  auto fixes = Simulate(*approach, simulation);
+  auto const along = Simulate(*route, simulation);
+  fixes.insert(fixes.end(), along.begin(), along.end());
+  auto const follow = [&fixes](Guidance & guidance)
+  {
+    size_t starts = 0, off = 0;
+    bool finished = false;
+    for (auto const & fix : fixes)
+    {
+      auto const state = guidance.Update(fix);
+      starts += state.m_routeStarted ? 1 : 0;
+      off += state.m_offRoute ? 1 : 0;
+      finished |= state.m_finished;
+    }
+    return std::tuple(starts, off > 0, finished);
+  };
+
+  Guidance without(route, VehicleType::Pedestrian);
+  TEST(std::get<1>(follow(without)), ("Off the route"));
+
+  Guidance guidance(route, VehicleType::Pedestrian);
+  double const seconds = guidance.GetPlannedArrivalSeconds();
+  double const meters = guidance.GetRoute().GetTotalDistanceMeters();
+  // No way found from there: the route is as it was.
+  guidance.OnApproachBuilt(RouterResultCode::RouteNotFound, nullptr);
+  TEST(!guidance.IsOnApproach(), ());
+  guidance.OnApproachBuilt(RouterResultCode::NoError, approach);
+  TEST(guidance.IsOnApproach(), ());
+  TEST_EQUAL(guidance.GetRoute().GetTotalDistanceMeters(), meters, ());
+  TEST_ALMOST_EQUAL_ABS(guidance.GetPlannedArrivalSeconds(), seconds + approach->GetTotalTimeSec(), 1.0, ());
+  TEST(follow(guidance) == std::tuple(size_t{1}, false, true), ());
+}
+
 UNIT_TEST(GuidanceSimulation_StartReachedAnotherWay)
 {
   // The approach goes round by the west; the user walks straight to the start instead: the route begins there.
@@ -2306,6 +2346,57 @@ UNIT_TEST(GuidanceSimulation_ArrivesAfterTheWholeRound)
   double const left = LeftAtTheArrival(switchback, Offset(0, 0), false);
   TEST_GREATER(left, 100, ());
   TEST_LESS(left, 160, ());
+}
+
+// The same of a route by the roads back to its start, made in the route's overview (route_ends.hpp): through a stop, by
+// the way it came, from the start itself and from a little after it. Meters left are of the way walked.
+UNIT_TEST(GuidanceSimulation_RoundRouteRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  auto const start = mercator::FromLatLon(46.6320, 14.2890);
+  auto const stop = mercator::FromLatLon(46.6345, 14.2800);
+  auto const other = mercator::FromLatLon(46.6313, 14.2860);
+  for (auto const & points : {std::vector{start, stop, start}, std::vector{start, stop, other, start}})
+  {
+    std::shared_ptr<Route> route;
+    TEST_EQUAL(builder.Build(VehicleType::Pedestrian, points, route), RouterResultCode::NoError, ());
+    double const total = route->GetTotalDistanceMeters();
+    TEST_GREATER(total, 1500, ());
+    auto const & line = route->GetPoly().GetPoints();
+    for (size_t const first : {size_t{0}, size_t{2}})
+    {
+      std::vector<m2::PointD> const way(line.begin() + static_cast<ptrdiff_t>(first), line.end());
+      double length = 0;
+      for (size_t i = 1; i < way.size(); ++i)
+        length += mercator::DistanceOnEarth(way[i - 1], way[i]);
+      Guidance guidance(route, VehicleType::Pedestrian);
+      double walked = 0;
+      std::optional<m2::PointD> last;
+      std::optional<double> finishedAt;
+      for (auto const & fix : Simulate(way, 1.4, GpsSimulation()))
+      {
+        auto const position = mercator::FromLatLon(fix.m_latitude, fix.m_longitude);
+        walked += last ? mercator::DistanceOnEarth(*last, position) : 0;
+        last = position;
+        if (guidance.Update(fix).m_finished)
+        {
+          finishedAt = walked;
+          break;
+        }
+      }
+      TEST(finishedAt, (points.size(), first));
+      TEST_LESS(std::abs(length - *finishedAt), 80, (points.size(), first, total));
+    }
+  }
 }
 }  // namespace guidance_simulation_tests
 namespace guidance_simulation_tests

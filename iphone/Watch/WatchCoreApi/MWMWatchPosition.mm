@@ -73,6 +73,7 @@ SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, Direction);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ClearDirection);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddToMarks);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemoveFromMarks);
+SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ByPoints);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StartCountdown);
@@ -163,19 +164,24 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 + (NSArray<NSNumber *> *)placeActionsInPhase:(MWMWatchOutingPhase)phase
                                    recording:(BOOL)isRecording
                                   alongTrack:(BOOL)isAlongTrack
-                          addingDestinations:(BOOL)isAddingDestinations
+                                   wantedEnd:(NSNumber *)wantedEnd
                                   routePoint:(BOOL)isRoutePoint
                              directionTarget:(BOOL)isDirectionTarget
                                   phoneRoute:(BOOL)hasPhoneRoute
                                       marked:(BOOL)isMarked
+                                    byPoints:(BOOL)canGoByPoints
+                                      onPage:(BOOL)isOnPage
 {
+  auto const end = wantedEnd ? std::optional(static_cast<wearable::RouteEnd>(wantedEnd.intValue)) : std::nullopt;
   return Numbers(wearable::screen::GetPlaceActions({.m_phase = static_cast<wearable::screen::OutingPhase>(phase),
                                                     .m_isRecording = static_cast<bool>(isRecording),
                                                     .m_isAlongTrack = static_cast<bool>(isAlongTrack),
-                                                    .m_isAddingDestinations = static_cast<bool>(isAddingDestinations),
+                                                    .m_wantedEnd = end,
                                                     .m_isRoutePoint = static_cast<bool>(isRoutePoint),
                                                     .m_isDirectionTarget = static_cast<bool>(isDirectionTarget),
                                                     .m_hasPhoneRoute = static_cast<bool>(hasPhoneRoute),
+                                                    .m_canGoByPoints = static_cast<bool>(canGoByPoints),
+                                                    .m_isOnPage = static_cast<bool>(isOnPage),
                                                     .m_isMarked = static_cast<bool>(isMarked)}));
 }
 
@@ -191,6 +197,11 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
   for (CLLocation * other in stops)
     points.push_back(point(other));
   return static_cast<NSInteger>(wearable::GetStopIndex(point(start), points, point(finish), point(stop)));
+}
+
++ (NSString *)letterOfStop:(NSUInteger)index startMarked:(BOOL)isStartMarked
+{
+  return @(wearable::GetStopLetter(index, isStartMarked).c_str());
 }
 
 + (NSArray<NSNumber *> *)settings
@@ -250,7 +261,7 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 @end
 
 // A color added to the core's look is added here too.
-static_assert(wearable::kLookColorsCount == 33);
+static_assert(wearable::kLookColorsCount == 34);
 
 @implementation MWMWatchLook
 
@@ -292,6 +303,7 @@ static_assert(wearable::kLookColorsCount == 33);
     _positionRim = look.m_positionRim;
     _stop = look.m_stop;
     _stopLetter = look.m_stopLetter;
+    _start = look.m_start;
     _progressDone = look.m_progressDone;
   }
   return self;

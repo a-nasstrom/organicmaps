@@ -417,6 +417,8 @@ final class MapModel: NSObject, ObservableObject {
   private var highlightedTrail = [WatchMapTrack]()
   private var selectionMark: WatchMapBookmark?
   private var stopMarks = [WatchMapBookmark]()
+  /// Of a route by points.
+  private var draftMarks = [WatchMapBookmark]()
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   private var isNavigating = false
@@ -510,6 +512,8 @@ final class MapModel: NSObject, ObservableObject {
   @Published fileprivate(set) var isLocationDenied = false
   /// Denied to every app: the switch of the whole watch is off.
   @Published fileprivate(set) var isLocationSwitchedOff = false
+  /// Positions are to come, sooner or later.
+  @Published fileprivate(set) var mayLocate = false
   /// What waits for the location access (`canLocate`).
   fileprivate var afterLocation: (() -> Void)?
   @Published var isTellingLocationOff = false
@@ -560,6 +564,7 @@ final class MapModel: NSObject, ObservableObject {
     // The system asks after the app's note (RootScreen).
     isAskingLocation = locationManager.authorizationStatus == .notDetermined
     isLocationDenied = Self.isDenied(locationManager.authorizationStatus)
+    mayLocate = Self.isAllowed(locationManager.authorizationStatus)
     updateLocating()
     accuracyFollower.onLocation = { [weak self] in self?.didUpdateAccuracy($0) }
     for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
@@ -930,6 +935,8 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
   private var shownRoute: [(Double, Double)]?
+  /// Its chosen start and its stops.
+  private var routePoints = [(Double, Double)]()
 
   /// When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
   private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
@@ -1156,6 +1163,14 @@ final class MapModel: NSObject, ObservableObject {
     saveState()
   }
 
+  /// As the user had it before a route was shown whole.
+  func show(_ coordinate: CLLocationCoordinate2D, zoom: Double) {
+    show(coordinate)
+    self.zoom = zoom
+    requestRender()
+    saveState()
+  }
+
   /// The map's one slide: to where its center goes, a new one in place of the one going on. Two at once would add up.
   private var slide: (end: CLLocationCoordinate2D, task: Task<Void, Never>)?
 
@@ -1271,11 +1286,12 @@ final class MapModel: NSObject, ObservableObject {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
   }
 
-  /// Shows a route whole, its start and finish (the first and the last point) clear of the controls over the map
-  /// (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its overview).
+  /// Shows a route whole, its ends (the first and the last point), its chosen start and its stops clear of the controls
+  /// over the map (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its
+  /// overview).
   func showRoute(_ latLons: [(Double, Double)]) {
     guard let first = latLons.first, let last = latLons.last else { return }
-    show(latLons, ends: [first.0, first.1, last.0, last.1])
+    show(latLons, marks: [first, last] + routePoints)
   }
 
   func showWholeRoute() {
@@ -1287,7 +1303,8 @@ final class MapModel: NSObject, ObservableObject {
   func setPlanned(_ points: [CLLocationCoordinate2D], isWhole: Bool) {
     if !points.isEmpty, isWhole {
       followsAfterPlan = isFollowing || followsAfterPlan
-      showRoute(points.map { ($0.latitude, $0.longitude) })
+      let latLons = points.map { ($0.latitude, $0.longitude) }
+      show(latLons, marks: latLons)
       return
     }
     if points.isEmpty, followsAfterPlan, shownRoute == nil, fitted != nil {
@@ -1298,17 +1315,17 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Shows bookmarks, a track or a trail whole, all of it clear of the controls (review 6 P1-8).
   func show(_ latLons: [(Double, Double)]) {
-    show(latLons, ends: [])
+    show(latLons, marks: [])
   }
 
-  private func show(_ latLons: [(Double, Double)], ends: [Double]) {
+  private func show(_ latLons: [(Double, Double)], marks: [(Double, Double)]) {
     guard !latLons.isEmpty else { return }
     endPicking()
     stopSlide()
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
-                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime,
+                    marks: marks.flatMap { [$0.0, $0.1] }, shownAt: ProcessInfo.processInfo.systemUptime,
                     fitAt: ProcessInfo.processInfo.systemUptime)
     focus = nil
     isFollowing = false
@@ -1326,7 +1343,7 @@ final class MapModel: NSObject, ObservableObject {
       self.fitted = fitted
     }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
-                         marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx,
+                         marks: fitted.marks.map { NSNumber(value: $0) }, controls: controlsPx,
                          freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale, isOuting: isOuting,
                          isBicycle: zoomsAsBicycle, tiltSetting: tiltSetting)
     isFitting = true
@@ -1348,8 +1365,8 @@ final class MapModel: NSObject, ObservableObject {
   private struct Fitted {
     var southWest: CLLocationCoordinate2D
     var northEast: CLLocationCoordinate2D
-    /// The first and the last point, latitudes and longitudes: kept clear of the controls.
-    var ends: [Double]
+    /// Of a route, latitudes and longitudes: kept clear of the controls.
+    var marks: [Double]
     var shownAt: TimeInterval
     /// Fitted last: a layout still going on fits it again within a second, up to 3 s after it was shown.
     var fitAt: TimeInterval
@@ -1364,7 +1381,7 @@ final class MapModel: NSObject, ObservableObject {
   private var followsAfterPlan = false
   private var isFitting = false
   /// The selected place or the pin, until the user moves the map: clear of the controls that come with it.
-  private var focus: (coordinate: CLLocationCoordinate2D, setAt: TimeInterval)?
+  private var focus: (coordinate: CLLocationCoordinate2D, movesLeast: Bool, setAt: TimeInterval)?
 
   /// Whether a place's name is seen whole there on the screen, in pixels, or hidden: beside the panel and under the
   /// clock, the band of the controls over the whole top; not under the position's mark or the minimal panel.
@@ -1411,9 +1428,10 @@ final class MapModel: NSObject, ObservableObject {
       || MWMWatchMap.followsControls(secondsAfterFit: now - fitted.fitAt, secondsAfterShown: now - fitted.shownAt)
   }
 
-  func setFocus(_ coordinate: CLLocationCoordinate2D?) {
+  /// `movesLeast`: points are put one after another, the map stays where the user has it as far as it can.
+  func setFocus(_ coordinate: CLLocationCoordinate2D?, movesLeast: Bool = false) {
     stopSlide()
-    focus = coordinate.map { ($0, ProcessInfo.processInfo.systemUptime) }
+    focus = coordinate.map { ($0, movesLeast, ProcessInfo.processInfo.systemUptime) }
     if coordinate != nil {
       fitted = nil
     }
@@ -1484,8 +1502,9 @@ final class MapModel: NSObject, ObservableObject {
   private func keepFocusClear(waitsForCard: Bool = false) {
     guard let focus, let map, sizePx.width > 0 else { return }
     let point = screenPointPx(of: focus.coordinate, map: map, camera: slide == nil ? camera : slidCamera)
-    let move = MWMWatchMap.move(of: point, controls: controlsPx, freeAreaPx: freeAreaPx, sizePx: sizePx,
-                                pxPerPoint: scale)
+    let move = focus.movesLeast
+      ? MWMWatchMap.leastMove(of: point, controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
+      : MWMWatchMap.move(of: point, controls: controlsPx, freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale)
     guard move != .zero else { return }
     stopFollowing()
     startSlide(to: centerShowing(focus.coordinate, at: CGPoint(x: point.x + move.x, y: point.y + move.y), map: map,
@@ -1535,15 +1554,17 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks); the segments over the `ground` dashed;
-  /// `name` of a trail or a track. A new one is shown whole unless it is the route the user changed (`isWhole`).
-  func setRoute(_ state: WatchRouteState, breaks: [Double], ground: [NSNumber], name: String, isNew: Bool,
-                isWhole: Bool) {
+  /// `name` of a trail or a track; `points`, its chosen start and its stops. A new one is shown whole unless it is the
+  /// route the user changed (`isWhole`).
+  func setRoute(_ state: WatchRouteState, breaks: [Double], ground: [NSNumber], name: String,
+                points: [CLLocationCoordinate2D], isNew: Bool, isWhole: Bool) {
     let latLons = state.polyline?.coordinates
     let meters = breaks.map { NSNumber(value: $0) }
     let core = core
     queue.async { core.map?.setRouteLatLons(latLons, breaks: meters, ground: ground, name: name) }
     let startsNavigation = state.isNavigating && !isNavigating
     shownRoute = state.isNavigating ? nil : state.polyline?.latLons
+    routePoints = points.map { ($0.latitude, $0.longitude) }
     if state.isNavigating != isNavigating {
       glideInPlace()
     }
@@ -1612,17 +1633,32 @@ final class MapModel: NSObject, ObservableObject {
   /// The stops of the route, numbered in their order as on the phone, its start when it is not the user and its finish
   /// while it waits for a start; the `planned` one has the flag before its route is built.
   func setStops(_ coordinates: [CLLocationCoordinate2D], start: CLLocationCoordinate2D?,
-                finish: CLLocationCoordinate2D?, planned: CLLocationCoordinate2D?) {
+                finish: CLLocationCoordinate2D?, planned: CLLocationCoordinate2D?, wasStartMarked: Bool) {
     // The phone's colors of intermediate and start route points.
     let startColor: UInt32 = 0xFF1E_96F0
     let finishColor: UInt32 = 0xFF4C_AF50
     stopMarks = coordinates.enumerated().map {
-      WatchMapBookmark(coordinate: $1, argb: Navigator.stopArgb, name: Navigator.letter(ofStop: $0), routePoint: true)
+      WatchMapBookmark(coordinate: $1, argb: Navigator.stopArgb,
+                       name: WatchLists.letter(ofStop: UInt($0), isStartMarked: start != nil || wasStartMarked),
+                       routePoint: true)
     } + [start.map { WatchMapBookmark(coordinate: $0, argb: startColor, name: "A", routePoint: true) },
          finish.map { WatchMapBookmark(coordinate: $0, argb: finishColor, name: "B", routePoint: true) },
          planned.map {
            WatchMapBookmark(coordinate: $0, argb: finishColor, name: "", routePoint: true, shape: .finish)
          }].compactMap { $0 }
+    updateTracks()
+  }
+
+  /// The letters of a route by points and the legs between them.
+  func setDraft(marks: [WatchDraftMark], lines: [WatchDraftLine]) {
+    guard !marks.isEmpty || !draftMarks.isEmpty else { return }
+    draftMarks = marks.map {
+      let mark = WatchMapBookmark(coordinate: $0.coordinate, argb: Navigator.stopArgb, name: $0.letter, routePoint: true)
+      mark.isChosen = $0.isChosen
+      return mark
+    }
+    let core = core
+    queue.async { core.map?.setDraft(lines) }
     updateTracks()
   }
 
@@ -1644,6 +1680,15 @@ final class MapModel: NSObject, ObservableObject {
     var place: WatchPlace?
     /// From the point to the object's icon or label, 0 on it.
     var placeDistanceMeters = 0.0
+
+    /// On its icon, not within the fingertip a long tap allows (our choice: about the icon's half).
+    var touchedPlace: WatchPlace? {
+      placeDistanceMeters <= radiusMeters * 0.35 ? place : nil
+    }
+
+    func meters(ofPoints points: CGFloat) -> Double {
+      radiusMeters * points / fingertip
+    }
   }
 
   private static let fingertip: CGFloat = 22
@@ -1725,7 +1770,7 @@ final class MapModel: NSObject, ObservableObject {
 
   private func updateTracks() {
     let tracks = collectionTracks + highlightedTrail
-    let bookmarks = collectionBookmarks + stopMarks + [selectionMark].compactMap { $0 }
+    let bookmarks = collectionBookmarks + stopMarks + draftMarks + [selectionMark].compactMap { $0 }
     let core = core
     queue.async { core.map?.setTracks(tracks, bookmarks: bookmarks) }
     requestRender()
@@ -2685,8 +2730,7 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Set once: each set would redraw the views watching it.
   fileprivate func updateLocating() {
-    let isLocating = myLocation == nil
-      && [.authorizedAlways, .authorizedWhenInUse].contains(locationManager.authorizationStatus)
+    let isLocating = myLocation == nil && Self.isAllowed(locationManager.authorizationStatus)
     if isLocating != self.isLocating {
       self.isLocating = isLocating
     }
@@ -2869,6 +2913,10 @@ extension MapModel {
     status == .denied || status == .restricted
   }
 
+  fileprivate static func isAllowed(_ status: CLAuthorizationStatus) -> Bool {
+    status == .authorizedAlways || status == .authorizedWhenInUse
+  }
+
   /// Asked away from the main thread, which it may hold up.
   private nonisolated static func areLocationServicesOn() async -> Bool {
     CLLocationManager.locationServicesEnabled()
@@ -2893,6 +2941,8 @@ extension MapModel {
 
   private func didChangeAuthorization(_ status: CLAuthorizationStatus) {
     isLocationDenied = Self.isDenied(status)
+    // With the switch of the whole watch off it is denied too.
+    mayLocate = Self.isAllowed(status)
     Task { isLocationSwitchedOff = await !Self.areLocationServicesOn() }
     updateLocating()
     // Told also at the launch, before any answer.

@@ -2,6 +2,7 @@
 
 #include "wearable/guidance.hpp"
 #include "wearable/look.hpp"
+#include "wearable/route_draft.hpp"
 
 #include "cpu_render/display_list.hpp"
 
@@ -12,6 +13,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace wearable
@@ -36,6 +38,8 @@ enum class MarkShape
   Halo,
   // The finish of a route being built, without its line yet: the route's own flag. Of a route point only.
   Finish,
+  // Of a frame only: a disc without a sign, a letter comes over it.
+  Plain,
 };
 
 std::string DebugPrint(MarkShape shape);
@@ -50,6 +54,8 @@ struct UserMark
   // letter) inside.
   bool m_routePoint = false;
   MarkShape m_shape = MarkShape::Dot;
+  // Of a route point: larger, with a ring, what is done next is done with it.
+  bool m_isChosen = false;
 };
 
 // Tracks, bookmarks and the route of one frame in screen pixels, in draw order. Drawn over the map
@@ -123,6 +129,8 @@ public:
   // The approach to the route's start (Guidance), drawn apart from the route: dashed in its own color, not
   // to be taken for the route. An empty polyline clears it.
   void SetApproach(std::vector<m2::PointD> && polyline) { m_approach = std::move(polyline); }
+  // The legs of a route by points (RouteDraft::GetLines), in the route's color. Empty lines clear them.
+  void SetDraft(std::vector<DraftLine> && lines) { m_draft = std::move(lines); }
   // The regions of the maps on the watch, as rings: filled zoomed out, below the zoom of the country maps, to
   // see where the maps are; their outer edge dashed at every zoom, to see where they end.
   void SetRegions(std::vector<std::vector<m2::PointD>> && rings);
@@ -179,6 +187,7 @@ private:
   std::vector<std::vector<m2::PointD>> m_breaks;
   std::vector<std::vector<m2::PointD>> m_ground;
   std::vector<m2::PointD> m_approach;
+  std::vector<DraftLine> m_draft;
   std::vector<std::vector<m2::PointD>> m_regions;
   std::vector<std::vector<m2::PointD>> m_regionsOutline;
 };

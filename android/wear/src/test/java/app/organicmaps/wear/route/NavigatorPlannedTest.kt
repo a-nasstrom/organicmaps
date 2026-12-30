@@ -6,6 +6,7 @@ import android.content.Context
 import android.location.Location
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.RouteEndsNative
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearMapNative
@@ -13,11 +14,15 @@ import app.organicmaps.wear.map.MapFit
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.ui.RouteStep
+import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 import app.organicmaps.wear.ui.goBack
+import app.organicmaps.wear.ui.step
+import app.organicmaps.wear.ui.wantedAction
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -55,7 +60,13 @@ class NavigatorPlannedTest {
         })
     private val natives = mutableListOf<MockedStatic<*>>()
     private lateinit var navigator: Navigator
+    private val locationListeners = ArrayList<(Location) -> Unit>()
     private val first = route(14.31f)
+    private val island = Navigator.Point("Island", 46.60, 14.20)
+
+    // The core's answers.
+    private var ends = RoutePoints(null, emptyList(), null)
+    private var reversed: RoutePoints? = null
 
     @Before
     fun plan() {
@@ -63,8 +74,17 @@ class NavigatorPlannedTest {
         natives += told(RouterNative::class.java, light, "nativeIsPositionFreshForStart" to true)
         natives += told(WearMapNative::class.java, "nativeStopIndex" to 0, "nativeMayRemoveStop" to true)
         natives += mockStatic(SessionNative::class.java)
+        natives +=
+            mockStatic(RouteEndsNative::class.java) { call ->
+                when (call.method.name) {
+                    "nativeSet" -> ends.bytes()
+                    "nativeReversed" -> reversed?.bytes() ?: ByteArray(0)
+                    else -> RETURNS_DEFAULTS.answer(call)
+                }
+            }
         `when`(model.fit).thenReturn(mock(MapFit::class.java))
         `when`(model.myPosition()).thenReturn(46.62 to 14.30)
+        `when`(model.locationListeners).thenReturn(locationListeners)
         navigator =
             Navigator(
                 ApplicationProvider.getApplicationContext<Context>(),
@@ -85,10 +105,8 @@ class NavigatorPlannedTest {
         natives.forEach { it.close() }
     }
 
-    private fun route(lon: Float): RouteData {
-        val approach = Approach(FloatArray(0), 0.0, 0.0)
-        return RouteData(floatArrayOf(46.62f, 14.30f, 46.63f, lon), 1000.0, 900.0, approach, null, null)
-    }
+    private fun route(lon: Float, approach: Approach = Approach(FloatArray(0), 0.0, 0.0)): RouteData =
+        RouteData(floatArrayOf(46.62f, 14.30f, 46.63f, lon), 1000.0, 900.0, approach, null, null)
 
     private fun told(result: BuildResult) = builds.last().invoke(result)
 
@@ -114,9 +132,118 @@ class NavigatorPlannedTest {
         assertTrue(navigator.canStart)
     }
 
+    // After the finish, which the core makes the last stop.
+    private fun addIsland() {
+        val now = navigator.routePoints
+        ends = RoutePoints(now.start, now.stops + listOfNotNull(now.finish), island)
+        navigator.setEnd(RouteEnd.NEXT, EndChoice.ON_MAP, island)
+    }
+
+    private fun names(points: RoutePoints?) =
+        listOf(points?.start?.name) + points?.stops.orEmpty().map { it.name } + points?.finish?.name
+
     private fun routerCalls(): List<String> {
         val calls = mockingDetails(navigator.router).invocations.map { it.method.name }
         return calls.filter { it in setOf("putAside", "dropAside", "takeBack") }
+    }
+
+    /** The stops keep their letters on the way: the start they came after is not on the map any more. */
+    @Test
+    fun goingFromAMarkedStart() {
+        followFirst()
+        assertFalse(navigator.wasStartMarked)
+        navigator.cancel()
+        planFirst()
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        built(first)
+        assertFalse(navigator.wasStartMarked)
+        navigator.start()
+        assertNull(navigator.startPoint)
+        assertTrue(navigator.wasStartMarked)
+        navigator.cancel()
+        assertFalse(navigator.wasStartMarked)
+    }
+
+    /** The first position, or a next one. */
+    private fun locate() {
+        `when`(model.myPosition()).thenReturn(46.60 to 14.30)
+        val location = Location("gps")
+        locationListeners.forEach { it(location) }
+    }
+
+    private fun planFromAStartWithoutAPosition() {
+        `when`(model.myPosition()).thenReturn(null)
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        navigator.routeTo("Lendhafen", 46.63, 14.31)
+        built(late)
+    }
+
+    private val late = route(14.31f).apply { isApproachKnown = false }
+    private val withApproach =
+        route(14.31f, Approach(floatArrayOf(46.60f, 14.30f, 46.62f, 14.30f), 2200.0, 1800.0))
+
+    // What the router tells of the way to the start.
+    @Suppress("UNCHECKED_CAST")
+    private fun found(route: RouteData, by: (Nothing?) -> Unit = builds.last()) = (by as (Any?) -> Unit).invoke(route)
+
+    /** From a chosen start planned without a position: the way there comes with the first one, once. */
+    @Test
+    fun theApproachComesWithThePosition() {
+        planFromAStartWithoutAPosition()
+        assertSame(late, navigator.route)
+        val before = builds.size
+        locate()
+        locate()
+        assertEquals(before + 1, builds.size)
+        assertEquals(Navigator.Phase.PREVIEW, navigator.phase)
+        found(withApproach)
+        assertSame(withApproach, navigator.route)
+        assertEquals("Kardinalplatz", navigator.startPoint?.name)
+        locate()
+        assertEquals(before + 1, builds.size)
+    }
+
+    /** The position came while the route was built, then another one was asked for. */
+    @Test
+    fun theApproachComesAfterTheRoute() {
+        `when`(model.myPosition()).thenReturn(null)
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        navigator.routeTo("Lendhafen", 46.63, 14.31)
+        locate()
+        val before = builds.size
+        built(late)
+        assertEquals(before + 1, builds.size)
+        val approach = builds.last()
+        navigator.addStop("Kreuzbergl", 46.625, 14.305)
+        found(withApproach, by = approach)
+        assertSame("Not the way of the route planned meanwhile", late, navigator.route)
+        built(first)
+        assertSame(first, navigator.route)
+        assertEquals("Built with it", before + 2, builds.size)
+    }
+
+    /** Go before the way to the start is there: the guidance starts with it. */
+    @Test
+    fun theGuidanceWaitsForTheApproach() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        planFromAStartWithoutAPosition()
+        locate()
+        navigator.start()
+        assertEquals(Navigator.Phase.PREVIEW, navigator.phase)
+        assertTrue(navigator.isWaitingForPosition)
+        found(withApproach)
+        assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
+        assertSame(withApproach, navigator.route)
+        // The wait given up meanwhile.
+        navigator.cancel()
+        planFromAStartWithoutAPosition()
+        locate()
+        navigator.start()
+        navigator.cancelWaitingForPosition()
+        found(withApproach)
+        assertEquals(Navigator.Phase.PREVIEW, navigator.phase)
+        assertSame(withApproach, navigator.route)
     }
 
     @Test
@@ -142,10 +269,80 @@ class NavigatorPlannedTest {
         assertEquals(1, navigator.shownStops.size)
         failed()
         assertFirst()
-        navigator.appendDestination("Island", 46.60, 14.20)
+        addIsland()
         assertEquals("Island", navigator.destination?.name)
         failed()
         assertFirst()
+    }
+
+    /** The points it was made of are on the map again as they were in it. */
+    @Test
+    fun aRouteClosedLeavesItsPoints() {
+        planFirst()
+        assertNull(navigator.pointsLeft)
+        navigator.cancel()
+        assertEquals(listOf(null, "Kreuzbergl", "Lendhafen"), names(navigator.takePointsLeft()))
+        assertNull(navigator.takePointsLeft())
+        navigator.setStart(island)
+        navigator.plan(Navigator.Point("Graz", 47.07, 15.43), listOf(Navigator.Point("Lendhafen", 46.63, 14.31)))
+        failed()
+        assertEquals(Navigator.Phase.IDLE, navigator.phase)
+        assertEquals(listOf("Island", "Lendhafen", "Graz"), names(navigator.takePointsLeft()))
+        // Not of a route that is no more.
+        assertTrue(navigator.stops.isEmpty())
+    }
+
+    /** Built, it ends on the road; its points are the places asked for. */
+    @Test
+    fun aRouteLeavesThePlacesAskedFor() {
+        navigator.routeTo("Lendhafen", 46.6301, 14.3102)
+        built(route(14.31f))
+        assertEquals(14.31, navigator.destination?.lon ?: 0.0, 1e-5)
+        assertEquals(46.6301 to 14.3102, navigator.routePoints.finish?.let { it.lat to it.lon })
+    }
+
+    @Test
+    fun theCrossOfAnEndWantedKeepsTheRoute() {
+        planFirst()
+        navigator.wantedEnd = RouteEnd.START
+        assertEquals(Navigator.PointKind.START, navigator.wantedPoint)
+        assertEquals(PlaceAction.ROUTE_FROM, navigator.wantedAction)
+        assertEquals(RouteStep.Ask(Navigator.PointKind.START), navigator.step(canLocate = true))
+        // Where a new start leads to.
+        assertEquals(46.625 to 14.305, navigator.wayFrom)
+        navigator.stopAsking()
+        assertNull(navigator.wantedAction)
+        assertFirst()
+        navigator.wantedEnd = RouteEnd.NEXT
+        assertEquals(PlaceAction.ADD_DESTINATION, navigator.wantedAction)
+        assertEquals(Navigator.PointKind.FINISH, navigator.wantedPoint)
+        addIsland()
+        assertNull(navigator.wantedEnd)
+        assertEquals(listOf("Kreuzbergl", "Lendhafen"), navigator.stops.map { it.name })
+    }
+
+    @Test
+    fun aStartWithoutAFinishWaitsForAnother() {
+        navigator.setStart(island)
+        navigator.routeTo("Lendhafen", 46.63, 14.31)
+        built(first)
+        navigator.removeFinish()
+        assertEquals(Navigator.Phase.IDLE, navigator.phase)
+        assertEquals("Island", navigator.startPoint?.name)
+        assertEquals(Navigator.PointKind.FINISH, navigator.wantedPoint)
+        assertEquals(listOf("Island", null), names(navigator.takePointsLeft()))
+    }
+
+    @Test
+    fun aRouteOfPointsIsTurnedByTheCore() {
+        planFirst()
+        assertFalse(navigator.canReverse)
+        reversed = RoutePoints(null, listOf(Navigator.Point("Lendhafen", 46.63, 14.31)), island)
+        assertTrue(navigator.canReverse)
+        navigator.reverse()
+        assertEquals(Navigator.Phase.BUILDING, navigator.phase)
+        assertEquals("Island", navigator.destination?.name)
+        assertEquals(listOf("Lendhafen"), navigator.stops.map { it.name })
     }
 
     @Test
@@ -288,7 +485,7 @@ class NavigatorPlannedTest {
                 { navigator.addStop("Island", 46.60, 14.20) },
                 { navigator.removeStop(navigator.stops.first()) },
                 { navigator.moveStop(navigator.stops.first(), 1) },
-                { navigator.appendDestination("Island", 46.60, 14.20) },
+                ::addIsland,
                 { navigator.removeFinish() },
                 { navigator.changeType(RouteType.PEDESTRIAN) },
                 { navigator.routeFrom("Island", 46.60, 14.20) },

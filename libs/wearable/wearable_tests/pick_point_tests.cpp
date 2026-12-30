@@ -107,6 +107,19 @@ UNIT_TEST(PickPoint_StopGoesWhereTheWayGrowsLeast)
   TEST_EQUAL(GetStopIndex(start, {at(2, 0), at(2, 2), at(0, 2)}, start, at(-0.2, 1)), 3, ());
 }
 
+UNIT_TEST(PickPoint_StopLetter)
+{
+  // From the user the first stop is the first point marked.
+  TEST_EQUAL(GetStopLetter(0, false /* isStartMarked */), "A", ());
+  TEST_EQUAL(GetStopLetter(2, false), "C", ());
+  TEST_EQUAL(GetStopLetter(25, false), "Z", ());
+  TEST_EQUAL(GetStopLetter(26, false), "27", ());
+  // After the start's A.
+  TEST_EQUAL(GetStopLetter(0, true), "B", ());
+  TEST_EQUAL(GetStopLetter(24, true), "Z", ());
+  TEST_EQUAL(GetStopLetter(25, true), "27", ());
+}
+
 UNIT_TEST(PickPoint_Detail)
 {
   auto const units = measurement_utils::GetMeasurementUnits();

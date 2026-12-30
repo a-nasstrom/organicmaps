@@ -109,7 +109,7 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
 
 /** Where the phone's route goes and how long it is; its length alone when the phone names no place (an older phone). */
 internal fun phoneRouteSummary(destination: String?, distance: String): String =
-    if (destination.isNullOrBlank()) distance else "$destination · $distance"
+    if (destination.isNullOrBlank()) distance else "$destination • $distance"
 
 /** The phone navigates and its route is shown, the watch's own route aside. */
 internal val AppState.isPhoneGuiding: Boolean

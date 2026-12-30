@@ -95,11 +95,13 @@ UNIT_TEST(Look_StopAsOnTheMap)
   {
     TEST(HasPlainMarks(view), (view));
     TEST_EQUAL(GetLook(view).m_stop, GetLook(view).m_route, (view));
+    TEST_EQUAL(GetLook(view).m_start, GetLook(view).m_stop, (view));
   }
   for (uint8_t i = 0; i < static_cast<uint8_t>(View::Count); ++i)
   {
     auto const & look = GetLook(static_cast<View>(i));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_stop, look.m_panel), 3, (i));
+    TEST_GREATER_OR_EQUAL(Contrast(look.m_start, look.m_panel), 3, (i));
   }
 }
 

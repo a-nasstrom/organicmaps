@@ -74,6 +74,9 @@ std::optional<PickStop> GetNearestStop(std::vector<PickStop> const & stops, m2::
 // lengthens least, in straight lines.
 size_t GetStopIndex(m2::PointD const & start, std::vector<m2::PointD> const & stops, m2::PointD const & finish,
                     m2::PointD const & stop);
+// Of the stop on the map and wherever it is told: the first point marked is A, a chosen start or else the first stop;
+// a number after Z.
+std::string GetStopLetter(size_t index, bool isStartMarked);
 
 // While the map moves, what is under the mark is looked for this often at most.
 double constexpr kPickStepSeconds = 0.15;

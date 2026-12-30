@@ -91,7 +91,7 @@ struct SearchResultsScreen: View {
       // The kind and the address, as the phone's second line.
       let details = [found.name.isEmpty ? "" : found.type, found.address].filter { !$0.isEmpty }
       if !details.isEmpty {
-        MarqueeText(text: details.joined(separator: " · "))
+        MarqueeText(text: details.joined(separator: " • "))
           .font(.footnote)
           .foregroundStyle(.secondary)
       }

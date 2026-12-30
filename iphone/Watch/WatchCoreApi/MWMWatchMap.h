@@ -9,6 +9,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class MWMWatchDraftLine;
+
 /// A composed frame: its pixels, and the center's right of and below its middle.
 typedef struct
 {
@@ -101,6 +103,8 @@ NS_SWIFT_SENDABLE
 /// A point of the route, as the phone draws them: larger, its number or letter inside.
 @property(nonatomic, readonly) BOOL routePoint;
 @property(nonatomic, readonly) MWMWatchMarkShape shape;
+/// A route point the user tapped: larger, in a ring.
+@property(nonatomic, getter=isChosen) BOOL chosen;
 - (instancetype)initWithCoordinate:(CLLocationCoordinate2D)coordinate
                               argb:(uint32_t)argb
                               name:(NSString *)name
@@ -162,6 +166,8 @@ NS_SWIFT_SENDABLE
 - (void)setOutingMarksLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
 - (void)setApproachLatLons:(nullable NSData *)latLons;
+/// The legs of a route by points, in the route's color; none clears them.
+- (void)setDraft:(NSArray<MWMWatchDraftLine *> *)lines;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
 /// What the map tells while a navigation or a recording goes on (wearable::Outing): the user's position,
 /// kCLLocationCoordinate2DInvalid while not known, the screen's width beside the panel and its size. YES when a
@@ -228,7 +234,7 @@ NS_SWIFT_SENDABLE
     NS_SWIFT_NAME(zoomDial(controls:sizePx:pxPerPoint:besidePx:targetPx:circlePx:ownPlacePx:));
 
 /// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`: the marks (a route's
-/// start and finish, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
+/// ends and stops, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
 /// within `freeAreaPx` (wearable::screen::FitOnScreen), on the map leaned back as +tiltOnOuting: tells.
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
@@ -340,6 +346,11 @@ NS_SWIFT_SENDABLE
             freeAreaPx:(CGRect)freeAreaPx
                 sizePx:(CGSize)sizePx
             pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(move(of:controls:freeAreaPx:sizePx:pxPerPoint:));
+/// No farther than it needs (wearable::screen::GetLeastMoveClear).
++ (CGPoint)leastMoveOfPoint:(CGPoint)point
+                   controls:(NSArray<NSNumber *> *)controls
+                     sizePx:(CGSize)sizePx
+                 pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(leastMove(of:controls:sizePx:pxPerPoint:));
 
 /// How the next frames show the map: the direction at the top of the screen in degrees clockwise from
 /// the north (0 is north up), the pixels right of and below the middle of the screen where the center goes: beside

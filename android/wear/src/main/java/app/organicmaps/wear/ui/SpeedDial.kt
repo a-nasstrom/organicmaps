@@ -67,6 +67,7 @@ internal class SpeedDialAction(
 ) {
     /** Beside the button, where the [label] is too long for it. */
     var word = label
+    var isEnabled = true
 }
 
 /**
@@ -78,12 +79,14 @@ internal class SpeedDialContent(
     val label: Int,
     val actions: List<SpeedDialAction>,
     val look: DialLook? = null,
+    /** The gesture of the main action opens it. */
+    val hasMain: Boolean = true,
 )
 
 /**
  * [opener] is the main button's icon while the dial is folded, [disc] what is drawn of a button. A dial that
  * [staysOpen] folds by its main button only: its actions are done again and again, and the map beside them is neither
- * dimmed nor covered, a finger moves it as usual. It has no words and no gesture of a main action.
+ * dimmed nor covered, a finger moves it as usual. It has no words.
  */
 internal class DialLook(
     val opener: Int,
@@ -133,7 +136,7 @@ internal fun BoxScope.Dial(content: SpeedDialContent, places: DialPlaces, isOpen
         val main = if (single.isMain) rememberMainAction(single.label, single.perform) else null
         Disc(single.face(look, places.main), look, at(places.main).overMap(), main, single.perform)
     } else {
-        val main = if (isOpen || look.staysOpen) null else rememberMainAction(content.label) { onOpen(true) }
+        val main = if (!isOpen && content.hasMain) rememberMainAction(content.label) { onOpen(true) } else null
         val face =
             DiscFace(
                 if (isOpen) R.drawable.ic_close else look.opener,
@@ -223,7 +226,7 @@ private fun BoxScope.DialWord(
             modifier =
                 Modifier
                     .background(palette.panel, RoundedCornerShape(WORD_CORNER))
-                    .pointerInput(onClick) { detectTapGestures { onClick() } }
+                    .pointerInput(onClick) { detectTapGestures { if (action.isEnabled) onClick() } }
                     .padding(horizontal = 7.dp, vertical = 3.dp)
                     // The button tells it.
                     .clearAndSetSemantics {},
@@ -237,10 +240,11 @@ private class DiscFace(
     val tint: Color,
     val surface: Color,
     val shift: DpOffset = DpOffset.Zero,
+    val isEnabled: Boolean = true,
 )
 
 private fun SpeedDialAction.face(look: DialLook, place: SpeedDialPlaces.Place) =
-    DiscFace(icon, label, tint, look.colors.surface, place.shift)
+    DiscFace(icon, label, tint, look.colors.surface, place.shift, isEnabled)
 
 // In what a finger needs.
 @Composable
@@ -253,7 +257,7 @@ private fun Disc(face: DiscFace, look: DialLook, modifier: Modifier, main: MainA
                 .clip(look.target)
                 .then(main?.modifier ?: Modifier)
                 .semantics { contentDescription = description }
-                .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
+                .clickable(null, indication = null, face.isEnabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -269,7 +273,7 @@ private fun Disc(face: DiscFace, look: DialLook, modifier: Modifier, main: MainA
                     Icon(
                         painterResource(face.icon),
                         contentDescription = null,
-                        tint = face.tint,
+                        tint = if (face.isEnabled) face.tint else face.tint.copy(alpha = DISABLED_ALPHA),
                         modifier = Modifier.size(look.icon),
                     )
                 }
@@ -372,6 +376,7 @@ private val DISC = 42.dp
 private val ICON = 22.dp
 private const val SCRIM_ALPHA = 0.3f
 private const val EDGE_ALPHA = 0.3f
+private const val DISABLED_ALPHA = 0.4f
 internal const val OPEN_MS = 250
 private const val FADE_MS = 150
 private const val PREFS = "speed_dial"

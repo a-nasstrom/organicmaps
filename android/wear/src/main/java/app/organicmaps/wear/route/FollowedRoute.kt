@@ -29,7 +29,7 @@ internal class FollowedRoute(
      * How its line is entered: [isNearest], at its nearest point, the first of the line, rather than at the start of
      * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one;
      * [breaks], of a way back ([RouteData.breaks]), and [outingName] and [backMark], also of one
-     * ([Navigator.Point]).
+     * ([Navigator.Point]); [isStartMarked], [Navigator.wasStartMarked].
      */
     class Entry(
         val isNearest: Boolean = false,
@@ -37,9 +37,10 @@ internal class FollowedRoute(
         val breaks: DoubleArray = DoubleArray(0),
         val outingName: String? = null,
         val backMark: Int? = null,
+        val isStartMarked: Boolean = false,
     ) {
-        constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?) :
-            this(isNearest, data.approach.line, data.breaks, finish?.outingName, finish?.backMark)
+        constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?, isStartMarked: Boolean) :
+            this(isNearest, data.approach.line, data.breaks, finish?.outingName, finish?.backMark, isStartMarked)
 
         /** For the map. */
         val parts: RouteParts get() = if (breaks.isEmpty()) RouteParts.NONE else RouteParts(breaks)
@@ -118,6 +119,7 @@ internal class FollowedRoute(
                 out.writeBoolean(entry.outingName != null)
                 entry.outingName?.let(out::writeUTF)
                 out.writeInt(entry.backMark ?: NO_MARK)
+                out.writeBoolean(entry.isStartMarked)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -126,7 +128,7 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 8
+        private const val VERSION = 9
         private const val NO_MARK = -1
 
         // SessionNative.nativeResumeCourse's layout.
@@ -158,13 +160,7 @@ internal class FollowedRoute(
                         }
                     // Versions before 3 went on along the line.
                     val isRoads = version >= 3 && input.readBoolean()
-                    val isNearest = version >= 4 && input.readBoolean()
-                    val approach = FloatArray(if (version >= 5) input.readInt() else 0) { input.readFloat() }
-                    val breaks = DoubleArray(if (version >= 6) input.readInt() else 0) { input.readDouble() }
-                    val outingName = if (version >= 7 && input.readBoolean()) input.readUTF() else null
-                    val backMark = if (version >= 8) input.readInt().takeIf { it != NO_MARK } else null
-                    val entry = Entry(isNearest, approach, breaks, outingName, backMark)
-                    FollowedRoute(type, name, latLons, stops, isRoads, entry)
+                    FollowedRoute(type, name, latLons, stops, isRoads, readEntry(input, version))
                         .takeIf { latLons.size >= 4 }
                 }
             } catch (ignored: IOException) {
@@ -172,5 +168,15 @@ internal class FollowedRoute(
                 null
             }
         }
+
+        // Older versions kept less.
+        private fun readEntry(input: DataInputStream, version: Int): Entry = Entry(
+            isNearest = version >= 4 && input.readBoolean(),
+            approach = FloatArray(if (version >= 5) input.readInt() else 0) { input.readFloat() },
+            breaks = DoubleArray(if (version >= 6) input.readInt() else 0) { input.readDouble() },
+            outingName = if (version >= 7 && input.readBoolean()) input.readUTF() else null,
+            backMark = if (version >= 8) input.readInt().takeIf { it != NO_MARK } else null,
+            isStartMarked = version >= 9 && input.readBoolean(),
+        )
     }
 }

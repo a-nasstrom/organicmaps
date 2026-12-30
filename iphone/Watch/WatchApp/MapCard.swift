@@ -29,8 +29,8 @@ struct MapCardPlate: ViewModifier {
   }
 }
 
-/// What a card tells and its one button: blue goes on, green starts, a wait shows the system's spinner in its place, a
-/// download its progress.
+/// What a card tells and its one button: blue goes on, green starts, red removes, a wait shows the system's spinner in
+/// its place, a download its progress.
 struct MapCardContent: Hashable {
   struct Line: Hashable {
     let text: String
@@ -45,6 +45,7 @@ struct MapCardContent: Hashable {
     case progress(Double)
     case goOn(systemImage: String, label: String)
     case start(systemImage: String, label: String)
+    case remove(label: String)
     /// Blue too, as on the place's dial.
     case place(WatchPlaceAction)
 
@@ -62,6 +63,15 @@ struct MapCardContent: Hashable {
   var main: Main?
   /// Not until it is known what the button acts on; the button is there.
   var isKnown = true
+  /// The button has nothing to do now, unlike the words.
+  var isMainEnabled = true
+}
+
+extension MapCardContent {
+  /// Not by Double Tap: too easy to do unseen.
+  var isRemoval: Bool {
+    if case .remove = main { true } else { false }
+  }
 }
 
 /// Two lines of words and one round main button, in the place of the dial of a place's card; the cross is at the
@@ -185,6 +195,8 @@ struct MapCard: View, Animatable {
       button(label, tint: palette.action) { symbol(systemImage) }
     case .start(let systemImage, let label):
       button(label, tint: palette.goodSurface) { symbol(systemImage) }
+    case .remove(let label):
+      button(label, tint: palette.dangerSurface) { symbol("trash") }
     case .place(let action):
       button(action.title(ofRoutePoint: nil), tint: palette.action) { action.icon.image(size: 22) }
     }
@@ -202,8 +214,8 @@ struct MapCard: View, Animatable {
     }
     .buttonStyle(RoundButtonStyle(tint: tint))
     .accessibilityLabel(label)
-    .disabled(!content.isKnown)
-    .mainAction(isMain && content.isKnown)
+    .disabled(!content.isKnown || !content.isMainEnabled)
+    .mainAction(isMain && content.isKnown && content.isMainEnabled && !content.isRemoval)
   }
 }
 
@@ -211,6 +223,8 @@ struct MapCard: View, Animatable {
 enum MapCardKind: Hashable {
   /// Under the mark, while a point is chosen.
   case point
+  /// Points of the map, one after another, to make a route of.
+  case draft
   case trail(ObjectIdentifier)
   case step(RouteStep)
   /// Passed by and left behind: whether to skip it.
@@ -230,6 +244,9 @@ extension AppModel {
   var card: MapCardKind? {
     if map.isPicking {
       return .point
+    }
+    if draft.isOpen {
+      return .draft
     }
     if showsPlaceCard {
       return nil
@@ -264,7 +281,7 @@ extension AppModel {
     selection != nil && !navigator.isBuilding
   }
 
-  /// To the map; from a round trip, to the others found with it.
+  /// To the map, to the points of a route by points there; from a round trip, to the others found with it.
   func goBack(from step: RouteStep) {
     let loop = navigator.goBack(from: step)
     path = loop.map { foundLoops?.loops.contains($0) == true } == true ? [.loop] : []
@@ -274,6 +291,7 @@ extension AppModel {
   func close(_ card: MapCardKind) {
     switch card {
     case .point: map.cancelPicking()
+    case .draft: draft.close()
     case .trail: trailPreview = nil
     case .step(let step):
       goBack(from: step)
@@ -314,6 +332,7 @@ struct OpenMapCard: View {
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var downloader: MapDownloader
+  @EnvironmentObject private var draft: RouteDraft
   @ObservedObject var pick: PointPick
   let kind: MapCardKind?
   /// Its card is the same plate in the same place: the one becomes the other.
@@ -329,6 +348,8 @@ struct OpenMapCard: View {
   @State private var place: Place?
   /// What the download brings: the world maps and the terrain with the first map too (the core's, as on Wear OS).
   @State private var missingMapSize: Int64?
+  /// Of the map a route by points lacks.
+  @State private var draftMapName = ""
 
   var body: some View {
     let asked = Asked(card: kind.map { Shown(kind: $0, content: content(of: $0), panelWidth: panelWidth) },
@@ -345,7 +366,7 @@ struct OpenMapCard: View {
             MapCard(content: shown.content, id: shown.id, isBesidePanel: shown.panelWidth != nil,
                     isMain: app.path.isEmpty && !isLeaving && !isPanelMain(over: shown.kind), share: share,
                     isLeaving: isLeaving, onOpen: onOpen(shown.kind),
-                    openHint: L(shown.kind == .phoneRoute ? "search_show_on_map" : "details")) { onMain(shown.kind) }
+                    openHint: L([.phoneRoute, .draft].contains(shown.kind) ? "search_show_on_map" : "details")) { onMain(shown.kind) }
           }
         }
         .padding(.horizontal, shown.panelWidth == nil ? inset : 0)
@@ -374,6 +395,16 @@ struct OpenMapCard: View {
         missingMapSize = await app.shownSizes([id])[id]
       }
     }
+    .task(id: draftMapId) {
+      draftMapName = ""
+      if let draftMapId {
+        draftMapName = await downloader.map(id: draftMapId)?.name ?? draftMapId
+      }
+    }
+  }
+
+  private var draftMapId: String? {
+    draft.card.flatMap { $0.details == .noMap ? $0.text : nil }
   }
 
   /// The stop the card asks about: the map shows it over the card.
@@ -420,6 +451,7 @@ struct OpenMapCard: View {
   private func onOpen(_ kind: MapCardKind) -> (() -> Void)? {
     switch kind {
     case .point: app.takePicked
+    case .draft: { app.showOnMap(draft.outline) }
     case .trail: { app.trailPreview.map { app.path = [.trail($0.trail)] } }
     case .step(.ready), .step(.starting): { app.path.append(.routeOverview) }
     case .step, .missedStop, .missingMap: nil
@@ -432,6 +464,7 @@ struct OpenMapCard: View {
   private func onMain(_ kind: MapCardKind) {
     switch kind {
     case .point: app.takePicked()
+    case .draft: app.actOnDraft()
     case .trail: app.trailPreview.map { app.route(to: $0.trail) }
     case .step(.ready): navigator.start()
     case .step: app.path = [.search]
@@ -461,6 +494,7 @@ struct OpenMapCard: View {
   private func content(of kind: MapCardKind) -> MapCardContent {
     switch kind {
     case .point: point
+    case .draft: byPoints
     case .trail: trail
     case .step(let step): navigator.cardContent(of: step)
     case .missedStop: missedStop
@@ -481,6 +515,31 @@ struct OpenMapCard: View {
                           details: .init(text: detail ?? " ", spoken: spoken),
                           main: .goOn(systemImage: "checkmark", label: L("watch_pick_point")),
                           isKnown: pick.picked != nil)
+  }
+
+  private var byPoints: MapCardContent {
+    guard let card = draft.card else { return MapCardContent(title: .init(text: "")) }
+    let from = card.isLocating ? L("watch_gps_wait") : card.isFromUser ? L("watch_from_me") : nil
+    let text = [from, card.text].compactMap(\.self).joined(separator: " • ")
+    let details: MapCardContent.Line = switch card.details {
+    case .noWay: .init(text: L("dialog_routing_unable_locate_route"), isError: true)
+    case .noMap: .init(text: "\(L("watch_no_maps")) • \(draftMapName)")
+    case .text: .init(text: text, spoken: text.signsInWords)
+    default: .init(text: L("watch_tap_map"))
+    }
+    // The first point's are in its dial, over the card.
+    let main: MapCardContent.Main? = switch card.button {
+    case .search: .goOn(systemImage: "magnifyingglass", label: L("search"))
+    case .accept: .goOn(systemImage: "checkmark", label: L("watch_pick_point"))
+    case .build: .start(systemImage: RouteIcon.byPointsSymbol, label: L("watch_by_points"))
+    case .remove: .remove(label: L("delete"))
+    case .fromFirstPoint, .buildFromFirstPoint: .place(.routeFrom)
+    default: nil
+    }
+    let isLength = card.title == .length
+    let title = isLength ? card.length : String(format: L("watch_point_letter"), card.letter)
+    return MapCardContent(title: .init(text: title, spoken: title.signsInWords), isNumber: isLength, details: details,
+                          main: main, isMainEnabled: card.isEnabled)
   }
 
   private var trail: MapCardContent {
@@ -513,14 +572,14 @@ struct OpenMapCard: View {
 
   private func facts(meters: Double, ascent: Int?) -> String {
     [WatchDistance(value: meters, unit: .meters).formatted, ascent.map { "↗ " + Measurement.altitude($0) }]
-      .compactMap(\.self).joined(separator: " · ")
+      .compactMap(\.self).joined(separator: " • ")
   }
 
   /// As a route ready to start: chosen by its length.
   private var phoneRoute: MapCardContent {
     let state = phone.routeState
     let time = phone.details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute }
-    let known = [state.destination, time].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+    let known = [state.destination, time].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " • ")
     return MapCardContent(title: .init(text: WatchDistance(value: state.polyline?.meters ?? 0, unit: .meters).formatted),
                           isNumber: true,
                           details: .init(text: known.isEmpty ? L("watch_route_from_iphone") : known),
@@ -541,7 +600,7 @@ struct OpenMapCard: View {
     switch downloader.coreState(of: id) {
     case .downloading:
       if case .downloading(let progress) = downloader.states[id] {
-        details = .init(text: "\(downloader.statusText(of: id)) • \(size)")
+        details = .init(text: downloader.statusText(of: id))
         main = .progress(progress)
       }
     case .waiting:

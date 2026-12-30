@@ -15,6 +15,7 @@ struct Marquee<Content: View>: View {
   @State private var contentWidth: CGFloat = 0
   @State private var boxWidth: CGFloat = 0
   @State private var offset: CGFloat = 0
+  @State private var runCount = 0
 
   var body: some View {
     let scale = contentWidth > boxWidth + 0.5 && contentWidth > 0 ? max(fitScale, boxWidth / contentWidth) : 1
@@ -40,6 +41,8 @@ struct Marquee<Content: View>: View {
         .fixedSize()
         .scaleEffect(scale, anchor: .leading)
         .offset(x: offset)
+        // An animation cut short by a screen over the line goes on when it is back, away from the start: not of a new view.
+        .id(runCount)
         // Takes what the row leaves, however long the line.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
@@ -51,6 +54,7 @@ struct Marquee<Content: View>: View {
     .task(id: runs ? contentWidth : -1) {
       offset = 0
       guard runs else { return }
+      runCount += 1
       await MarqueeRun.run(by: (contentWidth + MarqueeRun.gap) * scale) { offset = $0 }
     }
   }

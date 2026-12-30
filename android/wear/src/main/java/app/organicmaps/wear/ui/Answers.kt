@@ -88,14 +88,14 @@ internal fun AnswerDialog(
     }
 }
 
-/** Another answer, in a row above the main one. */
-internal fun ListRows.answerRow(label: Int, onClick: () -> Unit) {
+/** Another answer, in a row above the main one; [arguments] of its words. */
+internal fun ListRows.answerRow(label: Int, vararg arguments: String, onClick: () -> Unit) {
     row { modifier, transformation ->
         FilledTonalButton(
             onClick = onClick,
             modifier = modifier,
             transformation = transformation,
-            label = { Marquee(stringResource(label)) },
+            label = { Marquee(stringResource(label, *arguments)) },
         )
     }
 }

@@ -1,6 +1,7 @@
 #import "MWMWatchRouter.h"
 
 #import "MWMWatchMap+Core.h"
+#import "MWMWatchRouteDraft+Core.h"
 #import "MWMWatchWorkout+Core.h"
 
 #include "wearable/daylight.hpp"
@@ -1025,6 +1026,16 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   for (auto const & loop : loops)
     [result addObject:[[MWMWatchLoop alloc] initWithLoop:loop dataSource:*_dataSource]];
   return result;
+}
+
+- (MWMWatchDraftLeg *)draftLegFrom:(CLLocationCoordinate2D)from
+                                to:(CLLocationCoordinate2D)to
+                              type:(MWMWatchRouteType)type
+{
+  auto const vehicle = type == MWMWatchRouteTypeRuler ? std::nullopt : std::optional(ToVehicle(type));
+  auto leg = wearable::FindDraftLeg(*_builder, vehicle, mercator::FromLatLon(from.latitude, from.longitude),
+                                    mercator::FromLatLon(to.latitude, to.longitude));
+  return leg ? [[MWMWatchDraftLeg alloc] initWithLeg:std::move(*leg)] : nil;
 }
 
 - (void)clearRoute

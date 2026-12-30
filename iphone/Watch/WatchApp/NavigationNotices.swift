@@ -358,7 +358,7 @@ struct DaylightWarning: Equatable {
 
   var text: String {
     guard let sunset else { return words }
-    return "\(words) · \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
+    return "\(words) • \(L("watch_sunset")) \(sunset.formatted(date: .omitted, time: .shortened))"
   }
 
   var isDark: Bool {

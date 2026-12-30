@@ -30,6 +30,9 @@ internal sealed interface OpenCard {
     /** Under the mark, while a point is chosen. */
     data object Point : OpenCard
 
+    /** Of a route by points. */
+    data object Draft : OpenCard
+
     data class OfTrail(val trail: Trail) : OpenCard
 
     data class Step(val step: RouteStep) : OpenCard
@@ -61,6 +64,7 @@ internal sealed interface OpenCard {
 /** What may have a card over the map now, and what else goes on. */
 internal data class Openable(
     val isPicking: Boolean = false,
+    val isDraftOpen: Boolean = false,
     val hasPlace: Boolean = false,
     val trail: Trail? = null,
     val step: RouteStep? = null,
@@ -82,6 +86,8 @@ internal data class Openable(
             val isIdle = phase == Navigator.Phase.IDLE
             return when {
                 isPicking -> OpenCard.Point
+
+                isDraftOpen -> OpenCard.Draft
 
                 hasPlace -> null
 
@@ -108,6 +114,7 @@ internal val AppState.openCard: OpenCard?
     get() =
         Openable(
             isPicking = model.picking.isActive,
+            isDraftOpen = draft.isOpen,
             hasPlace = showsPlaceCard,
             trail = trails.preview?.trail,
             // Without the location access or with the location off no position will come: only a start on the map
@@ -131,6 +138,7 @@ internal fun AppState.goBack(step: RouteStep) {
 /** One step back. */
 internal fun AppState.close(card: OpenCard) = when (card) {
     OpenCard.Point -> model.cancelPicking()
+    OpenCard.Draft -> draft.close()
     is OpenCard.OfTrail, is OpenCard.Way -> trails.show(null)
     is OpenCard.Step -> goBack(card.step)
     is OpenCard.MissedStop -> navigator.guide.missedStop.close()
@@ -196,9 +204,11 @@ private fun actions(state: AppState, card: OpenCard?, title: String, links: MapL
     return when (card) {
         null -> MapCardActions(open = null, main = {})
 
-        OpenCard.Point -> {
-            val take = { state.model.picking.picked?.let { state.takePicked(it, title) } ?: Unit }
-            MapCardActions(take, take)
+        OpenCard.Point -> pointActions(state, title)
+
+        OpenCard.Draft -> {
+            val showWhole = { state.model.showArea(state.draft.outline) }
+            MapCardActions(showWhole, { state.actOnDraft(links.search) }, R.string.search_show_on_map)
         }
 
         is OpenCard.OfTrail ->
@@ -222,6 +232,11 @@ private fun actions(state: AppState, card: OpenCard?, title: String, links: MapL
     }
 }
 
+private fun pointActions(state: AppState, title: String): MapCardActions {
+    val take = { state.model.picking.picked?.let { state.takePicked(it, title) } ?: Unit }
+    return MapCardActions(take, take)
+}
+
 private fun stepActions(navigator: Navigator, step: RouteStep, links: MapLinks) = when (step) {
     RouteStep.Ready -> MapCardActions(links.route, navigator::start)
     RouteStep.Starting -> MapCardActions(links.route, main = {})
@@ -232,6 +247,8 @@ private fun stepActions(navigator: Navigator, step: RouteStep, links: MapLinks) 
 @Composable
 private fun cardContent(state: AppState, card: OpenCard): MapCardContent = when (card) {
     OpenCard.Point -> pointContent(state)
+
+    OpenCard.Draft -> draftContent(state)
 
     is OpenCard.OfTrail -> trailContent(state, card)
 
@@ -342,7 +359,6 @@ private fun mapToGetContent(state: AppState, card: OpenCard.MapToGet): MapCardCo
         below =
             when {
                 status == null || download == MapDownloads.State.Checking -> MapCardContent.Line(size)
-                isLoading -> MapCardContent.Line(status + SEPARATOR + size)
                 else -> MapCardContent.Line(status, isError = download == MapDownloads.State.Failed)
             },
         main =

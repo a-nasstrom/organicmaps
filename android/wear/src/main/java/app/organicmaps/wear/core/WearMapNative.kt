@@ -201,7 +201,7 @@ internal object WearMapNative {
 
     /**
      * The marks on the map: places saved on the watch, the selection, the route's points with their letters
-     * (wearable::UserMark, MarkShape order).
+     * (wearable::UserMark, MarkShape order); [chosen] is the index of the one larger, with a ring, -1 for none.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -213,7 +213,12 @@ internal object WearMapNative {
         names: Array<String>,
         shapes: IntArray,
         routePoints: BooleanArray,
+        chosen: Int,
     )
+
+    /** The legs of a route by points ([DraftNative.nativeLines]); empty bytes clear them. */
+    @JvmStatic
+    external fun nativeSetDraft(map: Long, lines: ByteArray)
 
     /** The marks and lines of the user for a frame, see WriteUserFrame in WearMap.cpp. */
     @Suppress("LongParameterList")
@@ -268,6 +273,10 @@ internal object WearMapNative {
      */
     @JvmStatic
     external fun nativeStopIndex(way: DoubleArray, lat: Double, lon: Double): Int
+
+    /** wearable::GetStopLetter. */
+    @JvmStatic
+    external fun nativeStopLetter(index: Int, isStartMarked: Boolean): String
 
     /** Another choice begins: what [nativePick] told last is forgotten. */
     @JvmStatic
@@ -603,7 +612,7 @@ internal object WearMapNative {
 
     /**
      * What can be done with the selected place (wearable::screen::GetPlaceActions), as ScreenLists.PlaceAction; `phase`
-     * as Navigator.Phase.
+     * as Navigator.Phase, `wantedEnd` as RouteEnd, -1 for none.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -611,11 +620,13 @@ internal object WearMapNative {
         phase: Int,
         isRecording: Boolean,
         isAlongTrack: Boolean,
-        isAddingDestinations: Boolean,
+        wantedEnd: Int,
         isRoutePoint: Boolean,
         isDirectionTarget: Boolean,
         hasPhoneRoute: Boolean,
         isMarked: Boolean,
+        canGoByPoints: Boolean,
+        isOnPage: Boolean,
     ): IntArray
 
     /** The settings' rows with their groups' headers (wearable::screen::GetSettings), as ScreenLists.SettingsRow. */
@@ -754,9 +765,9 @@ internal object WearMapNative {
     ): FloatArray?
 
     /**
-     * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude
-     * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
-     * then the tiles' size.
+     * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (a route's ends and stops,
+     * latitude and longitude pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen]
+     * as for [nativeFreeArea], then the tiles' size.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -773,6 +784,7 @@ internal object WearMapNative {
 
     /**
      * How far to move the map, x and y in pixels, so that the [point] comes clear of the [controls]; zero while it is.
+     * [isLeast]: no farther than it needs, not into the free area.
      */
     @JvmStatic
     external fun nativeMoveClear(
@@ -780,6 +792,7 @@ internal object WearMapNative {
         controls: FloatArray,
         freeArea: FloatArray,
         screen: FloatArray,
+        isLeast: Boolean,
     ): FloatArray
 
     /**

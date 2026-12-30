@@ -5,8 +5,9 @@ import app.organicmaps.wear.core.WearMapNative
 
 /**
  * What the map shows whole and the selected point, kept clear of the controls over it (wearable::screen), as MapModel
- * does on watchOS: a route with its start and finish clear, anything else all within the free area; fitted again when
- * the controls change right after it is shown, never later; a fit asked for before the map is laid out waits for it.
+ * does on watchOS: a route with its start, stops and finish clear, anything else all within the free area; fitted again
+ * when the controls change right after it is shown, never later; a fit asked for before the map is laid out, or while
+ * another screen covers it, waits for it.
  */
 internal class MapFit(val host: Host) {
     /** The camera the fit reads and moves. */
@@ -67,16 +68,17 @@ internal class MapFit(val host: Host) {
     // The area last shown whole (south, west, north, east) until the map is moved or zoomed: shown again when the
     // controls change right after, never later.
     private var fitted: DoubleArray? = null
-    private var fittedEnds = DoubleArray(0)
+    private var fittedMarks = DoubleArray(0)
     private var fittedAt = 0L
     private var fitShownAt = 0L
     private var isFitPending = false
     private var hasControls = false
     private var focus: Pair<Double, Double>? = null
+    private var isFocusLeast = false
     private var focusAt = 0L
 
-    /** The area of the latitude and longitude pairs, the [ends] (latitude and longitude pairs) clear; none for all. */
-    fun show(latLons: FloatArray, ends: DoubleArray) {
+    /** The area of the latitude and longitude pairs, the [marks] (such pairs too) clear; none for all. */
+    fun show(latLons: FloatArray, marks: DoubleArray) {
         var south = Double.MAX_VALUE
         var north = -Double.MAX_VALUE
         var west = Double.MAX_VALUE
@@ -91,7 +93,7 @@ internal class MapFit(val host: Host) {
         fittedAt = SystemClock.uptimeMillis()
         fitShownAt = fittedAt
         focus = null
-        fittedEnds = ends
+        fittedMarks = marks
         isFitPending = true
         fit()
     }
@@ -137,7 +139,7 @@ internal class MapFit(val host: Host) {
         val camera =
             WearMapNative.nativeFitOnScreen(
                 area,
-                fittedEnds,
+                fittedMarks,
                 allControls,
                 freeArea,
                 screen(tileSize),
@@ -162,6 +164,15 @@ internal class MapFit(val host: Host) {
         isRoundScreen = isRound
         updateFreeArea()
         controlsChanged()
+    }
+
+    /**
+     * Another screen covers the map, its controls gone: those it comes back with may be others. What is to be shown
+     * whole meanwhile, or was right before, waits for them; anything else stays as the user left it.
+     */
+    fun controlsGone() {
+        if (mayFitAgain) isFitPending = true
+        hasControls = false
     }
 
     /**
@@ -201,9 +212,13 @@ internal class MapFit(val host: Host) {
         host.slideTo(lat, lon)
     }
 
-    /** The selected place or the pin, until the user moves the map: clear of the controls that come with it. */
-    fun setFocus(point: Pair<Double, Double>?) {
+    /**
+     * The selected place or the pin, until the user moves the map: clear of the controls that come with it; with
+     * [movesLeast] the map goes no farther than it needs.
+     */
+    fun setFocus(point: Pair<Double, Double>?, movesLeast: Boolean = false) {
         focus = point
+        isFocusLeast = movesLeast
         focusAt = SystemClock.uptimeMillis()
         if (point != null) fitted = null
         keepFocusClear()
@@ -260,7 +275,7 @@ internal class MapFit(val host: Host) {
         if (tileSize == 0 || width == 0) return
         val camera = host.cameraToBe()
         val point = camera.toScreen(focusLat, focusLon, width, height, tileSize)
-        val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen())
+        val move = WearMapNative.nativeMoveClear(point, allControls, freeArea, screen(), isFocusLeast)
         if (move[0] == 0f && move[1] == 0f) return
         // Where it is to be on the map the slide leaves, turned as it is now.
         val slid =

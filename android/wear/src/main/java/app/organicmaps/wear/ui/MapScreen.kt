@@ -56,8 +56,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -104,10 +105,15 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     val scrollFactor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val focus = remember { FocusRequester() }
     val stepBack = stepBack(state)
+    val density = LocalDensity.current.density
+    val isRound = LocalConfiguration.current.isScreenRound
+    val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
+    DisposableEffect(state.model) { onDispose { state.model.fit.controlsGone() } }
     BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
+                .onPlaced { controls.map = it }
                 .onRotaryScrollEvent { event ->
                     // Clockwise zooms in, as the Digital Crown does; a quarter level per step of the crown.
                     val before = state.model.zoomTarget
@@ -137,9 +143,6 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                         .joinToString(", ")
             },
         )
-        val density = LocalDensity.current.density
-        val isRound = LocalConfiguration.current.isScreenRound
-        val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
         // The panel's part of the width also with the wrist down: the map is not moved by it.
         val panel = state.outingPanel(isRound)
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
@@ -234,14 +237,27 @@ private fun BoxScope.MapCards(
             state,
             onOpen = links.place,
             modifier =
-                overButton.then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
+                if (state.isPlaceDialOpen) overButton.then(Modifier.hidden()) else overButton,
         )
         PlaceDial(state, narrow)
     }
-    OpenMapCard(state, card, MapCardPlaces(narrow, panelWidth, overButton.takeIf { panelWidth > 0.dp }, onCard), links)
+    // Of the first point of a route by points too: it has a dial.
+    val hasDial = state.isDraftStartChosen
+    val overDial = if (state.isPlaceDialOpen) overButton.then(Modifier.hidden()) else overButton
+    OpenMapCard(
+        state,
+        card,
+        MapCardPlaces(narrow, panelWidth, overDial.takeIf { panelWidth > 0.dp || hasDial }, onCard),
+        links,
+    )
+    if (hasDial) DraftStartDial(state, narrow)
+    DraftDialogs(state)
     if (card is OpenCard.OfTrail) TrailFlipButtons(state, narrow, panelWidth)
     PhoneRouteNews(state)
 }
+
+// Its place is kept for the map.
+private fun Modifier.hidden() = alpha(0f).clearAndSetSemantics {}
 
 // In the middle; beside a panel over the whole seen part of the map, up to the rim at the card's lower edge.
 @Composable
@@ -302,19 +318,21 @@ internal suspend fun tellOnce(isSet: () -> Boolean, take: () -> Boolean, millis:
 }
 
 /**
- * The frames of what lies over the map, as Compose lays them out, in the screen's pixels: the route's overview and a
- * selected point keep clear of them (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right,
- * bottom.
+ * The frames of what lies over the map, as Compose lays them out, in the map's pixels: it moves as a whole while a
+ * screen over it comes and goes. The route's overview and a selected point keep clear of them
+ * (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right, bottom.
  */
 internal class MapControls(private val onChange: (FloatArray) -> Unit) {
     private val frames = mutableMapOf<Any, Rect>()
+    var map: LayoutCoordinates? = null
 
     fun put(key: Any, frame: Rect) {
         if (frames.put(key, frame) != frame) tell()
     }
 
+    /** All of them go with the map covered by another screen: what it shows is still to be clear of them. */
     fun remove(key: Any) {
-        if (frames.remove(key) != null) tell()
+        if (frames.remove(key) != null && map?.isAttached != false) tell()
     }
 
     private fun tell() = onChange(frames.values.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray())
@@ -327,7 +345,9 @@ internal fun Modifier.overMap(): Modifier = composed {
     val controls = LocalMapControls.current ?: return@composed Modifier
     val key = remember { Any() }
     DisposableEffect(controls) { onDispose { controls.remove(key) } }
-    Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
+    Modifier.onGloballyPositioned { control ->
+        controls.map?.takeIf { it.isAttached }?.let { controls.put(key, it.localBoundingBoxOf(control)) }
+    }
 }
 
 // Choosing a point, the finger moves the map from the bottom too.
@@ -471,8 +491,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     if (state.isPlaceDialOpen) return
     val top = rememberTopPlaces(width, height)
     // An outing has none, also while another route is looked at; the phone's route has it in the panel.
-    val isPicking = state.model.picking.isActive
-    if (onMenu != null && !state.navigator.workout.isRunning && !isPicking) {
+    val isChoosing = state.model.picking.isActive || state.draft.isOpen
+    if (onMenu != null && !state.navigator.workout.isRunning && !isChoosing) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_menu),
             description = stringResource(R.string.menu),

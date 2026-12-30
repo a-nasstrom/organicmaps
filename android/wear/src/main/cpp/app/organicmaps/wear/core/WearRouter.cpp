@@ -1,5 +1,7 @@
 #include "app/organicmaps/wear/core/WearRouter.hpp"
 
+#include "app/organicmaps/wear/core/Bytes.hpp"
+
 #include "wearable/elevation_profile.hpp"
 #include "wearable/map_matching.hpp"
 #include "wearable/place_search.hpp"
@@ -31,41 +33,6 @@ namespace
 // MWMWatchRouter: the chart's points, and the finer profile the pace is learned on.
 size_t constexpr kRouteChartPoints = 120;
 size_t constexpr kRoutePacePoints = 1000;
-
-class RouteWriter
-{
-public:
-  template <typename T>
-  void Raw(T value)
-  {
-    auto const * p = reinterpret_cast<uint8_t const *>(&value);
-    m_bytes.insert(m_bytes.end(), p, p + sizeof(T));
-  }
-
-  // Count, then latitude and longitude as float pairs.
-  void LatLons(std::vector<m2::PointD> const & points)
-  {
-    Raw(static_cast<int32_t>(points.size()));
-    for (auto const & point : points)
-    {
-      ms::LatLon const latLon = mercator::ToLatLon(point);
-      Raw(static_cast<float>(latLon.m_lat));
-      Raw(static_cast<float>(latLon.m_lon));
-    }
-  }
-
-  // Its UTF-8 length, then the bytes.
-  void String(std::string const & s)
-  {
-    Raw(static_cast<int32_t>(s.size()));
-    m_bytes.insert(m_bytes.end(), s.begin(), s.end());
-  }
-
-  std::vector<uint8_t> Take() { return std::move(m_bytes); }
-
-private:
-  std::vector<uint8_t> m_bytes;
-};
 
 // The turns of the watch apps (WatchTurn in WatchProtocol.swift, Turn in Navigation.kt), in their order.
 enum class WatchTurn : int32_t
@@ -217,7 +184,7 @@ routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::Poin
 
 namespace
 {
-void WriteComposition(RouteWriter & w, wearable::RouteComposition const & composition)
+void WriteComposition(ByteWriter & w, wearable::RouteComposition const & composition)
 {
   double const total = composition.GetTotalMeters();
   double const other = composition.m_wayMeters[static_cast<size_t>(wearable::RouteComposition::Way::Other)];
@@ -234,7 +201,7 @@ void WriteComposition(RouteWriter & w, wearable::RouteComposition const & compos
     w.Raw(meters);
 }
 
-void WriteElevation(RouteWriter & w, wearable::ElevationProfile const & profile)
+void WriteElevation(ByteWriter & w, wearable::ElevationProfile const & profile)
 {
   w.Raw(static_cast<int32_t>(profile.m_altitudes.size()));
   for (size_t i = 0; i < profile.m_altitudes.size(); ++i)
@@ -382,7 +349,7 @@ std::vector<uint8_t> WearRouter::FindTrails(m2::PointD const & center, double ra
 {
   // A list to scroll on a watch.
   size_t constexpr kMaxTrails = 30;
-  RouteWriter w;
+  ByteWriter w;
   auto const trails = m_builder.FindTrails(center, radiusMeters, kMaxTrails);
   w.Raw(static_cast<int32_t>(trails.size()));
   for (auto const & trail : trails)
@@ -400,7 +367,7 @@ std::vector<uint8_t> WearRouter::FindTrails(m2::PointD const & center, double ra
 std::vector<uint8_t> WearRouter::GetTrail(std::string const & map, uint32_t relation,
                                           std::optional<m2::PointD> const & entry)
 {
-  RouteWriter w;
+  ByteWriter w;
   auto const id = GetRelation(map, relation);
   if (!id)
     return w.Take();
@@ -444,7 +411,7 @@ std::vector<uint8_t> WearRouter::FindLoops(RouteType type, m2::PointD const & st
   if (bearing >= 0)
     request.m_bearing = math::DegToRad(bearing);
   auto const loops = wearable::LoopGenerator(m_builder).Generate(request, kMaxLoops, onProgress);
-  RouteWriter w;
+  ByteWriter w;
   w.Raw(static_cast<int32_t>(loops.size()));
   for (auto const & loop : loops)
   {
@@ -478,7 +445,7 @@ routing::RouterResultCode WearRouter::BuildApproach(m2::PointD const & user)
 
 std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
 {
-  RouteWriter w;
+  ByteWriter w;
   if (!m_guidance)
     return w.Take();
   std::unique_lock lock(m_guidanceMutex);
@@ -527,7 +494,7 @@ std::vector<uint8_t> WearRouter::Update(location::GpsInfo const & info)
 std::vector<uint8_t> WearRouter::FindAhead(std::vector<wearable::AheadMark> const & marks,
                                            std::vector<m2::PointD> const & stops, std::string const & language)
 {
-  RouteWriter w;
+  ByteWriter w;
   if (!m_guidance)
     return w.Take();
   int8_t lang = StringUtf8Multilang::GetLangIndex(language);
@@ -656,7 +623,7 @@ std::vector<std::string> WearRouter::FindMissingMapsAlongRoute()
 // meters, none for lines along no roads the maps know; the route's and the approach's time with the user's rests.
 std::vector<uint8_t> WearRouter::GetRouteData() const
 {
-  RouteWriter w;
+  ByteWriter w;
   if (!m_guidance)
     return w.Take();
   auto const & route = m_guidance->GetRoute();
@@ -682,14 +649,14 @@ std::vector<uint8_t> WearRouter::GetRouteData() const
 
 std::vector<uint8_t> WearRouter::GetTrackComposition(std::vector<m2::PointD> const & track) const
 {
-  RouteWriter w;
+  ByteWriter w;
   WriteComposition(w, wearable::GetTrackComposition(track, m_dataSource));
   return w.Take();
 }
 
 std::vector<uint8_t> WearRouter::GetWayComposition(std::vector<std::vector<m2::PointD>> const & stretches) const
 {
-  RouteWriter w;
+  ByteWriter w;
   WriteComposition(w, wearable::GetWayComposition(stretches, m_dataSource));
   return w.Take();
 }

@@ -22,6 +22,15 @@
 
 namespace wearable
 {
+namespace
+{
+// They come with the first country map (GetDownloadSet): nothing to choose.
+bool IsWorldMap(std::string const & id)
+{
+  return id == WORLD_FILE_NAME || id == WORLD_COASTS_FILE_NAME;
+}
+}  // namespace
+
 MapsCatalog::MapsCatalog(std::string const & locale)
   : m_tree(std::make_unique<storage::CountryTree>())
   , m_names(std::make_unique<storage::CountryNameGetter>())
@@ -72,7 +81,11 @@ std::vector<MapsCatalog::Node> MapsCatalog::GetChildren(std::string const & pare
   std::vector<Node> children;
   if (!parent)
     return children;
-  parent->ForEachChild([&](auto const & child) { children.push_back(MakeNode(child.Value().Name())); });
+  parent->ForEachChild([&](auto const & child)
+  {
+    if (auto const & id = child.Value().Name(); !IsWorldMap(id))
+      children.push_back(MakeNode(id));
+  });
   std::sort(children.begin(), children.end(), [](Node const & l, Node const & r) { return l.m_name < r.m_name; });
   return children;
 }
@@ -119,7 +132,7 @@ std::vector<MapsCatalog::Node> MapsCatalog::Search(std::string const & query, si
     return found;
   m_tree->GetRoot().ForEachDescendant([&](auto const & node)
   {
-    if (!node.IsLeaf() || found.size() >= maxCount)
+    if (!node.IsLeaf() || found.size() >= maxCount || IsWorldMap(node.Value().Name()))
       return;
     Node candidate = MakeNode(node.Value().Name());
     if (strings::MakeLowerCase(candidate.m_name).find(needle) != std::string::npos ||
@@ -287,7 +300,7 @@ MapsCatalog::DownloadSet MapsCatalog::GetDownloadSet(std::vector<std::string> co
   for (auto const & id : downloadIds)
   {
     add(id);
-    withCountry = withCountry || (!id.starts_with(prefix) && id != WORLD_FILE_NAME && id != WORLD_COASTS_FILE_NAME);
+    withCountry = withCountry || (!id.starts_with(prefix) && !IsWorldMap(id));
   }
   if (withCountry)
     for (auto const * world : {WORLD_COASTS_FILE_NAME, WORLD_FILE_NAME})

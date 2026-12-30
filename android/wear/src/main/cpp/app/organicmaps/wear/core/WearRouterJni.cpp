@@ -20,6 +20,7 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The router for the Kotlin side (RouterNative.kt): MWMWatchRouter's planning on watchOS.
@@ -500,6 +501,17 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeF
       env, router_jni::Router(handle).FindLoops(router_jni::Type(type), mercator::FromLatLon(lat, lon), lengthMeters,
                                                 grade, bearing, [env, progress, onProgress](double share)
   { env->CallVoidMethod(progress, onProgress, share); }));
+}
+
+// A leg of a route by points for DraftNative.nativeSetLeg or nativeDropLeg; 0 when cancelled.
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeFindDraftLeg(JNIEnv *, jclass, jlong handle,
+                                                                                       jint type, jdouble fromLat,
+                                                                                       jdouble fromLon, jdouble toLat,
+                                                                                       jdouble toLon)
+{
+  auto leg = router_jni::Router(handle).FindDraftLeg(router_jni::Type(type), mercator::FromLatLon(fromLat, fromLon),
+                                                     mercator::FromLatLon(toLat, toLon));
+  return leg ? reinterpret_cast<jlong>(new wearable::RouteDraft::Leg(std::move(*leg))) : 0;
 }
 
 // A position while following the route; the speed and the course negative when not known.
