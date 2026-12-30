@@ -1143,6 +1143,8 @@ Rules:
   systems' fonts none does: the nearest are the Hungarian "DNy" on Apple Watch and the Japanese "北西" on Wear OS,
   1.5 and 1.7 pt of a button of 32 pt. watchOS's circle is the system's, 30 pt on 40 mm and 37 pt on 49 mm: the face
   takes the height the bar offers.
+- On Wear OS the circle of the buttons over the map is 0.7 opaque on a dark map and 0.65 on a light one: at 0.5 the
+  map's names were read between the letters. watchOS's glass blurs what is under it.
 - The letters are those of the maps and the weather of each language (`watch_compass_*`), two at most, "Ny" being one
   in Hungarian. Without such short ones, the Latin N, NE, E…: Ukrainian and Belarusian (their "ПнСх" has four),
   Hebrew, Persian, the languages of India and others. The screen reader tells the side's whole name.

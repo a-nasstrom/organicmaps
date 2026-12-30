@@ -155,6 +155,6 @@ private val ARROW = 12.dp
 private const val ARROW_BACK = 0.1f
 private const val ARROW_NOTCH = 0.05f
 private const val LIGHT_ALPHA = 0.65f
-private const val DARK_ALPHA = 0.5f
+private const val DARK_ALPHA = 0.7f
 private const val LIGHT_RIM = 0.2f
 private const val DARK_RIM = 0.35f
