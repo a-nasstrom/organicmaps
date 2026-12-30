@@ -2487,6 +2487,8 @@ final class Navigator: ObservableObject {
       } else {
         phase = .idle
         destination = nil
+        // Its letters stayed on the map without a route.
+        stops = []
         startsWhenBuilt = false
       }
       if result == .needMoreMaps, !missing.isEmpty {
