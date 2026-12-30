@@ -2728,7 +2728,8 @@ final class MapModel: NSObject, ObservableObject {
       DispatchQueue.main.async {
         guard let self else { return }
         self.isRendering = false
-        if hasRendered || self.needsRender || !self.frameCoversScreen {
+        // With nothing new and a frame already set for later, asking for one would only come back here at once.
+        if hasRendered || self.needsRender || (self.delayedRender == nil && !self.frameCoversScreen) {
           self.needsRender = false
           self.requestRender()
         } else {
