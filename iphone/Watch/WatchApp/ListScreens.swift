@@ -1037,8 +1037,7 @@ struct CollectionScreen: View {
                 }
                 .labelStyle(.row)
               }
-              // One mark is easy to set again: not asked.
-              .swipeActions { DeleteSwipeButton { library.removeBookmark(at: index, collection: id) } }
+              .deletedBySwipe(asking: bookmark.name) { library.removeBookmark(at: index, collection: id) }
             }
           }
         }
@@ -1145,6 +1144,10 @@ struct BookmarkScreen: View {
             .buttonsRow()
           }
         }
+        DeleteRow(asking: bookmark.name) {
+          app.path.removeLast()
+          library.removeBookmark(at: index, collection: collectionId)
+        }
       }
       .screenTitle(bookmark.name)
     }
@@ -1196,6 +1199,10 @@ struct TrackScreen: View {
         Button(row: L("search_show_on_map")) {
           library.setVisible(true, collection: collectionId)
           app.showOnMap(track.parts.flatMap(\.latLons))
+        }
+        DeleteRow(asking: track.name) {
+          app.path.removeLast()
+          library.removeTrack(at: index, collection: collectionId)
         }
       }
       .screenTitle(track.name)
