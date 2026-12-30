@@ -56,8 +56,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -104,10 +105,14 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     val scrollFactor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val focus = remember { FocusRequester() }
     val stepBack = stepBack(state)
+    val density = LocalDensity.current.density
+    val isRound = LocalConfiguration.current.isScreenRound
+    val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
     BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
+                .onPlaced { controls.map = it }
                 .onRotaryScrollEvent { event ->
                     // Clockwise zooms in, as the Digital Crown does; a quarter level per step of the crown.
                     val before = state.model.zoomTarget
@@ -137,9 +142,6 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                         .joinToString(", ")
             },
         )
-        val density = LocalDensity.current.density
-        val isRound = LocalConfiguration.current.isScreenRound
-        val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
         // The panel's part of the width also with the wrist down: the map is not moved by it.
         val panel = state.outingPanel(isRound)
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
@@ -302,19 +304,21 @@ internal suspend fun tellOnce(isSet: () -> Boolean, take: () -> Boolean, millis:
 }
 
 /**
- * The frames of what lies over the map, as Compose lays them out, in the screen's pixels: the route's overview and a
- * selected point keep clear of them (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right,
- * bottom.
+ * The frames of what lies over the map, as Compose lays them out, in the map's pixels: it moves as a whole while a
+ * screen over it comes and goes. The route's overview and a selected point keep clear of them
+ * (wearable::screen::GetFreeArea). Told to [onChange] as fours of left, top, right, bottom.
  */
 internal class MapControls(private val onChange: (FloatArray) -> Unit) {
     private val frames = mutableMapOf<Any, Rect>()
+    var map: LayoutCoordinates? = null
 
     fun put(key: Any, frame: Rect) {
         if (frames.put(key, frame) != frame) tell()
     }
 
+    /** All of them go with the map covered by another screen: what it shows is still to be clear of them. */
     fun remove(key: Any) {
-        if (frames.remove(key) != null) tell()
+        if (frames.remove(key) != null && map?.isAttached != false) tell()
     }
 
     private fun tell() = onChange(frames.values.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toFloatArray())
@@ -327,7 +331,9 @@ internal fun Modifier.overMap(): Modifier = composed {
     val controls = LocalMapControls.current ?: return@composed Modifier
     val key = remember { Any() }
     DisposableEffect(controls) { onDispose { controls.remove(key) } }
-    Modifier.onGloballyPositioned { controls.put(key, it.boundsInRoot()) }
+    Modifier.onGloballyPositioned { control ->
+        controls.map?.takeIf { it.isAttached }?.let { controls.put(key, it.localBoundingBoxOf(control)) }
+    }
 }
 
 // Choosing a point, the finger moves the map from the bottom too.
