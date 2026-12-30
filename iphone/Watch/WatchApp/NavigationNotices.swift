@@ -84,6 +84,21 @@ extension EnvironmentValues {
   @Entry var isNoticeOneLine = false
 }
 
+/// Off the route: how far it is and the way to it, turning with the watch.
+private struct OffRoutePanel: View {
+  @Environment(\.palette) private var palette
+  @ObservedObject var north: NorthOnScreen
+  let course: Double?
+  let distance: WatchDistance?
+
+  var body: some View {
+    StatusPanel(text: L("watch_off_route"),
+                systemImage: course == nil ? "exclamationmark.triangle.fill" : "location.north.fill",
+                color: palette.dangerSurface, imageRotation: course.map { $0 + north.degrees } ?? 0,
+                value: distance?.formatted, widestValues: distance?.widest.map(\.formatted) ?? [])
+  }
+}
+
 /// A notice of the guidance or of the outing: over the map's part and above the cards.
 struct NoticePanel: View {
   @Environment(\.palette) private var palette
@@ -109,12 +124,8 @@ struct NoticePanel: View {
     case .offRoute:
       // Off the route the next turn is not the one to take: the way back instead, an arrow to the point of the route
       // ahead to rejoin it as the compass shows the north.
-      let course = navigator.rejoinCourse
-      let distance = app.navigationDetails?.distanceToRoute
-      StatusPanel(text: L("watch_off_route"),
-                  systemImage: course == nil ? "exclamationmark.triangle.fill" : "location.north.fill",
-                  color: palette.dangerSurface, imageRotation: course.map { $0 + model.northOnScreen } ?? 0,
-                  value: distance?.formatted, widestValues: distance?.widest.map(\.formatted) ?? [])
+      OffRoutePanel(north: model.north, course: navigator.rejoinCourse,
+                    distance: app.navigationDetails?.distanceToRoute)
     case .routeStart:
       StatusPanel(text: L("watch_route_start"), systemImage: "flag.fill", color: palette.goodSurface)
     case .stopReached:

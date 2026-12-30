@@ -134,7 +134,7 @@ public:
   // The time goes on: the means glide toward their last samples.
   void Advance(double seconds);
 
-  // Where the watch looks, for the position's mark and the needle.
+  // Where the watch looks, for the position's mark and the compass on the button.
   std::optional<double> GetLook() const { return m_look.Get(); }
   // The last trusted course, held for a while when slower; none before the first and once it is too old.
   std::optional<double> GetCourse() const;
@@ -247,6 +247,19 @@ double TurnMap(MapTurn turn, double current, double wayCourse, double look, bool
 // Whether the map is turned along a direction: not before the first one is known, the map still north up. Then it stays
 // turned as it was.
 bool IsMapTurned(MapTurn turn, bool wasTurned, double wayCourse, double look);
+
+// The position button of a turned map is a compass: a letter in the middle, the needle's two ends by the rim. Both are
+// of one number, where the north is on the screen, degrees clockwise from its top, so that the letter never tells
+// another side than the red end; asked at each change of it with what is shown now, -1 at first.
+// The side of the world the top of the watch looks at: 0 the north, then clockwise by 45°, 7 the northwest. Changed
+// only kCompassSideMarginDegrees beyond its edge: on it the letter would jump to and fro.
+int GetCompassSide(double north, int shownSide);
+// The turn of the ends, [0, 360): by steps of kCompassStepDegrees, the shown one kept until a whole step off.
+int GetCompassTurn(double north, int shownTurn);
+
+int constexpr kCompassSides = 8;
+double constexpr kCompassSideMarginDegrees = 5;
+int constexpr kCompassStepDegrees = 5;
 
 // The map turns only by this much or more: its frame is composed again at rest when turned.
 double constexpr kMapTurnDegrees = 5;

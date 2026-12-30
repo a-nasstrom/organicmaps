@@ -832,4 +832,25 @@ bool IsMapTurned(MapTurn turn, bool wasTurned, double wayCourse, double look)
 {
   return turn != MapTurn::NorthUp && (wasTurned || wayCourse >= 0 || look >= 0);
 }
+
+int GetCompassSide(double north, int shownSide)
+{
+  double constexpr kSideDegrees = 360.0 / kCompassSides;
+  if (shownSide >= 0 && std::abs(std::remainder(-north - shownSide * kSideDegrees, 360.0)) <=
+                            kSideDegrees / 2 + kCompassSideMarginDegrees)
+  {
+    return shownSide;
+  }
+  // Of [-180, 180]: the south from either end.
+  auto const side = static_cast<int>(std::lround(std::remainder(-north, 360.0) / kSideDegrees));
+  return (side + kCompassSides) % kCompassSides;
+}
+
+int GetCompassTurn(double north, int shownTurn)
+{
+  if (shownTurn >= 0 && std::abs(std::remainder(north - shownTurn, 360.0)) < kCompassStepDegrees)
+    return shownTurn;
+  auto const steps = static_cast<int>(std::lround(std::remainder(north, 360.0) / kCompassStepDegrees));
+  return (steps * kCompassStepDegrees + 360) % 360;
+}
 }  // namespace wearable

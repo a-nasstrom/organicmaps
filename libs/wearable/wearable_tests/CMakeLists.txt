@@ -3,6 +3,7 @@ project(wearable_tests)
 set(SRC
   activity_journal_tests.cpp
   barometer_tests.cpp
+  compass_cases.hpp
   daylight_tests.cpp
   elevation_profile_tests.cpp
   enum_names_tests.cpp
@@ -96,6 +97,7 @@ if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
   target_sources(${PROJECT_NAME} PRIVATE
     wear_bridge_tests.cpp
     ${WEAR_CORE}/WearCatalog.cpp
+    ${WEAR_CORE}/WearCompassJni.cpp
     ${WEAR_CORE}/WearDraftJni.cpp
     ${WEAR_CORE}/WearMap.cpp
     ${WEAR_CORE}/WearRouter.cpp

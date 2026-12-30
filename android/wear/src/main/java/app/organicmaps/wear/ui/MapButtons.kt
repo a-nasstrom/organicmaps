@@ -12,8 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -97,51 +95,25 @@ internal fun MapIconButton(
 internal fun MapIcon(icon: Painter) =
     Icon(icon, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(MAP_ICON))
 
-/**
- * The position button's face (CompassNeedle): red north and white south in two tones each, pointing where the north
- * is; with the compass off, the location arrow, filled while the map follows the position.
- */
+/** The location arrow of the position button on a map north up, filled while the map follows the position. */
 @Composable
-internal fun PositionButtonFace(north: Float, showsCompass: Boolean, isFollowing: Boolean) {
-    if (showsCompass) {
-        Canvas(Modifier.size(NEEDLE_WIDTH, NEEDLE_HEIGHT).rotate(north)) {
-            val w = size.width / 2
-            val h = size.height / 2
-            val c = Offset(w, h)
-
-            fun facet(tip: Float, side: Float, color: Color) {
-                val path =
-                    Path().apply {
-                        moveTo(c.x, tip)
-                        lineTo(c.x + side, c.y)
-                        lineTo(c.x, c.y)
-                        close()
-                    }
-                drawPath(path, color)
+internal fun PositionArrow(isFollowing: Boolean) {
+    val color = palette.primaryText
+    Canvas(Modifier.size(ARROW)) {
+        val s = size.width / 2
+        val path =
+            Path().apply {
+                // SF Symbols' location: an arrow pointing up and right.
+                moveTo(s + s, 0f)
+                lineTo(0f, s - s * ARROW_BACK)
+                lineTo(s - s * ARROW_NOTCH, s + s * ARROW_NOTCH)
+                lineTo(s + s * ARROW_BACK, s + s)
+                close()
             }
-            facet(0f, -w, NORTH_LIGHT)
-            facet(0f, w, NORTH_DARK)
-            facet(size.height, -w, SOUTH_DARK)
-            facet(size.height, w, SOUTH_LIGHT)
-        }
-    } else {
-        val color = palette.primaryText
-        Canvas(Modifier.size(ARROW)) {
-            val s = size.width / 2
-            val path =
-                Path().apply {
-                    // SF Symbols' location: an arrow pointing up and right.
-                    moveTo(s + s, 0f)
-                    lineTo(0f, s - s * ARROW_BACK)
-                    lineTo(s - s * ARROW_NOTCH, s + s * ARROW_NOTCH)
-                    lineTo(s + s * ARROW_BACK, s + s)
-                    close()
-                }
-            if (isFollowing) {
-                drawPath(path, color)
-            } else {
-                drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
-            }
+        if (isFollowing) {
+            drawPath(path, color)
+        } else {
+            drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
         }
     }
 }
@@ -180,13 +152,6 @@ internal val MAP_CIRCLE = 32.dp
 internal val MAP_ICON = 18.dp
 private val ARROW = 12.dp
 
-// CompassNeedle's shape, smaller: the button sits over the map.
-private val NEEDLE_WIDTH = 6.dp
-private val NEEDLE_HEIGHT = 20.dp
-private val NORTH_LIGHT = Color(0xFFF0574A)
-private val NORTH_DARK = Color(0xFFC9382B)
-private val SOUTH_DARK = Color(0xFFC7C7C7)
-private val SOUTH_LIGHT = Color(0xFFF5F5F5)
 private const val ARROW_BACK = 0.1f
 private const val ARROW_NOTCH = 0.05f
 private const val LIGHT_ALPHA = 0.65f

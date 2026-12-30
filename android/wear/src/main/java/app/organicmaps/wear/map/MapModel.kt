@@ -31,7 +31,7 @@ internal class MapModel(
     private val renderer: MapRenderer,
     private val positions: PositionSource,
 ) {
-    /** Tells the position button where the north is and whether the map follows the position. */
+    /** Tells the position button what its compass shows and whether the map follows the position. */
     var onButtonChanged: (() -> Unit)? = null
 
     /** The map is drawn anew: the camera may have moved, or only the arrow turned. */
@@ -61,16 +61,15 @@ internal class MapModel(
 
     private val turning = MapTurning()
 
-    /** The map turns along the compass or the way while following the position: the position button shows north. */
+    /** The map turns along the compass or the way while following the position. */
     val isMapTurned: Boolean get() = turning.isTurned
 
     /** The compass turns the mark at the position and, when asked, the map (the Compass setting). */
     var usesCompass = true
         private set
 
-    /** Where the north is from the watch, degrees clockwise, for the needle of the position button. */
-    var northOnScreen = 0.0
-        private set
+    /** For the compass on the position button and the arrows of the guidance. */
+    val north = NorthOnScreen()
 
     // Guided, the map turns with the user and comes back to the position by itself; on an outing it is shown close
     // (wearable::screen::GetGuidedZoom), a level farther by bicycle.
@@ -866,7 +865,7 @@ internal class MapModel(
         if (compass.run(plan.compass && usesCompass && compass.isAvailable)) positionHeading.stopCompass()
     }
 
-    // The scene of the camera now: the position over the map and the needle's north, as updateLayer.
+    // The scene of the camera now: the position over the map and the north, as updateLayer.
     private fun publish() {
         if (tilt.aim(tiltRule, zoomTarget, fliesCamera())) startAnimating()
         if (!aimMark()) startAnimating()
@@ -876,12 +875,7 @@ internal class MapModel(
         if (isFollowing) fit.ownPlace = followedView().place(widthPx, heightPx).takeIf { panelWidth > 0 }
         picking.setCamera(lat, lon, zoom)
         val camera = camera()
-        val north = -(heading ?: camera.heading)
-        // A degree is not seen on the needle: the button is not redrawn for less.
-        if (abs(MapCamera.angleDifference(northOnScreen, north)) >= 1) {
-            northOnScreen = north
-            onButtonChanged?.invoke()
-        }
+        if (north.update(-(heading ?: camera.heading), isFollowing && isMapTurned)) onButtonChanged?.invoke()
         val moving = isDragging || isAnimating || zooming.isSettling
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val isMapSeen = plan.drawsMap && power.isVisible && power.isMapShown

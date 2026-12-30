@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/wearable_tests/compass_cases.hpp"
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
@@ -53,6 +54,8 @@
 // notice written as notice + 1 in WearRouter::Update.
 extern "C"
 {
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CompassNative_nativeSide(JNIEnv *, jclass, jdouble, jint);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CompassNative_nativeTurn(JNIEnv *, jclass, jdouble, jint);
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(JNIEnv *, jclass, jint, jint,
                                                                                   jboolean, jboolean, jdouble, jdouble,
                                                                                   jstring, jstring, jdouble, jlong);
@@ -2161,6 +2164,14 @@ UNIT_TEST(WearBridge_PickMarkIsTheCore)
     }
   }
   TEST(bytes.IsAtEnd(), ());
+}
+
+UNIT_TEST(WearBridge_CompassIsTheCore)
+{
+  compass_cases::Test("Wear OS", [](double north, int side)
+  { return Java_app_organicmaps_wear_core_CompassNative_nativeSide(nullptr, nullptr, north, side); },
+                      [](double north, int turn)
+  { return Java_app_organicmaps_wear_core_CompassNative_nativeTurn(nullptr, nullptr, north, turn); });
 }
 
 UNIT_TEST(WearBridge_DirectionIsTheCore)
