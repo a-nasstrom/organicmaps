@@ -804,9 +804,6 @@
 /* The letters of the compass on the watches' position button: the top of the watch looks northwest. Two letters at most, as maps and weather of the language write them; without such, the Latin ones. */
 "watch_compass_nw" = "NO";
 
-/* Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. */
-"watch_loop_grade_auto" = "Auto";
-
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "L'approche dans l'entraînement";
 
@@ -977,21 +974,6 @@
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "Aucune boucle de cette longueur ici. Essayez une autre longueur ou un autre départ.";
-
-/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
-"watch_loop_grade_1" = "Facile";
-
-/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
-"watch_loop_grade_2" = "Assez facile";
-
-/* Apple Watch app: the middle of five difficulty grades of a route. */
-"watch_loop_grade_3" = "Modéré";
-
-/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
-"watch_loop_grade_4" = "Difficile";
-
-/* Apple Watch app: the hardest of five difficulty grades of a route. */
-"watch_loop_grade_5" = "Très difficile";
 
 /* Watch apps: the header of the last group of the main menu: the other things (history, maps, settings). Not "more details". */
 "watch_menu_more" = "Plus";
