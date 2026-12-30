@@ -2,10 +2,19 @@
 
 #include "wearable/route_builder.hpp"
 
+#include "routing_common/num_mwm_id.hpp"
+
+#include "indexer/data_source.hpp"
+
+#include "platform/country_file.hpp"
+
 #include "base/assert.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <set>
+#include <sstream>
 #include <unordered_set>
 #include <utility>
 
@@ -67,6 +76,78 @@ bool IsGood(Route const & way, std::vector<Route const *> const & known)
   return own >= kMinOwnShare * way.GetTotalDistanceMeters() &&
          longest >= kMinLongestOwnShare * route.GetTotalDistanceMeters();
 }
+
+namespace
+{
+// The watches register their maps without a version: LocalCountryFile's is 0 for all.
+uint64_t GetBuildTime(MwmSet::MwmId const & id)
+{
+  return id.GetInfo()->m_version.GetSecondsSinceEpoch();
+}
+}  // namespace
+
+std::string ToText(std::vector<Route const *> const & routes, routing::NumMwmIds const & numMwmIds,
+                   DataSource const & dataSource)
+{
+  // The segments of each feature in their order.
+  std::map<routing::NumMwmId, std::map<uint32_t, std::set<uint32_t>>> maps;
+  for (auto const * route : routes)
+    for (auto const & s : route->GetRouteSegments())
+      if (auto const & segment = s.GetSegment(); segment.IsRealSegment())
+        maps[segment.GetMwmId()][segment.GetFeatureId()].insert(segment.GetSegmentIdx());
+
+  std::ostringstream out;
+  for (auto const & [mwm, features] : maps)
+  {
+    auto const & file = numMwmIds.GetFile(mwm);
+    auto const id = dataSource.GetMwmIdByCountryFile(file);
+    if (!id.IsAlive())
+      continue;
+    out << GetBuildTime(id) << ' ' << file.GetName() << '\n';
+    char const * comma = "";
+    for (auto const & [feature, segments] : features)
+    {
+      for (auto it = segments.begin(); it != segments.end();)
+      {
+        uint32_t const first = *it;
+        uint32_t last = first;
+        while (++it != segments.end() && *it == last + 1)
+          ++last;
+        out << comma << feature << ' ' << first << ' ' << last;
+        comma = ",";
+      }
+    }
+    out << '\n';
+  }
+  return out.str();
+}
+
+std::vector<Segment> FromText(std::string const & roads, routing::NumMwmIds const & numMwmIds,
+                              DataSource const & dataSource)
+{
+  std::vector<Segment> segments;
+  std::istringstream in(roads);
+  uint64_t buildTime;
+  std::string name;
+  std::string parts;
+  // A name has spaces.
+  while (in >> buildTime && std::getline(in >> std::ws, name) && std::getline(in, parts))
+  {
+    platform::CountryFile const file(name);
+    auto const id = dataSource.GetMwmIdByCountryFile(file);
+    if (!id.IsAlive() || GetBuildTime(id) != buildTime || !numMwmIds.ContainsFile(file))
+      continue;
+    std::istringstream part(parts);
+    uint32_t feature, first, last;
+    while (part >> feature >> first >> last)
+    {
+      for (uint32_t i = first; i <= last; ++i)
+        segments.emplace_back(numMwmIds.GetId(file), feature, i, true /* forward */);
+      part.ignore();
+    }
+  }
+  return segments;
+}
 }  // namespace other_ways
 
 namespace
@@ -90,21 +171,26 @@ void OtherWays::Reset()
   m_ways.clear();
 }
 
-std::shared_ptr<Route> OtherWays::Find(RouteBuilder & builder, Guidance const & route) const
+std::shared_ptr<Route> OtherWays::Find(RouteBuilder & builder, Guidance const & route)
 {
   if (!CanFind())
     return {};
   std::vector<Route const *> known = {&route.GetRoute()};
   for (auto const & way : m_ways)
     known.push_back(&way.GetRoute());
+  m_knownRoads = builder.GetRoads(known);
+  // The maps changed since.
+  if (m_knownRoads.empty())
+    return {};
   std::shared_ptr<Route> way;
-  builder.BuildOtherWay(m_type, m_checkpoints, known, way);
+  builder.Build(m_type, m_checkpoints, way, RouteBuilder::kBuildTimeoutSeconds, {} /* course */, m_knownRoads);
   return way && other_ways::IsGood(*way, known) ? way : nullptr;
 }
 
 void OtherWays::Add(Guidance && way)
 {
   ASSERT(CanFind(), ());
+  way.SetKnownRoads(m_knownRoads);
   m_ways.push_back(std::move(way));
 }
 

@@ -144,7 +144,8 @@ internal object RouterNative {
 
     /**
      * Through the points: the start, the stops, the finish (RouteType ordinal); with the user's position, the approach
-     * from it to a chosen start; [isGoingOn]: a stop skipped, the user goes on the way they go. A RouteResult ordinal.
+     * from it to a chosen start; [isGoingOn]: a stop skipped, the user goes on the way they go; [knownRoads] of a
+     * recovered outing, on the way those of the kept route hold. A RouteResult ordinal.
      */
     @Suppress("LongParameterList")
     @JvmStatic
@@ -157,6 +158,7 @@ internal object RouterNative {
         userLat: Double,
         userLon: Double,
         isGoingOn: Boolean,
+        knownRoads: String,
     ): Int
 
     /** A new approach from where the user is to the route's start, the route kept. A RouteResult ordinal. */

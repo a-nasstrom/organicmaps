@@ -161,6 +161,9 @@ internal class RouteData(
     /** By the roads between its points: others may be looked for ([OtherWays]). */
     var mayHaveOtherWays = false
 
+    /** Those it is another way than, for the file of the route followed (wearable::Guidance::GetKnownRoads). */
+    var knownRoads = ""
+
     /** For the map, with the [name] of a trail or a track. */
     fun parts(name: String) = RouteParts(breaks, ground, name)
 
@@ -170,6 +173,7 @@ internal class RouteData(
             read(RouterNative.nativeRouteData(router), RouterNative.nativeBreaks(router))?.apply {
                 ground = RouterNative.nativeGround(router)
                 mayHaveOtherWays = OtherWaysNative.nativeMayHave(router)
+                knownRoads = OtherWaysNative.nativeKnownRoads(router)
             }
 
         /** The layout of WearRouter::GetRouteData; null for an empty buffer. */

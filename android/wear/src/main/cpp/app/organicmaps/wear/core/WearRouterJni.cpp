@@ -332,13 +332,13 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(J
                                                                                jint type, jdoubleArray lats,
                                                                                jdoubleArray lons, jboolean hasUser,
                                                                                jdouble userLat, jdouble userLon,
-                                                                               jboolean isGoingOn)
+                                                                               jboolean isGoingOn, jstring knownRoads)
 {
   std::optional<m2::PointD> user;
   if (hasUser)
     user = mercator::FromLatLon(userLat, userLon);
-  auto const code =
-      router_jni::Router(handle).Build(router_jni::Type(type), router_jni::ToPoints(env, lats, lons), user, isGoingOn);
+  auto const code = router_jni::Router(handle).Build(router_jni::Type(type), router_jni::ToPoints(env, lats, lons),
+                                                     user, isGoingOn, router_jni::ToStdString(env, knownRoads));
   return static_cast<jint>(router_jni::ToResult(code));
 }
 
@@ -671,6 +671,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_OtherWaysNative_nativeChoo
                                                                                    jint index)
 {
   router_jni::Router(handle).ChooseOtherWay(static_cast<size_t>(index));
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_OtherWaysNative_nativeKnownRoads(JNIEnv * env, jclass,
+                                                                                          jlong handle)
+{
+  return env->NewStringUTF(router_jni::Router(handle).GetKnownRoads().c_str());
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_OtherWaysNative_nativeClear(JNIEnv *, jclass, jlong handle)

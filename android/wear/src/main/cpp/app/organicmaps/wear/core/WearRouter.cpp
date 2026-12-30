@@ -168,15 +168,21 @@ void WearRouter::SetPaces(std::string const & foot, std::string const & bicycle)
 }
 
 routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::PointD> checkpoints,
-                                            std::optional<m2::PointD> const & user, bool isGoingOn)
+                                            std::optional<m2::PointD> const & user, bool isGoingOn,
+                                            std::string knownRoads)
 {
   std::optional<double> course;
   if (m_guidance)
+  {
     course = isGoingOn ? m_guidance->GetLastCourse() : m_guidance->GetOffRouteCourse();
+    // A route planned finds none: the one before it is cleared or put aside.
+    knownRoads = m_guidance->GetKnownRoads();
+  }
   std::shared_ptr<routing::Route> route;
-  auto const code = type == RouteType::Ruler ? m_builder.BuildRuler(checkpoints, route)
-                                             : m_builder.Build(ToVehicle(type), checkpoints, route,
-                                                               wearable::RouteBuilder::kBuildTimeoutSeconds, course);
+  auto const code = type == RouteType::Ruler
+                      ? m_builder.BuildRuler(checkpoints, route)
+                      : m_builder.Build(ToVehicle(type), checkpoints, route,
+                                        wearable::RouteBuilder::kBuildTimeoutSeconds, course, knownRoads);
   if (!route)
     return code;
   KeepRoute(std::move(route), type);
@@ -184,6 +190,7 @@ routing::RouterResultCode WearRouter::Build(RouteType type, std::vector<m2::Poin
   {
     std::lock_guard lock(m_guidanceMutex);
     m_otherWays.SetRoute(ToVehicle(type), std::move(checkpoints));
+    m_guidance->SetKnownRoads(std::move(knownRoads));
   }
   // From a chosen start, the way there from the user, guided before the route.
   if (user)
@@ -668,6 +675,12 @@ void WearRouter::ChooseOtherWay(size_t index)
   std::lock_guard lock(m_guidanceMutex);
   if (m_guidance)
     m_otherWays.Choose(index, *m_guidance);
+}
+
+std::string WearRouter::GetKnownRoads() const
+{
+  std::lock_guard lock(m_guidanceMutex);
+  return m_guidance ? m_guidance->GetKnownRoads() : std::string();
 }
 
 void WearRouter::ClearOtherWays()

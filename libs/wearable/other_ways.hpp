@@ -10,8 +10,15 @@
 
 #include <cstddef>
 #include <memory>
-#include <optional>
+#include <string>
 #include <vector>
+
+class DataSource;
+
+namespace routing
+{
+class NumMwmIds;
+}  // namespace routing
 
 namespace wearable
 {
@@ -44,6 +51,14 @@ struct Part
 std::vector<Part> GetOwnParts(routing::Route const & way, std::vector<routing::Route const *> const & known);
 // Good to be shown beside the known ones, the first of them the route.
 bool IsGood(routing::Route const & way, std::vector<routing::Route const *> const & known);
+
+// The roads of the routes as a text, for a file too: a line for each map, the time it was built and its name, then the
+// parts of its features, "feature first last" by commas. Empty without any.
+std::string ToText(std::vector<routing::Route const *> const & routes, routing::NumMwmIds const & numMwmIds,
+                   DataSource const & dataSource);
+// By the numbers of the maps now, without those of a map which is not there or was built at another time.
+std::vector<routing::Segment> FromText(std::string const & roads, routing::NumMwmIds const & numMwmIds,
+                                       DataSource const & dataSource);
 }  // namespace other_ways
 
 // Looked for only when asked, one after another, and kept as a start needs them. Not thread safe: the bridges use it on
@@ -63,7 +78,8 @@ public:
   bool CanFind() const { return MayHaveWays() && m_ways.size() < other_ways::kMaxCount; }
   // Another good way beside the route and those found; null when there is none or it is cancelled
   // (RouteBuilder::Cancel). Takes about as long as the route itself.
-  std::shared_ptr<routing::Route> Find(RouteBuilder & builder, Guidance const & route) const;
+  std::shared_ptr<routing::Route> Find(RouteBuilder & builder, Guidance const & route);
+  // The way found last, with the roads it is another way than (Guidance::SetKnownRoads).
   void Add(Guidance && way);
 
   size_t GetCount() const { return m_ways.size(); }
@@ -85,5 +101,7 @@ private:
   // Empty: there are no other ways.
   std::vector<m2::PointD> m_checkpoints;
   std::vector<Guidance> m_ways;
+  // Those of the last search.
+  std::string m_knownRoads;
 };
 }  // namespace wearable

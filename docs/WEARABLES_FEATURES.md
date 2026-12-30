@@ -1960,6 +1960,9 @@ Rules:
   (else the nearest in the window): a short loop or an out-and-back killed near its turn goes on along the right leg
   (`GetResumeIndex`). The followed route stays on the disk through a rebuild, so a second kill does not lose it; it
   waits for the map's router after the launch.
+- An [other way](#other-ways) chosen is built again as that way: the roads known when it was found are in the file of the
+  followed route (`knownRoads`: for each map the time it was built, its name and the parts of its features). Those of a
+  map gone or replaced since are left out, and an older file has none: then the usual way comes.
 - Saved as it was, a recovered workout ends where it was left, not at the relaunch; any workout ended while paused
   ends where the pause began. Its laps are counted as it began (the journal's header), not as set now. Positions
   delivered late keep their own times on both watches (watchOS took at most 5 s of a position's age).
@@ -1973,7 +1976,7 @@ watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel
 Wear OS: `Navigator.checkRecovery`, `resumeRecovered`, `MapModel.followFrom`.
 
 Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
-recoveries in `guidance_simulation_tests.cpp`.
+recoveries in `guidance_simulation_tests.cpp`, `OtherWays_ChosenHolds`.
 
 ## Other ways
 
@@ -2003,6 +2006,10 @@ Rules:
 - Chosen during the search, it is the route at once and the search goes on after it. Nothing found is searched again.
   Start pressed while a way is being taken waits for it.
 - The start, other points, another way of travel or its options, and the cross end the search and drop the ways.
+- The way chosen holds for the whole outing: the segments known when it was found cost the same 1.5 times more in each
+  build from the user on: off the route, ahead of time, with a stop skipped or taken out, after a kill. So the rest of
+  it is again the best. The usual route has none, chosen back too; another route planned, the ruler, a trail, a track, a
+  way back and the approach to the start know nothing of them.
 - With all found already, the button only opens the map. The map is fitted to the ways too, unless the user moved it.
 - Along a trail, a track, the phone's route or a way back there are none, and a round trip found alone has none: Cancel
   stays.
@@ -2011,7 +2018,8 @@ Rules:
 - The screen readers have an action of the map for each: "Other way, 9 min longer".
 
 Core: `other_ways.*`: `other_ways::kKnownFactor`, `kMinOwnShare`, `kMinLongestOwnShare`, `kMaxTimeShare`, `kMaxCount`,
-`GetOwnParts`, `IsGood`; `OtherWays`: `SetRoute`, `Find`, `Choose`, `GetShown`; `RouteBuilder::BuildOtherWay`;
+`GetOwnParts`, `IsGood`; `OtherWays`: `SetRoute`, `Find`, `Choose`, `GetShown`; `GetKnownRoads` of `Guidance`,
+`other_ways::ToText`, `FromText`; `RouteBuilder::GetRoads`, `Build` (`knownRoads`);
 `EdgeEstimator::SetKnownSegments` of `libs/routing`; `UserLayer::SetOtherWays`; `PlaceOtherWayLabels` (`map_labels.*`);
 `WearableFramework::SetOtherWaysScreen`, `GetOtherWayAt`; `Look::m_otherWay`, `m_otherWayOutline`.
 
@@ -2024,14 +2032,15 @@ Strings: `watch_other_ways`, `watch_other_ways_search`, `watch_other_ways_none`,
 `watch_other_way_shorter`, `watch_other_way_same`.
 
 Tests: `OtherWays_*`, `EdgeEstimator_KnownSegments`, `MapLabels_OtherWay*`, `UserLayer_OtherWays`,
-`WearableFramework_OtherWays`, `Look_OtherWay`; both bridges by one table, `other_ways_cases.hpp`; `OtherWaysTest`
-(Wear OS).
+`WearableFramework_OtherWays`, `Look_OtherWay`; both bridges by one table, `other_ways_cases.hpp`; `OtherWaysTest`,
+`FollowedRouteTest.keepsTheKnownRoads` (Wear OS).
 
 Regression checks: from 46.6322,14.2890 to 46.6470,14.2620 on foot two ways come, the labels off the buttons and the
 card, in all the looks; the swap by the label and by the line; the start on the second way and off it: guided on; the
 way of travel changed: they go; a finish 150 m away: "No other ways"; a round trip: the button opens its loops. To
-46.64257,14.26555 on SE 40, "+6 min" chosen: both others have labels. To 46.63892,14.26950 on xl, the outer one chosen:
-a gap between the labels.
+46.64257,14.26555 on SE 40, "+6 min" chosen: both others have labels; the start on it, some 60 m off it to the right after
+150 m: guided back to it, not to the usual way in the north; the app killed, "Continue": the same way, the same length.
+To 46.63892,14.26950 on xl, the outer one chosen: a gap between the labels.
 
 History: 2026-12-30.
 

@@ -379,22 +379,23 @@ final class Navigator: ObservableObject {
   }
 
   /// A route to the destination through the stops. While navigating, the new route is followed at once.
-  /// `loop`: a round trip chosen from its list, not a change of the route planned.
-  func build(to destination: Destination, from location: CLLocation?, stops: [Stop] = [], loop: WatchLoop? = nil) {
+  /// `loop`: a round trip chosen from its list, not a change of the route planned. `knownRoads`: of a recovered route.
+  func build(to destination: Destination, from location: CLLocation?, stops: [Stop] = [], loop: WatchLoop? = nil,
+             knownRoads: String? = nil) {
     let points = stops.map { CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
     // From a start chosen on the map, the way there from the user is the approach.
     let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
     let startPoint = startPoint
     var asked = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop, retryBuild: { [weak self] in
       self?.startPoint = startPoint
-      self?.build(to: destination, from: location, stops: stops, loop: loop)
+      self?.build(to: destination, from: location, stops: stops, loop: loop, knownRoads: knownRoads)
     })
     asked.needsApproach = startPoint != nil && phase != .navigating && user == nil
     build(asked, isNewWay: loop != nil, from: location, missing: { router, start in
       router.missingMaps(from: start, via: points, to: destination.coordinate)
     }) { router, start in
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type,
-                                     isGoingOn: false)
+                                     isGoingOn: false, knownRoads: knownRoads)
       if result == .success, let user {
         _ = router.buildApproach(from: user)
       }
@@ -1656,6 +1657,8 @@ final class Navigator: ObservableObject {
   private(set) var routeBreaks: [Double] = []
   /// The segments of `route` over the ground, off any way, by their first points: drawn dashed. Set before it too.
   private(set) var routeGround: [NSNumber] = []
+  /// Those `route` is another way than, for its file.
+  private var knownRoads = ""
 
   /// The outing's marks, a recovered one's too.
   @Published private(set) var marks: [WatchMark] = []
@@ -1951,7 +1954,7 @@ final class Navigator: ObservableObject {
       }
       build(to: Destination(name: route.name, coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
                             type: route.type, outingName: route.outingName, backMark: route.backMark),
-            from: lastLocation, stops: stopsLeft)
+            from: lastLocation, stops: stopsLeft, knownRoads: route.knownRoads)
     } else {
       let line = WatchPolyline(latLons: stride(from: 0, to: course.line.count - 1, by: 2).map {
         (course.line[$0].doubleValue, course.line[$0 + 1].doubleValue)
@@ -1976,7 +1979,7 @@ final class Navigator: ObservableObject {
     FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops,
                   isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest, approach: approach,
                   breaks: routeBreaks.isEmpty ? nil : routeBreaks, outingName: destination.outingName,
-                  backMark: destination.backMark, isStartMarked: wasStartMarked)
+                  backMark: destination.backMark, isStartMarked: wasStartMarked, knownRoads: knownRoads)
       .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
@@ -2384,6 +2387,7 @@ final class Navigator: ObservableObject {
       routeBreaks = []
     }
     routeGround = []
+    knownRoads = ""
     elevation = nil
     composition = nil
     details = nil
@@ -2497,6 +2501,8 @@ final class Navigator: ObservableObject {
     /// Of a way back.
     var breaks: [Double] = []
     var ground: [NSNumber] = []
+    /// `WatchRouter.knownRoads`.
+    var knownRoads = ""
     var mayHaveOtherWays = false
 
     /// What the router keeps, on its queue.
@@ -2507,6 +2513,7 @@ final class Navigator: ObservableObject {
             approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds,
             arrival: router.plannedArrivalSeconds, entersAtNearest: router.entersAtNearest,
             breaks: router.wayBackBreaks.map(\.doubleValue), ground: router.groundSegments,
+            knownRoads: router.knownRoads,
             mayHaveOtherWays: router.mayHaveOtherWays)
     }
   }
@@ -2520,6 +2527,7 @@ final class Navigator: ObservableObject {
     }
     routeBreaks = route.breaks
     routeGround = route.ground
+    knownRoads = route.knownRoads
     self.route = polyline
     // Its route drawn instead from here.
     recoveredLine = nil
@@ -3021,10 +3029,11 @@ final class Navigator: ObservableObject {
     let number = routeNumber
     queue.async {
       let result = router.buildRoute(from: start, via: points, to: destination.coordinate, type: destination.type,
-                                     isGoingOn: isGoingOn)
+                                     isGoingOn: isGoingOn, knownRoads: nil)
       let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
                         time: router.routeTimeSeconds, elevation: router.routeElevation,
-                        composition: router.routeComposition, ground: router.groundSegments)
+                        composition: router.routeComposition, ground: router.groundSegments,
+                        knownRoads: router.knownRoads)
       DispatchQueue.main.async {
         // Another route meanwhile, by the user.
         guard number == self.routeNumber else { return }
@@ -3047,6 +3056,7 @@ final class Navigator: ObservableObject {
   private func follow(_ route: Route, along latLons: Data, from location: CLLocation) {
     routeBreaks = route.breaks
     routeGround = route.ground
+    knownRoads = route.knownRoads
     self.route = WatchPolyline(coordinates: latLons)
     routeMeters = route.distance
     routeLeftMeters = route.distance
@@ -3125,9 +3135,13 @@ struct FollowedRoute: Codable {
   var backMark: Int?
   /// `Navigator.wasStartMarked`; nil in files from before it was kept.
   var isStartMarked: Bool?
+  /// `WatchRouter.knownRoads` of another way than the usual one: built anew without them the route turns back to it;
+  /// nil in files from before it was kept.
+  var knownRoads: String?
 
   init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool,
-       approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?, isStartMarked: Bool) {
+       approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?, isStartMarked: Bool,
+       knownRoads: String) {
     routeType = type.rawValue
     self.name = name
     self.line = line
@@ -3139,6 +3153,7 @@ struct FollowedRoute: Codable {
     self.outingName = outingName
     self.backMark = backMark
     self.isStartMarked = isStartMarked
+    self.knownRoads = knownRoads
   }
 
   var isRoads: Bool { roads ?? false }

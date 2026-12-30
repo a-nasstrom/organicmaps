@@ -1262,16 +1262,19 @@ class OtherWaysRouter
 public:
   explicit OtherWaysRouter(MWMWatchRouter * router) : m_router(router) {}
 
-  bool Build(bool isRuler)
+  bool Build(bool isRuler, m2::PointD const & start, std::string const & knownRoads)
   {
-    ms::LatLon const from = mercator::ToLatLon(other_ways_cases::kFrom);
+    ms::LatLon const from = mercator::ToLatLon(start);
     ms::LatLon const to = mercator::ToLatLon(other_ways_cases::kTo);
     return [m_router buildRouteFrom:CLLocationCoordinate2DMake(from.m_lat, from.m_lon)
                                 via:@[]
                                  to:CLLocationCoordinate2DMake(to.m_lat, to.m_lon)
                                type:isRuler ? MWMWatchRouteTypeRuler : MWMWatchRouteTypePedestrian
-                            goingOn:NO] == MWMWatchRouteResultSuccess;
+                            goingOn:NO
+                         knownRoads:@(knownRoads.c_str())] == MWMWatchRouteResultSuccess;
   }
+  std::string GetKnownRoads() { return m_router.knownRoads.UTF8String; }
+  void ClearRoute() { [m_router clearRoute]; }
   bool MayHaveOtherWays() { return m_router.mayHaveOtherWays; }
   bool FindOtherWay() { return [m_router findOtherWay]; }
   std::vector<other_ways_cases::Way> GetOtherWays()
@@ -1368,7 +1371,8 @@ UNIT_TEST(WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
                               via:stops
                                to:CLLocationCoordinate2DMake(46.62, 14.30 + east)
                              type:type
-                          goingOn:NO];
+                          goingOn:NO
+                       knownRoads:nil];
   };
   // None planned before: none is back.
   [router putRouteAside];
@@ -1471,7 +1475,8 @@ UNIT_TEST(WatchBridge_FollowedRouteGoesOnWhenAnotherIsNotBuilt)
                              via:@[]
                               to:CLLocationCoordinate2DMake(kLat, kLon)
                             type:asked == Asked::NotFound ? MWMWatchRouteTypePedestrian : MWMWatchRouteTypeRuler
-                         goingOn:NO];
+                         goingOn:NO
+                      knownRoads:nil];
       TEST((result == MWMWatchRouteResultSuccess) == (asked == Asked::GivenUp), (i));
       [router takeRouteBack];
     }

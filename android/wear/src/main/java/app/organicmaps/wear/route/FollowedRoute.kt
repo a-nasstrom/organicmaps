@@ -29,8 +29,10 @@ internal class FollowedRoute(
      * How its line is entered: [isNearest], at its nearest point, the first of the line, rather than at the start of
      * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one;
      * [breaks], of a way back ([RouteData.breaks]), and [outingName] and [backMark], also of one
-     * ([Navigator.Point]); [isStartMarked], [Navigator.wasStartMarked].
+     * ([Navigator.Point]); [isStartMarked], [Navigator.wasStartMarked]; [knownRoads], of another way than the usual
+     * one ([RouteData.knownRoads]): built anew without them the route turns back to it.
      */
+    @Suppress("LongParameterList")
     class Entry(
         val isNearest: Boolean = false,
         val approach: FloatArray = FloatArray(0),
@@ -38,9 +40,18 @@ internal class FollowedRoute(
         val outingName: String? = null,
         val backMark: Int? = null,
         val isStartMarked: Boolean = false,
+        val knownRoads: String = "",
     ) {
         constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?, isStartMarked: Boolean) :
-            this(isNearest, data.approach.line, data.breaks, finish?.outingName, finish?.backMark, isStartMarked)
+            this(
+                isNearest,
+                data.approach.line,
+                data.breaks,
+                finish?.outingName,
+                finish?.backMark,
+                isStartMarked,
+                data.knownRoads,
+            )
 
         /** For the map. */
         val parts: RouteParts get() = if (breaks.isEmpty()) RouteParts.NONE else RouteParts(breaks)
@@ -120,6 +131,10 @@ internal class FollowedRoute(
                 entry.outingName?.let(out::writeUTF)
                 out.writeInt(entry.backMark ?: NO_MARK)
                 out.writeBoolean(entry.isStartMarked)
+                // Of a long route longer than writeUTF takes.
+                val roads = entry.knownRoads.encodeToByteArray()
+                out.writeInt(roads.size)
+                out.write(roads)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -128,7 +143,7 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 9
+        private const val VERSION = 10
         private const val NO_MARK = -1
 
         // SessionNative.nativeResumeCourse's layout.
@@ -177,6 +192,7 @@ internal class FollowedRoute(
             outingName = if (version >= 7 && input.readBoolean()) input.readUTF() else null,
             backMark = if (version >= 8) input.readInt().takeIf { it != NO_MARK } else null,
             isStartMarked = version >= 9 && input.readBoolean(),
+            knownRoads = ByteArray(if (version >= 10) input.readInt() else 0).also(input::readFully).decodeToString(),
         )
     }
 }

@@ -76,6 +76,8 @@ class OtherWaysTest {
 
                 "nativeClear" -> null.also { found = emptyList() }
 
+                "nativeKnownRoads" -> ""
+
                 else -> RETURNS_DEFAULTS.answer(call)
             }
         }

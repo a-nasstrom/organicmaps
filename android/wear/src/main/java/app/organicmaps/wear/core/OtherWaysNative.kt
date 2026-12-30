@@ -25,6 +25,10 @@ internal object OtherWaysNative {
     @JvmStatic
     external fun nativeChoose(router: Long, index: Int)
 
+    /** The roads the kept route is another way than, for [RouterNative.nativeBuild]; empty for a usual one. */
+    @JvmStatic
+    external fun nativeKnownRoads(router: Long): String
+
     @JvmStatic
     external fun nativeClear(router: Long)
 

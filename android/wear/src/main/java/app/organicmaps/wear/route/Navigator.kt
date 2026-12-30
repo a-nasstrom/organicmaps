@@ -492,7 +492,7 @@ internal class Navigator(
             build(route.finish, emptyList(), Course.OfWayBack(back))
         } else if (course.byRoads) {
             course.start?.let { (lat, lon) -> startPoint = Point("", lat, lon) }
-            build(route.finish, route.stops)
+            build(route.finish, route.stops, knownRoads = route.entry.knownRoads)
         } else {
             build(route.finish, route.stops, course.course)
         }
@@ -683,13 +683,16 @@ internal class Navigator(
         router.release(onRouterGone)
     }
 
-    // `isNewWay`: chosen from a list or by its card, not a change of the route planned.
+    // `isNewWay`: chosen from a list or by its card, not a change of the route planned; `knownRoads`: of a recovered
+    // one.
+    @Suppress("LongParameterList")
     internal fun build(
         finish: Point,
         via: List<Point>,
         by: Course = Course.Roads,
         isNewWay: Boolean = false,
         newType: RouteType = type,
+        knownRoads: String = "",
     ) {
         val start = planningStart
         if (start == null) {
@@ -700,7 +703,7 @@ internal class Navigator(
         val from = startPoint
         retryBuild = {
             startPoint = from
-            build(finish, via, by, isNewWay, newType)
+            build(finish, via, by, isNewWay, newType, knownRoads)
         }
         isShownWhole = showsWhole(isNewWay, isMapSeen, phase, isShownWhole)
         missingMaps = null
@@ -717,7 +720,7 @@ internal class Navigator(
         val user = if (startPoint != null) model.myPosition() else null
         router.run({ router ->
             when (by) {
-                Course.Roads, is Course.OfLoop -> buildOnThread(router, newType, points, user)
+                Course.Roads, is Course.OfLoop -> buildOnThread(router, newType, points, user, knownRoads)
                 else -> followOnThread(router, newType, by, start)
             }
         }) { result ->

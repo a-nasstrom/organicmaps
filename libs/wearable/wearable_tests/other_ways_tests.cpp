@@ -95,10 +95,11 @@ public:
     m_builder->SetCountries({other_ways_cases::kCountry});
   }
 
-  Guidance Build(std::vector<m2::PointD> const & points)
+  Guidance Build(std::vector<m2::PointD> const & points, std::string const & knownRoads = {})
   {
     std::shared_ptr<Route> route;
-    TEST_EQUAL(m_builder->Build(kType, points, route), RouterResultCode::NoError, ());
+    TEST_EQUAL(m_builder->Build(kType, points, route, RouteBuilder::kBuildTimeoutSeconds, {} /* course */, knownRoads),
+               RouterResultCode::NoError, ());
     return {route, kType};
   }
 
@@ -216,6 +217,76 @@ UNIT_TEST(OtherWays_StopsInOrder)
     }
     ways.Choose(i, way);
   }
+}
+
+// Off the way chosen, and after a kill, the route built anew is the rest of it, not the usual one the user refused.
+UNIT_TEST(OtherWays_ChosenHolds)
+{
+  TestMap map;
+  auto route = map.Build({kFrom, kTo});
+  OtherWays ways;
+  ways.SetRoute(kType, {kFrom, kTo});
+  FindAll(ways, map.GetBuilder(), route);
+  TEST_EQUAL(ways.GetCount(), 2, ());
+
+  for (size_t i = 0; i < 2; ++i)
+  {
+    TEST(route.GetKnownRoads().empty(), (i));
+    ways.Choose(i, route);
+    std::string const roads = route.GetKnownRoads();
+    auto const line = route.GetRoute().GetPoly().GetPoints();
+    double const seconds = route.GetRoute().GetTotalTimeSec();
+    TEST(!roads.empty(), (i));
+    // Small: parts of the ways, not each segment.
+    TEST_LESS(roads.size(), 5000, (i));
+
+    // From the start it is the same, told in the same time.
+    auto const again = map.Build({kFrom, kTo}, roads);
+    TEST_EQUAL(again.GetRoute().GetPoly().GetPoints(), line, (i));
+    TEST_ALMOST_EQUAL_ABS(again.GetRoute().GetTotalTimeSec(), seconds, 1e-6, (i));
+
+    size_t returns = 0;
+    for (double const meters : {300, 600, 800, 1000})
+    {
+      m2::PointD const user = other_ways_cases::GetPointAt(line, meters);
+      auto const rest = map.Build({user, kTo}, roads).GetRoute().GetPoly().GetPoints();
+      TEST_LESS(other_ways_cases::GetAsideMeters(rest, line), 1, (i, meters));
+      auto const usual = map.Build({user, kTo}).GetRoute().GetPoly().GetPoints();
+      returns += other_ways_cases::GetAsideMeters(usual, line) > 200;
+    }
+    // Without the known roads it turns back to them: else this proves nothing.
+    TEST_GREATER(returns, 0, (i));
+
+    // The map is another one: its features have other numbers.
+    std::string other = roads;
+    other[0] = other[0] == '9' ? '8' : other[0] + 1;
+    auto const usual = map.Build({kFrom, kTo}).GetRoute().GetPoly().GetPoints();
+    TEST_EQUAL(map.Build({kFrom, kTo}, other).GetRoute().GetPoly().GetPoints(), usual, (i));
+    // Of a map gone.
+    TEST_EQUAL(map.Build({kFrom, kTo}, "251201 Austria_Carinthia\n1 0 2\n").GetRoute().GetPoly().GetPoints(), usual,
+               ());
+
+    // The usual one chosen back.
+    ways.Choose(i, route);
+  }
+  TEST(route.GetKnownRoads().empty(), ());
+}
+
+UNIT_TEST(OtherWays_RoadsAreText)
+{
+  TestMap map;
+  // The router with its numbers of the maps.
+  map.Build({kFrom, kTo});
+  // Parts of features, there and back once, by their order.
+  auto const route = MakeRoute({7, 7, 5, 12}, 100);
+  auto const back = MakeRoute({12, 5}, 100, false /* isForward */);
+  std::string const roads = map.GetBuilder().GetRoads({route.get(), back.get()});
+  size_t const line = roads.find('\n');
+  TEST_EQUAL(roads.substr(roads.find(' ') + 1, line - roads.find(' ') - 1), other_ways_cases::kCountry, ());
+  // Told by the file itself: the watches register their maps without a version.
+  TEST_GREATER(std::stoull(roads), 0, ());
+  TEST_EQUAL(roads.substr(line + 1), "5 0 0,7 0 0,12 0 0\n", ());
+  TEST(map.GetBuilder().GetRoads({}).empty(), ());
 }
 
 UNIT_TEST(OtherWays_Cancelled)

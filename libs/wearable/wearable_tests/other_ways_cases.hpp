@@ -11,11 +11,14 @@
 #include "coding/internal/file_data.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include "base/file_name_utils.hpp"
 
 #include "defines.hpp"
 
+#include <algorithm>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -58,17 +61,50 @@ struct Way
   int m_moreMinutes = 0;
 };
 
-// A watch's router: bool Build(bool isRuler), bool MayHaveOtherWays(), bool FindOtherWay(), std::vector<Way>
-// GetOtherWays(), void Choose(size_t), void Clear(), void PutAside(), void TakeBack(), std::vector<m2::PointD>
-// GetRoute(), double GetSeconds().
+// The point of a line this far along it.
+inline m2::PointD GetPointAt(std::vector<m2::PointD> const & line, double meters)
+{
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    double const length = mercator::DistanceOnEarth(line[i - 1], line[i]);
+    if (meters <= length)
+      return line[i - 1] + (line[i] - line[i - 1]) * (meters / length);
+    meters -= length;
+  }
+  return line.back();
+}
+
+// How much of a line goes aside of the other one.
+inline double GetAsideMeters(std::vector<m2::PointD> const & line, std::vector<m2::PointD> const & other)
+{
+  double meters = 0;
+  for (size_t i = 1; i < line.size(); ++i)
+  {
+    m2::PointD const middle = (line[i - 1] + line[i]) / 2;
+    double nearest = std::numeric_limits<double>::max();
+    for (size_t j = 1; j < other.size(); ++j)
+    {
+      m2::ParametrizedSegment<m2::PointD> const segment(other[j - 1], other[j]);
+      nearest = std::min(nearest, mercator::DistanceOnEarth(segment.ClosestPointTo(middle), middle));
+    }
+    if (nearest > 30)
+      meters += mercator::DistanceOnEarth(line[i - 1], line[i]);
+  }
+  return meters;
+}
+
+// A watch's router: bool Build(bool isRuler, m2::PointD const & start, std::string const & knownRoads), bool
+// MayHaveOtherWays(), bool FindOtherWay(), std::vector<Way> GetOtherWays(), void Choose(size_t), void Clear(), void
+// PutAside(), void TakeBack(), void ClearRoute(), std::vector<m2::PointD> GetRoute(), double GetSeconds(), std::string
+// GetKnownRoads().
 template <typename Router>
 void Test(std::string const & who, Router && router)
 {
   TEST(!router.MayHaveOtherWays() && !router.FindOtherWay() && router.GetOtherWays().empty(), (who, "No route"));
-  TEST(router.Build(true /* isRuler */), (who));
+  TEST(router.Build(true /* isRuler */, kFrom, {}), (who));
   TEST(!router.MayHaveOtherWays() && !router.FindOtherWay(), (who, "Straight lines"));
 
-  TEST(router.Build(false /* isRuler */), (who));
+  TEST(router.Build(false /* isRuler */, kFrom, {}), (who));
   TEST(router.MayHaveOtherWays(), (who));
   auto const route = router.GetRoute();
   double const seconds = router.GetSeconds();
@@ -104,5 +140,29 @@ void Test(std::string const & who, Router && router)
   TEST_EQUAL(router.GetOtherWays()[0].m_line, ways[0].m_line, (who));
   router.Clear();
   TEST(router.GetOtherWays().empty() && router.MayHaveOtherWays(), (who));
+
+  // The way chosen holds as it is built anew from the user on it, and after a kill.
+  TEST(router.FindOtherWay() && router.FindOtherWay(), (who));
+  TEST(router.GetKnownRoads().empty(), (who, "The usual route has none"));
+  router.Choose(1);
+  auto const way = router.GetRoute();
+  std::string const roads = router.GetKnownRoads();
+  TEST(!roads.empty(), (who));
+  // On a road: the start is some 500 m off any.
+  m2::PointD const user = GetPointAt(way, 600);
+  TEST(router.Build(false /* isRuler */, user, {}), (who));
+  TEST_LESS(GetAsideMeters(router.GetRoute(), way), 1, (who, "Built anew"));
+  TEST_EQUAL(router.GetKnownRoads(), roads, (who));
+  router.ClearRoute();
+  TEST(router.GetKnownRoads().empty(), (who));
+  TEST(router.Build(false /* isRuler */, user, roads), (who));
+  TEST_LESS(GetAsideMeters(router.GetRoute(), way), 1, (who, "After a kill"));
+  TEST_EQUAL(router.GetKnownRoads(), roads, (who));
+  // Another route planned from there is the usual one.
+  router.PutAside();
+  TEST(router.GetKnownRoads().empty(), (who));
+  TEST(router.Build(false /* isRuler */, user, {}), (who));
+  TEST_GREATER(GetAsideMeters(router.GetRoute(), way), 200, (who, "Else this proves nothing"));
+  TEST(router.GetKnownRoads().empty(), (who));
 }
 }  // namespace other_ways_cases

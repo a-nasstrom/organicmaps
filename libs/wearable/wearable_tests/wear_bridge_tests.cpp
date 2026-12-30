@@ -164,7 +164,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuti
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(JNIEnv *, jclass, jlong, jint,
                                                                                jdoubleArray, jdoubleArray, jboolean,
-                                                                               jdouble, jdouble, jboolean);
+                                                                               jdouble, jdouble, jboolean, jstring);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeClear(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePutAside(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDropAside(JNIEnv *, jclass, jlong);
@@ -1119,8 +1119,8 @@ UNIT_TEST(WearBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
       lats.push_back(kLat);
       lons.push_back(kLon + lon);
     }
-    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(env, nullptr, handle, type, jni.Doubles(lats),
-                                                                   jni.Doubles(lons), false, 0, 0, false);
+    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(
+        env, nullptr, handle, type, jni.Doubles(lats), jni.Doubles(lons), false, 0, 0, false, jni.String(""));
   };
   auto const data = [&]
   { return FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(env, nullptr, handle)); };
@@ -1194,8 +1194,8 @@ UNIT_TEST(WearBridge_FollowedRouteGoesOnWhenAnotherIsNotBuilt)
   int constexpr kRuler = 4;
   auto const build = [&](jlong handle, int type, std::vector<double> const & lats, std::vector<double> const & lons)
   {
-    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(env, nullptr, handle, type, jni.Doubles(lats),
-                                                                   jni.Doubles(lons), false, 0, 0, false);
+    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(
+        env, nullptr, handle, type, jni.Doubles(lats), jni.Doubles(lons), false, 0, 0, false, jni.String(""));
   };
   enum class Asked
   {
@@ -2193,11 +2193,14 @@ class OtherWaysRouter
 public:
   explicit OtherWaysRouter(wear::WearRouter & router) : m_router(router) {}
 
-  bool Build(bool isRuler)
+  bool Build(bool isRuler, m2::PointD const & start, std::string const & knownRoads)
   {
     return m_router.Build(isRuler ? wear::RouteType::Ruler : wear::RouteType::Pedestrian,
-                          {other_ways_cases::kFrom, other_ways_cases::kTo}, {}) == routing::RouterResultCode::NoError;
+                          {start, other_ways_cases::kTo}, {}, false /* isGoingOn */,
+                          knownRoads) == routing::RouterResultCode::NoError;
   }
+  std::string GetKnownRoads() { return m_router.GetKnownRoads(); }
+  void ClearRoute() { m_router.Clear(); }
   bool MayHaveOtherWays() { return m_router.MayHaveOtherWays(); }
   bool FindOtherWay() { return m_router.FindOtherWay(); }
   std::vector<other_ways_cases::Way> GetOtherWays()

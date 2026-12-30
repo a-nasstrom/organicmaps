@@ -664,7 +664,7 @@ struct PlannedRoute
   std::shared_ptr<routing::Route> route;
   RouterResultCode const code = type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(checkpoints, route)
                                                                : _builder->Build(ToVehicle(type), checkpoints, route);
-  [self keepRoute:std::move(route) through:std::move(checkpoints) type:type];
+  [self keepRoute:std::move(route) through:std::move(checkpoints) type:type knownRoads:{}];
   return ToResult(code);
 }
 
@@ -673,6 +673,7 @@ struct PlannedRoute
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type
                               goingOn:(BOOL)isGoingOn
+                           knownRoads:(nullable NSString *)knownRoads
 {
   std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude)};
   for (CLLocation * stop in stops)
@@ -681,12 +682,14 @@ struct PlannedRoute
   std::optional<double> course;
   if (_guidance)
     course = isGoingOn ? _guidance->GetLastCourse() : _guidance->GetOffRouteCourse();
+  // A route planned finds none: the one before it is cleared or put aside.
+  std::string const known = _guidance ? _guidance->GetKnownRoads() : knownRoads ? knownRoads.UTF8String : "";
   std::shared_ptr<routing::Route> route;
-  MWMWatchRouteResult const result =
-      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(checkpoints, route)
-                                              : _builder->Build(ToVehicle(type), checkpoints, route,
-                                                                wearable::RouteBuilder::kBuildTimeoutSeconds, course));
-  [self keepRoute:std::move(route) through:std::move(checkpoints) type:type];
+  MWMWatchRouteResult const result = ToResult(
+      type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(checkpoints, route)
+                                     : _builder->Build(ToVehicle(type), checkpoints, route,
+                                                       wearable::RouteBuilder::kBuildTimeoutSeconds, course, known));
+  [self keepRoute:std::move(route) through:std::move(checkpoints) type:type knownRoads:known];
   return result;
 }
 
@@ -694,6 +697,7 @@ struct PlannedRoute
 - (void)keepRoute:(std::shared_ptr<routing::Route>)route
           through:(std::vector<m2::PointD>)checkpoints
              type:(MWMWatchRouteType)type
+       knownRoads:(std::string const &)knownRoads
 {
   if (!route)
     return;
@@ -702,6 +706,7 @@ struct PlannedRoute
     return;
   std::lock_guard lock(_paceMutex);
   _otherWays.SetRoute(ToVehicle(type), std::move(checkpoints));
+  _guidance->SetKnownRoads(knownRoads);
 }
 
 - (void)keepRoute:(std::shared_ptr<routing::Route>)route type:(MWMWatchRouteType)type
@@ -793,6 +798,11 @@ struct PlannedRoute
   std::lock_guard lock(_paceMutex);
   if (_guidance)
     _otherWays.Choose(static_cast<size_t>(index), *_guidance);
+}
+
+- (NSString *)knownRoads
+{
+  return _guidance ? @(_guidance->GetKnownRoads().c_str()) : @"";
 }
 
 - (void)clearOtherWays

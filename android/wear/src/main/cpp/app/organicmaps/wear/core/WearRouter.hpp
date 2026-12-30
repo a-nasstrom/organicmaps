@@ -69,9 +69,11 @@ public:
 
   // Through the checkpoints: the start, the stops, the finish. With a user position, the approach from it. The
   // route kept before stays when none is built: the guidance goes on along it. isGoingOn: the user goes on the way they
-  // go, a stop skipped, and is not turned around where the way on is about as short.
+  // go, a stop skipped, and is not turned around where the way on is about as short. knownRoads: of a recovered outing
+  // (GetKnownRoads as it was kept), empty for a route planned; on the way those of the route kept hold.
   routing::RouterResultCode Build(RouteType type, std::vector<m2::PointD> checkpoints,
-                                  std::optional<m2::PointD> const & user, bool isGoingOn = false);
+                                  std::optional<m2::PointD> const & user, bool isGoingOn = false,
+                                  std::string knownRoads = {});
   // Along a trail of the map data (its map's name and the relation's number there), from the tapped entry when given,
   // in its direction or reversed; along a track from its first point. Both with the approach from the user.
   // Far from its start and much nearer one of its lines (wearable::ChooseTrailEntry, ChooseTrackEntry), entered at
@@ -108,6 +110,8 @@ public:
   std::vector<uint8_t> GetOtherWays() const;
   // It becomes the route, and that one takes its place.
   void ChooseOtherWay(size_t index);
+  // Those the route kept is another way than (wearable::Guidance::GetKnownRoads); empty for a usual one.
+  std::string GetKnownRoads() const;
   void ClearOtherWays();
   // Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside); once it is there, the
   // kept one goes; without it the kept one is followed again.

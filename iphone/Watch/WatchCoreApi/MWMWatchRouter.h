@@ -305,12 +305,15 @@ NS_SWIFT_SENDABLE
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type;
 /// Through the stops in their order, as the phone's route with intermediate points. `goingOn`: the user goes on the way
-/// they go, a stop skipped, and is not turned around where the way on is about as short.
+/// they go, a stop skipped, and is not turned around where the way on is about as short. `knownRoads`: of a recovered
+/// outing (-knownRoads as it was kept), nil for a route planned; on the way those of the route kept hold.
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
                                   via:(NSArray<CLLocation *> *)stops
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type
-                              goingOn:(BOOL)isGoingOn NS_SWIFT_NAME(buildRoute(from:via:to:type:isGoingOn:));
+                              goingOn:(BOOL)isGoingOn
+                           knownRoads:(nullable NSString *)knownRoads
+    NS_SWIFT_NAME(buildRoute(from:via:to:type:isGoingOn:knownRoads:));
 /// Keeps a route along the track for guidance, as the phone follows tracks: from its first point, with turn
 /// hints where the track bends; the way to it from afar (over 60 m) is the approach, guided before it and not
 /// counted in it, nearer it is straight. Without `approach`, entered straight from `start` at its first point: a
@@ -426,6 +429,9 @@ NS_SWIFT_SENDABLE
 @property(nonatomic, readonly) NSArray<MWMWatchOtherWay *> * otherWays;
 /// It becomes the kept route, and that one takes its place.
 - (void)chooseOtherWay:(NSInteger)index NS_SWIFT_NAME(chooseOtherWay(_:));
+/// Those the kept route is another way than (wearable::Guidance::GetKnownRoads), to be kept with it for a recovery;
+/// empty for a usual one.
+@property(nonatomic, readonly) NSString * knownRoads;
 - (void)clearOtherWays;
 
 /// Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside).
