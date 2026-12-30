@@ -14,7 +14,7 @@ SingleVehicleWorldGraph::AStarParents<JointSegment>::ParentType
     SingleVehicleWorldGraph::AStarParents<JointSegment>::kEmpty = {};
 
 SingleVehicleWorldGraph::SingleVehicleWorldGraph(std::unique_ptr<CrossMwmGraph> crossMwmGraph,
-                                                 std::unique_ptr<IndexGraphLoader> loader,
+                                                 std::shared_ptr<IndexGraphLoader> loader,
                                                  std::shared_ptr<EdgeEstimator> estimator,
                                                  MwmHierarchyHandler && hierarchyHandler)
   : m_crossMwmGraph(std::move(crossMwmGraph))

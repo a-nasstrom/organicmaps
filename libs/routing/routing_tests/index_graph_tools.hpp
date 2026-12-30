@@ -127,6 +127,7 @@ public:
   std::vector<RouteSegment::SpeedCamera> GetSpeedCameraInfo(Segment const & segment) override { return {}; }
 
   void Clear() override;
+  void ClearAllExcept(NumMwmId mwmId) override;
 
   void AddGraph(NumMwmId mwmId, std::unique_ptr<IndexGraph> graph);
 

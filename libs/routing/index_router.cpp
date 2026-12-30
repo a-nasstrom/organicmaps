@@ -395,7 +395,18 @@ void IndexRouter::ClearRouteCalculationState()
 {
   m_roadGraph.ClearState();
   m_directionsEngine->Clear();
-  m_dataSource.FreeHandles();
+  if (!m_isGraphKept)
+    m_dataSource.FreeHandles();
+}
+
+void IndexRouter::KeepGraph(bool isKept)
+{
+  m_isGraphKept = isKept;
+  if (!isKept)
+  {
+    m_keptLoader.reset();
+    m_dataSource.FreeHandles();
+  }
 }
 
 void IndexRouter::ClearState()
@@ -489,6 +500,7 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
       m_lastFakeEdges.reset();
       m_lastAltRoute.reset();
       m_lastAltFakeEdges.reset();
+      m_keptLoader.reset();
     }
     m_previousRoutingOptions = m_requestRoutingOptions->GetOptions();
     auto const preferences = RoutePreferences::LoadFromSettings(m_vehicleType);
@@ -579,6 +591,8 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
   {
     LOG(LERROR, ("Can't find path from", mercator::ToLatLon(startPoint), "to", mercator::ToLatLon(finalPoint), ":\n ",
                  e.what()));
+    // It may be read in part.
+    m_keptLoader.reset();
     return RouterResultCode::InternalError;
   }
 
@@ -773,6 +787,10 @@ RouterResultCode IndexRouter::DoCalculateRoute(Checkpoints const & checkpoints, 
     // The watches register only the maps they have, the phone all of them.
     if (!country.IsEmpty() && m_numMwmIds->ContainsFile(country))
       guidesMwmId = m_numMwmIds->GetId(country);
+
+    // The graph of one map is kept at most: two of them take up to 50 MB more at the peak.
+    if (m_keptLoader)
+      m_keptLoader->ClearAllExcept(guidesMwmId);
 
     m_guides.SetGuidesGraphParams(guidesMwmId, m_estimator->GetMaxWeightSpeedMpS());
     m_guides.ConnectToGuidesGraph(checkpoints.GetPoints());
@@ -1401,22 +1419,31 @@ std::unique_ptr<WorldGraph> IndexRouter::MakeWorldGraph()
       m_numMwmIds, m_numMwmTree, m_vehicleType == VehicleType::Transit ? VehicleType::Pedestrian : m_vehicleType,
       m_countryRectFn, m_dataSource);
 
-  auto indexGraphLoader = IndexGraphLoader::Create(
-      m_vehicleType == VehicleType::Transit ? VehicleType::Pedestrian : m_vehicleType, m_loadAltitudes,
-      m_vehicleModelFactory, m_estimator, m_dataSource, graphAvoids, m_currentTimeGetter);
+  auto const makeLoader = [&]
+  {
+    return IndexGraphLoader::Create(m_vehicleType == VehicleType::Transit ? VehicleType::Pedestrian : m_vehicleType,
+                                    m_loadAltitudes, m_vehicleModelFactory, m_estimator, m_dataSource, graphAvoids,
+                                    m_currentTimeGetter);
+  };
 
   if (m_vehicleType != VehicleType::Transit)
   {
+    std::shared_ptr<IndexGraphLoader> loader = m_keptLoader;
+    if (!loader)
+      loader = makeLoader();
+    if (m_isGraphKept)
+      m_keptLoader = loader;
+
     auto graph =
-        std::make_unique<SingleVehicleWorldGraph>(std::move(crossMwmGraph), std::move(indexGraphLoader), m_estimator,
+        std::make_unique<SingleVehicleWorldGraph>(std::move(crossMwmGraph), std::move(loader), m_estimator,
                                                   MwmHierarchyHandler(m_numMwmIds, m_countryParentNameGetterFn));
     graph->SetRoutingOptions(graphAvoids);
     return graph;
   }
 
   auto transitGraphLoader = TransitGraphLoader::Create(m_dataSource, m_estimator);
-  return std::make_unique<TransitWorldGraph>(std::move(crossMwmGraph), std::move(indexGraphLoader),
-                                             std::move(transitGraphLoader), m_estimator);
+  return std::make_unique<TransitWorldGraph>(std::move(crossMwmGraph), makeLoader(), std::move(transitGraphLoader),
+                                             m_estimator);
 }
 
 int IndexRouter::PointsOnEdgesSnapping::Snap(m2::PointD const & start, m2::PointD const & finish,
