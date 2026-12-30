@@ -1145,9 +1145,10 @@ Rules:
   takes the height the bar offers.
 - On Wear OS the circle of the buttons over the map is 0.7 opaque on a dark map and 0.65 on a light one: at 0.5 the
   map's names were read between the letters. watchOS's glass blurs what is under it, but on a light map it is light:
-  white on it had a contrast of 3.6. There the letters and the ends have a disc of the panel's color under them, 0.35
-  opaque, of the whole circle (`CompassDisc`): 7.1 on 40 mm, 6.2 on 49 mm. While the position is looked for the disc
-  keeps its size, only the face is smaller.
+  white on it had a contrast of 3.2 on 40 mm and 2.7 on 49 mm. There every button of the bar over the map, the menu, the
+  position in all its states and the cross in its place, has one disc of the panel's color under its sign, 0.35 opaque,
+  of the whole circle (`onMapBar`): 6.5 and 5.7 at least (the owner's choice, 2026-12-30). While the position is looked
+  for the disc keeps its size, only the sign is smaller. The circle of the zoom button is its own, a little darker: 7.9.
 - The letters are those of the maps and the weather of each language (`watch_compass_*`), two at most, "Ny" being one
   in Hungarian. Without such short ones, the Latin N, NE, E…: Ukrainian and Belarusian (their "ПнСх" has four),
   Hebrew, Persian, the languages of India and others. The screen reader tells the side's whole name.

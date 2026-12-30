@@ -517,6 +517,7 @@ struct MapScreen: View {
             app.path.append(.menu)
           } label: {
             Image(systemName: "list.bullet")
+              .onMapBar(isDarkMap: model.isDarkMap)
           }
           .accessibilityLabel(L("menu"))
         }
@@ -587,14 +588,8 @@ struct MapScreen: View {
           Image(systemName: model.isFollowing ? "location.fill" : "location")
         }
       }
-      // The height the bar offers, that of its circle: another on each watch.
-      .frame(idealHeight: MapCircleStyle.size, maxHeight: .infinity)
       .scaleEffect(model.isLocating ? 0.8 : 1)
-      .background {
-        if model.compassFace != nil, !model.isDarkMap {
-          CompassDisc()
-        }
-      }
+      .onMapBar(isDarkMap: model.isDarkMap)
       .overlay {
         if model.isLocating {
           LocatingRing()
@@ -680,6 +675,7 @@ struct MapScreen: View {
   private func closeButton(_ label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: "xmark")
+        .onMapBar(isDarkMap: model.isDarkMap)
     }
     .accessibilityLabel(label)
   }
@@ -1106,5 +1102,31 @@ extension View {
         Color.clear.preference(key: MapControlFrames.self, value: isOver ? [geometry.frame(in: .global)] : [])
       }
     }
+  }
+}
+
+private extension View {
+  /// The sign of a button of the system's bar over the map. On a light map the system's glass is light, and the signs
+  /// are white: a darker disc is under them, of the circle's own size, or a lighter ring is left around it.
+  func onMapBar(isDarkMap: Bool) -> some View {
+    // The height the bar offers, that of its circle: another on each watch.
+    frame(idealHeight: MapCircleStyle.size, maxHeight: .infinity)
+      .background {
+        if !isDarkMap {
+          MapBarDisc()
+        }
+      }
+  }
+}
+
+private struct MapBarDisc: View {
+  private static let opacity = 0.35
+
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Circle()
+      .fill(palette.panel.opacity(Self.opacity))
+      .aspectRatio(1, contentMode: .fill)
   }
 }
