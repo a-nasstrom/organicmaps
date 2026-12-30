@@ -30,6 +30,7 @@
 	<string>Determining your location is necessary for navigation and for saving your recently traveled track.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>location</string>
 	</array>
 	<key>WKApplication</key>

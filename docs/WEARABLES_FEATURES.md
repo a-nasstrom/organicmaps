@@ -1756,7 +1756,8 @@ Core: `voice_notices.*` (`VoiceNotices`: `SetLocale`, `SetUnits`, `GetText`, `Ge
 
 watchOS: `MWMWatchNavigationState.voiceText`, `MWMWatchRouter.setVoiceLocale`, `followsTrack`,
 `recalculatingVoiceText`, `arrivedVoiceText`; `VoiceGuide` (`AVSpeechSynthesizer`, `AVAudioSession` playback
-with voice prompts, ducking others; `WatchVoice` in UserDefaults; logged under the "voice" category);
+with voice prompts, ducking others, let go after each instruction; `WatchVoice` in UserDefaults; logged under the
+"voice" category); `audio` in `UIBackgroundModes`, which Apple asks for sounds and taps during a workout session;
 `Navigator.voice`; `SettingsScreen`; data/sound-strings bundled; strings `watch_voice`,
 `watch_voice_repeat`, `pref_tts_enable_title`.
 
