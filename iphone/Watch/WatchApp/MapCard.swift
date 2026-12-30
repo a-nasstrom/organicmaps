@@ -520,10 +520,10 @@ struct OpenMapCard: View {
   private var byPoints: MapCardContent {
     guard let card = draft.card else { return MapCardContent(title: .init(text: "")) }
     let from = card.isLocating ? L("watch_gps_wait") : card.isFromUser ? L("watch_from_me") : nil
-    let text = [from, card.text].compactMap(\.self).joined(separator: " · ")
+    let text = [from, card.text].compactMap(\.self).joined(separator: " • ")
     let details: MapCardContent.Line = switch card.details {
     case .noWay: .init(text: L("dialog_routing_unable_locate_route"), isError: true)
-    case .noMap: .init(text: "\(L("watch_no_maps")) · \(draftMapName)")
+    case .noMap: .init(text: "\(L("watch_no_maps")) • \(draftMapName)")
     case .text: .init(text: text, spoken: text.signsInWords)
     default: .init(text: L("watch_tap_map"))
     }
@@ -572,14 +572,14 @@ struct OpenMapCard: View {
 
   private func facts(meters: Double, ascent: Int?) -> String {
     [WatchDistance(value: meters, unit: .meters).formatted, ascent.map { "↗ " + Measurement.altitude($0) }]
-      .compactMap(\.self).joined(separator: " · ")
+      .compactMap(\.self).joined(separator: " • ")
   }
 
   /// As a route ready to start: chosen by its length.
   private var phoneRoute: MapCardContent {
     let state = phone.routeState
     let time = phone.details?.remainingTimeSeconds.map { Duration.seconds($0).formattedForRoute }
-    let known = [state.destination, time].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+    let known = [state.destination, time].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " • ")
     return MapCardContent(title: .init(text: WatchDistance(value: state.polyline?.meters ?? 0, unit: .meters).formatted),
                           isNumber: true,
                           details: .init(text: known.isEmpty ? L("watch_route_from_iphone") : known),

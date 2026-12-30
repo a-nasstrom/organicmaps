@@ -190,7 +190,7 @@ extension WatchAheadPoint {
   /// Its own name, the stop's or the destination's, else its kind's.
   func title(stopName: String?) -> String {
     if let stopName, !stopName.isEmpty {
-      return "\(kind.title) · \(stopName)"
+      return "\(kind.title) • \(stopName)"
     }
     // A number alone names nothing to the user (a shelter's "1"): with its kind.
     if name.isEmpty || name.allSatisfy(\.isNumber) {

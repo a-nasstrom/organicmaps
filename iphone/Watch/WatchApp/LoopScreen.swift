@@ -117,7 +117,7 @@ struct LoopScreen: View {
           }
         } header: {
           // How many were found.
-          let title = "\(L("watch_loop_title")) · \(found.loops.count)"
+          let title = "\(L("watch_loop_title")) • \(found.loops.count)"
           Text(title)
             .lineLimit(1)
             .minimumScaleFactor(0.7)

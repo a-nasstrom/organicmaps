@@ -1364,7 +1364,7 @@ private struct TrailRow: View {
     HStack(spacing: 4) {
       size
       if length != nil {
-        Text("·")
+        Text("•")
           .foregroundStyle(.secondary)
       }
       distance

@@ -63,7 +63,7 @@ struct AlwaysOnScreen: View {
     } else if navigator.isWrongWay {
       state(L("watch_turn_around"), "arrow.uturn.backward", palette.accent)
     } else if let details, let distance = details.distanceToRoute {
-      state("\(L("watch_off_route")) · \(distance.formatted)", "exclamationmark.triangle.fill", palette.danger)
+      state("\(L("watch_off_route")) • \(distance.formatted)", "exclamationmark.triangle.fill", palette.danger)
     } else if let details, let distance = details.distanceToTurn {
       HStack(spacing: 10) {
         Image(systemName: details.turn.systemImage)

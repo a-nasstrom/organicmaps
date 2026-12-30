@@ -103,21 +103,21 @@ UNIT_TEST(RouteDraft_CardSteps)
   // Put: usable at once, the length straight until the way is found.
   Tap(draft, 1);
   TEST_EQUAL(Letters(draft), "A?B", ());
-  TEST_EQUAL(Tell(draft), "≈ 110 m | B · ≈ +110 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "≈ 110 m | B • ≈ +110 m | Accept", ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "100 m | B · +100 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "100 m | B • +100 m | Accept", ());
   // Another tap moves it.
   Tap(draft, 3);
   TEST_EQUAL(Letters(draft), "A?B", ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "300 m | B · +300 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "300 m | B • +300 m | Accept", ());
   draft.Accept();
   TEST_EQUAL(Letters(draft), "AB", ());
   TEST_EQUAL(Tell(draft), "300 m | A–B | Build", ());
 
   Tap(draft, 5);
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "500 m | C · +200 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "500 m | C • +200 m | Accept", ());
   draft.Accept();
   TEST_EQUAL(Tell(draft), "500 m | A–C | Build", ());
 
@@ -221,7 +221,7 @@ UNIT_TEST(RouteDraft_MoveAndPutBack)
   TEST_EQUAL(draft.GetLines().size(), 2, ("From A to the pin, on to C"));
   TEST(draft.GetLines().front().m_isDashed, ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "280 m | B · +83 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "280 m | B • +83 m | Accept", ());
   draft.Back();
   TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2)}), ());
   TEST(!draft.GetLegToFind(), ("The legs of its place were kept"));
@@ -236,7 +236,7 @@ UNIT_TEST(RouteDraft_MoveAndPutBack)
   Tap(draft, 2);
   draft.Put({At(1) + (At(2) - At(1)) * 0.5, ""});
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "150 m | C · −50 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "150 m | C • −50 m | Accept", ());
   draft.Accept();
   TEST_EQUAL(Letters(draft), "ABC", ());
   TEST_EQUAL(Tell(draft), "150 m | A–C | Build", ());
@@ -261,7 +261,7 @@ UNIT_TEST(RouteDraft_LegsToFind)
   TEST(!draft.SetLeg(moved->m_id, Found(1, {At(1), At(2)})), ("Once"));
 
   // One leg still missing.
-  TEST_EQUAL(Tell(draft), "≈ 260 m | C · +150 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "≈ 260 m | C • +150 m | Accept", ());
   draft.Accept();
   TEST_EQUAL(Tell(draft), "≈ 260 m | A–C | Build", ());
   auto const first = draft.GetLegToFind();
@@ -287,7 +287,7 @@ UNIT_TEST(RouteDraft_NoWayAndNoMap)
   // Elsewhere there is one.
   Tap(draft, 3);
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "300 m | C · +200 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "300 m | C • +200 m | Accept", ());
 
   Tap(draft, 4);
   TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::NoMap, 0, {}, {}, "Slovenia_West"}), ());
@@ -299,7 +299,7 @@ UNIT_TEST(RouteDraft_NoWayAndNoMap)
   // The way of the whole route tells what is not known here.
   Tap(draft, 5);
   TEST(draft.SetLeg(draft.GetLegToFind()->m_id, {RouteDraft::LegResult::Failed}), ());
-  TEST_EQUAL(Tell(draft), "≈ 550 m | D · ≈ +110 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "≈ 550 m | D • ≈ +110 m | Accept", ());
 
   // Without a point between them two others may have no way: nothing to build, but the points to change.
   draft = Make(3);
@@ -384,7 +384,7 @@ UNIT_TEST(RouteDraft_SetRoute)
     TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1), At(2), place(4).m_point}), ());
     TEST_EQUAL(from(draft.GetLegToFind()), At(2), ());
     FindLegs(draft);
-    TEST_EQUAL(Tell(draft), "900 m | from me · A–D | Build", ());
+    TEST_EQUAL(Tell(draft), "900 m | from me • A–D | Build", ());
     TEST(draft.StartsAtUser(), ());
   }
   {
@@ -496,12 +496,12 @@ UNIT_TEST(RouteDraft_FromTheUser)
   Tap(draft, 1);
   FindLegs(draft);
   TEST_EQUAL(Letters(draft), "A?B", ());
-  TEST_EQUAL(Tell(draft), "300 m | B · +100 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "300 m | B • +100 m | Accept", ());
   auto lines = draft.GetLines();
   TEST_EQUAL(lines.size(), 2, ());
   TEST(lines[0].m_isDashed && lines[0].m_points == (Points{At(0), At(1)}), ("Only the pin's"));
   draft.Accept();
-  TEST_EQUAL(Tell(draft), "300 m | from me · A–B | Build", ());
+  TEST_EQUAL(Tell(draft), "300 m | from me • A–B | Build", ());
   // The route's own points, for the way built from the position as it is then.
   TEST_EQUAL(GetPlaces(draft), (Points{At(0), At(1)}), ());
   TEST_EQUAL(GetPlaces(draft, true /* isRound */), (Points{At(0), At(1), At(0)}), ());
@@ -512,7 +512,7 @@ UNIT_TEST(RouteDraft_FromTheUser)
   Tap(draft, 0, 1);
   TEST(draft.GetLines()[0].m_isDashed && draft.GetLines()[1].m_isDashed, ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "370 m | A · +65 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "370 m | A • +65 m | Accept", ());
   draft.Back();
   // Removed: the way goes to the one that is the first now.
   Tap(draft, 0);
@@ -525,7 +525,7 @@ UNIT_TEST(RouteDraft_FromTheUser)
   Tap(draft, 1);
   Tap(draft, 2);
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "400 m | A · +100 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "400 m | A • +100 m | Accept", ());
 }
 
 // From the first point: without the location access or by its buttons.
@@ -544,7 +544,7 @@ UNIT_TEST(RouteDraft_FromTheFirstPoint)
   TEST(!draft.GetLegToFind(), ());
   TEST(draft.SetUser(At(-2)), ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "300 m | from me · A–B | Build", ());
+  TEST_EQUAL(Tell(draft), "300 m | from me • A–B | Build", ());
 
   // By its button, kept while the user moves and the points change.
   Tap(draft, 0);
@@ -596,10 +596,10 @@ UNIT_TEST(RouteDraft_UserMoves)
   TEST(!draft.SetUser(At(-4)), ());
   TEST(draft.IsAwaited(leg->m_id), ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "400 m | from me · A–B | Build", ());
+  TEST_EQUAL(Tell(draft), "400 m | from me • A–B | Build", ());
   TEST(draft.SetUser(At(-4)), ());
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "500 m | from me · A–B | Build", ());
+  TEST_EQUAL(Tell(draft), "500 m | from me • A–B | Build", ());
 }
 
 // The route can start at the first point instead: by the card's button at once.
@@ -611,7 +611,7 @@ UNIT_TEST(RouteDraft_NoWayFromTheUser)
   TEST_EQUAL(Tell(draft), "Point B | TapMap | Search", ());
   Tap(draft, 1);
   FindLegs(draft);
-  TEST_EQUAL(Tell(draft), "≈ 320 m | B · +100 m | Accept", ());
+  TEST_EQUAL(Tell(draft), "≈ 320 m | B • +100 m | Accept", ());
   draft.Accept();
   TEST_EQUAL(Tell(draft), "≈ 320 m | NoWay A | FromFirstPoint", ());
   Tap(draft, 0);
@@ -641,7 +641,7 @@ UNIT_TEST(RouteDraft_NoWayFromTheUser)
   TEST(draft.SetLeg(draft.GetLegToFind()->m_id, RouteDraft::Leg(noMap)), ());
   TEST_EQUAL(Tell(draft), "≈ 330 m | NoMap A Slovenia_West | FromFirstPoint", ());
   TEST(draft.SetLeg(draft.GetLegToFind()->m_id, RouteDraft::Leg(noMap)), ());
-  TEST_EQUAL(Tell(draft), "≈ 330 m | from me · A–B | Build", ());
+  TEST_EQUAL(Tell(draft), "≈ 330 m | from me • A–B | Build", ());
 }
 
 // The start, "user" for the user, the stops and the finish, by their names.
@@ -690,7 +690,7 @@ UNIT_TEST(RouteDraft_WaitsForTheUser)
       draft.WaitForUser(isRound);
       TEST(draft.IsWaiting(), ());
       TEST_EQUAL(draft.IsRoundAwaited(), isRound, ());
-      TEST_EQUAL(Tell(draft), "200 m | locating · A–C | BuildFromFirstPoint", ("The points as they are"));
+      TEST_EQUAL(Tell(draft), "200 m | locating • A–C | BuildFromFirstPoint", ("The points as they are"));
       TEST_EQUAL(Letters(draft), "ABC", ());
       TEST_EQUAL(draft.GetLines().size(), 2, ());
       TEST_EQUAL(draft.GetCross(), RouteDraft::Cross::Back, ());

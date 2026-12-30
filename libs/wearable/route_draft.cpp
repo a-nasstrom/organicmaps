@@ -440,7 +440,7 @@ RouteDraft::Card RouteDraft::GetCard() const
   auto const before = getOfPin(GetAcceptedWay());
   double const added = after.m_meters - before.m_meters;
   card.m_details = Card::Details::Text;
-  card.m_text = card.m_letter + " · " + (after.m_isExact && before.m_isExact ? "" : "≈ ") + (added < 0 ? "−" : "+") +
+  card.m_text = card.m_letter + " • " + (after.m_isExact && before.m_isExact ? "" : "≈ ") + (added < 0 ? "−" : "+") +
                 Format(std::fabs(added));
   return card;
 }
@@ -656,7 +656,7 @@ std::string DebugPrint(RouteDraft::Card const & card)
   std::string const title = card.m_title == RouteDraft::Card::Title::Point ? "Point " + card.m_letter : card.m_length;
   std::string details = DebugPrint(card.m_details);
   if (card.m_details == Text)
-    details = (card.m_isLocating ? "locating · " : card.m_isFromUser ? "from me · " : "") + card.m_text;
+    details = (card.m_isLocating ? "locating • " : card.m_isFromUser ? "from me • " : "") + card.m_text;
   else if (card.m_details != TapMap)
     details += " " + card.m_letter + (card.m_details == NoMap ? " " + card.m_text : "");
   std::string button = DebugPrint(card.m_button);

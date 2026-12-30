@@ -62,7 +62,7 @@ extension Navigator {
       let type = destination?.type ?? preferredType
       return MapCardContent(title: .init(text: shownLength), isNumber: true,
                             details: type == .ruler ? nil
-                              : .init(text: [climb, time].compactMap { $0 }.joined(separator: " · ")),
+                              : .init(text: [climb, time].compactMap { $0 }.joined(separator: " • ")),
                             main: type.isNavigable ? .start(type) : nil)
     }
   }

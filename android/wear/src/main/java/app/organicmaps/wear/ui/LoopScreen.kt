@@ -154,7 +154,7 @@ private fun ListRows.foundLoops(state: AppState, title: String, onPlanned: () ->
     val trails = state.trails
     val loops = trails.loops ?: return
     // How many were found.
-    section("$title · ${loops.size}")
+    section("$title • ${loops.size}")
     scrollTarget()
     if (loops.isEmpty()) plain { NotFound() }
     loops.forEach { loop ->

@@ -55,6 +55,6 @@ class SpokenTest {
         for (text in listOf("", "Klagenfurt am Wörthersee", "Bakery, 24/7", "13.5 km/h", "U1–U2")) {
             assertEquals(text, words(text))
         }
-        assertEquals("Round trip, 3", words("Round trip · 3"))
+        assertEquals("Round trip, 3", words("Round trip • 3"))
     }
 }

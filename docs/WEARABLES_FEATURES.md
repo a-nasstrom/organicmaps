@@ -473,7 +473,7 @@ Rules:
   which goes last. Wear OS: the button appears by the rim and the lens rises from the lower edge. The button takes taps
   from the first frame, and the map keeps clear of the whole card at once. Where another card takes its place, or the
   place's one becomes it on watchOS, and beside a panel nothing grows.
-- The climb and the time are one line, "↗ 1240 m · 7 h 45 min": too long, it runs as every line, with Reduce Motion it
+- The climb and the time are one line, "↗ 1240 m • 7 h 45 min": too long, it runs as every line, with Reduce Motion it
   ends in an ellipsis. The large length stands still. Without heights the time is alone.
 - Over the phone's route before its start the card is alone: the route's own is back after it.
 - A route by the roads shows its start, stops and finish as soon as it is built, the finish with its flag: the map moves
@@ -741,7 +741,7 @@ History: step 2 (rebuilt when off for sure), 8b91a10, 668cb22 (30 s limit).
 
 ## Off the route
 
-What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route · 50 m" with an arrow
+What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route • 50 m" with an arrow
 to the point of the route ahead to rejoin it (turned as the compass needle, by the north of the watch); the
 tap again after a minute, then after 2.5 and 6 minutes while it lasts; back on the route, a tap
 (`.directionUp`) and the next turn again. A position or two of drift beside the route is not told; the
@@ -870,7 +870,7 @@ History: the approach apart after step 2, 0c7e1b7, 53347c8.
 
 What the user sees: when a route's, a track's or a trail's start is far (over 60 m), the way there is the
 approach, apart from the route: a green dashed line (over a white outline, thinner than the route); in the
-route overview "To the start · 860 m · 11 min" and the switch "Approach in the workout"; while on it the
+route overview "To the start • 860 m • 11 min" and the switch "Approach in the workout"; while on it the
 usual turn notices and at the bottom "To the start 860 m"; at the start a tap and "Route start" for 4 s, the
 dashed line gone, the route guided from there.
 
@@ -1754,7 +1754,7 @@ History: step 8 of the plan.
 ## Finish after sunset
 
 What the user sees: on the route overview the arrival in orange or red and, under the buttons, "Arrival close to sunset
-· sunset 16:17" or "Arrival after sunset · sunset 16:17" in orange, or "Arrival after dark · sunset 16:17" in red when
+• sunset 16:17" or "Arrival after sunset • sunset 16:17" in orange, or "Arrival after dark • sunset 16:17" in red when
 the finish at the user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same
 over the map for 8 s with a tap at the start, and again only when it gets worse (after the sunset, then in the dark),
 never over a turn closer than 150 m. A metric field "Until sunset" (by default on the walk's and ride's third page
@@ -1791,7 +1791,7 @@ margin for a short and a long way, in Cape Town, Tromsø in August and Tokyo);
 `workout_metrics_tests` (the field on the walk's and ride's pages).
 
 Regression checks: with `Navigator.now` moved to the early afternoon (only for the check), a walk Klagenfurt to
-Villach shows "Arrival after dark · sunset 16:17" in red on the overview and over the map at the start, a ride
+Villach shows "Arrival after dark • sunset 16:17" in red on the overview and over the map at the start, a ride
 "Arrival after sunset" in orange; the field "Until sunset" counts down.
 
 History: step 9 of the plan.
@@ -1831,7 +1831,7 @@ What the user sees: walking or riding, the workout pauses while the user stands 
 the time in a recording's line, a pause sign in the navigation's line) and resumes on moving off (a tap); the
 time, the pace and the splits are the moving ones. With Laps on in the settings (off by default: a hiking
 tool, most walks need none), each kilometer (or mile) ends a lap by itself and one is marked by hand with
-its card ("Lap"): "Lap 3 · 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is
+its card ("Lap"): "Lap 3 • 5:12" over the map for 6 s with a tap; the laps by hand are listed in the summary. A workout under 400 m is
 offered to be deleted: on its summary, on the Apple Watch on a screen of its own before it. A recording without a
 route that comes back to its start asks "Back at the start. End the workout?". Auto-pause in the settings, on
 by default.
@@ -1872,7 +1872,7 @@ paused, a traffic light by bicycle, no speed from the GPS, the GPS silent while 
 laps by distance and by hand, back at the start of a loop and not too soon).
 
 Regression checks: record a walk (`simctl location start --speed=1.4`), then `simctl location set` to stand:
-"Paused" after some 15 s, the time stands; walk on: resumed; the Lap card: "Lap 1 · 1:50" over the
+"Paused" after some 15 s, the time stands; walk on: resumed; the Lap card: "Lap 1 • 1:50" over the
 map (with Laps on); stop under 400 m: the summary offers to delete it and lists the lap. Back at the start: a
 recording walked 350 m east and back at 2 m/s (some 6 min) asks to end there.
 
@@ -2023,10 +2023,10 @@ all. The map stays where the user has it.
 | Step | Words | Button |
 |---|---|---|
 | A alone | "Point B"; "tap the map" | blue: the search, what is found is put and shown |
-| A point put, not accepted | the length of the whole way to it, large; "C · +490 m" | blue check: accepts it |
-| All accepted, two or more | the length, large; "From me · A–D", from A "A–D" | green: the route, its overview opens |
+| A point put, not accepted | the length of the whole way to it, large; "C • +490 m" | blue check: accepts it |
+| All accepted, two or more | the length, large; "From me • A–D", from A "A–D" | green: the route, its overview opens |
 | The same, the position not known yet | the length from A; "A–D" | green: asks where to start |
-| "Wait for GPS" answered | the same length; "Finding GPS · A–D", the points as they are | blue "Route from": starts at A after all |
+| "Wait for GPS" answered | the same length; "Finding GPS • A–D", the points as they are | blue "Route from": starts at A after all |
 | The same, no way or no map from the user to A | the length; "no way" or the map's name | blue "Route from": starts at A |
 | A tap on an accepted point: it is larger, with a ring | "Point B"; "tap the map" | red bin: takes it out, the letters close up |
 | The same with A | "Point A"; "tap the map" | a dial: "Route from" or "From me", with two points or more "Back here" ("Замкнуть", 9 letters or so in every language), the bin |
@@ -2929,7 +2929,7 @@ What the user hears: VoiceOver and TalkBack say the same words on both watches, 
 | A choice of icons (walking, cycling, ruler) | its name and that it is selected |
 | A plus or a minus | the value it leads to: "Difficulty Moderate" (Wear OS); the system's stepper with its value (watchOS) |
 | A field of an outing or of a summary | its title, value and unit as one: "Heart rate, 95 beats per minute" |
-| A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km · ↗ 202 m" |
+| A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km • ↗ 202 m" |
 | The arrow of a turn | the voice's words: "Turn left." |
 | A row of laps, zones or splits | one text, with the units of its header |
 | A chart | its name, its least and its most with their units: "Elevation, Minimum 526 m, Maximum 610 m"; the average heart rate too |
