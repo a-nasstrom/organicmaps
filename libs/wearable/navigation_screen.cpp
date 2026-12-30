@@ -412,6 +412,18 @@ bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const
   return position.SquaredLength(nearest) >= radiusPx * radiusPx;
 }
 
+bool IsNameShown(m2::RectD const & capsule, Screen const & screen, double panelPx,
+                 std::optional<m2::PointD> const & position)
+{
+  m2::PointD const size(screen.m_rect.SizeX(), screen.m_rect.SizeY());
+  double clockPx = 0;
+  for (auto const & control : screen.m_controls)
+    if (control.minY() <= 0 && control.SizeX() >= size.x)
+      clockPx = std::max(clockPx, control.maxY());
+  return IsNameWhole(size, screen.m_isRound, panelPx, clockPx, capsule) &&
+         (!position || IsNameClearOf(*position, kPositionReachPoints * screen.m_pxPerPoint, capsule));
+}
+
 bool IsPositionLow(bool isOuting, bool isFollowing, bool isMapTurned)
 {
   return isOuting && isFollowing && isMapTurned;

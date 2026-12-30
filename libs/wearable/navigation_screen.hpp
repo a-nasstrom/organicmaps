@@ -161,6 +161,13 @@ bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double
 // white capsule and cuts the name.
 bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule);
 
+// The position's mark with its room, a circle of this radius.
+double constexpr kPositionReachPoints = 12;
+// Both rules together, as the apps ask them of each name before they draw it: what the core places itself stands only
+// where they hold. The clock is the control over the whole top; the position is on the screen, none while not known.
+bool IsNameShown(m2::RectD const & capsule, Screen const & screen, double panelPx,
+                 std::optional<m2::PointD> const & position);
+
 // The followed position is low on the screen (GetFollowedAnchor) on an outing, a navigation or a recording alike, while
 // the map is turned along the way (IsMapTurned): the arrow looks up and more of what is ahead is seen. North up the way
 // may go anywhere: the position is in the middle, seen as far to every side (the owner's rule of 2026-12-24). The lean

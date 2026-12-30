@@ -15,9 +15,11 @@ internal class OtherWaysOnMap(private val renderer: MapRenderer) {
         keepClear()
     }
 
-    /** As MapFit has them. */
+    /** As MapFit has them; the system's clock is over the map too. */
     fun controlsChanged(controls: FloatArray, screen: FloatArray) {
-        this.controls = controls
+        val widthPx = screen[0]
+        val pxPerDp = screen[3]
+        this.controls = controls + floatArrayOf(0f, 0f, widthPx, CLOCK_HEIGHT_DP * pxPerDp)
         this.screen = screen
         keepClear()
     }

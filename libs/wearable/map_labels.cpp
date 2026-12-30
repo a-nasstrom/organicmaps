@@ -51,6 +51,8 @@ float constexpr kMinNameWidth = 4.5f;
 
 // The label of another way is tried this often along it.
 double constexpr kOtherWayLabelStepPoints = 4;
+// Between two of them, of a label's height.
+double constexpr kOtherWayLabelGap = 0.5;
 
 // The point of the line nearest to the point, and the meters to it.
 std::pair<m2::PointD, double> GetNearest(std::vector<m2::PointD> const & line, m2::PointD const & point)
@@ -254,6 +256,7 @@ m2::RectD GetLabelRect(m2::PointD const & center, OtherWayLabel const & label)
 
 // Where the label may stand, the best first.
 std::vector<m2::PointD> GetOtherWayLabelPlaces(OtherWayLabel const & label, screen::Screen const & screen,
+                                               double panelPx, std::optional<m2::PointD> const & position,
                                                std::vector<m2::RectD> const & taken)
 {
   double const step = kOtherWayLabelStepPoints * screen.m_pxPerPoint;
@@ -279,7 +282,9 @@ std::vector<m2::PointD> GetOtherWayLabelPlaces(OtherWayLabel const & label, scre
         auto & place = places.emplace_back();
         place.m_point = part[i - 1] + (part[i] - part[i - 1]) * ((next - done) / length);
         m2::RectD const rect = GetLabelRect(place.m_point, label);
-        place.m_isClear = IsClear(rect, screen) &&
+        // The apps ask it again of what they draw: a pixel for the rounding on the way there.
+        place.m_isClear = screen::IsNameShown(m2::Inflate(rect, 1.0, 1.0), screen, panelPx, position) &&
+                          IsClear(rect, screen) &&
                           std::ranges::none_of(taken, [&](m2::RectD const & r) { return r.IsIntersect(rect); });
         place.m_isOffLines = place.m_isClear && std::ranges::none_of(label.m_lines, [&](auto const & line)
         {
@@ -324,7 +329,8 @@ std::vector<m2::PointD> GetOtherWayLabelPlaces(OtherWayLabel const & label, scre
 }  // namespace
 
 std::vector<std::optional<m2::PointD>> PlaceOtherWayLabels(std::vector<OtherWayLabel> const & labels,
-                                                           screen::Screen const & screen,
+                                                           screen::Screen const & screen, double panelPx,
+                                                           std::optional<m2::PointD> const & position,
                                                            std::vector<m2::RectD> const & taken)
 {
   ASSERT_LESS_OR_EQUAL(labels.size(), 2, ());
@@ -332,21 +338,24 @@ std::vector<std::optional<m2::PointD>> PlaceOtherWayLabels(std::vector<OtherWayL
   std::vector<std::optional<m2::PointD>> placed;
   for (auto const & label : labels)
   {
-    auto const & best = places.emplace_back(GetOtherWayLabelPlaces(label, screen, taken));
+    auto const & best = places.emplace_back(GetOtherWayLabelPlaces(label, screen, panelPx, position, taken));
     placed.push_back(best.empty() ? std::nullopt : std::optional(best.front()));
   }
   if (labels.size() < 2 || places[0].empty() || places[1].empty())
     return placed;
 
-  // Both step aside alike.
-  for (size_t steps = 0; steps < places[0].size() + places[1].size() - 1; ++steps)
+  for (double const gap : {kOtherWayLabelGap * labels[0].m_size.y, 0.0})
   {
-    for (size_t i = steps - std::min(steps, places[1].size() - 1); i <= std::min(steps, places[0].size() - 1); ++i)
+    // Both step aside alike.
+    for (size_t steps = 0; steps < places[0].size() + places[1].size() - 1; ++steps)
     {
-      auto const & first = places[0][i];
-      auto const & second = places[1][steps - i];
-      if (!GetLabelRect(first, labels[0]).IsIntersect(GetLabelRect(second, labels[1])))
-        return {first, second};
+      for (size_t i = steps - std::min(steps, places[1].size() - 1); i <= std::min(steps, places[0].size() - 1); ++i)
+      {
+        auto const & first = places[0][i];
+        auto const & second = places[1][steps - i];
+        if (!m2::Inflate(GetLabelRect(first, labels[0]), gap, gap).IsIntersect(GetLabelRect(second, labels[1])))
+          return {first, second};
+      }
     }
   }
   return {placed[0], std::nullopt};

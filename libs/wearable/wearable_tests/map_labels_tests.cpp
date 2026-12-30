@@ -159,7 +159,7 @@ UNIT_TEST(MapLabels_OtherWay)
   m2::PointD const size(40, 20);
   auto const placeOne = [](std::vector<Line> const & parts, m2::PointD const & size, screen::Screen const & screen,
                            std::vector<m2::RectD> const & taken, std::vector<Line> const & lines)
-  { return PlaceOtherWayLabels({{parts, size, lines}}, screen, taken)[0]; };
+  { return PlaceOtherWayLabels({{parts, size, lines}}, screen, 0 /* panelPx */, {}, taken)[0]; };
   std::vector<Line> const own = {{{100, 0}, {100, 200}}};
 
   // The middle of what is seen, whatever goes on beyond the screen.
@@ -196,15 +196,59 @@ UNIT_TEST(MapLabels_OtherWay)
 
   // Two at one place step aside; one of them alone where there is no room for both.
   screen = {m2::RectD(0, 0, 200, 200), false /* isRound */, {}, 1};
-  auto both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, {});
+  auto both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, 0, {}, {});
+  // Half a label's height between them.
+  TEST(both[0] && both[1] && std::abs(both[0]->y - both[1]->y) >= 30, ());
+  TEST(std::abs(both[0]->y - 100) < 35 && std::abs(both[1]->y - 100) < 35, ());
+  // Touching rather than one of them.
+  screen.m_controls = {m2::RectD(0, 50, 200, 200)};
+  both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, 0, {}, {});
   TEST(both[0] && both[1] && std::abs(both[0]->y - both[1]->y) >= 20, ());
-  TEST(std::abs(both[0]->y - 100) < 25 && std::abs(both[1]->y - 100) < 25, ());
+  TEST_LESS(std::abs(both[0]->y - both[1]->y), 30, ());
   screen.m_controls = {m2::RectD(0, 30, 200, 200)};
-  both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, {});
+  both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, 0, {}, {});
   TEST(both[0] && !both[1], ());
-  both = PlaceOtherWayLabels({{{}, size, {}}, {own, size, {}}}, screen, {});
+  both = PlaceOtherWayLabels({{{}, size, {}}, {own, size, {}}}, screen, 0, {}, {});
   TEST(!both[0] && both[1], ());
-  TEST(PlaceOtherWayLabels({}, screen, {}).empty(), ());
+  TEST(PlaceOtherWayLabels({}, screen, 0, {}, {}).empty(), ());
+}
+
+// The apps hide a name by this rule: each place given passes it, wherever the user is, else the label is not seen
+// though there is room for it.
+UNIT_TEST(MapLabels_OtherWayIsShown)
+{
+  m2::PointD const size(60, 30);
+  size_t count = 0;
+  for (bool const isRound : {false, true})
+  {
+    screen::Screen const screen{m2::RectD(0, 0, 400, 400), isRound, {m2::RectD(0, 0, 400, 40)}, 2};
+    for (double const panelPx : {0.0, 100.0})
+    {
+      for (double x = 5; x < 400; x += 15)
+      {
+        // Down by the side of the screen, aslant, and across under the clock.
+        for (std::vector<m2::PointD> const & part :
+             {std::vector<m2::PointD>{{x, -50}, {x, 450}}, {{x, 0}, {400 - x, 400}}, {{0, x}, {400, x}}})
+        {
+          std::optional<m2::PointD> const free = PlaceOtherWayLabels({{{part}, size, {}}}, screen, panelPx, {}, {})[0];
+          if (!free)
+            continue;
+          // The user right there.
+          for (auto const & position : {std::optional<m2::PointD>(), free})
+          {
+            auto const place = PlaceOtherWayLabels({{{part}, size, {}}}, screen, panelPx, position, {})[0];
+            if (!place)
+              continue;
+            ++count;
+            m2::RectD const rect(*place - size / 2, *place + size / 2);
+            TEST(screen::IsNameWhole({400, 400}, isRound, panelPx, 40, rect), (isRound, panelPx, part, *place));
+            TEST(!position || screen::IsNameClearOf(*position, 24, rect), (isRound, panelPx, part, *place));
+          }
+        }
+      }
+    }
+  }
+  TEST_GREATER(count, 100, ());
 }
 
 UNIT_TEST(MapLabels_WayName)

@@ -26,7 +26,7 @@ class TypesHolder;
 namespace wearable
 {
 // What the map tells on an outing, a navigation or a recording: only what a hiker reads, in capsules and badges, not
-// as text straight on the map (docs/WEARABLES_PLAN_H.md).
+// as text straight on the map (docs/WEARABLES_PLAN_H.md). The position and the screen are told without an outing too.
 struct Outing
 {
   bool m_isActive = false;
@@ -77,10 +77,12 @@ struct OtherWayLabel
   std::vector<std::vector<m2::PointD>> m_lines;
 };
 // Where the centers of these labels, two at most, stand: each on a part of its own, as near as the other one lets it to
-// the middle of the longest stretch where it is clear of the controls and of what is taken, and off the lines where it
-// can be. None for one without room.
+// the middle of the longest stretch where it is shown (screen::IsNameShown), clear of the controls and of what is
+// taken, and off the lines where it can be. Between the two is a gap where there is room for it. None for one without
+// room.
 std::vector<std::optional<m2::PointD>> PlaceOtherWayLabels(std::vector<OtherWayLabel> const & labels,
-                                                           screen::Screen const & screen,
+                                                           screen::Screen const & screen, double panelPx,
+                                                           std::optional<m2::PointD> const & position,
                                                            std::vector<m2::RectD> const & taken);
 
 // The text cut to the width with an ellipsis.

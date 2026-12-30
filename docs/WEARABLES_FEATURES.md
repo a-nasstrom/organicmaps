@@ -1995,7 +1995,9 @@ Rules:
   of the route and its time at most 1.35 of the route's. The first which is not good ends the search.
 - The difference is between the times as they are told, at the user's [own pace](#personal-time-on-the-route).
 - The label is on the longest stretch of its own part that is seen, clear of the controls, the marks and the other
-  label, and off the lines where it can be. Without room there is none, the line stays.
+  label, and off the lines where it can be. Only among places where the watch shows it: whole on the screen, below the
+  clock and off the user, as a name. Two are half a label's height apart, closer only where there is no room for that.
+  Without room for a label there is none, the line stays.
 - A tap means a way by its label or by a part of its own within a fingertip, unless the route is as near. Elsewhere it
   does what it always does.
 - Chosen during the search, it is the route at once and the search goes on after it. Nothing found is searched again.
@@ -2021,13 +2023,15 @@ Wear OS: `route/OtherWays.kt` (the search and the choice), `ui/OtherWays.kt` (th
 Strings: `watch_other_ways`, `watch_other_ways_search`, `watch_other_ways_none`, `watch_other_way_longer`,
 `watch_other_way_shorter`, `watch_other_way_same`.
 
-Tests: `OtherWays_*`, `EdgeEstimator_KnownSegments`, `MapLabels_OtherWay`, `UserLayer_OtherWays`,
+Tests: `OtherWays_*`, `EdgeEstimator_KnownSegments`, `MapLabels_OtherWay*`, `UserLayer_OtherWays`,
 `WearableFramework_OtherWays`, `Look_OtherWay`; both bridges by one table, `other_ways_cases.hpp`; `OtherWaysTest`
 (Wear OS).
 
 Regression checks: from 46.6322,14.2890 to 46.6470,14.2620 on foot two ways come, the labels off the buttons and the
 card, in all the looks; the swap by the label and by the line; the start on the second way and off it: guided on; the
-way of travel changed: they go; a finish 150 m away: "No other ways"; a round trip: the button opens its loops.
+way of travel changed: they go; a finish 150 m away: "No other ways"; a round trip: the button opens its loops. To
+46.64257,14.26555 on SE 40, "+6 min" chosen: both others have labels. To 46.63892,14.26950 on xl, the outer one chosen:
+a gap between the labels.
 
 History: 2026-12-30.
 

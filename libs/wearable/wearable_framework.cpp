@@ -48,6 +48,8 @@ double constexpr kSymbolsDensityScale = 2.0;
 double constexpr kCapsuleFontSize = 12;
 // The points of the ways nearer than this on the screen tell nothing to their labels.
 double constexpr kOtherWayPointPx = 3;
+// Their labels are placed again after this much of the user's moving.
+double constexpr kOtherWaysStepMeters = 3;
 // Of the free width of the screen: a round one is narrower at the position.
 float constexpr kMaxCapsuleShare = 0.75f;
 
@@ -414,6 +416,13 @@ bool WearableFramework::SetOuting(Outing const & outing)
                   (outing.m_freeWidthPx != m_outing.m_freeWidthPx || outing.m_screenPx != m_outing.m_screenPx));
   std::string const before = GetWayName();
   m_outing = outing;
+  // Their labels keep off the position.
+  if (!m_userLayer.GetOtherWays().empty())
+  {
+    auto const & last = m_otherWaysPosition;
+    changed |= last.has_value() != outing.m_position.has_value() ||
+               (last && mercator::DistanceOnEarth(*last, *outing.m_position) >= kOtherWaysStepMeters);
+  }
   m_userLayer.SetOuting(outing.m_isActive);
   if (outing.m_isActive)
     changed |= m_placesAhead.Update(m_userLayer.GetRoute(), m_userLayer.GetRouteNumber(), outing.m_position);
@@ -931,7 +940,11 @@ std::vector<cpu_render::PlacedCapsule> WearableFramework::PlaceOtherWayLabels(Fr
     label.m_lines.erase(label.m_lines.begin() + static_cast<std::ptrdiff_t>(i) + 1);
   }
 
-  auto const places = wearable::PlaceOtherWayLabels(labels, m_otherWaysScreen, m_userLayer.GetMarkRects(toScreen));
+  m_otherWaysPosition = m_outing.m_position;
+  auto const position = m_otherWaysPosition ? std::optional(m2::PointD(toScreen(*m_otherWaysPosition))) : std::nullopt;
+  double const panelPx = m_outing.m_freeWidthPx > 0 ? m_outing.m_screenPx.x - m_outing.m_freeWidthPx : 0;
+  auto const places =
+      wearable::PlaceOtherWayLabels(labels, m_otherWaysScreen, panelPx, position, m_userLayer.GetMarkRects(toScreen));
   std::vector<cpu_render::PlacedCapsule> placed;
   for (size_t i = 0; i < ways.size(); ++i)
   {

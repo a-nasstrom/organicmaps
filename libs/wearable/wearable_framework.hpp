@@ -229,8 +229,9 @@ public:
   // whether the labels must be placed again.
   bool SetOuting(Outing const & outing);
 
-  // The labels of the other ways (UserLayer::SetOtherWays) keep clear of its controls: to be told with the ways and
-  // each time the controls change, the labels are placed again after it.
+  // The labels of the other ways (UserLayer::SetOtherWays) keep clear of its controls, the clock among them: to be told
+  // with the ways and each time the controls change, the labels are placed again after it. The panel and the position
+  // they keep off are the outing's (SetOuting), told without one too.
   void SetOtherWaysScreen(screen::Screen screen) { m_otherWaysScreen = std::move(screen); }
   // The other way meant by a tap at this point of the screen: by its label as it was placed last, or by a part of its
   // own within the radius when the route is not as near.
@@ -264,6 +265,8 @@ private:
   m2::RectD m_countryBounds;
   UserLayer m_userLayer;
   screen::Screen m_otherWaysScreen;
+  // Where the user was when their labels were placed.
+  std::optional<m2::PointD> m_otherWaysPosition;
   struct PlacedOtherWayLabel
   {
     size_t m_way = 0;

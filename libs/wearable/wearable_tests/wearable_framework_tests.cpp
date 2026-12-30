@@ -653,6 +653,19 @@ UNIT_TEST(WearableFramework_OtherWays)
   }
   TEST(!placed.m_capsules[0].m_rect.IsIntersect(placed.m_capsules[1].m_rect), ());
 
+  // Off the user, on an outing or not; placed again once they are elsewhere.
+  m2::PointF const taken = placed.m_capsules[0].m_text.m_center;
+  Outing outing{false /* isActive */, at(taken.x, taken.y), 416, false /* isRoundScreen */, {416, 496}};
+  TEST(framework.SetOuting(outing), ());
+  auto const aside = framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer).m_capsules;
+  TEST_EQUAL(aside.size(), 2, ());
+  TEST(screen::IsNameClearOf(m2::PointD(taken), 24, m2::RectD(aside[0].m_rect)), ());
+  TEST(!framework.SetOuting(outing), ());
+  outing.m_position = at(20, 480);
+  TEST(framework.SetOuting(outing), ());
+  framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer);
+  TEST(!framework.SetOuting(outing), ());
+
   // By the line, by the finger's reach; the route is nearer; nothing there.
   TEST(framework.GetOtherWayAt(viewport, {140, 140}, 20) == 0, ());
   TEST(framework.GetOtherWayAt(viewport, {260, 140}, 20) == 1, ());
