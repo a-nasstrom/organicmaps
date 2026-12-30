@@ -727,6 +727,32 @@ UNIT_TEST(PositionHeading_CompassFilter)
   TEST_LESS(std::abs(Difference(*heading.GetLook(), 106)), 0.1, ());
 }
 
+UNIT_TEST(PositionHeading_CompassTaken)
+{
+  // Whether a reading is taken: the watches draw nothing for the others.
+  PositionHeading heading;
+  heading.SetCompassFilter(kPowerPlanFilter);
+  TEST(heading.OnCompass(358, 0), ("The first at once"));
+  TEST(!heading.OnCompass(358, 0.1), ());
+  TEST(!heading.OnCompass(2, 0.2), ("Over the north, 4°"));
+  TEST(!heading.OnCompass(354, 0.3), ());
+  TEST(!heading.OnCompass(std::numeric_limits<double>::quiet_NaN(), 0.4), ());
+  TEST(heading.OnCompass(4, 0.5), ("6° from the last one taken"));
+  // The turn begun glides to its end without other readings.
+  TEST(!heading.OnCompass(4, 0.6), ());
+  heading.Advance(0.7);
+  TEST(!heading.IsSettled(), ());
+  heading.Advance(30);
+  TEST(heading.IsSettled(), ());
+  TEST_LESS(std::abs(Difference(*heading.GetLook(), 4)), 0.1, ());
+  // The compass began anew: its first reading is taken, however near the last one.
+  heading.StopCompass();
+  TEST(heading.OnCompass(4, 31), ());
+  // Without a filter each is.
+  heading.SetCompassFilter(0);
+  TEST(heading.OnCompass(4.1, 32), ());
+}
+
 UNIT_TEST(PositionHeading_DerivedCourse)
 {
   // No GPS course (positions from the phone): the course and the speed of the last positions, ten meters apart.

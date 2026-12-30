@@ -407,7 +407,11 @@ internal class MapModel(
         zooming.turn(delta, fliesCamera())
         if (zooming.isAnimating) startAnimating()
         publish()
-        // When the crown stops, the frame is composed for the zoom it ended at.
+        settleLater()
+    }
+
+    // Once the zoom stops, the frame is composed for the one it ended at: nothing else may be drawn after it.
+    private fun settleLater() {
         handler.removeCallbacks(settle)
         handler.postDelayed(settle, MapZooming.SETTLE_MS)
     }
@@ -741,6 +745,7 @@ internal class MapModel(
         isAnimating = !(glided && returned && zoomedAndSlid)
         if (isAnimating) choreographer.postFrameCallback(animationStep)
         publish()
+        if (!isAnimating && zooming.isSettling) settleLater()
     }
 
     // One step of the glide; true once the drawn values are at the latest ones.
@@ -822,7 +827,8 @@ internal class MapModel(
     }
 
     private fun didUpdateCompass(degrees: Double) {
-        positionHeading.onCompass(degrees)
+        // The sensor tells some 20 readings a second also of a watch lying still: most change nothing.
+        if (!positionHeading.onCompass(degrees)) return
         updateMapHeading()
         moveShown()
     }

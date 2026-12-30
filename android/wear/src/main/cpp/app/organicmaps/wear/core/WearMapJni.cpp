@@ -1029,11 +1029,12 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadin
   reinterpret_cast<wearable::PositionHeading *>(heading)->SetDistanceFilter(meters);
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCompass(JNIEnv *, jclass,
-                                                                                         jlong heading, jdouble degrees,
-                                                                                         jdouble seconds)
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingCompass(JNIEnv *, jclass,
+                                                                                             jlong heading,
+                                                                                             jdouble degrees,
+                                                                                             jdouble seconds)
 {
-  reinterpret_cast<wearable::PositionHeading *>(heading)->OnCompass(degrees, seconds);
+  return reinterpret_cast<wearable::PositionHeading *>(heading)->OnCompass(degrees, seconds);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeHeadingStopCompass(JNIEnv *, jclass,
