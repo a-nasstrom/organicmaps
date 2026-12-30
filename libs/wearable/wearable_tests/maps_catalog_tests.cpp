@@ -42,6 +42,14 @@ UNIT_TEST(MapsCatalog_Tree)
     size += region.m_sizeBytes;
   }
   TEST_EQUAL(size, belarus->m_sizeBytes, ());
+
+  // The world's maps come by themselves: not to choose, though the catalog knows them.
+  for (std::string const world : {"World", "WorldCoasts"})
+  {
+    TEST(catalog.GetMap(world), (world));
+    TEST(std::none_of(countries.begin(), countries.end(), [&](auto const & n) { return n.m_id == world; }), (world));
+  }
+  TEST(catalog.Search("worldc", 10).empty(), ());
 }
 
 UNIT_TEST(MapsCatalog_NamesAndSearch)

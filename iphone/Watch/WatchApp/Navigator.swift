@@ -50,6 +50,8 @@ final class Navigator: ObservableObject {
     var backMark: Int?
     /// "To here" of a trail while its start is not known: its nearest point then is the finish.
     var trail: WatchTrail?
+    /// The place asked for, once the route is built: it ends on the way there, maybe some meters off.
+    var asked: CLLocationCoordinate2D?
 
     static func == (lhs: Destination, rhs: Destination) -> Bool {
       lhs.name == rhs.name && lhs.type == rhs.type && lhs.coordinate.latitude == rhs.coordinate.latitude &&
@@ -84,7 +86,10 @@ final class Navigator: ObservableObject {
   @Published private(set) var phase = Phase.idle {
     didSet {
       if phase == .navigating {
-        isAppending = false
+        wantedEnd = nil
+      }
+      if phase == .idle, oldValue == .building || oldValue == .preview {
+        pointsLeft = routePoints
       }
     }
   }
@@ -225,6 +230,8 @@ final class Navigator: ObservableObject {
     var followsFromStart = false
     var missingMaps: MissingMaps?
     var retryBuild: (() -> Void)?
+    /// From a start chosen while the user's position was not known: the way there from them is still to be found.
+    var needsApproach = false
   }
 
   /// The route planned: the way again when another asked for in its place does not come. Its line and numbers stay
@@ -377,10 +384,11 @@ final class Navigator: ObservableObject {
     // From a start chosen on the map, the way there from the user is the approach.
     let user = startPoint != nil && phase != .navigating ? lastLocation?.coordinate : nil
     let startPoint = startPoint
-    let asked = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop, retryBuild: { [weak self] in
+    var asked = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop, retryBuild: { [weak self] in
       self?.startPoint = startPoint
       self?.build(to: destination, from: location, stops: stops, loop: loop)
     })
+    asked.needsApproach = startPoint != nil && phase != .navigating && user == nil
     build(asked, isNewWay: loop != nil, from: location, missing: { router, start in
       router.missingMaps(from: start, via: points, to: destination.coordinate)
     }) { router, start in
@@ -413,38 +421,102 @@ final class Navigator: ObservableObject {
     phase == .preview && !isFollowingTrack && destination != nil
   }
 
-  /// Chosen from the route's overview: the next place chosen goes after the finish, one at a time, as on the phone.
-  @Published var isAppending = false
+  /// The ends of a planned route of points are chosen from its overview, or only its start while the finish is to come.
+  var canChooseEnds: Bool {
+    canAddStop || (phase == .idle && startPoint != nil && waitingDestination == nil)
+  }
+
+  /// Of the route's overview: the next place chosen is this end of it.
+  @Published var wantedEnd: WatchRouteEnd?
+
+  /// What the user's place is called while a route is planned with it.
+  private static var myPlaceName: String { L("p2p_your_location") }
+
+  /// Where the user is now.
+  private var myPlace: WatchRoutePoint? {
+    lastLocation.map { WatchRoutePoint(name: Self.myPlaceName, coordinate: $0.coordinate) }
+  }
+
+  private var routePoints: WatchRoutePoints {
+    WatchRoutePoints(start: startPoint.map { WatchRoutePoint(name: $0.name, coordinate: $0.coordinate) },
+                     stops: stops.map { WatchRoutePoint(name: $0.name, coordinate: $0.coordinate) },
+                     finish: destination.map { WatchRoutePoint(name: $0.name, coordinate: $0.asked ?? $0.coordinate) })
+  }
+
+  /// Of the planned route closed or not found, as they were then: the points it was made of are these on the map again.
+  private var pointsLeft: WatchRoutePoints?
+
+  func takePointsLeft() -> WatchRoutePoints? {
+    defer { pointsLeft = nil }
+    return pointsLeft
+  }
+
+  /// The bin of the finish: there is no route any more, its other points are left.
+  func cancelWithoutFinish() {
+    let points = routePoints
+    cancel()
+    pointsLeft = WatchRoutePoints(start: points.start, stops: points.stops, finish: nil)
+  }
+
+  func rows(of end: WatchRouteEnd, canLocate: Bool) -> [WatchEndRow] {
+    routePoints.rows(of: end, user: myPlace, canLocate: canLocate)
+  }
+
+  /// The core's rule (wearable::SetRouteEnd); picked: the place chosen on the map, found or of the marks.
+  func setEnd(_ end: WatchRouteEnd, to choice: WatchEndChoice, picked: WatchRoutePoint? = nil) {
+    wantedEnd = nil
+    guard canChooseEnds else { return }
+    plan(routePoints.setting(end, to: choice, picked: picked, user: myPlace))
+  }
+
+  private func plan(_ points: WatchRoutePoints) {
+    let type = destination?.type ?? preferredType
+    let stops = points.stops.map { Stop(name: $0.name, coordinate: $0.coordinate) }
+    startPoint = points.start.map { Stop(name: $0.name, coordinate: $0.coordinate) }
+    if let finish = points.finish {
+      plan(to: Destination(name: finish.name, coordinate: finish.coordinate, type: type), through: stops)
+    }
+  }
+
+  /// The guidance starts: the user leaves the place that was theirs, it is told as what it is of the route.
+  private func nameMyPlaces() {
+    let start = startPoint == nil ? lastLocation?.coordinate : nil
+    let isAtStart = { (place: CLLocationCoordinate2D) in start.map { WatchRoutePoints.isSamePlace($0, place) } == true }
+    if let destination, destination.name == Self.myPlaceName {
+      self.destination?.name = L(isAtStart(destination.coordinate) ? "watch_start_point" : "watch_finish")
+    }
+    stops = stops.map {
+      guard $0.name == Self.myPlaceName else { return $0 }
+      var stop = $0
+      stop.name = isAtStart(stop.coordinate) ? L("watch_start_point") : AppModel.coordinatesText(stop.coordinate)
+      return stop
+    }
+  }
 
   /// The end of the route to choose while the other is chosen, or the next destination while one is added.
   var wantedPoint: PointKind? {
     if waitingDestination != nil {
       return .start
     }
-    if isAppending, canAppendDestination {
-      return .finish
+    if let wantedEnd, canChooseEnds {
+      return wantedEnd == .start ? .start : .finish
     }
     return startPoint != nil && destination == nil && phase == .idle ? .finish : nil
   }
 
-  func appendDestination(name: String, coordinate: CLLocationCoordinate2D) {
-    guard canAppendDestination, let destination else { return }
-    isAppending = false
-    build(to: Destination(name: name, coordinate: coordinate, type: destination.type), from: planningStart,
-          stops: stops + [Stop(name: destination.name, coordinate: destination.coordinate)])
-  }
+  /// The start of the route followed was marked on the map, A: its stops keep their letters on the way.
+  private(set) var wasStartMarked = false
 
-  /// The letter of a stop on the map and in the route's points: A is the start, the stops B, C and on.
-  static func letter(ofStop index: Int) -> String {
-    let letters = Array("BCDEFGHIJKLMNOPQRSTUVWXYZ")
-    return index < letters.count ? String(letters[index]) : "\(index + 2)"
+  /// The letter of a stop on the map and in the route's points (wearable::GetStopLetter).
+  func letter(ofStop index: Int) -> String {
+    WatchLists.letter(ofStop: UInt(index), isStartMarked: startPoint != nil || wasStartMarked)
   }
 
   /// On the map: the phone's color.
   static let stopArgb: UInt32 = 0xFFFF_9800
 
   func letter(of stop: Stop) -> String {
-    stops.firstIndex(of: stop).map(Self.letter(ofStop:)) ?? ""
+    stops.firstIndex(of: stop).map(letter(ofStop:)) ?? ""
   }
 
   /// The stop goes into the middle of the way, where it lengthens it least: the core's rule.
@@ -549,43 +621,45 @@ final class Navigator: ObservableObject {
   /// The round trip planned, until its points change.
   private(set) var loop: WatchLoop?
 
-  /// A round trip: one found, though the roads end it a little off its start, or the finish where it starts, through
-  /// stops.
-  private var isLoop: Bool {
-    if loop != nil { return true }
-    guard let destination, let start = planningStart, stops.count > 1 else { return false }
-    let sameStartMeters = 30.0
-    return start.distance(from: CLLocation(latitude: destination.coordinate.latitude,
-                                           longitude: destination.coordinate.longitude)) < sameStartMeters
-  }
-
   /// The finish moves there and the stops stay, as the phone's "Route to" with a route.
   func changeDestination(to destination: Destination) {
     guard canChangeRoute else { return }
-    // From the user at once; without a position yet, once it is known.
+    plan(to: destination, through: canAddStop ? stops : [])
+  }
+
+  /// From the start chosen, or from the user: at once; without a position yet, once it is known.
+  func plan(to destination: Destination, through stops: [Stop]) {
     guard planningStart != nil else {
+      if phase != .idle {
+        dropRoute()
+      }
+      self.stops = stops
       waitingDestination = destination
       return
     }
-    build(to: destination, from: planningStart, stops: canAddStop ? stops : [])
+    build(to: destination, from: planningStart, stops: stops)
   }
 
-  /// Where the way to the next place chosen comes from: the finish while destinations are added, else the start chosen
-  /// or the user; nil while it is not known.
+  /// The other end of the way to the next place chosen: the finish while destinations are added, where a new start leads
+  /// to, else the start chosen or the user; nil while it is not known.
   var wayFrom: CLLocationCoordinate2D? {
-    isAppending ? destination?.coordinate : planningStart?.coordinate
+    switch wantedEnd {
+    case .next: destination?.coordinate
+    case .start: stops.first?.coordinate ?? destination?.coordinate
+    default: planningStart?.coordinate
+    }
   }
 
-  /// The trail's nearest point becomes the finish or the next destination, as a place there, a new route by the trail's
-  /// way of travel. False when the way comes from the trail itself: that is told, the route stays.
+  /// The trail's nearest point becomes the finish or the end wanted, as a place there, a new route by the trail's way of
+  /// travel. False when the way comes from the trail itself: that is told, the route stays.
   func changeDestination(to trail: WatchTrail, at point: WatchTrailPoint) -> Bool {
     guard canChangeRoute else { return false }
     if wayFrom != nil, point.isOnTrail {
       tellOnTrail()
       return false
     }
-    if isAppending {
-      appendDestination(name: trail.name, coordinate: point.coordinate)
+    if let wantedEnd {
+      setEnd(wantedEnd, to: .onMap, picked: WatchRoutePoint(name: trail.name, coordinate: point.coordinate))
     } else {
       let type = canAddStop ? destination?.type : nil
       changeDestination(to: Destination(name: trail.name, coordinate: point.coordinate,
@@ -601,7 +675,7 @@ final class Navigator: ObservableObject {
   private func buildWaiting() {
     guard let waiting = waitingDestination, let start = planningStart else { return }
     guard let trail = waiting.trail else {
-      build(to: waiting, from: start)
+      build(to: waiting, from: start, stops: stops)
       return
     }
     waitingTrailTask?.cancel()
@@ -645,7 +719,8 @@ final class Navigator: ObservableObject {
   func routePoint(near coordinate: CLLocationCoordinate2D, radiusMeters: Double) -> (stop: Stop, kind: PointKind)? {
     guard !isFollowingTrack else { return nil }
     let tap = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    var points = stops.map { ($0, PointKind.stop) }
+    // Not those waiting for the position with their finish.
+    var points = waitingDestination == nil ? stops.map { ($0, PointKind.stop) } : []
     if let startPoint {
       points.append((startPoint, .start))
     }
@@ -665,7 +740,9 @@ final class Navigator: ObservableObject {
   func removeFinish() {
     guard phase == .preview, !isFollowingTrack, let destination else { return }
     guard let last = stops.last else {
+      let start = routePoints.start
       dropRoute()
+      pointsLeft = WatchRoutePoints(start: start, stops: [], finish: nil)
       return
     }
     build(to: Destination(name: last.name, coordinate: last.coordinate, type: destination.type), from: planningStart,
@@ -702,16 +779,10 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// A route of points from a chosen start goes the other way, as the phone's swap button.
-  var canSwap: Bool {
-    startPoint != nil && !isFollowingTrack && destination != nil && phase == .preview
-  }
-
-  func swapStartAndFinish() {
-    guard canSwap, let startPoint, let destination else { return }
-    self.startPoint = Stop(name: destination.name, coordinate: destination.coordinate)
-    build(to: Destination(name: startPoint.name, coordinate: startPoint.coordinate, type: destination.type),
-          from: planningStart, stops: stops.reversed())
+  /// A route of points the other way round, by the core's rule (wearable::GetReversed): as the phone's swap of the start
+  /// and the finish, from the user its points in reverse.
+  private var pointsReversed: WatchRoutePoints? {
+    isFollowingTrack ? nil : routePoints.reversed(user: myPlace)
   }
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
@@ -825,7 +896,7 @@ final class Navigator: ObservableObject {
 
   /// Whether the route is along a trail and can go the other way, as the phone's reverse button.
   var canReverse: Bool {
-    (lastTrail != nil || lastTrack != nil || isLoop) && phase == .preview
+    phase == .preview && (lastTrail != nil || lastTrack != nil || loop != nil || pointsReversed != nil)
   }
 
   /// The track being followed, to follow it the other way.
@@ -840,9 +911,14 @@ final class Navigator: ObservableObject {
 
   func reverse() {
     guard let destination, phase == .preview else { return }
-    // A loop goes round the other way: through its stops in reverse.
-    if isLoop, lastTrack == nil, lastTrail == nil {
+    // A round trip found goes round the other way: through its stops in reverse, though the roads end it a little off
+    // its start.
+    if let loop, lastTrack == nil, lastTrail == nil {
       build(to: destination, from: planningStart, stops: stops.reversed(), loop: loop)
+      return
+    }
+    if let pointsReversed {
+      plan(pointsReversed)
       return
     }
     if let lastTrack {
@@ -921,6 +997,7 @@ final class Navigator: ObservableObject {
       putAside()
     }
     waitingDestination = nil
+    wantedEnd = nil
     take(asked)
     if asked.isFollowingTrack {
       plannedPoints = []
@@ -951,6 +1028,18 @@ final class Navigator: ObservableObject {
   }
 
   func cancelLoops() {
+    router?.cancel()
+  }
+
+  /// A leg of a route by points, by itself: the route kept stays; nil when stopped.
+  func draftLeg(_ leg: WatchDraftLegToFind, type: WatchRouteType) async -> WatchDraftLeg? {
+    guard let router else { return nil }
+    return await withCheckedContinuation { continuation in
+      queue.async { continuation.resume(returning: router.draftLeg(from: leg.from, to: leg.to, type: type)) }
+    }
+  }
+
+  func cancelDraftLeg() {
     router?.cancel()
   }
 
@@ -1380,9 +1469,16 @@ final class Navigator: ObservableObject {
       waitForPosition(afterGo: byUser)
       return
     }
+    if needsApproach {
+      waitForPosition(afterGo: byUser)
+      buildLateApproach()
+      return
+    }
     cancelWaitingForPosition()
     planned = nil
     // The guidance goes from the user: to a start chosen on the map by the approach.
+    wasStartMarked = wasStartMarked || startPoint != nil
+    nameMyPlaces()
     startPoint = nil
     phase = .navigating
     failedResume = nil
@@ -1851,7 +1947,7 @@ final class Navigator: ObservableObject {
     FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops,
                   isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest, approach: approach,
                   breaks: routeBreaks.isEmpty ? nil : routeBreaks, outingName: destination.outingName,
-                  backMark: destination.backMark)
+                  backMark: destination.backMark, isStartMarked: wasStartMarked)
       .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
@@ -2129,6 +2225,11 @@ final class Navigator: ObservableObject {
   /// Drops the route and its start; a workout goes on until it stops.
   func cancel() {
     onNextStart = nil
+    if phase == .idle, let waitingDestination {
+      pointsLeft = WatchRoutePoints(start: routePoints.start, stops: routePoints.stops,
+                                    finish: WatchRoutePoint(name: waitingDestination.name,
+                                                            coordinate: waitingDestination.coordinate))
+    }
     savePace(force: true)
     // The navigation is over: no route to take again after a kill. Not at the start of a build, which may be the
     // rebuild of a recovered one (review 2 R3-10: a second kill then lost it).
@@ -2136,9 +2237,10 @@ final class Navigator: ObservableObject {
     dropRoute()
     plannedPoints = []
     dismissMissingMaps()
+    wasStartMarked = false
     startPoint = nil
     waitingDestination = nil
-    isAppending = false
+    wantedEnd = nil
   }
 
   /// The cross of a route being built: the one planned or followed before it is the way again; without one, none.
@@ -2199,6 +2301,7 @@ final class Navigator: ObservableObject {
   }
 
   private func take(_ asked: Asked) {
+    wasStartMarked = resumingRoute?.isStartMarked == true
     destination = asked.destination
     stops = asked.stops
     startPoint = asked.startPoint
@@ -2210,6 +2313,7 @@ final class Navigator: ObservableObject {
     followsFromStart = asked.followsFromStart
     missingMaps = asked.missingMaps
     retryBuild = asked.retryBuild
+    needsApproach = asked.needsApproach
     if !asked.isFollowingTrack {
       UserDefaults.standard.set(asked.destination.type.rawValue, forKey: Constants.routeTypeKey)
     }
@@ -2287,6 +2391,7 @@ final class Navigator: ObservableObject {
     if isStillWaitingForPosition {
       start(byUser: false)
     }
+    buildLateApproach()
     if phase == .idle, router != nil, waitingTrailTask == nil {
       buildWaiting()
     }
@@ -2382,6 +2487,8 @@ final class Navigator: ObservableObject {
       } else {
         phase = .idle
         destination = nil
+        // Its letters stayed on the map without a route.
+        stops = []
         startsWhenBuilt = false
       }
       if result == .needMoreMaps, !missing.isEmpty {
@@ -2402,6 +2509,7 @@ final class Navigator: ObservableObject {
     missingMaps = missing.isEmpty ? nil : MissingMaps(ids: missing, blocksRoute: false)
     let polyline = WatchPolyline(coordinates: latLons)
     if let last = polyline.latLons.last {
+      destination?.asked = destination?.asked ?? destination?.coordinate
       destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
     }
     routeBreaks = route.breaks
@@ -2428,7 +2536,7 @@ final class Navigator: ObservableObject {
       planned = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop,
                       isFollowingTrack: isFollowingTrack, trail: lastTrail, track: lastTrack,
                       isTrackNamed: isTrackNamed, followsFromStart: followsFromStart, missingMaps: missingMaps,
-                      retryBuild: retryBuild)
+                      retryBuild: retryBuild, needsApproach: needsApproach)
       replacedPoints = nil
       let router = router
       queue.async { router?.dropRouteAside() }
@@ -2436,6 +2544,46 @@ final class Navigator: ObservableObject {
     if startsWhenBuilt {
       startsWhenBuilt = false
       start(byUser: false)
+    } else {
+      // The position came while the route was built.
+      buildLateApproach()
+    }
+  }
+
+  private var needsApproach = false
+  private var isBuildingLateApproach = false
+
+  /// The planned route begins at a start chosen while the position was not known: with the first one the way there, as
+  /// it would have been built with the route, which stays. The guidance waits for it.
+  private func buildLateApproach() {
+    guard phase == .preview, needsApproach, !isBuildingLateApproach, let router, let user = lastLocation?.coordinate
+    else { return }
+    isBuildingLateApproach = true
+    let number = routeNumber
+    queue.async {
+      let result = router.buildApproach(from: user)
+      let latLons = router.approachLatLons
+      let (meters, seconds) = (router.approachDistanceMeters, router.approachTimeSeconds)
+      let arrival = router.plannedArrivalSeconds
+      DispatchQueue.main.async {
+        self.isBuildingLateApproach = false
+        guard number == self.routeNumber, self.phase == .preview, result != .cancelled else {
+          // Of a route planned meanwhile.
+          self.buildLateApproach()
+          return
+        }
+        // Without a way found the route is followed all the same.
+        self.needsApproach = false
+        self.planned?.needsApproach = false
+        self.approach = latLons.map { WatchPolyline(coordinates: $0) }
+        self.approachDistanceMeters = meters
+        self.approachTimeSeconds = seconds
+        self.arrivalSeconds = arrival
+        self.checkDaylight(force: true)
+        if self.isStillWaitingForPosition {
+          self.start(byUser: false)
+        }
+      }
     }
   }
 
@@ -2819,9 +2967,11 @@ struct FollowedRoute: Codable {
   var outingName: String?
   /// `Navigator.Destination.backMark`; nil for any other route and in files from before it was kept.
   var backMark: Int?
+  /// `Navigator.wasStartMarked`; nil in files from before it was kept.
+  var isStartMarked: Bool?
 
   init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool,
-       approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?) {
+       approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?, isStartMarked: Bool) {
     routeType = type.rawValue
     self.name = name
     self.line = line
@@ -2832,6 +2982,7 @@ struct FollowedRoute: Codable {
     self.breaks = breaks
     self.outingName = outingName
     self.backMark = backMark
+    self.isStartMarked = isStartMarked
   }
 
   var isRoads: Bool { roads ?? false }

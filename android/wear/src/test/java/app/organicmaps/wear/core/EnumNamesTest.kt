@@ -2,8 +2,15 @@ package app.organicmaps.wear.core
 
 import app.organicmaps.wear.map.PickedPoint
 import app.organicmaps.wear.map.View
+import app.organicmaps.wear.route.DraftButton
+import app.organicmaps.wear.route.DraftCross
+import app.organicmaps.wear.route.DraftDetails
+import app.organicmaps.wear.route.DraftOtherStart
+import app.organicmaps.wear.route.DraftTitle
+import app.organicmaps.wear.route.EndChoice
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.ui.MinimalPanel
 import app.organicmaps.wear.ui.PanelForm
 import app.organicmaps.wear.ui.PanelNotice
@@ -24,6 +31,12 @@ class EnumNamesTest {
         val own =
             mapOf(
                 "Card" to ScreenLists.Card.entries,
+                "DraftButton" to DraftButton.entries,
+                "DraftCross" to DraftCross.entries,
+                "DraftDetails" to DraftDetails.entries,
+                "DraftOtherStart" to DraftOtherStart.entries,
+                "DraftTitle" to DraftTitle.entries,
+                "EndChoice" to EndChoice.entries,
                 "MenuEntry" to ScreenLists.MenuEntry.entries,
                 "Metric" to Metric.entries,
                 "MinimalState" to MinimalPanel.State.entries,
@@ -35,6 +48,7 @@ class EnumNamesTest {
                 "PanelShow" to PanelShow.entries,
                 "PickedKind" to PickedPoint.Kind.entries,
                 "PlaceAction" to ScreenLists.PlaceAction.entries,
+                "RouteEnd" to RouteEnd.entries,
                 "SettingsRow" to ScreenLists.SettingsRow.entries,
                 "View" to View.entries,
             ).mapValues { (_, entries) -> entries.map { it.name.replace("_", "").lowercase() } }

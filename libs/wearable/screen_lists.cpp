@@ -38,9 +38,9 @@ std::vector<MenuEntry> GetMenu(MenuState const & state)
   entries.push_back(MenuEntry::StartGroup);
   if (!state.m_isRecording)
     entries.push_back(MenuEntry::Record);
-  entries.insert(entries.end(), {MenuEntry::RoundTrip, MenuEntry::PlaceGroup, MenuEntry::Search, MenuEntry::PickPoint,
-                                 MenuEntry::Bookmarks, MenuEntry::Trails, MenuEntry::MoreGroup, MenuEntry::History,
-                                 MenuEntry::Maps, MenuEntry::Layers});
+  entries.insert(entries.end(),
+                 {MenuEntry::RoundTrip, MenuEntry::PlaceGroup, MenuEntry::Search, MenuEntry::Bookmarks,
+                  MenuEntry::Trails, MenuEntry::MoreGroup, MenuEntry::History, MenuEntry::Maps, MenuEntry::Layers});
   if (state.m_hasPosition)
     entries.push_back(MenuEntry::ShareLocation);
   entries.push_back(MenuEntry::Settings);
@@ -74,11 +74,25 @@ std::vector<PlaceAction> GetPlaceActions(PlaceState const & state)
   // A place does not change the route being followed.
   if (state.m_phase == OutingPhase::Navigating)
     return {mark};
-  if (state.m_phase != OutingPhase::Idle && !state.m_isAlongTrack)
+  if (state.m_wantedEnd && !state.m_isAlongTrack)
   {
-    if (state.m_isAddingDestinations)
-      return {AddDestination, mark};
+    switch (*state.m_wantedEnd)
+    {
+    case RouteEnd::Start: return {RouteFrom, mark};
+    case RouteEnd::Finish: return {RouteTo, mark};
+    case RouteEnd::Next: return {AddDestination, mark};
+    }
+  }
+  if (state.m_phase != OutingPhase::Idle && !state.m_isAlongTrack)
     return {RouteTo, AddStop, RouteFrom};
+  if (state.m_phase == OutingPhase::Idle && !state.m_isRecording && state.m_canGoByPoints)
+  {
+    // Four over the map: a fifth has no room there.
+    if (state.m_hasPhoneRoute)
+      return {RouteTo, RouteFrom, ByPoints, mark};
+    if (state.m_isOnPage)
+      return {RouteTo, RouteFrom, ByPoints, Direction, mark};
+    return {RouteTo, RouteFrom, ByPoints, Direction};
   }
   std::vector<PlaceAction> actions = {RouteTo};
   // An outing goes from where the user is; a track has its own start.
@@ -244,6 +258,7 @@ std::string DebugPrint(PlaceAction action)
   case PlaceAction::ClearDirection: return "ClearDirection";
   case PlaceAction::AddToMarks: return "AddToMarks";
   case PlaceAction::RemoveFromMarks: return "RemoveFromMarks";
+  case PlaceAction::ByPoints: return "ByPoints";
   }
   UNREACHABLE();
 }

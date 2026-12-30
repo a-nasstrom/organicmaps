@@ -47,8 +47,11 @@ internal sealed interface RouteStep {
     data object Starting : RouteStep
 }
 
-internal fun Navigator.step(canLocate: Boolean) =
-    if (isBuilding) RouteStep.Building else routeStep(phase, wantedPoint, isWaitingForPosition, canLocate)
+internal fun Navigator.step(canLocate: Boolean): RouteStep? {
+    if (isBuilding) return RouteStep.Building
+    // An end opened to be changed is chosen, not waited for.
+    return routeStep(phase, wantedPoint, isWaitingForPosition, canLocate && wantedEnd == null)
+}
 
 internal fun routeStep(
     phase: Navigator.Phase,
@@ -147,6 +150,7 @@ internal fun RoundButton(
             RoundLook.Fill.PANEL -> palette.panel.copy(alpha = PANEL_ALPHA)
             RoundLook.Fill.ACTION -> palette.action
             RoundLook.Fill.GOOD -> palette.goodSurface
+            RoundLook.Fill.DANGER -> palette.dangerSurface
         }
     Box(
         modifier =
@@ -171,9 +175,9 @@ internal fun RoundButton(
     }
 }
 
-/** Blue goes on, green starts. */
+/** Blue goes on, green starts, red removes. */
 internal class RoundLook(val main: MainAction? = null, val fill: Fill = Fill.PANEL, val isEnabled: Boolean = true) {
-    enum class Fill { PANEL, ACTION, GOOD }
+    enum class Fill { PANEL, ACTION, GOOD, DANGER }
 }
 
 internal const val PANEL_ALPHA = 0.8f

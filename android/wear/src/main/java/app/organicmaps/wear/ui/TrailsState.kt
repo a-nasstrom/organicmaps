@@ -18,6 +18,7 @@ import app.organicmaps.wear.route.WorkoutSummary
 import app.organicmaps.wear.route.follow
 import app.organicmaps.wear.route.loop
 import app.organicmaps.wear.route.routeTo
+import app.organicmaps.wear.route.wayFrom
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
 /**
@@ -80,6 +81,9 @@ internal class TrailsState(
         private set
     private var search = 0
 
+    /** A trail or a way is followed: not the points of a route any more. */
+    var onNewWay: (() -> Unit)? = null
+
     fun find() {
         nearby = null
         val (lat, lon) = model.myPosition() ?: (model.lat to model.lon)
@@ -134,6 +138,7 @@ internal class TrailsState(
     /** Guidance along the way shown. */
     fun followWay(name: String) {
         val workout = way ?: return
+        onNewWay?.invoke()
         navigator.follow(workout, name)
         if (navigator.phase == Navigator.Phase.BUILDING) show(null)
     }
@@ -161,8 +166,7 @@ internal class TrailsState(
         get() =
             when {
                 !navigator.canChangeRoute -> null
-                navigator.isAppending && navigator.canAppendDestination -> PlaceAction.ADD_DESTINATION
-                else -> PlaceAction.ROUTE_TO
+                else -> navigator.wantedAction ?: PlaceAction.ROUTE_TO
             }
 
     /**
@@ -172,13 +176,18 @@ internal class TrailsState(
     fun routeTo(trail: Trail) {
         navigator.trailGoal.find(trail, navigator.wayFrom ?: (model.lat to model.lon)) { goal ->
             // Its card closed or another's meanwhile.
-            if (trail.isSame(preview?.trail) && navigator.routeTo(trail, goal)) planned(trail)
+            if (!trail.isSame(preview?.trail)) return@find
+            val isEnd = navigator.wantedAction != null
+            if (!navigator.routeTo(trail, goal)) return@find
+            if (!isEnd) onNewWay?.invoke()
+            planned(trail)
         }
     }
 
     /** Guidance along the trail, from the tapped point when it was picked on the map, in its direction or reversed. */
     fun follow(trail: Trail, type: RouteType, isReversed: Boolean) {
         val entry = preview?.takeIf { trail.isSame(it.trail) }?.entry
+        onNewWay?.invoke()
         navigator.follow(trail, type, entry, isReversed)
         // Without a position the planning fails at once: the trail stays shown.
         if (navigator.phase == Navigator.Phase.BUILDING) planned(trail)

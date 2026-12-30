@@ -190,7 +190,13 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
                    Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom,
                    std::function<double(double zoom)> const & getTilt)
 {
-  m2::RectD const rect(mercator::FromLatLon(southWest), mercator::FromLatLon(northEast));
+  m2::RectD rect(mercator::FromLatLon(southWest), mercator::FromLatLon(northEast));
+  std::vector<m2::PointD> markPoints;
+  for (auto const & mark : marks)
+  {
+    markPoints.push_back(mercator::FromLatLon(mark));
+    rect.Add(markPoints.back());
+  }
   m2::PointD const middle = rect.Center();
   m2::PointD const screenMiddle = screen.m_rect.Center();
   m2::RectD const allowed = Allowed(screen);
@@ -219,9 +225,6 @@ Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, s
     return camera(screenMiddle, zoomFor(screen.m_rect));
   m2::RectD const free = Area(freeArea) > 0 ? freeArea : allowed;
   double const freeZoom = zoomFor(free);
-  std::vector<m2::PointD> markPoints;
-  for (auto const & mark : marks)
-    markPoints.push_back(mercator::FromLatLon(mark));
 
   // The same leaned back, smaller by some steps until all of it is seen as on the flat map.
   auto const leaned = [&](m2::PointD const & at, double flatZoom)
@@ -283,6 +286,32 @@ m2::PointD GetMoveClear(m2::PointD const & point, Screen const & screen, m2::Rec
   if (IsClear(point, allowed, Obstacles(screen)))
     return m2::PointD::Zero();
   return (Area(freeArea) > 0 ? freeArea.Center() : allowed.Center()) - point;
+}
+
+m2::PointD GetLeastMoveClear(m2::PointD const & point, Screen const & screen)
+{
+  m2::RectD const allowed = Allowed(screen);
+  auto const obstacles = Obstacles(screen);
+  // The nearest clear point is right across, or on an edge of what is in the way.
+  std::vector<double> xs = {std::clamp(point.x, allowed.minX(), allowed.maxX())};
+  std::vector<double> ys = {std::clamp(point.y, allowed.minY(), allowed.maxY())};
+  for (auto const & o : obstacles)
+  {
+    xs.insert(xs.end(), {o.minX(), o.maxX()});
+    ys.insert(ys.end(), {o.minY(), o.maxY()});
+  }
+  std::optional<m2::PointD> best;
+  for (double const x : xs)
+  {
+    for (double const y : ys)
+    {
+      m2::PointD const candidate(x, y);
+      if (IsClear(candidate, allowed, obstacles) &&
+          (!best || candidate.SquaredLength(point) < best->SquaredLength(point)))
+        best = candidate;
+    }
+  }
+  return best ? *best - point : m2::PointD::Zero();
 }
 
 std::optional<ZoomDial> GetZoomDial(Screen const & others, m2::PointD const & beside, double targetPx, double circlePx,

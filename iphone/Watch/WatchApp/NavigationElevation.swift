@@ -68,12 +68,12 @@ struct ElevationView: View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 4) {
         length
-        climbs(dot: "· ")
+        climbs(dot: "• ")
       }
       ForEach([11, 10, 9], id: \.self) { size in
         HStack(spacing: 4) {
           length
-          climbs(dot: "· ")
+          climbs(dot: "• ")
             .font(.system(size: size))
         }
       }
@@ -124,7 +124,7 @@ struct ElevationView: View {
   /// from the position.
   private func pointTip(_ point: Point, of points: [Point]) -> some View {
     VStack(spacing: 0) {
-      let place = "▲ \(Measurement.altitude(Int(point.altitude.rounded()))) · \(WatchDistance(value: point.distance, unit: .meters).formatted)"
+      let place = "▲ \(Measurement.altitude(Int(point.altitude.rounded()))) • \(WatchDistance(value: point.distance, unit: .meters).formatted)"
       Text(place.dropFirst(2))
         .accessibilityLabel(place.signsInWords)
       if let mark, point.distance > mark {

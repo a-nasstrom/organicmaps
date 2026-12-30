@@ -1,13 +1,17 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
+#include "wearable/route_draft.hpp"
+#include "wearable/route_ends.hpp"
 #include "wearable/route_rebuild.hpp"
 #include "wearable/wearable_framework.hpp"
 #include "wearable/workout_route.hpp"
 
+#include "app/organicmaps/wear/core/Bytes.hpp"
 #include "app/organicmaps/wear/core/WearMap.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 #include "app/organicmaps/wear/core/WearRouter.hpp"
@@ -185,6 +189,43 @@ JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeNoti
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeSpeedText(JNIEnv *, jclass, jdouble);
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SidePanelNative_nativeArrivalText(JNIEnv *, jclass, jlong,
                                                                                            jint, jboolean);
+JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeCreate(JNIEnv *, jclass, jbyteArray);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeDestroy(JNIEnv *, jclass, jlong);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeSetUser(JNIEnv *, jclass, jlong, jdouble,
+                                                                                    jdouble);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeSetCanLocate(JNIEnv *, jclass, jlong, jboolean);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeSetStartsAtUser(JNIEnv *, jclass, jlong,
+                                                                                        jboolean);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeTap(JNIEnv *, jclass, jlong, jdouble, jdouble,
+                                                                            jdouble, jbyteArray);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativePut(JNIEnv *, jclass, jlong, jbyteArray);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeAccept(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeRemove(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeBack(JNIEnv *, jclass, jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeWaitForUser(JNIEnv *, jclass, jlong, jboolean);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeStopWaiting(JNIEnv *, jclass, jlong);
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeTakeAwaited(JNIEnv *, jclass, jlong);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeMakeRoute(JNIEnv *, jclass, jlong,
+                                                                                        jboolean, jboolean);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeSetRoute(JNIEnv *, jclass, jlong, jbyteArray);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeRoute(JNIEnv *, jclass, jlong, jboolean);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeState(JNIEnv *, jclass, jlong);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeLines(JNIEnv *, jclass, jlong);
+JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeOutline(JNIEnv *, jclass, jlong);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeIsAwaited(JNIEnv *, jclass, jlong, jint);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeSetLeg(JNIEnv *, jclass, jlong, jint,
+                                                                                   jlong);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_DraftNative_nativeForgetLegs(JNIEnv *, jclass, jlong);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouteEndsNative_nativeRows(JNIEnv *, jclass, jint,
+                                                                                       jbyteArray, jbyteArray,
+                                                                                       jboolean);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouteEndsNative_nativeSet(JNIEnv *, jclass, jbyteArray,
+                                                                                      jint, jint, jbyteArray,
+                                                                                      jbyteArray);
+JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouteEndsNative_nativeReversed(JNIEnv *, jclass, jbyteArray,
+                                                                                           jbyteArray);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_RouteEndsNative_nativeIsSamePlace(JNIEnv *, jclass, jdouble,
+                                                                                            jdouble, jdouble, jdouble);
 }
 
 // The watch's Platform reads the APK through Android: not built for the host. The map's catalog refers to it; the
@@ -255,6 +296,11 @@ public:
       auto const & floats = reinterpret_cast<Object *>(array)->m_floats;
       std::copy(floats.begin() + start, floats.begin() + start + size, values);
     };
+    m_table.GetByteArrayRegion = [](JNIEnv *, jbyteArray array, jsize start, jsize size, jbyte * values)
+    {
+      auto const & bytes = reinterpret_cast<Object *>(array)->m_bytes;
+      std::copy(bytes.begin() + start, bytes.begin() + start + size, values);
+    };
     m_table.NewStringUTF = [](JNIEnv * env, char const * text)
     {
       auto * object = Self(env).New(0, 0, 0);
@@ -281,6 +327,13 @@ public:
     auto * object = New(0, 0, 0);
     object->m_ints = values;
     return reinterpret_cast<jintArray>(object);
+  }
+
+  jbyteArray Bytes(std::vector<uint8_t> const & values)
+  {
+    auto * object = New(0, 0, values.size());
+    std::copy(values.begin(), values.end(), object->m_bytes.begin());
+    return reinterpret_cast<jbyteArray>(object);
   }
 
   jdoubleArray Doubles(std::vector<double> const & values)
@@ -1756,6 +1809,339 @@ UNIT_TEST(WearBridge_PickIsTheCore)
                            wearable::PointDirection::Target{{view.m_lat, view.m_lon}, "Hut"}));
   TEST_EQUAL(direction.Get<uint8_t>(), static_cast<uint8_t>(wearable::PickedPoint::Kind::Direction), ());
   TEST_EQUAL(direction.GetString(), "Hut", ());
+}
+
+// Points and routes of them as RoutePoints.kt writes them.
+void Write(wear::ByteWriter & w, wearable::RoutePoint const & point)
+{
+  auto const place = mercator::ToLatLon(point.m_point);
+  w.Raw(place.m_lat);
+  w.Raw(place.m_lon);
+  w.String(point.m_name);
+}
+
+void Write(wear::ByteWriter & w, std::optional<wearable::RoutePoint> const & point)
+{
+  w.Raw<uint8_t>(point ? 1 : 0);
+  if (point)
+    Write(w, *point);
+}
+
+jbyteArray ToJava(FakeJni & jni, std::optional<wearable::RoutePoint> const & point)
+{
+  wear::ByteWriter w;
+  if (point)
+    Write(w, *point);
+  return jni.Bytes(w.Take());
+}
+
+jbyteArray ToJava(FakeJni & jni, wearable::RoutePoints const & route)
+{
+  wear::ByteWriter w;
+  Write(w, route.m_start);
+  w.Raw(static_cast<int32_t>(route.m_stops.size()));
+  for (auto const & stop : route.m_stops)
+    Write(w, stop);
+  Write(w, route.m_finish);
+  return jni.Bytes(w.Take());
+}
+
+Bytes FromJava(jbyteArray array)
+{
+  auto const & bytes = FakeJni::Bytes(array);
+  return Bytes({bytes.begin(), bytes.end()});
+}
+
+// As RoutePoints.kt reads them.
+wearable::RoutePoint ReadPoint(Bytes & bytes)
+{
+  auto const lat = bytes.Get<double>();
+  auto const lon = bytes.Get<double>();
+  return {mercator::FromLatLon(lat, lon), bytes.GetString()};
+}
+
+wearable::RoutePoints ReadRoute(jbyteArray array)
+{
+  auto bytes = FromJava(array);
+  wearable::RoutePoints route;
+  if (bytes.Get<uint8_t>() != 0)
+    route.m_start = ReadPoint(bytes);
+  route.m_stops.resize(bytes.Get<int32_t>());
+  for (auto & stop : route.m_stops)
+    stop = ReadPoint(bytes);
+  if (bytes.Get<uint8_t>() != 0)
+    route.m_finish = ReadPoint(bytes);
+  TEST(bytes.IsAtEnd(), ());
+  return route;
+}
+
+// Driven and read as DraftNative.kt and DraftState.kt do it.
+class BridgedDraft : public route_draft_cases::Target
+{
+public:
+  using Mark = route_draft_cases::Mark;
+
+  ~BridgedDraft() override { Java_app_organicmaps_wear_core_DraftNative_nativeDestroy(Env(), nullptr, m_draft); }
+
+  void Start(ms::LatLon const & place, std::string const & name) override
+  {
+    Java_app_organicmaps_wear_core_DraftNative_nativeDestroy(Env(), nullptr, m_draft);
+    m_draft = Java_app_organicmaps_wear_core_DraftNative_nativeCreate(Env(), nullptr, To(place, name));
+  }
+  bool SetUser(ms::LatLon const & user) override
+  {
+    return Java_app_organicmaps_wear_core_DraftNative_nativeSetUser(Env(), nullptr, m_draft, user.m_lat, user.m_lon);
+  }
+  void SetCanLocate(bool canLocate) override
+  {
+    Java_app_organicmaps_wear_core_DraftNative_nativeSetCanLocate(Env(), nullptr, m_draft, canLocate);
+  }
+  void SetStartsAtUser(bool startsAtUser) override
+  {
+    Java_app_organicmaps_wear_core_DraftNative_nativeSetStartsAtUser(Env(), nullptr, m_draft, startsAtUser);
+  }
+  void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
+  {
+    Java_app_organicmaps_wear_core_DraftNative_nativeTap(Env(), nullptr, m_draft, finger.m_lat, finger.m_lon,
+                                                         radiusMeters, To(place, name));
+  }
+  void Put(ms::LatLon const & place, std::string const & name) override
+  {
+    Java_app_organicmaps_wear_core_DraftNative_nativePut(Env(), nullptr, m_draft, To(place, name));
+  }
+  void Accept() override { Java_app_organicmaps_wear_core_DraftNative_nativeAccept(Env(), nullptr, m_draft); }
+  void Remove() override { Java_app_organicmaps_wear_core_DraftNative_nativeRemove(Env(), nullptr, m_draft); }
+  void Back() override { Java_app_organicmaps_wear_core_DraftNative_nativeBack(Env(), nullptr, m_draft); }
+  bool SetLeg(uint32_t id, wearable::RouteDraft::Leg && leg) override
+  {
+    // As RouterNative.nativeFindDraftLeg gives it.
+    auto const found = reinterpret_cast<jlong>(new wearable::RouteDraft::Leg(std::move(leg)));
+    return Java_app_organicmaps_wear_core_DraftNative_nativeSetLeg(Env(), nullptr, m_draft, static_cast<jint>(id),
+                                                                   found);
+  }
+  void ForgetLegs() override { Java_app_organicmaps_wear_core_DraftNative_nativeForgetLegs(Env(), nullptr, m_draft); }
+  void WaitForUser(bool isRound) override
+  {
+    Java_app_organicmaps_wear_core_DraftNative_nativeWaitForUser(Env(), nullptr, m_draft, isRound);
+  }
+  void StopWaiting() override { Java_app_organicmaps_wear_core_DraftNative_nativeStopWaiting(Env(), nullptr, m_draft); }
+  std::optional<bool> TakeAwaited() override
+  {
+    auto const isRound = Java_app_organicmaps_wear_core_DraftNative_nativeTakeAwaited(Env(), nullptr, m_draft);
+    return isRound < 0 ? std::nullopt : std::optional(isRound != 0);
+  }
+  std::vector<Mark> MakeRoute(bool isRound, bool isFromFirstPoint) override
+  {
+    auto const route = ReadRoute(
+        Java_app_organicmaps_wear_core_DraftNative_nativeMakeRoute(Env(), nullptr, m_draft, isRound, isFromFirstPoint));
+    std::vector<Mark> marks;
+    if (route.m_start)
+      marks.push_back(ToMark(*route.m_start));
+    for (auto const & stop : route.m_stops)
+      marks.push_back(ToMark(stop));
+    TEST(route.m_finish, ());
+    marks.push_back(ToMark(*route.m_finish));
+    return marks;
+  }
+
+  bool CanPut() override { return ReadState().m_canPut; }
+  bool IsEmpty() override { return ReadState().m_isEmpty; }
+  bool StartsAtUser() override { return ReadState().m_startsAtUser; }
+  bool AsksForStart() override { return ReadState().m_asksForStart; }
+  bool IsWaiting() override { return ReadState().m_isWaiting; }
+  bool IsRoundAwaited() override { return ReadState().m_isRoundAwaited; }
+  wearable::RouteDraft::Cross GetCross() override { return ReadState().m_cross; }
+  wearable::RouteDraft::Card GetCard() override { return ReadState().m_card; }
+  std::vector<Mark> GetMarks() override { return ReadState().m_marks; }
+  std::optional<Mark> GetPin() override { return ReadState().m_pin; }
+  std::optional<route_draft_cases::Leg> GetLegToFind() override { return ReadState().m_leg; }
+
+  // The layout WearMapNative.nativeSetDraft reads.
+  std::vector<route_draft_cases::Line> GetLines() override
+  {
+    auto bytes = FromJava(Java_app_organicmaps_wear_core_DraftNative_nativeLines(Env(), nullptr, m_draft));
+    std::vector<route_draft_cases::Line> lines(bytes.Get<int32_t>());
+    for (auto & line : lines)
+    {
+      line.m_isDashed = bytes.Get<uint8_t>() != 0;
+      line.m_points.resize(bytes.Get<int32_t>());
+      for (auto & point : line.m_points)
+      {
+        point.m_lat = bytes.Get<float>();
+        point.m_lon = bytes.Get<float>();
+      }
+    }
+    TEST(bytes.IsAtEnd(), ());
+    return lines;
+  }
+  std::vector<ms::LatLon> GetOutline() override
+  {
+    auto const & values =
+        FakeJni::Floats(Java_app_organicmaps_wear_core_DraftNative_nativeOutline(Env(), nullptr, m_draft));
+    std::vector<ms::LatLon> places;
+    for (size_t i = 0; i + 1 < values.size(); i += 2)
+      places.emplace_back(values[i], values[i + 1]);
+    return places;
+  }
+  std::vector<Mark> GetRoute(bool isRound) override
+  {
+    auto bytes = FromJava(Java_app_organicmaps_wear_core_DraftNative_nativeRoute(Env(), nullptr, m_draft, isRound));
+    std::vector<Mark> route(bytes.Get<int32_t>());
+    for (auto & point : route)
+      point = ToMark(ReadPoint(bytes));
+    TEST(bytes.IsAtEnd(), ());
+    return route;
+  }
+  bool IsAwaited(uint32_t id) override
+  {
+    return Java_app_organicmaps_wear_core_DraftNative_nativeIsAwaited(Env(), nullptr, m_draft, static_cast<jint>(id));
+  }
+
+private:
+  // As DraftState.read.
+  struct State
+  {
+    bool m_canPut, m_isEmpty, m_startsAtUser, m_asksForStart, m_isWaiting, m_isRoundAwaited;
+    wearable::RouteDraft::Cross m_cross;
+    wearable::RouteDraft::Card m_card;
+    std::vector<Mark> m_marks;
+    std::optional<Mark> m_pin;
+    std::optional<route_draft_cases::Leg> m_leg;
+  };
+
+  State ReadState()
+  {
+    auto bytes = FromJava(Java_app_organicmaps_wear_core_DraftNative_nativeState(Env(), nullptr, m_draft));
+    auto const flag = [&bytes] { return bytes.Get<uint8_t>() != 0; };
+    State state;
+    for (bool * value : {&state.m_canPut, &state.m_isEmpty, &state.m_startsAtUser, &state.m_asksForStart,
+                         &state.m_isWaiting, &state.m_isRoundAwaited})
+      *value = flag();
+    using Card = wearable::RouteDraft::Card;
+    state.m_cross = bytes.Get<wearable::RouteDraft::Cross>();
+    auto & card = state.m_card;
+    card.m_title = bytes.Get<Card::Title>();
+    card.m_details = bytes.Get<Card::Details>();
+    card.m_button = bytes.Get<Card::Button>();
+    card.m_isEnabled = flag();
+    card.m_otherStart = bytes.Get<Card::OtherStart>();
+    card.m_canGoBack = flag();
+    card.m_isFromUser = flag();
+    card.m_isLocating = flag();
+    card.m_letter = bytes.GetString();
+    card.m_length = bytes.GetString();
+    card.m_text = bytes.GetString();
+    auto const place = [&bytes]
+    {
+      auto const lat = bytes.Get<double>();
+      return ms::LatLon(lat, bytes.Get<double>());
+    };
+    auto const mark = [&]
+    {
+      auto const at = place();
+      auto const letter = bytes.GetString();
+      return Mark{at, letter, flag()};
+    };
+    state.m_marks.resize(bytes.Get<int32_t>());
+    for (auto & m : state.m_marks)
+      m = mark();
+    if (flag())
+      state.m_pin = mark();
+    if (flag())
+    {
+      auto const id = bytes.Get<uint32_t>();
+      auto const from = place();
+      state.m_leg = route_draft_cases::Leg{id, from, place()};
+    }
+    TEST(bytes.IsAtEnd(), ());
+    return state;
+  }
+
+  JNIEnv * Env() { return m_jni.Env(); }
+  jbyteArray To(ms::LatLon const & place, std::string const & name)
+  {
+    return ToJava(m_jni, wearable::RoutePoint{mercator::FromLatLon(place), name});
+  }
+  static Mark ToMark(wearable::RoutePoint const & point) { return {mercator::ToLatLon(point.m_point), point.m_name}; }
+
+  FakeJni m_jni;
+  jlong m_draft = 0;
+};
+
+UNIT_TEST(WearBridge_RouteDraftIsTheCore)
+{
+  BridgedDraft draft;
+  route_draft_cases::TestScenario(draft);
+}
+
+UNIT_TEST(WearBridge_RouteEndsAreTheCore)
+{
+  using namespace wearable;
+  FakeJni jni;
+  auto * env = jni.Env();
+  auto const point = [](int east)
+  { return RoutePoint{mercator::FromLatLon(46.6, 14.3 + 0.001 * east), "P" + std::to_string(east)}; };
+  RoutePoint const user{point(0).m_point, "me"};
+  auto const picked = point(9);
+  for (auto const & at : {std::optional(user), std::optional<RoutePoint>()})
+  {
+    for (RoutePoints const & route :
+         {RoutePoints{{}, {}, point(5)}, RoutePoints{{}, {point(2), point(3)}, point(5)}, RoutePoints{point(1), {}, {}},
+          RoutePoints{point(1), {point(2)}, point(5)}, RoutePoints{point(5), {}, user}})
+    {
+      auto const reversed = GetReversed(route, at);
+      auto * const other = Java_app_organicmaps_wear_core_RouteEndsNative_nativeReversed(
+          env, nullptr, ToJava(jni, route), ToJava(jni, at));
+      TEST_EQUAL(FakeJni::Bytes(other).empty(), !reversed, (route));
+      if (reversed)
+        TEST_EQUAL(DebugPrint(ReadRoute(other)), DebugPrint(*reversed), (route));
+
+      // The draft takes the route's points: they are the same coming back.
+      auto const draft = Java_app_organicmaps_wear_core_DraftNative_nativeCreate(env, nullptr, ToJava(jni, point(1)));
+      Java_app_organicmaps_wear_core_DraftNative_nativeSetRoute(env, nullptr, draft, ToJava(jni, route));
+      auto bytes = FromJava(Java_app_organicmaps_wear_core_DraftNative_nativeRoute(env, nullptr, draft, false));
+      std::vector<std::string> names(bytes.Get<int32_t>()), expected;
+      for (auto & name : names)
+        name = ReadPoint(bytes).m_name;
+      Java_app_organicmaps_wear_core_DraftNative_nativeDestroy(env, nullptr, draft);
+      if (route.m_start)
+        expected.push_back(route.m_start->m_name);
+      for (auto const & stop : route.m_stops)
+        expected.push_back(stop.m_name);
+      if (route.m_finish)
+        expected.push_back(route.m_finish->m_name);
+      TEST_EQUAL(names, expected, (route));
+
+      for (auto const end : {RouteEnd::Start, RouteEnd::Finish, RouteEnd::Next})
+      {
+        for (bool const canLocate : {false, true})
+        {
+          auto answer = FromJava(Java_app_organicmaps_wear_core_RouteEndsNative_nativeRows(
+              env, nullptr, static_cast<jint>(end), ToJava(jni, route), ToJava(jni, at), canLocate));
+          std::vector<EndRow> rows(answer.Get<int32_t>());
+          for (auto & row : rows)
+          {
+            row.m_choice = answer.Get<EndChoice>();
+            row.m_isInUse = answer.Get<uint8_t>() != 0;
+            row.m_name = answer.GetString();
+            row.m_letter = answer.GetString();
+          }
+          TEST(answer.IsAtEnd(), ());
+          TEST_EQUAL(rows, GetEndRows(end, route, at, canLocate), (route, end));
+          for (auto const & row : rows)
+          {
+            auto const set = ReadRoute(Java_app_organicmaps_wear_core_RouteEndsNative_nativeSet(
+                env, nullptr, ToJava(jni, route), static_cast<jint>(end), static_cast<jint>(row.m_choice),
+                ToJava(jni, picked), ToJava(jni, at)));
+            TEST_EQUAL(DebugPrint(set), DebugPrint(SetRouteEnd(route, end, row.m_choice, picked, at)),
+                       (route, end, row));
+          }
+        }
+      }
+    }
+  }
+  TEST(Java_app_organicmaps_wear_core_RouteEndsNative_nativeIsSamePlace(env, nullptr, 46.6, 14.3, 46.6001, 14.3), ());
+  TEST(!Java_app_organicmaps_wear_core_RouteEndsNative_nativeIsSamePlace(env, nullptr, 46.6, 14.3, 46.601, 14.3), ());
 }
 
 UNIT_TEST(WearBridge_PickMarkIsTheCore)

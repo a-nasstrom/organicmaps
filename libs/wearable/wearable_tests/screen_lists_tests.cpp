@@ -18,13 +18,13 @@ UNIT_TEST(ScreenLists_Menu)
   using Entries = std::vector<MenuEntry>;
   // Nothing goes on: the three groups alone.
   TEST_EQUAL(GetMenu({.m_hasPosition = true}),
-             (Entries{StartGroup, Record, RoundTrip, PlaceGroup, Search, PickPoint, Bookmarks, Trails, MoreGroup,
-                      History, Maps, Layers, ShareLocation, Settings}),
+             (Entries{StartGroup, Record, RoundTrip, PlaceGroup, Search, Bookmarks, Trails, MoreGroup, History, Maps,
+                      Layers, ShareLocation, Settings}),
              ());
   // A recording runs: Stop on top, no second recording, the round trip stays; no position, nothing to share.
   TEST_EQUAL(GetMenu({.m_isActive = true, .m_hasPhoneRoute = true, .m_isRecording = true}),
-             (Entries{Stop, StartGroup, RoundTrip, PlaceGroup, Search, PickPoint, Bookmarks, Trails, MoreGroup, History,
-                      Maps, Layers, Settings}),
+             (Entries{Stop, StartGroup, RoundTrip, PlaceGroup, Search, Bookmarks, Trails, MoreGroup, History, Maps,
+                      Layers, Settings}),
              ());
 
   // What goes on now, above the groups.
@@ -97,6 +97,27 @@ UNIT_TEST(ScreenLists_PlaceActions)
   // A free walk or ride.
   TEST_EQUAL(GetPlaceActions({.m_isRecording = true}), (Actions{RouteTo, Direction, AddToMarks}), ());
 
+  // By points, with nothing going on: over the map instead of the mark, beside the phone's route instead of the
+  // direction.
+  for (bool const isMarked : {false, true})
+  {
+    auto const mark = isMarked ? RemoveFromMarks : AddToMarks;
+    PlaceState state = {.m_canGoByPoints = true, .m_isMarked = isMarked};
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, RouteFrom, ByPoints, Direction}), ());
+    state.m_isOnPage = true;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, RouteFrom, ByPoints, Direction, mark}), ());
+    state.m_hasPhoneRoute = true;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, RouteFrom, ByPoints, mark}), ());
+    state.m_isOnPage = false;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, RouteFrom, ByPoints, mark}), ());
+  }
+  TEST_EQUAL(GetPlaceActions({.m_isRecording = true, .m_canGoByPoints = true}),
+             (Actions{RouteTo, Direction, AddToMarks}), ());
+  TEST_EQUAL(GetPlaceActions({.m_isDirectionTarget = true, .m_canGoByPoints = true}), (Actions{ClearDirection}), ());
+  for (auto const phase : {OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})
+    TEST_EQUAL(GetPlaceActions({.m_phase = phase, .m_canGoByPoints = true}), GetPlaceActions({.m_phase = phase}),
+               (phase));
+
   // Where the direction leads: only out of it, from a tap on its mark or picked during an outing.
   for (bool const isRecording : {false, true})
     for (bool const isMarked : {false, true})
@@ -108,13 +129,23 @@ UNIT_TEST(ScreenLists_PlaceActions)
   {
     PlaceState state = {.m_phase = OutingPhase::Preview, .m_isRecording = isRecording};
     TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, AddStop, RouteFrom}), ());
-    state.m_isAddingDestinations = true;
+    state.m_wantedEnd = RouteEnd::Start;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteFrom, AddToMarks}), ());
+    state.m_wantedEnd = RouteEnd::Finish;
+    TEST_EQUAL(GetPlaceActions(state), (Actions{RouteTo, AddToMarks}), ());
+    state.m_wantedEnd = RouteEnd::Next;
     TEST_EQUAL(GetPlaceActions(state), (Actions{AddDestination, AddToMarks}), ());
     state.m_isRoutePoint = true;
     TEST_EQUAL(GetPlaceActions(state), (Actions{RemovePoint}), ());
   }
   TEST_EQUAL(GetPlaceActions({.m_phase = OutingPhase::Preview, .m_isAlongTrack = true}), (Actions{RouteTo, AddToMarks}),
              ());
+
+  // Of a route without a finish yet, only its start chosen.
+  TEST_EQUAL(GetPlaceActions({.m_wantedEnd = RouteEnd::Start, .m_canGoByPoints = true}),
+             (Actions{RouteFrom, AddToMarks}), ());
+  TEST_EQUAL(GetPlaceActions({.m_phase = OutingPhase::Preview, .m_isAlongTrack = true, .m_wantedEnd = RouteEnd::Start}),
+             (Actions{RouteTo, AddToMarks}), ("A track has its own ends"));
 
   PlaceState guided = {.m_phase = OutingPhase::Navigating, .m_isRecording = true};
   TEST_EQUAL(GetPlaceActions(guided), (Actions{AddToMarks}), ());

@@ -113,7 +113,7 @@ internal class UserPainter {
                 if (mark.shape == HEART) {
                     addHeart(x, y - HEART_LIFT * radius, HEART_SHARE * radius)
                     canvas.drawPath(path, fill)
-                } else {
+                } else if (mark.shape != PLAIN) {
                     canvas.drawCircle(x, y, DOT_SHARE * radius, fill)
                 }
             }
@@ -149,6 +149,7 @@ internal class UserPainter {
         // wearable::MarkShape.
         const val HEART = 1
         const val HALO = 2
+        const val PLAIN = 4
 
         // WatchCanvas.mm: the shadow 45 % black, its blur twice the rim and 0.8 rim down; the sign's sizes.
         const val SHADOW_COLOR = 0x73000000

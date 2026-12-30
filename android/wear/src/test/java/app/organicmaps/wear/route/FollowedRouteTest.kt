@@ -81,6 +81,18 @@ class FollowedRouteTest {
         }
     }
 
+    /** The stops after a start marked on the map keep their letters over a kill. */
+    @Test
+    fun keepsWhetherTheStartWasMarked() {
+        val file = folder.newFile("letters.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        for (isMarked in listOf(true, false)) {
+            FollowedRoute(RouteType.PEDESTRIAN, "Hut", line, entry = FollowedRoute.Entry(isStartMarked = isMarked))
+                .write(file)
+            assertEquals(isMarked, FollowedRoute.read(file)!!.entry.isStartMarked)
+        }
+    }
+
     /** The mark a way back leads to is kept over a kill: the outing goes on there, and ends at the start, 0. */
     @Test
     fun keepsTheMarkOfAWayBack() {

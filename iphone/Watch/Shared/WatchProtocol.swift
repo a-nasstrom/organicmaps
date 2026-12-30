@@ -271,7 +271,7 @@ extension WatchRouteState {
     guard let polyline else { return nil }
     let length = distance(polyline.meters)
     guard let destination, !destination.isEmpty else { return length }
-    return "\(destination) · \(length)"
+    return "\(destination) • \(length)"
   }
 }
 

@@ -377,6 +377,45 @@ UNIT_TEST(UserLayer_RoutePoints)
   TEST_EQUAL(plain.m_labels[0].m_textStyle.m_color, look.m_chevron, ());
 }
 
+// The legs of a route by points: the route's line without its ends, the ones not accepted dashed under it.
+UNIT_TEST(UserLayer_Draft)
+{
+  UserLayer layer(1);
+  for (auto const view : {View::Light, View::NeonBlue, View::Roadster})
+  {
+    layer.SetView(view);
+    layer.SetDraft({{{{10, 10}, {30, 10}}, true}, {{{30, 10}, {90, 10}}, false}});
+    auto const frame = layer.Project(kScreen, ToScreen, 17);
+    auto const & look = GetLook(view);
+    TEST_EQUAL(frame.m_lines.size(), 4, (view));
+    TEST_EQUAL(frame.m_lines[1].m_style.m_color, look.m_route, (view));
+    TEST(!frame.m_lines[1].m_style.m_dashes.empty(), (view));
+    TEST_EQUAL(frame.m_lines[2].m_style.m_color, look.m_routeOutline, (view));
+    TEST_EQUAL(frame.m_lines[3].m_style.m_color, look.m_route, (view));
+    TEST(frame.m_lines[3].m_style.m_dashes.empty(), (view));
+    TEST(frame.m_marks.empty() && frame.m_labels.empty(), (view));
+
+    // The point tapped: larger, a ring of its color around it.
+    UserMark const mark = {.m_point = {30, 10}, .m_color = 0xFFFF9800, .m_name = "B", .m_routePoint = true};
+    UserMark chosen = mark;
+    chosen.m_point = {90, 10};
+    chosen.m_isChosen = true;
+    layer.SetTracksAndBookmarks({}, {mark, chosen});
+    auto const marks = layer.Project(kScreen, ToScreen, 17).m_marks;
+    TEST_EQUAL(marks.size(), 3, (view));
+    // No dot to be seen through the letters.
+    for (auto const & m : marks)
+      TEST_EQUAL(m.m_shape, MarkShape::Plain, (view));
+    TEST_GREATER(marks[2].m_radius, marks[0].m_radius, (view));
+    TEST_GREATER(marks[1].m_radius, marks[2].m_radius, (view));
+    TEST_EQUAL(marks[1].m_outlineColor, marks[2].m_color, (view));
+    TEST_EQUAL(marks[2].m_color, marks[0].m_color, (view));
+    layer.SetTracksAndBookmarks({}, {});
+  }
+  layer.SetDraft({});
+  TEST(layer.Project(kScreen, ToScreen, 17).m_lines.empty(), ());
+}
+
 // While the route is built its finish is already the flag the built one has.
 UNIT_TEST(UserLayer_FinishOfRouteBuilt)
 {

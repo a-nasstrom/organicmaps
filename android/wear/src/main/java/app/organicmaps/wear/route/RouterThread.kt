@@ -219,7 +219,7 @@ internal fun buildOnThread(
         RouteResult.SUCCESS ->
             BuildResult(
                 code,
-                RouteData.of(router),
+                RouteData.of(router)?.apply { isApproachKnown = user != null },
                 RouterNative.nativeMissingMapsAlongRoute(router).toList(),
             )
 

@@ -154,6 +154,9 @@ internal class RouteData(
     var ground = IntArray(0)
         private set
 
+    /** The user's position was known as it was built: from a chosen start, else, [LateApproach] is still to come. */
+    var isApproachKnown = true
+
     /** For the map, with the [name] of a trail or a track. */
     fun parts(name: String) = RouteParts(breaks, ground, name)
 

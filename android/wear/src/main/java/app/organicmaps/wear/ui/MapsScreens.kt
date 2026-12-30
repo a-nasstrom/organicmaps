@@ -25,7 +25,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.CircularProgressIndicatorDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -578,9 +577,9 @@ internal fun StatusIcon(
 // own color.
 @Composable
 private fun DownloadRing(progress: Float) {
-    CircularProgressIndicator(
-        progress = { progress },
-        modifier = Modifier.size(ICON),
+    ProgressRing(
+        progress,
+        Modifier.size(ICON),
         colors = ProgressIndicatorDefaults.colors(
             trackColor = MaterialTheme.colorScheme.primary.copy(alpha = RING_TRACK_ALPHA),
         ),
@@ -598,7 +597,8 @@ private fun CancelMark() {
 }
 
 /**
- * The progress, or why it failed and, where a tap on the text does it, that it retries; the core's text for each cause.
+ * The progress and the size, or why it failed and, where a tap on the text does it, that it retries; the core's text
+ * for each cause.
  */
 internal fun statusText(
     context: Context,
@@ -609,7 +609,10 @@ internal fun statusText(
     is MapDownloads.State.Downloading -> {
         val percent = percentText(download.progress)
         // Going on without a network it may use: told so, as on watchOS.
-        download.waitingKey?.let { "$percent • ${WearStrings.localizedString(it)}" } ?: percent
+        val more =
+            download.waitingKey?.let(WearStrings::localizedString)
+                ?: download.sizeBytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
+        listOfNotNull(percent, more).joinToString(SEPARATOR)
     }
 
     MapDownloads.State.Checking -> "100 %"

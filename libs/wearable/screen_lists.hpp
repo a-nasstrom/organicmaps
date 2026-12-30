@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wearable/route_ends.hpp"
 #include "wearable/side_panel.hpp"
 #include "wearable/way_back.hpp"
 
@@ -94,6 +95,8 @@ enum class PlaceAction : uint8_t
   ClearDirection,
   AddToMarks,
   RemoveFromMarks,
+  // The first point of a route by points (route_draft.hpp).
+  ByPoints,
 };
 
 struct PlaceState
@@ -103,14 +106,18 @@ struct PlaceState
   bool m_isRecording = false;
   // The route goes along a track or a trail: it has no points of its own to change.
   bool m_isAlongTrack = false;
-  // The next destinations are added one after another, from the route's overview.
-  bool m_isAddingDestinations = false;
+  // Chosen from the route's overview: the place is to be this end of the route.
+  std::optional<RouteEnd> m_wantedEnd;
   // The place is the route's start, stop or finish.
   bool m_isRoutePoint = false;
   // The place is the point the direction to which is shown, by its mark on the map (IsOnDirectionMark, Pick).
   bool m_isDirectionTarget = false;
   // The phone's route is shown: no direction beside it.
   bool m_hasPhoneRoute = false;
+  // The phone does not guide and no start is chosen.
+  bool m_canGoByPoints = false;
+  // Not the buttons over the map: the place's own page has room for the mark beside them.
+  bool m_isOnPage = false;
   bool m_isMarked = false;
 };
 

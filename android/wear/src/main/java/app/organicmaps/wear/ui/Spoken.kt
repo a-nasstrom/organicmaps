@@ -81,7 +81,7 @@ internal fun Context.placeFacts(types: String?, distance: String?, elevation: Do
 private val HEART = Regex("♥ (\\d+)")
 
 // Between the facts of a line.
-private val GAPS = Regex(" [•·] | {2,}")
+private val GAPS = Regex(" • | {2,}")
 private val BEFORE_SIGN = Regex("(?<=[^ ,]) (?=[↗↘▲➤] )")
 private val SIGNS =
     listOf(

@@ -408,7 +408,7 @@ CGImageRef LabelImages::GetMark(wearable::UserFrame::Mark const & mark)
       AddHeart(context, m2::PointF(c, c - 0.03 * r), 0.56 * r);
       CGContextFillPath(context);
     }
-    else
+    else if (mark.m_shape != wearable::MarkShape::Plain)
     {
       CGContextFillEllipseInRect(context, circle(0.32 * r));
     }

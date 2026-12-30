@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/parity_fixtures.hpp"
+#include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/list_icons.hpp"
@@ -14,6 +15,8 @@
 #import "MWMWatchMapIcon.h"
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPosition.h"
+#import "MWMWatchRouteDraft+Core.h"
+#import "MWMWatchRouteEnds.h"
 #import "MWMWatchRouter.h"
 #import "MWMWatchSidePanel.h"
 #import "WatchCanvas.hpp"
@@ -960,8 +963,8 @@ UNIT_TEST(WatchBridge_OutingMenuIsTheCore)
 UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
 {
   using wearable::screen::OutingPhase;
-  // Every flag alone and none, in every phase.
-  for (int flag = -1; flag < 7; ++flag)
+  // Every flag alone and none, in every phase; the page tells only with the points.
+  for (int flag = -1; flag < 9; ++flag)
   {
     for (auto const phase : {OutingPhase::Idle, OutingPhase::Building, OutingPhase::Preview, OutingPhase::Navigating})
     {
@@ -969,24 +972,245 @@ UNIT_TEST(WatchBridge_PlaceActionsAreTheCore)
       for (NSNumber * action in [MWMWatchLists placeActionsInPhase:static_cast<MWMWatchOutingPhase>(phase)
                                                          recording:flag == 0
                                                         alongTrack:flag == 1
-                                                addingDestinations:flag == 2
+                                                         wantedEnd:flag == 2 ? @(MWMWatchRouteEndNext) : nil
                                                         routePoint:flag == 3
                                                    directionTarget:flag == 6
                                                         phoneRoute:flag == 4
-                                                            marked:flag == 5])
+                                                            marked:flag == 5
+                                                          byPoints:flag >= 7
+                                                            onPage:flag == 8])
         actions.push_back(static_cast<wearable::screen::PlaceAction>(action.intValue));
       TEST_EQUAL(actions,
-                 wearable::screen::GetPlaceActions({.m_phase = phase,
-                                                    .m_isRecording = flag == 0,
-                                                    .m_isAlongTrack = flag == 1,
-                                                    .m_isAddingDestinations = flag == 2,
-                                                    .m_isRoutePoint = flag == 3,
-                                                    .m_isDirectionTarget = flag == 6,
-                                                    .m_hasPhoneRoute = flag == 4,
-                                                    .m_isMarked = flag == 5}),
+                 wearable::screen::GetPlaceActions(
+                     {.m_phase = phase,
+                      .m_isRecording = flag == 0,
+                      .m_isAlongTrack = flag == 1,
+                      .m_wantedEnd = flag == 2 ? std::optional(wearable::RouteEnd::Next) : std::nullopt,
+                      .m_isRoutePoint = flag == 3,
+                      .m_isDirectionTarget = flag == 6,
+                      .m_hasPhoneRoute = flag == 4,
+                      .m_canGoByPoints = flag >= 7,
+                      .m_isOnPage = flag == 8,
+                      .m_isMarked = flag == 5}),
                  (flag));
     }
   }
+}
+
+class BridgedDraft : public route_draft_cases::Target
+{
+public:
+  using Mark = route_draft_cases::Mark;
+
+  void Start(ms::LatLon const & place, std::string const & name) override
+  {
+    m_draft = [[MWMWatchRouteDraft alloc] initWithStart:To(place) name:@(name.c_str())];
+  }
+  bool SetUser(ms::LatLon const & user) override { return [m_draft setUser:To(user)]; }
+  void SetCanLocate(bool canLocate) override { [m_draft setCanLocate:canLocate]; }
+  void SetStartsAtUser(bool startsAtUser) override { m_draft.startsAtUser = startsAtUser; }
+  void Tap(ms::LatLon const & finger, double radiusMeters, ms::LatLon const & place, std::string const & name) override
+  {
+    [m_draft tapAt:To(finger) radiusMeters:radiusMeters place:To(place) name:@(name.c_str())];
+  }
+  void Put(ms::LatLon const & place, std::string const & name) override
+  {
+    [m_draft putAt:To(place) name:@(name.c_str())];
+  }
+  void Accept() override { [m_draft accept]; }
+  void Remove() override { [m_draft remove]; }
+  void Back() override { [m_draft back]; }
+  bool SetLeg(uint32_t id, wearable::RouteDraft::Leg && leg) override
+  {
+    return [m_draft setLeg:[[MWMWatchDraftLeg alloc] initWithLeg:std::move(leg)] forIdentifier:id];
+  }
+  void ForgetLegs() override { [m_draft forgetLegs]; }
+  void WaitForUser(bool isRound) override { [m_draft waitForUserRound:isRound]; }
+  void StopWaiting() override { [m_draft stopWaiting]; }
+  std::optional<bool> TakeAwaited() override
+  {
+    NSNumber * isRound = [m_draft takeAwaited];
+    return isRound ? std::optional<bool>(isRound.boolValue) : std::nullopt;
+  }
+  std::vector<Mark> MakeRoute(bool isRound, bool isFromFirstPoint) override
+  {
+    MWMWatchRoutePoints * route = [m_draft makeRouteRound:isRound fromFirstPoint:isFromFirstPoint];
+    std::vector<Mark> marks;
+    auto const add = [&marks](MWMWatchRoutePoint * point)
+    { marks.push_back({From(point.coordinate), point.name.UTF8String}); };
+    if (route.start)
+      add(route.start);
+    for (MWMWatchRoutePoint * stop in route.stops)
+      add(stop);
+    add(route.finish);
+    return marks;
+  }
+
+  bool CanPut() override { return m_draft.canPut; }
+  bool IsEmpty() override { return m_draft.isEmpty; }
+  bool StartsAtUser() override { return m_draft.startsAtUser; }
+  bool AsksForStart() override { return m_draft.asksForStart; }
+  bool IsWaiting() override { return m_draft.isWaiting; }
+  bool IsRoundAwaited() override { return m_draft.isRoundAwaited; }
+  wearable::RouteDraft::Cross GetCross() override { return static_cast<wearable::RouteDraft::Cross>(m_draft.cross); }
+  wearable::RouteDraft::Card GetCard() override
+  {
+    using Card = wearable::RouteDraft::Card;
+    MWMWatchDraftCard * card = m_draft.card;
+    return {static_cast<Card::Title>(card.title),
+            static_cast<Card::Details>(card.details),
+            static_cast<Card::Button>(card.button),
+            static_cast<bool>(card.isEnabled),
+            static_cast<Card::OtherStart>(card.otherStart),
+            static_cast<bool>(card.canGoBack),
+            static_cast<bool>(card.isFromUser),
+            static_cast<bool>(card.isLocating),
+            card.letter.UTF8String,
+            card.length.UTF8String,
+            card.text.UTF8String};
+  }
+  std::vector<Mark> GetMarks() override
+  {
+    std::vector<Mark> marks;
+    for (MWMWatchDraftMark * mark in m_draft.marks)
+      marks.push_back(ToMark(mark));
+    return marks;
+  }
+  std::optional<Mark> GetPin() override
+  {
+    MWMWatchDraftMark * pin = m_draft.pin;
+    return pin ? std::optional(ToMark(pin)) : std::nullopt;
+  }
+  std::vector<route_draft_cases::Line> GetLines() override
+  {
+    std::vector<route_draft_cases::Line> lines;
+    for (MWMWatchDraftLine * line in m_draft.lines)
+      lines.push_back({ToLatLons(line.latLons), static_cast<bool>(line.isDashed)});
+    return lines;
+  }
+  std::vector<ms::LatLon> GetOutline() override { return ToLatLons(m_draft.outline); }
+  std::vector<Mark> GetRoute(bool isRound) override
+  {
+    std::vector<Mark> route;
+    for (MWMWatchRoutePoint * point in [m_draft routeRound:isRound])
+      route.push_back({From(point.coordinate), point.name.UTF8String});
+    return route;
+  }
+  std::optional<route_draft_cases::Leg> GetLegToFind() override
+  {
+    MWMWatchDraftLegToFind * leg = m_draft.legToFind;
+    if (!leg)
+      return {};
+    return route_draft_cases::Leg{leg.identifier, From(leg.from), From(leg.to)};
+  }
+  bool IsAwaited(uint32_t id) override { return [m_draft isAwaited:id]; }
+
+private:
+  static CLLocationCoordinate2D To(ms::LatLon const & place)
+  {
+    return CLLocationCoordinate2DMake(place.m_lat, place.m_lon);
+  }
+  static ms::LatLon From(CLLocationCoordinate2D place) { return {place.latitude, place.longitude}; }
+  static Mark ToMark(MWMWatchDraftMark * mark)
+  {
+    return {From(mark.coordinate), mark.letter.UTF8String, static_cast<bool>(mark.isChosen)};
+  }
+  static std::vector<ms::LatLon> ToLatLons(NSData * data)
+  {
+    auto const * floats = static_cast<float const *>(data.bytes);
+    std::vector<ms::LatLon> places;
+    for (size_t i = 0; i + 1 < data.length / sizeof(float); i += 2)
+      places.emplace_back(floats[i], floats[i + 1]);
+    return places;
+  }
+
+  MWMWatchRouteDraft * m_draft = nil;
+};
+
+UNIT_TEST(WatchBridge_RouteDraftIsTheCore)
+{
+  BridgedDraft draft;
+  route_draft_cases::TestScenario(draft);
+}
+
+UNIT_TEST(WatchBridge_RouteEndsAreTheCore)
+{
+  using namespace wearable;
+  auto const to = [](double lat, double lon) { return CLLocationCoordinate2DMake(lat, lon); };
+  auto const point = [](int east)
+  { return RoutePoint{mercator::FromLatLon(46.6, 14.3 + 0.001 * east), "P" + std::to_string(east)}; };
+  auto const bridged = [&to](std::optional<RoutePoint> const & p) -> MWMWatchRoutePoint *
+  {
+    if (!p)
+      return nil;
+    return [[MWMWatchRoutePoint alloc] initWithName:@(p->m_name.c_str())
+                                         coordinate:to(mercator::YToLat(p->m_point.y), p->m_point.x)];
+  };
+  auto const tell = [](MWMWatchRoutePoints * route)
+  {
+    std::string result = route.start ? route.start.name.UTF8String : "user";
+    for (MWMWatchRoutePoint * stop in route.stops)
+      result += std::string(" > ") + stop.name.UTF8String;
+    return result + " > " + (route.finish ? route.finish.name.UTF8String : "?");
+  };
+
+  RoutePoint const user{point(0).m_point, "me"};
+  auto const picked = point(9);
+  for (RoutePoints const & route :
+       {RoutePoints{{}, {}, point(5)}, RoutePoints{{}, {point(2), point(3)}, point(5)}, RoutePoints{point(1), {}, {}},
+        RoutePoints{point(1), {point(2)}, point(5)}, RoutePoints{point(5), {}, user}})
+  {
+    NSMutableArray<MWMWatchRoutePoint *> * stops = [NSMutableArray array];
+    for (auto const & stop : route.m_stops)
+      [stops addObject:bridged(stop)];
+    MWMWatchRoutePoints * points = [[MWMWatchRoutePoints alloc] initWithStart:bridged(route.m_start)
+                                                                        stops:stops
+                                                                       finish:bridged(route.m_finish)];
+    auto const reversed = GetReversed(route, user);
+    MWMWatchRoutePoints * other = [points reversedForUser:bridged(user)];
+    TEST_EQUAL(other ? tell(other) : "none", reversed ? DebugPrint(*reversed) : "none", (route));
+
+    // The draft takes the route's points: they are the same coming back.
+    auto const start = to(46.6, 14.301);
+    MWMWatchRouteDraft * draft = [[MWMWatchRouteDraft alloc] initWithStart:start name:@"P1"];
+    [draft setCanLocate:YES];
+    [draft setRoute:points];
+    std::vector<std::string> names, expected;
+    for (MWMWatchRoutePoint * p in [draft routeRound:NO])
+      names.emplace_back(p.name.UTF8String);
+    if (route.m_start)
+      expected.push_back(route.m_start->m_name);
+    for (auto const & stop : route.m_stops)
+      expected.push_back(stop.m_name);
+    if (route.m_finish)
+      expected.push_back(route.m_finish->m_name);
+    TEST_EQUAL(names, expected, (route));
+    TEST_EQUAL(static_cast<bool>(draft.startsAtUser), !route.m_start, (route));
+
+    for (auto const end : {RouteEnd::Start, RouteEnd::Finish, RouteEnd::Next})
+    {
+      for (bool const canLocate : {false, true})
+      {
+        std::vector<EndRow> rows;
+        for (MWMWatchEndRow * row in [points rowsOfEnd:static_cast<MWMWatchRouteEnd>(end)
+                                                  user:bridged(user)
+                                             canLocate:canLocate])
+          rows.push_back({static_cast<EndChoice>(row.choice), static_cast<bool>(row.isInUse), row.name.UTF8String,
+                          row.letter.UTF8String});
+        TEST_EQUAL(rows, GetEndRows(end, route, user, canLocate), (route, end));
+        for (auto const & row : rows)
+        {
+          MWMWatchRoutePoints * set = [points settingEnd:static_cast<MWMWatchRouteEnd>(end)
+                                                      to:static_cast<MWMWatchEndChoice>(row.m_choice)
+                                                  picked:bridged(picked)
+                                                    user:bridged(user)];
+          TEST_EQUAL(tell(set), DebugPrint(SetRouteEnd(route, end, row.m_choice, picked, user)), (route, end, row));
+        }
+      }
+    }
+  }
+  TEST([MWMWatchRoutePoints isSamePlace:to(46.6, 14.3) as:to(46.6001, 14.3)], ());
+  TEST(![MWMWatchRoutePoints isSamePlace:to(46.6, 14.3) as:to(46.601, 14.3)], ());
 }
 
 UNIT_TEST(WatchBridge_StopIndexIsTheCore)
@@ -996,6 +1220,8 @@ UNIT_TEST(WatchBridge_StopIndexIsTheCore)
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.305) among:stops from:at(14.30) to:at(14.33)], 0, ());
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.315) among:stops from:at(14.30) to:at(14.33)], 1, ());
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.325) among:stops from:at(14.30) to:at(14.33)], 2, ());
+  TEST_EQUAL([MWMWatchLists letterOfStop:1 startMarked:NO].UTF8String, std::string("B"), ());
+  TEST_EQUAL([MWMWatchLists letterOfStop:1 startMarked:YES].UTF8String, std::string("C"), ());
 }
 
 UNIT_TEST(WatchBridge_PointDirection)
@@ -1060,6 +1286,13 @@ UNIT_TEST(WatchBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
   NSData * planned = router.routeLatLons;
   double const meters = router.routeDistanceMeters;
   TEST_GREATER(meters, 0, ());
+
+  // The position came after it was planned: no way found to its start without a map, none needed at the start. The
+  // route is as it was.
+  TEST([router buildApproachFrom:CLLocationCoordinate2DMake(46.61, 14.30)] != MWMWatchRouteResultSuccess, ());
+  TEST([router buildApproachFrom:CLLocationCoordinate2DMake(46.62, 14.30)] == MWMWatchRouteResultSuccess, ());
+  TEST(!router.approachLatLons, ());
+  TEST([router.routeLatLons isEqualToData:planned], ());
 
   // Another finish, then a stop added: no way to them.
   auto * stop = [[CLLocation alloc] initWithLatitude:46.62 longitude:14.305];

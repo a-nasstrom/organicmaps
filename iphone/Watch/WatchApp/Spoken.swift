@@ -35,16 +35,16 @@ enum Spoken {
       .compactMap(\.self).joined(separator: ", ")
   }
 
-  fileprivate static let marks = CharacterSet(charactersIn: "•·↗↘▲→↔")
+  fileprivate static let marks = CharacterSet(charactersIn: "•↗↘▲→↔")
   fileprivate static let signs = [("↗", "elevation_profile_ascent"), ("↘", "elevation_profile_descent"),
                                   ("▲", "watch_elevation"), ("→", "placepage_distance"), ("↔", "placepage_distance")]
 }
 
 extension String {
-  /// The signs of a shown text in words: "4.2 km · ↗ 202 m" as "4.2 km, Ascent 202 m".
+  /// The signs of a shown text in words: "4.2 km • ↗ 202 m" as "4.2 km, Ascent 202 m".
   var signsInWords: String {
     guard rangeOfCharacter(from: Spoken.marks) != nil || contains("  ") else { return self }
-    var words = replacingOccurrences(of: " [•·] | {2,}", with: ", ", options: .regularExpression)
+    var words = replacingOccurrences(of: " • | {2,}", with: ", ", options: .regularExpression)
       .replacingOccurrences(of: "(?<=[^ ,]) (?=[↗↘▲→↔] )", with: ", ", options: .regularExpression)
     for (sign, key) in Spoken.signs {
       words = words.replacingOccurrences(of: "\(sign) ", with: "\(L(key)) ")

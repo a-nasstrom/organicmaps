@@ -204,6 +204,7 @@ class MapActivity : ComponentActivity() {
         val lack = locationLack()
         val hadLack = session.state.locationLack
         session.state.locationLack = lack
+        if (lack != hadLack) session.state.draft.locationChanged()
         // Back from the settings without the access: what asked for it does not start by itself hours later.
         if (isInLocationSettings && lack != null) session.state.locationAnswered(false)
         isInLocationSettings = false

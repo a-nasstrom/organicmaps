@@ -4,6 +4,8 @@
 
 #include "wearable/look.hpp"
 #include "wearable/pick_point.hpp"
+#include "wearable/route_draft.hpp"
+#include "wearable/route_ends.hpp"
 #include "wearable/screen_lists.hpp"
 #include "wearable/side_panel.hpp"
 #include "wearable/workout_metrics.hpp"
@@ -28,14 +30,19 @@ std::string Names(std::string line, Enum last)
 
 UNIT_TEST(EnumNames_FixtureIsTheCore)
 {
+  using Draft = RouteDraft::Card;
   std::string const names =
-      Names("Card", Card::Lap) + Names("MenuEntry", MenuEntry::Settings) + Names("Metric", Metric::RemainingAscent) +
-      Names("MinimalState", MinimalState::AutoPaused) + Names("Notice", Notice::PlaceAhead) +
-      Names("OutingPhase", OutingPhase::Navigating) + Names("OutingState", OutingState::AutoPaused) +
-      Names("Page", Page::HeartRate) + Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::Mark) +
+      Names("Card", Card::Lap) + Names("DraftButton", Draft::Button::BuildFromFirstPoint) +
+      Names("DraftCross", RouteDraft::Cross::End) + Names("DraftDetails", Draft::Details::NoMap) +
+      Names("DraftOtherStart", Draft::OtherStart::FirstPoint) + Names("DraftTitle", Draft::Title::Length) +
+      Names("EndChoice", EndChoice::Marks) + Names("MenuEntry", MenuEntry::Settings) +
+      Names("Metric", Metric::RemainingAscent) + Names("MinimalState", MinimalState::AutoPaused) +
+      Names("Notice", Notice::PlaceAhead) + Names("OutingPhase", OutingPhase::Navigating) +
+      Names("OutingState", OutingState::AutoPaused) + Names("Page", Page::HeartRate) +
+      Names("PanelForm", PanelForm::Minimal) + Names("PanelShow", PanelShow::Mark) +
 
-      Names("PickedKind", PickedPoint::Kind::Direction) + Names("PlaceAction", PlaceAction::RemoveFromMarks) +
-      Names("SettingsRow", SettingsRow::Version) + Names("View", View::Roadster);
+      Names("PickedKind", PickedPoint::Kind::Direction) + Names("PlaceAction", PlaceAction::ByPoints) +
+      Names("RouteEnd", RouteEnd::Next) + Names("SettingsRow", SettingsRow::Version) + Names("View", View::Roadster);
   // Its last entry is the count's neighbour: one added is not left out here.
   TEST_EQUAL(static_cast<int>(Metric::RemainingAscent) + 1, static_cast<int>(Metric::Count), ());
   TEST_EQUAL(static_cast<int>(View::Roadster) + 1, static_cast<int>(View::Count), ());

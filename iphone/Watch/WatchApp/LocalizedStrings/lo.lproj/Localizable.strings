@@ -471,6 +471,30 @@
 /* Watch apps: the small second line of the narrow card at the bottom of the map, under "Destination" or "Start point": a tap on the map chooses the point. Without a capital letter where the language allows. */
 "watch_tap_map" = "ແຕະແຜນທີ່";
 
+/* Watch apps: a button of a place on the map, beside "Route to" and "Route from": the route is made of points tapped on the map one after another, this place is the first. As short as possible: one or two words. */
+"watch_by_points" = "ຕາມຈຸດ";
+
+/* Watch apps: the title of the narrow card at the bottom of the map: a point of the route made of points on the map, %s is its letter from A to Z. */
+"watch_point_letter" = "ຈຸດ %@";
+
+/* Watch apps: a route made of points on the map starts at the user's position, not at its first point: a button of the first point, beside "Route from", and before the letters of the points in the small second line of the card, "From me · A–C". As short as possible. */
+"watch_from_me" = "ຈາກຂ້ອຍ";
+
+/* Watch apps: a button of the first point of a route made of points on the map: the route comes back to this point at the end and is built at once. "Back here", "Close the loop" or "Round trip"; 9 letters or so, a longer one is cut on the smallest watch. */
+"watch_back_here" = "ກັບມານີ້";
+
+/* Watch apps: asked when the user closes a route being made of points on the map, over the buttons Delete and Cancel: all its points are lost. */
+"watch_delete_points_question" = "ລຶບທຸກຈຸດບໍ?";
+
+/* Watch apps: the title of a question while the position is not known yet, over its answers watch_from_point and watch_wait_for_gps. A statement, without a full stop. As short as possible: two lines of about 15 letters. */
+"watch_no_location" = "ຍັງບໍ່ໄດ້ລະບຸຕຳແໜ່ງ";
+
+/* Watch apps: a button of the question over it (watch_no_location), asked when a route made of points on the map is to start at the user: it starts at its first point instead, %s is its letter, A. As short as possible. */
+"watch_from_point" = "ຈາກຈຸດ %@";
+
+/* Watch apps: the other button of that question (see watch_from_point): the route is made once the position is known. As short as possible. */
+"watch_wait_for_gps" = "ລໍຖ້າ GPS";
+
 /* Watch apps: the title of the narrow card at the bottom of the map while the watch has no maps; under it "Download Maps". At most about 13 letters. See downloader_no_downloaded_maps_title. */
 "watch_no_maps" = "ບໍ່ມີແຜນທີ່";
 
@@ -968,6 +992,9 @@
 
 /* Apple Watch app: a choice when the cross is tapped while the iPhone navigates: the iPhone stops navigating. */
 "watch_stop_on_iphone" = "ຢຸດໃນ iPhone";
+
+/* Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair */
+"choose_on_map" = "ເລືອກຢູ່ໃນແຜນທີ່";
 
 /* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
 "choose_start_location" = "ຈຸດເລີ່ມຕົ້ນ";

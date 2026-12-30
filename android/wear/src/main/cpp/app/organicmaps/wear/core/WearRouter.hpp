@@ -5,6 +5,7 @@
 #include "wearable/route_ahead.hpp"
 #include "wearable/route_aside.hpp"
 #include "wearable/route_builder.hpp"
+#include "wearable/route_draft.hpp"
 #include "wearable/voice_notices.hpp"
 
 #include "routing/routing_callbacks.hpp"
@@ -147,6 +148,13 @@ public:
 
   // Under the approach and the route.
   std::vector<std::string> FindMissingMapsAlongRoute();
+
+  // A leg of a route by points, by itself: the route kept stays; none when cancelled.
+  std::optional<wearable::RouteDraft::Leg> FindDraftLeg(RouteType type, m2::PointD const & from, m2::PointD const & to)
+  {
+    auto const vehicle = type == RouteType::Ruler ? std::nullopt : std::optional(ToVehicle(type));
+    return wearable::FindDraftLeg(m_builder, vehicle, from, to);
+  }
 
 private:
   void KeepRoute(std::shared_ptr<routing::Route> route, RouteType type);

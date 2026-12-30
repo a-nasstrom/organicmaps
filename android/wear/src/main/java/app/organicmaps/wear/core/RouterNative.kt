@@ -112,6 +112,21 @@ internal object RouterNative {
     @JvmStatic
     external fun nativeMissedMutes(missed: Long, notice: Int): Boolean
 
+    /**
+     * A leg of a route by points between two points, by [type] (RouteType's code): for [DraftNative.nativeSetLeg] or
+     * [DraftNative.nativeDropLeg]; 0 when cancelled. The route kept is not touched.
+     */
+    @JvmStatic
+    @Suppress("LongParameterList")
+    external fun nativeFindDraftLeg(
+        router: Long,
+        type: Int,
+        fromLat: Double,
+        fromLon: Double,
+        toLat: Double,
+        toLon: Double,
+    ): Long
+
     /** On the map's data (WearMapNative.nativeCreate's handle). */
     @JvmStatic
     external fun nativeCreate(map: Long): Long

@@ -22,21 +22,21 @@ private fun MapModel.zoomStep(step: Double) =
  */
 internal fun AppState.doubleTap(x: Float, y: Float) {
     val from = model.zoomTarget
-    val shownRoute = shownRouteLine
-    val target = WearMapNative.nativeDoubleTapZoom(from, shownRoute != null && model.isAreaShown)
+    val showRoute = showRouteWhole
+    val target = WearMapNative.nativeDoubleTapZoom(from, showRoute != null && model.isAreaShown)
     val point = if (target > from) model.coordinateAt(x, y) else null
     val leavesPlace = target < from && !model.picking.isActive
-    val route = if (leavesPlace) shownRoute else null
+    val showsRoute = if (leavesPlace) showRoute else null
     when {
         point != null -> {
             model.slideTo(point.first, point.second)
             model.returnLater()
         }
 
-        route != null -> {
+        showsRoute != null -> {
             // First: the fit publishes the new camera, and the ring with it.
             model.zoomedByHand()
-            model.showAll(route)
+            showsRoute()
             return
         }
 

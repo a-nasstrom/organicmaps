@@ -200,7 +200,14 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
             state.model.show(bookmark.lat, bookmark.lon)
             onMap()
         }
-        if (navigator.canAddStop) {
+        val wanted = navigator.wantedAction
+        if (wanted != null) {
+            wantedRow(wanted) {
+                library.setVisible(id, true)
+                state.takeWantedEnd(bookmark.name, bookmark.lat, bookmark.lon)
+                onMap()
+            }
+        } else if (navigator.canAddStop) {
             row { modifier, transformation ->
                 FilledTonalButton(
                     onClick = {
@@ -215,11 +222,12 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
                 )
             }
         }
-        if (navigator.canChangeRoute) {
+        if (navigator.canChangeRoute && wanted == null) {
             section(toTitle)
             plain {
                 TypeButtons { type ->
                     library.setVisible(id, true)
+                    state.dropShown()
                     navigator.changeType(type)
                     navigator.routeTo(bookmark.name, bookmark.lat, bookmark.lon)
                     onMap()
@@ -262,6 +270,7 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
             plain {
                 TypeButtons { type ->
                     library.setVisible(id, true)
+                    state.dropShown()
                     navigator.follow(track.latLons(), type, track.name)
                     onMap()
                 }

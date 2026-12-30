@@ -638,7 +638,7 @@ struct WorkoutSummaryScreen: View {
             // Where it was recorded and when; as the phone's when the place has no name.
             let place = name ?? ""
             let trackName = place.isEmpty ? summary.start.formatted(date: .long, time: .shortened)
-              : "\(place) · \(summary.start.formatted(date: .abbreviated, time: .omitted))"
+              : "\(place) • \(summary.start.formatted(date: .abbreviated, time: .omitted))"
             library.save(parts: summary.parts, name: trackName)
             WKInterfaceDevice.current().play(.success)
             navigator.arrival = nil
@@ -934,7 +934,7 @@ struct WorkoutHeartRateChart: View, Equatable {
       if let average, let maximum {
         (Text("\(L("watch_average")) ").foregroundColor(.secondary)
           + Text("\(Int(average.rounded()))").foregroundColor(color(average))
-          + Text(" · \(L("watch_maximum")) ").foregroundColor(.secondary)
+          + Text(" • \(L("watch_maximum")) ").foregroundColor(.secondary)
           + Text("\(Int(maximum.rounded()))").foregroundColor(color(maximum)))
           .font(.caption2)
       }

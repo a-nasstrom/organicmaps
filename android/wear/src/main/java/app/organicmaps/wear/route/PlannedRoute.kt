@@ -32,18 +32,13 @@ internal val Navigator.askedName: String get() = (coming?.destination ?: destina
 /** The round trip planned, until its points change. */
 internal val Navigator.loop: Loop? get() = (course as? Course.OfLoop)?.loop
 
-/** A trail, a track or a round trip can go the other way. */
+/** A trail, a track or a round trip can go the other way, and a route of points that changes by it. */
 internal val Navigator.canReverse: Boolean
-    get() = phase == Navigator.Phase.PREVIEW && (isFollowingTrack || isLoop)
+    get() = phase == Navigator.Phase.PREVIEW && (isFollowingTrack || loop != null || pointsReversed != null)
 
-// One found, though the roads end it a little off its start, or the finish where it starts, through stops.
-private val Navigator.isLoop: Boolean
-    get() {
-        if (loop != null) return true
-        val finish = destination ?: return false
-        val start = planningStart ?: return false
-        return stops.size > 1 && metersBetween(start.first, start.second, finish.lat, finish.lon) < SAME_START_M
-    }
+// By the core's rule (wearable::GetReversed): as the phone's swap of the start and the finish, from the user its points
+// in reverse.
+private val Navigator.pointsReversed: RoutePoints? get() = routePoints.reversed(myPlace)
 
 /** Guidance along a trail, from the tapped point of it or from its end nearer to the user. */
 internal fun Navigator.follow(
@@ -91,7 +86,7 @@ internal fun Navigator.follow(line: FloatArray, type: RouteType, name: String) {
     build(Navigator.Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(if (isReversed) reversed(line) else line), true)
 }
 
-/** The trail, the track or the round trip the other way. */
+/** The trail, the track, the round trip or the points the other way. */
 internal fun Navigator.reverse() {
     val finish = destination ?: return
     if (!canReverse) return
@@ -101,7 +96,9 @@ internal fun Navigator.reverse() {
         is Course.OfTrack ->
             build(finish, emptyList(), Course.OfTrack(reversed(current.latLons), fromStart = current.fromStart))
 
-        is Course.OfLoop, Course.Roads -> build(finish, stops.reversed(), current)
+        is Course.OfLoop -> build(finish, stops.reversed(), current)
+
+        Course.Roads -> pointsReversed?.let(::plan)
 
         // Started once built, never planned.
         is Course.OfWayBack -> Unit
@@ -140,14 +137,6 @@ internal fun Navigator.addStop(name: String, lat: Double, lon: Double) {
     build(finish, stops.toMutableList().apply { add(index, Navigator.Point(name, lat, lon)) })
 }
 
-/** The place becomes the finish, the old finish the last stop, as the phone's "Add destination". */
-internal fun Navigator.appendDestination(name: String, lat: Double, lon: Double) {
-    val finish = destination ?: return
-    if (!canAppendDestination) return
-    isAppending = false
-    build(Navigator.Point(name, lat, lon), stops + finish)
-}
-
 internal fun Navigator.removeStop(stop: Navigator.Point) {
     val finish = destination?.takeIf { canRemoveStop } ?: return
     if (phase == Navigator.Phase.NAVIGATING && guide.leaveOut(stop)) return
@@ -161,13 +150,13 @@ internal fun Navigator.changeType(newType: RouteType) {
     if (phase != Navigator.Phase.IDLE) build(finish, stops, if (isFollowingTrack) course else Course.Roads)
 }
 
-/** The last stop becomes the finish; without stops the route goes. */
+/** The last stop becomes the finish; without stops the route goes, a chosen start waits for another finish. */
 internal fun Navigator.removeFinish() {
-    if (stops.isEmpty()) {
-        cancel()
-    } else {
-        build(stops.last(), stops.dropLast(1))
-    }
+    if (stops.isNotEmpty()) return build(stops.last(), stops.dropLast(1))
+    val start = startPoint
+    cancel()
+    pointsLeft = RoutePoints(start, emptyList(), null)
+    start?.let(::setStart)
 }
 
 // A round trip starts and ends within this.

@@ -57,7 +57,7 @@ internal class TrailGoal(private val router: RouterThread) {
 }
 
 /**
- * The trail's nearest point becomes the finish or the next destination, as a place there, a new route by the trail's
+ * The trail's nearest point becomes the finish or the end wanted, as a place there, a new route by the trail's
  * way of travel. False when the way comes from the trail itself: that is told, the route stays.
  */
 internal fun Navigator.routeTo(trail: Trail, goal: TrailGoal.Found): Boolean {
@@ -66,8 +66,9 @@ internal fun Navigator.routeTo(trail: Trail, goal: TrailGoal.Found): Boolean {
         trailGoal.tellOnTrail()
         return false
     }
-    if (isAppending) {
-        appendDestination(trail.name, goal.lat, goal.lon)
+    val end = wantedEnd
+    if (end != null) {
+        setEnd(end, EndChoice.ON_MAP, Navigator.Point(trail.name, goal.lat, goal.lon))
     } else {
         if (!canAddStop) keepType(trail.kind.routeType)
         routeTo(Navigator.Point(trail.name, goal.lat, goal.lon, trail = trail))

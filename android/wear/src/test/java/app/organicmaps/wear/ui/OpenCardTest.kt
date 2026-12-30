@@ -59,6 +59,14 @@ class OpenCardTest {
     }
 
     @Test
+    fun theMarkIsOverARouteByPoints() {
+        val open = Openable(isDraftOpen = true, hasPlace = true, trail = trail, missingMap = map, hasMaps = false)
+        assertEquals(OpenCard.Draft, open.card)
+        assertTrue(OpenCard.Draft.isClosed)
+        assertEquals(OpenCard.Point, open.copy(isPicking = true).card)
+    }
+
+    @Test
     fun aRoutePlannedIsOverWhatWasShown() {
         val building = Openable(trail = trail, way = way, step = RouteStep.Building, phase = Phase.BUILDING)
         assertEquals(OpenCard.Step(RouteStep.Building), building.card)

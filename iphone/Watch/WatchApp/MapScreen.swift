@@ -70,6 +70,7 @@ struct RootScreen: View {
           case .download(let id): DownloadScreen(parentId: id)
           case .trail(let trail): TrailScreen(trail: trail)
           case .routeOverview: RouteOverviewScreen()
+          case .routeEnd(let end): RouteEndScreen(end: end)
           case .navigationStats: NavigationStatsScreen()
           case .ahead: AheadScreen()
           case .navigations: NavigationsScreen()
@@ -220,6 +221,7 @@ struct MapScreen: View {
   @EnvironmentObject private var phone: PhoneLink
   @EnvironmentObject private var navigator: Navigator
   @EnvironmentObject private var workout: WorkoutSession
+  @EnvironmentObject private var draft: RouteDraft
   /// The wrist is down: the screen stays on dimmed while the navigation's workout runs (Always On).
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   /// The user's language's. The map and the panel are never mirrored: the core places the position beside a panel at
@@ -263,7 +265,7 @@ struct MapScreen: View {
         // With the wrist down the map is not drawn (AlwaysOnScreen over it).
         if !isLuminanceReduced {
           SpokenMap()
-          MapLayerView(layer: model.layer, size: geometry.size, pin: app.pin)
+          MapLayerView(layer: model.layer, size: geometry.size, pin: pin)
         }
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
@@ -435,6 +437,9 @@ struct MapScreen: View {
       GeometryReader { geometry in
         OpenMapCard(pick: model.pick, kind: card, isPlaceShown: app.showsPlaceCard && !model.isPicking,
                     panelWidth: hasSidePanel ? panelWidth : nil, inset: placeInset - 6)
+          // Kept under the open dial, as a place's.
+          .opacity(app.isPlaceDialOpen ? 0 : 1)
+          .accessibilityHidden(app.isPlaceDialOpen)
           .padding(.horizontal, 6)
           .padding(.bottom, placeInset - geometry.safeAreaInsets.bottom)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -452,6 +457,9 @@ struct MapScreen: View {
         // Beside the panel, at the left in every language, on the map's side.
         PlaceDial()
           .environment(\.layoutDirection, isPlaceBesidePanel ? .leftToRight : layoutDirection)
+      } else if card == .draft, draft.card?.button == .ofStart, !isLuminanceReduced {
+        DraftStartDial()
+          .environment(\.layoutDirection, layoutDirection)
       }
     }
     // Outside the overlays: a preference goes up only, and those of the panel and the card come from them.
@@ -468,6 +476,15 @@ struct MapScreen: View {
     .confirmationDialog(L("watch_back_at_start"), isPresented: $navigator.isOfferingEndAtStart,
                         titleVisibility: .visible) {
       Button(L("navigation_stop_button"), role: .destructive) { navigator.stop() }
+      Button(L("cancel"), role: .cancel) {}
+    }
+    .confirmationDialog(L("watch_delete_points_question"), isPresented: $draft.isAsking, titleVisibility: .visible) {
+      Button(L("delete"), role: .destructive, action: draft.drop)
+      Button(L("cancel"), role: .cancel) {}
+    }
+    .confirmationDialog(L("watch_no_location"), isPresented: $draft.isAskingForStart, titleVisibility: .visible) {
+      Button(String(format: L("watch_from_point"), "A"), action: app.buildDraftFromFirstPoint)
+      Button(L("watch_wait_for_gps"), action: draft.waitForUser)
       Button(L("cancel"), role: .cancel) {}
     }
     .sheet(item: $navigator.arrival, onDismiss: {
@@ -490,7 +507,7 @@ struct MapScreen: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: openFromPanel)
             .accessibilityHidden(true)
-        } else if model.isPicking {
+        } else if model.isPicking || draft.isOpen {
           // The menu's place is kept, for the clock.
           Color.clear
             .accessibilityHidden(true)
@@ -522,6 +539,13 @@ struct MapScreen: View {
       Button(L("ok")) {}
     }
     .modifier(LostPhoneQuestion())
+  }
+
+  private var pin: MapPin? {
+    if draft.isOpen {
+      return draft.pin.map { MapPin(coordinate: $0.coordinate, letter: $0.letter) }
+    }
+    return app.pin.map { MapPin(coordinate: $0) }
   }
 
   /// From the capsule of a place to the screen's edges.
@@ -763,7 +787,7 @@ private struct MapLayerView: View {
   @ObservedObject var layer: MapLayer
   @EnvironmentObject private var model: MapModel
   let size: CGSize
-  let pin: CLLocationCoordinate2D?
+  let pin: MapPin?
 
   var body: some View {
     ZStack {
@@ -791,8 +815,8 @@ private struct MapLayerView: View {
         MyPositionMark(position: position)
           .position(position.point)
       }
-      if let pin, let point = model.screenPoint(of: pin) {
-        DroppedPin()
+      if let pin, let point = model.screenPoint(of: pin.coordinate) {
+        DroppedPin(letter: pin.letter)
           .position(point)
       }
     }
@@ -902,10 +926,18 @@ private struct PositionArrow: Shape {
   }
 }
 
+/// Of the place selected by a tap, or of the next point of a route by points, with its letter.
+private struct MapPin {
+  let coordinate: CLLocationCoordinate2D
+  var letter: String?
+}
+
 private struct DroppedPin: View {
   /// The pin's foot from its top, as a share of its height.
   private static let footShare = 26.9 / 30
   private static let height: CGFloat = 28
+
+  let letter: String?
 
   var body: some View {
     // The place card under it tells the point. Without a name at all: hidden, the image was still read by its file's.
@@ -913,6 +945,18 @@ private struct DroppedPin: View {
       .resizable()
       .scaledToFit()
       .frame(height: Self.height)
+      .overlay(alignment: .top) {
+        if let letter {
+          // In place of the white dot.
+          let head = Self.height * 21 / 30
+          Text(letter)
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: head - 4, height: head - 4)
+            .background(Color(argb: 0xFFE5_3935), in: Circle())
+            .padding(.top, 2)
+        }
+      }
       .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
       // The foot on the center.
       .offset(y: Self.height * (0.5 - Self.footShare))

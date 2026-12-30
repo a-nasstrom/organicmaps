@@ -16,6 +16,7 @@ import app.organicmaps.wear.map.CameraRest
 import app.organicmaps.wear.map.FoundPlace
 import app.organicmaps.wear.map.MapMark
 import app.organicmaps.wear.map.MapModel
+import app.organicmaps.wear.map.MapPin
 import app.organicmaps.wear.map.MapPlace
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.MapSettings
@@ -29,17 +30,20 @@ import app.organicmaps.wear.map.pickPoint
 import app.organicmaps.wear.map.slideAbove
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint
+import app.organicmaps.wear.route.DraftState
 import app.organicmaps.wear.route.LocationLack
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteDraft
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Trail
 import app.organicmaps.wear.route.canRemoveStop
+import app.organicmaps.wear.route.letterOfStop
 import app.organicmaps.wear.route.plannedFinish
 import app.organicmaps.wear.route.removeFinish
 import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.routePoint
-import app.organicmaps.wear.route.stopLetter
+import app.organicmaps.wear.route.showWhole
 import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 
@@ -51,6 +55,7 @@ internal class AppState(
     val maps: MapsState,
     val navigator: Navigator,
     val trails: TrailsState,
+    val draft: RouteDraft,
     val library: Library,
     /** The phone's lists and its share sheet. */
     val phone: PhoneLists,
@@ -139,7 +144,7 @@ internal class AppState(
         private set
 
     fun openPlaceDial(isOpen: Boolean) {
-        isPlaceDialOpen = isOpen && selection != null
+        isPlaceDialOpen = isOpen && (selection != null || isDraftStartChosen)
     }
 
     /** Nil while loading, and for a point without an object of the map. */
@@ -173,6 +178,9 @@ internal class AppState(
     /** A round trip was dropped by its cross: the list of those found with it opens. */
     var opensLoops by mutableStateOf(false)
 
+    /** A route by points is made: its overview opens. */
+    var opensRoute by mutableStateOf(false)
+
     /** Where the ring of a long tap fills, in pixels of the map; null while there is none. */
     var longPressAt by mutableStateOf<Offset?>(null)
 
@@ -185,7 +193,7 @@ internal class AppState(
         get() {
             val place = selection ?: return ""
             selectionInfo?.title?.takeIf { it.isNotEmpty() }?.let { return it }
-            return place.name ?: String.format(Locale.US, "%.5f, %.5f", place.lat, place.lon)
+            return place.name ?: coordinatesText(place.lat, place.lon)
         }
 
     fun change(newSettings: MapSettings) {
@@ -256,19 +264,37 @@ internal class AppState(
      * label, on the point otherwise. Any point can be chosen so; another tap moves the pin (AppModel.dropPin).
      */
     fun dropPin(x: Float, y: Float) {
-        if (!mayMapTapOpenCard || selectDirection(x, y)) return
+        if (!mayMapTapOpenCard) return
+        if (draft.isOpen) return tapDraft(x, y)
+        if (selectDirection(x, y)) return
         tap(x, y) { lat, lon, nearest ->
-            val place = nearest?.takeIf { it.distanceShare <= ON_OBJECT_SHARE }
+            val place = nearest?.takeIf(::isOn)
             trails.show(null)
             if (selectRoutePoint(x, y, lat, lon)) return@tap
             if (place != null) {
-                model.pin = place.lat to place.lon
+                model.pin = MapPin(place.lat, place.lon)
                 select(place.selected())
             } else {
-                model.pin = lat to lon
+                model.pin = MapPin(lat, lon)
                 select(SelectedPlace(name = null, lat = lat, lon = lon))
             }
         }
+    }
+
+    // On the icon or the label, not only near it.
+    private fun isOn(place: MapPlace) = place.distanceShare <= ON_OBJECT_SHARE
+
+    // The next point of a route by points, or one of its points.
+    private fun tapDraft(x: Float, y: Float) = tap(x, y) { lat, lon, nearest ->
+        if (!draft.isOpen) return@tap
+        val place = nearest?.takeIf(::isOn)
+        val target =
+            if (place != null) {
+                Navigator.Point(place.name, place.lat, place.lon)
+            } else {
+                Navigator.Point("", lat, lon)
+            }
+        draft.tap(lat to lon, radiusMeters(x, y, lat, lon, draft.tapReachPx), target)
     }
 
     /**
@@ -277,7 +303,11 @@ internal class AppState(
      */
     fun selectNearest(x: Float, y: Float) {
         // It may have begun while the finger was held.
-        if (!mayMapTapOpenCard || selectDirection(x, y)) return
+        if (!mayMapTapOpenCard) return
+        if (draft.isOpen) {
+            return tap(x, y) { lat, lon, place -> draft.pick(place?.let { it.lat to it.lon } ?: (lat to lon)) }
+        }
+        if (selectDirection(x, y)) return
         tap(x, y) { lat, lon, place ->
             // Zoomed out, where the maps of countries are seen as regions, it opens the maps of the country.
             if (model.zoom < COUNTRY_MAPS_ZOOM) {
@@ -308,7 +338,7 @@ internal class AppState(
             // While navigating, a trail does not change the route being followed.
             if (nearest == null || !navigator.canChangeRoute) {
                 trails.show(null)
-                model.pin = lat to lon
+                model.pin = MapPin(lat, lon)
                 select(SelectedPlace(name = null, lat = lat, lon = lon, isLongTapped = true))
                 model.slideAbove(lat, lon, PLACE_ABOVE_SHARE)
             } else {
@@ -331,6 +361,7 @@ internal class AppState(
 
     /** Choosing a point under the mark in the middle of the map; after a long tap, from what it selected. */
     fun startPicking() {
+        if (draft.isOpen) return draft.pick(at = null)
         val start = selection?.takeIf { it.isLongTapped }?.let { it.lat to it.lon }
         // A trail or a way shown stays: the cross goes back to it.
         select(null)
@@ -339,10 +370,15 @@ internal class AppState(
 
     /**
      * The point under the mark, called so on the plate: its card, as of any place; of a stop, to take it out; of the
-     * direction's point, to clear it.
+     * direction's point, to clear it. The next one of a route by points, accepted.
      */
     fun takePicked(point: PickedPoint, title: String) {
         model.finishPicking()
+        val name = title.takeIf { point.kind != PickedPoint.Kind.POINT }
+        if (draft.isOpen) {
+            draft.put(Navigator.Point(name.orEmpty(), point.lat, point.lon))
+            return draft.accept()
+        }
         if (point.kind == PickedPoint.Kind.STOP && navigator.canRemoveStop) {
             // Not one passed since it was told.
             val stop = navigator.routePoint(point.lat, point.lon, ON_STOP_M)
@@ -352,8 +388,7 @@ internal class AppState(
         // The last answer may have been of another object already: its page is read after this one.
         if (point.isObject) renderer.pickPoint(point.lat, point.lon, model.zoom, position = null) {}
         // An object keeps its icon with a halo; the rest is told by the pin.
-        model.pin = if (point.kind == PickedPoint.Kind.PLACE) null else point.lat to point.lon
-        val name = title.takeIf { point.kind != PickedPoint.Kind.POINT }
+        model.pin = if (point.kind == PickedPoint.Kind.PLACE) null else MapPin(point.lat, point.lon)
         select(SelectedPlace(name, point.lat, point.lon, point.isObject))
     }
 
@@ -391,16 +426,27 @@ internal class AppState(
         if (!isPhoneGuiding) model.showAll(route.latLons)
     }
 
-    /** A trail or a way of a past workout looked at before what the user goes on to: not shown again after it. */
+    /**
+     * A trail, a way of a past workout or points of a route looked at before what the user goes on to: not shown again
+     * after it.
+     */
     fun dropShown() {
+        draft.drop()
+        dropPreviews()
+    }
+
+    /** The points stay: the route planned of them only changes. */
+    fun dropPreviews() {
         if (trails.isShowing) trails.show(null)
     }
 
-    /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
-    val shownRouteLine: FloatArray?
-        get() = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }?.let {
-            it.approach.line + it.line
-        } ?: drawnPhoneRoute
+    /** Shows whole again a route shown, not followed here (a planned one, the phone's); null without one. */
+    val showRouteWhole: (() -> Unit)?
+        get() = if (navigator.route != null && navigator.phase == Navigator.Phase.PREVIEW) {
+            navigator::showWhole
+        } else {
+            drawnPhoneRoute?.let { { model.showAll(it) } }
+        }
 
     /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {
@@ -494,7 +540,7 @@ internal class AppState(
         isWorkoutRunning = navigator.workout.isRunning,
         hasDirection = direction.isSet,
         isMapShown = model.isMapShown,
-    ) && !phoneRoute.isHidden
+    ) && !phoneRoute.isHidden && !draft.isOpen
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
@@ -553,9 +599,9 @@ internal class AppState(
     }
 
     // The fingertip's radius on the map; nothing is within it before the map is there.
-    private fun radiusMeters(x: Float, y: Float, lat: Double, lon: Double): Double {
+    private fun radiusMeters(x: Float, y: Float, lat: Double, lon: Double, px: Float = fingertipPx): Double {
         // On the map leaned back it is longer ahead than across.
-        val edges = listOf(model.coordinateAt(x + fingertipPx, y), model.coordinateAt(x, y - fingertipPx))
+        val edges = listOf(model.coordinateAt(x + px, y), model.coordinateAt(x, y - px))
         val result = FloatArray(1)
         return edges.filterNotNull().maxOfOrNull { (edgeLat, edgeLon) ->
             Location.distanceBetween(lat, lon, edgeLat, edgeLon, result)
@@ -588,8 +634,15 @@ internal class AppState(
         select(SelectedPlace(point.name, point.lat, point.lon, routePoint = point, pointKind = kind))
     }
 
-    /** A found place on the map with its card, as AppModel.show: from there the route from or to it (W3.2). */
+    /**
+     * A found place on the map with its card, as AppModel.show: from there the route from or to it (W3.2). The next
+     * point of a route by points.
+     */
     fun show(found: FoundPlace) {
+        if (draft.isOpen) {
+            draft.put(Navigator.Point(found.name, found.lat, found.lon))
+            return model.show(found.lat, found.lon)
+        }
         model.pin = null
         model.show(found.lat, found.lon)
         if (found.isObject) renderer.pickFound(found)
@@ -614,6 +667,7 @@ internal class AppState(
         this.hasMaps = hasMaps
         // A damaged map is not routed over: the core did not register it.
         navigator.mapsChanged(maps.countryMaps.map { it.id }.filterNot(maps::isDamaged))
+        draft.mapsChanged()
         checkMissingMap()
     }
 
@@ -668,7 +722,7 @@ internal class AppState(
         // The route's points as the phone's: the stops lettered in their order, a chosen start "A", a finish waiting
         // for a start "B".
         navigator.shownStops.forEachIndexed { index, stop ->
-            marks.add(routeMark(stop, STOP_COLOR, stopLetter(index)))
+            marks.add(routeMark(stop, STOP_COLOR, navigator.letterOfStop(index, navigator.shownStart)))
         }
         navigator.shownStart?.let { marks.add(routeMark(it, START_COLOR, START_LETTER)) }
         navigator.waitingDestination?.let { marks.add(routeMark(it, FINISH_COLOR, FINISH_LETTER)) }
@@ -676,7 +730,19 @@ internal class AppState(
         navigator.plannedFinish?.let {
             marks.add(MapMark(it.lat, it.lon, FINISH_COLOR, "", MapMark.Shape.FINISH, isRoutePoint = true))
         }
+        draft.shown?.marks?.forEach { marks.add(routeMark(it, STOP_COLOR)) }
         renderer.setMarks(marks)
+    }
+
+    /** The points of a route by points or what its card tells. */
+    fun draftChanged() {
+        val pin = draft.shown?.pin
+        // Not the one of a place.
+        if (pin != null || model.pin?.letter?.isNotEmpty() == true) {
+            model.pin = pin?.let { MapPin(it.lat, it.lon, it.letter) }
+        }
+        if (isPlaceDialOpen) openPlaceDial(true)
+        updateMarks()
     }
 
     private fun select(place: SelectedPlace?) {
@@ -709,6 +775,9 @@ internal class AppState(
     private fun routeMark(point: Navigator.Point, color: Int, letter: String) =
         MapMark(point.lat, point.lon, color, letter, MapMark.Shape.DOT, isRoutePoint = true)
 
+    private fun routeMark(point: DraftState.Mark, color: Int) =
+        MapMark(point.lat, point.lon, color, point.letter, MapMark.Shape.DOT, isRoutePoint = true, point.isChosen)
+
     private fun MapPlace.selected(isLongTapped: Boolean = false) =
         SelectedPlace(name.ifEmpty { null }, lat, lon, isObject, isLongTapped = isLongTapped)
 
@@ -733,6 +802,9 @@ internal class AppState(
         const val FINISH_LETTER = "B"
     }
 }
+
+/** What a point without a name is called. */
+internal fun coordinatesText(lat: Double, lon: Double): String = String.format(Locale.US, "%.5f, %.5f", lat, lon)
 
 /** The screen dimmed with the wrist down; each minute it is told anew. */
 internal data class Ambient(

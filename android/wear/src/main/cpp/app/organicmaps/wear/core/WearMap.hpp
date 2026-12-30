@@ -142,6 +142,12 @@ public:
   // ground (wearable::GetGroundSegments); empty clears it.
   void SetRoute(std::vector<m2::PointD> && points, std::vector<wearable::RouteBreak> const & breaks = {},
                 std::string const & name = {}, std::vector<uint32_t> const & ground = {});
+  // The legs of a route by points (wearable::RouteDraft::GetLines); empty clears them.
+  void SetDraft(std::vector<wearable::DraftLine> && lines)
+  {
+    m_framework.GetUserLayer().SetDraft(std::move(lines));
+    m_needsPlacement = true;
+  }
   // The approach to its start; empty clears it.
   void SetApproach(std::vector<m2::PointD> && points);
   // The marks dropped on the outing, in their order; empty clears them.
