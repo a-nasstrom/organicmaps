@@ -21,7 +21,8 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.canChooseEnds
 import app.organicmaps.wear.route.endRows
-import app.organicmaps.wear.route.removeFinish
+import app.organicmaps.wear.route.hasPoint
+import app.organicmaps.wear.route.removePoint
 import app.organicmaps.wear.route.setEnd
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
@@ -37,15 +38,9 @@ internal fun RouteEndScreen(state: AppState, end: RouteEnd, links: RouteEndLinks
     val rows = navigator.endRows(end, canLocate = state.locationLack == null)
     ListScreen(stringResource(end.title)) {
         for (row in rows) endRow(row, end) { state.choose(row, end, links) }
-        val hasPoint =
-            when (end) {
-                RouteEnd.START -> navigator.startPoint != null
-                RouteEnd.FINISH -> navigator.destination != null
-                RouteEnd.NEXT -> false
-            }
-        if (hasPoint) {
+        if (navigator.hasPoint(end)) {
             deleteRow {
-                if (end == RouteEnd.START) navigator.setStart(null) else navigator.removeFinish()
+                navigator.removePoint(end)
                 links.back()
             }
         }

@@ -313,90 +313,48 @@ struct RouteOverviewScreen: View {
     }
   }
 
-  /// A row of the start or the finish: chosen by a tap, all over it but the bin.
+  /// A row of the start or the finish, chosen by a tap. Its point is only of the plan: a swipe to the left shows its
+  /// bin, which does not ask, as the "Delete" of its list; a full swipe does not press it.
   @ViewBuilder
   private func endRow(_ end: WatchRouteEnd, @ViewBuilder label: () -> some View) -> some View {
     if navigator.isFollowingTrack {
       label()
     } else {
-      Button { open(end) } label: {
-        label()
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(Rectangle())
-      }
-      // A row with several buttons needs a style, or a tap triggers all of them.
-      .buttonStyle(.touchTarget(top: 10, leading: 8, bottom: 10))
+      Button { open(end) } label: { label() }
+        .swipeActions(allowsFullSwipe: false) {
+          if navigator.hasPoint(of: end) {
+            DeleteSwipeButton { app.removePoint(of: end) }
+          }
+        }
     }
   }
 
-  /// As the phone's route points: the start, the stops in their order, the finish; each but the user's
-  /// position removed with its button.
+  /// As the phone's route points: the start, the stops in their order, the finish.
   @ViewBuilder
   private var points: some View {
-    HStack {
-      endRow(.start) {
-        if let name = navigator.startPoint?.name {
-          Label {
-            MarqueeText(text: name)
-          } icon: {
-            PointLetter(letter: "A", isStart: true)
-          }
-          .labelStyle(.row)
-        } else {
-          MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
+    endRow(.start) {
+      if let name = navigator.startPoint?.name {
+        Label {
+          MarqueeText(text: name)
+        } icon: {
+          PointLetter(letter: "A", isStart: true)
         }
-      }
-      if navigator.startPoint != nil {
-        Spacer(minLength: 0)
-        removeButton { navigator.setStart(nil) }
+        .labelStyle(.row)
+      } else {
+        MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
       }
     }
     ForEach(Array(navigator.stops.enumerated()), id: \.element.id) { index, stop in
-      HStack {
-        Label {
-          MarqueeText(text: stop.name)
-        } icon: {
-          PointLetter(letter: navigator.letter(ofStop: index))
-        }
-        .labelStyle(.row)
-        Spacer(minLength: 0)
-        removeButton { navigator.removeStop(stop) }
-      }
-      // Earlier or later on the way, as the phone's route points are dragged.
-      .swipeActions(edge: .leading) {
-        if index > 0 {
-          Button {
-            navigator.moveStop(stop, by: -1)
-          } label: {
-            Label(L("watch_stop_earlier"), systemImage: "arrow.up")
-          }
-          .tint(.orange)
-        }
-        if index < navigator.stops.count - 1 {
-          Button {
-            navigator.moveStop(stop, by: 1)
-          } label: {
-            Label(L("watch_stop_later"), systemImage: "arrow.down")
-          }
-          .tint(.orange)
-        }
-      }
+      StopRow(stop: stop, index: index)
     }
     if let destination = navigator.destination {
-      HStack {
-        endRow(.finish) {
-          Label {
-            MarqueeText(text: destination.name)
-          } icon: {
-            RouteIcon.finish.image(size: 20)
-          }
-          .labelStyle(.row)
+      endRow(.finish) {
+        Label {
+          MarqueeText(text: destination.name)
+        } icon: {
+          RouteIcon.finish.image(size: 20)
         }
-        Spacer(minLength: 0)
-        removeButton {
-          app.path.removeAll()
-          navigator.cancelWithoutFinish()
-        }
+        .labelStyle(.row)
       }
     } else {
       Button { open(.finish) } label: {
@@ -417,16 +375,57 @@ struct RouteOverviewScreen: View {
       }
     }
   }
+}
 
-  /// A red bin, as every removal in the app.
-  private func removeButton(_ action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: "trash")
-        .font(.footnote)
-        .foregroundStyle(palette.danger)
+/// A stop of the planned route: a tap offers to move it, as the phone's route points are dragged, or to remove it, and
+/// so do the swipes. Only of the plan, it is not asked about.
+private struct StopRow: View {
+  let stop: Navigator.Stop
+  let index: Int
+  @EnvironmentObject private var navigator: Navigator
+  @State private var isChoosing = false
+
+  var body: some View {
+    let row = Label {
+      MarqueeText(text: stop.name)
+    } icon: {
+      PointLetter(letter: navigator.letter(ofStop: index))
     }
-    .buttonStyle(.touchTarget(top: 14, leading: 22, bottom: 14, trailing: 8))
-    .accessibilityLabel(L("delete"))
+    .labelStyle(.row)
+    if navigator.isFollowingTrack {
+      row
+    } else {
+      Button { isChoosing = true } label: { row }
+        .swipeActions(edge: .leading) {
+          moves { title, image, offset in
+            Button {
+              navigator.moveStop(stop, by: offset)
+            } label: {
+              Label(title, systemImage: image)
+            }
+            .tint(.orange)
+          }
+        }
+        .swipeActions(allowsFullSwipe: false) { DeleteSwipeButton { navigator.removeStop(stop) } }
+        .confirmationDialog(stop.name, isPresented: $isChoosing, titleVisibility: .visible) {
+          moves { title, _, offset in
+            Button(title) { navigator.moveStop(stop, by: offset) }
+          }
+          Button(L("delete"), role: .destructive) { navigator.removeStop(stop) }
+          Button(L("cancel"), role: .cancel) {}
+        }
+    }
+  }
+
+  /// Earlier and later on the way, without the one that has nowhere to go.
+  @ViewBuilder
+  private func moves(@ViewBuilder _ button: (String, String, Int) -> some View) -> some View {
+    if index > 0 {
+      button(L("watch_stop_earlier"), "arrow.up", -1)
+    }
+    if index < navigator.stops.count - 1 {
+      button(L("watch_stop_later"), "arrow.down", 1)
+    }
   }
 }
 
@@ -446,7 +445,7 @@ struct PointLetter: View {
 }
 
 /// Where an end of the planned route is taken from: the user's place, the other end, the map, the search or the marks;
-/// the core's rows (wearable::GetEndRows).
+/// the core's rows (wearable::GetEndRows); the bin of the point there is.
 struct RouteEndScreen: View {
   let end: WatchRouteEnd
   @Environment(\.palette) private var palette
@@ -470,6 +469,12 @@ struct RouteEndScreen: View {
           }
         }
         .accessibilityAddTraits(row.isInUse ? .isSelected : [])
+      }
+      if navigator.hasPoint(of: end) {
+        Button { app.removePoint(of: end) } label: {
+          MarqueeLabel(L("delete"), systemImage: "trash")
+            .foregroundStyle(palette.danger)
+        }
       }
     }
     .screenTitle(title)
@@ -522,6 +527,17 @@ extension AppModel {
       // Without a finish it is asked for already: the cross ends that at once.
       navigator.wantedEnd = end == .finish && navigator.destination == nil ? nil : end
       path = []
+    }
+  }
+
+  /// Without the start chosen the route is from the user; without the finish there is none, its other points are left.
+  func removePoint(of end: WatchRouteEnd) {
+    if end == .start {
+      navigator.setStart(nil)
+      path = [.routeOverview]
+    } else {
+      path.removeAll()
+      navigator.cancelWithoutFinish()
     }
   }
 

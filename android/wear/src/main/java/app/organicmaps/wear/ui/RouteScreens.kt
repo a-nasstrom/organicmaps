@@ -58,11 +58,14 @@ import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
 import app.organicmaps.wear.route.canChooseEnds
+import app.organicmaps.wear.route.canMoveStop
 import app.organicmaps.wear.route.canReverse
 import app.organicmaps.wear.route.changeType
 import app.organicmaps.wear.route.followFromStart
+import app.organicmaps.wear.route.hasPoint
 import app.organicmaps.wear.route.letterOfStop
 import app.organicmaps.wear.route.moveStop
+import app.organicmaps.wear.route.removePoint
 import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.reverse
 import java.util.Date
@@ -421,10 +424,13 @@ internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
     }
 }
 
-// The start, the stops lettered, the finish; a tap offers other ends, or to move or remove a stop.
+// The start, the stops lettered, the finish; a tap offers other ends, or to move or remove a stop, a swipe the bin.
 private fun ListRows.points(navigator: Navigator, onEnd: (RouteEnd) -> Unit, onStop: (Navigator.Point) -> Unit) {
+    // Only of the plan: not asked about.
+    fun bin(end: RouteEnd) = RowBin.ofPlanned({ navigator.removePoint(end) }) { onEnd(end) }
+        .takeIf { navigator.canChooseEnds && navigator.hasPoint(end) }
     val start = navigator.startPoint
-    row { modifier, transformation ->
+    row(bin(RouteEnd.START)) { modifier, transformation ->
         FilledTonalButton(
             onClick = { onEnd(RouteEnd.START) },
             modifier = modifier,
@@ -441,7 +447,8 @@ private fun ListRows.points(navigator: Navigator, onEnd: (RouteEnd) -> Unit, onS
         )
     }
     navigator.stops.forEachIndexed { index, stop ->
-        row { modifier, transformation ->
+        val bin = RowBin.ofPlanned({ navigator.removeStop(stop) }) { onStop(stop) }
+        row(bin.takeUnless { navigator.isFollowingTrack }) { modifier, transformation ->
             FilledTonalButton(
                 onClick = { onStop(stop) },
                 modifier = modifier,
@@ -452,7 +459,7 @@ private fun ListRows.points(navigator: Navigator, onEnd: (RouteEnd) -> Unit, onS
         }
     }
     val finish = navigator.destination
-    row { modifier, transformation ->
+    row(bin(RouteEnd.FINISH)) { modifier, transformation ->
         FilledTonalButton(
             onClick = { onEnd(RouteEnd.FINISH) },
             modifier = modifier,
@@ -492,13 +499,12 @@ private fun StopDialog(navigator: Navigator, stop: Navigator.Point?, onDismiss: 
         },
     ) {
         if (stop == null) return@AnswerDialog
-        answerRow(R.string.watch_stop_earlier) {
-            navigator.moveStop(stop, -1)
-            onDismiss()
-        }
-        answerRow(R.string.watch_stop_later) {
-            navigator.moveStop(stop, 1)
-            onDismiss()
+        for ((label, offset) in listOf(R.string.watch_stop_earlier to -1, R.string.watch_stop_later to 1)) {
+            if (!navigator.canMoveStop(stop, offset)) continue
+            answerRow(label) {
+                navigator.moveStop(stop, offset)
+                onDismiss()
+            }
         }
     }
 }

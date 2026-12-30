@@ -17,6 +17,7 @@ import kotlin.math.sin
  * thread only.
  */
 internal class UserPainter {
+    @Suppress("LongParameterList")
     private class Mark(
         val center: PointF,
         val radius: Float,
@@ -25,11 +26,16 @@ internal class UserPainter {
         val outlineColor: Int,
         /** wearable::MarkShape. */
         val shape: Int,
+        val letter: String,
+        val letterSize: Float,
     )
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val text =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val metrics = Paint.FontMetrics()
     private val path = Path()
     private val lineStyles = LineStyleReader()
     private var marks = emptyList<Mark>()
@@ -79,7 +85,7 @@ internal class UserPainter {
         if (close) path.close()
     }
 
-    // Center, radius, outline width, color, outline color, shape (wearable::MarkShape).
+    // Center, radius, outline width, color, outline color, shape (wearable::MarkShape), letter, its size.
     private fun readMark(buffer: ByteBuffer) = Mark(
         center = PointF(buffer.float, buffer.float),
         radius = buffer.float,
@@ -87,6 +93,8 @@ internal class UserPainter {
         color = buffer.int,
         outlineColor = buffer.int,
         shape = buffer.get().toInt(),
+        letter = ByteArray(buffer.int).also(buffer::get).toString(Charsets.UTF_8),
+        letterSize = buffer.float,
     )
 
     private fun drawMark(canvas: Canvas, mark: Mark, x: Float, y: Float) {
@@ -115,6 +123,12 @@ internal class UserPainter {
                     canvas.drawPath(path, fill)
                 } else if (mark.shape != PLAIN) {
                     canvas.drawCircle(x, y, DOT_SHARE * radius, fill)
+                }
+                if (mark.letter.isNotEmpty()) {
+                    text.color = mark.outlineColor
+                    text.textSize = mark.letterSize
+                    text.getFontMetrics(metrics)
+                    canvas.drawText(mark.letter, x, y - (metrics.ascent + metrics.descent) / 2, text)
                 }
             }
         }

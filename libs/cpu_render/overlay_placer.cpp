@@ -215,6 +215,12 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
       isTakenAdded = true;
     }
 
+    if (overlay->m_takenRadius > 0)
+    {
+      collisions.Add(MakeRect(position, {2 * overlay->m_takenRadius, 2 * overlay->m_takenRadius}));
+      continue;
+    }
+
     if (overlay->m_isPathText)
     {
       m2::PointF const size = m_measurer.Measure(overlay->m_text, overlay->m_textStyle.m_fontSize);

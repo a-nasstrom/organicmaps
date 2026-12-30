@@ -2138,7 +2138,7 @@ Rules:
 - My location and the point at the other end drop no point (the owner's choice): the old start is the first stop then,
   the old finish the last one, as it is of an added destination. From A to B, the start set to my location: from the
   user by A to B, and "A" in the same list brings the start back to A. By A to B, the finish set to my location: back
-  from B to the user. The bin of the start's row is what drops it. A start without a finish yet becomes the finish.
+  from B to the user. "Delete" of the start is what drops it. A start without a finish yet becomes the finish.
 - Two chosen points within 30 m (our choice, about the error of a position between houses) are never one after another:
   the new end takes the stop's place. A stop at the user's own place stays, the start goes with them.
 - Never a route without a length: when both ends would be at one place without a stop between them, the place that was
@@ -2148,7 +2148,10 @@ Rules:
   navigation starts it is not "Your location" any more: a finish where the route began is "Start", another one
   "Finish", a stop its coordinates. Without a position yet the route waits for it on the map.
 - A trail tapped is the end by its point nearest to the way; the route's way of travel stays.
-- The bins of the rows stay. Without a finish its row is there too.
+- A point is removed by "Delete", the last row of its end's list, or by the bin its row shows when swiped to the left;
+  only of the plan, it is [not asked about](#bookmark-lists). Without a finish its row is there too.
+- A tap on a stop offers Earlier, Later and Delete, the first without Earlier and the last without Later. On the Apple
+  Watch a swipe to the right moves it too. No small buttons in the rows: a slip there cost a stop or the route.
 - Reverse: from a chosen start the ends change places and the stops turn round. From the user the start stays, me > A >
   B > C becomes me > C > B > A; a finish at the user's place stays too. Not there when it would change nothing: from
   the user without stops, or there and back by one.
@@ -2162,8 +2165,8 @@ watchOS: `RouteEndScreen`, `AppModel.choose`, `takeWantedEnd`, `wantedAction` (`
 `Navigator.wantedEnd`, `rows(of:canLocate:)`, `setEnd`, `nameMyPlaces`; the bridge `MWMWatchRouteEnds.h`.
 
 Wear OS: `RouteEndScreen`, `AppState.choose`, `takeWantedEnd`, `Navigator.wantedAction`; `RouteEnds.kt`
-(`Navigator.wantedEnd`, `endRows`, `setEnd`, `nameMyPlaces`, `wayFrom`); the bridge `RouteEndsNative`. The bin of an end
-is the last row of its list there, not a swipe.
+(`Navigator.wantedEnd`, `endRows`, `setEnd`, `nameMyPlaces`, `wayFrom`, `hasPoint`, `removePoint`),
+`canMoveStop`; the bridge `RouteEndsNative`.
 
 Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `WearBridge_RouteEndsAreTheCore`, `RoutePointsTest`,
 `NavigatorPlannedTest` (`theCrossOfAnEndWantedKeepsTheRoute`, `aStartWithoutAFinishWaitsForAnother`,
@@ -2574,9 +2577,19 @@ bicycle from its nearer end. The phone's list menu has "Send to watch". The name
 under them, to their right or nowhere, as the phone's setting. Sharing the position (Menu) or a place (its details)
 opens the phone's share sheet with the phone's link.
 
-Deleting, the same on both watches: what cannot be brought back (a workout with its Health data, a downloaded map, a
-list, a track) asks once, also when deleted by a swipe on the Apple Watch; a single bookmark goes at once. The
-question tells the whole name, in as many lines as it takes.
+Deleting, the same on both watches:
+- What is saved asks once before it goes, wherever it is deleted from: a workout with its Health data, a downloaded map,
+  a list, a track, a mark (its name, color and place do not come back). The question tells the whole name, in as many
+  lines as it takes. The heart of a place takes it from My places at once: a second tap brings the same back.
+- What is only in the plan, a point of a route, goes at once.
+- A swipe of the row to the left shows a red bin; there is no undo. A full swipe never deletes by itself: on Wear OS it
+  asks about what is saved and opens what a tap on a route's point opens, on the Apple Watch the bin stays open.
+- The same is on the page or by a tap too, but for a map: its row has only the swipe, on Wear OS the long press too.
+- Not by a swipe: a list on Wear OS, the catalog, the searches, the trails, the settings.
+- One row is open at a time, till the list scrolls or the bin has done its work: cancelled, the row is as it was. The
+  bin shrinks toward a round rim with its row. The swipe back of Wear OS begins at the left edge, over a row too.
+- watchOS: `deletedBySwipe`, `DeleteSwipeButton`, `DeleteRow` (`QuestionScreen.swift`), `StopRow`. Wear OS: `RowBin`,
+  `ListRows.row(bin)` over the system's `SwipeToReveal`, "Delete" is an action of the row for TalkBack; `RowBinTest`.
 
 Leaving and cancelling: leaving a screen or the app asks nothing, as what goes on is not lost by it; a button named Cancel
 does what it says. A tap on the row of a map being downloaded drops all that has come, and the row does not say so:
@@ -2911,8 +2924,8 @@ What the user sees: nothing; what is drawn small is pressed around it too, 44 po
 
 Rules:
 - Only the target is larger, never what is drawn. Between two buttons each takes half of the gap.
-- watchOS: `.buttonStyle(.touchTarget(...))` (`TouchTarget.swift`) with the margins there is room for: the bin of a
-  route's point, the search and the cross over the map, the cards. The margins are a part of the button: of a
+- watchOS: `.buttonStyle(.touchTarget(...))` (`TouchTarget.swift`) with the margins there is room for: the
+  search and the cross over the map, the cards. The margins are a part of the button: of a
   `contentShape` past its frame only some 10 points are pressed (measured on 40 mm).
 - Narrower than 44 points for want of room: the eye of a list (39 wide), the title and the rows of "Ahead" (28 and 39
   high), the system's bars of buttons (30: they cut the margins).

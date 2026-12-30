@@ -76,6 +76,9 @@ struct UserFrame
     cpu_render::ColorArgb m_color = 0;
     cpu_render::ColorArgb m_outlineColor = 0xFFFFFFFF;
     MarkShape m_shape = MarkShape::Dot;
+    // Of a point of the route, in the middle of the mark and of its outline's color.
+    std::string m_letter;
+    float m_letterSize = 0;
   };
 
   // A region filled with its outline, under the lines.

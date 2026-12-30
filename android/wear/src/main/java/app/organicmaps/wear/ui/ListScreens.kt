@@ -145,7 +145,7 @@ internal fun ListLayout(
             // A list takes the crown before what is in it.
             rotaryScrollableBehavior = if (scroll.isCrownTaken) null else RotaryScrollableDefaults.behavior(listState),
         ) {
-            val rows = ListRows(this, spec, target)
+            val rows = ListRows(this, spec, target) { listState.isScrollInProgress }
             rows.content()
             if (answer == null && !isShort) rows.end()
         }

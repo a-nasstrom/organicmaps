@@ -89,7 +89,7 @@ UNIT_TEST(OverlayPlacer_TileTransform)
 
 UNIT_TEST(OverlayPlacer_LabelsThatAreNoTargets)
 {
-  // The letter of a route's point is drawn and keeps its room, but a tap doesn't find it.
+  // Drawn and keeps its room, but a tap doesn't find it.
   auto letter = MakeLabel({100, 100}, "A", 5);
   letter.m_isTarget = false;
   auto const placed = Place({letter, MakeLabel({50, 50}, "Cafe", 1)});
@@ -301,5 +301,18 @@ UNIT_TEST(OverlayPlacer_TakenRect)
   TEST_EQUAL(placedFinish.m_texts.size(), 2, ());
   TEST_EQUAL(placedFinish.m_texts[0].m_text, "Finish", ());
   TEST_EQUAL(placedFinish.m_texts[1].m_text, "Free", ());
+}
+
+// A mark drawn apart keeps its place from the labels, and is itself none of them.
+UNIT_TEST(OverlayPlacer_TakenByMark)
+{
+  Overlay mark;
+  mark.m_position = {100, 100};
+  mark.m_priority = 6;
+  mark.m_takenRadius = 10;
+  auto const placed = Place({MakeLabel({100, 100}, "Under", 5), mark, MakeLabel({100, 150}, "Free", 5)});
+  TEST_EQUAL(placed.m_texts.size(), 1, ());
+  TEST_EQUAL(placed.m_texts[0].m_text, "Free", ());
+  TEST_EQUAL(placed.m_targets.size(), 1, ());
 }
 }  // namespace overlay_placer_tests

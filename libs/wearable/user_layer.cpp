@@ -542,16 +542,15 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     if (mark.m_isChosen)
       frame.m_marks.push_back({center, (radius + kMarkOutlineWidth) * vs, kChosenPointRingWidth * vs,
                                m_look.m_stopLetter, color, MarkShape::Plain});
-    frame.m_marks.push_back(
-        {center, radius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter, MarkShape::Plain});
-    auto & label = frame.m_labels.emplace_back();
-    label.m_position = center;
-    label.m_text = mark.m_name;
-    label.m_textStyle = {(mark.m_isChosen ? kChosenPointFontSize : kRoutePointFontSize) * vs, m_look.m_stopLetter,
-                         color};
-    label.m_priority = kRoutePointPriority;
-    label.m_isTarget = false;
-    label.m_kind = cpu_render::OverlayKind::RoutePoint;
+    // The letter is a part of the mark: placed as a label it gave way to the finish's flag or to another letter, and
+    // its circle stayed empty.
+    frame.m_marks.push_back({center, radius * vs, kMarkOutlineWidth * vs, color, m_look.m_stopLetter, MarkShape::Plain,
+                             mark.m_name, (mark.m_isChosen ? kChosenPointFontSize : kRoutePointFontSize) * vs});
+    auto & place = frame.m_labels.emplace_back();
+    place.m_position = center;
+    place.m_takenRadius = radius * vs;
+    place.m_priority = kRoutePointPriority;
+    place.m_kind = cpu_render::OverlayKind::RoutePoint;
   }
 
   if (!m_route.empty())
