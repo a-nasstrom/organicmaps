@@ -85,3 +85,16 @@ internal fun Navigator.nameMyPlaces() {
     destination = destination?.let { named(it) { app.getString(R.string.watch_finish) } }
     stops = stops.map { stop -> named(stop) { coordinatesText(stop.lat, stop.lon) } }
 }
+
+/** One to remove: the user's place is none. */
+internal fun Navigator.hasPoint(end: RouteEnd): Boolean = when (end) {
+    RouteEnd.START -> startPoint != null
+    RouteEnd.FINISH -> destination != null
+    RouteEnd.NEXT -> false
+}
+
+internal fun Navigator.removePoint(end: RouteEnd) = when (end) {
+    RouteEnd.START -> setStart(null)
+    RouteEnd.FINISH -> removeFinish()
+    RouteEnd.NEXT -> Unit
+}

@@ -116,12 +116,18 @@ internal fun Navigator.followFromStart() {
     }
 }
 
+/** The first stop does not go earlier nor the last one later. */
+internal fun Navigator.canMoveStop(stop: Navigator.Point, offset: Int): Boolean {
+    val index = stops.indexOfFirst { it.id == stop.id }
+    return index >= 0 && index + offset in stops.indices
+}
+
 /** A stop earlier (-1) or later (+1) on the way. */
 internal fun Navigator.moveStop(stop: Navigator.Point, offset: Int) {
     val finish = destination ?: return
+    if (!canMoveStop(stop, offset)) return
     val index = stops.indexOfFirst { it.id == stop.id }
     val other = index + offset
-    if (index < 0 || other !in stops.indices) return
     val moved = stops.toMutableList()
     moved[index] = moved[other].also { moved[other] = moved[index] }
     build(finish, moved)
