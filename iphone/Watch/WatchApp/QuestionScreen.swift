@@ -57,6 +57,42 @@ struct QuestionScreen<Answers: View>: View {
   }
 }
 
+/// The questions over the whole screen. The map rests behind the ones shown by these; what else covers it wholly tells
+/// so by coversMap.
+extension View {
+  func questionSheet(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
+    sheet(isPresented: isPresented, content: content)
+      .coversMap(isPresented.wrappedValue)
+  }
+
+  func questionAlert(_ title: String, isPresented: Binding<Bool>, @ViewBuilder actions: () -> some View) -> some View {
+    alert(title, isPresented: isPresented, actions: actions)
+      .coversMap(isPresented.wrappedValue)
+  }
+
+  func questionDialog(_ title: String, isPresented: Binding<Bool>,
+                      @ViewBuilder actions: () -> some View) -> some View {
+    confirmationDialog(title, isPresented: isPresented, titleVisibility: .visible, actions: actions)
+      .coversMap(isPresented.wrappedValue)
+  }
+
+  /// While it is shown the map behind it rests (WatchPowerState.isMapCovered).
+  func coversMap(_ isShown: Bool) -> some View {
+    modifier(CoversMap(isShown: isShown))
+  }
+}
+
+private struct CoversMap: ViewModifier {
+  let isShown: Bool
+  @State private var id = UUID()
+
+  func body(content: Content) -> some View {
+    content
+      .onChange(of: isShown, initial: true) { AppModel.shared.map.setCover(id, isShown: isShown) }
+      .onDisappear { AppModel.shared.map.setCover(id, isShown: false) }
+  }
+}
+
 /// An answer of a question, as wide as the screen.
 struct AnswerButton: View {
   enum Kind {

@@ -56,6 +56,7 @@ import app.organicmaps.wear.route.StartCountdown
 @Composable
 internal fun StartCountdownScreen(countdown: StartCountdown) {
     val shown = countdown.shown ?: return
+    CoversMap()
     BackHandler(onBack = countdown::cancel)
     BasicSwipeToDismissBox(onDismissed = countdown::cancel, state = rememberSwipeToDismissBoxState()) { isBackground ->
         if (!isBackground) Number(shown, countdown::skip)

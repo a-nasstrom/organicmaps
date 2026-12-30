@@ -425,14 +425,15 @@ bool HeadingMean::IsSettled() const
 
 PositionHeading::PositionHeading() : m_look(HeadingMean::Compass()), m_course(HeadingMean::Course()) {}
 
-void PositionHeading::OnCompass(double degrees, double seconds)
+bool PositionHeading::OnCompass(double degrees, double seconds)
 {
   if (!std::isfinite(degrees))
-    return;
+    return false;
   if (m_lastCompass && std::abs(std::remainder(degrees - *m_lastCompass, 360.0)) < m_compassFilterDegrees)
-    return;
+    return false;
   m_lastCompass = degrees;
   m_look.Add(degrees, seconds);
+  return true;
 }
 
 void PositionHeading::StopCompass()

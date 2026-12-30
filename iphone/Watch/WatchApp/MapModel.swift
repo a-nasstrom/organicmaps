@@ -495,9 +495,11 @@ final class MapModel: NSObject, ObservableObject {
   private let accuracyFollower = AccuracyFollower()
   fileprivate let power = WatchPower()
   fileprivate let motion = CMMotionActivityManager()
-  fileprivate var powerState = WatchPowerState(isVisible: true, isAlwaysOn: false, isMapShown: true, isActive: false,
-                                               isStationary: false, isLowPower: false, thermal: .nominal,
-                                               gpsMode: .auto)
+  fileprivate var powerState = WatchPowerState(isVisible: true, isAlwaysOn: false, isMapShown: true, isMapCovered: false,
+                                               isActive: false, isStationary: false, isLowPower: false,
+                                               thermal: .nominal, gpsMode: .auto)
+  /// The dialogs over the whole of the screen now (CoversMap).
+  fileprivate var covers: Set<UUID> = []
   fileprivate var powerPlan = WatchPowerPlan()
   /// The GPS's distance filter of the power plan now, 0 for none.
   var distanceFilterMeters: Double { powerPlan.distanceFilterMeters }
@@ -520,6 +522,8 @@ final class MapModel: NSObject, ObservableObject {
   var onMotion: ((Bool?) -> Void)?
   fileprivate var isLocationRunning = false
   fileprivate var isHeadingRunning = false
+  /// The compass stopped behind a dialog: its last look stays until the next one (WatchPowerPlan.mapRests).
+  fileprivate var isLookKept = false
   fileprivate var isMotionRunning = false
   /// The app's notes before the system asks for the position and the motion (AccessNote).
   @Published fileprivate(set) var isAskingLocation = false
@@ -2213,7 +2217,8 @@ final class MapModel: NSObject, ObservableObject {
     WKAccessibilityIsReduceMotionEnabled() ? .distantPast : .now
   }
 
-  /// The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
+  /// The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen. Behind a dialog
+  /// at once too, but a way back to the position begun by its answer waits for the map.
   private func moveShown() {
     updateOuting()
     let target = shownCoordinate
@@ -2222,7 +2227,8 @@ final class MapModel: NSObject, ObservableObject {
         .distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude))
       }
     }.map { $0 > Constants.smoothingMaxJumpMeters } ?? true
-    guard smoothsMovement, !jumps else {
+    let isUnseen = powerPlan.mapRests && returning == nil
+    guard smoothsMovement, !jumps, !isUnseen else {
       animation?.cancel()
       animation = nil
       returning = nil
@@ -2238,8 +2244,9 @@ final class MapModel: NSObject, ObservableObject {
     startAnimating()
   }
 
+  /// Behind a dialog all wait for the map (restChanged).
   private func startAnimating() {
-    guard animation == nil else { return }
+    guard animation == nil, !powerPlan.mapRests else { return }
     animation = Task { @MainActor [weak self] in
       var last = ProcessInfo.processInfo.systemUptime
       while !Task.isCancelled {
@@ -2266,6 +2273,17 @@ final class MapModel: NSObject, ObservableObject {
       if layer.placement.rotation != 0 || layer.placement.scale != 1 || layer.frame?.tilt != shownTilt {
         requestRender()
       }
+    }
+  }
+
+  /// A dialog came over the map: what glides stops where it is. It is gone: the glides go on.
+  private func restChanged() {
+    if powerPlan.mapRests {
+      animation?.cancel()
+      animation = nil
+    } else {
+      startAnimating()
+      moveShown()
     }
   }
 
@@ -2710,7 +2728,8 @@ final class MapModel: NSObject, ObservableObject {
       DispatchQueue.main.async {
         guard let self else { return }
         self.isRendering = false
-        if hasRendered || self.needsRender || !self.frameCoversScreen {
+        // With nothing new and a frame already set for later, asking for one would only come back here at once.
+        if hasRendered || self.needsRender || (self.delayedRender == nil && !self.frameCoversScreen) {
           self.needsRender = false
           self.requestRender()
         } else {
@@ -2834,6 +2853,18 @@ extension MapModel {
     updatePower()
   }
 
+  /// A dialog over the whole of the screen (CoversMap) is shown or gone: the map rests behind it.
+  func setCover(_ id: UUID, isShown: Bool) {
+    if isShown {
+      covers.insert(id)
+    } else {
+      covers.remove(id)
+    }
+    guard powerState.isMapCovered == covers.isEmpty else { return }
+    powerState.isMapCovered = !covers.isEmpty
+    updatePower()
+  }
+
   /// A navigation or a track recording runs: it needs every position, also with the screen off.
   func setActive(_ isActive: Bool) {
     guard powerState.isActive != isActive else { return }
@@ -2886,13 +2917,22 @@ extension MapModel {
       if !isHeadingRunning {
         locationManager.startUpdatingHeading()
         isHeadingRunning = true
+        isLookKept = false
       }
-    } else if isHeadingRunning {
-      locationManager.stopUpdatingHeading()
-      isHeadingRunning = false
-      // An old look would point wrong.
-      positionHeading.stopCompass()
-      moveShown()
+    } else if isHeadingRunning || isLookKept {
+      if isHeadingRunning {
+        locationManager.stopUpdatingHeading()
+        isHeadingRunning = false
+      }
+      isLookKept = plan.mapRests
+      if !isLookKept {
+        // An old look would point wrong.
+        positionHeading.stopCompass()
+        moveShown()
+      }
+    }
+    if plan.mapRests != old.mapRests {
+      restChanged()
     }
 
     if plan.drawsMap, !old.drawsMap || plan.compass != old.compass {

@@ -136,6 +136,43 @@ UNIT_TEST(PowerPlan_FollowsAccuracy)
   TEST(!GetPowerPlan(maximum).m_followsAccuracy, ());
 }
 
+UNIT_TEST(PowerPlan_CoveredMap)
+{
+  // Behind a dialog the map rests: no compass and no circle to follow, and all else as without the dialog.
+  for (bool const isActive : {false, true})
+  {
+    PowerState state;
+    state.m_isActive = isActive;
+    auto expected = GetPowerPlan(state);
+    TEST(!expected.m_mapRests && expected.m_compass, (isActive));
+    expected.m_mapRests = true;
+    expected.m_compass = false;
+    expected.m_headingFilterDegrees = 0;
+    expected.m_followsAccuracy = false;
+    state.m_isMapCovered = true;
+    TEST_EQUAL(GetPowerPlan(state), expected, (isActive));
+
+    // Over a list, with the wrist down and away there is no map to rest: the dialog changes nothing.
+    for (int const place : {0, 1, 2})
+    {
+      auto away = state;
+      away.m_isMapShown = place != 0;
+      away.m_isVisible = place == 0;
+      away.m_isAlwaysOn = place == 1;
+      auto const plan = GetPowerPlan(away);
+      TEST(!plan.m_mapRests && !plan.m_compass, (isActive, place));
+      away.m_isMapCovered = false;
+      TEST_EQUAL(plan, GetPowerPlan(away), (isActive, place));
+    }
+
+    // When saving the compass does not come back after it.
+    state.m_isLowPower = true;
+    TEST(GetPowerPlan(state).m_mapRests, (isActive));
+    state.m_isMapCovered = false;
+    TEST(!GetPowerPlan(state).m_compass, (isActive));
+  }
+}
+
 UNIT_TEST(PowerPlan_GpsMode)
 {
   PowerState state;

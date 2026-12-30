@@ -34,7 +34,8 @@ internal class PositionHeading {
 
     fun setDistanceFilter(meters: Double) = WearMapNative.nativeHeadingDistanceFilter(heading, meters)
 
-    fun onCompass(degrees: Double) = WearMapNative.nativeHeadingCompass(heading, degrees, now())
+    /** False when the reading is not taken: a change under the filter. */
+    fun onCompass(degrees: Double): Boolean = WearMapNative.nativeHeadingCompass(heading, degrees, now())
 
     /** Whether the user moves, by the session or the map's tracker (its same stop). */
     fun setMoving(isMoving: Boolean) = WearMapNative.nativeHeadingMoving(heading, isMoving, now())
