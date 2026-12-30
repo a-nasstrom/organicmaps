@@ -67,6 +67,8 @@ android {
 
     testOptions {
         unitTests.includeAndroidResources = true
+        // Read by ReleaseRulesTest.
+        unitTests.all { inputs.files('proguard-rules.pro', fileTree('src/main/cpp')) }
     }
 
     buildTypes {
@@ -79,6 +81,13 @@ android {
                     }
                 }
             }
+        }
+
+        // As the phone's.
+        release {
+            minifyEnabled true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
