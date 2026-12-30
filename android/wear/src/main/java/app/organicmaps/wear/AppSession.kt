@@ -19,6 +19,7 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.MetricPages
 import app.organicmaps.wear.route.NavigationTask
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteDraft
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.TurnTaps
 import app.organicmaps.wear.route.VoiceGuide
@@ -30,6 +31,8 @@ import app.organicmaps.wear.ui.AppState
 import app.organicmaps.wear.ui.DirectionState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.TrailsState
+import app.organicmaps.wear.ui.buildAwaitedDraft
+import app.organicmaps.wear.ui.reopenDraft
 import java.io.File
 import java.util.Locale
 
@@ -113,6 +116,15 @@ internal class AppSession private constructor(private val app: Context, platform
                 app.getString(R.string.core_my_places),
             )
         phoneLists = PhoneLists(app, library)
+        val draft =
+            RouteDraft(
+                navigator,
+                model,
+                renderer,
+                density,
+                canLocate = { state.locationLack == null },
+                onChanged = { state.draftChanged() },
+            )
         state =
             AppState(
                 model = model,
@@ -120,6 +132,7 @@ internal class AppSession private constructor(private val app: Context, platform
                 maps = maps,
                 navigator = navigator,
                 trails = TrailsState(navigator, navigator.router, model, renderer),
+                draft = draft,
                 library = library,
                 phone = phoneLists,
                 phoneRoute = phoneRoute,
@@ -139,6 +152,8 @@ internal class AppSession private constructor(private val app: Context, platform
                 onLocationAnswer = { allow -> if (allow) askLocation?.invoke() },
             )
         navigator.onLocationNeeded = state::needLocation
+        draft.onAwaited = state::buildAwaitedDraft
+        state.trails.onNewWay = draft::drop
         state.onHealthConnect = ::changeHealthConnect
         state.onMarkPlace = ::markPlace
         // To the phone's health data only once the user kept it, deleted there when deleted here (review 2 P1-9).
@@ -156,11 +171,15 @@ internal class AppSession private constructor(private val app: Context, platform
         phoneRoute.onChanged = state::phoneRouteChanged
         phoneRoute.onArrived = state::phoneRouteArrived
         model.locationListeners += { direction.onPosition(it.latitude, it.longitude) }
+        model.locationListeners += { draft.userMoved() }
         navigator.onPointsChanged = {
             direction.routeChanged(navigator.phase)
             state.phoneRouteChanged()
             state.updateMarks()
             state.trails.routeChanged()
+            draft.routeChanged()
+            // Once the navigator is as it will be.
+            if (navigator.pointsLeft != null) main.post(state::reopenDraft)
         }
         navigator.aheadMarks = { state.library.shownBookmarks }
         task = NavigationTask(app, navigator)
@@ -169,6 +188,7 @@ internal class AppSession private constructor(private val app: Context, platform
             // Also when another one began meanwhile: a route from the phone.
             navigator.countdown.cancel()
             checkSensors()
+            draft.routeChanged()
             if (isActive) {
                 task.start()
                 onNavigationStarted?.invoke()
@@ -304,6 +324,7 @@ internal class AppSession private constructor(private val app: Context, platform
     private fun release() {
         health.stop()
         phoneLists.stop()
+        state.draft.release()
         state.maps.phone.stop()
         // The router reads the map's data: the map goes only after the router is gone.
         navigator.release(renderer::release)

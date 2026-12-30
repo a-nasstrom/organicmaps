@@ -68,6 +68,7 @@ private fun BoxScope.ZoomDial(state: AppState, places: FloatArray) {
                 SpeedDialAction(1, R.drawable.ic_minus, R.string.zoom_out, tint, perform = state.model::zoomOut),
             ),
             look,
+            hasMain = false,
         )
     InDensity(watch) { Dial(content, dialPlaces, state.isZoomDialOpen, state::openZoomDial) }
 }

@@ -12,3 +12,6 @@ internal class MapLinks(
     val route: () -> Unit,
     val shownWay: () -> Unit,
 )
+
+/** Where the list of an end of the route leads. */
+internal class RouteEndLinks(val back: () -> Unit, val map: () -> Unit, val search: () -> Unit, val marks: () -> Unit)

@@ -7,10 +7,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
-import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.addStop
-import app.organicmaps.wear.route.appendDestination
 import app.organicmaps.wear.route.isBuilding
+import app.organicmaps.wear.route.wantedPoint
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
 /**
@@ -20,9 +19,9 @@ import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 @Composable
 internal fun BoxScope.PlaceDial(state: AppState, screen: Dp) {
     val actions =
-        state.placeActions.map { action ->
+        state.placeActions(isOnPage = false).map { action ->
             val look = action.look(state.selection?.pointKind)
-            SpeedDialAction(action.ordinal, look.icon, look.label, look.tint, action.isMain) {
+            SpeedDialAction(action.ordinal, look.icon, look.label, state.tint(action, look), state.isMain(action)) {
                 state.perform(action)
                 state.clearSelection()
             }.apply { word = look.word }
@@ -42,42 +41,46 @@ internal fun BoxScope.PlaceDial(state: AppState, screen: Dp) {
 internal val AppState.showsPlaceCard: Boolean
     get() = selection != null && !navigator.isBuilding
 
-/** With the selected place, by what goes on: the core's rule. */
-internal val AppState.placeActions: List<PlaceAction>
-    get() {
-        val place = selection ?: return emptyList()
-        return ScreenLists.placeActions(
-            phase = navigator.phase,
-            isRecording = navigator.workout.isRunning,
-            isAlongTrack = navigator.isFollowingTrack,
-            wantedEnd = RouteEnd.NEXT.takeIf { navigator.isAppending },
-            isRoutePoint = place.routePoint != null,
-            isDirectionTarget = place.isDirection && direction.isSet,
-            hasPhoneRoute = isShowingPhoneRoute,
-            isMarked = isSaved(place),
-            canGoByPoints = false,
-            isOnPage = false,
-        )
-    }
+/** With the selected place, by what goes on: the core's rule. [isOnPage]: of the place's page, not of the map. */
+internal fun AppState.placeActions(isOnPage: Boolean): List<PlaceAction> {
+    val place = selection ?: return emptyList()
+    return ScreenLists.placeActions(
+        phase = navigator.phase,
+        isRecording = navigator.workout.isRunning,
+        isAlongTrack = navigator.isFollowingTrack,
+        wantedEnd = navigator.wantedEnd,
+        isRoutePoint = place.routePoint != null,
+        isDirectionTarget = place.isDirection && direction.isSet,
+        hasPhoneRoute = isShowingPhoneRoute,
+        isMarked = isSaved(place),
+        canGoByPoints = navigator.wantedPoint == null && !isPhoneGuiding,
+        isOnPage = isOnPage,
+    )
+}
 
 /** At once. All but the marks close the place too. */
 internal fun AppState.perform(action: PlaceAction) {
     val place = selection ?: return
     val title = selectionTitle
+    if (action == navigator.wantedAction) return takeWantedEnd(title, place.lat, place.lon)
 
-    fun route(change: Navigator.(String, Double, Double) -> Unit) {
+    fun route(drop: () -> Unit = ::dropShown, change: Navigator.(String, Double, Double) -> Unit) {
         clearSelection()
-        dropShown()
+        drop()
         navigator.change(title, place.lat, place.lon)
     }
     when (action) {
-        PlaceAction.ROUTE_TO -> route(Navigator::routeTo)
+        PlaceAction.ROUTE_TO -> route(change = Navigator::routeTo)
 
-        PlaceAction.ROUTE_FROM -> route(Navigator::routeFrom)
+        PlaceAction.ROUTE_FROM -> route(change = Navigator::routeFrom)
 
-        PlaceAction.ADD_STOP -> route(Navigator::addStop)
+        PlaceAction.BY_POINTS -> startDraft()
 
-        PlaceAction.ADD_DESTINATION -> route(Navigator::appendDestination)
+        // The points of the route planned stay: it only gets one more.
+        PlaceAction.ADD_STOP -> route(::dropPreviews, Navigator::addStop)
+
+        // Only while it is wanted.
+        PlaceAction.ADD_DESTINATION -> Unit
 
         PlaceAction.REMOVE_POINT -> removeSelectedRoutePoint()
 
@@ -89,14 +92,16 @@ internal fun AppState.perform(action: PlaceAction) {
         }
 
         PlaceAction.ADD_TO_MARKS, PlaceAction.REMOVE_FROM_MARKS -> toggleSaved(place, title)
-
-        PlaceAction.BY_POINTS -> error("Not offered here yet")
     }
 }
 
-/** The way on, in the action's color. */
-internal val PlaceAction.isMain: Boolean
-    get() = this == PlaceAction.ROUTE_TO || this == PlaceAction.ADD_DESTINATION
+/** The way on, by the main action's gesture: the end of the route wanted too. */
+internal fun AppState.isMain(action: PlaceAction): Boolean =
+    action == PlaceAction.ROUTE_TO || action == navigator.wantedAction
+
+@Composable
+internal fun AppState.tint(action: PlaceAction, look: PlaceActionLook): Color =
+    if (isMain(action)) palette.flagTo else look.tint
 
 /** The place's page stays then. */
 internal val PlaceAction.isMark: Boolean
@@ -153,6 +158,6 @@ internal fun PlaceAction.look(pointKind: Navigator.PointKind?): PlaceActionLook 
                 word = R.string.watch_remove_from_marks_short,
             )
 
-        PlaceAction.BY_POINTS -> error("Not offered here yet")
+        PlaceAction.BY_POINTS -> PlaceActionLook(R.drawable.ic_by_points, R.string.watch_by_points, palette.accent)
     }
 }

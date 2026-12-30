@@ -38,7 +38,7 @@ internal data class MapScene(
     /** The least seconds between composed frames, from the core's power plan. */
     val minFrameIntervalSeconds: Double = 0.0,
     /** The pin a tap dropped, latitude and longitude: drawn over the map at the screen's rate, as the position. */
-    val pin: Pair<Double, Double>? = null,
+    val pin: MapPin? = null,
     /** A navigation or a recording goes on: the map tells only what a hiker reads (wearable::Outing). */
     val isOuting: Boolean = false,
     /** The screen's width beside the panel, pixels. */
@@ -63,6 +63,9 @@ internal data class MapScene(
     /** Fewer frames, and no tiles ahead of the ones needed. */
     val savesPower: Boolean get() = minFrameIntervalSeconds > 0
 }
+
+/** The pin a tap dropped; of a route by points with its [letter]. */
+internal data class MapPin(val lat: Double, val lon: Double, val letter: String = "")
 
 /** A mark of the user on the map (wearable::UserMark): a saved place, the selection's halo. */
 internal data class MapMark(
@@ -729,9 +732,9 @@ internal class MapRenderer(private val density: Float, private val language: Str
             val shown = WearMapNative.nativeAccuracyRadius(radius, widthPx.toDouble(), heightPx.toDouble())
             positionPainter.draw(canvas, mark, point[0], point[1], shown.toFloat())
         }
-        current.pin?.let { (lat, lon) ->
-            val point = camera.toScreen(lat, lon, widthPx, heightPx, tileSizePx)
-            pinPainter.draw(canvas, point[0], point[1])
+        current.pin?.let { pin ->
+            val point = camera.toScreen(pin.lat, pin.lon, widthPx, heightPx, tileSizePx)
+            pinPainter.draw(canvas, point[0], point[1], pin.letter)
         }
         current.pickMark?.let { pickMarkPainter.draw(canvas, look.view, it.hasTarget, it.x to it.y) }
     }

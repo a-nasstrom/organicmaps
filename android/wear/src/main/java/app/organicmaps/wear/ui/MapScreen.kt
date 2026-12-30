@@ -236,14 +236,27 @@ private fun BoxScope.MapCards(
             state,
             onOpen = links.place,
             modifier =
-                overButton.then(if (state.isPlaceDialOpen) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier),
+                if (state.isPlaceDialOpen) overButton.then(Modifier.hidden()) else overButton,
         )
         PlaceDial(state, narrow)
     }
-    OpenMapCard(state, card, MapCardPlaces(narrow, panelWidth, overButton.takeIf { panelWidth > 0.dp }, onCard), links)
+    // Of the first point of a route by points too: it has a dial.
+    val hasDial = state.isDraftStartChosen
+    val overDial = if (state.isPlaceDialOpen) overButton.then(Modifier.hidden()) else overButton
+    OpenMapCard(
+        state,
+        card,
+        MapCardPlaces(narrow, panelWidth, overDial.takeIf { panelWidth > 0.dp || hasDial }, onCard),
+        links,
+    )
+    if (hasDial) DraftStartDial(state, narrow)
+    DraftDialogs(state)
     if (card is OpenCard.OfTrail) TrailFlipButtons(state, narrow, panelWidth)
     PhoneRouteNews(state)
 }
+
+// Its place is kept for the map.
+private fun Modifier.hidden() = alpha(0f).clearAndSetSemantics {}
 
 // In the middle; beside a panel over the whole seen part of the map, up to the rim at the card's lower edge.
 @Composable
@@ -477,8 +490,8 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     if (state.isPlaceDialOpen) return
     val top = rememberTopPlaces(width, height)
     // An outing has none, also while another route is looked at; the phone's route has it in the panel.
-    val isPicking = state.model.picking.isActive
-    if (onMenu != null && !state.navigator.workout.isRunning && !isPicking) {
+    val isChoosing = state.model.picking.isActive || state.draft.isOpen
+    if (onMenu != null && !state.navigator.workout.isRunning && !isChoosing) {
         MapIconButton(
             icon = painterResource(R.drawable.ic_menu),
             description = stringResource(R.string.menu),

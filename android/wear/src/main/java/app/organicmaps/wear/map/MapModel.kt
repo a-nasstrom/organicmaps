@@ -213,8 +213,8 @@ internal class MapModel(
             },
         )
 
-    /** The pin a tap dropped, latitude and longitude; it moves with the map. */
-    var pin: Pair<Double, Double>? = null
+    /** The pin a tap dropped; it moves with the map. */
+    var pin: MapPin? = null
         set(value) {
             field = value
             publish()
@@ -544,11 +544,11 @@ internal class MapModel(
         returnLater()
     }
 
-    private fun jumpTo(lat: Double, lon: Double, follows: Boolean) {
+    internal fun jumpTo(lat: Double, lon: Double, follows: Boolean, to: Double = max(zoom, MY_POSITION_ZOOM)) {
         endPicking()
         slide = null
         centerOn(lat to lon)
-        zoom = max(zoom, MY_POSITION_ZOOM)
+        zoom = to
         isFollowing = follows
         publish()
     }
@@ -580,11 +580,11 @@ internal class MapModel(
 
     /**
      * The selected place or the pin, until the user moves the map: clear of the controls that come with it. The map
-     * does not go to one that [isFar].
+     * does not go to one that [isFar], and only as far as it must to one that [movesLeast].
      */
-    fun setFocus(point: Pair<Double, Double>?, isFar: Boolean = false) {
-        isPlaceOpen = point != null
-        fit.setFocus(point.takeUnless { isFar })
+    fun setFocus(point: Pair<Double, Double>?, isFar: Boolean = false, movesLeast: Boolean = false) {
+        isPlaceOpen = point != null && !movesLeast
+        fit.setFocus(point.takeUnless { isFar }, movesLeast)
         publish()
     }
 
@@ -963,6 +963,12 @@ private fun MapSettings.look(view: View) = MapRenderer.Look(
     imperialUnits = imperialUnits,
     namePlacement = namePlacement.ordinal,
 )
+
+/** The map as it was left. */
+internal fun MapModel.restore(view: MapCamera) {
+    fit.dropAll()
+    jumpTo(view.lat, view.lon, follows = false, view.zoom)
+}
 
 /** The point of the map under a point of the screen, in pixels; null before the map is shown. */
 internal fun MapModel.coordinateAt(x: Float, y: Float): Pair<Double, Double>? {

@@ -54,17 +54,17 @@ import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Elevation
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
+import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.canChooseEnds
 import app.organicmaps.wear.route.canReverse
 import app.organicmaps.wear.route.changeType
 import app.organicmaps.wear.route.followFromStart
 import app.organicmaps.wear.route.letterOfStop
 import app.organicmaps.wear.route.moveStop
-import app.organicmaps.wear.route.removeFinish
 import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.reverse
-import app.organicmaps.wear.route.swapStartAndFinish
 import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
@@ -73,13 +73,13 @@ import kotlin.math.roundToInt
 /**
  * The planned route, as RouteOverviewScreen in the watchOS app: the way of travel; its time at the user's pace and
  * length, the arrival and the light then; Cancel, the reverse, the way to the map and Go; the approach to a chosen
- * start; the maps it lacks along; its points, each to move or remove, and the next destination; its heights; its
- * surfaces and ways.
+ * start; the maps it lacks along; its ends, each to choose anew, its stops, each to move or remove, and the next
+ * destination; its heights; its surfaces and ways.
  */
 @Composable
-internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onAppend: () -> Unit, onClose: () -> Unit) {
+internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onEnd: (RouteEnd) -> Unit, onClose: () -> Unit) {
     val navigator = state.navigator
-    var choosing by remember { mutableStateOf<Pair<Navigator.Point, Navigator.PointKind>?>(null) }
+    var choosing by remember { mutableStateOf<Navigator.Point?>(null) }
     // Closed when the route goes, as the watchOS screen.
     LaunchedEffect(navigator.phase, navigator.startPoint) {
         val isPlanning = navigator.phase != Navigator.Phase.IDLE && navigator.phase != Navigator.Phase.NAVIGATING
@@ -87,7 +87,7 @@ internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onAppend: (
     }
     val missingTitle = stringResource(R.string.watch_maps_missing_along)
     // The time, the length and what to do with the route are in sight as the screen opens.
-    ListScreen(overviewTitle(navigator), form = ListForm.TIGHT) {
+    ListScreen(overviewTitle(state), form = ListForm.TIGHT) {
         plain { TypePicker(navigator) }
         plain { Summary(navigator) }
         plain { Actions(state, onMap) }
@@ -95,25 +95,22 @@ internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onAppend: (
         nearestEntry(navigator)
         approach(navigator)
         missingAlong(state, missingTitle)
-        // Along a trail or a track there is nothing to move or remove; the empty finish is chosen on the map.
-        points(navigator, onChooseFinish = onClose) { if (!navigator.isFollowingTrack) choosing = it }
-        if (navigator.canAppendDestination) appendRow(navigator, onAppend)
+        // Along a trail or a track there is nothing to choose, move or remove.
+        points(navigator, { if (navigator.canChooseEnds) onEnd(it) }) { if (!navigator.isFollowingTrack) choosing = it }
+        if (navigator.canAddStop) appendRow { onEnd(RouteEnd.NEXT) }
         // Not of the route planned before while another is built.
         val route = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }
         route?.elevation?.let { elevation -> lines { ElevationChart(elevation, navigator.type) } }
         route?.composition?.let { composition -> lines { CompositionView(composition) } }
     }
-    PointDialog(navigator, choosing) { choosing = null }
+    StopDialog(navigator, choosing) { choosing = null }
 }
 
-// The points chosen next go after the finish.
-private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
+// One more place after the finish.
+private fun ListRows.appendRow(onAppend: () -> Unit) {
     row { modifier, transformation ->
         FilledTonalButton(
-            onClick = {
-                navigator.isAppending = true
-                onAppend()
-            },
+            onClick = onAppend,
             modifier = modifier,
             transformation = transformation,
             icon = {
@@ -126,8 +123,10 @@ private fun ListRows.appendRow(navigator: Navigator, onAppend: () -> Unit) {
 
 // Where the route goes; what Go waits for while it does, seen above the button.
 @Composable
-private fun overviewTitle(navigator: Navigator): String {
+private fun overviewTitle(state: AppState): String {
+    val navigator = state.navigator
     if (navigator.canStart && navigator.isWaitingForPosition) return stringResource(R.string.watch_waiting_for_gps)
+    if (state.draft.exists) return stringResource(R.string.watch_by_points)
     return navigator.destination?.name ?: stringResource(R.string.p2p_from_here)
 }
 
@@ -142,12 +141,12 @@ private fun Actions(state: AppState, onMap: () -> Unit) {
         ActionCircle(R.drawable.ic_close, R.string.cancel) {
             state.goBack(if (isBuilding) RouteStep.Building else RouteStep.Ready)
         }
-        if (isBuilding || navigator.canReverse || navigator.canSwap) {
+        if (isBuilding || navigator.canReverse) {
             ActionCircle(
                 R.drawable.ic_swap_vert,
                 R.string.reverse_route,
                 RoundLook(isEnabled = !isBuilding),
-                onClick = if (navigator.canReverse) navigator::reverse else navigator::swapStartAndFinish,
+                onClick = navigator::reverse,
             )
         }
         if (isReady || isBuilding) {
@@ -422,16 +421,12 @@ internal fun ListRows.missingMapRows(state: AppState, ids: List<String>) {
     }
 }
 
-// The start, the stops lettered, the finish; a tap offers to move or remove one.
-private fun ListRows.points(
-    navigator: Navigator,
-    onChooseFinish: () -> Unit,
-    onChoose: (Pair<Navigator.Point, Navigator.PointKind>) -> Unit,
-) {
+// The start, the stops lettered, the finish; a tap offers other ends, or to move or remove a stop.
+private fun ListRows.points(navigator: Navigator, onEnd: (RouteEnd) -> Unit, onStop: (Navigator.Point) -> Unit) {
     val start = navigator.startPoint
     row { modifier, transformation ->
         FilledTonalButton(
-            onClick = { start?.let { onChoose(it to Navigator.PointKind.START) } },
+            onClick = { onEnd(RouteEnd.START) },
             modifier = modifier,
             transformation = transformation,
             // The user's position, or the A of a chosen start, as on watchOS.
@@ -448,7 +443,7 @@ private fun ListRows.points(
     navigator.stops.forEachIndexed { index, stop ->
         row { modifier, transformation ->
             FilledTonalButton(
-                onClick = { onChoose(stop to Navigator.PointKind.STOP) },
+                onClick = { onStop(stop) },
                 modifier = modifier,
                 transformation = transformation,
                 icon = { Letter(navigator.letterOfStop(index), STOP_ORANGE) },
@@ -459,7 +454,7 @@ private fun ListRows.points(
     val finish = navigator.destination
     row { modifier, transformation ->
         FilledTonalButton(
-            onClick = { if (finish == null) onChooseFinish() else onChoose(finish to Navigator.PointKind.FINISH) },
+            onClick = { onEnd(RouteEnd.FINISH) },
             modifier = modifier,
             transformation = transformation,
             icon = { Icon(painterResource(R.drawable.ic_route_finish), null, tint = palette.flagOfFinish) },
@@ -475,45 +470,34 @@ private fun PointLabel(name: String?, unnamed: Int) {
 }
 
 @Composable
-private fun Letter(letter: String, color: Color, textColor: Color = Color.White) {
+internal fun Letter(letter: String, color: Color, textColor: Color = Color.White) {
     Box(modifier = Modifier.size(LETTER).background(color, CircleShape), contentAlignment = Alignment.Center) {
         Text(letter, style = MaterialTheme.typography.labelSmall, color = textColor)
     }
 }
 
-// A point of the route chosen in the overview: a stop earlier or later, or removed (the swipe actions on watchOS).
+// A stop chosen in the overview: earlier or later, or removed (the swipe actions on watchOS).
 @Composable
-private fun PointDialog(
-    navigator: Navigator,
-    choosing: Pair<Navigator.Point, Navigator.PointKind>?,
-    onDismiss: () -> Unit,
-) {
-    val (point, kind) = choosing ?: (null to null)
+private fun StopDialog(navigator: Navigator, stop: Navigator.Point?, onDismiss: () -> Unit) {
     AnswerDialog(
-        visible = choosing != null,
-        question = { Marquee(point?.name.orEmpty()) },
+        visible = stop != null,
+        question = { Marquee(stop?.name.orEmpty()) },
         onDismiss = onDismiss,
         answer = {
             MainAnswer(R.string.delete, {
-                when (kind) {
-                    Navigator.PointKind.START -> navigator.setStart(null)
-                    Navigator.PointKind.STOP -> point?.let(navigator::removeStop)
-                    Navigator.PointKind.FINISH -> navigator.removeFinish()
-                    null -> Unit
-                }
+                stop?.let(navigator::removeStop)
                 onDismiss()
             }, colors = removalButtonColors())
         },
     ) {
-        if (kind == Navigator.PointKind.STOP && point != null) {
-            answerRow(R.string.watch_stop_earlier) {
-                navigator.moveStop(point, -1)
-                onDismiss()
-            }
-            answerRow(R.string.watch_stop_later) {
-                navigator.moveStop(point, 1)
-                onDismiss()
-            }
+        if (stop == null) return@AnswerDialog
+        answerRow(R.string.watch_stop_earlier) {
+            navigator.moveStop(stop, -1)
+            onDismiss()
+        }
+        answerRow(R.string.watch_stop_later) {
+            navigator.moveStop(stop, 1)
+            onDismiss()
         }
     }
 }
@@ -731,7 +715,7 @@ private val LINE_WIDTH = 2.dp
 private val MARK_RADIUS = 4.dp
 
 // The watchOS system colors and the phone's route point colors.
-private val STOP_ORANGE = Color(0xFFFF9800)
+internal val STOP_ORANGE = Color(0xFFFF9800)
 
 // ElevationView.slopeColors: green to red.
 private val SLOPE_COLORS =

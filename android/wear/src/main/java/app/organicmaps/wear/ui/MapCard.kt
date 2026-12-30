@@ -42,12 +42,13 @@ internal data class MapCardContent(
     val main: Main? = null,
     /** Not until it is known what the button acts on; the button is there. */
     val isKnown: Boolean = true,
+    val isMainEnabled: Boolean = true,
 ) {
     data class Line(val text: String, val spoken: String = text, val isError: Boolean = false)
 
     /**
-     * The one round button: blue goes on, green starts, a wait has the system's ring in its place, a download its
-     * progress from 0 to 1.
+     * The one round button: blue goes on, green starts, red removes, a wait has the system's ring in its place, a
+     * download its progress from 0 to 1.
      */
     sealed interface Main {
         data object Wait : Main
@@ -57,6 +58,9 @@ internal data class MapCardContent(
         data class GoOn(val icon: Int, val label: Int) : Main
 
         data class Start(val icon: Int, val label: Int = R.string.p2p_start) : Main
+
+        /** Never by the gesture of the main action. */
+        data class Remove(val label: Int) : Main
 
         /** The same while only the progress changes. */
         val face: Any get() = if (this is Progress) Progress::class else this
@@ -116,7 +120,7 @@ internal fun BoxScope.MapCard(
         }
     updateTransition(content, label = "button")
         .Crossfade(at.then(growth.fading(0f, BUTTON_TO)), fade, { it.main?.face }) { shown ->
-            shown.main?.let { MainButton(it, shown.isKnown, actions.main) }
+            shown.main?.let { MainButton(it, shown.isKnown && shown.isMainEnabled, actions.main) }
         }
 }
 
@@ -170,6 +174,9 @@ private fun MainButton(main: MapCardContent.Main, isEnabled: Boolean, onClick: (
         is MapCardContent.Main.GoOn -> MainButton(main.icon, main.label, RoundLook.Fill.ACTION, isEnabled, onClick)
 
         is MapCardContent.Main.Start -> MainButton(main.icon, main.label, RoundLook.Fill.GOOD, isEnabled, onClick)
+
+        is MapCardContent.Main.Remove ->
+            RoundButton(R.drawable.ic_delete, main.label, Modifier, onClick, RoundLook(fill = RoundLook.Fill.DANGER))
     }
 }
 

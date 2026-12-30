@@ -311,7 +311,7 @@ a tap beside the buttons fold it.
 | State | Actions, in order |
 |---|---|
 | No route | Route to, Route from, [By points](#a-route-by-points), Direction; Add to marks is on the place's own page |
-| No route, a start chosen; on Wear OS without one too | Route to, Route from, Direction, Add to marks |
+| No route, a start chosen | Route to, Route from, Direction, Add to marks |
 | The phone's route shown | Route to, Route from, By points, Add to marks |
 | A free walk or ride | Route to, Direction, Add to marks |
 | A route planned | Route to (its finish moves, the stops stay), Add stop, Route from |
@@ -2016,7 +2016,7 @@ History: step 12 of the plan.
 What the user sees: "By points" of a place's dial makes the place the point A, with the way there from where the user
 is, and each tap on the map puts the next one, with a red pin and its letter; the leg to it is dashed until the blue
 check accepts it, then B is a letter as a route's stops have. So on to Z, and the green button makes one route of them
-all. The map stays where the user has it. For now on Apple Watch only.
+all. The map stays where the user has it.
 
 | Step | Words | Button |
 |---|---|---|
@@ -2093,15 +2093,23 @@ watchOS: `RouteDraft.swift` (the legs one after another, the button's 0.5 s, `Dr
 `makeDraftRoute`, `buildDraft`, `buildAwaitedDraft`, `reopenDraft`), `MapCardKind.draft`, `MapPin`, `MapModel.setDraft`, `Navigator.draftLeg`; the bridge
 `MWMWatchRouteDraft.h`, `MWMWatchRouter.draftLeg(from:to:type:)`, `MWMWatchMap.setDraft`.
 
-Wear OS: to be done, but for the letters (`Navigator.letterOfStop`). The core's list has "By points" only for a watch
-that asks for it (`m_canGoByPoints`).
+Wear OS: `RouteDraft` (the legs one after another on the `RouterThread`, the button's 0.5 s), `DraftState`,
+`RoutePoints`; `DraftCard.kt` (`AppState.startDraft`, `actOnDraft`, `makeDraftRoute`, `buildDraft`, `buildAwaitedDraft`,
+`reopenDraft`, `DraftStartDial`, `DraftDialogs`), `OpenCard.Draft`, `MapPin`, `MapFit.setFocus` (`movesLeast`),
+`Navigator.takePointsLeft`; the bridge `DraftNative` (`WearDraftJni.cpp`), `RouterNative.nativeFindDraftLeg`,
+`WearMapNative.nativeSetDraft`. The card is the one along the lower arc with its button at the rim; with A chosen it is
+a place's, over the dial in the middle, as the arc leaves no room for a dial (our choice). The question without a
+position is the system's dialog with "Wait for GPS" as its main answer; Go of the overview waits for the position then,
+and for the way to A.
 
-Tests: `route_draft_tests.cpp`, `route_draft_cases.cpp` with `WatchBridge_RouteDraftIsTheCore`, `PickPoint_StopLetter`,
+Tests: `route_draft_tests.cpp`, `route_draft_cases.cpp` with `WatchBridge_RouteDraftIsTheCore` and
+`WearBridge_RouteDraftIsTheCore`, `RouteDraftTest`, `RoutePointsTest`, `OpenCardTest`, `PickPoint_StopLetter`,
+`NavigatorPlannedTest.aRouteClosedLeavesItsPoints`, `aRouteLeavesThePlacesAskedFor`,
 `NavigatorPlannedTest.goingFromAMarkedStart`, `FollowedRouteTest.keepsWhetherTheStartWasMarked`,
 `ScreenLists_PlaceActions`, `NavigationScreen_LeastMoveClear`, the draft's lines and marks in `user_layer_tests.cpp`.
 
-Regression checks, on 40 and 49 mm, at 46.6335,14.2860, zoom 14.6: four points by taps, the map still; two quick taps on
-the check open no overview; B tapped, moved, the cross: it is back; a point beside the cross and one at the edge: the
+Regression checks, on 40 and 49 mm, 192 dp and xl, at 46.6335,14.2860, zoom 14.6: four points by taps, the map still;
+two quick taps on the check open no overview; B tapped, moved, the cross: it is back; a point beside the cross and one at the edge: the
 map moves a little; the route, Cancel: the points and the map as before; A tapped, "Back here": a longer route, A its
 finish; the cross with two points asks; a point in Graz without its map: "No maps", the overview offers Styria. With the
 position at 46.6320,14.2890 the way begins there and the overview's list has A and B; A's dial, "Route from": shorter by
@@ -2113,7 +2121,7 @@ position: the arrival is later, "To the start" is in the overview, the green das
 
 What the user sees: in the overview the start, the finish and "Add destination" are rows to tap. Each opens one short
 list: my location, the point at the route's other end, the map, the search, the marks. So a planned route is made one
-from the user or from any point, to any point, there and back or a round one. For now on Apple Watch only.
+from the user or from any point, to any point, there and back or a round one.
 
 | Row | What it does | Not there |
 |---|---|---|
@@ -2151,13 +2159,17 @@ Core: `route_ends.*`: `GetEndRows`, `SetRouteEnd`, `GetReversed`, `IsSamePlace`;
 watchOS: `RouteEndScreen`, `AppModel.choose`, `takeWantedEnd`, `wantedAction` (`NavigationRoute.swift`),
 `Navigator.wantedEnd`, `rows(of:canLocate:)`, `setEnd`, `nameMyPlaces`; the bridge `MWMWatchRouteEnds.h`.
 
-Wear OS: to be done; its overview has "Add destination" to the map (`nativePlaceActions` gives it as `RouteEnd::Next`).
+Wear OS: `RouteEndScreen`, `AppState.choose`, `takeWantedEnd`, `Navigator.wantedAction`; `RouteEnds.kt`
+(`Navigator.wantedEnd`, `endRows`, `setEnd`, `nameMyPlaces`, `wayFrom`); the bridge `RouteEndsNative`. The bin of an end
+is the last row of its list there, not a swipe.
 
-Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `ScreenLists_PlaceActions`,
+Tests: `route_ends_tests.cpp`, `WatchBridge_RouteEndsAreTheCore`, `WearBridge_RouteEndsAreTheCore`, `RoutePointsTest`,
+`NavigatorPlannedTest` (`theCrossOfAnEndWantedKeepsTheRoute`, `aStartWithoutAFinishWaitsForAnother`,
+`aRouteOfPointsIsTurnedByTheCore`), `ScreenLists_PlaceActions`,
 `GuidanceSimulation_RoundRouteRealMap` (a round route is not over at its start and is over at its end).
 
-Regression checks, on 40 and 49 mm, at 46.6320,14.2890: a route to 46.6345,14.2800, the finish set to my location: the
-way there and back, the place is the stop A; the finish's list has the check at my location. By points from the user to
+Regression checks, on 40 and 49 mm, 192 dp and xl, at 46.6320,14.2890: a route to 46.6345,14.2800, the finish set to my
+location: the way there and back, the place is the stop A; the finish's list has the check at my location. By points from the user to
 A and B, the finish set to my location: A and B are both stops. Then the start set to A and to my location again: A and
 B are both there. The start on the map: the card asks for it, the cross leaves the route; a place's dial has "Route
 from" in blue, it is A then and the old A is B. By points A, B, C from the user, "Add destination", the search, a water:

@@ -143,7 +143,7 @@ internal fun ListRows.shareRow(onShare: () -> Unit) {
  */
 @Composable
 private fun PlaceActions(state: AppState, place: SelectedPlace, onRoute: () -> Unit) {
-    val actions = state.placeActions
+    val actions = state.placeActions(isOnPage = true)
     val width = ACTION_BUTTON * actions.size + ACTION_GAP * (actions.size - 1)
     val isOneRow = width <= (LocalConfiguration.current.screenWidthDp * ACTIONS_WIDTH_SHARE).dp
     // With half of each gap: two rows of them are drawn smaller to be within a small round screen.
@@ -165,8 +165,8 @@ private fun PlaceActionButton(state: AppState, action: PlaceAction, place: Selec
         state.perform(action)
         if (!action.isMark) onRoute()
     }
-    val main = if (action.isMain) rememberMainAction(look.label, perform) else null
-    ActionButton(look.icon, look.label, look.tint, main, perform)
+    val main = if (state.isMain(action)) rememberMainAction(look.label, perform) else null
+    ActionButton(look.icon, look.label, state.tint(action, look), main, perform)
 }
 
 @Composable
