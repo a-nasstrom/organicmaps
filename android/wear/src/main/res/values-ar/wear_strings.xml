@@ -494,6 +494,24 @@
     <string name="watch_keep">احتفظ</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
     <string name="watch_back_at_start">عدت إلى البداية. إنهاء التمرين؟</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: what the way goes along. -->
+    <string name="watch_loop_surface">السطح</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): any. -->
+    <string name="watch_loop_surface_any">أي سطح</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by forest tracks and paths. Short. -->
+    <string name="watch_loop_surface_trails">مسارات أكثر</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by paved roads. Short. -->
+    <string name="watch_loop_surface_paved">أسفلت أكثر</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: how much the way climbs. -->
+    <string name="watch_loop_climb">الصعود</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): any. -->
+    <string name="watch_loop_climb_any">أي صعود</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a flatter way. Short. -->
+    <string name="watch_loop_climb_flatter">أكثر استواءً</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. -->
+    <string name="watch_loop_climb_hilly">مع صعود</string>
+    <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
+    <string name="watch_loop_towards">نحو نقطة على الخريطة</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
     <string name="watch_loop_direction">الاتجاه</string>
     <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
@@ -628,9 +646,9 @@
     <string name="watch_back_ask">السؤال كل مرة</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">البداية</string>
-    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
+    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and wishes. -->
     <string name="watch_loop_title">مسار دائري</string>
-    <!-- The watches: a button that looks for round trips of the chosen length and difficulty; one short word. -->
+    <!-- The watches: a button that looks for round trips of the chosen length and wishes; one short word. -->
     <string name="watch_loop_find">بحث</string>
     <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
     <string name="watch_loop_not_found">لا يوجد مسار دائري بهذا الطول هنا. جرّب طولًا آخر أو نقطة بداية أخرى.</string>

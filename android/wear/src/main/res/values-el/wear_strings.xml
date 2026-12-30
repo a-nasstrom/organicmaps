@@ -494,6 +494,24 @@
     <string name="watch_keep">Διατήρηση</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
     <string name="watch_back_at_start">Πίσω στην αφετηρία. Τέλος προπόνησης;</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: what the way goes along. -->
+    <string name="watch_loop_surface">Επιφάνεια</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): any. -->
+    <string name="watch_loop_surface_any">Οποιαδήποτε</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by forest tracks and paths. Short. -->
+    <string name="watch_loop_surface_trails">Περισσότερα μονοπάτια</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by paved roads. Short. -->
+    <string name="watch_loop_surface_paved">Περισσότερη άσφαλτος</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: how much the way climbs. -->
+    <string name="watch_loop_climb">Ανάβαση</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): any. -->
+    <string name="watch_loop_climb_any">Οποιαδήποτε</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a flatter way. Short. -->
+    <string name="watch_loop_climb_flatter">Πιο επίπεδη</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. -->
+    <string name="watch_loop_climb_hilly">Με ανηφόρες</string>
+    <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
+    <string name="watch_loop_towards">Προς ένα σημείο στον χάρτη</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
     <string name="watch_loop_direction">Κατεύθυνση</string>
     <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
@@ -628,9 +646,9 @@
     <string name="watch_back_ask">Ερώτηση κάθε φορά</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">Αφετηρία</string>
-    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
+    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and wishes. -->
     <string name="watch_loop_title">Κυκλική διαδρομή</string>
-    <!-- The watches: a button that looks for round trips of the chosen length and difficulty; one short word. -->
+    <!-- The watches: a button that looks for round trips of the chosen length and wishes; one short word. -->
     <string name="watch_loop_find">Εύρεση</string>
     <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
     <string name="watch_loop_not_found">Δεν υπάρχει κυκλική διαδρομή αυτού του μήκους εδώ. Δοκιμάστε άλλο μήκος ή αφετηρία.</string>

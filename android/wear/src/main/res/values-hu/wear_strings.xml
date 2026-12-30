@@ -494,6 +494,24 @@
     <string name="watch_keep">Megtartás</string>
     <!-- Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. -->
     <string name="watch_back_at_start">Vissza a kiindulópontnál. Befejezi az edzést?</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: what the way goes along. -->
+    <string name="watch_loop_surface">Burkolat</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): any. -->
+    <string name="watch_loop_surface_any">Bármilyen</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by forest tracks and paths. Short. -->
+    <string name="watch_loop_surface_trails">Több ösvény</string>
+    <!-- The watches: a choice of the surface (watch_loop_surface): more of the way by paved roads. Short. -->
+    <string name="watch_loop_surface_paved">Több aszfalt</string>
+    <!-- The watches: a round trip finder's setting and the title of its list: how much the way climbs. -->
+    <string name="watch_loop_climb">Emelkedés</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): any. -->
+    <string name="watch_loop_climb_any">Bármennyi</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a flatter way. Short. -->
+    <string name="watch_loop_climb_flatter">Laposabb</string>
+    <!-- The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. -->
+    <string name="watch_loop_climb_hilly">Emelkedőkkel</string>
+    <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
+    <string name="watch_loop_towards">Egy térképi pont felé</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
     <string name="watch_loop_direction">Irány</string>
     <!-- Apple Watch app: a round trip finder's choice of the direction: in any direction from the start. -->
@@ -628,9 +646,9 @@
     <string name="watch_back_ask">Kérdezzen minden alkalommal</string>
     <!-- Apple Watch app: the name of the start of a workout as a destination. -->
     <string name="watch_start_point">Kiindulópont</string>
-    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. -->
+    <!-- Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and wishes. -->
     <string name="watch_loop_title">Körtúra</string>
-    <!-- The watches: a button that looks for round trips of the chosen length and difficulty; one short word. -->
+    <!-- The watches: a button that looks for round trips of the chosen length and wishes; one short word. -->
     <string name="watch_loop_find">Keresés</string>
     <!-- Apple Watch app: shown when no round trip of the chosen length could be built around the start. -->
     <string name="watch_loop_not_found">Itt nincs ilyen hosszú körtúra. Próbáljon másik hosszt vagy kiindulópontot.</string>
