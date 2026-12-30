@@ -41,7 +41,7 @@ public:
 
   int64_t GetDataVersion() const { return m_dataVersion; }
 
-  // Children of a group; an empty id is the root.
+  // Children of a group; an empty id is the root. Without the maps of the world, as Search.
   std::vector<Node> GetChildren(std::string const & parentId) const;
   // Maps (not groups) whose localized name or id contains the query, case ignored.
   std::vector<Node> Search(std::string const & query, size_t maxCount) const;
