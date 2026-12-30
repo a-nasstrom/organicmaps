@@ -154,6 +154,18 @@ UNIT_TEST(NavigationScreen_FreeArea)
              m2::RectD(10, 10, 190, 230), ());
 }
 
+UNIT_TEST(NavigationScreen_RectIsClear)
+{
+  Screen screen{m2::RectD(0, 0, 200, 200), false, {m2::RectD(0, 150, 200, 200)}, 1};
+  TEST(IsClear(m2::RectD(0, 0, 60, 20), screen), ());
+  TEST(IsClear(m2::RectD(0, 130, 60, 150), screen), ());
+  TEST(!IsClear(m2::RectD(0, 135, 60, 155), screen), ());
+  TEST(!IsClear(m2::RectD(-1, 0, 59, 20), screen), ());
+  screen.m_isRound = true;
+  TEST(!IsClear(m2::RectD(0, 0, 60, 20), screen), ());
+  TEST(IsClear(m2::RectD(70, 10, 130, 30), screen), ());
+}
+
 UNIT_TEST(NavigationScreen_FreeAreaRound)
 {
   // The square inside the circle; a button on the rim cuts only its part inside it.

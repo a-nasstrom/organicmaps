@@ -83,6 +83,8 @@ m2::RectD GetFreeArea(Screen const & screen);
 
 // A mark at the point is seen whole and clear of every control.
 bool IsClear(m2::PointD const & point, Screen const & screen);
+// So is a label of this rect.
+bool IsClear(m2::RectD const & rect, Screen const & screen);
 
 struct Camera
 {
@@ -158,6 +160,13 @@ bool IsNameWhole(m2::PointD const & sizePx, bool isRound, double panelPx, double
 // Whether the name of a place leaves the position's mark, a circle of radiusPx, alone: the white arrow is lost on a
 // white capsule and cuts the name.
 bool IsNameClearOf(m2::PointD const & position, double radiusPx, m2::RectD const & capsule);
+
+// The position's mark with its room, a circle of this radius.
+double constexpr kPositionReachPoints = 12;
+// Both rules together, as the apps ask them of each name before they draw it: what the core places itself stands only
+// where they hold. The clock is the control over the whole top; the position is on the screen, none while not known.
+bool IsNameShown(m2::RectD const & capsule, Screen const & screen, double panelPx,
+                 std::optional<m2::PointD> const & position);
 
 // The followed position is low on the screen (GetFollowedAnchor) on an outing, a navigation or a recording alike, while
 // the map is turned along the way (IsMapTurned): the arrow looks up and more of what is ahead is seen. North up the way

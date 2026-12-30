@@ -10,7 +10,7 @@ namespace wearable
 {
 namespace
 {
-// The interface is dark over the light map too: Dark has the same colors but the position's.
+// The interface is dark over the light map too: Dark has the same colors but the position's and another way's.
 Look constexpr kLight = {
     .m_panel = 0xFF000000,
     .m_panelEdge = 0x66FFFFFF,
@@ -46,6 +46,8 @@ Look constexpr kLight = {
     .m_position = 0xFF2F7CF6,
     .m_positionRim = 0xFFFFFFFF,
     .m_progressDone = 0xFF6FA8FF,
+    .m_otherWay = 0xFF9CC3FF,
+    .m_otherWayOutline = 0xFFFFFFFF,
 };
 
 Look constexpr kDark = []
@@ -53,6 +55,9 @@ Look constexpr kDark = []
   auto look = kLight;
   look.m_position = 0xFFFFFFFF;
   look.m_positionRim = 0xFF000000;
+  // Calmer than the route on a dark map.
+  look.m_otherWay = 0xFF8FA6C8;
+  look.m_otherWayOutline = 0xFF0E1420;
   return look;
 }();
 
@@ -93,6 +98,8 @@ Look constexpr kNeonBlue = {
     .m_position = 0xFFFFFFFF,
     .m_positionRim = 0xFF010611,
     .m_progressDone = 0xFFA6FF3D,
+    .m_otherWay = 0xFF7E9C6A,
+    .m_otherWayOutline = 0xFF010611,
 };
 
 // PopkaStudio's Roadster: the route with its red outline, the black and the reds are its own. The study has no panel
@@ -132,6 +139,8 @@ Look constexpr kRoadster = {
     .m_position = 0xFFFFFFFF,
     .m_positionRim = 0xFF160303,
     .m_progressDone = 0xFFFFE2DA,
+    .m_otherWay = 0xFFB08A84,
+    .m_otherWayOutline = 0xFF160303,
 };
 }  // namespace
 

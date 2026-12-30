@@ -29,6 +29,9 @@ internal class MapFit(val host: Host) {
 
         /** The zoom button's place changed ([zoomDial]). */
         fun zoomDialMoved()
+
+        /** What lies over the map, the zoom button too, and the screen, both as the core takes them. */
+        fun controlsChanged(controls: FloatArray, screen: FloatArray)
     }
 
     // The controls but the zoom button, which comes among them (wearable::screen::GetZoomDial).
@@ -253,7 +256,10 @@ internal class MapFit(val host: Host) {
                 allControls += floatArrayOf(x - reach, y - reach, x + reach, y + reach)
             }
         }
-        if (host.widthPx > 0) freeArea = WearMapNative.nativeFreeArea(allControls, screen())
+        if (host.widthPx > 0) {
+            freeArea = WearMapNative.nativeFreeArea(allControls, screen())
+            host.controlsChanged(allControls, screen())
+        }
         if (!(dial contentEquals zoomDial)) {
             zoomDial = dial
             host.zoomDialMoved()

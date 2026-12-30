@@ -64,7 +64,8 @@ extension Navigator {
       let type = destination?.type ?? preferredType
       return MapCardContent(title: .init(text: shownLength), isNumber: true,
                             details: type == .ruler ? nil
-                              : .init(text: [climb, time].compactMap { $0 }.joined(separator: " • ")),
+                              : .init(text: otherWays.line
+                                ?? [climb, time].compactMap(\.self).joined(separator: " • ")),
                             main: type.isNavigable ? .start(type) : nil)
     }
   }
@@ -88,16 +89,24 @@ struct RouteOverviewScreen: View {
   @EnvironmentObject private var draft: RouteDraft
 
   /// Cancel, the phone's reverse, the way to the map and Go, round and small, in the list: nothing stays over the heights
-  /// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger.
+  /// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger. Once it is, the
+  /// other ways take the place of Cancel, which is the cross of the map.
   private var actions: some View {
     HStack(spacing: 0) {
       let isBuilding = navigator.phase == .building
-      Button {
-        app.goBack(from: isBuilding ? .building : .ready)
-      } label: {
-        Image(systemName: "xmark")
+      if app.mayShowOtherWays {
+        Button(action: app.showOtherWays) {
+          Image(systemName: "arrow.triangle.branch")
+        }
+        .accessibilityLabel(L("watch_other_ways"))
+      } else {
+        Button {
+          app.goBack(from: isBuilding ? .building : .ready)
+        } label: {
+          Image(systemName: "xmark")
+        }
+        .accessibilityLabel(L("cancel"))
       }
-      .accessibilityLabel(L("cancel"))
       if isBuilding || navigator.canReverse {
         Button {
           navigator.reverse()

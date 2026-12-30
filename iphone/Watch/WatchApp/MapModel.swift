@@ -952,6 +952,7 @@ final class MapModel: NSObject, ObservableObject {
   private var shownRoute: [(Double, Double)]?
   /// Its chosen start and its stops.
   private var routePoints = [(Double, Double)]()
+  private var otherWays = [WatchOtherWay]()
 
   /// When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
   private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
@@ -1310,7 +1311,29 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   func showWholeRoute() {
-    shownRoute.map(showRoute)
+    guard let shownRoute, let first = shownRoute.first, let last = shownRoute.last else { return }
+    show(shownRoute + otherWays.flatMap { WatchPolyline(coordinates: $0.latLons).latLons },
+         marks: [first, last] + routePoints)
+  }
+
+  /// Those of the planned route, shown whole with it unless the user moved the map since.
+  func setOtherWays(_ ways: [WatchOtherWay]) {
+    guard !ways.isEmpty || !otherWays.isEmpty else { return }
+    otherWays = ways
+    let core = core
+    queue.async { core.map?.setOtherWays(ways, labels: ways.map(\.label)) }
+    keepOtherWaysClear()
+    if !ways.isEmpty, fitted != nil {
+      showWholeRoute()
+    }
+    requestRender()
+  }
+
+  /// Their labels, of the controls.
+  private func keepOtherWaysClear() {
+    guard !otherWays.isEmpty, sizePx.width > 0 else { return }
+    let core = core, controls = controlsPx, size = sizePx, scale = scale
+    queue.async { core.map?.setOtherWaysControls(controls, sizePx: size, pxPerPoint: scale) }
   }
 
   /// The points of a route being built: one move of the map, the line comes where they are. Empty once it is built or
@@ -1469,6 +1492,7 @@ final class MapModel: NSObject, ObservableObject {
       return
     }
     freeAreaPx = MWMWatchMap.freeArea(controls: controlsPx, sizePx: sizePx, pxPerPoint: scale)
+    keepOtherWaysClear()
   }
 
   /// Under "my position", which is in the bar at the top.
@@ -1711,6 +1735,20 @@ final class MapModel: NSObject, ObservableObject {
   /// A tap there is on the direction's mark: on its point, or at the edge of the map.
   func isOnDirectionMark(_ point: CGPoint) -> Bool {
     direction.isTapped(at: point, radius: Self.fingertip)
+  }
+
+  /// The number of the other way a tap there means, by its label or its line.
+  func otherWay(atScreenPoint point: CGPoint) async -> Int? {
+    guard !otherWays.isEmpty, let map, let frame = layer.frame else { return nil }
+    let camera = camera, core = core
+    let coordinate = coordinate(atPointPx: CGPoint(x: point.x * scale, y: point.y * scale), map: map, camera: camera)
+    let framePointPx = framePointPx(of: coordinate, map: map, frame: frame)
+    let radiusPx = Self.fingertip * scale * pow(2, frame.camera.zoom - camera.zoom)
+    return await withCheckedContinuation { continuation in
+      queue.async {
+        continuation.resume(returning: core.map?.otherWay(atPoint: framePointPx, radiusPx: radiusPx)?.intValue)
+      }
+    }
   }
 
   func tap(atScreenPoint point: CGPoint) async -> Tap? {

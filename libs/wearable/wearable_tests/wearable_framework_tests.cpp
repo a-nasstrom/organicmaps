@@ -628,6 +628,62 @@ UNIT_TEST(WearableFramework_HeadingUpLabels)
   }
 }
 
+UNIT_TEST(WearableFramework_OtherWays)
+{
+  WearableFramework framework({});
+  FakeMeasurer const measurer;
+  Viewport const viewport{mercator::FromLatLon(53.8983673, 27.560646), 15, 416, 496};
+  auto const at = [&](float x, float y) { return framework.FromScreen(viewport, {x, y}); };
+  auto & layer = framework.GetUserLayer();
+  layer.SetRoute({at(200, 50), at(200, 450)});
+  std::vector<m2::PointD> const left = {at(200, 50), at(80, 250), at(200, 450)};
+  std::vector<m2::PointD> const right = {at(200, 50), at(320, 250), at(200, 450)};
+  layer.SetOtherWays({{left, {left}, "+9 min"}, {right, {right}, "-15 min"}});
+  framework.SetOtherWaysScreen({m2::RectD(0, 0, 416, 496), false /* isRound */, {m2::RectD(0, 0, 416, 200)}, 2});
+
+  auto const placed = framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer);
+  TEST_EQUAL(placed.m_capsules.size(), 2, ());
+  for (size_t i = 0; i < 2; ++i)
+  {
+    auto const & capsule = placed.m_capsules[i];
+    TEST_EQUAL(capsule.m_text.m_text, layer.GetOtherWays()[i].m_label, ());
+    TEST_NOT_EQUAL(capsule.m_edgeColor, 0, ());
+    TEST_GREATER_OR_EQUAL(capsule.m_rect.minY(), 200, ());
+    TEST(framework.GetOtherWayAt(viewport, capsule.m_text.m_center, 1) == i, (i));
+  }
+  TEST(!placed.m_capsules[0].m_rect.IsIntersect(placed.m_capsules[1].m_rect), ());
+
+  // Off the user, on an outing or not; placed again once they are elsewhere.
+  m2::PointF const taken = placed.m_capsules[0].m_text.m_center;
+  Outing outing{false /* isActive */, at(taken.x, taken.y), 416, false /* isRoundScreen */, {416, 496}};
+  TEST(framework.SetOuting(outing), ());
+  auto const aside = framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer).m_capsules;
+  TEST_EQUAL(aside.size(), 2, ());
+  TEST(screen::IsNameClearOf(m2::PointD(taken), 24, m2::RectD(aside[0].m_rect)), ());
+  TEST(!framework.SetOuting(outing), ());
+  outing.m_position = at(20, 480);
+  TEST(framework.SetOuting(outing), ());
+  framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer);
+  TEST(!framework.SetOuting(outing), ());
+
+  // By the line, by the finger's reach; the route is nearer; nothing there.
+  TEST(framework.GetOtherWayAt(viewport, {140, 140}, 20) == 0, ());
+  TEST(framework.GetOtherWayAt(viewport, {260, 140}, 20) == 1, ());
+  TEST(!framework.GetOtherWayAt(viewport, {195, 250}, 200), ());
+  TEST(!framework.GetOtherWayAt(viewport, {20, 20}, 40), ());
+
+  // The middle of the first one would leave no place to the other, short and all of it beside that.
+  std::vector<m2::PointD> const middle = {at(80, 210), at(80, 490)};
+  layer.SetOtherWays({{middle, {middle}, "+9 min"}, {left, {{at(80, 340), at(80, 360)}}, "-15 min"}});
+  auto const both = framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer).m_capsules;
+  TEST_EQUAL(both.size(), 2, ());
+  TEST(!both[0].m_rect.IsIntersect(both[1].m_rect), ());
+
+  layer.SetOtherWays({});
+  TEST(framework.PlaceOverlays(viewport, framework.GetVisibleTiles(viewport), measurer).m_capsules.empty(), ());
+  TEST(!framework.GetOtherWayAt(viewport, {140, 140}, 20), ());
+}
+
 UNIT_TEST(WearableFramework_Outing)
 {
   WearableFramework framework({});

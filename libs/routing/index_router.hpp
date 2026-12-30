@@ -102,6 +102,11 @@ public:
     m_onWayStartRadiusM = startM;
     m_onWayFinishRadiusM = stopsAndFinishM;
   }
+  /// To look for another way than the known ones, see EdgeEstimator::SetKnownSegments.
+  void SetKnownSegments(std::vector<Segment> const & segments, double factor)
+  {
+    m_estimator->SetKnownSegments(segments, factor);
+  }
   std::shared_ptr<NumMwmIds> const & GetNumMwmIds() const { return m_numMwmIds; }
 
   template <class T>

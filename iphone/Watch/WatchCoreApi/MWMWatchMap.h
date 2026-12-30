@@ -10,6 +10,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class MWMWatchDraftLine;
+@class MWMWatchOtherWay;
 
 /// A composed frame: its pixels, and the center's right of and below its middle.
 typedef struct
@@ -166,6 +167,14 @@ NS_SWIFT_SENDABLE
 - (void)setOutingMarksLatLons:(nullable NSData *)latLons;
 /// The approach to the route's start, drawn apart from the route (dashed green); nil clears it.
 - (void)setApproachLatLons:(nullable NSData *)latLons;
+/// The other ways beside the route, pale under it, each with its label ("+9 min") at a part of its own; none clears
+/// them.
+- (void)setOtherWays:(NSArray<MWMWatchOtherWay *> *)ways labels:(NSArray<NSString *> *)labels;
+/// The labels keep clear of the controls, as +freeAreaWithControls: has them; told each time these change while there
+/// are other ways.
+- (void)setOtherWaysControls:(NSArray<NSNumber *> *)controls
+                      sizePx:(CGSize)sizePx
+                  pxPerPoint:(double)pxPerPoint NS_SWIFT_NAME(setOtherWaysControls(_:sizePx:pxPerPoint:));
 /// The legs of a route by points, in the route's color; none clears them.
 - (void)setDraft:(NSArray<MWMWatchDraftLine *> *)lines;
 - (void)setTracks:(NSArray<MWMWatchMapTrack *> *)tracks bookmarks:(NSArray<MWMWatchMapBookmark *> *)bookmarks;
@@ -379,6 +388,10 @@ NS_SWIFT_SENDABLE
 /// on the phone's map selects what is drawn.
 - (nullable MWMWatchPlace *)placeAtPoint:(CGPoint)pointPx
                                 radiusPx:(CGFloat)radiusPx NS_SWIFT_NAME(place(atPoint:radiusPx:));
+/// The number of the other way a tap at a point of the last frame means, by its label or its line
+/// (wearable::WearableFramework::GetOtherWayAt); nil for none.
+- (nullable NSNumber *)otherWayAtPoint:(CGPoint)pointPx
+                              radiusPx:(CGFloat)radiusPx NS_SWIFT_NAME(otherWay(atPoint:radiusPx:));
 /// What the place page tells about the object of the place, nil for a mark of the user.
 - (nullable MWMWatchPlaceInfo *)infoOfPlace:(MWMWatchPlace *)place NS_SWIFT_NAME(info(of:));
 /// The link the phone shares for a place: https://omaps.app/... that opens Organic Maps or a browser.

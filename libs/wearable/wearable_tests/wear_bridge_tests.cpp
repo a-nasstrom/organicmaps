@@ -2,6 +2,7 @@
 
 #include "wearable/wearable_tests/compass_cases.hpp"
 #include "wearable/wearable_tests/loop_cases.hpp"
+#include "wearable/wearable_tests/other_ways_cases.hpp"
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
@@ -163,7 +164,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSetOuti
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(JNIEnv *, jclass, jlong);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeBuild(JNIEnv *, jclass, jlong, jint,
                                                                                jdoubleArray, jdoubleArray, jboolean,
-                                                                               jdouble, jdouble, jboolean);
+                                                                               jdouble, jdouble, jboolean, jstring);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeClear(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativePutAside(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeDropAside(JNIEnv *, jclass, jlong);
@@ -1118,8 +1119,8 @@ UNIT_TEST(WearBridge_PlannedRouteIsBackWhenAnotherIsNotBuilt)
       lats.push_back(kLat);
       lons.push_back(kLon + lon);
     }
-    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(env, nullptr, handle, type, jni.Doubles(lats),
-                                                                   jni.Doubles(lons), false, 0, 0, false);
+    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(
+        env, nullptr, handle, type, jni.Doubles(lats), jni.Doubles(lons), false, 0, 0, false, jni.String(""));
   };
   auto const data = [&]
   { return FakeJni::Bytes(Java_app_organicmaps_wear_core_RouterNative_nativeRouteData(env, nullptr, handle)); };
@@ -1193,8 +1194,8 @@ UNIT_TEST(WearBridge_FollowedRouteGoesOnWhenAnotherIsNotBuilt)
   int constexpr kRuler = 4;
   auto const build = [&](jlong handle, int type, std::vector<double> const & lats, std::vector<double> const & lons)
   {
-    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(env, nullptr, handle, type, jni.Doubles(lats),
-                                                                   jni.Doubles(lons), false, 0, 0, false);
+    return Java_app_organicmaps_wear_core_RouterNative_nativeBuild(
+        env, nullptr, handle, type, jni.Doubles(lats), jni.Doubles(lons), false, 0, 0, false, jni.String(""));
   };
   enum class Asked
   {
@@ -1686,7 +1687,7 @@ struct Labels
     auto const capsule = [&]()
     {
       auto result = label();
-      skip(3);  // the width, the height and the fill
+      skip(5);  // the width, the height, the fill and the edge's color and width
       return result;
     };
 
@@ -2184,6 +2185,83 @@ UNIT_TEST(WearBridge_LoopRequestIsTheCore)
     return wear::ToLoopRequest(type, start, meters, c.m_climb, c.m_surface, c.m_side,
                                c.m_towards.value_or(ms::LatLon(kNone, kNone)));
   });
+}
+
+// The router's bytes as they are read by the layouts of Kotlin, and as WearMap::SetOtherWays reads them.
+class OtherWaysRouter
+{
+public:
+  explicit OtherWaysRouter(wear::WearRouter & router) : m_router(router) {}
+
+  bool Build(bool isRuler, m2::PointD const & start, std::string const & knownRoads)
+  {
+    return m_router.Build(isRuler ? wear::RouteType::Ruler : wear::RouteType::Pedestrian,
+                          {start, other_ways_cases::kTo}, {}, false /* isGoingOn */,
+                          knownRoads) == routing::RouterResultCode::NoError;
+  }
+  std::string GetKnownRoads() { return m_router.GetKnownRoads(); }
+  void ClearRoute() { m_router.Clear(); }
+  bool MayHaveOtherWays() { return m_router.MayHaveOtherWays(); }
+  bool FindOtherWay() { return m_router.FindOtherWay(); }
+  std::vector<other_ways_cases::Way> GetOtherWays()
+  {
+    wear::ByteReader reader(m_router.GetOtherWays());
+    std::vector<other_ways_cases::Way> ways(static_cast<size_t>(reader.Raw<int32_t>()));
+    for (auto & way : ways)
+    {
+      way.m_line = reader.LatLons();
+      way.m_ownParts.resize(static_cast<size_t>(reader.Raw<int32_t>()));
+      for (auto & part : way.m_ownParts)
+        part = reader.LatLons();
+      way.m_moreMinutes = reader.Raw<int32_t>();
+    }
+    TEST(reader.IsEmpty(), ());
+    return ways;
+  }
+  void Choose(size_t index) { m_router.ChooseOtherWay(index); }
+  void Clear() { m_router.ClearOtherWays(); }
+  void PutAside() { m_router.PutAside(); }
+  void TakeBack() { m_router.TakeBack(); }
+  std::vector<m2::PointD> GetRoute() { return wear::ByteReader(m_router.GetRouteData()).LatLons(); }
+  double GetSeconds()
+  {
+    wear::ByteReader reader(m_router.GetRouteData());
+    reader.LatLons();
+    reader.Raw<double>();
+    return reader.Raw<double>();
+  }
+
+private:
+  wear::WearRouter & m_router;
+};
+
+UNIT_TEST(WearBridge_OtherWaysAreTheCore)
+{
+  other_ways_cases::MapFile const file;
+  wearable::WearableFramework framework({});
+  TEST(framework.RegisterMap(file.GetPath()), ());
+  wear::WearRouter router(framework.GetDataSource());
+  router.SetCountries({other_ways_cases::kCountry});
+  other_ways_cases::Test("Wear OS", OtherWaysRouter(router));
+
+  // On the map with their labels, found by a tap at them.
+  TEST(router.FindOtherWay() && router.FindOtherWay(), ());
+  wear::WearMap map(2 /* visualScale */, "en");
+  FakeMeasurer const measurer;
+  ms::LatLon const middle = mercator::ToLatLon((other_ways_cases::kFrom + other_ways_cases::kTo) / 2);
+  wear::View const view{middle.m_lat, middle.m_lon, 13.5, 454, 454};
+  map.SetOtherWaysScreen({m2::RectD(0, 0, 454, 454), true /* isRound */, {}, 2});
+  map.SetOtherWays(router.GetOtherWays(), {"+9 min", "0 min"});
+  Labels const labels(map.PlaceOverlays(view, measurer));
+  TEST_EQUAL(labels.m_capsules.size(), 2, ());
+  for (int i = 0; i < 2; ++i)
+  {
+    auto const & center = labels.m_capsules[i].m_center;
+    TEST_EQUAL(map.GetOtherWayAt(center.x, center.y, 10), i, ());
+  }
+  TEST_EQUAL(map.GetOtherWayAt(5, 5, 10), -1, ());
+  map.SetOtherWays({}, {});
+  TEST(Labels(map.PlaceOverlays(view, measurer)).m_capsules.empty(), ());
 }
 
 UNIT_TEST(WearBridge_DirectionIsTheCore)

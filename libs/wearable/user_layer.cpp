@@ -35,6 +35,9 @@ float constexpr kSelectedTrackCasing = 1.5;
 cpu_render::ColorArgb constexpr kSelectedTrackCasingColor = 0xFFFFFFFF;
 float constexpr kRouteWidth = 4;
 float constexpr kRouteOutlineWidth = 1;
+float constexpr kOtherWayWidth = 3;
+// Around an end of the route: its ring or its flag, and the position's mark at it.
+float constexpr kRouteEndRadius = 14;
 // A bookmark is a disc in its color with a white rim and a white dot inside, as Google's saved places: large
 // enough for the dot to be seen.
 float constexpr kMarkRadius = 7;
@@ -247,6 +250,9 @@ m2::RectD UserLayer::GetBounds() const
       bounds.Add(p);
     for (auto const & p : m_approach)
       bounds.Add(p);
+    for (auto const & way : m_otherWays)
+      for (auto const & p : way.m_points)
+        bounds.Add(p);
     return bounds;
   }
   for (auto const & track : m_tracks)
@@ -255,6 +261,28 @@ m2::RectD UserLayer::GetBounds() const
   for (auto const & mark : m_bookmarks)
     bounds.Add(mark.m_point);
   return bounds;
+}
+
+std::vector<m2::RectD> UserLayer::GetMarkRects(ToScreenFn const & toScreen) const
+{
+  std::vector<m2::RectD> rects;
+  auto const add = [&](m2::PointD const & point, float radius)
+  {
+    double const half = radius * m_visualScale;
+    m2::PointD const center(toScreen(point));
+    rects.emplace_back(center - m2::PointD(half, half), center + m2::PointD(half, half));
+  };
+  for (auto const & mark : m_bookmarks)
+  {
+    add(mark.m_point, (mark.m_routePoint                 ? kChosenPointRadius
+                       : mark.m_shape == MarkShape::Halo ? kHaloRadius
+                                                         : kHeartRadius) +
+                          kMarkOutlineWidth);
+  }
+  if (!m_route.empty())
+    for (auto const & point : {m_route.front(), m_route.back()})
+      add(point, kRouteEndRadius);
+  return rects;
 }
 
 void UserLayer::AddLine(std::vector<m2::PointD> const & points, cpu_render::LineStyle const & style,
@@ -410,6 +438,10 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
       }
     }
   }
+  for (auto const & [color, width] : {std::pair(m_look.m_otherWayOutline, kOtherWayWidth + 2 * kRouteOutlineWidth),
+                                      {m_look.m_otherWay, kOtherWayWidth}})
+    for (auto const & way : m_otherWays)
+      AddLine(way.m_points, MakeLineStyle(color, width * vs), clipRect, toScreen, frame);
   AddDashed(m_approach, m_look.m_approach, clipRect, toScreen, frame);
   for (auto const & line : m_breaks)
     AddDashed(line, m_look.m_approach, clipRect, toScreen, frame);

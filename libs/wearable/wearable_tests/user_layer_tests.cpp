@@ -51,6 +51,28 @@ UNIT_TEST(UserLayer_Route)
   TEST(layer.IsEmpty(), ());
 }
 
+// Pale and thinner, under the route.
+UNIT_TEST(UserLayer_OtherWays)
+{
+  UserLayer layer(1);
+  layer.SetRoute({{10, 10}, {90, 10}});
+  size_t const lines = layer.Project(kScreen, ToScreen, 14).m_lines.size();
+  layer.SetOtherWays({{{{10, 10}, {50, 60}, {90, 10}}, {{{10, 10}, {50, 60}, {90, 10}}}, "+9 min"}});
+  TEST_EQUAL(layer.GetBounds(), m2::RectD(10, 10, 90, 60), ());
+  auto const frame = layer.Project(kScreen, ToScreen, 14);
+  TEST_EQUAL(frame.m_lines.size(), lines + 2, ());
+  auto const & look = GetLook(View::Light);
+  TEST_EQUAL(frame.m_lines[0].m_style.m_color, look.m_otherWayOutline, ());
+  TEST_EQUAL(frame.m_lines[1].m_style.m_color, look.m_otherWay, ());
+  TEST_LESS(frame.m_lines[1].m_style.m_width, frame.m_lines.back().m_style.m_width, ());
+
+  // The ends of the route and a mark.
+  TEST_EQUAL(layer.GetMarkRects(ToScreen).size(), 2, ());
+
+  layer.SetOtherWays({});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), lines, ());
+}
+
 // The route, its approach and its start in the colors of the look given.
 UNIT_TEST(UserLayer_Look)
 {

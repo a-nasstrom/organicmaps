@@ -24,6 +24,10 @@ internal class PlannedRoute(
     }
 }
 
+/** The one planned now. */
+internal fun Navigator.planned(retryBuild: (() -> Unit)?) =
+    PlannedRoute(destination, stops, startPoint, course, type, PlannedRoute.Missing(missingMaps, retryBuild))
+
 /** A route is being built, on the way too: its card is on the map. */
 internal val Navigator.isBuilding: Boolean get() = phase == Navigator.Phase.BUILDING || coming != null
 

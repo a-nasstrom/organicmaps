@@ -57,6 +57,7 @@ import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
+import app.organicmaps.wear.route.canAddStop
 import app.organicmaps.wear.route.canChooseEnds
 import app.organicmaps.wear.route.canMoveStop
 import app.organicmaps.wear.route.canReverse
@@ -134,15 +135,22 @@ private fun overviewTitle(state: AppState): String {
 }
 
 // Cancel, the phone's reverse, the way to the map and Go, round and small, in the list: nothing stays over the heights
-// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger.
+// below. While the route is built all but Cancel stay, not usable: nothing moves under the finger. Once it is, the
+// other ways take the place of Cancel, which is the cross of the map.
 @Composable
 private fun Actions(state: AppState, onMap: () -> Unit) {
     val navigator = state.navigator
     val isBuilding = navigator.phase == Navigator.Phase.BUILDING
     val isReady = navigator.phase == Navigator.Phase.PREVIEW
     Row(Modifier.fillMaxWidth().padding(horizontal = ACTIONS_PADDING), Arrangement.Center) {
-        ActionCircle(R.drawable.ic_close, stringResource(R.string.cancel)) {
-            state.goBack(if (isBuilding) RouteStep.Building else RouteStep.Ready)
+        if (state.mayShowOtherWays) {
+            ActionCircle(R.drawable.ic_alt_route, stringResource(R.string.watch_other_ways)) {
+                state.showOtherWays(onMap)
+            }
+        } else {
+            ActionCircle(R.drawable.ic_close, stringResource(R.string.cancel)) {
+                state.goBack(if (isBuilding) RouteStep.Building else RouteStep.Ready)
+            }
         }
         if (isBuilding || navigator.canReverse) {
             ActionCircle(
@@ -555,7 +563,7 @@ private fun slopeColors(elevation: Elevation, type: RouteType): List<Color> {
  * the core's settings; on foot and by bicycle, flat and paved ways preferred.
  */
 @Composable
-internal fun RouteOptionsScreen() {
+internal fun RouteOptionsScreen(navigator: Navigator) {
     var changes by remember { mutableIntStateOf(0) }
     val roads =
         listOf(
@@ -566,7 +574,11 @@ internal fun RouteOptionsScreen() {
         )
     ListScreen(stringResource(R.string.driving_options_title)) {
         listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE).forEach { type ->
-            typeOptions(type, roads, changes) { changes++ }
+            typeOptions(type, roads, changes) {
+                changes++
+                // Found by the options before.
+                navigator.otherWays.drop()
+            }
         }
     }
 }

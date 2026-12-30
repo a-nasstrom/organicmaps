@@ -30,6 +30,17 @@ private fun Navigator.Point.at(place: Pair<Double, Double>) = copy(lat = place.f
 internal fun Navigator.Point.endingOn(line: FloatArray) = at(line[line.size - 2].toDouble() to line.last().toDouble())
     .copy(asked = asked ?: (lat to lon))
 
+/** "Route from": the place becomes the start; the finish waiting for it is built to. */
+internal fun Navigator.routeFrom(name: String, lat: Double, lon: Double) = setStart(Navigator.Point(name, lat, lon))
+
+internal val Navigator.canAddStop: Boolean
+    get() = phase == Navigator.Phase.PREVIEW && destination != null && !isFollowingTrack
+
+/** No more points are asked for: the route stays as it is, half of one goes. */
+internal fun Navigator.stopAsking() {
+    if (wantedEnd != null) wantedEnd = null else cancel()
+}
+
 /** Once. */
 internal fun Navigator.takePointsLeft(): RoutePoints? = pointsLeft.also { pointsLeft = null }
 

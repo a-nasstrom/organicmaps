@@ -175,14 +175,16 @@ internal class RouterThread(
 
 /**
  * On the router's thread, through the start, the stops and the finish; with a user, the approach from them;
- * [isGoingOn]: a stop skipped, the user goes on the way they go.
+ * [isGoingOn]: a stop skipped, the user goes on the way they go; [knownRoads] of a recovered route.
  */
+@Suppress("LongParameterList")
 internal fun buildRoute(
     router: Long,
     type: RouteType,
     points: List<Pair<Double, Double>>,
     user: Pair<Double, Double>?,
     isGoingOn: Boolean = false,
+    knownRoads: String = "",
 ): RouteResult = RouteResult.entries[
     RouterNative.nativeBuild(
         router,
@@ -193,6 +195,7 @@ internal fun buildRoute(
         user?.first ?: 0.0,
         user?.second ?: 0.0,
         isGoingOn,
+        knownRoads,
     ),
 ]
 
@@ -213,8 +216,9 @@ internal fun buildOnThread(
     type: RouteType,
     points: List<Pair<Double, Double>>,
     user: Pair<Double, Double>?,
+    knownRoads: String,
 ): BuildResult {
-    val code = buildRoute(router, type, points, user)
+    val code = buildRoute(router, type, points, user, knownRoads = knownRoads)
     return when (code) {
         RouteResult.SUCCESS ->
             BuildResult(

@@ -70,11 +70,15 @@ public:
   // Through the stops in their order, as the phone's route with intermediate points: the start, the stops,
   // the finish. NeedMoreMaps when it fails and maps along it are not on the watch (FindMissingMaps).
   // With the user's course (Guidance::GetOffRouteCourse), on along the way they took off the last route when that is
-  // not much longer than back.
+  // not much longer than back. The known roads (GetRoads) cost more (other_ways::kKnownFactor), not in the time told:
+  // for another way than theirs, and for its rest on the outing. Those of a map changed since are left out.
   routing::RouterResultCode Build(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
                                   std::shared_ptr<routing::Route> & route,
                                   uint32_t timeoutSeconds = kBuildTimeoutSeconds,
-                                  std::optional<double> const & course = {});
+                                  std::optional<double> const & course = {}, std::string const & knownRoads = {});
+  // The roads of the routes this builder built, a small text to be kept (other_ways::ToText). Empty when the maps
+  // changed since.
+  std::string GetRoads(std::vector<routing::Route const *> const & routes) const;
   // Straight lines through the points, as the phone's ruler: their length, without roads or maps.
   routing::RouterResultCode BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first; also those under a tap, as the phone selects

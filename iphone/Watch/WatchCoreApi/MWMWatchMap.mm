@@ -2,6 +2,7 @@
 #import "MWMWatchMapLabels+Core.h"
 #import "MWMWatchPlaceInfo+Core.h"
 #import "MWMWatchRouteDraft.h"
+#import "MWMWatchRouter.h"
 
 #import "WatchCanvas.hpp"
 
@@ -402,6 +403,27 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
 {
   [self setNeedsPlacement];
   _framework->GetUserLayer().SetApproach(latLons ? ToMercator(latLons) : std::vector<m2::PointD>());
+}
+
+- (void)setOtherWays:(NSArray<MWMWatchOtherWay *> *)ways labels:(NSArray<NSString *> *)labels
+{
+  [self setNeedsPlacement];
+  std::vector<wearable::OtherWayLine> lines;
+  for (NSUInteger i = 0; i < ways.count; ++i)
+  {
+    auto & line = lines.emplace_back();
+    line.m_points = ToMercator(ways[i].latLons);
+    for (NSData * part in ways[i].ownParts)
+      line.m_ownParts.push_back(ToMercator(part));
+    line.m_label = labels[i].UTF8String;
+  }
+  _framework->GetUserLayer().SetOtherWays(std::move(lines));
+}
+
+- (void)setOtherWaysControls:(NSArray<NSNumber *> *)controls sizePx:(CGSize)sizePx pxPerPoint:(double)pxPerPoint
+{
+  [self setNeedsPlacement];
+  _framework->SetOtherWaysScreen(MakeScreen(controls, sizePx, pxPerPoint));
 }
 
 - (BOOL)setOuting:(BOOL)isActive
@@ -815,6 +837,14 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
                                     mercator:mercator
                                   distancePx:distance
                                    featureId:nearest->m_featureId];
+}
+
+- (NSNumber *)otherWayAtPoint:(CGPoint)pointPx radiusPx:(CGFloat)radiusPx
+{
+  auto const way = _framework->GetOtherWayAt(_placedFrame.GetTilted(),
+                                             {static_cast<float>(pointPx.x), static_cast<float>(pointPx.y)},
+                                             static_cast<float>(radiusPx));
+  return way ? @(*way) : nil;
 }
 
 - (wearable::PickedPoint const &)pickUnder:(m2::PointD const &)mark

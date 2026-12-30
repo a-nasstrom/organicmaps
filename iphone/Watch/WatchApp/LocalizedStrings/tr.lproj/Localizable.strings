@@ -747,6 +747,24 @@
 /* The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. */
 "watch_loop_climb_hilly" = "Yokuşlu";
 
+/* The watches: the button of a planned route's overview: looks for other ways between the same points and shows them on the map, pale beside the route. Its name for the screen readers. */
+"watch_other_ways" = "Diğer yollar";
+
+/* The watches: the small second line of the planned route's card while its other ways (watch_other_ways) are looked for. As short as possible. */
+"watch_other_ways_search" = "Diğer yollar aranıyor…";
+
+/* The watches: in the same line for a moment when there are no other good ways. As short as possible. */
+"watch_other_ways_none" = "Başka yol yok";
+
+/* The watches, for the screen readers: another way beside the planned route, %s is how much longer it takes, for example "9 min". */
+"watch_other_way_longer" = "Başka yol, %@ daha uzun";
+
+/* The watches, for the screen readers: another way beside the planned route, %s is how much less time it takes, for example "9 min". */
+"watch_other_way_shorter" = "Başka yol, %@ daha kısa";
+
+/* The watches, for the screen readers: another way beside the planned route which takes the same time. */
+"watch_other_way_same" = "Başka yol, aynı süre";
+
 /* The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. */
 "watch_loop_towards" = "Haritadaki bir noktaya doğru";
 

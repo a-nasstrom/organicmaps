@@ -510,6 +510,18 @@
     <string name="watch_loop_climb_flatter">Раўней</string>
     <!-- The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. -->
     <string name="watch_loop_climb_hilly">З пад\'ёмамі</string>
+    <!-- The watches: the button of a planned route's overview: looks for other ways between the same points and shows them on the map, pale beside the route. Its name for the screen readers. -->
+    <string name="watch_other_ways">Іншыя шляхі</string>
+    <!-- The watches: the small second line of the planned route's card while its other ways (watch_other_ways) are looked for. As short as possible. -->
+    <string name="watch_other_ways_search">Шукаем іншыя…</string>
+    <!-- The watches: in the same line for a moment when there are no other good ways. As short as possible. -->
+    <string name="watch_other_ways_none">Іншых няма</string>
+    <!-- The watches, for the screen readers: another way beside the planned route, %s is how much longer it takes, for example "9 min". -->
+    <string name="watch_other_way_longer">Іншы шлях, даўжэй на %s</string>
+    <!-- The watches, for the screen readers: another way beside the planned route, %s is how much less time it takes, for example "9 min". -->
+    <string name="watch_other_way_shorter">Іншы шлях, карацей на %s</string>
+    <!-- The watches, for the screen readers: another way beside the planned route which takes the same time. -->
+    <string name="watch_other_way_same">Іншы шлях, столькі ж часу</string>
     <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
     <string name="watch_loop_towards">Да пункта на мапе</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->

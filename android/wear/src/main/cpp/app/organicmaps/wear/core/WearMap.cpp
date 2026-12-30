@@ -1,5 +1,6 @@
 #include "app/organicmaps/wear/core/WearMap.hpp"
 
+#include "app/organicmaps/wear/core/Bytes.hpp"
 #include "app/organicmaps/wear/core/WearCatalog.hpp"
 #include "app/organicmaps/wear/core/WearPlatform.hpp"
 
@@ -82,6 +83,8 @@ public:
     F32(static_cast<float>(capsule.m_rect.SizeX()));
     F32(static_cast<float>(capsule.m_rect.SizeY()));
     U32(capsule.m_fillColor);
+    U32(capsule.m_edgeColor);
+    F32(capsule.m_text.m_style.m_fontSize * cpu_render::kCapsuleEdgeShare);
   }
   std::vector<uint8_t> && Take() { return std::move(m_bytes); }
 
@@ -400,9 +403,9 @@ std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
 }
 
 // Moved flag, then the icons (rect in the atlas, rect on the screen), the labels (text, font size, color, halo color,
-// center, angle), the capsules (a label, width, height, fill), the badges (whether a dot, center, radius, the symbol's
-// size, fill, the symbol's color) and, after its flag, the capsule of the way's name, its center from the
-// user's position.
+// center, angle), the capsules (a label, width, height, fill, the color and the width of its edge), the badges (whether
+// a dot, center, radius, the symbol's size, fill, the symbol's color) and, after its flag, the capsule of the way's
+// name, its center from the user's position.
 std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
 {
   wearable::Frame const frame = MakeFrame(view);
@@ -630,6 +633,33 @@ void WearMap::SetApproach(std::vector<m2::PointD> && points)
 {
   m_framework.GetUserLayer().SetApproach(std::move(points));
   m_needsPlacement = true;
+}
+
+void WearMap::SetOtherWays(std::vector<uint8_t> && ways, std::vector<std::string> && labels)
+{
+  std::vector<wearable::OtherWayLine> lines;
+  if (!ways.empty())
+  {
+    ByteReader reader(std::move(ways));
+    lines.resize(static_cast<size_t>(reader.Raw<int32_t>()));
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+      lines[i].m_points = reader.LatLons();
+      lines[i].m_ownParts.resize(static_cast<size_t>(reader.Raw<int32_t>()));
+      for (auto & part : lines[i].m_ownParts)
+        part = reader.LatLons();
+      reader.Raw<int32_t>();
+      lines[i].m_label = std::move(labels[i]);
+    }
+  }
+  m_framework.GetUserLayer().SetOtherWays(std::move(lines));
+  m_needsPlacement = true;
+}
+
+int WearMap::GetOtherWayAt(float x, float y, float radiusPx) const
+{
+  auto const way = m_framework.GetOtherWayAt(m_placedFrame.GetTilted(), {x, y}, radiusPx);
+  return way ? static_cast<int>(*way) : -1;
 }
 
 void WearMap::SetOutingMarks(std::vector<m2::PointD> && marks)

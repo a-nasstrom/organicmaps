@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <unordered_set>
+#include <vector>
 
 class DataSource;
 
@@ -75,6 +77,10 @@ public:
   RoutePreferences const & GetPreferences() const { return m_preferences; }
   double GetTransitAltBoardingPenaltyS() const { return m_transitAltBoardingPenaltyS; }
 
+  /// The segments of the ways found so far, whatever their direction, cost |factor| >= 1 times more, to look for
+  /// another way: for the routing weight only (Purpose::Weight), the time told is the same. Empty: as usual.
+  void SetKnownSegments(std::vector<Segment> const & segments, double factor);
+
   /// A* heuristic: straight-line time at the maximum possible speed. Under RoadRoutingStrategy::DistanceBiased
   /// every estimator weight is >= distance / cap, so when the caller guarantees the search sees no
   /// edges priced by other models (leap edges and precomputed cross-mwm weights in
@@ -114,12 +120,15 @@ public:
 
 protected:
   /// Applies RoadRoutingStrategy::DistanceBiased to a Normal |weight|: roads not slower than the cap tie by
-  /// pure distance, slower ones keep their full cost. No-op for Purpose::ETA and RoadRoutingStrategy::Normal.
-  double ApplyStrategy(Purpose purpose, double weight, double distanceM) const
+  /// pure distance, slower ones keep their full cost. Then the known |segment| costs more, see SetKnownSegments().
+  /// No-op for Purpose::ETA, and for RoadRoutingStrategy::Normal without known segments.
+  double ApplyStrategy(Purpose purpose, Segment const & segment, double weight, double distanceM) const
   {
-    if (purpose == Purpose::Weight && m_strategy == RoadRoutingStrategy::DistanceBiased)
-      return std::max(weight, distanceM * m_distanceBiasSecPerM);
-    return weight;
+    if (purpose != Purpose::Weight)
+      return weight;
+    if (m_strategy == RoadRoutingStrategy::DistanceBiased)
+      weight = std::max(weight, distanceM * m_distanceBiasSecPerM);
+    return m_knownSegments.empty() || !IsKnown(segment) ? weight : weight * m_knownFactor;
   }
 
 private:
@@ -132,11 +141,15 @@ private:
   double m_transitAltBoardingPenaltyS = 0.0;
   RoutePreferences m_preferences;
   ServiceEndings m_serviceEndings;
+  // All of them forward.
+  std::unordered_set<Segment> m_knownSegments;
+  double m_knownFactor = 1.0;
 
   // DataSource * m_dataSourcePtr;
   // std::shared_ptr<NumMwmIds> m_numMwmIds;
   // std::unordered_map<NumMwmId, double> m_leapWeightSpeedMpS;
 
+  bool IsKnown(Segment const & segment) const;
   double ComputeDefaultLeapWeightSpeed() const;
   double GetLeapWeightSpeed(NumMwmId mwmId);
   // double LoadLeapWeightSpeed(NumMwmId mwmId);

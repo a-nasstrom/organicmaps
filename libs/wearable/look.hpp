@@ -125,6 +125,9 @@ struct Look
   Color m_positionRim;
   // The way done along the route, over m_panelEdge: brighter, to be seen on a line this thin.
   Color m_progressDone;
+  // Another way beside the route: of its hue, paler, under it.
+  Color m_otherWay;
+  Color m_otherWayOutline;
 };
 
 Look const & GetLook(View view);
