@@ -18,14 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.LocalReduceMotion
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import app.organicmaps.wear.R
 
@@ -168,7 +166,7 @@ private fun MainButton(main: MapCardContent.Main, isEnabled: Boolean, onClick: (
         MapCardContent.Main.Wait -> Ring { Waiting(it) }
 
         is MapCardContent.Main.Progress -> Ring { size ->
-            CircularProgressIndicator(progress = { main.share }, size.clearAndSetSemantics {}, strokeWidth = RING_WIDTH)
+            ProgressRing(main.share, size, strokeWidth = RING_WIDTH)
         }
 
         is MapCardContent.Main.GoOn -> MainButton(main.icon, main.label, RoundLook.Fill.ACTION, isEnabled, onClick)

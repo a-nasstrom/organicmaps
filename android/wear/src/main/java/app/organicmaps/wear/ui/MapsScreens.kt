@@ -25,7 +25,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.CircularProgressIndicatorDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
@@ -578,9 +577,9 @@ internal fun StatusIcon(
 // own color.
 @Composable
 private fun DownloadRing(progress: Float) {
-    CircularProgressIndicator(
-        progress = { progress },
-        modifier = Modifier.size(ICON),
+    ProgressRing(
+        progress,
+        Modifier.size(ICON),
         colors = ProgressIndicatorDefaults.colors(
             trackColor = MaterialTheme.colorScheme.primary.copy(alpha = RING_TRACK_ALPHA),
         ),

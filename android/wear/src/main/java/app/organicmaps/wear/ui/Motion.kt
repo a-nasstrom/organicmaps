@@ -1,5 +1,6 @@
 package app.organicmaps.wear.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
@@ -9,6 +10,9 @@ import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.CircularProgressIndicatorDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ProgressIndicatorColors
+import androidx.wear.compose.material3.ProgressIndicatorDefaults
+import androidx.wear.compose.material3.drawCircularProgressIndicator
 import app.organicmaps.wear.R
 
 /**
@@ -33,4 +37,18 @@ internal fun Waiting(
             tint = MaterialTheme.colorScheme.primary,
         )
     }
+}
+
+/**
+ * The system's ring at its share, still: by itself it glides to each new one, and a download tells them faster than
+ * that, so that the ring stood empty until its end. What is told of it is told in words beside it.
+ */
+@Composable
+internal fun ProgressRing(
+    progress: Float,
+    modifier: Modifier,
+    strokeWidth: Dp,
+    colors: ProgressIndicatorColors = ProgressIndicatorDefaults.colors(),
+) {
+    Canvas(modifier) { drawCircularProgressIndicator(progress, colors, strokeWidth) }
 }
