@@ -388,8 +388,15 @@ How every step goes:
 
 **W6. Glanceables**: a Tile (a Widget on Wear OS 7) with the next turn and what is left, complications.
 
-**W7. Before release**: baseline and startup profiles, R8, the speed of a release build on real watches (32-bit),
+**W7. Before release**: baseline and startup profiles, the speed of a release build on real watches (32-bit),
 battery per hour of navigation, the app's icon and store listing.
+
+- R8 done (2026-12-30): the Release build is shrunk, code and resources, as the phone's: the APK 63.7 → 34.5 MB, its
+  code 33.1 → 4.2 MB. `android/wear/proguard-rules.pro` keeps what C++ calls by name: a new `GetMethodID` needs a rule
+  there, and `ReleaseRulesTest` fails without it. `res/raw/keep.xml` keeps all strings: the core asks for types, units
+  and categories by name, and without it the watch shows their keys, with no error. Our class names stay readable in
+  logs and stack traces; for the rest, and for line numbers, `build/outputs/mapping/googleRelease/mapping.txt`, which
+  the App Bundle carries to Play. A change of either file is to be checked on a Release build: Debug is not shrunk.
 
 ## Parity with the Apple Watch app
 

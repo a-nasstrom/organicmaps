@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings the C++ core asks for by name (WearStrings.kt: types, units, categories, failures of downloads): R8's
+     shrinker does not see it and removes them, and the watch would show their keys instead. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/*"/>
