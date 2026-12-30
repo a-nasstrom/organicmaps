@@ -489,7 +489,7 @@ internal object WearMapNative {
      * The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off,
      * 1 coarse, 2 browse, 3 precise), meters between positions, background location (0 or 1), compass (0 or 1),
      * degrees of a turn before the compass reports it, the map drawn (0 or 1), the least seconds between frames,
-     * each position's accuracy followed without the filter (0 or 1).
+     * each position's accuracy followed without the filter (0 or 1), the map rests behind a dialog (0 or 1).
      * `thermal` and `gpsMode` are wearable::Thermal and wearable::GpsMode.
      */
     @Suppress("LongParameterList")
@@ -498,6 +498,7 @@ internal object WearMapNative {
         isVisible: Boolean,
         isAlwaysOn: Boolean,
         isMapShown: Boolean,
+        isMapCovered: Boolean,
         isActive: Boolean,
         isStationary: Boolean,
         isLowPower: Boolean,

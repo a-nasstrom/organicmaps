@@ -37,17 +37,24 @@ internal class Compass(
             override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
         }
 
-    /** Runs or stops by what is wanted; true when it stopped now. */
-    fun run(wanted: Boolean): Boolean {
-        if (wanted && !isRunning) {
+    // Stopped with its last look kept until the next one.
+    private var isLookKept = false
+
+    /**
+     * Runs or stops by what is wanted; true when its last look is not to be used any more: it stopped, and nothing
+     * [keepsLook], or not any longer.
+     */
+    fun run(wanted: Boolean, keepsLook: Boolean): Boolean {
+        val runs = wanted && isAvailable
+        val isLookOld = !runs && (isRunning || isLookKept)
+        if (runs && !isRunning) {
             sensors?.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
-            isRunning = true
-        } else if (!wanted && isRunning) {
+        } else if (!runs && isRunning) {
             sensors?.unregisterListener(listener)
-            isRunning = false
-            return true
         }
-        return false
+        isRunning = runs
+        isLookKept = isLookOld && keepsLook
+        return isLookOld && !keepsLook
     }
 
     private fun didUpdate(event: SensorEvent) {

@@ -17,6 +17,8 @@ internal data class PowerState(
     val isAlwaysOn: Boolean = false,
     /** The map is on the screen, not a list over it. */
     val isMapShown: Boolean = true,
+    /** A dialog is over the whole of the screen, the map or a list. */
+    val isMapCovered: Boolean = false,
     /** A navigation runs: it needs the positions with the screen off too. */
     val isActive: Boolean = false,
     val isStationary: Boolean = false,
@@ -33,6 +35,8 @@ internal data class PowerPlan(
     val minFrameIntervalSeconds: Double = 0.0,
     /** Each position's accuracy for the circle, by a request of its own without the filter. */
     val followsAccuracy: Boolean = false,
+    /** The map is behind a dialog: its last frame stays, the glides and the compass wait, the last look is kept. */
+    val mapRests: Boolean = false,
 ) {
     companion object {
         fun of(state: PowerState, power: PowerManager?): PowerPlan {
@@ -41,6 +45,7 @@ internal data class PowerPlan(
                     isVisible = state.isVisible,
                     isAlwaysOn = state.isAlwaysOn,
                     isMapShown = state.isMapShown,
+                    isMapCovered = state.isMapCovered,
                     isActive = state.isActive,
                     isStationary = state.isStationary,
                     isLowPower = power?.isPowerSaveMode == true,
@@ -55,6 +60,7 @@ internal data class PowerPlan(
                 drawsMap = values[5] != 0.0,
                 minFrameIntervalSeconds = values[6],
                 followsAccuracy = values[7] != 0.0,
+                mapRests = values[8] != 0.0,
             )
         }
 

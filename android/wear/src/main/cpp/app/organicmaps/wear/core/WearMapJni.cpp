@@ -778,25 +778,26 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFor
 
 // The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off, 1 coarse,
 // 2 browse, 3 precise), distance filter, background location, compass, heading filter, draws the map, the least
-// seconds between frames, follows the accuracy.
+// seconds between frames, follows the accuracy, the map rests.
 JNIEXPORT jdoubleArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePowerPlan(
-    JNIEnv * env, jclass, jboolean isVisible, jboolean isAlwaysOn, jboolean isMapShown, jboolean isActive,
-    jboolean isStationary, jboolean isLowPower, jint thermal, jint gpsMode)
+    JNIEnv * env, jclass, jboolean isVisible, jboolean isAlwaysOn, jboolean isMapShown, jboolean isMapCovered,
+    jboolean isActive, jboolean isStationary, jboolean isLowPower, jint thermal, jint gpsMode)
 {
   wearable::PowerState state;
   state.m_isVisible = isVisible;
   state.m_isAlwaysOn = isAlwaysOn;
   state.m_isMapShown = isMapShown;
+  state.m_isMapCovered = isMapCovered;
   state.m_isActive = isActive;
   state.m_isStationary = isStationary;
   state.m_isLowPower = isLowPower;
   state.m_thermal = static_cast<wearable::Thermal>(thermal);
   state.m_gpsMode = static_cast<wearable::GpsMode>(gpsMode);
   wearable::PowerPlan const plan = wearable::GetPowerPlan(state);
-  double const values[] = {static_cast<double>(plan.m_location),  plan.m_distanceFilterMeters,
-                           plan.m_backgroundLocation ? 1.0 : 0.0, plan.m_compass ? 1.0 : 0.0,
-                           plan.m_headingFilterDegrees,           plan.m_drawsMap ? 1.0 : 0.0,
-                           plan.m_minFrameIntervalSeconds,        plan.m_followsAccuracy ? 1.0 : 0.0};
+  double const values[] = {
+      static_cast<double>(plan.m_location), plan.m_distanceFilterMeters,        plan.m_backgroundLocation ? 1.0 : 0.0,
+      plan.m_compass ? 1.0 : 0.0,           plan.m_headingFilterDegrees,        plan.m_drawsMap ? 1.0 : 0.0,
+      plan.m_minFrameIntervalSeconds,       plan.m_followsAccuracy ? 1.0 : 0.0, plan.m_mapRests ? 1.0 : 0.0};
   jdoubleArray array = env->NewDoubleArray(std::size(values));
   env->SetDoubleArrayRegion(array, 0, std::size(values), values);
   return array;

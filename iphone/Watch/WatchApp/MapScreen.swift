@@ -89,7 +89,7 @@ struct RootScreen: View {
     }
     // Before the system's requests, whatever screen asked: the position at the first start, Health and the motion
     // when a workout needs them, one after the other.
-    .sheet(isPresented: Binding(get: { workout.isAskingHealth }, set: {
+    .questionSheet(isPresented: Binding(get: { workout.isAskingHealth }, set: {
       if !$0 {
         workout.answerHealth(allow: false)
       }
@@ -104,8 +104,9 @@ struct RootScreen: View {
     })) {
       StartCountdownScreen(countdown: countdown)
     }
+    .coversMap(countdown.shown != nil)
     // A workout the killed app left: only an answer ends the question, the workout paused until then.
-    .sheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
+    .questionSheet(isPresented: Binding(get: { navigator.recovered != nil }, set: { _ in })) {
       RecoveryNote(navigator: navigator) {
         // Kept by the user's choice: its summary does not ask again whether to keep a short one.
         app.isRecoverySaved = true
@@ -115,7 +116,7 @@ struct RootScreen: View {
         }
       }
     }
-    .sheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
+    .questionSheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
       if !$0 {
         model.answerLocation(allow: false)
       }
@@ -123,7 +124,7 @@ struct RootScreen: View {
       AccessNote(image: "location.fill", color: palette.action, title: L("watch_location_access_title"),
                  text: L("watch_location_access_text"), answer: model.answerLocation)
     }
-    .sheet(isPresented: $model.isTellingLocationOff) {
+    .questionSheet(isPresented: $model.isTellingLocationOff) {
       // Nothing to choose: told once.
       let isSwitchedOff = model.isLocationSwitchedOff
       QuestionScreen(image: "location.slash.fill", color: palette.accent,
@@ -143,7 +144,7 @@ struct RootScreen: View {
         model.tellLocationOffIfDenied()
       }
     }
-    .sheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth }, set: {
+    .questionSheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth }, set: {
       if !$0 {
         model.answerMotion(allow: false)
       }
@@ -153,21 +154,21 @@ struct RootScreen: View {
     }
     // Instead of the route that needs them: the maps to download, the route built when they are there. Over
     // the overview too, where another way of travel is chosen.
-    .sheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
-                                set: {
-                                  if !$0 {
-                                    navigator.dismissMissingMaps()
-                                  }
-                                })) {
+    .questionSheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
+                                        set: {
+                                          if !$0 {
+                                            navigator.dismissMissingMaps()
+                                          }
+                                        })) {
       MissingMapsScreen()
     }
-    .alert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
+    .questionAlert(navigator.errorKey.map(L) ?? "", isPresented: isShowingError) {
       Button(L("ok")) {}
     }
     // The rebuilds gave up for now (wearable::RouteRebuild): told once over whatever screen is open, as on Wear OS;
     // the watch still tries as the user moves on.
-    .alert(L(navigator.isNoMapToRebuild ? "watch_no_map_to_rebuild" : "watch_could_not_rebuild"),
-           isPresented: isTellingRebuildFailure) {
+    .questionAlert(L(navigator.isNoMapToRebuild ? "watch_no_map_to_rebuild" : "watch_could_not_rebuild"),
+                   isPresented: isTellingRebuildFailure) {
       Button(L("try_again")) { navigator.retryRebuild() }
       Button(L("ok"), role: .cancel) {}
     }
@@ -183,6 +184,7 @@ struct RootScreen: View {
     } message: {
       Text(app.phone.sentRouteSummary)
     }
+    .coversMap(app.isOfferingPhoneRoute)
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) {
       updateScreen()
@@ -474,16 +476,15 @@ struct MapScreen: View {
       }
     }
     // A free workout back at its start, as the watches offer to end a loop there.
-    .confirmationDialog(L("watch_back_at_start"), isPresented: $navigator.isOfferingEndAtStart,
-                        titleVisibility: .visible) {
+    .questionDialog(L("watch_back_at_start"), isPresented: $navigator.isOfferingEndAtStart) {
       Button(L("navigation_stop_button"), role: .destructive) { navigator.stop() }
       Button(L("cancel"), role: .cancel) {}
     }
-    .confirmationDialog(L("watch_delete_points_question"), isPresented: $draft.isAsking, titleVisibility: .visible) {
+    .questionDialog(L("watch_delete_points_question"), isPresented: $draft.isAsking) {
       Button(L("delete"), role: .destructive, action: draft.drop)
       Button(L("cancel"), role: .cancel) {}
     }
-    .confirmationDialog(L("watch_no_location"), isPresented: $draft.isAskingForStart, titleVisibility: .visible) {
+    .questionDialog(L("watch_no_location"), isPresented: $draft.isAskingForStart) {
       Button(String(format: L("watch_from_point"), "A"), action: app.buildDraftFromFirstPoint)
       Button(L("watch_wait_for_gps"), action: draft.waitForUser)
       Button(L("cancel"), role: .cancel) {}
@@ -496,6 +497,7 @@ struct MapScreen: View {
                            offersSaving: navigator.recording?.id == summary.id,
                            asksAboutShort: !app.isRecoverySaved)
     }
+    .coversMap(navigator.arrival != nil)
     // The dial's buttons come up to the clock: even an empty bar takes the taps over them.
     .toolbar(app.isPlaceDialOpen ? .hidden : .visible, for: .navigationBar)
     .toolbar {
@@ -537,7 +539,7 @@ struct MapScreen: View {
     .sheet(item: $app.placeDetails) { place in
       PlaceScreen(place: place)
     }
-    .alert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
+    .questionAlert(L("watch_iphone_not_reachable"), isPresented: $app.isPhoneStopUnreachable) {
       Button(L("ok")) {}
     }
     .modifier(LostPhoneQuestion())
@@ -698,7 +700,7 @@ private struct LostPhoneQuestion: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .alert(L("watch_iphone_not_connected"), isPresented: isAsking) {
+      .questionAlert(L("watch_iphone_not_connected"), isPresented: isAsking) {
         Button(L("watch_go_on_with_watch")) {
           phone.answerLostPhone()
           app.followPhoneRoute()

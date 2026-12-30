@@ -593,11 +593,11 @@ struct CancelDownloadDialog: ViewModifier {
     let asked = downloader.cancelling
     let isAsking = asked.map { downloader.isDownloading($0.id) } ?? false
     content
-      .confirmationDialog(asked?.name ?? "", isPresented: Binding(get: { isAsking }, set: {
+      .questionDialog(asked?.name ?? "", isPresented: Binding(get: { isAsking }, set: {
         if !$0 {
           downloader.cancelling = nil
         }
-      }), titleVisibility: .visible) {
+      })) {
         Button(L("continue_button")) {}
         Button(L("cancel_download"), role: .destructive) {
           if let asked {

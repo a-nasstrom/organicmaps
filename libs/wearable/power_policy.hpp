@@ -37,6 +37,8 @@ struct PowerState
   bool m_isAlwaysOn = false;
   // The map is on screen, not a list over it.
   bool m_isMapShown = true;
+  // A dialog is over the whole of the screen, the map or a list.
+  bool m_isMapCovered = false;
   // Navigation or a track recording runs: it needs every position, also with the screen off.
   bool m_isActive = false;
   // The user has not moved for a while (StationaryDetector).
@@ -79,6 +81,9 @@ struct PowerPlan
   // The map is drawn at all: only on a bright screen. With the wrist down (Always On) the glance is for the
   // next turn and the workout's metrics, not for a map that would only spend the battery.
   bool m_drawsMap = false;
+  // The map is behind a dialog, to be seen again at once: its last frame stays, no glides and no compass meanwhile. The
+  // last look is kept until the compass tells the new one, or the user's arrow would be a dot in between.
+  bool m_mapRests = false;
   // Seconds between frames at least; 0 for as fast as they are drawn.
   double m_minFrameIntervalSeconds = 0;
 

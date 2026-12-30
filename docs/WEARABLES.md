@@ -225,6 +225,7 @@ compass and the frame rate; the apps apply it:
 | The user | GPS | Compass | Frames |
 |---|---|---|---|
 | looks at the map | ten meters, every 10 m | on the map only | when something changes |
+| has a dialog over the whole map | as without it | off, the last look stays | the last one stays; a new position is shown at once |
 | has the wrist down (Always On) | off | off | no map: the next turn and the minutes left, each second near a turn, else every 10 s |
 | navigates or records | best, every 5 m, also in the background | on the map only | as above |
 | rests while navigating (motion and positions) | coarse, until 50 m away | | |

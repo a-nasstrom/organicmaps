@@ -616,6 +616,7 @@ private val GpsMode.hint: Int
  */
 @Composable
 internal fun AccessNoteScreen(title: String, text: String, icon: Int? = null, onAnswer: (Boolean) -> Unit) {
+    CoversMap()
     val laterLabel = stringResource(R.string.later)
     val colors = ButtonDefaults.buttonColors(containerColor = CONTINUE, contentColor = Color.White)
     ListScreen(title, answer = { MainAnswer(R.string.continue_button, { onAnswer(true) }, colors = colors) }) {

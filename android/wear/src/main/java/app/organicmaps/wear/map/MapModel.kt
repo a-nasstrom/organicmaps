@@ -5,7 +5,6 @@ import android.graphics.RectF
 import android.location.Location
 import android.os.PowerManager
 import android.os.SystemClock
-import android.view.Choreographer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -146,8 +145,7 @@ internal class MapModel(
     private var shownMapHeading = 0.0
     private val positionMarker = PositionMarker()
     private var returning: Returning? = null
-    private var isAnimating = false
-    private var lastStep = 0L
+    private val frames = FrameSteps(::step, ::stepped)
 
     private var power = PowerState()
     private var plan = PowerPlan()
@@ -171,10 +169,8 @@ internal class MapModel(
     var hasLocationAccess = false
         private set
 
-    private val choreographer = Choreographer.getInstance()
     private val compass = Compass(context, { myLocation }, ::didUpdateCompass)
 
-    private val animationStep = Choreographer.FrameCallback { step() }
     private val settle = Runnable { publish() }
     private val returnToPosition = Runnable { if (outing.isGuided && !isFollowing) showMyPosition() }
 
@@ -349,7 +345,7 @@ internal class MapModel(
             leftView = leftView.toward(Offset(x, y) - middle, 1.0)
             slide = Slide(at, leftView, to = null, flights.start)
             centerOn(at)
-            startAnimating()
+            frames.start()
         }
         publish()
     }
@@ -385,7 +381,7 @@ internal class MapModel(
     private fun glideInPlace() {
         if (!isFollowing || !fliesCamera() || widthPx == 0) return
         returning = Returning.turning(camera())
-        startAnimating()
+        frames.start()
     }
 
     fun endDrag() {
@@ -405,7 +401,7 @@ internal class MapModel(
     fun zoomBy(delta: Double) {
         fit.dropAll()
         zooming.turn(delta, fliesCamera())
-        if (zooming.isAnimating) startAnimating()
+        if (zooming.isAnimating) frames.start()
         publish()
         settleLater()
     }
@@ -531,6 +527,12 @@ internal class MapModel(
         if (!isShown) cancelPicking()
     }
 
+    /** A dialog is over the whole of the screen (MapCover): the map rests behind it. */
+    fun setMapCovered(isCovered: Boolean) {
+        power = power.copy(isMapCovered = isCovered)
+        updatePower()
+    }
+
     /** The user's latitude and longitude, null without a position. */
     fun myPosition(): Pair<Double, Double>? = myLocation?.let { it.latitude to it.longitude }
 
@@ -602,7 +604,7 @@ internal class MapModel(
         fit.dropFit()
         stopFollowing()
         slide = Slide(this.lat to this.lon, leftView, lat to lon, flights.start)
-        startAnimating()
+        frames.start()
     }
 
     fun camera(): MapCamera = navigationView().camera(lat, lon, zoom, tilt.on(heightPx))
@@ -623,7 +625,7 @@ internal class MapModel(
         val tileSize = renderer.tileSizePx
         if (fliesCamera() && widthPx > 0 && tileSize > 0) {
             returning = Returning.of(from, target, widthPx, heightPx, tileSize)
-            if (returning != null) return startAnimating()
+            if (returning != null) return frames.start()
         }
         centerOn(target)
         publish()
@@ -699,11 +701,13 @@ internal class MapModel(
 
     private fun fliesCamera(): Boolean = smoothsMovement() && !flights.areAtOnce
 
-    // The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen.
+    // The drawn position, heading and mark go to the latest ones: at once, or gliding on a bright screen. Behind a
+    // dialog at once too, but a way back to the position begun by its answer waits for the map.
     private fun moveShown() {
         positionHeading.update()
         val target = shownCoordinate()
-        if (!smoothsMovement() || target == null || shownPosition.isFarFrom(target)) {
+        val isAtOnce = !smoothsMovement() || (plan.mapRests && returning == null)
+        if (isAtOnce || target == null || shownPosition.isFarFrom(target)) {
             // Without a position the zoom goes on.
             if (!smoothsMovement()) stopAnimating()
             returning = null
@@ -713,39 +717,29 @@ internal class MapModel(
             publish()
             return
         }
-        startAnimating()
-    }
-
-    private fun startAnimating() {
-        if (isAnimating) return
-        isAnimating = true
-        lastStep = SystemClock.uptimeMillis()
-        choreographer.postFrameCallback(animationStep)
+        frames.start()
     }
 
     private fun stopAnimating() {
-        if (!isAnimating) return
-        isAnimating = false
-        zooming.end()
-        choreographer.removeFrameCallback(animationStep)
+        if (frames.isRunning) zooming.end()
+        frames.stop()
     }
 
-    // A step of the glides, the return and the zoom at the screen's rate while any goes on.
-    private fun step() {
-        val now = SystemClock.uptimeMillis()
-        val seconds = (now - lastStep) / MS_PER_S
+    // A step of the glides, the return and the zoom; true while any goes on.
+    private fun step(now: Long, seconds: Double): Boolean {
         val glided = stepShown(seconds)
-        lastStep = now
         // All stepped every frame: the zoom, the slide and the tilt go on together.
         val zoomedAndSlid = zooming.step(now, seconds) and stepSlide(now) and tilt.step(seconds)
         val returned = (returning?.share ?: 1.0) >= 1.0
         val shown = shownPosition.place
         if (isFollowing && shown != null) centerOn(returning?.center(shown.first, shown.second) ?: shown)
         if (returned) returning = null
-        isAnimating = !(glided && returned && zoomedAndSlid)
-        if (isAnimating) choreographer.postFrameCallback(animationStep)
+        return !(glided && returned && zoomedAndSlid)
+    }
+
+    private fun stepped() {
         publish()
-        if (!isAnimating && zooming.isSettling) settleLater()
+        if (!frames.isRunning && zooming.isSettling) settleLater()
     }
 
     // One step of the glide; true once the drawn values are at the latest ones.
@@ -774,7 +768,7 @@ internal class MapModel(
 
     private fun animateZoom(target: Double, isByHand: Boolean = false) {
         zooming.animate(target, flights.start, isByHand)
-        startAnimating()
+        frames.start()
     }
 
     private fun updateMapHeading(force: Boolean = false) {
@@ -844,6 +838,9 @@ internal class MapModel(
         positionHeading.setDistanceFilter(if (isGpsResting) 0.0 else plan.distanceFilterMeters)
         updateLocation()
         updateCompass()
+        // Behind a dialog what glides stops where it is; once it is gone all goes on, or ends at once by its time.
+        frames.isWaiting = plan.mapRests
+        if (old.mapRests && !plan.mapRests) moveShown()
         publish()
         if (plan != old) {
             markTracker.setPlan(plan.distanceFilterMeters, isGpsResting)
@@ -872,14 +869,14 @@ internal class MapModel(
     }
 
     private fun updateCompass() {
-        // Stopped, an old look would point wrong.
-        if (compass.run(plan.compass && usesCompass && compass.isAvailable)) positionHeading.stopCompass()
+        // An old look would point wrong.
+        if (compass.run(plan.compass && usesCompass, keepsLook = plan.mapRests)) positionHeading.stopCompass()
     }
 
     // The scene of the camera now: the position over the map and the north, as updateLayer.
     private fun publish() {
-        if (tilt.aim(tiltRule, zoomTarget, fliesCamera())) startAnimating()
-        if (!aimMark()) startAnimating()
+        if (tilt.aim(tiltRule, zoomTarget, fliesCamera())) frames.start()
+        if (!aimMark()) frames.start()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
         fit.layoutChanged(isSizeChanged = false)
         // The zoom button stays where it was while the map is moved.
@@ -887,7 +884,7 @@ internal class MapModel(
         picking.setCamera(lat, lon, zoom)
         val camera = camera()
         if (north.update(-(heading ?: camera.heading), isFollowing && isMapTurned)) onButtonChanged?.invoke()
-        val moving = isDragging || isAnimating || zooming.isSettling
+        val moving = isDragging || frames.isRunning || zooming.isSettling
         val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val isMapSeen = plan.drawsMap && power.isVisible && power.isMapShown
         if (!isMapSeen || isPlaceOpen) zooming.hideRing()
