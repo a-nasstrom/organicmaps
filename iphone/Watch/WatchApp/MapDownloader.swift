@@ -92,7 +92,7 @@ final class MapDownloader: NSObject, ObservableObject {
   /// What the attempts on the servers ended with, combined by the core.
   private var attempts: [String: DownloadFailure] = [:]
   /// The sizes of the files and what came of them, for the space the downloads going on still need.
-  private var expectedBytes: [String: Int64] = [:]
+  private(set) var expectedBytes: [String: Int64] = [:]
   private var writtenBytes: [String: Int64] = [:]
   /// Of a download that lost its network: where the session continues it and how much had come. Kept in a file
   /// named by the core's partial name, which holds the version and the size of the file it belongs to, so that a
@@ -138,10 +138,22 @@ final class MapDownloader: NSObject, ObservableObject {
         writtenBytes[id] = received
       }
       let ids = Set(running.compactMap(\.taskDescription))
+      await sizeUnanswered(ids)
       await findKeptDownloads(running: ids)
       findFinishedDownloads(tasks: ids)
       // The app was closed as they moved.
       mobileDataChanged()
+    }
+  }
+
+  /// The server's answer tells the size of a file; one that waits for its network has had none.
+  private func sizeUnanswered(_ ids: Set<String>) async {
+    let unknown = ids.filter { (expectedBytes[$0] ?? 0) <= 0 }
+    guard !unknown.isEmpty else { return }
+    let sizes = await withCatalog { catalog in unknown.map { ($0, Self.size(of: $0, in: catalog)) } }
+    for (id, size) in sizes where isDownloading(id) && (expectedBytes[id] ?? 0) <= 0 {
+      objectWillChange.send()
+      expectedBytes[id] = size
     }
   }
 

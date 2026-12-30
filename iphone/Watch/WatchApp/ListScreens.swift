@@ -451,8 +451,7 @@ private struct DownloadingRow: View {
   }
 }
 
-/// The second line of a map to download where a bar shows its progress: its size, then the bar; waiting for a network
-/// or failed, the words of the rows of Maps.
+/// The second line of a map a route needs: its size, then the words of the rows of Maps.
 struct DownloadLine: View {
   @Environment(\.palette) private var palette
   let id: String
@@ -461,25 +460,10 @@ struct DownloadLine: View {
 
   var body: some View {
     let state = downloader.coreState(of: id)
-    switch state {
-    case .waiting, .failed:
-      let text = downloader.statusText(of: id)
-      MarqueeText(text: text)
-        // Another text is read from its start, not from where the last one had run to.
-        .id(text)
-        .foregroundStyle(state == .failed ? palette.danger : .secondary)
-    case .downloading, .checking:
-      ProgressView(value: progress)
-        .tint(palette.good)
-        .accessibilityLabel(L("downloading"))
-    default:
-      Text(sizeBytes.formatted(.byteCount(style: .file)))
-        .foregroundStyle(.secondary)
-    }
-  }
-
-  private var progress: Double {
-    if case .downloading(let progress) = downloader.states[id] { progress } else { 1 }
+    MarqueeText(text: state == .none ? sizeBytes.formatted(.byteCount(style: .file)) : downloader.statusText(of: id))
+      // Another text is read from its start, not from where the last one had run to; another percent goes on.
+      .id(state)
+      .foregroundStyle(state == .failed ? palette.danger : .secondary)
   }
 }
 
@@ -544,12 +528,17 @@ extension MapDownloader {
     }
   }
 
-  /// The progress, waiting for its network, or why it failed and, where a tap on the text does it, that it retries.
+  /// The progress with the size or waiting for its network, or why it failed and, where a tap on the text does it, that
+  /// it retries.
   func statusText(of id: String, tellsRetry: Bool = true) -> String {
     switch states[id] {
     case .downloading(let progress):
       let percent = "\(Int(progress * 100)) %"
-      guard coreState(of: id) == .waiting else { return percent }
+      guard coreState(of: id) == .waiting else {
+        // The size of its file, once known.
+        guard let size = expectedBytes[id], size > 0 else { return percent }
+        return "\(percent) • \(size.formatted(.byteCount(style: .file)))"
+      }
       return "\(percent) • \(L(WatchMapsCatalog.waitingKey(allowsMobileData: Self.allowsMobileData)))"
     case .checking: return "100 %"
     case .failed:

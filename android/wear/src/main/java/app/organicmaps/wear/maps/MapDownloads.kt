@@ -38,8 +38,13 @@ internal class MapDownloads(private val context: Context) {
          * `remainingBytes` to download, 0 before the worker tells. Waiting: going on, but with no network it may use
          * (the core's state), told by the string of `waitingKey`; it continues by itself when there is one again.
          */
-        data class Downloading(val progress: Float, val remainingBytes: Long = 0, val waitingKey: String? = null) :
-            State {
+        data class Downloading(
+            val progress: Float,
+            val remainingBytes: Long = 0,
+            val waitingKey: String? = null,
+            /** Of the whole file, 0 when not known yet. */
+            val sizeBytes: Long = 0,
+        ) : State {
             val isWaiting: Boolean get() = waitingKey != null
         }
 
@@ -175,7 +180,7 @@ internal class MapDownloads(private val context: Context) {
         refused = refused - id
         interrupted = interrupted - id
         failures = failures - id
-        states = states + (id to State.Downloading(0f, sizeBytes))
+        states = states + (id to State.Downloading(0f, sizeBytes, sizeBytes = sizeBytes))
         work.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.REPLACE, downloadRequest(id, allowsMobileData))
         onChanged?.invoke()
     }
@@ -282,13 +287,15 @@ internal class MapDownloads(private val context: Context) {
             if (state == CatalogNative.STATE_WAITING) CatalogNative.nativeWaitingKey(allowsMobileData) else null
         // Enqueued again for its network: where it stopped, as it is continued from there.
         if (MapDownloadWorker.KEY_PROGRESS !in info.progress.keyValueMap) {
-            val shown = states[id] as? State.Downloading ?: State.Downloading(0f, sizes[id] ?: 0)
+            val size = sizes[id] ?: 0
+            val shown = states[id] as? State.Downloading ?: State.Downloading(0f, size, sizeBytes = size)
             return shown.copy(waitingKey = waitingKey)
         }
         return State.Downloading(
             info.progress.getFloat(MapDownloadWorker.KEY_PROGRESS, 0f),
             info.progress.getLong(MapDownloadWorker.KEY_REMAINING_BYTES, 0),
             waitingKey,
+            info.progress.getLong(MapDownloadWorker.KEY_SIZE_BYTES, 0),
         )
     }
 

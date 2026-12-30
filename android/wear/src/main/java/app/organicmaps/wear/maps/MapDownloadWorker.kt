@@ -244,7 +244,9 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         val share = (progress * PERCENT).toInt()
         val remaining = total - written
         if (!CatalogNative.nativeStillFits(remaining, freeBytes(file))) throw DiskFull(missingBytes(remaining, file))
-        setProgressAsync(workDataOf(KEY_PROGRESS to progress, KEY_REMAINING_BYTES to remaining))
+        setProgressAsync(
+            workDataOf(KEY_PROGRESS to progress, KEY_REMAINING_BYTES to remaining, KEY_SIZE_BYTES to total),
+        )
         if (share % NOTIFICATION_STEP == 0) setForegroundAsync(foregroundInfo(name, share))
     }
 
@@ -301,6 +303,7 @@ internal class MapDownloadWorker(context: Context, params: WorkerParameters) : W
         const val KEY_PROGRESS = "progress"
         const val KEY_CHECKING = "checking"
         const val KEY_REMAINING_BYTES = "remainingBytes"
+        const val KEY_SIZE_BYTES = "sizeBytes"
         const val KEY_FAILURE = "failure"
         const val KEY_MISSING_BYTES = "missingBytes"
         const val MAP_EXTENSION = ".mwm"

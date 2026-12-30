@@ -598,7 +598,8 @@ private fun CancelMark() {
 }
 
 /**
- * The progress, or why it failed and, where a tap on the text does it, that it retries; the core's text for each cause.
+ * The progress and the size, or why it failed and, where a tap on the text does it, that it retries; the core's text
+ * for each cause.
  */
 internal fun statusText(
     context: Context,
@@ -609,7 +610,10 @@ internal fun statusText(
     is MapDownloads.State.Downloading -> {
         val percent = percentText(download.progress)
         // Going on without a network it may use: told so, as on watchOS.
-        download.waitingKey?.let { "$percent • ${WearStrings.localizedString(it)}" } ?: percent
+        val more =
+            download.waitingKey?.let(WearStrings::localizedString)
+                ?: download.sizeBytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
+        listOfNotNull(percent, more).joinToString(SEPARATOR)
     }
 
     MapDownloads.State.Checking -> "100 %"

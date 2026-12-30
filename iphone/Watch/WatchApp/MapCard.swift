@@ -600,7 +600,7 @@ struct OpenMapCard: View {
     switch downloader.coreState(of: id) {
     case .downloading:
       if case .downloading(let progress) = downloader.states[id] {
-        details = .init(text: "\(downloader.statusText(of: id)) • \(size)")
+        details = .init(text: downloader.statusText(of: id))
         main = .progress(progress)
       }
     case .waiting:

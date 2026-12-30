@@ -359,7 +359,6 @@ private fun mapToGetContent(state: AppState, card: OpenCard.MapToGet): MapCardCo
         below =
             when {
                 status == null || download == MapDownloads.State.Checking -> MapCardContent.Line(size)
-                isLoading -> MapCardContent.Line(status + SEPARATOR + size)
                 else -> MapCardContent.Line(status, isError = download == MapDownloads.State.Failed)
             },
         main =
