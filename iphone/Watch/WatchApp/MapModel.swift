@@ -436,6 +436,8 @@ final class MapModel: NSObject, ObservableObject {
   private var draftMarks = [WatchMapBookmark]()
   var onLocation: ((CLLocation) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
+  /// The first whole map is on screen.
+  var onDrawn: (() -> Void)?
   private var isNavigating = false
   /// A navigation or a recording goes on: the map is shown close (wearable::screen::GetGuidedZoom).
   private var isOuting: Bool { isNavigating || powerState.isActive }
@@ -1970,6 +1972,15 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// Gives the core map, once it is loaded, to what only reads its maps, aside from the drawing.
+  func withMap(_ action: @escaping (MWMWatchMap) -> Void) {
+    let core = core
+    queue.async {
+      guard let map = core.map else { return }
+      DispatchQueue.global(qos: .userInitiated).async { action(map) }
+    }
+  }
+
   private func mapsDidChange(hasMaps: Bool, countryIds: [String], versions: [String: Int64], brokenIds: Set<String>) {
     let hadMaps = self.hasMaps
     self.hasMaps = hasMaps
@@ -2733,6 +2744,8 @@ final class MapModel: NSObject, ObservableObject {
           self.needsRender = false
           self.requestRender()
         } else {
+          self.onDrawn?()
+          self.onDrawn = nil
           self.renderTilesLater()
         }
       }

@@ -270,8 +270,23 @@ final class AppModel: ObservableObject {
   /// Trails found around the user, nil while searching.
   @Published private(set) var trails: [WatchTrail]?
 
-  /// Search over the maps on the watch, once they are loaded.
+  /// Search over the maps on the watch, made once the map is drawn or a search is opened before that.
   @Published private(set) var search: WatchSearch?
+  private var isMakingSearch = false
+
+  /// Off the main thread: reading the categories takes longer than drawing the first tiles.
+  func makeSearch() {
+    guard search == nil, !isMakingSearch else { return }
+    isMakingSearch = true
+    map.withMap { [weak self] map in
+      let made = WatchSearch(map: map, languageTag: Locale.current.identifier(.bcp47))
+      DispatchQueue.main.async {
+        made.mapsChanged()
+        self?.search = made
+      }
+    }
+  }
+
   /// The last queries typed, the newest first, as the phone's search history.
   @Published private(set) var searchHistory: [String] = UserDefaults.standard.stringArray(forKey: AppModel.searchHistoryKey) ?? []
   private static let searchHistoryKey = "WatchSearchHistory"
@@ -377,15 +392,13 @@ final class AppModel: ObservableObject {
       .store(in: &subscriptions)
     map.onMapsChanged = { [weak self] core in
       guard let self else { return }
-      if search == nil {
-        search = WatchSearch(map: core.map, languageTag: Locale.current.identifier(.bcp47))
-      }
       search?.mapsChanged()
       self.navigator.mapsDidChange(core)
       draft.mapsDidChange()
       mapVersions = core.versions
       brokenMaps = core.brokenIds
     }
+    map.onDrawn = { [weak self] in self?.makeSearch() }
     downloader.onDownloaded = { [weak self] url, id in
       guard let self else { return }
       map.installMap(from: url, id: id) { [weak self] in self?.library.reloadMaps() }
