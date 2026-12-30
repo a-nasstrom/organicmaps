@@ -317,6 +317,9 @@ tile mode and the shared message fields.
     'generic/platform=watchOS Simulator' ARCHS=arm64 GCC_OPTIMIZATION_LEVEL=3 -derivedDataPath <a folder of its own>
     build`;
   - Wear OS, from `android`: `./gradlew :wear:assembleGoogleDebug -Parm64 -PoptimizedCore`.
+- **The watch app for a device**, from `iphone`: `xcodebuild -workspace ../xcode/omim.xcworkspace -scheme OMapsWatch
+  -configuration Release -destination 'generic/platform=watchOS' CODE_SIGNING_ALLOWED=NO build`. Only it builds for
+  `arm64_32`, where `CGFloat` is a `float`: errors of narrowing are not seen in the simulator's builds.
 
 ## Changes to existing upstream files ("seams")
 
