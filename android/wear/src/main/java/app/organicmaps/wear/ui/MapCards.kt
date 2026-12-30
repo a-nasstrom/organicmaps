@@ -154,7 +154,7 @@ private fun Title(title: String, modifier: Modifier) {
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(end = 8.dp).marquee().then(modifier),
+        modifier = Modifier.padding(end = 8.dp).marquee(title).then(modifier),
     )
 }
 
@@ -167,7 +167,7 @@ internal fun Subtitle(
     if (text.isEmpty()) return
     Text(
         text,
-        modifier = Modifier.marquee().then(modifier),
+        modifier = Modifier.marquee(text).then(modifier),
         style = MaterialTheme.typography.bodyExtraSmall,
         color = color,
         maxLines = 1,

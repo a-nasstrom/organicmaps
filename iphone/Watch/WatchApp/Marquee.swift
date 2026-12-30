@@ -1,26 +1,30 @@
 import SwiftUI
 
 /// One line that runs along when it does not fit, as the watch's Now Playing titles: still at the start for
-/// a moment, then round to the start again. For names and the titles of rows, in any language, rather than wrapping
-/// into several lines; what explains them is in RowText. Still in Always-On, and with Reduce Motion, cut with an
-/// ellipsis then.
+/// a moment, then once round to the start again, where it stays: a line running on and on costs as much as a moving map.
+/// It runs again when it is back in view, with other words, and after the screen was dimmed or dark. For names and the
+/// titles of rows, in any language, rather than wrapping into several lines; what explains them is in RowText. Still in
+/// Always-On, and with Reduce Motion, cut with an ellipsis then.
 struct Marquee<Content: View>: View {
   /// A line too long first shrinks down to this share of its size, then runs: a title of a tile (S15).
   var fitScale: CGFloat = 1
   /// Of a line that may not run with Reduce Motion: nil, all it takes, where it is read whole.
   var stillLines: Int? = 1
+  /// Other ones run anew (MarqueeRun.words).
+  var words = ""
   @ViewBuilder let content: Content
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+  @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var contentWidth: CGFloat = 0
   @State private var boxWidth: CGFloat = 0
-  @State private var offset: CGFloat = 0
+  @State private var place = MarqueeRun.Place()
   @State private var runCount = 0
 
   var body: some View {
     let scale = contentWidth > boxWidth + 0.5 && contentWidth > 0 ? max(fitScale, boxWidth / contentWidth) : 1
     let overflows = contentWidth * scale > boxWidth + 0.5
-    let runs = overflows && !isLuminanceReduced && !reduceMotion
+    let runs = overflows && !isLuminanceReduced && !reduceMotion && scenePhase == .active
     Group {
       if reduceMotion {
         content
@@ -40,22 +44,22 @@ struct Marquee<Content: View>: View {
         .lineLimit(1)
         .fixedSize()
         .scaleEffect(scale, anchor: .leading)
-        .offset(x: offset)
+        .offset(x: place.offset)
         // An animation cut short by a screen over the line goes on when it is back, away from the start: not of a new view.
         .id(runCount)
         // Takes what the row leaves, however long the line.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
-        .mask { MarqueeRun.Edges(isLeadingCut: runs && offset != 0, isTrailingCut: overflows) }
+        .mask { MarqueeRun.Edges(isLeadingCut: place.isCut, isTrailingCut: overflows) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
       }
     }
     // Runs only on screen: the task ends when the line goes away.
-    .task(id: runs ? contentWidth : -1) {
-      offset = 0
+    .task(id: runs ? words : nil) {
+      place = .init()
       guard runs else { return }
       runCount += 1
-      await MarqueeRun.run(by: (contentWidth + MarqueeRun.gap) * scale) { offset = $0 }
+      await MarqueeRun.run(by: (contentWidth + MarqueeRun.gap) * scale, $place)
     }
   }
 }
@@ -68,17 +72,37 @@ enum MarqueeRun {
   private static let pointsPerSecond: CGFloat = 30
   private static let pause = Duration.seconds(2)
   private static let fade: CGFloat = 8
+  private static let fadeSeconds = 0.2
 
-  /// Round after round until the task is cancelled.
-  static func run(by distance: CGFloat, setOffset: (CGFloat) -> Void) async {
+  /// Where a line is on its round.
+  struct Place {
+    var offset: CGFloat = 0
+    /// Its start is out of the box.
+    var isCut = false
+  }
+
+  /// One round.
+  static func run(by distance: CGFloat, _ place: Binding<Place>) async {
     let seconds = distance / pointsPerSecond
-    while !Task.isCancelled {
-      try? await Task.sleep(for: pause)
-      guard !Task.isCancelled else { break }
-      withAnimation(.linear(duration: seconds)) { setOffset(-distance) }
-      try? await Task.sleep(for: .seconds(seconds))
-      setOffset(0)
+    // The gap is at the box's edge then: the fade goes unseen, and the line stops as it stands.
+    let gapSeconds = gap / pointsPerSecond / 2
+    do {
+      try await Task.sleep(for: pause)
+      place.wrappedValue.isCut = true
+      withAnimation(.linear(duration: seconds)) { place.wrappedValue.offset = -distance }
+      try await Task.sleep(for: .seconds(seconds - gapSeconds))
+      place.wrappedValue.isCut = false
+      // A little longer, for the last step of the animation to be drawn.
+      try await Task.sleep(for: .seconds(gapSeconds + 0.1))
+      place.wrappedValue.offset = 0
+    } catch {
+      // Cancelled: the next task puts the line back.
     }
+  }
+
+  /// What tells a text from another: a distance or a percent that only counts on does not run each time.
+  static func words(of text: String) -> String {
+    text.filter(\.isLetter)
   }
 
   /// The mask of the line's box: fades out where the line is cut.
@@ -94,6 +118,7 @@ enum MarqueeRun {
         LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
           .frame(width: isTrailingCut ? MarqueeRun.fade : 0)
       }
+      .animation(.linear(duration: MarqueeRun.fadeSeconds), value: isLeadingCut)
     }
   }
 }
@@ -117,7 +142,7 @@ struct MarqueeText: View {
   var spoken: String?
 
   var body: some View {
-    Marquee(fitScale: fitScale, stillLines: stillLines) { Text(text) }
+    Marquee(fitScale: fitScale, stillLines: stillLines, words: MarqueeRun.words(of: text)) { Text(text) }
       .told(spoken ?? text.signsInWords)
   }
 }

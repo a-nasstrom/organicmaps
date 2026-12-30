@@ -215,7 +215,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
             maxLines = if (LocalMovesOn.current) 1 else Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.marquee(),
+            modifier = Modifier.marquee(title),
         )
         if (info != null && info.secondaryTitle.isNotEmpty()) {
             Text(
@@ -227,14 +227,15 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
         }
         // In one line as the phone's subtitle, to keep the buttons in sight.
         if (facts.isNotEmpty()) {
+            val line = facts.joinToString(SEPARATOR)
             Text(
-                facts.joinToString(SEPARATOR),
+                line,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.marquee().said(told),
+                modifier = Modifier.marquee(line).said(told),
             )
         }
         if (info != null && info.openingHours.isNotEmpty()) {

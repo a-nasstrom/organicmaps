@@ -1756,7 +1756,8 @@ Core: `voice_notices.*` (`VoiceNotices`: `SetLocale`, `SetUnits`, `GetText`, `Ge
 
 watchOS: `MWMWatchNavigationState.voiceText`, `MWMWatchRouter.setVoiceLocale`, `followsTrack`,
 `recalculatingVoiceText`, `arrivedVoiceText`; `VoiceGuide` (`AVSpeechSynthesizer`, `AVAudioSession` playback
-with voice prompts, ducking others; `WatchVoice` in UserDefaults; logged under the "voice" category);
+with voice prompts, ducking others, let go after each instruction; `WatchVoice` in UserDefaults; logged under the
+"voice" category); `audio` in `UIBackgroundModes`, which Apple asks for sounds and taps during a workout session;
 `Navigator.voice`; `SettingsScreen`; data/sound-strings bundled; strings `watch_voice`,
 `watch_voice_repeat`, `pref_tts_enable_title`.
 
@@ -2892,10 +2893,13 @@ History: step 1 of the plan.
 
 What the user sees: in the menus, the settings, the search, the route's screens and the lists a row's title and value,
 and the title of a screen or a question, stand in one line. One that does not fit runs along, still for 2 s at its
-start.
+start, once round to its start again, and stays there with its end faded.
 
 Rules:
 - One running line, not two lines: the owner's choice of 2026-12-25, the same on both watches.
+- One round, the owner's choice of 2026-12-30: a line running on and on cost 3 s of the processor a minute on the Apple
+  Watch and 6 on Wear OS. It runs again when it is back in view, with other words, and once the screen is bright again.
+  Numbers are no other words: a distance or a percent counting on does not run its line each second.
 - Wrapped are only sentences: a hint under a row (`RowHint` on Wear OS), a note in a list, the notes before the
   permissions, the notices beside the [side panel](#the-side-panel), the row of the version; and what is read whole on a
   place's page, in two lines: its coordinates and whether it is open (`WrappingText`).
@@ -2910,8 +2914,10 @@ Rules:
   to a place is of the action, the flag of the finish is of the text (green among the places ahead, and warm in the side panel's line), a removal is red, a saved place's heart is filled and red, the outline
   is of the text. On Wear OS they are named in `LocalPalette.kt`.
 
-Wear OS: `Marquee` in `ListRows.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width buttons: smaller first,
-then running. Tests: `MarqueeFadeTest`.
+Wear OS: `Marquee` in `ListRows.kt`, `MarqueeRun.kt`, `MarqueeFade.kt`; `FittingMarquee` for tiles and half-width
+buttons: smaller first, then running. Tests: `MarqueeRunTest`, `MarqueeFadeTest`.
+
+watchOS: `Marquee`, `MarqueeRun` (`Marquee.swift`), `ScreenTitle.swift`.
 
 ## Units
 
@@ -3027,7 +3033,7 @@ Rules:
 
 Wear OS: `LocalMovesOn` and `Waiting` (`Motion.kt`), provided by `WearApp`; `Modifier.marquee`; `Flights`
 (`MapCamera.kt`), `MapModel.fliesCamera`. The system's setting also sets all durations of Compose to zero, but neither
-`basicMarquee` nor the map's own steps heed it. Tests: `MapCameraTest`.
+our running lines nor the map's own steps heed it. Tests: `MapCameraTest`.
 
 watchOS: `Marquee.stillLines`, `withMotion` (`Marquee.swift`), `MapModel.fliesCamera`, `flightStart`; `SpeedDial`,
 `StartCountdownScreen`, `ScreenTitle`.

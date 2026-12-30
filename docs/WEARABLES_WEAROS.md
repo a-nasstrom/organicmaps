@@ -318,8 +318,8 @@ How every step goes:
   the shortest route; the arrival tells the way measured. Tracks of the phone come with W5, a workout's way
   with W4.
 - After W3.7, as the user asked: the next turn is told larger only shortly before it (60 m on foot, 150 m by bicycle:
-  some half a minute) and for 8 s with the voice; since stage H in the side panel, always there. Labels and titles never wrap: they run along their line as
-  long as they are seen (`Modifier.marquee()`; Compose's own stops after three rounds).
+  some half a minute) and for 8 s with the voice; since stage H in the side panel, always there. Labels and titles never wrap: they run along their line
+  (`Modifier.marquee()`), since 2026-12-30 once round.
 
 **W4. Workouts**
 

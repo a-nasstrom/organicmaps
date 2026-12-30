@@ -40,10 +40,11 @@ private struct RunningTitle: View {
   let overflow: CGFloat
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var offset: CGFloat = 0
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var place = MarqueeRun.Place()
 
   var body: some View {
-    let runs = overflow > 0.5 && !isLuminanceReduced && !reduceMotion
+    let runs = overflow > 0.5 && !isLuminanceReduced && !reduceMotion && scenePhase == .active
     if reduceMotion {
       Text(title)
         .lineLimit(1)
@@ -57,14 +58,14 @@ private struct RunningTitle: View {
       }
       .lineLimit(1)
       .fixedSize()
-      .offset(x: offset)
+      .offset(x: place.offset)
       .frame(width: width - overflow, alignment: .leading)
       .clipped()
-      .mask { MarqueeRun.Edges(isLeadingCut: offset != 0, isTrailingCut: overflow > 0.5) }
-      .task(id: runs ? width : -1) {
-        offset = 0
+      .mask { MarqueeRun.Edges(isLeadingCut: place.isCut, isTrailingCut: overflow > 0.5) }
+      .task(id: runs ? MarqueeRun.words(of: title) : nil) {
+        place = .init()
         guard runs else { return }
-        await MarqueeRun.run(by: width + MarqueeRun.gap) { offset = $0 }
+        await MarqueeRun.run(by: width + MarqueeRun.gap, $place)
       }
     }
   }
