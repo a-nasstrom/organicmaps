@@ -784,7 +784,7 @@ internal class Navigator(
             start(isByUser = false)
             return
         }
-        model.showBuilt(data, isShownWhole)
+        if (isShownWhole) showWhole() else model.fit.dropFit()
         onPointsChanged?.invoke()
         // The position came while the route was built.
         lateApproach.find()
@@ -918,7 +918,7 @@ private class PlanOnMap(private val model: MapModel) {
     /** One move of the map: the line comes where the points are. */
     fun show(points: List<Pair<Double, Double>>) {
         followsAfter = model.isFollowing || followsAfter
-        model.showAll(points.flatMap { (lat, lon) -> listOf(lat.toFloat(), lon.toFloat()) }.toFloatArray())
+        model.showAll(points.flatMap { (lat, lon) -> listOf(lat.toFloat(), lon.toFloat()) }.toFloatArray(), points)
     }
 
     fun end() {
@@ -1029,10 +1029,8 @@ internal fun showsWhole(isNewWay: Boolean, isMapSeen: Boolean, phase: Navigator.
     else -> false
 }
 
-/** The planned route on the map from its start to its finish. */
+/** The planned route on the map from its start, or the user on the way there, to its finish. */
 internal fun Navigator.showWhole() {
-    route?.let { model.showBuilt(it, isWhole = true) }
+    val line = route?.let { it.approach.line + it.line } ?: return
+    model.showAll(line, (listOfNotNull(startPoint) + stops).map { it.lat to it.lon })
 }
-
-private fun MapModel.showBuilt(route: RouteData, isWhole: Boolean) =
-    if (isWhole) showAll(route.approach.line + route.line) else fit.dropFit()

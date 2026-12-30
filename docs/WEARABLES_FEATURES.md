@@ -712,6 +712,8 @@ Rules:
   double tap shows it whole. Changed in a list over the map (a bookmark for its finish or a stop, the route's points,
   the way of travel) it is shown whole once: the change may be far from what the map shows. A place's page counts as
   the map: its place is there (`showsWhole` and `isMapSeen` in both `Navigator`s).
+- Shown whole, its ends, a chosen start and every stop are clear of the card and the buttons over the map, or, where the
+  points leave no room for that, the whole of it is in the area free of them (`screen::FitOnScreen`).
 - After leaving the route on another way, the new route goes on along it when that takes no more than 10 % and 3 minutes
   longer than back (our choice: about 250 m on foot); else back. Of 45 m along a street the route went back for 28 m of
   3.7 km. By the user's course off the route; a second build only when the first one goes back. Not over the breaks of a

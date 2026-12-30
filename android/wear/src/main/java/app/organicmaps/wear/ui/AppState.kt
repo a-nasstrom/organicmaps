@@ -43,6 +43,7 @@ import app.organicmaps.wear.route.plannedFinish
 import app.organicmaps.wear.route.removeFinish
 import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.routePoint
+import app.organicmaps.wear.route.showWhole
 import app.organicmaps.wear.showsPhoneRouteAtOnce
 import java.util.Locale
 
@@ -439,11 +440,13 @@ internal class AppState(
         if (trails.isShowing) trails.show(null)
     }
 
-    /** A route shown, not followed here (a planned one, the phone's): its line, as when it was shown. */
-    val shownRouteLine: FloatArray?
-        get() = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }?.let {
-            it.approach.line + it.line
-        } ?: drawnPhoneRoute
+    /** Shows whole again a route shown, not followed here (a planned one, the phone's); null without one. */
+    val showRouteWhole: (() -> Unit)?
+        get() = if (navigator.route != null && navigator.phase == Navigator.Phase.PREVIEW) {
+            navigator::showWhole
+        } else {
+            drawnPhoneRoute?.let { { model.showAll(it) } }
+        }
 
     /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {

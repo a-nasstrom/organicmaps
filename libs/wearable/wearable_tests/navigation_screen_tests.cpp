@@ -242,6 +242,39 @@ UNIT_TEST(NavigationScreen_FitWithControls)
                    Fit(start, finish, {start, finish}, screen, kTile, kMinZoom));
 }
 
+// A route through stops: they are clear of the controls as its ends are, on both watches.
+UNIT_TEST(NavigationScreen_FitWithStops)
+{
+  ms::LatLon const start(46.62, 14.30);
+  // The line goes nearer to the edges than the ends do: a stop low in the middle, under the bars at the ends' fit.
+  ms::LatLon const low(46.60, 14.301), left(46.615, 14.28), top(46.64, 14.299);
+  ms::LatLon const sw(46.60, 14.28), ne(46.64, 14.31);
+  std::vector<ms::LatLon> const ends = {start, {46.621, 14.31}};
+  for (auto const & screen : {WearPreview(), WatchPreview()})
+  {
+    auto const byEnds = Fit(sw, ne, ends, screen, kTile, kMinZoom);
+    TEST(!IsClear(OnScreen(low, byEnds, screen.m_rect, kTile), screen), ("The ends alone let it under the bar"));
+    auto marks = ends;
+    for (auto const & stop : {low, left, top})
+    {
+      marks.push_back(stop);
+      TestMarksClear(screen, sw, ne, marks, Fit(sw, ne, marks, screen, kTile, kMinZoom));
+    }
+
+    // Too many to find room for around the controls: all of them within the free area.
+    for (int i = 0; i <= 10; ++i)
+      for (double const lat : {46.60, 46.62, 46.64})
+        marks.emplace_back(lat, 14.28 + 0.003 * i);
+    auto const many = Fit(sw, ne, marks, screen, kTile, kMinZoom);
+    TestMarksClear(screen, sw, ne, marks, many);
+    TEST_GREATER_OR_EQUAL(many.m_zoom, Fit(sw, ne, {}, screen, kTile, kMinZoom).m_zoom - 1e-9, ());
+
+    // A stop off the road, out of the line's area.
+    ms::LatLon const off(46.65, 14.33);
+    TestMarksClear(screen, sw, off, {start, off}, Fit(sw, ne, {start, off}, screen, kTile, kMinZoom));
+  }
+}
+
 UNIT_TEST(NavigationScreen_FitAreaClear)
 {
   // Bookmarks, a track, a trail: no marks, the whole area clear of the controls, on both watches; its middle points

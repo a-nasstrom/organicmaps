@@ -93,8 +93,8 @@ struct Camera
 // The camera, north up, that shows the area between the corners whole, zoom as the watches' maps count it: pixels per
 // mercator unit = tileSizePx * 2^zoom / 360, from minZoom to kFitMaxZoom (a point is shown at it). freeArea is
 // GetFreeArea(screen).
-// - With marks (a route's start and finish): as large as the screen allows, smaller only as far as the marks need to
-//   stand clear of the controls, and never smaller than the area within the free area.
+// - With marks (a route's start, stops and finish; one off the area widens it): as large as the screen allows, smaller
+//   only as far as the marks need to stand clear of the controls, and never smaller than the area within the free area.
 // - Without marks (bookmarks, a track, a trail): all of it within the free area, clear of the controls.
 // - On an outing the map is leaned back around the screen's middle, `getTilt` tells its angle at a zoom
 //   (GetTiltDegrees): what is near comes larger, so the area is as much smaller as it needs to stay whole.

@@ -554,22 +554,23 @@ internal class MapModel(
     }
 
     /**
-     * A route on the screen, as MapModel.showRoute on watchOS: whole, its start and finish (the first and the last
-     * point) clear of the controls over the map, also when they change right after (a route's buttons come with its
-     * overview). `latLons` are latitude and longitude pairs.
+     * A route on the screen, as MapModel.showRoute on watchOS: whole, its ends (the first and the last point) and its
+     * [points], the chosen start and the stops, clear of the controls over the map, also when they change right after
+     * (a route's buttons come with its overview). `latLons` are latitude and longitude pairs.
      */
-    fun showAll(latLons: FloatArray) = showArea(latLons, ends(latLons))
+    fun showAll(latLons: FloatArray, points: List<Pair<Double, Double>> = emptyList()) =
+        showArea(latLons, ends(latLons) + points.flatMap { listOf(it.first, it.second) })
 
     /**
      * Bookmarks, a track or a trail on the screen, as MapModel.show(latLons) on watchOS: all of it clear of the
      * controls (review 6 P1-8). `latLons` are latitude and longitude pairs.
      */
-    fun showArea(latLons: FloatArray, ends: DoubleArray = DoubleArray(0)) {
+    fun showArea(latLons: FloatArray, marks: DoubleArray = DoubleArray(0)) {
         if (latLons.size < 2) return
         endPicking()
         isFollowing = false
         slide = null
-        fit.show(latLons, ends)
+        fit.show(latLons, marks)
     }
 
     /**

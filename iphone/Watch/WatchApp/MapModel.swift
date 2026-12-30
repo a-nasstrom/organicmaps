@@ -935,6 +935,8 @@ final class MapModel: NSObject, ObservableObject {
 
   /// The route on the map not followed here (one not started, or the phone's), for the double tap's overview.
   private var shownRoute: [(Double, Double)]?
+  /// Its chosen start and its stops.
+  private var routePoints = [(Double, Double)]()
 
   /// When the user zoomed last, by whatever means: the auto zoom waits (wearable::screen::GetAutoZoom).
   private var zoomedAt: TimeInterval = -.greatestFiniteMagnitude
@@ -1284,11 +1286,12 @@ final class MapModel: NSObject, ObservableObject {
     CGPoint(x: sizePx.width / scale / 2, y: sizePx.height / scale / 2)
   }
 
-  /// Shows a route whole, its start and finish (the first and the last point) clear of the controls over the map
-  /// (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its overview).
+  /// Shows a route whole, its ends (the first and the last point), its chosen start and its stops clear of the controls
+  /// over the map (wearable::screen::FitOnScreen), also when they change right after (a route's buttons come with its
+  /// overview).
   func showRoute(_ latLons: [(Double, Double)]) {
     guard let first = latLons.first, let last = latLons.last else { return }
-    show(latLons, ends: [first.0, first.1, last.0, last.1])
+    show(latLons, marks: [first, last] + routePoints)
   }
 
   func showWholeRoute() {
@@ -1300,7 +1303,8 @@ final class MapModel: NSObject, ObservableObject {
   func setPlanned(_ points: [CLLocationCoordinate2D], isWhole: Bool) {
     if !points.isEmpty, isWhole {
       followsAfterPlan = isFollowing || followsAfterPlan
-      showRoute(points.map { ($0.latitude, $0.longitude) })
+      let latLons = points.map { ($0.latitude, $0.longitude) }
+      show(latLons, marks: latLons)
       return
     }
     if points.isEmpty, followsAfterPlan, shownRoute == nil, fitted != nil {
@@ -1311,17 +1315,17 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Shows bookmarks, a track or a trail whole, all of it clear of the controls (review 6 P1-8).
   func show(_ latLons: [(Double, Double)]) {
-    show(latLons, ends: [])
+    show(latLons, marks: [])
   }
 
-  private func show(_ latLons: [(Double, Double)], ends: [Double]) {
+  private func show(_ latLons: [(Double, Double)], marks: [(Double, Double)]) {
     guard !latLons.isEmpty else { return }
     endPicking()
     stopSlide()
     let lats = latLons.map(\.0), lons = latLons.map(\.1)
     fitted = Fitted(southWest: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
                     northEast: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!),
-                    ends: ends, shownAt: ProcessInfo.processInfo.systemUptime,
+                    marks: marks.flatMap { [$0.0, $0.1] }, shownAt: ProcessInfo.processInfo.systemUptime,
                     fitAt: ProcessInfo.processInfo.systemUptime)
     focus = nil
     isFollowing = false
@@ -1339,7 +1343,7 @@ final class MapModel: NSObject, ObservableObject {
       self.fitted = fitted
     }
     let camera = map.fit(southWest: fitted.southWest, northEast: fitted.northEast,
-                         marks: fitted.ends.map { NSNumber(value: $0) }, controls: controlsPx,
+                         marks: fitted.marks.map { NSNumber(value: $0) }, controls: controlsPx,
                          freeAreaPx: freeAreaPx, sizePx: sizePx, pxPerPoint: scale, isOuting: isOuting,
                          isBicycle: zoomsAsBicycle, tiltSetting: tiltSetting)
     isFitting = true
@@ -1361,8 +1365,8 @@ final class MapModel: NSObject, ObservableObject {
   private struct Fitted {
     var southWest: CLLocationCoordinate2D
     var northEast: CLLocationCoordinate2D
-    /// The first and the last point, latitudes and longitudes: kept clear of the controls.
-    var ends: [Double]
+    /// Of a route, latitudes and longitudes: kept clear of the controls.
+    var marks: [Double]
     var shownAt: TimeInterval
     /// Fitted last: a layout still going on fits it again within a second, up to 3 s after it was shown.
     var fitAt: TimeInterval
@@ -1550,15 +1554,17 @@ final class MapModel: NSObject, ObservableObject {
   }
 
   /// `breaks` of a way back: drawn as an approach (WatchRouter.wayBackBreaks); the segments over the `ground` dashed;
-  /// `name` of a trail or a track. A new one is shown whole unless it is the route the user changed (`isWhole`).
-  func setRoute(_ state: WatchRouteState, breaks: [Double], ground: [NSNumber], name: String, isNew: Bool,
-                isWhole: Bool) {
+  /// `name` of a trail or a track; `points`, its chosen start and its stops. A new one is shown whole unless it is the
+  /// route the user changed (`isWhole`).
+  func setRoute(_ state: WatchRouteState, breaks: [Double], ground: [NSNumber], name: String,
+                points: [CLLocationCoordinate2D], isNew: Bool, isWhole: Bool) {
     let latLons = state.polyline?.coordinates
     let meters = breaks.map { NSNumber(value: $0) }
     let core = core
     queue.async { core.map?.setRouteLatLons(latLons, breaks: meters, ground: ground, name: name) }
     let startsNavigation = state.isNavigating && !isNavigating
     shownRoute = state.isNavigating ? nil : state.polyline?.latLons
+    routePoints = points.map { ($0.latitude, $0.longitude) }
     if state.isNavigating != isNavigating {
       glideInPlace()
     }

@@ -544,9 +544,10 @@ final class AppModel: ObservableObject {
         }
         lastPolyline = state.polyline
         guard let self else { return }
+        let points = isPhone ? [] : [navigator.startPoint].compactMap(\.self) + navigator.stops
         map.setRoute(state, breaks: isPhone ? [] : navigator.routeBreaks, ground: isPhone ? [] : navigator.routeGround,
-                     name: isPhone ? "" : navigator.routeName, isNew: isNew && !isRecovered,
-                     isWhole: isPhone || navigator.showsWhole)
+                     name: isPhone ? "" : navigator.routeName, points: points.map(\.coordinate),
+                     isNew: isNew && !isRecovered, isWhole: isPhone || navigator.showsWhole)
       }
       .store(in: &subscriptions)
     phone.start()

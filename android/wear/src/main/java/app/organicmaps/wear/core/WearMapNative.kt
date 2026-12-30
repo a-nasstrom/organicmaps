@@ -765,9 +765,9 @@ internal object WearMapNative {
     ): FloatArray?
 
     /**
-     * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (latitude and longitude
-     * pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen] as for [nativeFreeArea],
-     * then the tiles' size.
+     * The camera that shows the area ([bounds]: south, west, north, east) whole, the [marks] (a route's ends and stops,
+     * latitude and longitude pairs) clear of the [controls] (wearable::screen::FitOnScreen): lat, lon, zoom. [screen]
+     * as for [nativeFreeArea], then the tiles' size.
      */
     @Suppress("LongParameterList")
     @JvmStatic

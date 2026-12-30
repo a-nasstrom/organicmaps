@@ -234,7 +234,7 @@ NS_SWIFT_SENDABLE
     NS_SWIFT_NAME(zoomDial(controls:sizePx:pxPerPoint:besidePx:targetPx:circlePx:ownPlacePx:));
 
 /// The camera, north up, that shows the area between the corners whole on a screen of `sizePx`: the marks (a route's
-/// start and finish, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
+/// ends and stops, interleaved latitudes and longitudes) clear of the controls, or without marks the whole area
 /// within `freeAreaPx` (wearable::screen::FitOnScreen), on the map leaned back as +tiltOnOuting: tells.
 - (MWMWatchCamera)fitSouthWest:(CLLocationCoordinate2D)southWest
                      northEast:(CLLocationCoordinate2D)northEast
