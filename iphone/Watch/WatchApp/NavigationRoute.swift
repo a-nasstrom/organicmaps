@@ -24,7 +24,7 @@ extension Navigator {
       return .starting
     }
     if let wantedPoint {
-      return waitingDestination != nil && canLocate ? .locating : .ask(wantedPoint)
+      return waitingDestination != nil && wantedEnd == nil && canLocate ? .locating : .ask(wantedPoint)
     }
     return phase == .preview ? .ready : nil
   }
@@ -44,7 +44,9 @@ extension Navigator {
   func cardContent(of step: RouteStep) -> MapCardContent {
     switch step {
     case .ask(let kind):
-      return MapCardContent(title: .init(text: L(kind == .start ? "choose_start_location" : "choose_destination")),
+      let title = wantedEnd == .loopTowards ? "watch_loop_towards"
+        : kind == .start ? "choose_start_location" : "choose_destination"
+      return MapCardContent(title: .init(text: L(title)),
                             details: .init(text: L("watch_tap_map")),
                             main: .goOn(systemImage: "magnifyingglass", label: L("search")))
     case .locating:
@@ -444,8 +446,8 @@ struct PointLetter: View {
   }
 }
 
-/// Where an end of the planned route is taken from: the user's place, the other end, the map, the search or the marks;
-/// the core's rows (wearable::GetEndRows); the bin of the point there is.
+/// Where an end of the planned route, or the start of a round trip, is taken from: the user's place, the other end, the
+/// map, the search or the marks; the core's rows (wearable::GetEndRows); the bin of the route's point there is.
 struct RouteEndScreen: View {
   let end: WatchRouteEnd
   @Environment(\.palette) private var palette
@@ -484,7 +486,7 @@ struct RouteEndScreen: View {
 
   private var title: String {
     switch end {
-    case .start: L("choose_start_location")
+    case .start, .loopStart: L("choose_start_location")
     case .next: L("route_add_destination")
     default: L("choose_destination")
     }
@@ -516,7 +518,7 @@ extension AppModel {
       if !row.isInUse {
         navigator.setEnd(end, to: row.choice)
       }
-      path = [.routeOverview]
+      path = [end.isOfLoop ? .loop : .routeOverview]
     case .search:
       navigator.wantedEnd = end
       path.append(.search)
@@ -524,10 +526,18 @@ extension AppModel {
       navigator.wantedEnd = end
       path.append(.bookmarks)
     default:
+      chooseOnMap(end)
       // Without a finish it is asked for already: the cross ends that at once.
-      navigator.wantedEnd = end == .finish && navigator.destination == nil ? nil : end
-      path = []
+      if end == .finish, navigator.destination == nil {
+        navigator.wantedEnd = nil
+      }
     }
+  }
+
+  /// The next place chosen on the map is this end.
+  func chooseOnMap(_ end: WatchRouteEnd) {
+    navigator.wantedEnd = end
+    path = []
   }
 
   /// Without the start chosen the route is from the user; without the finish there is none, its other points are left.
@@ -543,15 +553,15 @@ extension AppModel {
 
   /// What the place shown is taken for while an end of the route is wanted.
   var wantedAction: WatchPlaceAction? {
-    guard let end = navigator.wantedEnd, navigator.canChooseEnds else { return nil }
+    guard let end = navigator.wantedEnd, navigator.canTakeWantedEnd else { return nil }
     return switch end {
-    case .start: .routeFrom
+    case .start, .loopStart: .routeFrom
     case .next: .addDestination
     default: .routeTo
     }
   }
 
-  /// The place is the end of the route wanted.
+  /// The place is the end wanted: of the route, or of a round trip, back to its settings.
   func takeWantedEnd(name: String, latitude: Double, longitude: Double) {
     guard let end = navigator.wantedEnd else { return }
     navigator.setEnd(end, to: .onMap, picked: WatchRoutePoint(name: name, coordinate: CLLocationCoordinate2D(
@@ -560,19 +570,28 @@ extension AppModel {
     // The route is of the same points and one more.
     dropPreviews()
     closePlace()
+    if end.isOfLoop {
+      path = [.loop]
+    }
   }
 }
 
+extension WatchRouteEnd {
+  /// Of a round trip to look for, not of the planned route (wearable::IsOfLoop).
+  var isOfLoop: Bool { self == .loopStart || self == .loopTowards }
+}
+
 /// A small circle of a row of buttons in a list, pressed all over its share of the row.
-private struct RowCircleStyle: ButtonStyle {
+struct RowCircleStyle: ButtonStyle {
   @Environment(\.palette) private var palette
   @Environment(\.isEnabled) private var isEnabled
   var tint: Color?
+  var sign: Color?
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.system(size: 15, weight: .semibold))
-      .foregroundStyle(palette.primaryText)
+      .foregroundStyle(sign ?? palette.primaryText)
       .frame(width: 34, height: 34)
       .background(tint ?? palette.primaryText.opacity(0.16), in: Circle())
       .opacity(isEnabled ? configuration.isPressed ? 0.6 : 1 : 0.4)
@@ -585,13 +604,14 @@ private struct RowCircleStyle: ButtonStyle {
 /// The ways of travel the watch routes, as the phone's tabs over its route planning.
 struct TypePicker: View {
   @Environment(\.palette) private var palette
+  /// The phone's on foot, by bicycle and the ruler, in its order.
+  var types = [WatchRouteType.pedestrian, .bicycle, .ruler]
   let selected: WatchRouteType
   let action: (WatchRouteType) -> Void
 
   var body: some View {
     HStack(spacing: 4) {
-      // The phone's on foot, by bicycle and the ruler, in its order.
-      ForEach([WatchRouteType.pedestrian, .bicycle, .ruler], id: \.self) { type in
+      ForEach(types, id: \.self) { type in
         Button {
           action(type)
         } label: {

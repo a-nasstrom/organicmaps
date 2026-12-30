@@ -45,6 +45,11 @@ double constexpr kSideBearing = math::pi * 40 / 180;
 // alongside counts as the same way (our choices).
 double constexpr kMaxNearShare = 0.5;
 double constexpr kNearMeters = 75;
+// What the wishes weigh beside the length and the repeated way (our choices, by the loops of a flat place, of hills and
+// around a town in Carinthia): 25 m of climb per km, or half of the way by the surface asked, weigh as much as 3/8 of
+// the length. With less the loop nearest to the length came first whatever was asked.
+double constexpr kClimbWeight = 30;
+double constexpr kSurfaceWeight = 1.5;
 // Points of the loop's shape.
 size_t constexpr kOutlinePoints = 40;
 // Routes built per direction to correct the radius by the length found.
@@ -88,23 +93,29 @@ int GetGrade(routing::VehicleType type, double lengthMeters, double ascentMeters
                                                : GetHikingGrade(lengthMeters, ascentMeters);
 }
 
-// Lower is better: how far from the length and the grade asked, and how much of the way is repeated. The
-// grade by the score itself, not its class: a harder loop of the same class is nearer to a harder grade.
-double GetPenalty(LoopRequest const & request, LoopRoute const & loop)
-{
-  double const lengthError = std::abs(loop.m_lengthMeters - request.m_lengthMeters) / request.m_lengthMeters;
-  double gradeError = 0;
-  if (request.m_grade > 0)
-  {
-    gradeError = request.m_type == routing::VehicleType::Bicycle
-                   ? GetCyclingGradeDistance(loop.m_lengthMeters, loop.m_ascentMeters, request.m_grade)
-                   : GetHikingGradeDistance(loop.m_lengthMeters, loop.m_ascentMeters, request.m_grade);
-  }
-  return 2 * lengthError + 0.5 * gradeError + 1.5 * loop.m_repeatedShare;
-}
 }  // namespace
 
 LoopGenerator::LoopGenerator(RouteBuilder & builder) : m_builder(builder) {}
+
+double LoopGenerator::GetPenalty(LoopRequest const & request, LoopRoute const & loop)
+{
+  double penalty =
+      2 * std::abs(loop.m_lengthMeters - request.m_lengthMeters) / request.m_lengthMeters + 1.5 * loop.m_repeatedShare;
+  double const climb = kClimbWeight * loop.m_ascentMeters / loop.m_lengthMeters;
+  switch (request.m_climb)
+  {
+  case LoopClimb::Any: break;
+  case LoopClimb::Flatter: penalty += climb; break;
+  case LoopClimb::Hilly: penalty -= climb; break;
+  }
+  switch (request.m_surface)
+  {
+  case LoopSurface::Any: break;
+  case LoopSurface::Trails: penalty -= kSurfaceWeight * loop.m_trailShare; break;
+  case LoopSurface::Paved: penalty -= kSurfaceWeight * loop.m_pavedShare; break;
+  }
+  return penalty;
+}
 
 std::vector<m2::PointD> LoopGenerator::GetWaypoints(m2::PointD const & start, double radiusMeters, double bearing)
 {
@@ -169,12 +180,25 @@ double LoopGenerator::GetBearing(m2::PointD const & start, std::vector<m2::Point
   }
   if (total <= 0)
     return 0;
-  m2::PointD const middle = sum / total;
+  return GetBearing(start, sum / total);
+}
+
+double LoopGenerator::GetBearing(m2::PointD const & start, m2::PointD const & to)
+{
   // Mercator's y grows to the north, as the bearing's cosine.
-  double const bearing = std::atan2(middle.x - start.x, middle.y - start.y);
+  double const bearing = std::atan2(to.x - start.x, to.y - start.y);
   // A hair west of the north is not 2π.
   double const wrapped = bearing < 0 ? bearing + 2 * math::pi : bearing;
   return wrapped < 2 * math::pi ? wrapped : 0;
+}
+
+std::optional<double> LoopGenerator::GetWantedBearing(LoopRequest const & request)
+{
+  if (request.m_towards)
+    return GetBearing(request.m_start, *request.m_towards);
+  if (request.m_side)
+    return *request.m_side * math::pi / 4;
+  return {};
 }
 
 std::vector<double> LoopGenerator::GetBearings(std::optional<double> const & bearing)
@@ -222,7 +246,7 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
     std::vector<m2::PointD> m_line;
   };
   std::vector<Found> found;
-  auto const bearings = GetBearings(request.m_bearing);
+  auto const bearings = GetBearings(GetWantedBearing(request));
   size_t const totalTries = bearings.size() * kTriesPerBearing;
   size_t tries = 0;
   for (size_t i = 0; i < bearings.size(); ++i)
@@ -260,12 +284,15 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
       loop.m_grade = GetGrade(request.m_type, loop.m_lengthMeters, loop.m_ascentMeters);
       auto const & line = route->GetPoly().GetPoints();
       loop.m_repeatedShare = GetRepeatedShare(line);
+      auto const composition = m_builder.GetComposition(*route);
+      loop.m_trailShare = composition.GetTrailShare();
+      loop.m_pavedShare = composition.GetPavedShare();
       loop.m_bearing = GetBearing(request.m_start, line);
       if (loop.m_lengthMeters <= 0)
         break;
 
       double const error = (loop.m_lengthMeters - request.m_lengthMeters) / request.m_lengthMeters;
-      if (!best || GetPenalty(request, loop) < GetPenalty(request, *best))
+      if (std::abs(error) <= kMaxLengthError && (!best || GetPenalty(request, loop) < GetPenalty(request, *best)))
       {
         loop.m_outline = GetOutline(line, kOutlinePoints);
         best = loop;
@@ -281,7 +308,7 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
       tries = (i + 1) * kTriesPerBearing;
       onProgress(static_cast<double>(tries) / totalTries);
     }
-    if (best && std::abs(best->m_lengthMeters - request.m_lengthMeters) <= kMaxLengthError * request.m_lengthMeters)
+    if (best)
       found.push_back({GetPenalty(request, *best), std::move(*best), std::move(bestLine)});
   }
 
@@ -301,5 +328,27 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
     loops.push_back(std::move(f.m_loop));
   }
   return loops;
+}
+
+std::string DebugPrint(LoopClimb climb)
+{
+  switch (climb)
+  {
+  case LoopClimb::Any: return "Any";
+  case LoopClimb::Flatter: return "Flatter";
+  case LoopClimb::Hilly: return "Hilly";
+  }
+  UNREACHABLE();
+}
+
+std::string DebugPrint(LoopSurface surface)
+{
+  switch (surface)
+  {
+  case LoopSurface::Any: return "Any";
+  case LoopSurface::Trails: return "Trails";
+  case LoopSurface::Paved: return "Paved";
+  }
+  UNREACHABLE();
 }
 }  // namespace wearable

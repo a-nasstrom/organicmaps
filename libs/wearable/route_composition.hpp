@@ -51,14 +51,22 @@ struct RouteComposition
 
   std::array<double, static_cast<size_t>(Surface::Count)> m_surfaceMeters{};
   std::array<double, static_cast<size_t>(Way::Count)> m_wayMeters{};
+  // Of them by trails (IsTrail).
+  double m_trailMeters = 0;
 
   double GetTotalMeters() const;
+  // Of the whole way, 0 of an empty one.
+  double GetTrailShare() const;
+  // By both the paved surfaces.
+  double GetPavedShare() const;
 
   // A road by its types' names, as the classificator reads them ("highway-track", "psurface-unpaved_good").
   // Without a surface mapped (our choice, by what such ways mostly are): tracks and paths unpaved, the rest
   // paved.
   static Surface GetSurface(std::vector<std::string> const & types);
   static Way GetWay(std::vector<std::string> const & types);
+  // A track or a path without pavement: a forest track is a trail, a path of asphalt is not.
+  static bool IsTrail(std::vector<std::string> const & types);
 };
 
 std::string DebugPrint(RouteComposition::Surface surface);

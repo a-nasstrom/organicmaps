@@ -1,6 +1,7 @@
 #include "testing/testing.hpp"
 
 #include "wearable/wearable_tests/compass_cases.hpp"
+#include "wearable/wearable_tests/loop_cases.hpp"
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
@@ -49,6 +50,10 @@
 // Mutations tried, each failing these tests (2026-12-21): the motion flag inverted in setMotionStill:; the latitude
 // and the longitude swapped in addLocation:; tick not ticking; ascent and descent swapped in the snapshot; the
 // OffRoute notice mapped to BackOnRoute in MWMWatchNavigationState.
+
+@interface MWMWatchLoopRequest (Parity)
+- (wearable::LoopRequest)coreRequest;
+@end
 
 @interface MWMWatchNavigationState (Parity)
 - (instancetype)initWithState:(wearable::RouteFollower::State const &)state offRouteCount:(NSInteger)offRouteCount;
@@ -1230,6 +1235,24 @@ UNIT_TEST(WatchBridge_CompassIsTheCore)
   compass_cases::Test("watchOS", [](double north, int side) {
     return static_cast<int>([MWMWatchHeading compassSideOfNorth:north shown:side]);
   }, [](double north, int turn) { return static_cast<int>([MWMWatchHeading compassTurnOfNorth:north shown:turn]); });
+}
+
+UNIT_TEST(WatchBridge_LoopRequestIsTheCore)
+{
+  TEST_EQUAL([[MWMWatchLoopRequest alloc] init].side, -1, ("Any"));
+  loop_cases::Test("watchOS", [](loop_cases::Case const & c, ms::LatLon const & start, double meters)
+  {
+    auto * request = [[MWMWatchLoopRequest alloc] init];
+    request.type = c.m_isBicycle ? MWMWatchRouteTypeBicycle : MWMWatchRouteTypePedestrian;
+    request.start = CLLocationCoordinate2DMake(start.m_lat, start.m_lon);
+    request.lengthMeters = meters;
+    request.climb = static_cast<MWMWatchLoopClimb>(c.m_climb);
+    request.surface = static_cast<MWMWatchLoopSurface>(c.m_surface);
+    request.side = c.m_side;
+    if (c.m_towards)
+      request.towards = [[CLLocation alloc] initWithLatitude:c.m_towards->m_lat longitude:c.m_towards->m_lon];
+    return request.coreRequest;
+  });
 }
 
 UNIT_TEST(WatchBridge_PointDirection)

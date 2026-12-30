@@ -135,8 +135,9 @@ enum Screen: Hashable {
   /// The phone's lists, to get the tracks of GPX and KML files opened there.
   case importTracks
   case search
-  /// A round trip by its length and difficulty.
+  /// A round trip by its length and what is wished of it.
   case loop
+  case loopWish(LoopWish)
   /// Places found by a query: a name typed or dictated, or a category's.
   case searchResults(String, isCategory: Bool)
 }
@@ -1122,8 +1123,10 @@ final class AppModel: ObservableObject {
   /// The round trips found, kept to compare until another search, another way of travel or the start of one.
   struct FoundLoops {
     let loops: [WatchLoop]
-    /// Where they start: the user's position, or the map's center.
     let start: CLLocationCoordinate2D
+    /// The points chosen: the start, nil for the user's position, and what they go towards.
+    let chosenStart: WatchRoutePoint?
+    let towards: WatchRoutePoint?
     let type: WatchRouteType
     /// Planned last.
     var chosen: WatchLoop?
@@ -1131,18 +1134,22 @@ final class AppModel: ObservableObject {
 
   @Published var foundLoops: FoundLoops?
 
-  /// A round trip found by its length and grade, planned as a route through its points back to its start:
-  /// from the user, or from the point it was found from.
-  func follow(_ loop: WatchLoop, from start: CLLocationCoordinate2D, type: WatchRouteType) {
+  /// One of the round trips found, planned as a route through its points back to its start: from the user, or from the
+  /// point it was found from, the way there being the approach.
+  func follow(_ loop: WatchLoop, of found: FoundLoops) {
     let name = L("watch_loop_title")
-    let isUser = map.myLocation.map { $0.distance(from: CLLocation(latitude: start.latitude, longitude: start.longitude)) < 1 }
-      ?? false
-    navigator.setStart(isUser ? nil : Navigator.Stop(name: name, coordinate: start))
+    let start = found.start
+    let isUser = found.chosenStart == nil && map.myLocation.map {
+      $0.distance(from: CLLocation(latitude: start.latitude, longitude: start.longitude)) < 1
+    } == true
+    // Without a name, by its coordinates, as the other points of a route.
+    let startName = found.chosenStart.map { $0.name.isEmpty ? Self.coordinatesText(start) : $0.name } ?? name
+    navigator.setStart(isUser ? nil : Navigator.Stop(name: startName, coordinate: start))
     // Called by the street or the town there, as a stop chosen on the map is called by its place.
     let stops = zip(loop.waypoints, loop.waypointNames).map { point, name in
       Navigator.Stop(name: name, coordinate: point.coordinate)
     }
-    navigator.build(to: Navigator.Destination(name: name, coordinate: start, type: type),
+    navigator.build(to: Navigator.Destination(name: name, coordinate: start, type: found.type),
                     from: isUser ? map.myLocation : CLLocation(latitude: start.latitude, longitude: start.longitude),
                     stops: stops, loop: loop)
     // Its card is the one on the map.
@@ -1223,14 +1230,16 @@ final class AppModel: ObservableObject {
   /// told and nothing changes.
   func route(to trail: WatchTrail) {
     path.removeAll()
-    let isEnd = wantedAction != nil
+    let isEnd = wantedAction != nil, isOfLoop = navigator.wantedEnd?.isOfLoop == true
     Task {
       let point = await navigator.point(of: trail, from: navigator.wayFrom ?? map.center)
       // Its card closed or another's meanwhile.
       guard let point, trailPreview?.trail === trail, navigator.changeDestination(to: trail, at: point) else { return }
       isEnd ? dropPreviews() : dropShown()
       closePlace()
-      if navigator.phase == .building {
+      if isOfLoop {
+        path = [.loop]
+      } else if navigator.phase == .building {
         plannedTrail = trail
       }
     }

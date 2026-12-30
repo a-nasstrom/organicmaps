@@ -153,9 +153,9 @@ private val LocalRoundItem = compositionLocalOf<RoundItem?> { null }
 
 /**
  * A line of a list's item without a surface of the system's: drawn smaller near the rim of a round screen, so that it
- * is not cut there. Outside a list and on a square screen, as it is.
+ * is not cut there, its [corner]s round. Outside a list and on a square screen, as it is.
  */
-internal fun Modifier.withinScreen(): Modifier = composed {
+internal fun Modifier.withinScreen(corner: Dp = 0.dp): Modifier = composed {
     val item = LocalRoundItem.current ?: return@composed this
     val line = remember(item) { arrayOf(Offset.Zero) }
     onPlaced { placed -> item.coordinates?.let { line[0] = it.localPositionOf(placed, Offset.Zero) } }
@@ -168,7 +168,7 @@ internal fun Modifier.withinScreen(): Modifier = composed {
             val middle = itemWidth / 2f - line[0].x
             val top = itemTop + line[0].y / radius
             val bottom = top + size.height / radius
-            val scale = fitInCircle(max(middle, size.width - middle) / radius, top, bottom)
+            val scale = fitInCircle(max(middle, size.width - middle) / radius, top, bottom, corner.toPx() / radius)
             scaleX = scale
             scaleY = scale
             transformOrigin = TransformOrigin(middle / size.width, (-top / (bottom - top)).coerceIn(0f, 1f))

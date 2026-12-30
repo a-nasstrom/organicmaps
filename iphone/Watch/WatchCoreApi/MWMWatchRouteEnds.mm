@@ -11,6 +11,8 @@
 SAME_NUMBER(MWMWatchRouteEnd, wearable::RouteEnd, Start);
 SAME_NUMBER(MWMWatchRouteEnd, wearable::RouteEnd, Finish);
 SAME_NUMBER(MWMWatchRouteEnd, wearable::RouteEnd, Next);
+SAME_NUMBER(MWMWatchRouteEnd, wearable::RouteEnd, LoopStart);
+SAME_NUMBER(MWMWatchRouteEnd, wearable::RouteEnd, LoopTowards);
 SAME_NUMBER(MWMWatchEndChoice, wearable::EndChoice, MyLocation);
 SAME_NUMBER(MWMWatchEndChoice, wearable::EndChoice, OtherEnd);
 SAME_NUMBER(MWMWatchEndChoice, wearable::EndChoice, OnMap);

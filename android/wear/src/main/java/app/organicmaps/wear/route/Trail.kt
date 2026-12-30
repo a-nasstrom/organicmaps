@@ -97,14 +97,25 @@ internal class Loop(
     }
 }
 
-/** What round trip to look for. */
+/** How a round trip climbs (wearable::LoopClimb). */
+internal enum class LoopClimb { ANY, FLATTER, HILLY }
+
+/** What ways a round trip has more of (wearable::LoopSurface). */
+internal enum class LoopSurface { ANY, TRAILS, PAVED }
+
+/** What round trip to look for (wearable::LoopRequest). */
 internal data class LoopRequest(
     val type: RouteType,
     val lat: Double,
     val lon: Double,
     val meters: Double,
-    /** 0 for any difficulty. */
-    val grade: Int,
-    /** Degrees clockwise from the north; null for any direction. */
-    val bearing: Double?,
+    val climb: LoopClimb = LoopClimb.ANY,
+    val surface: LoopSurface = LoopSurface.ANY,
+    /** An eighth of the compass from the north clockwise, negative for any direction. */
+    val side: Int = -1,
+    /** The points chosen: the start at [lat] and [lon], null for the user, and what it goes towards. */
+    val ends: LoopEnds = LoopEnds(),
 )
+
+/** The points chosen for a round trip to look for: its start, null for the user, and what it goes towards. */
+internal data class LoopEnds(val start: Navigator.Point? = null, val towards: Navigator.Point? = null)

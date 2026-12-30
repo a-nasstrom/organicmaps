@@ -82,6 +82,7 @@ struct RootScreen: View {
           case .importTracks: PhoneBookmarksScreen()
           case .search: SearchScreen()
           case .loop: LoopScreen()
+          case .loopWish(let wish): LoopWishScreen(wish: wish)
           case .searchResults(let query, let isCategory): SearchResultsScreen(query: query, isCategory: isCategory)
           }
         }

@@ -276,7 +276,10 @@ internal object RouterNative {
         fun onProgress(share: Double)
     }
 
-    /** Round trips from a point back to it, see WearRouter::FindLoops; `bearing` negative for any direction. */
+    /**
+     * Round trips from a point back to it, see WearRouter::FindLoops: `side` an eighth of the compass, negative for any
+     * direction; `towardsLat` and `towardsLon` NaN without a point to go towards, which comes before the side.
+     */
     @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeFindLoops(
@@ -285,8 +288,11 @@ internal object RouterNative {
         lat: Double,
         lon: Double,
         lengthMeters: Double,
-        grade: Int,
-        bearing: Double,
+        climb: Int,
+        surface: Int,
+        side: Int,
+        towardsLat: Double,
+        towardsLon: Double,
         progress: Progress,
     ): ByteArray
 

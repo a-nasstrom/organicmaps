@@ -73,6 +73,21 @@ UNIT_TEST(RouteEnds_RowsOfTheFinish)
   TEST_EQUAL(GetEndRows(RouteEnd::Next, {{}, {kA}, kUser}, kUser, true), (Rows{onMap, search, marks}), ());
 }
 
+UNIT_TEST(RouteEnds_RowsOfARoundTrip)
+{
+  EndRow const onMap{OnMap}, search{Search}, marks{Marks};
+  auto const start = [](RoutePoints const & route, std::optional<RoutePoint> const & user, bool canLocate)
+  { return GetEndRows(RouteEnd::LoopStart, route, user, canLocate); };
+  // The position is asked for as the search begins: without one yet the user's place may be chosen too.
+  for (auto const & user : {std::optional(kUser), std::optional<RoutePoint>()})
+  {
+    TEST_EQUAL(start({}, user, true), (Rows{{MyLocation, true}, onMap, search, marks}), ());
+    TEST_EQUAL(start({kA, {}, {}}, user, true), (Rows{{MyLocation}, onMap, search, marks}), ());
+    TEST_EQUAL(start({kA, {}, {}}, user, false), (Rows{onMap, search, marks}), ());
+    TEST_EQUAL(GetEndRows(RouteEnd::LoopTowards, {kA, {}, {}}, user, true), (Rows{onMap, search, marks}), ());
+  }
+}
+
 UNIT_TEST(RouteEnds_Start)
 {
   RoutePoints const fromUser{{}, {kA, kB}, kC};

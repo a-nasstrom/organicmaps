@@ -8,6 +8,7 @@ set(SRC
   elevation_profile_tests.cpp
   enum_names_tests.cpp
   list_icons_tests.cpp
+  loop_cases.hpp
   look_tests.cpp
   map_labels_tests.cpp
   maps_catalog_tests.cpp

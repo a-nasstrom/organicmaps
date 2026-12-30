@@ -383,13 +383,13 @@ Wear OS: `SpeedDial.kt` (`SpeedDial`, its places `SpeedDialPlaces`, `SpeedDialTe
   is drawn may be smaller than its target.
 - The rows of the lists keep inside the circle at their height (`RoundLists.kt`): the system narrows them toward the
   rim the same on any screen, on a round one they get as much smaller as the circle asks for, with the system's reduced
-  motion too. What has no surface of a row's (tiles, charts, tables, the minus and the plus of the loop) does so line by
+  motion too. What has no surface of a row's (tiles, charts, tables, the buttons of the loop) does so line by
   line. A square screen has the system's own.
 - A list of Wear OS opens from its title: until the user scrolls it, it goes back there as rows come or grow
   (`ListLayout`; the system holds the row in the middle of the screen instead). A choice of two and the start of a
   recording stand in the middle of the screen when all of it fits (`ListForm.SHORT`).
 - The one main answer of a screen or a question is the button along the lower arc (`Answers.kt`), over the list and
-  seen at once: Find of the round trip, Retry of what comes from the phone, Continue of the permission notes and of an
+  seen at once: Retry of what comes from the phone, Continue of the permission notes and of an
   interrupted workout. Its word is short and never runs: smaller or in two lines where
   a language has it longer. The other answers are the rows above it. A question of yes or no has the system's two
   buttons. All questions are drawn in the scale of the screens around them.
@@ -1974,20 +1974,40 @@ recoveries in `guidance_simulation_tests.cpp`.
 
 ## Round trip variants
 
-What the user sees: Menu → Start → Round trip: the way of travel, the length, the difficulty and the direction
-("Any", or one of eight: North … Northwest, each with its arrow). The length is a wheel, turned by a swipe or
-the crown, as only numbers are (the owner's choice of 2026-12-23). The difficulty is a stepper, on Wear OS the
-direction too:
-0 "Auto" (any difficulty, the loops by their length alone), then 1 … 5, each step lighting one more bar of a
-rising scale in the grades' colors (green to red), its name only told by the screen reader; "Find" gives up to 3 loops
-from the user back to them, each a row with its shape north up in the color of its grade and the start as a white dot
-(where it goes from the user at a glance), its real length and climbing. A tap opens the overview, as any route's; the
-way back from it, its Cancel and the cross of its card on the map lead to the loops again, the one looked at marked.
+What the user sees: Menu → Start → Round trip: on foot or by bicycle, the length by a wheel, and one row of four round
+buttons: the surface, the climb, the direction and Find, all without a scroll on 40 mm and on 192 dp. A button shows the
+sign of what is chosen, blue; gray while it is "any". It opens a short list, a tap there chooses and leads back:
+
+| Button | Choices |
+| --- | --- |
+| Surface | any, more trails, more asphalt |
+| Climb | any, flatter, with climbs |
+| Direction | any, the eight sides, towards a point on the map |
+
+Under the row the same choices as rows with their words, and the start: my location, a point on the map, the search, the
+bookmarks. While it searches, the progress and Cancel take the place of the buttons. Find gives up to 3 loops from the
+start back to it, each a row with its shape north up in the color of its grade and the start as a white dot, its real
+length and climbing. A tap opens the overview, as any route's; the way back from it, its Cancel and the cross of its
+card on the map lead to the loops again, the one looked at marked.
 
 Rules:
+- The surface and the climb only rank the loops found; the router is the same, and none off the length by more than
+  a quarter is offered. So with nothing flatter around, the nearest is shown, without a word (the owner's choice of
+  2026-12-30, as is no share of trails on the screen).
+- A trail is a track or a path without pavement (a forest track for walking too). Footways of a park and streets of
+  gravel are neither trails nor paved. The shares are counted from the route as built, not by building it again.
+- `GetPenalty`, lower is better: 2 × the error of the length, 1.5 × the repeated share; asked a climb, ± 30 × the
+  ascent per meter; asked a surface, − 1.5 × its share. Tried on Carinthia's map (Klagenfurt, a flat place, the hills).
 - Directions tried: any direction, every 60°; one asked, it and 40° to each side (a general direction, as
   Garmin's round-trip courses take one; GraphHopper's round trip takes a heading likewise). Each direction is
-  built up to twice, the radius corrected by the length found (as before).
+  built up to twice, the radius corrected by the length found. Twelve instead of six took twice the time.
+- Towards a point: the bearing from the start to it. A side chosen drops the point and the other way round.
+- The surface, the climb, the side, the way of travel and the length are stored; the start and the point are kept until
+  the app ends. An old stored difficulty is not read.
+- The start chosen is the start and the finish of the planned loop; the way there is the approach, found later too, when
+  the position comes after the plan. Loops found from another start or towards another point are dropped.
+- Without a position and with "my location" as the start Find asks, as a route by points does: "Choose on map" or
+  "Wait for GPS", which searches by itself once the position is known.
 - The loop's direction is the real one: from the start to the middle of its way (the points weighted by the
   length around them, not by their number, so a curvy stretch does not pull it).
 - Variants are other ways: a loop with over half of its shape within 75 m of a better one's way is dropped
@@ -2001,37 +2021,39 @@ Rules:
   nearest offered. The maximum heart rate of the settings, a wheel too on Wear OS: by the age, then 120–220 by 5.
 - A wheel among the rows of a list turns after a tap, framed; on Wear OS scrolling the list lets it go. There a value
   is kept as the wheel turns and shown at its rest: a list composed anew takes the swipe over from the wheel.
-- On Wear OS the screen begins right under the clock (`ListForm.TIGHT`), so that the length is whole over "Find" as it
-  opens, on 192 dp round and 180 dp square too.
+- On Wear OS the screen begins right under the clock (`ListForm.TIGHT`).
+- A screen reader hears of a button its row's name and value: "Surface, more trails".
 
-Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`;
-`route_generator.*`: `LoopRequest::m_bearing`, `LoopRoute::m_bearing`, `m_outline`;
-`LoopGenerator::GetBearings`, `GetBearing`, `GetNearShare`, `GetOutline`.
+Core: `screen_lists.*`: `GetLoopLengths`, `GetLoopLength`, `GetMaxHeartRates`; `route_ends.*`: `RouteEnd::LoopStart`,
+`LoopTowards`, `IsOfLoop`: the points are chosen as the ends of [a route by points](#a-route-by-points), by the same
+`wantedEnd`; `route_composition.*`: `IsTrail`, `GetTrailShare`, `GetPavedShare`; `route_generator.*`: `LoopClimb`,
+`LoopSurface`, `LoopRequest`, `LoopRoute::m_bearing`, `m_outline`, `m_trailShare`, `m_pavedShare`;
+`LoopGenerator::GetPenalty`, `GetWantedBearing`, `GetBearings`, `GetBearing`, `GetNearShare`, `GetOutline`.
 
-watchOS: `MWMWatchLoop.bearing`, `outline`; `loops(from:type:lengthMeters:grade:bearing:maxCount:progress:)`;
-`LoopScreen` (the direction picker, `LoopOutline`, `GradeScale`; the length on one line, as "10 km" broke into
-letters on 40 mm; the stepper kept within its bounds, as the watch's stepper on a stored value let the grade reach 6;
-the wheel on an offered value); strings
-`watch_loop_direction`, `watch_direction_any`, `watch_direction_n` … `watch_direction_nw`,
-`watch_loop_grade_auto`.
+watchOS: `WatchLoopRequest`, `MWMWatchLoop.bearing`, `outline`; `loops(_:progress:)` of `Navigator`; `LoopScreen` (the
+wheel's length on one line, as "10 km" broke into letters on 40 mm), `LoopOutline`.
 
-Wear OS: `LoopScreen.kt`, `WheelChoice.kt` (the wheel), `LoopSettings.kt`, `WearRouter::FindLoops`; the shape is
-`Outline` of `TrailScreens.kt`.
+Wear OS: `LoopScreen.kt`, `LoopSearch.kt` (the search and the question), `LoopWishes.kt` (the choices and their lists),
+`ButtonRows.kt` (the row, one with the overview's), `WheelChoice.kt` (the wheel), `LoopSettings.kt`,
+`WearRouter::FindLoops`; the shape is `Outline` of `TrailScreens.kt`.
+
+Strings: `watch_loop_surface*`, `watch_loop_climb*`, `watch_loop_towards`, `watch_loop_direction`,
+`watch_direction_any`, `watch_direction_n` … `watch_direction_nw`.
 
 Tests: `route_generator_tests.cpp`: `LoopGenerator_NearShare` (a street alongside is the same way, 200 m off
-another), `LoopGenerator_Bearing` (a square's direction,
-a curvy side not pulling it, north is 0 not 2π), `LoopGenerator_Bearings`, `LoopGenerator_Outline`;
+another), `LoopGenerator_Bearing` (a square's direction, a curvy side not pulling it, north is 0 not 2π),
+`LoopGenerator_Bearings`, `LoopGenerator_WantedBearing`, `LoopGenerator_Penalty`, `LoopGenerator_Outline`;
 `LoopGenerator_RealMap` with `OMIM_LOOP_MAP` (Carinthia): lengths within 25%, no two variants with over 60%
-of the shape within 100 m of each other (found at most 20%), south and east kept within 60° (found at most 45°);
-walking east in Klagenfurt, the variants once taken for one way are another way (at most 22.5% near).
+of the shape within 100 m of each other, the side asked kept, "flatter" not steeper than "any" nor "with climbs"
+flatter, the shares likewise; `RouteComposition_Shares`, `RouteEnds_RowsOfARoundTrip`; both bridges by one table,
+`loop_cases.hpp`; on Wear OS `LoopSettingsTest`, `NavigatorLoopTest`, `LoopSearchTest`, `LoopWishesTest`.
 
-Regression checks, on 40, 46 and 49 mm: at 46.6257,14.2900, 10 km walking to the South: 3 loops, each shape
-below its white start dot, of other shapes; East: to the right of the dot; the length and the header
-"Difficulty … Very hard" on one line; the length's wheel by the crown, a slow swipe and a fling, the list still
-meanwhile; the difficulty's "−" down to "Auto" with grey bars, "+" up to 5 and no further;
-"Auto" finds loops; a row opens the route.
+Regression checks, on 40 and 49 mm, 192 and 240 dp: the first screen whole, "200 km" too; at 46.6257,14.2900, 10 km
+walking to the South: up to 3 loops, each shape below its white start dot; East: to the right of the dot; a start chosen
+on the map leads back to this screen, its overview has "To start"; without a position the question, then the search
+by itself; a row opens the route, the cross of the map leads back to it, marked.
 
-History: step 12 of the plan.
+History: step 12 of the plan; the screen with four buttons on 2026-12-30.
 
 ## A route by points
 
@@ -2960,7 +2982,7 @@ What the user hears: VoiceOver and TalkBack say the same words on both watches, 
 | --- | --- |
 | A button with an icon only | what it does: "Menu", "Zoom", "Close"; the cross of a route being planned "Cancel", of the phone's "Hide on watch" |
 | A choice of icons (walking, cycling, ruler) | its name and that it is selected |
-| A plus or a minus | the value it leads to: "Difficulty Moderate" (Wear OS); the system's stepper with its value (watchOS) |
+| A button of the round trip's row | its row's name and value: "Surface, more trails" |
 | A field of an outing or of a summary | its title, value and unit as one: "Heart rate, 95 beats per minute" |
 | A sign before a number | the word for it: "4.2 km, Ascent 202 m" for "4.2 km • ↗ 202 m" |
 | The arrow of a turn | the voice's words: "Turn left." |

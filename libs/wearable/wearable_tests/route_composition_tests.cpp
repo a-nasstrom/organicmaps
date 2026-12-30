@@ -56,6 +56,33 @@ UNIT_TEST(RouteComposition_Way)
   TEST_ALMOST_EQUAL_ABS(composition.GetTotalMeters(), 150.0, 1e-9, ());
 }
 
+UNIT_TEST(RouteComposition_Trail)
+{
+  TEST(RouteComposition::IsTrail({"highway-track"}), ("A forest track"));
+  TEST(RouteComposition::IsTrail({"highway-path", "psurface-unpaved_bad"}), ());
+  TEST(RouteComposition::IsTrail({"highway-bridleway"}), ());
+  TEST(!RouteComposition::IsTrail({"highway-track", "psurface-paved_good"}), ());
+  TEST(!RouteComposition::IsTrail({"highway-path", "psurface-paved_bad"}), ());
+  TEST(!RouteComposition::IsTrail({"highway-footway", "psurface-unpaved_good"}), ("Of a park"));
+  TEST(!RouteComposition::IsTrail({"highway-residential", "psurface-unpaved_good"}), ());
+  TEST(!RouteComposition::IsTrail({}), ());
+}
+
+UNIT_TEST(RouteComposition_Shares)
+{
+  RouteComposition composition;
+  TEST_EQUAL(composition.GetTrailShare(), 0, ());
+  TEST_EQUAL(composition.GetPavedShare(), 0, ());
+  composition.m_wayMeters[static_cast<size_t>(Way::Path)] = 100;
+  composition.m_wayMeters[static_cast<size_t>(Way::Road)] = 300;
+  composition.m_surfaceMeters[static_cast<size_t>(Surface::UnpavedBad)] = 100;
+  composition.m_surfaceMeters[static_cast<size_t>(Surface::PavedGood)] = 200;
+  composition.m_surfaceMeters[static_cast<size_t>(Surface::PavedBad)] = 100;
+  composition.m_trailMeters = 100;
+  TEST_ALMOST_EQUAL_ABS(composition.GetTrailShare(), 0.25, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(composition.GetPavedShare(), 0.75, 1e-9, ());
+}
+
 // Segments of these lengths to the north, along a road or not.
 routing::Route MakeRoute(std::vector<std::pair<double, bool>> const & lengths)
 {

@@ -47,8 +47,21 @@ internal data class RoutePoints(
     }
 }
 
-/** What is chosen from the overview: the start, the finish or one more place after it (wearable::RouteEnd). */
-internal enum class RouteEnd { START, FINISH, NEXT }
+/**
+ * What is chosen from the overview: the start, the finish or one more place after it; of a round trip to look for its
+ * start and what it goes towards (wearable::RouteEnd).
+ */
+internal enum class RouteEnd {
+    START,
+    FINISH,
+    NEXT,
+    LOOP_START,
+    LOOP_TOWARDS,
+    ;
+
+    /** Of a round trip to look for, not of the planned route (wearable::IsOfLoop). */
+    val isOfLoop: Boolean get() = this == LOOP_START || this == LOOP_TOWARDS
+}
 
 /** Where from (wearable::EndChoice). */
 internal enum class EndChoice { MY_LOCATION, OTHER_END, ON_MAP, SEARCH, MARKS }

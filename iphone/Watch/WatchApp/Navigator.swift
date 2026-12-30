@@ -426,8 +426,17 @@ final class Navigator: ObservableObject {
     canAddStop || (phase == .idle && startPoint != nil && waitingDestination == nil)
   }
 
-  /// Of the route's overview: the next place chosen is this end of it.
+  /// Of the route's overview or of a round trip to look for: the next place chosen is this end.
   @Published var wantedEnd: WatchRouteEnd?
+
+  /// The place shown can be taken for the end wanted: a round trip is looked for beside any planned route.
+  var canTakeWantedEnd: Bool {
+    wantedEnd?.isOfLoop == true ? canChangeRoute : canChooseEnds
+  }
+
+  /// Of the round trip to look for: its start, nil for the user, and what it goes towards.
+  @Published var loopStart: WatchRoutePoint?
+  @Published var loopTowards: WatchRoutePoint?
 
   /// What the user's place is called while a route is planned with it.
   private static var myPlaceName: String { L("p2p_your_location") }
@@ -468,12 +477,21 @@ final class Navigator: ObservableObject {
   }
 
   func rows(of end: WatchRouteEnd, canLocate: Bool) -> [WatchEndRow] {
-    routePoints.rows(of: end, user: myPlace, canLocate: canLocate)
+    (end.isOfLoop ? WatchRoutePoints(start: loopStart, stops: [], finish: nil) : routePoints)
+      .rows(of: end, user: myPlace, canLocate: canLocate)
   }
 
   /// The core's rule (wearable::SetRouteEnd); picked: the place chosen on the map, found or of the marks.
   func setEnd(_ end: WatchRouteEnd, to choice: WatchEndChoice, picked: WatchRoutePoint? = nil) {
     wantedEnd = nil
+    switch end {
+    case .loopStart: loopStart = picked
+    case .loopTowards: loopTowards = picked
+    default: setRouteEnd(end, to: choice, picked: picked)
+    }
+  }
+
+  private func setRouteEnd(_ end: WatchRouteEnd, to choice: WatchEndChoice, picked: WatchRoutePoint?) {
     guard canChooseEnds else { return }
     plan(routePoints.setting(end, to: choice, picked: picked, user: myPlace))
   }
@@ -504,6 +522,9 @@ final class Navigator: ObservableObject {
 
   /// The end of the route to choose while the other is chosen, or the next destination while one is added.
   var wantedPoint: PointKind? {
+    if let wantedEnd, wantedEnd.isOfLoop, canTakeWantedEnd {
+      return wantedEnd == .loopStart ? .start : .finish
+    }
     if waitingDestination != nil {
       return .start
     }
@@ -655,6 +676,7 @@ final class Navigator: ObservableObject {
     switch wantedEnd {
     case .next: destination?.coordinate
     case .start: stops.first?.coordinate ?? destination?.coordinate
+    case .loopTowards: loopStart?.coordinate ?? planningStart?.coordinate
     default: planningStart?.coordinate
     }
   }
@@ -1022,16 +1044,13 @@ final class Navigator: ObservableObject {
     }
   }
 
-  /// Round trips from the start about this long and hard, the best first; `progress` on the router's queue.
-  /// `bearing` in degrees clockwise from the north, nil for any direction.
-  func loops(from start: CLLocationCoordinate2D, type: WatchRouteType, lengthMeters: Double, grade: Int,
-             bearing: Double?, progress: @escaping (Double) -> Void) async -> [WatchLoop] {
+  /// Round trips as asked, the best first; `progress` on the router's queue.
+  func loops(_ request: WatchLoopRequest, progress: @escaping (Double) -> Void) async -> [WatchLoop] {
     guard let router else { return [] }
     let maxCount = 3
     return await withCheckedContinuation { continuation in
       queue.async {
-        continuation.resume(returning: router.loops(from: start, type: type, lengthMeters: lengthMeters, grade: grade,
-                                                    bearing: bearing ?? -1, maxCount: maxCount, progress: progress))
+        continuation.resume(returning: router.loops(request, maxCount: maxCount, progress: progress))
       }
     }
   }
