@@ -150,6 +150,16 @@ public:
   }
   // The approach to its start; empty clears it.
   void SetApproach(std::vector<m2::PointD> && points);
+  // Under the route, each with its label: as WearRouter::GetOtherWays writes them; empty clears them.
+  void SetOtherWays(std::vector<uint8_t> && ways, std::vector<std::string> && labels);
+  // What their labels keep clear of; told each time it changes while there are other ways.
+  void SetOtherWaysScreen(wearable::screen::Screen screen)
+  {
+    m_framework.SetOtherWaysScreen(std::move(screen));
+    m_needsPlacement = true;
+  }
+  // The one a tap at a point of the last frame means, by its label or its line; -1 for none.
+  int GetOtherWayAt(float x, float y, float radiusPx) const;
   // The marks dropped on the outing, in their order; empty clears them.
   void SetOutingMarks(std::vector<m2::PointD> && marks);
   // Meters above the sea from the terrain files, NaN where there are none.

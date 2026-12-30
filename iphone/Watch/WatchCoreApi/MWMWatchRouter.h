@@ -256,6 +256,19 @@ typedef struct
   double seconds;
 } MWMWatchWay NS_SWIFT_NAME(WatchWay);
 
+/// Another way than the kept route (wearable::OtherWays::Shown).
+NS_SWIFT_NAME(WatchOtherWay)
+NS_SWIFT_SENDABLE
+@interface MWMWatchOtherWay : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+/// Interleaved latitudes and longitudes, as -routeLatLons.
+@property(nonatomic, readonly) NSData * latLons;
+/// The parts no other way shown goes along.
+@property(nonatomic, readonly) NSArray<NSData *> * ownParts;
+/// Than the route, as both times are told; less than 0 when faster.
+@property(nonatomic, readonly) NSInteger moreMinutes;
+@end
+
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
 /// one serial queue, not the main one, as building takes up to seconds. It reads the maps of `map`,
 /// which may draw on its own queue at the same time. Sendable to be passed to that queue.
@@ -402,6 +415,18 @@ NS_SWIFT_SENDABLE
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;
 - (void)clearRoute;
+
+/// The kept route goes by the roads and may have other ways (wearable::OtherWays); a trail, a track, a way back, a
+/// round trip or the ruler has none.
+@property(nonatomic, readonly) BOOL mayHaveOtherWays;
+/// Looks for one more, as long as the route itself is built; NO when there is no other good one or by -cancel. On the
+/// router's queue, as the rest here.
+- (BOOL)findOtherWay;
+/// Those found, two at most.
+@property(nonatomic, readonly) NSArray<MWMWatchOtherWay *> * otherWays;
+/// It becomes the kept route, and that one takes its place.
+- (void)chooseOtherWay:(NSInteger)index NS_SWIFT_NAME(chooseOtherWay(_:));
+- (void)clearOtherWays;
 
 /// Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside).
 - (void)putRouteAside;

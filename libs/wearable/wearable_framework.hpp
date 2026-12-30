@@ -5,6 +5,7 @@
 #include "cpu_render/tile_renderer.hpp"
 
 #include "wearable/map_labels.hpp"
+#include "wearable/navigation_screen.hpp"
 #include "wearable/pick_point.hpp"
 #include "wearable/point_direction.hpp"
 #include "wearable/tile_plan.hpp"
@@ -228,6 +229,13 @@ public:
   // whether the labels must be placed again.
   bool SetOuting(Outing const & outing);
 
+  // The labels of the other ways (UserLayer::SetOtherWays) keep clear of its controls: to be told with the ways and
+  // each time the controls change, the labels are placed again after it.
+  void SetOtherWaysScreen(screen::Screen screen) { m_otherWaysScreen = std::move(screen); }
+  // The other way meant by a tap at this point of the screen: by its label as it was placed last, or by a part of its
+  // own within the radius when the route is not as near.
+  std::optional<size_t> GetOtherWayAt(Viewport const & viewport, m2::PointF const & point, float radiusPx) const;
+
   UserLayer & GetUserLayer() { return m_userLayer; }
   // In the pixels of the frame's picture; the marks and the labels stand upright over it.
   UserFrame GetUserFrame(Frame const & frame) const;
@@ -243,6 +251,9 @@ private:
   OutingStyle GetOutingStyle() const;
   // Told under the position: the name of the way followed, or of the route where the way along it has none.
   std::string GetWayName() const;
+  // On the screen of the frame; keeps where they are.
+  std::vector<cpu_render::PlacedCapsule> PlaceOtherWayLabels(Frame const & frame,
+                                                             cpu_render::TextMeasurer const & measurer);
 
   Params m_params;
   std::unique_ptr<FrozenDataSource> m_dataSource;
@@ -252,6 +263,14 @@ private:
   std::set<std::string> m_brokenMaps;
   m2::RectD m_countryBounds;
   UserLayer m_userLayer;
+  screen::Screen m_otherWaysScreen;
+  struct PlacedOtherWayLabel
+  {
+    size_t m_way = 0;
+    m2::PointD m_center;  // mercator
+    m2::PointD m_sizePx;
+  };
+  std::vector<PlacedOtherWayLabel> m_otherWayLabels;
   Outing m_outing;
   FollowedWay m_followedWay;
   PlacesAhead m_placesAhead;

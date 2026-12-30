@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wearable/look.hpp"
+#include "wearable/navigation_screen.hpp"
 #include "wearable/route_ahead.hpp"
 
 #include "cpu_render/overlay_placer.hpp"
@@ -65,6 +66,22 @@ void DressForOuting(std::vector<cpu_render::Overlay> & overlays, OutingStyle con
 std::optional<cpu_render::PlacedCapsule> PlaceWayName(std::string const & name, m2::PointF const & position,
                                                       Outing const & outing, View view, double fontScale,
                                                       cpu_render::TextMeasurer const & measurer);
+
+// The label of another way than the route, all in pixels of the screen.
+struct OtherWayLabel
+{
+  // The parts of the way that are its own.
+  std::vector<std::vector<m2::PointD>> m_ownParts;
+  m2::PointD m_size;
+  // The lines of the other ways and of the route.
+  std::vector<std::vector<m2::PointD>> m_lines;
+};
+// Where the centers of these labels, two at most, stand: each on a part of its own, as near as the other one lets it to
+// the middle of the longest stretch where it is clear of the controls and of what is taken, and off the lines where it
+// can be. None for one without room.
+std::vector<std::optional<m2::PointD>> PlaceOtherWayLabels(std::vector<OtherWayLabel> const & labels,
+                                                           screen::Screen const & screen,
+                                                           std::vector<m2::RectD> const & taken);
 
 // The text cut to the width with an ellipsis.
 std::string FitText(std::string const & text, float fontSize, float maxWidth,

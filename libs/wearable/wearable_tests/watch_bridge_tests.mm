@@ -2,6 +2,7 @@
 
 #include "wearable/wearable_tests/compass_cases.hpp"
 #include "wearable/wearable_tests/loop_cases.hpp"
+#include "wearable/wearable_tests/other_ways_cases.hpp"
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
@@ -1253,6 +1254,68 @@ UNIT_TEST(WatchBridge_LoopRequestIsTheCore)
       request.towards = [[CLLocation alloc] initWithLatitude:c.m_towards->m_lat longitude:c.m_towards->m_lon];
     return request.coreRequest;
   });
+}
+
+// The router as Navigator.swift calls it.
+class OtherWaysRouter
+{
+public:
+  explicit OtherWaysRouter(MWMWatchRouter * router) : m_router(router) {}
+
+  bool Build(bool isRuler)
+  {
+    ms::LatLon const from = mercator::ToLatLon(other_ways_cases::kFrom);
+    ms::LatLon const to = mercator::ToLatLon(other_ways_cases::kTo);
+    return [m_router buildRouteFrom:CLLocationCoordinate2DMake(from.m_lat, from.m_lon)
+                                via:@[]
+                                 to:CLLocationCoordinate2DMake(to.m_lat, to.m_lon)
+                               type:isRuler ? MWMWatchRouteTypeRuler : MWMWatchRouteTypePedestrian
+                            goingOn:NO] == MWMWatchRouteResultSuccess;
+  }
+  bool MayHaveOtherWays() { return m_router.mayHaveOtherWays; }
+  bool FindOtherWay() { return [m_router findOtherWay]; }
+  std::vector<other_ways_cases::Way> GetOtherWays()
+  {
+    std::vector<other_ways_cases::Way> ways;
+    for (MWMWatchOtherWay * way in m_router.otherWays)
+    {
+      auto & result = ways.emplace_back();
+      result.m_line = ToPoints(way.latLons);
+      for (NSData * part in way.ownParts)
+        result.m_ownParts.push_back(ToPoints(part));
+      result.m_moreMinutes = static_cast<int>(way.moreMinutes);
+    }
+    return ways;
+  }
+  void Choose(size_t index) { [m_router chooseOtherWay:static_cast<NSInteger>(index)]; }
+  void Clear() { [m_router clearOtherWays]; }
+  void PutAside() { [m_router putRouteAside]; }
+  void TakeBack() { [m_router takeRouteBack]; }
+  std::vector<m2::PointD> GetRoute() { return ToPoints(m_router.routeLatLons); }
+  double GetSeconds() { return m_router.routeTimeSeconds; }
+
+private:
+  static std::vector<m2::PointD> ToPoints(NSData * latLons)
+  {
+    std::vector<float> values(latLons.length / sizeof(float));
+    [latLons getBytes:values.data() length:latLons.length];
+    std::vector<m2::PointD> points;
+    for (size_t i = 0; i + 1 < values.size(); i += 2)
+      points.push_back(mercator::FromLatLon(values[i], values[i + 1]));
+    return points;
+  }
+
+  MWMWatchRouter * m_router;
+};
+
+UNIT_TEST(WatchBridge_OtherWaysAreTheCore)
+{
+  other_ways_cases::MapFile const file;
+  auto * map = [CoreOfMap new];
+  TEST(map.framework.RegisterMap(file.GetPath()), ());
+  auto * router = [[MWMWatchRouter alloc] initWithMap:static_cast<MWMWatchMap *>(static_cast<id>(map))];
+  [router setCountries:@[@(other_ways_cases::kCountry.c_str())]];
+  other_ways_cases::Test("watchOS", OtherWaysRouter(router));
 }
 
 UNIT_TEST(WatchBridge_PointDirection)

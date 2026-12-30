@@ -127,22 +127,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
                 .swipeFromEdge(MapEdge.BOTTOM, state.isSwipedToCards, links.route)
                 .swipeFromEdge(MapEdge.LEFT, stepBack != null, onSwipe = { stepBack?.invoke() }),
     ) {
-        val mapLabel = stringResource(R.string.map)
-        val directionLabel = stringResource(R.string.watch_direction)
-        AndroidView(
-            factory = { context ->
-                MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)).also {
-                    it.addSpokenActions(state)
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-            update = {
-                it.isOnTop = isOnTop
-                it.contentDescription =
-                    listOfNotNull(mapLabel, state.direction.drawn?.let { drawn -> "$directionLabel ${drawn.distance}" })
-                        .joinToString(", ")
-            },
-        )
+        MapSurface(state, isOnTop)
         // The panel's part of the width also with the wrist down: the map is not moved by it.
         val panel = state.outingPanel(isRound)
         SideEffect { state.model.panelWidth = panel?.share ?: 0.0 }
@@ -163,6 +148,29 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     val isLeft = state.navigator.isBuilding || state.navigator.arrival != null
     LaunchedEffect(isLeft) { if (isLeft) state.model.cancelPicking() }
     BackFromMap(state, links, stepBack)
+}
+
+// The map itself, with what a screen reader tells of it.
+@Composable
+private fun MapSurface(state: AppState, isOnTop: Boolean) {
+    val mapLabel = stringResource(R.string.map)
+    val directionLabel = stringResource(R.string.watch_direction)
+    val spokenWays = remember { SpokenWays(state::chooseOtherWay) }
+    AndroidView(
+        factory = { context ->
+            MapSurfaceView(context, state.renderer, state.model, MapTouchHandler(state)).also {
+                it.addSpokenActions(state)
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        update = {
+            it.isOnTop = isOnTop
+            spokenWays.tell(it, state.navigator.otherWays.found)
+            it.contentDescription =
+                listOfNotNull(mapLabel, state.direction.drawn?.let { drawn -> "$directionLabel ${drawn.distance}" })
+                    .joinToString(", ")
+        },
+    )
 }
 
 // Its card is shown, not waiting under what the user opened.

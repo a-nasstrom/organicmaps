@@ -50,6 +50,8 @@ internal data class Palette(
     val position: Color,
     val positionRim: Color,
     val progressDone: Color,
+    val otherWay: Color,
+    val otherWayOutline: Color,
 ) {
     companion object {
         private val palettes: List<Palette> = read(WearMapNative.nativeLooks())
@@ -100,8 +102,10 @@ internal data class Palette(
             position = colors.next(),
             positionRim = colors.next(),
             progressDone = colors.next(),
+            otherWay = colors.next(),
+            otherWayOutline = colors.next(),
         )
 
-        private const val COLORS = 34
+        private const val COLORS = 36
     }
 }

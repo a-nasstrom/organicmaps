@@ -51,6 +51,8 @@ class MapFitTest {
 
             override fun slideTo(lat: Double, lon: Double) = Unit
 
+            override fun controlsChanged(controls: FloatArray, screen: FloatArray) = Unit
+
             override fun zoomDialMoved() = Unit
         }
     private val fit = MapFit(host)

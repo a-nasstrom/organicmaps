@@ -20,6 +20,7 @@
 #include "coding/transliteration.hpp"
 
 #include "geometry/mercator.hpp"
+#include "geometry/parametrized_segment.hpp"
 
 #include "base/exception.hpp"
 #include "base/file_name_utils.hpp"
@@ -45,6 +46,8 @@ double constexpr kSymbolsDensityScale = 2.0;
 
 // On an outing, before the visual scale: read at a glance, a little over the map's usual labels.
 double constexpr kCapsuleFontSize = 12;
+// The points of the ways nearer than this on the screen tell nothing to their labels.
+double constexpr kOtherWayPointPx = 3;
 // Of the free width of the screen: a round one is narrower at the position.
 float constexpr kMaxCapsuleShare = 0.75f;
 
@@ -871,13 +874,114 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
       taken.push_back(rect);
     }
   }
+  auto otherWays = PlaceOtherWayLabels(frame, measurer);
+  for (auto const & capsule : otherWays)
+    taken.push_back(capsule.m_rect);
   m2::RectF shown = frame.m_screen;
   shown.Inflate(frame.m_marginPx, frame.m_marginPx);
   auto placed = cpu_render::OverlayPlacer(measurer, m_symbols, GetSymbolScale()).Place(sources, shown, taken);
+  std::ranges::move(otherWays, std::back_inserter(placed.m_capsules));
   if (!tilt.IsFlat())
     placed.Move([&](m2::PointF const & p) { return m2::PointF(anchor + tilt.Unproject(m2::PointD(p) - anchor)); });
   placed.m_wayName = std::move(wayName);
   return placed;
+}
+
+std::vector<cpu_render::PlacedCapsule> WearableFramework::PlaceOtherWayLabels(Frame const & frame,
+                                                                              cpu_render::TextMeasurer const & measurer)
+{
+  m_otherWayLabels.clear();
+  auto const & ways = m_userLayer.GetOtherWays();
+  if (ways.empty())
+    return {};
+  Viewport const viewport = frame.GetTilted();
+  // Of the screen, not of the bigger frame around it.
+  m2::PointF const corner = frame.m_screen.LeftBottom();
+  auto const toScreen = [&](m2::PointD const & p) { return ToScreen(viewport, p) - corner; };
+  auto const toLine = [&](std::vector<m2::PointD> const & points)
+  {
+    std::vector<m2::PointD> line;
+    for (size_t i = 0; i < points.size(); ++i)
+      if (m2::PointD const p(toScreen(points[i]));
+          line.empty() || i + 1 == points.size() || !p.EqualDxDy(line.back(), kOtherWayPointPx))
+        line.push_back(p);
+    return line;
+  };
+  std::vector<std::vector<m2::PointD>> lines = {toLine(m_userLayer.GetRoute())};
+  for (auto const & way : ways)
+    lines.push_back(toLine(way.m_points));
+
+  auto const & look = GetLook(GetView(m_params.m_style));
+  cpu_render::TextStyle const style{static_cast<float>(kCapsuleFontSize * m_params.m_visualScale * m_fontScale),
+                                    look.m_noticeText, 0 /* haloColor */};
+  std::vector<cpu_render::PlacedCapsule> capsules;
+  std::vector<OtherWayLabel> labels;
+  for (size_t i = 0; i < ways.size(); ++i)
+  {
+    auto & capsule =
+        capsules.emplace_back(cpu_render::MakeCapsule(measurer, ways[i].m_label, style, look.m_noticeSurface, {0, 0}));
+    // Else it is lost on a dark map.
+    capsule.m_edgeColor = look.m_panelEdge;
+    auto & label = labels.emplace_back();
+    label.m_size = {capsule.m_rect.SizeX(), capsule.m_rect.SizeY()};
+    for (auto const & part : ways[i].m_ownParts)
+      label.m_ownParts.push_back(toLine(part));
+    // Its own line is under it.
+    label.m_lines = lines;
+    label.m_lines.erase(label.m_lines.begin() + static_cast<std::ptrdiff_t>(i) + 1);
+  }
+
+  auto const places = wearable::PlaceOtherWayLabels(labels, m_otherWaysScreen, m_userLayer.GetMarkRects(toScreen));
+  std::vector<cpu_render::PlacedCapsule> placed;
+  for (size_t i = 0; i < ways.size(); ++i)
+  {
+    if (!places[i])
+      continue;
+    m2::PointF const center = m2::PointF(*places[i]) + corner;
+    m_otherWayLabels.push_back({i, FromScreen(viewport, center), labels[i].m_size});
+    capsules[i].m_text.m_center = center;
+    capsules[i].m_rect.Offset(center);
+    placed.push_back(std::move(capsules[i]));
+  }
+  return placed;
+}
+
+std::optional<size_t> WearableFramework::GetOtherWayAt(Viewport const & viewport, m2::PointF const & point,
+                                                       float radiusPx) const
+{
+  m2::PointD const tap(point);
+  for (auto const & label : m_otherWayLabels)
+  {
+    m2::PointD const d = m2::PointD(ToScreen(viewport, label.m_center)) - tap;
+    if (std::abs(d.x) <= label.m_sizePx.x / 2 && std::abs(d.y) <= label.m_sizePx.y / 2)
+      return label.m_way;
+  }
+  auto const getDistance = [&](std::vector<m2::PointD> const & line)
+  {
+    double nearest = std::numeric_limits<double>::max();
+    for (size_t i = 1; i < line.size(); ++i)
+    {
+      m2::ParametrizedSegment<m2::PointD> const segment(m2::PointD(ToScreen(viewport, line[i - 1])),
+                                                        m2::PointD(ToScreen(viewport, line[i])));
+      nearest = std::min(nearest, std::sqrt(segment.SquaredDistanceToPoint(tap)));
+    }
+    return nearest;
+  };
+  std::optional<size_t> nearestWay;
+  double nearest = std::min<double>(radiusPx, getDistance(m_userLayer.GetRoute()));
+  auto const & ways = m_userLayer.GetOtherWays();
+  for (size_t i = 0; i < ways.size(); ++i)
+  {
+    for (auto const & part : ways[i].m_ownParts)
+    {
+      if (double const distance = getDistance(part); distance < nearest)
+      {
+        nearest = distance;
+        nearestWay = i;
+      }
+    }
+  }
+  return nearestWay;
 }
 
 WearableFramework::Tapped WearableFramework::GetTapped(Frame const & frame, cpu_render::PlacedOverlays const & placed,

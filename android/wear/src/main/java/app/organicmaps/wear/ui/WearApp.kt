@@ -514,7 +514,7 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
     composable(Screen.AHEAD) {
         AheadScreen(state, onShow = toMap, onClose = toMap)
     }
-    composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen() }
+    composable(Screen.ROUTE_OPTIONS) { RouteOptionsScreen(state.navigator) }
     composable(Screen.MISSING_MAPS) {
         MissingMapsScreen(state) { navController.popBackStack(Screen.MAP, inclusive = false) }
     }

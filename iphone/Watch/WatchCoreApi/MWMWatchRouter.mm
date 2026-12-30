@@ -9,6 +9,7 @@
 #include "wearable/guidance.hpp"
 #include "wearable/map_matching.hpp"
 #include "wearable/missed_stop.hpp"
+#include "wearable/other_ways.hpp"
 #include "wearable/phone_route.hpp"
 #include "wearable/place_search.hpp"
 #include "wearable/route_ahead.hpp"
@@ -522,6 +523,33 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 
 @end
 
+@implementation MWMWatchOtherWay
+
+- (instancetype)initWithShown:(wearable::OtherWays::Shown const &)way
+{
+  self = [super init];
+  if (self)
+  {
+    _latLons = ToLatLons(way.m_line);
+    NSMutableArray<NSData *> * parts = [NSMutableArray arrayWithCapacity:way.m_ownParts.size()];
+    for (auto const & part : way.m_ownParts)
+      [parts addObject:ToLatLons(part)];
+    _ownParts = parts;
+    _moreMinutes = way.m_moreMinutes;
+  }
+  return self;
+}
+
+@end
+
+/// The route planned while another is built.
+struct PlannedRoute
+{
+  wearable::Guidance m_guidance;
+  MWMWatchRouteType m_type;
+  wearable::OtherWays m_otherWays;
+};
+
 @implementation MWMWatchRouter
 {
   std::unique_ptr<wearable::RouteBuilder> _builder;
@@ -531,8 +559,9 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   wearable::WearableFramework const * _framework;
   std::optional<wearable::Guidance> _guidance;
   MWMWatchRouteType _type;
-  /// The route planned while another is built, with its way of travel.
-  wearable::RouteAside<std::pair<wearable::Guidance, MWMWatchRouteType>> _aside;
+  /// Changed under the guidance's lock.
+  wearable::OtherWays _otherWays;
+  wearable::RouteAside<PlannedRoute> _aside;
   // The guidance's pace is read from the main thread while the router's queue learns it.
   std::mutex _paceMutex;
   wearable::PersonalPace::Bands _footPace;
@@ -633,12 +662,10 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   std::vector<m2::PointD> checkpoints = {mercator::FromLatLon(start.latitude, start.longitude),
                                          mercator::FromLatLon(finish.latitude, finish.longitude)};
   std::shared_ptr<routing::Route> route;
-  RouterResultCode const code = type == MWMWatchRouteTypeRuler
-                                  ? _builder->BuildRuler(std::move(checkpoints), route)
-                                  : _builder->Build(ToVehicle(type), std::move(checkpoints), route);
-  MWMWatchRouteResult const result = ToResult(code);
-  [self keepRoute:std::move(route) type:type];
-  return result;
+  RouterResultCode const code = type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(checkpoints, route)
+                                                               : _builder->Build(ToVehicle(type), checkpoints, route);
+  [self keepRoute:std::move(route) through:std::move(checkpoints) type:type];
+  return ToResult(code);
 }
 
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
@@ -656,11 +683,25 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
     course = isGoingOn ? _guidance->GetLastCourse() : _guidance->GetOffRouteCourse();
   std::shared_ptr<routing::Route> route;
   MWMWatchRouteResult const result =
-      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(std::move(checkpoints), route)
-                                              : _builder->Build(ToVehicle(type), std::move(checkpoints), route,
+      ToResult(type == MWMWatchRouteTypeRuler ? _builder->BuildRuler(checkpoints, route)
+                                              : _builder->Build(ToVehicle(type), checkpoints, route,
                                                                 wearable::RouteBuilder::kBuildTimeoutSeconds, course));
-  [self keepRoute:std::move(route) type:type];
+  [self keepRoute:std::move(route) through:std::move(checkpoints) type:type];
   return result;
+}
+
+/// By the roads: it may have other ways.
+- (void)keepRoute:(std::shared_ptr<routing::Route>)route
+          through:(std::vector<m2::PointD>)checkpoints
+             type:(MWMWatchRouteType)type
+{
+  if (!route)
+    return;
+  [self keepRoute:std::move(route) type:type];
+  if (type == MWMWatchRouteTypeRuler)
+    return;
+  std::lock_guard lock(_paceMutex);
+  _otherWays.SetRoute(ToVehicle(type), std::move(checkpoints));
 }
 
 - (void)keepRoute:(std::shared_ptr<routing::Route>)route type:(MWMWatchRouteType)type
@@ -674,31 +715,90 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   if (!route)
     return;
-  std::optional<wearable::PersonalPace> pace;
-  if (auto * bands = [self paceBandsFor:type])
-  {
-    // On a profile finer than the chart's, straight over bridges and through tunnels as it.
-    auto const profile = wearable::MakeElevationProfile(*route, kPacePoints, _builder->GetBridgesAndTunnels(*route));
-    if (!profile.IsEmpty())
-    {
-      std::vector<double> const altitudes(profile.m_altitudes.begin(), profile.m_altitudes.end());
-      std::vector<double> seconds;
-      seconds.reserve(profile.m_distancesMeters.size());
-      for (double const distance : profile.m_distancesMeters)
-        seconds.push_back(wearable::route_ahead::GetTimeAt(*route, distance));
-      pace.emplace();
-      pace->SetRoute(profile.m_distancesMeters, altitudes, seconds);
-      pace->SetBands(*bands);
-    }
-  }
+  auto pace = [self paceOfRoute:*route type:type];
   std::lock_guard lock(_paceMutex);
-  _guidance.emplace(std::move(route), ToVehicle(type), std::move(approach));
-  if (pace)
-    _guidance->SetPace(std::move(*pace));
-  auto const * rests = [self restsFor:type];
-  _guidance->SetRestRatio(rests ? rests->Get() : 0);
+  _guidance.emplace([self guidanceOfRoute:std::move(route)
+                                 approach:std::move(approach)
+                                     pace:std::move(pace)
+                                     type:type]);
+  _otherWays.Reset();
   _type = type;
   _entersAtNearest = NO;
+}
+
+/// None without heights or for the ruler.
+- (std::optional<wearable::PersonalPace>)paceOfRoute:(routing::Route const &)route type:(MWMWatchRouteType)type
+{
+  auto const * bands = [self paceBandsFor:type];
+  if (!bands)
+    return {};
+  // On a profile finer than the chart's, straight over bridges and through tunnels as it.
+  auto const profile = wearable::MakeElevationProfile(route, kPacePoints, _builder->GetBridgesAndTunnels(route));
+  if (profile.IsEmpty())
+    return {};
+  std::vector<double> const altitudes(profile.m_altitudes.begin(), profile.m_altitudes.end());
+  std::vector<double> seconds;
+  seconds.reserve(profile.m_distancesMeters.size());
+  for (double const distance : profile.m_distancesMeters)
+    seconds.push_back(wearable::route_ahead::GetTimeAt(route, distance));
+  std::optional<wearable::PersonalPace> pace(std::in_place);
+  pace->SetRoute(profile.m_distancesMeters, altitudes, seconds);
+  pace->SetBands(*bands);
+  return pace;
+}
+
+/// Under the lock, for the rests.
+- (wearable::Guidance)guidanceOfRoute:(std::shared_ptr<routing::Route>)route
+                             approach:(std::shared_ptr<routing::Route>)approach
+                                 pace:(std::optional<wearable::PersonalPace>)pace
+                                 type:(MWMWatchRouteType)type
+{
+  wearable::Guidance guidance(std::move(route), ToVehicle(type), std::move(approach));
+  if (pace)
+    guidance.SetPace(std::move(*pace));
+  auto const * rests = [self restsFor:type];
+  guidance.SetRestRatio(rests ? rests->Get() : 0);
+  return guidance;
+}
+
+- (BOOL)mayHaveOtherWays
+{
+  return _guidance && _otherWays.MayHaveWays();
+}
+
+- (BOOL)findOtherWay
+{
+  if (!_guidance)
+    return NO;
+  auto route = _otherWays.Find(*_builder, *_guidance);
+  if (!route)
+    return NO;
+  auto pace = [self paceOfRoute:*route type:_type];
+  std::lock_guard lock(_paceMutex);
+  _otherWays.Add([self guidanceOfRoute:std::move(route) approach:nullptr pace:std::move(pace) type:_type]);
+  return YES;
+}
+
+- (NSArray<MWMWatchOtherWay *> *)otherWays
+{
+  NSMutableArray<MWMWatchOtherWay *> * ways = [NSMutableArray array];
+  if (_guidance)
+    for (auto const & way : _otherWays.GetShown(*_guidance))
+      [ways addObject:[[MWMWatchOtherWay alloc] initWithShown:way]];
+  return ways;
+}
+
+- (void)chooseOtherWay:(NSInteger)index
+{
+  std::lock_guard lock(_paceMutex);
+  if (_guidance)
+    _otherWays.Choose(static_cast<size_t>(index), *_guidance);
+}
+
+- (void)clearOtherWays
+{
+  std::lock_guard lock(_paceMutex);
+  _otherWays.Clear();
 }
 
 /// The rests of a way of travel: on foot or by bicycle; none for the ruler.
@@ -1067,15 +1167,18 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
 {
   std::lock_guard lock(_paceMutex);
   _guidance.reset();
+  _otherWays.Reset();
   _aside.Drop();
 }
 
 - (void)putRouteAside
 {
   std::lock_guard lock(_paceMutex);
+  _otherWays.Clear();
   if (_guidance)
-    _aside.Put(std::pair(std::move(*_guidance), _type));
+    _aside.Put(PlannedRoute{std::move(*_guidance), _type, _otherWays});
   _guidance.reset();
+  _otherWays.Reset();
 }
 
 - (void)dropRouteAside
@@ -1089,8 +1192,9 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   if (!planned)
     return;
   std::lock_guard lock(_paceMutex);
-  _guidance.emplace(std::move(planned->first));
-  _type = planned->second;
+  _guidance.emplace(std::move(planned->m_guidance));
+  _type = planned->m_type;
+  _otherWays = std::move(planned->m_otherWays);
 }
 
 - (NSData *)routeLatLons

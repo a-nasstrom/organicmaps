@@ -222,7 +222,7 @@ internal class Navigator(
     var missingMaps by mutableStateOf<MissingMaps?>(null)
         private set
     var daylight by mutableStateOf<Daylight?>(null)
-        private set
+        internal set
 
     /** The trail or track is entered at its nearest point, its start much farther (wearable::ChooseTrailEntry). */
     var entersAtNearest by mutableStateOf(false)
@@ -292,8 +292,6 @@ internal class Navigator(
     /** The marks of the route's points and the route changed: the map's marks follow. */
     var onPointsChanged: (() -> Unit)? = null
 
-    val canAddStop: Boolean get() = phase == Phase.PREVIEW && destination != null && !isFollowingTrack
-
     /** A place does not change the route being followed: only its stops can be taken out, to skip them. */
     val canChangeRoute: Boolean get() = phase != Phase.NAVIGATING
     val canStart: Boolean get() = phase == Phase.PREVIEW && type.isNavigable
@@ -317,6 +315,7 @@ internal class Navigator(
     private fun start(isByUser: Boolean) {
         val data = route
         if (!canStart || data == null || !canLocate { start(isByUser) }) return
+        if (otherWays.isAwaited { start(isByUser) }) return
         // Not from the last known position of long ago (the core's bound): the next position starts it, as on watchOS.
         val position = model.lastLocation
         val age = position?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / NANOS_PER_S } ?: -1.0
@@ -326,6 +325,7 @@ internal class Navigator(
             return
         }
         positionWait.end()
+        otherWays.drop()
         planned = null
         wasStartMarked = wasStartMarked || startPoint != null
         nameMyPlaces()
@@ -626,9 +626,6 @@ internal class Navigator(
         prefs.edit().putInt(KEY_TYPE, newType.code).apply()
     }
 
-    /** "Route from": the place becomes the start; the finish waiting for it is built to. */
-    fun routeFrom(name: String, lat: Double, lon: Double) = setStart(Point(name, lat, lon))
-
     /** A chosen start, or null for the user's position again. */
     fun setStart(point: Point?) {
         if (!canChangeRoute) return
@@ -658,11 +655,6 @@ internal class Navigator(
         wantedEnd = null
         retryBuild = null
         onPointsChanged?.invoke()
-    }
-
-    /** No more points are asked for: the route stays as it is, half of one goes. */
-    fun stopAsking() {
-        if (wantedEnd != null) wantedEnd = null else cancel()
     }
 
     /** The cross of a route being built: the one planned or followed before is the way again; without one, none. */
@@ -764,21 +756,14 @@ internal class Navigator(
             take(it)
             startsWhenBuilt = true
         }
-        // The finish where the route ends, on the road.
-        destination = destination?.endingOn(data.line)
-        route = data
         plan.end()
         // Its route drawn instead from here.
         recoveredLine = null
         entersAtNearest = result.entersAtNearest || resumed?.entry?.isNearest == true
-        missingMaps = if (result.missing.isEmpty()) null else MissingMaps(result.missing, blocksRoute = false)
         phase = Phase.PREVIEW
-        renderer.setRoute(data.line, data.approach.line, data.parts(course.routeName(destination)))
-        arrivalSeconds = data.arrivalSeconds
-        checkDaylight()
+        show(data)
+        keep(result.missing)
         router.dropAside()
-        val missing = PlannedRoute.Missing(missingMaps, retryBuild)
-        planned = PlannedRoute(destination, stops, startPoint, course, type, missing)
         if (startsWhenBuilt) {
             start(isByUser = false)
             return
@@ -789,31 +774,38 @@ internal class Navigator(
         lateApproach.find()
     }
 
+    // The route the router keeps.
+    private fun show(data: RouteData) {
+        // The finish where it ends, on the road.
+        destination = destination?.endingOn(data.line)
+        route = data
+        renderer.setRoute(data.line, data.approach.line, data.parts(course.routeName(destination)))
+        arrivalSeconds = data.arrivalSeconds
+        checkDaylight()
+    }
+
+    // The route shown is the one planned; the maps missing along it.
+    private fun keep(missing: List<String>) {
+        missingMaps = if (missing.isEmpty()) null else MissingMaps(missing, blocksRoute = false)
+        planned = planned(retryBuild)
+    }
+
+    /** Those of the route planned. */
+    val otherWays: OtherWays =
+        OtherWays(router, { route?.takeIf { phase == Phase.PREVIEW && it.mayHaveOtherWays && loop == null } }) {
+            show(it.route)
+            keep(it.missing)
+        }
+
     private val lateApproach =
         LateApproach(
             router,
             { route?.takeIf { phase == Phase.PREVIEW && startPoint != null && !it.isApproachKnown } },
             model::myPosition,
         ) {
-            route = it
-            renderer.setRoute(it.line, it.approach.line, it.parts(course.routeName(destination)))
-            arrivalSeconds = it.arrivalSeconds
-            checkDaylight()
+            show(it)
             if (positionWait.isStillWaiting()) start(isByUser = false)
         }
-
-    /**
-     * As Navigator.checkDaylight: an arrival after the sunset or in the dark, by [arrivalSeconds] (the way left at the
-     * user's pace with the rests, the approach included).
-     */
-    fun checkDaylight() {
-        val finish = destination
-        if (type == RouteType.RULER || finish == null) {
-            daylight = null
-            return
-        }
-        daylight = daylightAt(finish, arrivalSeconds)
-    }
 
     // The message is over the route planned or followed before, if any.
     private fun didNotBuild(result: BuildResult) {
@@ -839,6 +831,7 @@ internal class Navigator(
 
     // Another is built in place of the route planned, which stays on the map till then.
     private fun putAside() {
+        otherWays.drop()
         ++buildNumber
         router.cancel()
         router.putAside()
@@ -878,6 +871,7 @@ internal class Navigator(
     private fun dropRoute(isNextBuilt: Boolean = false) {
         if (phase == Phase.BUILDING || phase == Phase.PREVIEW) pointsLeft = routePoints
         ++buildNumber
+        otherWays.drop()
         planned = null
         coming = null
         startsWhenBuilt = false
@@ -969,6 +963,14 @@ internal fun Navigator.routePoint(
         ?.first
 }
 
+/**
+ * As Navigator.checkDaylight on watchOS: an arrival after the sunset or in the dark, by its arrivalSeconds (the way
+ * left at the user's pace with the rests, the approach included).
+ */
+internal fun Navigator.checkDaylight() {
+    daylight = destination?.takeIf { type != RouteType.RULER }?.let { daylightAt(it, arrivalSeconds) }
+}
+
 // The light at the finish, reached this long from now; null by day.
 private fun daylightAt(finish: Navigator.Point, arrivalSeconds: Double): Navigator.Daylight? {
     val now = System.currentTimeMillis()
@@ -1028,8 +1030,9 @@ internal fun showsWhole(isNewWay: Boolean, isMapSeen: Boolean, phase: Navigator.
     else -> false
 }
 
-/** The planned route on the map from its start, or the user on the way there, to its finish. */
+/** The planned route on the map from its start, or the user on the way there, to its finish, with its other ways. */
 internal fun Navigator.showWhole() {
-    val line = route?.let { it.approach.line + it.line } ?: return
+    val ways = otherWays.found.ways.fold(FloatArray(0)) { lines, way -> lines + way.line }
+    val line = route?.let { it.approach.line + it.line + ways } ?: return
     model.showAll(line, (listOfNotNull(startPoint) + stops).map { it.lat to it.lon })
 }

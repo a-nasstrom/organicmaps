@@ -51,11 +51,15 @@ struct PlacedText
   float m_angle = 0;    // radians, clockwise on screen
 };
 
+float constexpr kCapsuleEdgeShare = 1 / 14.0f;
+
 struct PlacedCapsule
 {
   PlacedText m_text;
   m2::RectF m_rect;  // screen pixels, its ends are half circles
   ColorArgb m_fillColor = 0;
+  // Of a line inside its edge, kCapsuleEdgeShare of the text's size wide; 0 without one.
+  ColorArgb m_edgeColor = 0;
 };
 
 struct PlacedBadge

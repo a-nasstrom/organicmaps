@@ -9,6 +9,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.addStop
 import app.organicmaps.wear.route.isBuilding
+import app.organicmaps.wear.route.routeFrom
 import app.organicmaps.wear.route.wantedEnd
 import app.organicmaps.wear.route.wantedPoint
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction

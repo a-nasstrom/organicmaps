@@ -75,6 +75,11 @@ public:
                                   std::shared_ptr<routing::Route> & route,
                                   uint32_t timeoutSeconds = kBuildTimeoutSeconds,
                                   std::optional<double> const & course = {});
+  // Another way than the known ones, which this builder built (other_ways::kKnownFactor); it may come out as one of
+  // them. RouteNotFound when the maps changed since.
+  routing::RouterResultCode BuildOtherWay(routing::VehicleType type, std::vector<m2::PointD> checkpoints,
+                                          std::vector<routing::Route const *> const & known,
+                                          std::shared_ptr<routing::Route> & route);
   // Straight lines through the points, as the phone's ruler: their length, without roads or maps.
   routing::RouterResultCode BuildRuler(std::vector<m2::PointD> checkpoints, std::shared_ptr<routing::Route> & route);
   // Trails with a road within the radius, the nearest first; also those under a tap, as the phone selects

@@ -40,6 +40,7 @@ import app.organicmaps.wear.library.Track
 import app.organicmaps.wear.protocol.WearBookmarkList
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.addStop
+import app.organicmaps.wear.route.canAddStop
 import app.organicmaps.wear.route.changeType
 import app.organicmaps.wear.route.follow
 

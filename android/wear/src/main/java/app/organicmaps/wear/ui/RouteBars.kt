@@ -23,6 +23,7 @@ import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.askedName
 import app.organicmaps.wear.route.isBuilding
 import app.organicmaps.wear.route.loop
+import app.organicmaps.wear.route.stopAsking
 import app.organicmaps.wear.route.wantedEnd
 import app.organicmaps.wear.route.wantedPoint
 import kotlin.math.roundToInt
@@ -125,10 +126,17 @@ internal fun Navigator.cardContent(step: RouteStep, id: Any): MapCardContent {
                 length,
                 isNumber = true,
                 // The ruler only measures: neither a time nor a start.
-                below = if (type == RouteType.RULER) null else MapCardContent.Line(climbAndTime()),
+                below = if (type == RouteType.RULER) null else MapCardContent.Line(otherWaysTold() ?: climbAndTime()),
                 main = if (canStart) MapCardContent.Main.Start(type.icon) else null,
             )
     }
+}
+
+@Composable
+private fun Navigator.otherWaysTold(): String? = when {
+    otherWays.isSearching -> stringResource(R.string.watch_other_ways_search)
+    otherWays.tellsNone -> stringResource(R.string.watch_other_ways_none)
+    else -> null
 }
 
 @Composable

@@ -430,6 +430,21 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_native
   return ToBytes(env, bytes.data(), bytes.size());
 }
 
+// The controls and the screen as nativeFreeArea has them.
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_OtherWaysNative_nativeSetControls(JNIEnv * env, jclass,
+                                                                                        jlong handle,
+                                                                                        jfloatArray controls,
+                                                                                        jfloatArray screen)
+{
+  Map(handle).SetOtherWaysScreen(MakeScreen(env, controls, screen));
+}
+
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_OtherWaysNative_nativeAt(JNIEnv *, jclass, jlong handle, jfloat x,
+                                                                               jfloat y, jfloat radiusPx)
+{
+  return Map(handle).GetOtherWayAt(x, y, radiusPx);
+}
+
 // The position is NaN while not known. `stops`: the latitude and the longitude of each in turn. `direction`: those of
 // the point the direction to which is shown, empty without one.
 JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativePick(

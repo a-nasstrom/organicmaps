@@ -83,6 +83,8 @@ m2::RectD GetFreeArea(Screen const & screen);
 
 // A mark at the point is seen whole and clear of every control.
 bool IsClear(m2::PointD const & point, Screen const & screen);
+// So is a label of this rect.
+bool IsClear(m2::RectD const & rect, Screen const & screen);
 
 struct Camera
 {

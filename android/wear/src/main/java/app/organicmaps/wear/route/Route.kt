@@ -1,6 +1,7 @@
 package app.organicmaps.wear.route
 
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.OtherWaysNative
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.map.RouteParts
 import java.nio.ByteBuffer
@@ -157,6 +158,9 @@ internal class RouteData(
     /** The user's position was known as it was built: from a chosen start, else, [LateApproach] is still to come. */
     var isApproachKnown = true
 
+    /** By the roads between its points: others may be looked for ([OtherWays]). */
+    var mayHaveOtherWays = false
+
     /** For the map, with the [name] of a trail or a track. */
     fun parts(name: String) = RouteParts(breaks, ground, name)
 
@@ -165,6 +169,7 @@ internal class RouteData(
         fun of(router: Long): RouteData? =
             read(RouterNative.nativeRouteData(router), RouterNative.nativeBreaks(router))?.apply {
                 ground = RouterNative.nativeGround(router)
+                mayHaveOtherWays = OtherWaysNative.nativeMayHave(router)
             }
 
         /** The layout of WearRouter::GetRouteData; null for an empty buffer. */

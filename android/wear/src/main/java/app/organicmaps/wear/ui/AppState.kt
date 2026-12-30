@@ -269,6 +269,13 @@ internal class AppState(
         if (!mayMapTapOpenCard) return
         if (draft.isOpen) return tapDraft(x, y)
         if (selectDirection(x, y)) return
+        val at = model.coordinateAt(x, y) ?: return
+        model.otherWays.at(at, fingertipPx, model.zoom) { way ->
+            if (way != null) chooseOtherWay(way) else dropPinOffWays(x, y)
+        }
+    }
+
+    private fun dropPinOffWays(x: Float, y: Float) {
         tap(x, y) { lat, lon, nearest ->
             val place = nearest?.takeIf(::isOn)
             trails.show(null)

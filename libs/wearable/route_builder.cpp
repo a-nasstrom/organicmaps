@@ -1,5 +1,7 @@
 #include "wearable/route_builder.hpp"
 
+#include "wearable/other_ways.hpp"
+
 #include "cpu_render/tile_renderer.hpp"
 
 #include "map/relation_track.hpp"
@@ -30,6 +32,7 @@
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
+#include "base/scope_guard.hpp"
 #include "base/timer.hpp"
 
 #include "defines.hpp"
@@ -616,6 +619,28 @@ std::shared_ptr<Route> RouteBuilder::CalculateAhead(std::vector<m2::PointD> cons
       ahead->GetTotalTimeSec() > seconds + std::min(kAheadLongerShare * seconds, kAheadLongerSeconds))
     return {};
   return ahead;
+}
+
+RouterResultCode RouteBuilder::BuildOtherWay(VehicleType type, std::vector<m2::PointD> checkpoints,
+                                             std::vector<Route const *> const & known, std::shared_ptr<Route> & route)
+{
+  route.reset();
+  // The segments tell the maps by the router's numbers of them, the same until the maps change.
+  if (!m_router)
+    return RouterResultCode::RouteNotFound;
+  if (m_routerType != type)
+  {
+    m_router = MakeRouter(type);
+    m_routerType = type;
+  }
+  std::vector<Segment> segments;
+  for (auto const * way : known)
+    for (auto const & s : way->GetRouteSegments())
+      if (s.GetSegment().IsRealSegment())
+        segments.push_back(s.GetSegment());
+  m_router->SetKnownSegments(segments, other_ways::kKnownFactor);
+  SCOPE_GUARD(forget, [this] { m_router->SetKnownSegments({}, 1 /* factor */); });
+  return Build(type, std::move(checkpoints), route);
 }
 
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,

@@ -1,3 +1,4 @@
+import Accessibility
 import CoreLocation
 import CoreMotion
 import os
@@ -1003,12 +1004,7 @@ final class Navigator: ObservableObject {
       case .needMoreMaps: missing?(router, start) ?? []
       default: [String]()
       }
-      let route = Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
-                        time: router.routeTimeSeconds, elevation: router.routeElevation,
-                        composition: router.routeComposition, approachLatLons: router.approachLatLons,
-                        approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds,
-                        arrival: router.plannedArrivalSeconds, entersAtNearest: router.entersAtNearest,
-                        breaks: router.wayBackBreaks.map(\.doubleValue), ground: router.groundSegments)
+      let route = Route.kept(by: router)
       DispatchQueue.main.async {
         guard number == self.buildNumber, self.isBuilding else { return }
         self.didBuild(result, route: route, missing: missingIds)
@@ -1491,6 +1487,10 @@ final class Navigator: ObservableObject {
   /// `byUser`: Go; else a route that starts once built, or the position waited for.
   private func start(byUser: Bool) {
     guard phase == .preview, let destination, destination.type.isNavigable, canLocate() else { return }
+    guard !isTakingWay else {
+      startsWhenBuilt = true
+      return
+    }
     // Not from the last known position of long ago (the core's bound, run G5): the next position starts it, as on
     // Wear OS.
     guard WatchRouter.isPositionFreshForStart(-(lastLocation?.timestamp.timeIntervalSinceNow ?? 1)) else {
@@ -1503,6 +1503,7 @@ final class Navigator: ObservableObject {
       return
     }
     cancelWaitingForPosition()
+    dropOtherWays()
     planned = nil
     // The guidance goes from the user: to a start chosen on the map by the approach.
     wasStartMarked = wasStartMarked || startPoint != nil
@@ -2297,6 +2298,7 @@ final class Navigator: ObservableObject {
   }
 
   private func putRouterAside() {
+    dropOtherWays()
     buildNumber += 1
     router?.cancel()
     let router = router
@@ -2350,6 +2352,8 @@ final class Navigator: ObservableObject {
   /// `isBuilt`: the router has the next one already.
   private func dropRoute(isBuilt: Bool = false) {
     routeNumber += 1
+    dropOtherWays()
+    mayHaveOtherWays = false
     planned = nil
     coming = nil
     replacedPoints = nil
@@ -2493,6 +2497,152 @@ final class Navigator: ObservableObject {
     /// Of a way back.
     var breaks: [Double] = []
     var ground: [NSNumber] = []
+    var mayHaveOtherWays = false
+
+    /// What the router keeps, on its queue.
+    static func kept(by router: WatchRouter) -> Route {
+      Route(latLons: router.routeLatLons, distance: router.routeDistanceMeters,
+            time: router.routeTimeSeconds, elevation: router.routeElevation,
+            composition: router.routeComposition, approachLatLons: router.approachLatLons,
+            approachDistance: router.approachDistanceMeters, approachTime: router.approachTimeSeconds,
+            arrival: router.plannedArrivalSeconds, entersAtNearest: router.entersAtNearest,
+            breaks: router.wayBackBreaks.map(\.doubleValue), ground: router.groundSegments,
+            mayHaveOtherWays: router.mayHaveOtherWays)
+    }
+  }
+
+  /// The line and the numbers of the route the router keeps.
+  private func show(_ route: Route, along latLons: Data) {
+    let polyline = WatchPolyline(coordinates: latLons)
+    if let last = polyline.latLons.last {
+      destination?.asked = destination?.asked ?? destination?.coordinate
+      destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
+    }
+    routeBreaks = route.breaks
+    routeGround = route.ground
+    self.route = polyline
+    // Its route drawn instead from here.
+    recoveredLine = nil
+    recoveredApproach = nil
+    findAhead()
+    distanceMeters = route.distance
+    timeSeconds = route.time
+    routeLeftMeters = route.distance
+    routeMeters = route.distance
+    elevation = route.elevation
+    composition = route.composition
+    approach = route.approachLatLons.map { WatchPolyline(coordinates: $0) }
+    approachDistanceMeters = route.approachDistance
+    approachTimeSeconds = route.approachTime
+    arrivalSeconds = route.arrival
+    mayHaveOtherWays = route.mayHaveOtherWays && loop == nil
+    checkDaylight(force: true)
+  }
+
+  /// Those of the route planned; never while it is followed.
+  @Published private(set) var otherWays = OtherWays()
+  /// By the roads, and not a round trip, which has those found with it.
+  @Published private(set) var mayHaveOtherWays = false
+  /// Of the search going on: it ends before the next one starts too.
+  private var stopsOtherWays: OSAllocatedUnfairLock<Bool>?
+  /// The router has another way already, the rest here not yet.
+  private var isTakingWay = false
+  private var noOtherWaysTask: Task<Void, Never>?
+
+  /// Asked for: they come one after another, or it is told for a moment that there are none.
+  func findOtherWays() {
+    guard phase == .preview, mayHaveOtherWays, !otherWays.isSearching, otherWays.found.isEmpty else { return }
+    guard !otherWays.isSearched else {
+      tellNoOtherWays()
+      return
+    }
+    findNextOtherWay()
+  }
+
+  private func findNextOtherWay() {
+    guard let router else { return }
+    let stops = OSAllocatedUnfairLock(initialState: false)
+    stopsOtherWays = stops
+    otherWays.isSearching = true
+    queue.async {
+      guard !stops.withLock({ $0 }) else { return }
+      let isFound = router.findOtherWay()
+      let ways = router.otherWays
+      DispatchQueue.main.async {
+        guard !stops.withLock({ $0 }) else { return }
+        guard !isFound else {
+          self.otherWays.found = ways
+          ways.last.map { AccessibilityNotification.Announcement($0.spoken).post() }
+          self.findNextOtherWay()
+          return
+        }
+        self.stopsOtherWays = nil
+        self.otherWays.isSearching = false
+        self.otherWays.isSearched = true
+        if ways.isEmpty {
+          self.tellNoOtherWays()
+        }
+      }
+    }
+  }
+
+  private func tellNoOtherWays() {
+    otherWays.tellsNone = true
+    AccessibilityNotification.Announcement(L("watch_other_ways_none")).post()
+    noOtherWaysTask?.cancel()
+    noOtherWaysTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(4))
+      guard !Task.isCancelled else { return }
+      self?.otherWays.tellsNone = false
+    }
+  }
+
+  private func stopOtherWays() {
+    guard let stopsOtherWays else { return }
+    stopsOtherWays.withLock { $0 = true }
+    self.stopsOtherWays = nil
+    router?.cancel()
+  }
+
+  /// The route changes, starts or goes: the search ends and the ways found go.
+  func dropOtherWays() {
+    guard otherWays != OtherWays() else { return }
+    stopOtherWays()
+    noOtherWaysTask?.cancel()
+    otherWays = OtherWays()
+    let router = router
+    queue.async { router?.clearOtherWays() }
+  }
+
+  /// It becomes the route and the route takes its place; the search for one more goes on.
+  func chooseOtherWay(_ index: Int) {
+    guard phase == .preview, !isTakingWay, otherWays.found.indices.contains(index), let router else { return }
+    let wasSearching = otherWays.isSearching
+    stopOtherWays()
+    isTakingWay = true
+    // The map stays as it is: they are all on it.
+    showsWhole = false
+    let number = routeNumber
+    queue.async {
+      router.chooseOtherWay(index)
+      let route = Route.kept(by: router)
+      let missing = router.missingMapsAlongRoute
+      let ways = router.otherWays
+      DispatchQueue.main.async {
+        self.isTakingWay = false
+        guard number == self.routeNumber, self.phase == .preview, let latLons = route.latLons else { return }
+        self.show(route, along: latLons)
+        self.missingMaps = missing.isEmpty ? nil : MissingMaps(ids: missing, blocksRoute: false)
+        self.planned?.missingMaps = self.missingMaps
+        self.otherWays.found = ways
+        if self.startsWhenBuilt {
+          self.startsWhenBuilt = false
+          self.start(byUser: false)
+        } else if wasSearching {
+          self.findNextOtherWay()
+        }
+      }
+    }
   }
 
   private func didBuild(_ result: WatchRouteResult, route: Route, missing: [String]) {
@@ -2535,29 +2685,7 @@ final class Navigator: ObservableObject {
       showsWhole = false
     }
     missingMaps = missing.isEmpty ? nil : MissingMaps(ids: missing, blocksRoute: false)
-    let polyline = WatchPolyline(coordinates: latLons)
-    if let last = polyline.latLons.last {
-      destination?.asked = destination?.asked ?? destination?.coordinate
-      destination?.coordinate = CLLocationCoordinate2D(latitude: last.0, longitude: last.1)
-    }
-    routeBreaks = route.breaks
-    routeGround = route.ground
-    self.route = polyline
-    // Its route drawn instead from here.
-    recoveredLine = nil
-    recoveredApproach = nil
-    findAhead()
-    defer { checkDaylight(force: true) }
-    distanceMeters = route.distance
-    timeSeconds = route.time
-    routeLeftMeters = route.distance
-    routeMeters = route.distance
-    elevation = route.elevation
-    composition = route.composition
-    approach = route.approachLatLons.map { WatchPolyline(coordinates: $0) }
-    approachDistanceMeters = route.approachDistance
-    approachTimeSeconds = route.approachTime
-    arrivalSeconds = route.arrival
+    show(route, along: latLons)
     entersAtNearest = route.entersAtNearest || resumed?.entersAtNearest == true
     phase = .preview
     if let destination {

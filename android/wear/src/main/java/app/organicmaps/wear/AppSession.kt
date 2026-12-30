@@ -32,6 +32,7 @@ import app.organicmaps.wear.ui.DirectionState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.TrailsState
 import app.organicmaps.wear.ui.buildAwaitedDraft
+import app.organicmaps.wear.ui.otherWaysFound
 import app.organicmaps.wear.ui.reopenDraft
 import java.io.File
 import java.util.Locale
@@ -182,6 +183,7 @@ internal class AppSession private constructor(private val app: Context, platform
             // Once the navigator is as it will be.
             if (navigator.pointsLeft != null) main.post(state::reopenDraft)
         }
+        navigator.otherWays.onFound = { state.otherWaysFound(it, app) }
         navigator.aheadMarks = { state.library.shownBookmarks }
         task = NavigationTask(app, navigator)
         navigator.onActiveChanged = { isActive ->

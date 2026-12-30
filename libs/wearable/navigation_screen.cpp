@@ -186,6 +186,20 @@ bool IsClear(m2::PointD const & point, Screen const & screen)
   return IsClear(point, Allowed(screen), Obstacles(screen));
 }
 
+bool IsClear(m2::RectD const & rect, Screen const & screen)
+{
+  if (!screen.m_rect.IsRectInside(rect) ||
+      std::ranges::any_of(screen.m_controls, [&](m2::RectD const & control) { return Overlaps(rect, control); }))
+    return false;
+  if (!screen.m_isRound)
+    return true;
+  // Its corner farthest from the middle.
+  m2::PointD const center = screen.m_rect.Center();
+  double const dx = std::max(rect.maxX() - center.x, center.x - rect.minX());
+  double const dy = std::max(rect.maxY() - center.y, center.y - rect.minY());
+  return std::hypot(dx, dy) <= std::min(screen.m_rect.SizeX(), screen.m_rect.SizeY()) / 2;
+}
+
 Camera FitOnScreen(ms::LatLon const & southWest, ms::LatLon const & northEast, std::vector<ms::LatLon> const & marks,
                    Screen const & screen, m2::RectD const & freeArea, double tileSizePx, double minZoom,
                    std::function<double(double zoom)> const & getTilt)

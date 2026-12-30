@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wearable/guidance.hpp"
+#include "wearable/other_ways.hpp"
 #include "wearable/personal_pace.hpp"
 #include "wearable/route_ahead.hpp"
 #include "wearable/route_aside.hpp"
@@ -99,6 +100,15 @@ public:
   // A new approach from where the user is, the route kept.
   routing::RouterResultCode BuildApproach(m2::PointD const & user);
   void Clear();
+  // As MWMWatchRouter's: another way than the route kept (wearable::OtherWays), looked for as long as the route itself
+  // is built; false when there is no other good one or by Cancel.
+  bool MayHaveOtherWays() const { return m_guidance && m_otherWays.MayHaveWays(); }
+  bool FindOtherWay();
+  // See FoundWays in Kotlin.
+  std::vector<uint8_t> GetOtherWays() const;
+  // It becomes the route, and that one takes its place.
+  void ChooseOtherWay(size_t index);
+  void ClearOtherWays();
   // Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside); once it is there, the
   // kept one goes; without it the kept one is followed again.
   void PutAside();
@@ -164,6 +174,11 @@ public:
 
 private:
   void KeepRoute(std::shared_ptr<routing::Route> route, RouteType type);
+  // At the user's pace on its grades, learned on earlier routes; none without heights or for the ruler.
+  std::optional<wearable::PersonalPace> MakePace(routing::Route const & route, RouteType type);
+  // Under the guidance's lock, for the rests.
+  wearable::Guidance MakeGuidance(std::shared_ptr<routing::Route> route, std::optional<wearable::PersonalPace> pace,
+                                  RouteType type) const;
   // A track or a trail is followed, not built again off it.
   void KeepTrack(std::shared_ptr<routing::Route> route, std::shared_ptr<routing::Route> approach, RouteType type);
   void KeepWayBack(std::shared_ptr<routing::Route> route, std::vector<wearable::RouteBreak> breaks, RouteType type);
@@ -180,11 +195,14 @@ private:
     wearable::Guidance m_guidance;
     RouteType m_type;
     bool m_followsTrack;
+    wearable::OtherWays m_otherWays;
   };
   wearable::RouteAside<Planned> m_aside;
   // The guidance's pace is read from the main thread while the router's one learns it.
   mutable std::mutex m_guidanceMutex;
   std::optional<wearable::Guidance> m_guidance;
+  // Changed under the guidance's lock.
+  wearable::OtherWays m_otherWays;
   wearable::VoiceNotices m_voice;
   RouteType m_type = RouteType::Pedestrian;
   bool m_followsTrack = false;

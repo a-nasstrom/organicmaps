@@ -83,6 +83,8 @@ internal class MapModel(
     private var widthPx = 0
     private var heightPx = 0
 
+    val otherWays = OtherWaysOnMap(renderer)
+
     /** The room the controls leave, with the zoom button among them. */
     internal val fit =
         MapFit(
@@ -110,6 +112,9 @@ internal class MapModel(
                 override fun zoomDialMoved() {
                     onButtonChanged?.invoke()
                 }
+
+                override fun controlsChanged(controls: FloatArray, screen: FloatArray) =
+                    otherWays.controlsChanged(controls, screen)
             },
         )
     private val askedZoom = AskedZoom(zooming, fit.host, isRoundScreen)
