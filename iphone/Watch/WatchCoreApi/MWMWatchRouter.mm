@@ -390,6 +390,42 @@ routing::VehicleType ToVehicle(MWMWatchRouteType type)
 
 @end
 
+#define SAME_NUMBER(objc, core, entry) static_assert(static_cast<NSInteger>(core::entry) == objc##entry)
+SAME_NUMBER(MWMWatchLoopClimb, wearable::LoopClimb, Any);
+SAME_NUMBER(MWMWatchLoopClimb, wearable::LoopClimb, Flatter);
+SAME_NUMBER(MWMWatchLoopClimb, wearable::LoopClimb, Hilly);
+SAME_NUMBER(MWMWatchLoopSurface, wearable::LoopSurface, Any);
+SAME_NUMBER(MWMWatchLoopSurface, wearable::LoopSurface, Trails);
+SAME_NUMBER(MWMWatchLoopSurface, wearable::LoopSurface, Paved);
+#undef SAME_NUMBER
+
+@implementation MWMWatchLoopRequest
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self)
+    _side = -1;
+  return self;
+}
+
+- (wearable::LoopRequest)coreRequest
+{
+  wearable::LoopRequest request;
+  request.m_type = ToVehicle(_type);
+  request.m_start = mercator::FromLatLon(_start.latitude, _start.longitude);
+  request.m_lengthMeters = _lengthMeters;
+  request.m_climb = static_cast<wearable::LoopClimb>(_climb);
+  request.m_surface = static_cast<wearable::LoopSurface>(_surface);
+  if (_side >= 0)
+    request.m_side = static_cast<int>(_side);
+  if (_towards)
+    request.m_towards = mercator::FromLatLon(_towards.coordinate.latitude, _towards.coordinate.longitude);
+  return request;
+}
+
+@end
+
 @implementation MWMWatchLoop
 
 - (instancetype)initWithLoop:(wearable::LoopRoute const &)loop dataSource:(DataSource &)dataSource
@@ -1005,22 +1041,11 @@ std::pair<std::vector<double>, std::vector<double>> ToProfile(NSArray<NSNumber *
   _builder->Cancel();
 }
 
-- (NSArray<MWMWatchLoop *> *)loopsFrom:(CLLocationCoordinate2D)start
-                                  type:(MWMWatchRouteType)type
-                          lengthMeters:(double)lengthMeters
-                                 grade:(NSInteger)grade
-                               bearing:(double)bearing
-                              maxCount:(NSInteger)maxCount
-                              progress:(void (^)(double))progress
+- (NSArray<MWMWatchLoop *> *)loops:(MWMWatchLoopRequest *)request
+                          maxCount:(NSInteger)maxCount
+                          progress:(void (^)(double))progress
 {
-  wearable::LoopRequest request;
-  request.m_type = ToVehicle(type);
-  request.m_start = mercator::FromLatLon(start.latitude, start.longitude);
-  request.m_lengthMeters = lengthMeters;
-  request.m_grade = static_cast<int>(grade);
-  if (bearing >= 0)
-    request.m_bearing = math::DegToRad(bearing);
-  auto const loops = wearable::LoopGenerator(*_builder).Generate(request, static_cast<size_t>(maxCount),
+  auto const loops = wearable::LoopGenerator(*_builder).Generate(request.coreRequest, static_cast<size_t>(maxCount),
                                                                  [progress](double share) { progress(share); });
   NSMutableArray<MWMWatchLoop *> * result = [NSMutableArray arrayWithCapacity:loops.size()];
   for (auto const & loop : loops)

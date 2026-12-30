@@ -9,6 +9,7 @@ import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.addStop
 import app.organicmaps.wear.route.isBuilding
+import app.organicmaps.wear.route.wantedEnd
 import app.organicmaps.wear.route.wantedPoint
 import app.organicmaps.wear.ui.ScreenLists.PlaceAction
 
@@ -58,11 +59,15 @@ internal fun AppState.placeActions(isOnPage: Boolean): List<PlaceAction> {
     )
 }
 
+// The rows of a round trip have words of their own for a place without a name.
+private val AppState.nameOfWanted: String
+    get() = if (isSelectionUnnamed && navigator.wantedEnd?.isOfLoop == true) "" else selectionTitle
+
 /** At once. All but the marks close the place too. */
 internal fun AppState.perform(action: PlaceAction) {
     val place = selection ?: return
     val title = selectionTitle
-    if (action == navigator.wantedAction) return takeWantedEnd(title, place.lat, place.lon)
+    if (action == navigator.wantedAction) return takeWantedEnd(nameOfWanted, place.lat, place.lon)
 
     fun route(drop: () -> Unit = ::dropShown, change: Navigator.(String, Double, Double) -> Unit) {
         clearSelection()

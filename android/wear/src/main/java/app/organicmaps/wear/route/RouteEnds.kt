@@ -1,5 +1,8 @@
 package app.organicmaps.wear.route
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouteEndsNative
 import app.organicmaps.wear.ui.coordinatesText
@@ -30,13 +33,42 @@ internal fun Navigator.Point.endingOn(line: FloatArray) = at(line[line.size - 2]
 /** Once. */
 internal fun Navigator.takePointsLeft(): RoutePoints? = pointsLeft.also { pointsLeft = null }
 
-internal fun Navigator.endRows(end: RouteEnd, canLocate: Boolean): List<EndRow> =
-    routePoints.rows(end, myPlace, canLocate)
+/** The end the next place chosen is for, and those of the round trip to look for. */
+internal class WantedEnds {
+    var wanted by mutableStateOf<RouteEnd?>(null)
+    var ofLoop by mutableStateOf(LoopEnds())
+}
+
+/** Of the route's overview or of a round trip to look for: the next place chosen is this end. */
+internal var Navigator.wantedEnd: RouteEnd?
+    get() = wantedEnds.wanted
+    set(end) {
+        wantedEnds.wanted = end
+    }
+
+internal var Navigator.loopEnds: LoopEnds
+    get() = wantedEnds.ofLoop
+    set(ends) {
+        wantedEnds.ofLoop = ends
+    }
+
+/** The place shown can be taken for the end wanted: a round trip is looked for beside any planned route. */
+internal val Navigator.canTakeWantedEnd: Boolean
+    get() = if (wantedEnd?.isOfLoop == true) canChangeRoute else canChooseEnds
+
+internal fun Navigator.endRows(end: RouteEnd, canLocate: Boolean): List<EndRow> {
+    val points = if (end.isOfLoop) RoutePoints(loopEnds.start, emptyList(), null) else routePoints
+    return points.rows(end, myPlace, canLocate)
+}
 
 /** The core's rule (wearable::SetRouteEnd); [picked] is the place chosen on the map, found or of the marks. */
 internal fun Navigator.setEnd(end: RouteEnd, choice: EndChoice, picked: Navigator.Point? = null) {
     wantedEnd = null
-    if (canChooseEnds) plan(routePoints.setting(end, choice, picked, myPlace))
+    when (end) {
+        RouteEnd.LOOP_START -> loopEnds = loopEnds.copy(start = picked)
+        RouteEnd.LOOP_TOWARDS -> loopEnds = loopEnds.copy(towards = picked)
+        else -> if (canChooseEnds) plan(routePoints.setting(end, choice, picked, myPlace))
+    }
 }
 
 internal fun Navigator.plan(points: RoutePoints) {
@@ -54,18 +86,27 @@ internal val Navigator.wayFrom: Pair<Double, Double>?
         when (wantedEnd) {
             RouteEnd.NEXT -> destination?.let { it.lat to it.lon }
             RouteEnd.START -> (stops.firstOrNull() ?: destination)?.let { it.lat to it.lon }
-            RouteEnd.FINISH, null -> planningStart
+            RouteEnd.LOOP_TOWARDS -> loopEnds.start?.let { it.lat to it.lon } ?: planningStart
+            RouteEnd.FINISH, RouteEnd.LOOP_START, null -> planningStart
         }
 
 /** The end of the route to choose while the other is chosen, or the one opened in the overview. */
 internal val Navigator.wantedPoint: Navigator.PointKind?
     get() {
         val isIdle = phase == Navigator.Phase.IDLE
+        val wanted = wantedEnd
         return when {
+            wanted?.isOfLoop == true && canTakeWantedEnd ->
+                if (wanted == RouteEnd.LOOP_START) Navigator.PointKind.START else Navigator.PointKind.FINISH
+
             waitingDestination != null -> Navigator.PointKind.START
+
             wantedEnd == RouteEnd.START && canChooseEnds -> Navigator.PointKind.START
+
             wantedEnd != null && canChooseEnds -> Navigator.PointKind.FINISH
+
             startPoint != null && destination == null && isIdle -> Navigator.PointKind.FINISH
+
             else -> null
         }
     }
@@ -90,11 +131,11 @@ internal fun Navigator.nameMyPlaces() {
 internal fun Navigator.hasPoint(end: RouteEnd): Boolean = when (end) {
     RouteEnd.START -> startPoint != null
     RouteEnd.FINISH -> destination != null
-    RouteEnd.NEXT -> false
+    else -> false
 }
 
 internal fun Navigator.removePoint(end: RouteEnd) = when (end) {
     RouteEnd.START -> setStart(null)
     RouteEnd.FINISH -> removeFinish()
-    RouteEnd.NEXT -> Unit
+    else -> Unit
 }

@@ -106,7 +106,7 @@ struct PlaceState
   bool m_isRecording = false;
   // The route goes along a track or a trail: it has no points of its own to change.
   bool m_isAlongTrack = false;
-  // Chosen from the route's overview: the place is to be this end of the route.
+  // Chosen from the route's overview or for a round trip: the place is to be this end.
   std::optional<RouteEnd> m_wantedEnd;
   // The place is the route's start, stop or finish.
   bool m_isRoutePoint = false;

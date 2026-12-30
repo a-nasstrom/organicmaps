@@ -177,7 +177,7 @@ internal class AppState(
     /** A country whose maps a long tap on its region asked for: the download screen opens it. */
     var openDownload by mutableStateOf<String?>(null)
 
-    /** A round trip was dropped by its cross: the list of those found with it opens. */
+    /** A round trip was dropped by its cross, or an end of one to look for was chosen on the map: its screen opens. */
     var opensLoops by mutableStateOf(false)
 
     /** A route by points is made: its overview opens. */

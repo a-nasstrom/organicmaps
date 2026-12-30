@@ -91,7 +91,7 @@ internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onEnd: (Rou
     val missingTitle = stringResource(R.string.watch_maps_missing_along)
     // The time, the length and what to do with the route are in sight as the screen opens.
     ListScreen(overviewTitle(state), form = ListForm.TIGHT) {
-        plain { TypePicker(navigator) }
+        plain { TypePicker(RouteType.PICKER_ORDER, navigator.type, navigator::changeType) }
         plain { Summary(navigator) }
         plain { Actions(state, onMap) }
         daylight(navigator)
@@ -141,19 +141,24 @@ private fun Actions(state: AppState, onMap: () -> Unit) {
     val isBuilding = navigator.phase == Navigator.Phase.BUILDING
     val isReady = navigator.phase == Navigator.Phase.PREVIEW
     Row(Modifier.fillMaxWidth().padding(horizontal = ACTIONS_PADDING), Arrangement.Center) {
-        ActionCircle(R.drawable.ic_close, R.string.cancel) {
+        ActionCircle(R.drawable.ic_close, stringResource(R.string.cancel)) {
             state.goBack(if (isBuilding) RouteStep.Building else RouteStep.Ready)
         }
         if (isBuilding || navigator.canReverse) {
             ActionCircle(
                 R.drawable.ic_swap_vert,
-                R.string.reverse_route,
+                stringResource(R.string.reverse_route),
                 RoundLook(isEnabled = !isBuilding),
                 onClick = navigator::reverse,
             )
         }
         if (isReady || isBuilding) {
-            ActionCircle(R.drawable.ic_map, R.string.search_show_on_map, RoundLook(isEnabled = isReady), onMap)
+            ActionCircle(
+                R.drawable.ic_map,
+                stringResource(R.string.search_show_on_map),
+                RoundLook(isEnabled = isReady),
+                onClick = onMap,
+            )
             if (navigator.type.isNavigable) StartCircle(navigator)
         }
     }
@@ -164,43 +169,12 @@ private fun Actions(state: AppState, onMap: () -> Unit) {
 @Composable
 private fun RowScope.StartCircle(navigator: Navigator) {
     if (navigator.canStart && navigator.isWaitingForPosition) {
-        ActionCircle(null, R.string.cancel, onClick = navigator::cancelWaitingForPosition)
+        ActionCircle(null, stringResource(R.string.cancel), onClick = navigator::cancelWaitingForPosition)
         return
     }
     val main = if (navigator.canStart) rememberMainAction(R.string.p2p_start, navigator::start) else null
     val look = RoundLook(main, RoundLook.Fill.GOOD, navigator.canStart)
-    ActionCircle(navigator.type.icon, R.string.p2p_start, look, navigator::start)
-}
-
-// Without an icon, the spinner.
-@Composable
-private fun RowScope.ActionCircle(icon: Int?, label: Int, look: RoundLook = RoundLook(), onClick: () -> Unit) {
-    val name = stringResource(label)
-    val main = look.main
-    val isGood = look.fill == RoundLook.Fill.GOOD
-    val fill = if (isGood) palette.goodSurface else palette.primaryText.copy(alpha = ACTION_ALPHA)
-    Box(
-        (main?.modifier ?: Modifier)
-            // Narrower where all four are not as wide as a finger needs: the round rim is beside them.
-            .weight(1f, fill = false)
-            .size(touchTarget())
-            .clickable(look.isEnabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) {
-        val shade = if (look.isEnabled) Modifier else Modifier.alpha(DISABLED_ALPHA)
-        Box(shade.size(ACTION_CIRCLE).background(fill, CircleShape), Alignment.Center) {
-            val face =
-                @Composable {
-                    if (icon == null) {
-                        Waiting(Modifier.size(ACTION_CIRCLE_ICON))
-                    } else {
-                        Icon(painterResource(icon), null, Modifier.size(ACTION_CIRCLE_ICON), palette.primaryText)
-                    }
-                }
-            if (main == null) face() else main.Hint(face)
-        }
-    }
+    ActionCircle(navigator.type.icon, stringResource(R.string.p2p_start), look, onClick = navigator::start)
 }
 
 // A trail or a track entered at its nearest point, its start far: said, with the start offered instead (G3), as on
@@ -221,44 +195,6 @@ private fun ListRows.nearestEntry(navigator: Navigator) {
             transformation = transformation,
             label = { Marquee(stringResource(R.string.watch_from_start)) },
         )
-    }
-}
-
-// On foot, by bicycle and the ruler, in the phone's order; the chosen one highlighted.
-@Composable
-private fun TypePicker(navigator: Navigator) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .background(palette.primaryText.copy(alpha = PICKER_ALPHA), CircleShape)
-                .padding(3.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        RouteType.PICKER_ORDER.forEach { type ->
-            val selected = type == navigator.type
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(TYPE_HEIGHT)
-                        .background(
-                            if (selected) palette.primaryText.copy(alpha = SELECTED_ALPHA) else Color.Transparent,
-                            CircleShape,
-                        )
-                        .selectable(selected, role = Role.RadioButton) { navigator.changeType(type) },
-                contentAlignment = Alignment.Center,
-            ) {
-                // Its name read aloud, as on watchOS: the icons had none.
-                Icon(
-                    painterResource(type.icon),
-                    contentDescription = stringResource(type.title),
-                    tint = if (selected) palette.action else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(TYPE_ICON),
-                )
-            }
-        }
     }
 }
 
@@ -698,10 +634,6 @@ internal fun MissingMapsScreen(state: AppState, onDone: () -> Unit) {
 
 private const val SECONDS_PER_MINUTE = 60.0
 private const val MS_PER_S = 1000.0
-private const val PICKER_ALPHA = 0.08f
-private const val SELECTED_ALPHA = 0.2f
-private const val ACTION_ALPHA = 0.16f
-private const val DISABLED_ALPHA = 0.4f
 private const val AREA_ALPHA = 0.12f
 private const val MIN_SPAN = 10f
 private const val SLOPE_STRETCHES = 80f
@@ -710,11 +642,7 @@ private const val PREFER_FLAT = 1
 private const val PREFER_PAVED = 2
 
 // A target of 48 dp on the smallest watch too (only walk, ride and the ruler are left).
-private val TYPE_HEIGHT = 48.dp
-private val TYPE_ICON = 20.dp
 private val ACTIONS_PADDING = 12.dp
-private val ACTION_CIRCLE = 36.dp
-private val ACTION_CIRCLE_ICON = 18.dp
 private val SPINNER = 24.dp
 private val LETTER = 24.dp
 private val GRADE_DOT = 8.dp

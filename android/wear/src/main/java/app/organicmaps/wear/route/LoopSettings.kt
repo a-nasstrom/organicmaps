@@ -7,10 +7,10 @@ import app.organicmaps.wear.core.WearMapNative
 internal data class LoopSettings(
     val type: RouteType = RouteType.PEDESTRIAN,
     val length: Int = 10,
-    /** 0 for any difficulty, else 1 (easy) to 5. */
-    val grade: Int = 3,
+    val climb: LoopClimb = LoopClimb.ANY,
+    val surface: LoopSurface = LoopSurface.ANY,
     /** An eighth of the compass from the north clockwise, negative for any direction. */
-    val direction: Int = -1,
+    val side: Int = -1,
 ) {
     /** Those to choose from. */
     val lengths: List<Int> get() = WearMapNative.nativeLoopLengths(type == RouteType.BICYCLE).toList()
@@ -19,26 +19,21 @@ internal data class LoopSettings(
     fun by(newType: RouteType) =
         copy(type = newType, length = WearMapNative.nativeLoopLength(newType == RouteType.BICYCLE, length))
 
-    fun harder(by: Int) = copy(grade = (grade + by).coerceIn(0, HARDEST))
-
-    /** Any, then around the compass. */
-    fun turned(by: Int) = copy(direction = (direction + 1 + by).mod(DIRECTIONS + 1) - 1)
-
     fun save(context: Context) = prefs(context)
         .edit()
         .putInt(TYPE, type.code)
         .putInt(LENGTH, length)
-        .putInt(GRADE, grade)
-        .putInt(DIRECTION, direction)
+        .putInt(CLIMB, climb.ordinal)
+        .putInt(SURFACE, surface.ordinal)
+        .putInt(SIDE, side)
         .apply()
 
     companion object {
-        const val HARDEST = 5
-        private const val DIRECTIONS = 8
         private const val TYPE = "type"
         private const val LENGTH = "length"
-        private const val GRADE = "grade"
-        private const val DIRECTION = "direction"
+        private const val CLIMB = "climb"
+        private const val SURFACE = "surface"
+        private const val SIDE = "direction"
 
         private fun prefs(context: Context) = context.getSharedPreferences("loop", Context.MODE_PRIVATE)
 
@@ -47,8 +42,9 @@ internal data class LoopSettings(
             val defaults = LoopSettings()
             return LoopSettings(
                 length = prefs.getInt(LENGTH, defaults.length),
-                grade = prefs.getInt(GRADE, defaults.grade),
-                direction = prefs.getInt(DIRECTION, defaults.direction),
+                climb = LoopClimb.entries[prefs.getInt(CLIMB, defaults.climb.ordinal)],
+                surface = LoopSurface.entries[prefs.getInt(SURFACE, defaults.surface.ordinal)],
+                side = prefs.getInt(SIDE, defaults.side),
             ).by(RouteType.of(prefs.getInt(TYPE, defaults.type.code)) ?: defaults.type)
         }
     }

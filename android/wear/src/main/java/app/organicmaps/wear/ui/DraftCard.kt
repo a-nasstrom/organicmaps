@@ -94,7 +94,7 @@ internal fun AppState.reopenDraft() {
     if (hasNew) model.showArea(draft.outline)
 }
 
-private fun Navigator.Point.named() = if (name.isEmpty()) copy(name = coordinatesText(lat, lon)) else this
+internal fun Navigator.Point.named() = if (name.isEmpty()) copy(name = coordinatesText(lat, lon)) else this
 
 /** What the card tells of a route by points. */
 @Composable

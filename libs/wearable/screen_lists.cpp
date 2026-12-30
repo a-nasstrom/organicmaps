@@ -74,12 +74,14 @@ std::vector<PlaceAction> GetPlaceActions(PlaceState const & state)
   // A place does not change the route being followed.
   if (state.m_phase == OutingPhase::Navigating)
     return {mark};
-  if (state.m_wantedEnd && !state.m_isAlongTrack)
+  if (state.m_wantedEnd && (!state.m_isAlongTrack || IsOfLoop(*state.m_wantedEnd)))
   {
     switch (*state.m_wantedEnd)
     {
-    case RouteEnd::Start: return {RouteFrom, mark};
-    case RouteEnd::Finish: return {RouteTo, mark};
+    case RouteEnd::Start:
+    case RouteEnd::LoopStart: return {RouteFrom, mark};
+    case RouteEnd::Finish:
+    case RouteEnd::LoopTowards: return {RouteTo, mark};
     case RouteEnd::Next: return {AddDestination, mark};
     }
   }

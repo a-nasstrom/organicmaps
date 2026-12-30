@@ -8,6 +8,8 @@ import app.organicmaps.wear.route.DraftDetails
 import app.organicmaps.wear.route.DraftOtherStart
 import app.organicmaps.wear.route.DraftTitle
 import app.organicmaps.wear.route.EndChoice
+import app.organicmaps.wear.route.LoopClimb
+import app.organicmaps.wear.route.LoopSurface
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteEnd
@@ -37,6 +39,8 @@ class EnumNamesTest {
                 "DraftOtherStart" to DraftOtherStart.entries,
                 "DraftTitle" to DraftTitle.entries,
                 "EndChoice" to EndChoice.entries,
+                "LoopClimb" to LoopClimb.entries,
+                "LoopSurface" to LoopSurface.entries,
                 "MenuEntry" to ScreenLists.MenuEntry.entries,
                 "Metric" to Metric.entries,
                 "MinimalState" to MinimalPanel.State.entries,

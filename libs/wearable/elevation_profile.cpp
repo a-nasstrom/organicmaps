@@ -203,18 +203,6 @@ int GetGrade(double value, std::initializer_list<double> bounds)
   return grade;
 }
 
-// From the value to the band of the grade, in widths of the first band.
-double GetGradeDistance(double value, int grade, std::initializer_list<double> bounds)
-{
-  ASSERT(grade >= 1 && grade <= static_cast<int>(bounds.size()) + 1, (grade));
-  auto const * bound = bounds.begin();
-  double const lower = grade > 1 ? bound[grade - 2] : 0;
-  double const upper = grade <= static_cast<int>(bounds.size()) ? bound[grade - 1] : std::numeric_limits<double>::max();
-  double const unit = bound[0];
-  if (value < lower)
-    return (lower - value) / unit;
-  return value > upper ? (value - upper) / unit : 0;
-}
 }  // namespace
 
 int GetHikingSlopeGrade(double grade)
@@ -237,11 +225,6 @@ int GetHikingGrade(double lengthMeters, double ascentMeters)
   return GetGrade(GetHikingDifficultyRating(lengthMeters, ascentMeters), kHikingBounds);
 }
 
-double GetHikingGradeDistance(double lengthMeters, double ascentMeters, int grade)
-{
-  return GetGradeDistance(GetHikingDifficultyRating(lengthMeters, ascentMeters), grade, kHikingBounds);
-}
-
 double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters)
 {
   return std::max(lengthMeters, 0.0) / 1000 * std::max(ascentMeters, 0.0) / 1000;
@@ -250,11 +233,6 @@ double GetCyclingDifficultyScore(double lengthMeters, double ascentMeters)
 int GetCyclingGrade(double lengthMeters, double ascentMeters)
 {
   return GetGrade(GetCyclingDifficultyScore(lengthMeters, ascentMeters), kCyclingBounds);
-}
-
-double GetCyclingGradeDistance(double lengthMeters, double ascentMeters, int grade)
-{
-  return GetGradeDistance(GetCyclingDifficultyScore(lengthMeters, ascentMeters), grade, kCyclingBounds);
 }
 
 }  // namespace wearable

@@ -101,6 +101,71 @@ UNIT_TEST(LoopGenerator_Bearings)
     TEST_LESS_OR_EQUAL(std::abs(bearing - math::pi / 2), math::pi / 4, ());
 }
 
+UNIT_TEST(LoopGenerator_WantedBearing)
+{
+  auto const start = mercator::FromLatLon(46.61, 13.85);
+  LoopRequest request;
+  request.m_start = start;
+  TEST(!LoopGenerator::GetWantedBearing(request), ());
+  for (int side = 0; side < 8; ++side)
+  {
+    request.m_side = side;
+    TEST_ALMOST_EQUAL_ABS(*LoopGenerator::GetWantedBearing(request), side * math::pi / 4, 1e-9, ());
+  }
+  // The point comes first, however far it is.
+  for (double const meters : {500.0, 100000.0})
+  {
+    request.m_towards = mercator::GetSmPoint(start, meters, meters);
+    TEST_ALMOST_EQUAL_ABS(*LoopGenerator::GetWantedBearing(request), math::pi / 4, 0.02, (meters));
+    request.m_towards = mercator::GetSmPoint(start, -meters, 0);
+    TEST_ALMOST_EQUAL_ABS(*LoopGenerator::GetWantedBearing(request), 1.5 * math::pi, 0.02, (meters));
+  }
+}
+
+UNIT_TEST(LoopGenerator_Penalty)
+{
+  auto const loop = [](double meters, double ascent, double trails, double repeated = 0)
+  {
+    LoopRoute loop;
+    loop.m_lengthMeters = meters;
+    loop.m_ascentMeters = ascent;
+    loop.m_trailShare = trails;
+    loop.m_pavedShare = 1 - trails;
+    loop.m_repeatedShare = repeated;
+    return loop;
+  };
+  LoopRequest any;
+  any.m_lengthMeters = 10000;
+  auto const isBetter = [](LoopRequest const & request, LoopRoute const & a, LoopRoute const & b)
+  { return LoopGenerator::GetPenalty(request, a) < LoopGenerator::GetPenalty(request, b); };
+
+  auto const flat = loop(11000, 50, 0.1), hilly = loop(11000, 400, 0.1), trails = loop(11000, 50, 0.8);
+  // Without a wish only the length and the repeated way tell.
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetPenalty(any, flat), LoopGenerator::GetPenalty(any, hilly), 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(LoopGenerator::GetPenalty(any, flat), LoopGenerator::GetPenalty(any, trails), 1e-9, ());
+  TEST(isBetter(any, loop(10000, 400, 0.1), flat), ());
+  TEST(isBetter(any, loop(9500, 50, 0.1), flat), ("Shorter or longer alike"));
+  TEST(isBetter(any, flat, loop(11000, 50, 0.1, 0.3)), ());
+
+  auto request = any;
+  request.m_climb = LoopClimb::Flatter;
+  TEST(isBetter(request, flat, hilly), ());
+  request.m_climb = LoopClimb::Hilly;
+  TEST(isBetter(request, hilly, flat), ());
+  // By the climb of a kilometer, not of the whole way.
+  TEST(isBetter(request, loop(9000, 360, 0), loop(11000, 380, 0)), ());
+
+  request = any;
+  request.m_surface = LoopSurface::Trails;
+  TEST(isBetter(request, trails, flat), ());
+  request.m_surface = LoopSurface::Paved;
+  TEST(isBetter(request, flat, trails), ());
+  // Both wishes at once.
+  request.m_climb = LoopClimb::Hilly;
+  TEST(isBetter(request, hilly, flat), ());
+  TEST(isBetter(request, hilly, loop(11000, 400, 0.8)), ());
+}
+
 UNIT_TEST(LoopGenerator_Outline)
 {
   std::vector<m2::PointD> const line = {{0, 0}, {0, 1}, {0, 1.5}, {0, 4}, {3, 4}};
@@ -129,82 +194,74 @@ UNIT_TEST(LoopGenerator_RealMap)
   builder.SetCountries({name});
   LoopGenerator generator(builder);
 
-  // Villach, by the Drau, for a walk; Klagenfurt for a ride.
-  for (auto const type : {routing::VehicleType::Pedestrian, routing::VehicleType::Bicycle})
+  // Klagenfurt between the hills and the plain, the plain to the east of it, the hills of the Gurktal.
+  struct Place
   {
-    auto const start = type == routing::VehicleType::Bicycle ? mercator::FromLatLon(46.6247, 14.3053)
-                                                             : mercator::FromLatLon(46.6141, 13.8466);
-    for (int const grade : {1, 3, 5})
+    char const * m_name;
+    ms::LatLon m_start;
+    std::vector<double> m_onFoot, m_byBicycle;
+  };
+  std::vector<Place> const places = {{"town", {46.6257, 14.2900}, {5000, 10000, 20000}, {30000, 60000}},
+                                     {"flat", {46.6480, 14.4500}, {10000}, {30000}},
+                                     {"hills", {46.8140, 13.7930}, {10000}, {30000}}};
+  auto const find = [&generator](LoopRequest const & request, std::string const & what)
+  {
+    base::Timer timer;
+    auto const loops = generator.Generate(request, 3);
+    LOG(LINFO, (request.m_type, request.m_lengthMeters / 1000, what, "seconds", timer.ElapsedSeconds()));
+    TEST(!loops.empty(), (what));
+    // Real choices: each near the length, none going mostly the way of another.
+    for (size_t i = 0; i < loops.size(); ++i)
     {
-      LoopRequest request;
-      request.m_type = type;
-      request.m_start = start;
-      request.m_lengthMeters = type == routing::VehicleType::Bicycle ? 30000 : 10000;
-      request.m_grade = grade;
-      base::Timer timer;
-      auto const loops = generator.Generate(request, 3);
-      LOG(LINFO, ("type", type, "grade", grade, "seconds", timer.ElapsedSeconds(), "loops", loops.size()));
-      for (auto const & loop : loops)
-      {
-        std::vector<std::string> names;
-        for (size_t i = 0; i < loop.m_waypoints.size(); ++i)
-          names.push_back(loop.m_waypointNames[i].empty()
-                              ? "~" + GetNameNear(framework.GetDataSource(), loop.m_waypoints[i])
-                              : loop.m_waypointNames[i]);
-        LOG(LINFO, ("  length", loop.m_lengthMeters, "ascent", loop.m_ascentMeters, "grade", loop.m_grade, "repeated",
-                    loop.m_repeatedShare, "points", names));
-      }
-      TEST(!loops.empty(), ());
-      // Real choices: each near the length, none going mostly the way of another.
-      for (size_t i = 0; i < loops.size(); ++i)
-      {
-        TEST_LESS_OR_EQUAL(std::abs(loops[i].m_lengthMeters - request.m_lengthMeters), 0.25 * request.m_lengthMeters,
-                           ());
-        for (size_t j = 0; j < i; ++j)
-        {
-          double const near = LoopGenerator::GetNearShare(loops[i].m_outline, loops[j].m_outline, 100);
-          LOG(LINFO, ("  near", i, j, near));
-          TEST_LESS_OR_EQUAL(near, 0.6, (i, j));
-        }
-      }
+      auto const & loop = loops[i];
+      LOG(LINFO, ("  length", loop.m_lengthMeters, "ascent", loop.m_ascentMeters, "trails", loop.m_trailShare, "paved",
+                  loop.m_pavedShare, "repeated", loop.m_repeatedShare, "points", loop.m_waypointNames));
+      TEST_LESS_OR_EQUAL(std::abs(loop.m_lengthMeters - request.m_lengthMeters), 0.25 * request.m_lengthMeters, ());
+      for (size_t j = 0; j < i; ++j)
+        TEST_LESS_OR_EQUAL(LoopGenerator::GetNearShare(loop.m_outline, loops[j].m_outline, 100), 0.6, (i, j));
     }
+    return loops;
+  };
 
-    // A general direction kept: to the south and to the east.
-    for (double const bearing : {math::pi, math::pi / 2})
+  for (auto const & place : places)
+  {
+    for (auto const type : {routing::VehicleType::Pedestrian, routing::VehicleType::Bicycle})
     {
-      LoopRequest request;
-      request.m_type = type;
-      request.m_start = start;
-      request.m_lengthMeters = type == routing::VehicleType::Bicycle ? 30000 : 10000;
-      request.m_bearing = bearing;
-      auto const loops = generator.Generate(request, 3);
-      LOG(LINFO, ("type", type, "bearing", bearing, "loops", loops.size()));
-      TEST(!loops.empty(), ());
-      for (auto const & loop : loops)
+      for (double const meters : type == routing::VehicleType::Bicycle ? place.m_byBicycle : place.m_onFoot)
       {
-        double const off = std::abs(std::remainder(loop.m_bearing - bearing, 2 * math::pi));
-        LOG(LINFO,
-            ("  length", loop.m_lengthMeters, "ascent", loop.m_ascentMeters, "bearing", loop.m_bearing, "off", off));
-        TEST_LESS(off, math::pi / 3, (loop.m_bearing));
+        LoopRequest request;
+        request.m_type = type;
+        request.m_start = mercator::FromLatLon(place.m_start);
+        request.m_lengthMeters = meters;
+        std::string const name = place.m_name;
+        // The first one is what is asked for, no worse than without the wish.
+        auto const any = find(request, name + " any").front();
+        auto const climb = [](LoopRoute const & loop) { return loop.m_ascentMeters / loop.m_lengthMeters; };
+        double constexpr kEps = 1e-9;
+        request.m_climb = LoopClimb::Flatter;
+        TEST_LESS_OR_EQUAL(climb(find(request, name + " flatter").front()), climb(any) + kEps, ());
+        request.m_climb = LoopClimb::Hilly;
+        TEST_GREATER_OR_EQUAL(climb(find(request, name + " hilly").front()), climb(any) - kEps, ());
+        request.m_climb = LoopClimb::Any;
+        request.m_surface = LoopSurface::Trails;
+        TEST_GREATER_OR_EQUAL(find(request, name + " trails").front().m_trailShare, any.m_trailShare - kEps, ());
+        request.m_surface = LoopSurface::Paved;
+        TEST_GREATER_OR_EQUAL(find(request, name + " paved").front().m_pavedShare, any.m_pavedShare - kEps, ());
       }
     }
   }
 
-  // Two of three variants walking east in Klagenfurt went along neighbouring streets: other ways now.
+  // A general direction kept: to the south, and towards a point in the east.
   LoopRequest request;
   request.m_start = mercator::FromLatLon(46.6257, 14.2900);
-  request.m_grade = 3;
-  request.m_bearing = math::pi / 2;
-  auto const loops = generator.Generate(request, 3);
-  for (size_t i = 0; i < loops.size(); ++i)
+  request.m_side = 4;
+  auto const isTowards = [&](double bearing, std::string const & what)
   {
-    LOG(LINFO, ("east", loops[i].m_lengthMeters, loops[i].m_ascentMeters));
-    for (size_t j = 0; j < i; ++j)
-    {
-      double const near = LoopGenerator::GetNearShare(loops[i].m_outline, loops[j].m_outline, 75);
-      LOG(LINFO, ("  near", i, j, near));
-      TEST_LESS_OR_EQUAL(near, 0.6, (i, j));
-    }
-  }
+    for (auto const & loop : find(request, what))
+      TEST_LESS(std::abs(std::remainder(loop.m_bearing - bearing, 2 * math::pi)), math::pi / 3, (loop.m_bearing));
+  };
+  isTowards(math::pi, "to the south");
+  request.m_towards = mercator::GetSmPoint(request.m_start, 5000, 0);
+  isTowards(math::pi / 2, "to the point");
 }
 }  // namespace route_generator_tests

@@ -263,8 +263,7 @@ internal class Navigator(
     /** The message of a build that failed, a string resource. */
     var errorMessage by mutableStateOf<Int?>(null)
 
-    /** Of the route's overview: the next place chosen is this end of it. */
-    var wantedEnd by mutableStateOf<RouteEnd?>(null)
+    internal val wantedEnds = WantedEnds()
 
     /**
      * Of the planned route closed or not found, as they were then: the points it was made of are these on the map again

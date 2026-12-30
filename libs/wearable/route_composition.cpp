@@ -50,6 +50,20 @@ double RouteComposition::GetTotalMeters() const
   return std::accumulate(m_wayMeters.begin(), m_wayMeters.end(), 0.0);
 }
 
+double RouteComposition::GetTrailShare() const
+{
+  double const total = GetTotalMeters();
+  return total > 0 ? m_trailMeters / total : 0;
+}
+
+double RouteComposition::GetPavedShare() const
+{
+  double const total = GetTotalMeters();
+  double const paved = m_surfaceMeters[static_cast<size_t>(Surface::PavedGood)] +
+                       m_surfaceMeters[static_cast<size_t>(Surface::PavedBad)];
+  return total > 0 ? paved / total : 0;
+}
+
 RouteComposition::Surface RouteComposition::GetSurface(std::vector<std::string> const & types)
 {
   if (Has(types, "psurface-paved_good"))
@@ -79,6 +93,13 @@ RouteComposition::Way RouteComposition::GetWay(std::vector<std::string> const & 
   std::string_view const base = highway.substr(0, highway.find("_link"));
   auto const it = kWays.find(base);
   return it == kWays.end() ? Way::Other : it->second;
+}
+
+bool RouteComposition::IsTrail(std::vector<std::string> const & types)
+{
+  auto const way = GetWay(types);
+  auto const surface = GetSurface(types);
+  return (way == Way::Track || way == Way::Path) && (surface == Surface::UnpavedGood || surface == Surface::UnpavedBad);
 }
 
 std::string DebugPrint(RouteComposition::Surface surface)
@@ -197,6 +218,8 @@ RouteComposition GetRouteComposition(routing::Route const & route, DataSource co
     auto const way = types ? RouteComposition::GetWay(*types) : RouteComposition::Way::Other;
     composition.m_surfaceMeters[static_cast<size_t>(surface)] += meters;
     composition.m_wayMeters[static_cast<size_t>(way)] += meters;
+    if (types && RouteComposition::IsTrail(*types))
+      composition.m_trailMeters += meters;
   });
   return composition;
 }

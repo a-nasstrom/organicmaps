@@ -1,119 +1,144 @@
 package app.organicmaps.wear.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import android.location.Location
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.ButtonDefaults
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.Loop
-import app.organicmaps.wear.route.LoopRequest
+import app.organicmaps.wear.route.LoopEnds
 import app.organicmaps.wear.route.LoopSettings
+import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.follow
+import app.organicmaps.wear.route.loopEnds
+import app.organicmaps.wear.route.wantedEnd
 
 /**
- * A round trip where no trail fits, as LoopScreen in the watchOS app: on foot or by bicycle, about how long, how hard
- * and which way; the routes found from the user, else from the map's middle, back to it, to plan as any route.
+ * A round trip where no trail fits, as LoopScreen in the watchOS app: the way of travel, about how long, what is wished
+ * of it and where it starts; the routes found back to the start, to plan as any route.
  */
 @Composable
-internal fun LoopScreen(state: AppState, onPlanned: () -> Unit) {
+internal fun LoopScreen(state: AppState, links: LoopLinks) {
     val context = LocalContext.current
     val trails = state.trails
+    val ends = state.navigator.loopEnds
     // The settings shown; the length kept may be ahead of them while its wheel turns.
     var asked by remember { mutableStateOf(LoopSettings.load(context)) }
     val show = { asked = LoopSettings.load(context) }
-    val change = { step: LoopSettings.() -> LoopSettings ->
-        LoopSettings.load(context).step().save(context)
-        show()
-    }
     // The crown turns the length's wheel, not the list; until the list is scrolled.
     val isWheelActive = remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { onDispose { trails.cancelLoops() } }
-    val unit = if (state.settings.imperialUnits) MILE_M else KILOMETER_M
+    val search = rememberSearch(state)
     val title = stringResource(R.string.watch_loop_title)
-    // The results come below the button: shown, not left out of sight (the full run: it looked as if the button did
-    // nothing).
     ListScreen(
-        title,
-        ListScroll(
-            // The search too, told above the button.
-            key = if (trails.loopProgress != null) true else trails.loops?.size,
-            isCrownTaken = isWheelActive.value,
-            onScroll = { isWheelActive.value = false },
-        ),
-        answer = { SearchAnswer(state, unit) },
-        // The length is whole over the button.
+        if (search.isWaitingForUser) stringResource(R.string.watch_waiting_for_gps) else title,
+        // The results come below the settings: shown, not left out of sight (the full run: it looked as if the button
+        // did nothing).
+        ListScroll(resultsKey(trails), isCrownTaken = isWheelActive.value, onScroll = { isWheelActive.value = false }),
+        // The buttons are whole on the smallest screen.
         form = ListForm.TIGHT,
     ) {
         plain {
-            TypeButtons(asked) { type ->
-                change { by(type) }
+            TypePicker(listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE), asked.type) { type ->
+                LoopSettings.load(context).by(type).save(context)
+                show()
                 trails.forgetLoops()
             }
         }
-        plain { LengthWheel(asked, unit, isWheelActive, show) }
-        plain {
-            val difficulty = stringResource(R.string.elevation_profile_difficulty)
-            Stepper(difficulty, { "$difficulty ${gradeName(asked.harder(it).grade)}" }, { change { harder(it) } }) {
-                GradeScale(asked.grade)
-            }
+        plain { LengthWheel(asked, state.settings.imperialUnits, isWheelActive, show) }
+        lines {
+            if (search.isOn) SearchProgress(trails.loopProgress, search::stop) else Wishes(asked, ends, search, links)
         }
-        plain {
-            val title = stringResource(R.string.watch_loop_direction)
-            Stepper(title, { title + " " + directionName(asked.turned(it).direction) }, { change { turned(it) } }) {
-                Direction(asked.direction)
-            }
+        for (wish in LoopWish.entries) {
+            val choice = wish.chosen(asked, ends)
+            wishRow(wish.title, { choice.value(ends) }, choice.sign()) { links.wish(wish) }
         }
-        trails.loopProgress?.let { progress ->
-            scrollTarget()
-            plain { SearchProgress(progress) }
-        }
-        foundLoops(state, title, onPlanned)
+        val start = ends.start
+        val startSign = WishSign(if (start == null) R.drawable.ic_my_location else R.drawable.ic_place, start != null)
+        wishRow(
+            R.string.watch_start_point,
+            { start?.nameOfPlace() ?: stringResource(R.string.p2p_your_location) },
+            startSign,
+            links.start,
+        )
+        foundLoops(state, title, links.planned)
     }
+    StartQuestion(state, search, links.map)
+}
+
+// As long as its screen is there: left, a search is stopped.
+@Composable
+private fun rememberSearch(state: AppState): LoopSearch {
+    val context = LocalContext.current
+    val search = remember { LoopSearch(state, context) }
+    val navigator = state.navigator
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        // Back from the map or its lists with nothing taken.
+        navigator.wantedEnd = null
+        // Those found from another start or towards another point.
+        if (state.trails.loops != null &&
+            state.trails.loopRequest?.ends != navigator.loopEnds
+        ) {
+            state.trails.forgetLoops()
+        }
+    }
+    DisposableEffect(Unit) {
+        val onMove = { _: Location -> search.userMoved() }
+        state.model.locationListeners += onMove
+        onDispose {
+            state.model.locationListeners -= onMove
+            search.stop()
+        }
+    }
+    return search
+}
+
+// Changes as the results come, to scroll to them; at the opening only for the one looked at before, once.
+@Composable
+private fun resultsKey(trails: TrailsState): Any? {
+    val opened = remember { trails.loops }
+    var isShown by rememberSaveable { mutableStateOf(false) }
+    val isFirst = remember { !isShown }
+    LaunchedEffect(Unit) { isShown = true }
+    if (trails.loops !== opened) return trails.loops
+    return trails.chosenLoop.takeIf { isFirst && it != null }
 }
 
 // The length turned to is kept at once and shown at rest (WheelChoice).
 @Composable
-private fun LengthWheel(asked: LoopSettings, unit: Double, isActive: MutableState<Boolean>, onRest: () -> Unit) {
+private fun LengthWheel(asked: LoopSettings, isImperial: Boolean, isActive: MutableState<Boolean>, onRest: () -> Unit) {
     val context = LocalContext.current
     val lengths = remember(asked.type) { asked.lengths }
-    // Whole, without the "9.0" of a measured distance.
-    val unitName = splitUnit(PlaceTexts.distance(lengths.last() * unit)).second
+    val unitName = stringResource(if (isImperial) R.string.mi else R.string.km)
     val keep = { length: Int -> LoopSettings.load(context).copy(length = length).save(context) }
     val choice = WheelChoice(lengths, asked.length, { "$it $unitName" }, keep, onRest)
     WheelRow(stringResource(R.string.length), choice, isActive.value, { isActive.value = true }) {
@@ -121,33 +146,81 @@ private fun LengthWheel(asked: LoopSettings, unit: Double, isActive: MutableStat
     }
 }
 
-// Looks for them, or stops the search.
+// What is wished, each by its sign, and Find.
 @Composable
-private fun SearchAnswer(state: AppState, unit: Double) {
-    val context = LocalContext.current
-    val trails = state.trails
-    if (trails.loopProgress != null) {
-        MainAnswer(R.string.cancel, trails::cancelLoops, colors = ButtonDefaults.filledTonalButtonColors())
-        return
+private fun Wishes(asked: LoopSettings, ends: LoopEnds, search: LoopSearch, links: LoopLinks) {
+    LowCircles {
+        for (wish in LoopWish.entries) {
+            val choice = wish.chosen(asked, ends)
+            val look = RoundLook(sign = CircleSign(choice.value(ends), !choice.isAny, choice.degrees))
+            ActionCircle(choice.wishIcon, stringResource(wish.title), look, target = ACTION_CIRCLE) {
+                links.wish(wish)
+            }
+        }
+        val find = stringResource(R.string.watch_loop_find)
+        val look = RoundLook(rememberMainAction(R.string.watch_loop_find, search::find), RoundLook.Fill.GOOD)
+        ActionCircle(R.drawable.ic_search, find, look, target = ACTION_CIRCLE, onClick = search::find)
     }
-    MainAnswer(R.string.watch_loop_find, {
-        val asked = LoopSettings.load(context)
-        val (lat, lon) = state.model.myPosition() ?: (state.model.lat to state.model.lon)
-        val bearing = asked.direction.takeIf { it >= 0 }?.let { it * EIGHTH_TURN }
-        trails.findLoops(LoopRequest(asked.type, lat, lon, asked.length * unit, asked.grade, bearing))
-    })
 }
 
+// In the place of the wishes: the share done, null while the position is waited for, and Cancel.
 @Composable
-private fun SearchProgress(progress: Double) {
-    LinearProgressIndicator(
-        progress = { progress.toFloat() },
-        modifier =
-            Modifier
-                .toldProgress(R.string.watch_loop_title, progress.toFloat())
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+private fun SearchProgress(progress: Double?, onCancel: () -> Unit) {
+    LowCircles {
+        // As wide as the wishes: Cancel is where Find was.
+        Box(Modifier.weight(WISHES).padding(horizontal = 8.dp), Alignment.Center) {
+            if (progress == null) {
+                Waiting(Modifier.size(WAITING))
+            } else {
+                LinearProgressIndicator(
+                    progress = { progress.toFloat() },
+                    modifier =
+                        Modifier
+                            .toldProgress(R.string.watch_loop_title, progress.toFloat())
+                            .fillMaxWidth(),
+                )
+            }
+        }
+        ActionCircle(R.drawable.ic_close, stringResource(R.string.cancel), target = ACTION_CIRCLE, onClick = onCancel)
+    }
+}
+
+private class WishSign(val icon: Int, val isChosen: Boolean, val degrees: Float = 0f)
+
+private fun LoopChoice.sign() = WishSign(wishIcon, !isAny, degrees)
+
+// The same in words.
+private fun ListRows.wishRow(title: Int, value: @Composable () -> String, sign: WishSign, onClick: () -> Unit) {
+    row { modifier, transformation ->
+        FilledTonalButton(
+            onClick = onClick,
+            modifier = modifier,
+            transformation = transformation,
+            icon = {
+                val tint = if (sign.isChosen) palette.action else MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(painterResource(sign.icon), null, Modifier.rotate(sign.degrees), tint)
+            },
+            label = { Marquee(stringResource(title)) },
+            secondaryLabel = { Marquee(value()) },
+        )
+    }
+}
+
+// From the user whose position is not known: a start on the map, or the wait.
+@Composable
+private fun StartQuestion(state: AppState, search: LoopSearch, map: () -> Unit) {
+    AnswerDialog(
+        R.string.watch_no_location.takeIf { search.isAskingForStart },
+        question = { QuestionText(stringResource(it)) },
+        onDismiss = { search.isAskingForStart = false },
+        answer = { MainAnswer(R.string.watch_wait_for_gps, search::waitForUser) },
+    ) {
+        answerRow(R.string.choose_on_map) {
+            search.isAskingForStart = false
+            state.navigator.wantedEnd = RouteEnd.LOOP_START
+            map()
+        }
+    }
 }
 
 private fun ListRows.foundLoops(state: AppState, title: String, onPlanned: () -> Unit) {
@@ -210,123 +283,10 @@ private fun NotFound() {
     )
 }
 
-@Composable
-private fun TypeButtons(asked: LoopSettings, onChoose: (RouteType) -> Unit) {
-    InDensity(LocalDensity.current, wanted = PRESSED) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (type in listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)) {
-                TypeButton(type, asked, Modifier.weight(1f)) { onChoose(type) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TypeButton(type: RouteType, asked: LoopSettings, modifier: Modifier, onClick: () -> Unit) {
-    val isChosen = type == asked.type
-    FilledTonalIconButton(
-        onClick = onClick,
-        modifier = modifier.semantics { selected = isChosen },
-        colors =
-            if (isChosen) {
-                IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = palette.primaryText,
-                    contentColor = palette.panel,
-                )
-            } else {
-                IconButtonDefaults.filledTonalIconButtonColors()
-            },
-    ) { Icon(painterResource(type.icon), contentDescription = stringResource(type.title)) }
-}
-
-// A title over a value between a minus and a plus, told by what they lead to, as the arrows between the trails.
-@Composable
-private fun Stepper(
-    title: String,
-    after: @Composable (Int) -> String,
-    onStep: (Int) -> Unit,
-    value: @Composable () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Marquee(
-            title,
-            style = MaterialTheme.typography.bodyExtraSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        InDensity(LocalDensity.current, wanted = PRESSED) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { onStep(-1) }, modifier = Modifier.size(STEP)) {
-                    Icon(painterResource(R.drawable.ic_minus), contentDescription = after(-1))
-                }
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { value() }
-                FilledTonalIconButton(onClick = { onStep(1) }, modifier = Modifier.size(STEP)) {
-                    Icon(painterResource(R.drawable.ic_plus), contentDescription = after(1))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun gradeName(grade: Int): String = stringResource(GRADES[grade])
-
-@Composable
-private fun directionName(direction: Int): String =
-    stringResource(if (direction < 0) R.string.watch_direction_any else DIRECTIONS[direction])
-
-// Five bars rising from easy to very hard, lit up to the grade, its name only told; none for any difficulty.
-@Composable
-private fun GradeScale(grade: Int) {
-    val name = gradeName(grade)
-    Row(
-        modifier = Modifier.semantics { contentDescription = name },
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        for (bar in 1..LoopSettings.HARDEST) {
-            val color = if (bar <= grade) gradeColor(bar) else palette.primaryText.copy(alpha = 0.2f)
-            Box(Modifier.width(8.dp).height((6 + bar * 5).dp).background(color, RoundedCornerShape(2.dp)))
-        }
-    }
-}
-
-@Composable
-private fun Direction(direction: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (direction >= 0) {
-            Icon(
-                painterResource(R.drawable.ic_way_arrow),
-                contentDescription = null,
-                modifier = Modifier.size(ARROW).rotate((direction * EIGHTH_TURN).toFloat()),
-            )
-        }
-        Text(
-            directionName(direction),
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-        )
-    }
-}
-
-private const val MILE_M = 1609.344
-private const val KILOMETER_M = 1000.0
-private const val EIGHTH_TURN = 45.0
-private val STEP = 40.dp
-
-// Of a button drawn at 0.8 of its size near the round rim (withinScreen), still a finger's 48 dp.
-private val PRESSED = 60.dp
 private val SHAPE = 32.dp
 private val CHOSEN = 16.dp
-private val ARROW = 18.dp
-private val GRADES =
-    listOf(
-        R.string.watch_loop_grade_auto,
-        R.string.watch_loop_grade_1,
-        R.string.watch_loop_grade_2,
-        R.string.watch_loop_grade_3,
-        R.string.watch_loop_grade_4,
-        R.string.watch_loop_grade_5,
-    )
+private val WAITING = 24.dp
+private const val WISHES = 3f
 
 /** The whole names of the sides, the north first, then clockwise. */
 internal val DIRECTIONS =

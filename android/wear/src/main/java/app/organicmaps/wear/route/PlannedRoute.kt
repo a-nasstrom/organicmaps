@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.metersBetween
+import app.organicmaps.wear.ui.named
 
 /**
  * A route as it was asked for: the one planned, the way again when another asked for in its place does not come, its
@@ -54,12 +55,18 @@ internal fun Navigator.follow(
     build(Navigator.Point(trail.name, 0.0, 0.0), emptyList(), Course.OfTrail(trail, entry, isReversed), isNewWay = true)
 }
 
-/** A round trip through its points back to the start: the user's position, or the point it was looked for from. */
+/**
+ * A round trip through its points back to the start: the user's position, or the point it was looked for from, the way
+ * there being the approach.
+ */
 internal fun Navigator.follow(loop: Loop, request: LoopRequest, name: String) {
     if (!canChangeRoute) return
     val user = model.myPosition()
-    val isFromUser = user != null && metersBetween(user.first, user.second, request.lat, request.lon) < SAME_START_M
-    startPoint = if (isFromUser) null else Navigator.Point(name, request.lat, request.lon)
+    val start = request.ends.start
+    val isFromUser =
+        start == null && user != null &&
+            metersBetween(user.first, user.second, request.lat, request.lon) < SAME_START_M
+    startPoint = if (isFromUser) null else start?.named() ?: Navigator.Point(name, request.lat, request.lon)
     keepType(request.type)
     val via =
         loop.names.mapIndexed { i, pointName ->

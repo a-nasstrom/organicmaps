@@ -28,13 +28,17 @@ struct RoutePoints
 };
 
 // What is chosen from the overview: its start, its finish or one more place after the finish, which becomes the last
-// stop.
+// stop. Of a round trip to look for, of no route yet: where it starts and what it goes towards.
 enum class RouteEnd : uint8_t
 {
   Start,
   Finish,
   Next,
+  LoopStart,
+  LoopTowards,
 };
+
+bool IsOfLoop(RouteEnd end);
 
 // Where from.
 enum class EndChoice : uint8_t
@@ -61,14 +65,14 @@ struct EndRow
 };
 
 // The rows of the list for this end, without those which are not possible or change nothing. The user: where they are,
-// if known. canLocate: whether a position is to come at all.
+// if known. canLocate: whether a position is to come at all. Of a round trip's ends the route has the start only.
 std::vector<EndRow> GetEndRows(RouteEnd end, RoutePoints const & route, std::optional<RoutePoint> const & user,
                                bool canLocate);
 
-// The route with its end chosen; picked: the point of OnMap, Search and Marks, it replaces the end. The user's place
-// and the point at the other end drop none: the old start is the first stop then, or the finish of a route without one,
-// the old finish is the last stop. Never two chosen points at one place one after another, nor a route without a
-// length: from a place back to it without a stop, it goes through the end which the new one replaced.
+// The route with its end chosen, not a round trip's; picked: the point of OnMap, Search and Marks, it replaces the end.
+// The user's place and the point at the other end drop none: the old start is the first stop then, or the finish of a
+// route without one, the old finish is the last stop. Never two chosen points at one place one after another, nor a
+// route without a length: from a place back to it without a stop, it goes through the end which the new one replaced.
 RoutePoints SetRouteEnd(RoutePoints const & route, RouteEnd end, EndChoice choice,
                         std::optional<RoutePoint> const & picked, std::optional<RoutePoint> const & user);
 

@@ -26,12 +26,22 @@ bool IsSamePlace(m2::PointD const & a, m2::PointD const & b)
   return mercator::DistanceOnEarth(a, b) < kSamePlaceMeters;
 }
 
+bool IsOfLoop(RouteEnd end)
+{
+  return end == RouteEnd::LoopStart || end == RouteEnd::LoopTowards;
+}
+
 std::vector<EndRow> GetEndRows(RouteEnd end, RoutePoints const & route, std::optional<RoutePoint> const & user,
                                bool canLocate)
 {
   using enum EndChoice;
   std::vector<EndRow> rows;
-  if (end == RouteEnd::Start)
+  if (IsOfLoop(end))
+  {
+    if (end == RouteEnd::LoopStart && canLocate)
+      rows.push_back({MyLocation, !route.m_start});
+  }
+  else if (end == RouteEnd::Start)
   {
     // Chosen without a position, it would only throw the planned route into the wait for one.
     if (canLocate && (user || !route.m_start))
@@ -60,6 +70,7 @@ std::vector<EndRow> GetEndRows(RouteEnd end, RoutePoints const & route, std::opt
 RoutePoints SetRouteEnd(RoutePoints const & route, RouteEnd end, EndChoice choice,
                         std::optional<RoutePoint> const & picked, std::optional<RoutePoint> const & user)
 {
+  CHECK(!IsOfLoop(end), (end));
   auto result = route;
   auto & stops = result.m_stops;
   if (end == RouteEnd::Start)
@@ -140,6 +151,8 @@ std::string DebugPrint(RouteEnd end)
   case RouteEnd::Start: return "Start";
   case RouteEnd::Finish: return "Finish";
   case RouteEnd::Next: return "Next";
+  case RouteEnd::LoopStart: return "LoopStart";
+  case RouteEnd::LoopTowards: return "LoopTowards";
   }
   UNREACHABLE();
 }

@@ -113,8 +113,35 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-/// Guidance at the last position.
-/// A round trip from a start back to it, found by its length and difficulty.
+/// The climb asked of a round trip (wearable::LoopClimb).
+typedef NS_ENUM(NSInteger, MWMWatchLoopClimb) {
+  MWMWatchLoopClimbAny,
+  MWMWatchLoopClimbFlatter,
+  MWMWatchLoopClimbHilly
+} NS_SWIFT_NAME(WatchLoopClimb);
+
+/// What it should go along more (wearable::LoopSurface).
+typedef NS_ENUM(NSInteger, MWMWatchLoopSurface) {
+  MWMWatchLoopSurfaceAny,
+  MWMWatchLoopSurfaceTrails,
+  MWMWatchLoopSurfacePaved
+} NS_SWIFT_NAME(WatchLoopSurface);
+
+/// What round trip to look for (wearable::LoopRequest), on foot or by bicycle.
+NS_SWIFT_NAME(WatchLoopRequest)
+@interface MWMWatchLoopRequest : NSObject
+@property(nonatomic) MWMWatchRouteType type;
+@property(nonatomic) CLLocationCoordinate2D start;
+@property(nonatomic) double lengthMeters;
+@property(nonatomic) MWMWatchLoopClimb climb;
+@property(nonatomic) MWMWatchLoopSurface surface;
+/// Where it should lie from the start: an eighth of the compass from the north clockwise, -1 for any.
+@property(nonatomic) NSInteger side;
+/// Towards this point, in place of the side.
+@property(nonatomic, nullable) CLLocation * towards;
+@end
+
+/// A round trip from a start back to it, found by its length.
 NS_SWIFT_NAME(WatchLoop)
 NS_SWIFT_SENDABLE
 @interface MWMWatchLoop : NSObject
@@ -133,6 +160,7 @@ NS_SWIFT_SENDABLE
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+/// Guidance at the last position.
 NS_SWIFT_NAME(WatchNavigationState)
 NS_SWIFT_SENDABLE
 @interface MWMWatchNavigationState : NSObject
@@ -355,17 +383,11 @@ NS_SWIFT_SENDABLE
 - (nullable MWMWatchElevation *)elevationOfTrail:(MWMWatchTrail *)trail
                                            entry:(CLLocationCoordinate2D)entry NS_SWIFT_NAME(elevation(of:entry:));
 
-/// Round trips from the start about this long and of this grade (0 for any), towards the bearing (degrees
-/// clockwise from the north, negative for any direction), the best first and each another way; for walking
-/// and cycling. Takes seconds: `progress` gets the share done after each route tried; -cancel stops it.
-- (NSArray<MWMWatchLoop *> *)loopsFrom:(CLLocationCoordinate2D)start
-                                  type:(MWMWatchRouteType)type
-                          lengthMeters:(double)lengthMeters
-                                 grade:(NSInteger)grade
-                               bearing:(double)bearing
-                              maxCount:(NSInteger)maxCount
-                              progress:(void (^)(double share))progress
-    NS_SWIFT_NAME(loops(from:type:lengthMeters:grade:bearing:maxCount:progress:));
+/// Round trips as asked, the best first and each another way. Takes seconds: `progress` gets the share done after each
+/// route tried; -cancel stops it.
+- (NSArray<MWMWatchLoop *> *)loops:(MWMWatchLoopRequest *)request
+                          maxCount:(NSInteger)maxCount
+                          progress:(void (^)(double share))progress NS_SWIFT_NAME(loops(_:maxCount:progress:));
 
 /// Whether a navigation may start from a position this old (wearable::Guidance::IsFreshForStart); else it waits for
 /// the next one.

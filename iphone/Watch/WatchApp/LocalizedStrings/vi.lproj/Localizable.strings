@@ -723,6 +723,33 @@
 /* Apple Watch app: the question when a free workout (a recording without a route) comes back to where it started. */
 "watch_back_at_start" = "Đã về điểm xuất phát. Kết thúc buổi tập?";
 
+/* The watches: a round trip finder's setting and the title of its list: what the way goes along. */
+"watch_loop_surface" = "Mặt đường";
+
+/* The watches: a choice of the surface (watch_loop_surface): any. */
+"watch_loop_surface_any" = "Bất kỳ";
+
+/* The watches: a choice of the surface (watch_loop_surface): more of the way by forest tracks and paths. Short. */
+"watch_loop_surface_trails" = "Nhiều đường mòn hơn";
+
+/* The watches: a choice of the surface (watch_loop_surface): more of the way by paved roads. Short. */
+"watch_loop_surface_paved" = "Nhiều đường nhựa hơn";
+
+/* The watches: a round trip finder's setting and the title of its list: how much the way climbs. */
+"watch_loop_climb" = "Leo dốc";
+
+/* The watches: a choice of the climb (watch_loop_climb): any. */
+"watch_loop_climb_any" = "Bất kỳ";
+
+/* The watches: a choice of the climb (watch_loop_climb): a flatter way. Short. */
+"watch_loop_climb_flatter" = "Bằng phẳng hơn";
+
+/* The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. */
+"watch_loop_climb_hilly" = "Có dốc";
+
+/* The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. */
+"watch_loop_towards" = "Về phía một điểm trên bản đồ";
+
 /* Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. */
 "watch_loop_direction" = "Hướng";
 
@@ -776,9 +803,6 @@
 
 /* The letters of the compass on the watches' position button: the top of the watch looks northwest. Two letters at most, as maps and weather of the language write them; without such, the Latin ones. */
 "watch_compass_nw" = "TB";
-
-/* Apple Watch app: a round trip finder's difficulty step before the five grades: any difficulty, the routes chosen by their length alone. */
-"watch_loop_grade_auto" = "Tự động";
 
 /* Apple Watch app: a switch in the route overview: whether the workout is measured from the user's start, the way to the route's start included. */
 "watch_approach_in_workout" = "Đường đến điểm xuất phát trong bài tập";
@@ -942,29 +966,14 @@
 /* Apple Watch app: the name of the start of a workout as a destination. */
 "watch_start_point" = "Điểm xuất phát";
 
-/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and difficulty. */
+/* Apple Watch app: a list item and a screen title: a round trip (a route from the start back to it) found by its length and wishes. */
 "watch_loop_title" = "Tuyến khép kín";
 
-/* The watches: a button that looks for round trips of the chosen length and difficulty; one short word. */
+/* The watches: a button that looks for round trips of the chosen length and wishes; one short word. */
 "watch_loop_find" = "Tìm";
 
 /* Apple Watch app: shown when no round trip of the chosen length could be built around the start. */
 "watch_loop_not_found" = "Không có tuyến khép kín nào với độ dài này ở đây. Hãy thử độ dài hoặc điểm xuất phát khác.";
-
-/* Apple Watch app: the easiest of five difficulty grades of a route (for walking: the U.S. National Park Service rating; for cycling: British Cycling grading). */
-"watch_loop_grade_1" = "Dễ";
-
-/* Apple Watch app: the second of five difficulty grades of a route, from the easiest. */
-"watch_loop_grade_2" = "Khá dễ";
-
-/* Apple Watch app: the middle of five difficulty grades of a route. */
-"watch_loop_grade_3" = "Trung bình";
-
-/* Apple Watch app: the fourth of five difficulty grades of a route, from the easiest. */
-"watch_loop_grade_4" = "Khó";
-
-/* Apple Watch app: the hardest of five difficulty grades of a route. */
-"watch_loop_grade_5" = "Rất khó";
 
 /* Watch apps: the header of the last group of the main menu: the other things (history, maps, settings). Not "more details". */
 "watch_menu_more" = "Khác";
