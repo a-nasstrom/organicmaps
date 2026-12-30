@@ -1,5 +1,6 @@
 #include "testing/testing.hpp"
 
+#include "wearable/wearable_tests/compass_cases.hpp"
 #include "wearable/wearable_tests/parity_fixtures.hpp"
 #include "wearable/wearable_tests/route_draft_cases.hpp"
 #include "wearable/wearable_tests/side_panel_cases.hpp"
@@ -1222,6 +1223,13 @@ UNIT_TEST(WatchBridge_StopIndexIsTheCore)
   TEST_EQUAL([MWMWatchLists indexOfStop:at(14.325) among:stops from:at(14.30) to:at(14.33)], 2, ());
   TEST_EQUAL([MWMWatchLists letterOfStop:1 startMarked:NO].UTF8String, std::string("B"), ());
   TEST_EQUAL([MWMWatchLists letterOfStop:1 startMarked:YES].UTF8String, std::string("C"), ());
+}
+
+UNIT_TEST(WatchBridge_CompassIsTheCore)
+{
+  compass_cases::Test("watchOS", [](double north, int side) {
+    return static_cast<int>([MWMWatchHeading compassSideOfNorth:north shown:side]);
+  }, [](double north, int turn) { return static_cast<int>([MWMWatchHeading compassTurnOfNorth:north shown:turn]); });
 }
 
 UNIT_TEST(WatchBridge_PointDirection)

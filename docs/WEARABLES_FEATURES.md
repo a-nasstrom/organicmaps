@@ -741,11 +741,11 @@ History: step 2 (rebuilt when off for sure), 8b91a10, 668cb22 (30 s limit).
 
 ## Off the route
 
-What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route • 50 m" with an arrow
-to the point of the route ahead to rejoin it (turned as the compass needle, by the north of the watch); the
-tap again after a minute, then after 2.5 and 6 minutes while it lasts; back on the route, a tap
-(`.directionUp`) and the next turn again. A position or two of drift beside the route is not told; the
-[side panel](#the-side-panel) has the distance to the route meanwhile.
+What the user sees: off the route for sure, a tap (`.failure`) and a red "Off the route • 50 m" with an arrow to the
+point of the route ahead to rejoin it (turned by the north of the watch, as the compass on the position button); the
+tap again after a minute, then after 2.5 and 6 minutes while it lasts; back on the route, a tap (`.directionUp`) and
+the next turn again. A position or two of drift beside the route is not told; the [side panel](#the-side-panel) has
+the distance to the route meanwhile.
 
 Rules (from the study of the navigators' code, see WEARABLES_REFERENCES.md, "Off the route"):
 - Off the route for sure: positions not matching the route (matching: on foot 20 m, bike 30 m, or
@@ -1059,8 +1059,10 @@ History: eeaf11f; by the core, with marks, in stage H.
 
 ## Compass button and map orientation
 
-What the user sees: the position button is a compass needle (red north, white south, two tones each)
-showing where the north is by the watch's compass, whichever way the map is turned.
+What the user sees: while the map is turned the position button is a compass (the owner's choice, 2026-12-29; until
+then a needle): in the middle the letters of the side the top of the watch looks at, by the rim the needle's two ends,
+red at the north and white at the south, two tones each. Both by the watch's compass, whichever way the map is turned.
+On a map north up it is the position's arrow; while the position is looked for, smaller inside the ring.
 - Map moved: a tap brings it back to the position.
 - On the position, not navigating: a tap turns the map with the user (heading up), another back north up. Moving the
   map ends it: the map stays turned as it was, the next tap brings it back to the position, north up. Without an
@@ -1075,7 +1077,7 @@ showing where the north is by the watch's compass, whichever way the map is turn
 - The Compass setting off: no compass at all (the sensor off), the position's arrow turns only with the movement. On an
   outing the button turns the map along the way and back north up as with the compass on (the owner's decision,
   2026-12-24; until then it only brought the map back to the position): before the first direction the map stays north
-  up, the position in the middle; standing it stays as it was, and the needle shows the map's north. Without an outing
+  up, the position in the middle; standing it stays as it was, and the button shows the map's north. Without an outing
   the button only brings the map back to the position (`MayTurnMap`). Switched off on a map the compass turned, the map
   goes along the way, or north up until the next course; as the outing ends, north up.
 
@@ -1129,7 +1131,26 @@ Rules:
   of the heading filter, with `headingAccuracy` (negative: no valid heading, not passed). Wear OS's rotation vector
   fuses the magnetometer, gyroscope and accelerometer, some 16 readings a second, with the sensor's accuracy status
   (unreliable, an uncalibrated magnetometer: not passed). Neither's accuracy weighs the mean yet.
-- Without a compass the needle shows the map's north.
+- Without a compass the position button shows the map's north.
+- The letters and the ends are of one number, the north on the screen, so they never tell different sides. Eight
+  sides; the letters change 5° past the edge of two, the ends turn by steps of 5°, each step kept until a whole one
+  off, at once as the needle did (`GetCompassSide`, `GetCompassTurn`). Nothing else draws the button anew: standing
+  with a trembling wrist, some ±4° of the look, the needle was drawn about 66 times a minute, this not once
+  (`PositionHeading_CompassOfATremblingWrist`). The guidance's arrows still turn by a degree.
+- Shares of the button's height, ours, chosen by eye: one letter 0.38, two 0.27, an end 0.14 wide and 0.13 high, its
+  tip 0.04 from the rim. The red end is at most 30° from the middle of the letters' side. Both are drawn as outlines
+  around their middles, two smaller in a language whose widest would come nearer than 0.03 to an end. With the
+  systems' fonts none does: the nearest are the Hungarian "DNy" on Apple Watch and the Japanese "北西" on Wear OS,
+  1.5 and 1.7 pt of a button of 32 pt. watchOS's circle is the system's, 30 pt on 40 mm and 37 pt on 49 mm: the face
+  takes the height the bar offers.
+- On Wear OS the circle of the buttons over the map is 0.7 opaque on a dark map and 0.65 on a light one: at 0.5 the
+  map's names were read between the letters. watchOS's glass blurs what is under it, but on a light map it is light:
+  white on it had a contrast of 3.6. There the letters and the ends have a disc of the panel's color under them, 0.35
+  opaque, of the whole circle (`CompassDisc`): 7.1 on 40 mm, 6.2 on 49 mm. While the position is looked for the disc
+  keeps its size, only the face is smaller.
+- The letters are those of the maps and the weather of each language (`watch_compass_*`), two at most, "Ny" being one
+  in Hungarian. Without such short ones, the Latin N, NE, E…: Ukrainian and Belarusian (their "ПнСх" has four),
+  Hebrew, Persian, the languages of India and others. The screen reader tells the side's whole name.
 - The position's mark is one family of two marks in all four views (the user's choice, 2026-12-23; until then the
   dot and a triangle everywhere but navigating and moving, see
   [step 19](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes)):
@@ -1173,47 +1194,46 @@ Rules:
   GPS makes the arrow gray.
 - The position lost, the mark is dimmed; so is a recovered workout's last journaled position before the first fix.
 
-Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes, its
-glide and its circle), `GetAccuracyRadius`; `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading`
-(the look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along the compass without one), `MayTurnMap` (the button turns the map), `TurnMap` (where the map turns, by 5°); the heading is passed to the
-renderer: `MWMWatchMap.setHeading`.
+Core: `position_mark.hpp`: `PositionTracker` (moving and lost), `PositionMarker` (which mark, its sizes, its glide and
+its circle), `GetAccuracyRadius`; `position_heading.hpp`: `HeadingMean` (one source smoothed), `PositionHeading` (the
+look, the trusted course, `GetWayCourse` along the route, the speed), `GetMapTurn` (along the way on an outing, along
+the compass without one), `MayTurnMap` (the button turns the map), `TurnMap` (where the map turns, by 5°),
+`GetCompassSide` and `GetCompassTurn` (the button); the heading is passed to the renderer: `MWMWatchMap.setHeading`.
 
-watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`,
-`northOnScreen`, `updateMapHeading`, `bearing`, `positionMarker`, `updateMark`, `positionHeading` (`WatchHeading`),
-`updateLayer`, `isMoving`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassNeedle`,
-`MyPositionMark`, `PositionArrow`; `AccuracyFollower`, `isLocating`, `LocatingRing`;
-`SettingsScreen` ("watch_compass").
+watchOS: `MapModel.tapPositionButton`, `isHeadingUp`, `isNorthUpNavigating`, `usesCompass`, `compassFace`, `north`
+(`NorthOnScreen`), `updateMapHeading`, `bearing`, `positionMarker`, `updateMark`, `positionHeading` (`WatchHeading`),
+`updateLayer`, `isMoving`; `MWMWatchPosition`; `MapScreen.locationButton`, `CompassButtonFace`, `MyPositionMark`,
+`PositionArrow`; `AccuracyFollower`, `isLocating`, `LocatingRing`; `SettingsScreen` ("watch_compass").
 
-Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`,
-`updateMapHeading`, `bearing`, `positionMark`, `aimMark`), `MapTurning.kt` (`isHeadingUp`), `ShownPosition.kt`,
-`PositionMarker.kt`, `PositionHeading.kt`
-(the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
+Wear OS: done, the same states and rules: `android/wear/.../map/MapModel.kt` (`tapPositionButton`, `updateMapHeading`,
+`bearing`, `positionMark`, `aimMark`), `MapTurning.kt` (`isHeadingUp`), `ShownPosition.kt`, `PositionMarker.kt`,
+`PositionHeading.kt` (the core's look, course and speed), `MarkTracker.kt` (`isMoving`),
 `WearMapNative.nativeTrackerState`, `nativeMarker*`, `nativeHeading*`, `nativeMapTurn`, `nativeTurnMap`,
-`PositionButton.kt` (the
-needle, the location arrow with the compass off), `PositionPainter.kt` (the dot and the arrow),
-`PositionSource` (`LocationSource.kt`), `AppState.isLocating`, `Locating` (`MapButtons.kt`).
-The heading from the sensor manager's rotation vector, turned to the true north by `GeomagneticField`. The Compass
-setting comes with the settings screen. Checked on the three emulator sizes with the emulator's magnetic field
-turned (`adb emu sensor set magnetic-field`). The dot with a beam came here first (2026-12-15), to watchOS on
-2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The button is a 32 dp circle in its 48 dp.
+`CompassFace.kt` (`NorthOnScreen`), `CompassNative`, `CompassButtonFace.kt`, `PositionArrow` (`MapButtons.kt`),
+`PositionPainter.kt` (the dot and the arrow), `PositionSource` (`LocationSource.kt`), `AppState.isLocating`,
+`Locating` (`MapButtons.kt`). The heading from the sensor manager's rotation vector, turned to the true north by
+`GeomagneticField`. The Compass setting comes with the settings screen. Checked on the three emulator sizes with the
+emulator's magnetic field turned (`adb emu sensor set magnetic-field`). The dot with a beam came here first
+(2026-12-15), to watchOS on 2026-12-16; the triangle replaced the beam on 2026-12-20 (seen on the large emulator). The
+button is a 32 dp circle in its 48 dp.
 
 Tests: `position_mark_tests.cpp` (`PositionMark_EveryCombination`, `PositionMark_StandingKeepsTheLastDirection`,
 `PositionMark_ANewOutingInheritsNoDirection`, `PositionMark_LooksUpOnATurnedMap`,
-`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`,
-`PositionMark_PoorAccuracy`, `PositionMark_AccuracyFollowsTheLatestFix`, `PositionMark_AccuracyRadius`, the tracker's
-moving and lost), `power_policy_tests.cpp` (`PowerPlan_FollowsAccuracy`), `PositionSourceTest.kt`;
-`position_heading_tests.cpp` (`PositionHeading_SetOffWithTheGpsCourse`, the noise's spread, the wrap at north, the
-wrist's swing, quarter and half turns of the compass and of the course, sparse courses, along the route and its turns
-close by, the speed's hysteresis, standing with the wrist turning, no compass, the map turned with the Compass setting
-off, the derived course, standing on the recheck's noise with a jump, the course gone soon after the stop and going on
-after one);
-regression checks.
+`PositionMark_TheTipGrowsIntoTheArrow`, `PositionMark_OneFamily`, `PositionMark_Angles`, `PositionMark_PoorAccuracy`,
+`PositionMark_AccuracyFollowsTheLatestFix`, `PositionMark_AccuracyRadius`, the tracker's moving and lost),
+`power_policy_tests.cpp` (`PowerPlan_FollowsAccuracy`), `PositionSourceTest.kt`; `position_heading_tests.cpp`
+(`PositionHeading_SetOffWithTheGpsCourse`, the noise's spread, the wrap at north, the wrist's swing, quarter and half
+turns of the compass and of the course, sparse courses, along the route and its turns close by, the speed's
+hysteresis, standing with the wrist turning, no compass, the map turned with the Compass setting off, the compass's
+sides and steps, the derived course, standing on the recheck's noise with a jump, the course gone soon after the stop
+and going on after one); `compass_cases.hpp`, one turn of the wrist asked of the core and of both bridges;
+`CompassLettersTest.kt`; regression checks.
 
-Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`):
-the map with the way up, the needle's red end to the right; navigating, tap: north up, tap: back. The arrow's tip
-at the dot on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the
-wrist, standing and walking without an outing, never the large arrow then; on a route and on a recording
-without one, on foot and by bike, the arrow alone, still there minutes after a stop, the same way.
+Regression checks: tap the button off the position, on it, again; walk west (`simctl location start`): the map with
+the way up, the button's W and its red end to the right; navigating, tap: north up, tap: back. The arrow's tip at the
+dot on a watch with a compass (the simulator has none: check it with a heading set in code): turns with the wrist,
+standing and walking without an outing, never the large arrow then; on a route and on a recording without one, on foot
+and by bike, the arrow alone, still there minutes after a stop, the same way.
 
 The switch to north up and back glides as the map's turns along the way do (`MapModel.updateMapHeading` sets
 the heading the map turns to, 0 for north up; it jumped before while navigating).

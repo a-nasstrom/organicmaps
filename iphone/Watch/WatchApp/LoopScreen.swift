@@ -158,8 +158,6 @@ struct LoopScreen: View {
             set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) })
   }
 
-  private static let directionKeys = ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
-
   private func directionLabel(_ direction: Int) -> some View {
     HStack(spacing: 6) {
       if direction < 0 {
@@ -170,7 +168,7 @@ struct LoopScreen: View {
           .rotationEffect(.degrees(Double(direction) * 45))
           // Right to left the turn is mirrored: the east would be on the left.
           .environment(\.layoutDirection, .leftToRight)
-        MarqueeText(text: L("watch_direction_\(Self.directionKeys[direction])"))
+        MarqueeText(text: L("watch_direction_\(CompassFace.sides[direction])"))
       }
     }
   }

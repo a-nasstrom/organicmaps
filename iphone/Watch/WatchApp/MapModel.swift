@@ -86,6 +86,19 @@ final class UserPosition: ObservableObject {
   @Published fileprivate(set) var coordinate: CLLocationCoordinate2D?
 }
 
+/// Where the north is on the screen, degrees clockwise from its top, apart from the model: only an arrow of the guidance
+/// is drawn again with each degree.
+final class NorthOnScreen: ObservableObject {
+  @Published private(set) var degrees = 0.0
+
+  /// Less than a degree is not seen.
+  fileprivate func update(_ north: Double) {
+    if abs((north - degrees + 540).truncatingRemainder(dividingBy: 360) - 180) >= 1 {
+      degrees = north
+    }
+  }
+}
+
 /// Map state of the watch app. Frames are drawn on a serial queue; at most one job runs at a time and
 /// tiles missing in a frame are rendered one by one, each followed by a new frame.
 @MainActor
@@ -235,12 +248,14 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Navigating with the map north up, as asked by the compass; until the next navigation.
   @Published private(set) var isNorthUpNavigating = false
-  /// The map turns along the compass or the way while it follows the position: the position button shows the north.
+  /// The map turns along the compass or the way while it follows the position.
   @Published private(set) var isMapTurned = false
 
-  /// Where the north is from the watch, degrees clockwise, for the needle of the position button: by the compass,
-  /// as a compass shows it, whichever way the map is turned; without one, the map's north.
-  @Published private(set) var northOnScreen = 0.0
+  /// The compass on the position button while the map turns: where the north is from the watch by the compass,
+  /// whichever way the map is turned; without one, the map's north.
+  @Published private(set) var compassFace: CompassFace?
+  /// The same north by degrees, for the arrows of the guidance.
+  let north = NorthOnScreen()
 
   /// Hiking and cycling routes of the map data drawn over their roads.
   @Published var showsHikingTrails: Bool {
@@ -2470,7 +2485,7 @@ final class MapModel: NSObject, ObservableObject {
     return simd_double3x3(CGAffineTransform(translationX: anchor.x, y: anchor.y)) * tilt * simd_double3x3(ground)
   }
 
-  /// The last frame placed for the camera now, the position over it and the needle's north.
+  /// The last frame placed for the camera now, the position over it and the north.
   private func updateLayer() {
     guard let map, sizePx.width > 0 else { return }
     updateTilt()
@@ -2536,10 +2551,11 @@ final class MapModel: NSObject, ObservableObject {
         : Constants.noPlacePx
     }
     updateScaleRing(camera, map: map)
-    // A degree is not seen on the needle: the model's views are not redrawn for less.
     let north = -(heading ?? camera.heading)
-    if abs((north - northOnScreen + 540).truncatingRemainder(dividingBy: 360) - 180) >= 1 {
-      northOnScreen = north
+    self.north.update(north)
+    let face = isFollowing && isMapTurned ? CompassFace(north: north, shown: compassFace) : nil
+    if face != compassFace {
+      compassFace = face
     }
   }
 

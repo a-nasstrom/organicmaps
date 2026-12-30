@@ -517,23 +517,23 @@ private fun BoxScope.MapButtons(state: AppState, width: Dp, height: Dp, onMenu: 
     ZoomDial(state, top)
 }
 
-// "My position", its own sign: the position's arrow, the north only while the map turns, as on watchOS.
+// "My position", its own sign: the position's arrow, a compass only while the map turns, as on watchOS.
 @Composable
 private fun PositionButton(state: AppState, place: MapPlace) {
     val positionLabel = R.string.core_my_position
     val main =
         if (state.hasBottomAction) null else rememberMainAction(positionLabel, state::tapPosition)
     val isLocating = state.isLocating
-    val waiting = stringResource(R.string.watch_waiting_for_gps)
-    val told = if (isLocating) Modifier.semantics { stateDescription = waiting } else Modifier
+    val compass = state.compassFace
+    val value = if (isLocating) R.string.watch_waiting_for_gps else compass?.let { DIRECTIONS[it.side] }
+    val told = value?.let { stringResource(it) }?.let { Modifier.semantics { stateDescription = it } } ?: Modifier
     MapButton(
         description = stringResource(positionLabel),
         isDarkMap = state.isDarkMap,
         place = MapPlace(place.modifier.then(main?.modifier ?: Modifier).then(told), place.shift),
         onClick = state::tapPosition,
     ) {
-        val face =
-            @Composable { PositionButtonFace(state.north, state.isFollowing && state.isMapTurned, state.isFollowing) }
+        val face = @Composable { if (compass == null) PositionArrow(state.isFollowing) else CompassButtonFace(compass) }
         val shown = @Composable { if (isLocating) Locating(face) else face() }
         if (main == null) shown() else main.Hint(shown)
     }

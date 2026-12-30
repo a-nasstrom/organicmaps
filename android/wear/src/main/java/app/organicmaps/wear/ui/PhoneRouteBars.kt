@@ -51,8 +51,8 @@ private fun PhoneLostDialog(state: AppState, name: String) {
         if (phoneRoute.asksAboutLostPhone) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
     AnswerDialog(
-        visible = phoneRoute.asksAboutLostPhone,
-        question = { QuestionText(stringResource(R.string.watch_phone_not_connected)) },
+        R.string.watch_phone_not_connected.takeIf { phoneRoute.asksAboutLostPhone },
+        question = { QuestionText(stringResource(it)) },
         onDismiss = phoneRoute::answerLostPhone,
         answer = {
             MainAnswer(R.string.continue_button, {
@@ -72,8 +72,8 @@ private fun PhoneLostDialog(state: AppState, name: String) {
 @Composable
 internal fun PhoneStopDialog(state: AppState) {
     AnswerDialog(
-        visible = state.isAskingPhoneStop,
-        question = { QuestionText(stringResource(R.string.watch_stop_navigation_question)) },
+        R.string.watch_stop_navigation_question.takeIf { state.isAskingPhoneStop },
+        question = { QuestionText(stringResource(it)) },
         onDismiss = state::dismissPhoneStop,
         answer = { MainAnswer(R.string.hide, state::hidePhoneRoute) },
     ) { answerRow(R.string.watch_stop_on_phone, onClick = state::stopPhoneNavigation) }
@@ -92,17 +92,14 @@ internal fun PhoneRouteOfferDialog(state: AppState) {
     LaunchedEffect(isAsking) {
         if (isAsking) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
-    val route = state.phoneRoute.route
     AnswerDialog(
-        visible = isAsking,
+        state.phoneRoute.route.takeIf { isAsking },
         question = { QuestionText(stringResource(R.string.watch_route_from_phone)) },
         onDismiss = state::declinePhoneRoute,
         answer = { MainAnswer(R.string.accept, state::acceptPhoneRoute) },
-    ) {
-        if (route != null) {
-            val summary = phoneRouteSummary(route.destination, PlaceTexts.distance(route.meters))
-            plain { Marquee(summary, style = MaterialTheme.typography.bodyMedium) }
-        }
+    ) { route ->
+        val summary = phoneRouteSummary(route.destination, PlaceTexts.distance(route.meters))
+        plain { Marquee(summary, style = MaterialTheme.typography.bodyMedium) }
         answerRow(R.string.later, onClick = state::declinePhoneRoute)
     }
 }

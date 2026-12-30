@@ -327,7 +327,9 @@ private val GRADES =
         R.string.watch_loop_grade_4,
         R.string.watch_loop_grade_5,
     )
-private val DIRECTIONS =
+
+/** The whole names of the sides, the north first, then clockwise. */
+internal val DIRECTIONS =
     listOf(
         R.string.watch_direction_n,
         R.string.watch_direction_ne,

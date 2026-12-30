@@ -13,6 +13,7 @@ import app.organicmaps.wear.core.LibraryNative
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.CameraRest
+import app.organicmaps.wear.map.CompassFace
 import app.organicmaps.wear.map.FoundPlace
 import app.organicmaps.wear.map.MapMark
 import app.organicmaps.wear.map.MapModel
@@ -105,13 +106,14 @@ internal class AppState(
     /** Something of the workout is not measured for want of access; told by the session. */
     var lacksSensors by mutableStateOf(false)
 
+    /** Where the north is on the screen, for the arrows of the guidance. */
     var north by mutableFloatStateOf(0f)
         private set
     var isFollowing by mutableStateOf(false)
         private set
 
-    /** The map turns with the compass or the way: the position button shows the north. */
-    var isMapTurned by mutableStateOf(false)
+    /** The position button's compass while the map turns with the compass or the way. */
+    var compassFace: CompassFace? by mutableStateOf(null)
         private set
     var view by mutableStateOf(View.LIGHT)
         private set
@@ -250,9 +252,9 @@ internal class AppState(
 
     /** The model's position button and map changed. */
     fun refresh() {
-        north = model.northOnScreen.toFloat()
+        north = model.north.degrees.toFloat()
         isFollowing = model.isFollowing
-        isMapTurned = model.isMapTurned
+        compassFace = model.north.face
         view = model.view
         zoomDial = model.fit.zoomDial
         // Something came in their place.
