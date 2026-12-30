@@ -510,6 +510,18 @@
     <string name="watch_loop_climb_flatter">Mwy gwastad</string>
     <!-- The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. -->
     <string name="watch_loop_climb_hilly">Gyda dringfeydd</string>
+    <!-- The watches: the button of a planned route's overview: looks for other ways between the same points and shows them on the map, pale beside the route. Its name for the screen readers. -->
+    <string name="watch_other_ways">Ffyrdd eraill</string>
+    <!-- The watches: the small second line of the planned route's card while its other ways (watch_other_ways) are looked for. As short as possible. -->
+    <string name="watch_other_ways_search">Yn chwilio am ffyrdd eraill…</string>
+    <!-- The watches: in the same line for a moment when there are no other good ways. As short as possible. -->
+    <string name="watch_other_ways_none">Dim ffyrdd eraill</string>
+    <!-- The watches, for the screen readers: another way beside the planned route, %s is how much longer it takes, for example "9 min". -->
+    <string name="watch_other_way_longer">Ffordd arall, %s yn hirach</string>
+    <!-- The watches, for the screen readers: another way beside the planned route, %s is how much less time it takes, for example "9 min". -->
+    <string name="watch_other_way_shorter">Ffordd arall, %s yn fyrrach</string>
+    <!-- The watches, for the screen readers: another way beside the planned route which takes the same time. -->
+    <string name="watch_other_way_same">Ffordd arall, yr un amser</string>
     <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
     <string name="watch_loop_towards">Tuag at bwynt ar y map</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->

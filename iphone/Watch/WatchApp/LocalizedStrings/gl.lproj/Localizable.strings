@@ -747,6 +747,24 @@
 /* The watches: a choice of the climb (watch_loop_climb): a way with climbs. Short. */
 "watch_loop_climb_hilly" = "Con subidas";
 
+/* The watches: the button of a planned route's overview: looks for other ways between the same points and shows them on the map, pale beside the route. Its name for the screen readers. */
+"watch_other_ways" = "Outros camiños";
+
+/* The watches: the small second line of the planned route's card while its other ways (watch_other_ways) are looked for. As short as possible. */
+"watch_other_ways_search" = "Buscando outros camiños…";
+
+/* The watches: in the same line for a moment when there are no other good ways. As short as possible. */
+"watch_other_ways_none" = "Non hai outros camiños";
+
+/* The watches, for the screen readers: another way beside the planned route, %s is how much longer it takes, for example "9 min". */
+"watch_other_way_longer" = "Outro camiño, %@ máis longo";
+
+/* The watches, for the screen readers: another way beside the planned route, %s is how much less time it takes, for example "9 min". */
+"watch_other_way_shorter" = "Outro camiño, %@ máis curto";
+
+/* The watches, for the screen readers: another way beside the planned route which takes the same time. */
+"watch_other_way_same" = "Outro camiño, o mesmo tempo";
+
 /* The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. */
 "watch_loop_towards" = "Cara a un punto do mapa";
 
