@@ -440,10 +440,7 @@ struct PlaceCard: View {
     case .start, .stop:
       let letter = place.pointKind == .start ? "A"
         : place.routePoint.map(navigator.letter(of:)) ?? ""
-      Text(letter)
-        .font(.footnote.weight(.bold))
-        .frame(width: 22, height: 22)
-        .background(place.pointKind == .start ? Color.blue : Color.orange, in: Circle())
+      PointLetter(letter: letter, isStart: place.pointKind == .start)
     }
   }
 }

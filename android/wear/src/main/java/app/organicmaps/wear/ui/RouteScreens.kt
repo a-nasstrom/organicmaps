@@ -434,7 +434,7 @@ private fun ListRows.points(navigator: Navigator, onEnd: (RouteEnd) -> Unit, onS
                 if (start == null) {
                     Icon(painterResource(R.drawable.ic_my_location), contentDescription = null, tint = palette.position)
                 } else {
-                    Letter("A", palette.position, palette.positionRim)
+                    Letter("A", palette.start)
                 }
             },
             label = { PointLabel(start?.name, R.string.p2p_your_location) },
@@ -446,7 +446,7 @@ private fun ListRows.points(navigator: Navigator, onEnd: (RouteEnd) -> Unit, onS
                 onClick = { onStop(stop) },
                 modifier = modifier,
                 transformation = transformation,
-                icon = { Letter(navigator.letterOfStop(index), STOP_ORANGE) },
+                icon = { Letter(navigator.letterOfStop(index), palette.stop) },
                 label = { Marquee(stop.name) },
             )
         }
@@ -469,10 +469,11 @@ private fun PointLabel(name: String?, unnamed: Int) {
     if (name.isNullOrEmpty()) Marquee(stringResource(unnamed)) else Marquee(name)
 }
 
+// A point of the route in a list, in the colors of its mark on the map.
 @Composable
-internal fun Letter(letter: String, color: Color, textColor: Color = Color.White) {
+internal fun Letter(letter: String, color: Color) {
     Box(modifier = Modifier.size(LETTER).background(color, CircleShape), contentAlignment = Alignment.Center) {
-        Text(letter, style = MaterialTheme.typography.labelSmall, color = textColor)
+        Text(letter, style = MaterialTheme.typography.labelSmall, color = palette.stopLetter)
     }
 }
 
@@ -713,9 +714,6 @@ private val GRADE_DOT = 8.dp
 private val CHART_HEIGHT = 64.dp
 private val LINE_WIDTH = 2.dp
 private val MARK_RADIUS = 4.dp
-
-// The watchOS system colors and the phone's route point colors.
-internal val STOP_ORANGE = Color(0xFFFF9800)
 
 // ElevationView.slopeColors: green to red.
 private val SLOPE_COLORS =

@@ -336,7 +336,12 @@ struct RouteOverviewScreen: View {
     HStack {
       endRow(.start) {
         if let name = navigator.startPoint?.name {
-          MarqueeLabel(name, systemImage: "a.circle.fill")
+          Label {
+            MarqueeText(text: name)
+          } icon: {
+            PointLetter(letter: "A", isStart: true)
+          }
+          .labelStyle(.row)
         } else {
           MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
         }
@@ -351,7 +356,7 @@ struct RouteOverviewScreen: View {
         Label {
           MarqueeText(text: stop.name)
         } icon: {
-          StopLetter(letter: navigator.letter(ofStop: index))
+          PointLetter(letter: navigator.letter(ofStop: index))
         }
         .labelStyle(.row)
         Spacer(minLength: 0)
@@ -425,15 +430,18 @@ struct RouteOverviewScreen: View {
   }
 }
 
-/// A stop's letter in a list, as on the map.
-struct StopLetter: View {
+/// The letter of a stop or of the start in a list, in the colors of its mark on the map.
+struct PointLetter: View {
   let letter: String
+  var isStart = false
+  @Environment(\.palette) private var palette
 
   var body: some View {
     Text(letter)
       .font(.footnote.weight(.bold))
+      .foregroundStyle(palette.stopLetter)
       .frame(width: 22, height: 22)
-      .background(.orange, in: Circle())
+      .background(isStart ? palette.start : palette.stop, in: Circle())
   }
 }
 
@@ -482,16 +490,12 @@ struct RouteEndScreen: View {
     switch row.choice {
     case .myLocation: MarqueeLabel(L("p2p_your_location"), systemImage: "location.fill")
     case .otherEnd:
-      if end == .start {
-        Label {
-          MarqueeText(text: row.name)
-        } icon: {
-          StopLetter(letter: row.letter)
-        }
-        .labelStyle(.row)
-      } else {
-        MarqueeLabel(row.name, systemImage: "\(row.letter.lowercased()).circle.fill")
+      Label {
+        MarqueeText(text: row.name)
+      } icon: {
+        PointLetter(letter: row.letter, isStart: end != .start)
       }
+      .labelStyle(.row)
     case .search: MarqueeLabel(L("search"), systemImage: "magnifyingglass")
     case .marks: MarqueeLabel(L("bookmarks"), systemImage: "bookmark")
     default: MarqueeLabel(L("choose_on_map"), systemImage: "map")

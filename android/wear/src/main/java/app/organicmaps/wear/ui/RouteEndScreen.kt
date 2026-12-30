@@ -103,9 +103,9 @@ private fun EndIcon(row: EndRow, end: RouteEnd) {
             // The first stop, or the chosen start.
             EndChoice.OTHER_END ->
                 return if (end == RouteEnd.START) {
-                    Letter(row.letter, STOP_ORANGE)
+                    Letter(row.letter, palette.stop)
                 } else {
-                    Letter(row.letter, palette.position, palette.positionRim)
+                    Letter(row.letter, palette.start)
                 }
 
             EndChoice.ON_MAP -> R.drawable.ic_map

@@ -254,6 +254,7 @@ NS_SWIFT_NAME(WatchLook)
 @property(nonatomic, readonly) uint32_t positionRim;
 @property(nonatomic, readonly) uint32_t stop;
 @property(nonatomic, readonly) uint32_t stopLetter;
+@property(nonatomic, readonly) uint32_t start;
 @property(nonatomic, readonly) uint32_t progressDone;
 
 @end

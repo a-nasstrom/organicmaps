@@ -97,11 +97,12 @@ private fun PointMark(kind: Navigator.PointKind, letter: String) {
     }
     val isStart = kind == Navigator.PointKind.START
     Box(
-        Modifier.size(MARK).background(Color(if (isStart) AppState.START_COLOR else AppState.STOP_COLOR), CircleShape),
+        Modifier.size(MARK).background(if (isStart) palette.start else palette.stop, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             if (isStart) "A" else letter,
+            color = palette.stopLetter,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
         )
