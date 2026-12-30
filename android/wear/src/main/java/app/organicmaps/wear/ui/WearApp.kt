@@ -44,8 +44,10 @@ internal fun WearApp(state: AppState) {
         MaterialTheme {
             val reducesMotion = LocalReduceMotion.current
             SideEffect { state.model.flights.areAtOnce = reducesMotion }
+            val mapCover = remember { MapCover(state.model::setMapCovered) }
             CompositionLocalProvider(
                 LocalMainActions provides state.mainActions,
+                LocalMapCover provides mapCover,
                 LocalPalette provides Palette.of(state.view),
                 LocalMapView provides state.view,
                 LocalMovesOn provides (state.ambient == null && !reducesMotion),

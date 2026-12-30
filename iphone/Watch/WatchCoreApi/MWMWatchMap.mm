@@ -613,7 +613,7 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   if (!dial)
     return {};
   auto const button = [](wearable::screen::RoundButton const & b) -> MWMWatchRoundButton
-  { return {{b.m_target.x, b.m_target.y}, {b.m_circle.x, b.m_circle.y}}; };
+  { return {CGPointMake(b.m_target.x, b.m_target.y), CGPointMake(b.m_circle.x, b.m_circle.y)}; };
   return {button(dial->m_main), button(dial->m_in), button(dial->m_out), true};
 }
 

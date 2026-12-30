@@ -15,6 +15,7 @@
   s.m_isVisible = state.isVisible;
   s.m_isAlwaysOn = state.isAlwaysOn;
   s.m_isMapShown = state.isMapShown;
+  s.m_isMapCovered = state.isMapCovered;
   s.m_isActive = state.isActive;
   s.m_isStationary = state.isStationary;
   s.m_isLowPower = state.isLowPower;
@@ -30,6 +31,7 @@
       .drawsMap = plan.m_drawsMap,
       .minFrameIntervalSeconds = plan.m_minFrameIntervalSeconds,
       .followsAccuracy = plan.m_followsAccuracy,
+      .mapRests = plan.m_mapRests,
   };
 }
 

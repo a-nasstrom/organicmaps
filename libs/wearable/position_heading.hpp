@@ -120,8 +120,9 @@ public:
   // The power plan's distance filter in meters: with one a user standing gets no positions. 0 without one, and while
   // the app rests the GPS itself.
   void SetDistanceFilter(double meters) { m_distanceFilterMeters = meters; }
-  // A reading from the true north; one the system calls invalid or unreliable is not passed.
-  void OnCompass(double degrees, double seconds);
+  // A reading from the true north; one the system calls invalid or unreliable is not passed. False when it is not
+  // taken, a change under the filter: nothing new is to be drawn.
+  bool OnCompass(double degrees, double seconds);
   // The compass stopped: an old look would point wrong.
   void StopCompass();
   // Whether the user moves, by the session; none where nothing says.

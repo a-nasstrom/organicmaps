@@ -34,6 +34,7 @@ typedef struct NS_SWIFT_NAME(WatchPowerState)
   bool isVisible;
   bool isAlwaysOn;
   bool isMapShown;
+  bool isMapCovered;
   bool isActive;
   bool isStationary;
   bool isLowPower;
@@ -53,6 +54,8 @@ typedef struct NS_SWIFT_NAME(WatchPowerPlan)
   double minFrameIntervalSeconds;
   /// Each position's accuracy for the circle, by a request of its own without the filter.
   bool followsAccuracy;
+  /// The map is behind a dialog: its last frame stays, the glides and the compass wait, the last look is kept.
+  bool mapRests;
 } MWMWatchPowerPlan;
 
 /// What the sensors and the drawing may cost, as in libs/wearable/power_policy.hpp; with whether the user

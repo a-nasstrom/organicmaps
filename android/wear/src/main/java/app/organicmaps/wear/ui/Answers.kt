@@ -135,6 +135,7 @@ internal fun ConfirmDialog(
 @Composable
 internal fun <T : Any> ScaledDialog(asked: T?, onDismiss: () -> Unit, content: @Composable (T) -> Unit) {
     val about = lastAsked(asked)
+    if (asked != null) CoversMap()
     Dialog(asked != null, onDismiss) {
         ScaledToWatch {
             Box(Modifier.answered(asked == null), propagateMinConstraints = true) { about?.let { content(it) } }
