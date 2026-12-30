@@ -6,7 +6,8 @@ import app.organicmaps.wear.core.WearMapNative
 /**
  * What the map shows whole and the selected point, kept clear of the controls over it (wearable::screen), as MapModel
  * does on watchOS: a route with its start and finish clear, anything else all within the free area; fitted again when
- * the controls change right after it is shown, never later; a fit asked for before the map is laid out waits for it.
+ * the controls change right after it is shown, never later; a fit asked for before the map is laid out, or while another
+ * screen covers it, waits for it.
  */
 internal class MapFit(val host: Host) {
     /** The camera the fit reads and moves. */
@@ -163,6 +164,15 @@ internal class MapFit(val host: Host) {
         isRoundScreen = isRound
         updateFreeArea()
         controlsChanged()
+    }
+
+    /**
+     * Another screen covers the map, its controls gone: those it comes back with may be others. What is to be shown
+     * whole meanwhile, or was right before, waits for them; anything else stays as the user left it.
+     */
+    fun controlsGone() {
+        if (mayFitAgain) isFitPending = true
+        hasControls = false
     }
 
     /**

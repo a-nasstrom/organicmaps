@@ -108,6 +108,7 @@ internal fun MapScreen(state: AppState, isOnTop: Boolean, links: MapLinks) {
     val density = LocalDensity.current.density
     val isRound = LocalConfiguration.current.isScreenRound
     val controls = remember(density, isRound) { MapControls { state.model.setControls(it, density, isRound) } }
+    DisposableEffect(state.model) { onDispose { state.model.fit.controlsGone() } }
     BoxWithConstraints(
         modifier =
             Modifier
