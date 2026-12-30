@@ -487,20 +487,21 @@ internal fun Letter(letter: String, color: Color) {
 // A stop chosen in the overview: earlier or later, or removed (the swipe actions on watchOS).
 @Composable
 private fun StopDialog(navigator: Navigator, stop: Navigator.Point?, onDismiss: () -> Unit) {
+    val moves =
+        listOf(R.string.watch_stop_earlier to -1, R.string.watch_stop_later to 1)
+            .filter { (_, offset) -> stop != null && navigator.canMoveStop(stop, offset) }
     AnswerDialog(
-        visible = stop != null,
-        question = { Marquee(stop?.name.orEmpty()) },
+        stop?.let { it to moves },
+        question = { (stop, _) -> Marquee(stop.name) },
         onDismiss = onDismiss,
-        answer = {
+        answer = { (stop, _) ->
             MainAnswer(R.string.delete, {
-                stop?.let(navigator::removeStop)
+                navigator.removeStop(stop)
                 onDismiss()
             }, colors = removalButtonColors())
         },
-    ) {
-        if (stop == null) return@AnswerDialog
-        for ((label, offset) in listOf(R.string.watch_stop_earlier to -1, R.string.watch_stop_later to 1)) {
-            if (!navigator.canMoveStop(stop, offset)) continue
+    ) { (stop, moves) ->
+        for ((label, offset) in moves) {
             answerRow(label) {
                 navigator.moveStop(stop, offset)
                 onDismiss()

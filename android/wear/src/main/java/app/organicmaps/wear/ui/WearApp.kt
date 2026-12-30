@@ -635,8 +635,8 @@ private fun PhoneDialogs(state: AppState) {
 @Composable
 private fun MessageDialog(message: Int?, onDismiss: () -> Unit) {
     AnswerDialog(
-        visible = message != null,
-        question = { QuestionText(message?.let { stringResource(it) }.orEmpty()) },
+        message,
+        question = { QuestionText(stringResource(it)) },
         onDismiss = onDismiss,
         answer = { MainAnswer(R.string.ok, onDismiss) },
     )

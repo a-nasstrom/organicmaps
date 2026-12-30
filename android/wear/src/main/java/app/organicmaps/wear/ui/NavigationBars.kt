@@ -197,8 +197,8 @@ internal fun RebuildFailureDialog(navigator: Navigator) {
     LaunchedEffect(guide.couldNotRebuild) { if (!guide.couldNotRebuild) isTold = false }
     val reason = if (guide.isNoMapToRebuild) R.string.watch_no_map_to_rebuild else R.string.watch_could_not_rebuild
     AnswerDialog(
-        visible = guide.couldNotRebuild && !isTold,
-        question = { QuestionText(stringResource(reason)) },
+        reason.takeIf { guide.couldNotRebuild && !isTold },
+        question = { QuestionText(stringResource(it)) },
         onDismiss = { isTold = true },
         answer = { MainAnswer(R.string.downloader_retry, guide::retryRebuild) },
     )

@@ -169,8 +169,8 @@ internal fun RecoveryDialog(state: AppState) {
     val question = if (isNavigation) R.string.watch_navigation_interrupted else R.string.watch_workout_interrupted
     val colors = ButtonDefaults.buttonColors(containerColor = palette.good)
     AnswerDialog(
-        visible = recovered != null && !isAskingDelete,
-        question = { QuestionText(stringResource(question)) },
+        question.takeIf { recovered != null && !isAskingDelete },
+        question = { QuestionText(stringResource(it)) },
         // Only an answer ends it: the workout stays paused until then.
         onDismiss = {},
         answer = { MainAnswer(R.string.continue_button, navigator::resumeRecovered, colors = colors) },
