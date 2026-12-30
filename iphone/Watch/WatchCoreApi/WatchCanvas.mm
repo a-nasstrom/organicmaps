@@ -371,7 +371,8 @@ void AddHeart(CGContextRef context, m2::PointF const & c, CGFloat r)
 
 CGImageRef LabelImages::GetMark(wearable::UserFrame::Mark const & mark)
 {
-  Key key{std::to_string(static_cast<int>(mark.m_shape)), mark.m_radius, mark.m_color, mark.m_outlineColor, 0};
+  Key key{std::to_string(static_cast<int>(mark.m_shape)) + mark.m_letter, mark.m_radius, mark.m_color,
+          mark.m_outlineColor, 0};
   if (auto const it = m_images.find(key); it != m_images.end())
     return it->second;
 
@@ -411,6 +412,16 @@ CGImageRef LabelImages::GetMark(wearable::UserFrame::Mark const & mark)
     else if (mark.m_shape != wearable::MarkShape::Plain)
     {
       CGContextFillEllipseInRect(context, circle(0.32 * r));
+    }
+    if (!mark.m_letter.empty())
+    {
+      CTLineRef const line =
+          CreateLine(mark.m_letter, {mark.m_letterSize, mark.m_outlineColor, 0 /* haloColor */}, false /* halo */);
+      auto const [width, ascent, descent] = GetBounds(line);
+      // The context is flipped, glyphs are not.
+      CGContextSetTextMatrix(context, CGAffineTransformMakeScale(1, -1));
+      DrawLineOfText(context, line, CGPointMake(c - width / 2, c + (ascent - descent) / 2));
+      CFRelease(line);
     }
   }
   CGImageRef const image = CGBitmapContextCreateImage(context);

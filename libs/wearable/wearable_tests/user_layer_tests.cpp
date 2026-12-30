@@ -358,14 +358,15 @@ UNIT_TEST(UserLayer_RoutePoints)
   auto const & stop = frame.m_marks[2];
   TEST(stop.m_center.EqualDxDy({30, 30}, 1e-5f), ());
   TEST_GREATER(stop.m_radius, frame.m_marks[0].m_radius, ());
-  // Its number inside, even with the names hidden; the finish flag after it.
+  // Its letter in it, even with the names hidden, and not a label, which may find no room; the map's keep off it.
+  TEST_EQUAL(stop.m_letter, "1", ());
+  TEST_GREATER(stop.m_letterSize, 0, ());
+  TEST(frame.m_marks[0].m_letter.empty() && frame.m_marks[1].m_letter.empty(), ());
+  // The finish flag after it.
   TEST_EQUAL(frame.m_labels.size(), 2, ());
-  TEST_EQUAL(frame.m_labels[0].m_text, "1", ());
+  TEST(frame.m_labels[0].m_text.empty(), ());
   TEST(frame.m_labels[0].m_position.EqualDxDy({30, 30}, 1e-5f), ());
-  TEST_EQUAL(frame.m_labels[0].m_textOffsetX, 0, ());
-  TEST_EQUAL(frame.m_labels[0].m_textOffsetY, 0, ());
-  // Not a place of the map under a tap.
-  TEST(!frame.m_labels[0].m_isTarget, ());
+  TEST_EQUAL(frame.m_labels[0].m_takenRadius, stop.m_radius, ());
   TEST_EQUAL(frame.m_labels[1].m_symbol, "route-point-finish", ());
 
   // In the neon views the stops are of the route's colors too.
@@ -373,8 +374,8 @@ UNIT_TEST(UserLayer_RoutePoints)
   layer.SetView(View::Roadster);
   auto const plain = layer.Project(kScreen, ToScreen);
   TEST_EQUAL(plain.m_marks[2].m_color, look.m_route, ());
-  TEST_EQUAL(plain.m_labels[0].m_text, "1", ());
-  TEST_EQUAL(plain.m_labels[0].m_textStyle.m_color, look.m_chevron, ());
+  TEST_EQUAL(plain.m_marks[2].m_letter, "1", ());
+  TEST_EQUAL(plain.m_marks[2].m_outlineColor, look.m_chevron, ());
 }
 
 // The legs of a route by points: the route's line without its ends, the ones not accepted dashed under it.
