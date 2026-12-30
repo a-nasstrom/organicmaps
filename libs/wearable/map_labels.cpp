@@ -11,6 +11,7 @@
 
 #include "geometry/mercator.hpp"
 #include "geometry/parametrized_segment.hpp"
+#include "geometry/rect_intersect.hpp"
 
 #include "base/assert.hpp"
 #include "base/string_utils.hpp"
@@ -47,6 +48,11 @@ double constexpr kProgressAheadMeters = 200;
 
 // Narrower than this many of its text's sizes, a name goes to the other side of the position.
 float constexpr kMinNameWidth = 4.5f;
+
+// The label of another way is tried this often along it.
+double constexpr kOtherWayLabelStepPoints = 4;
+// Between two of them, of a label's height.
+double constexpr kOtherWayLabelGap = 0.5;
 
 // The point of the line nearest to the point, and the meters to it.
 std::pair<m2::PointD, double> GetNearest(std::vector<m2::PointD> const & line, m2::PointD const & point)
@@ -239,6 +245,120 @@ std::optional<PlacedCapsule> PlaceWayName(std::string const & name, m2::PointF c
     return capsule;
   }
   return {};
+}
+
+namespace
+{
+m2::RectD GetLabelRect(m2::PointD const & center, OtherWayLabel const & label)
+{
+  return {center - label.m_size / 2, center + label.m_size / 2};
+}
+
+// Where the label may stand, the best first.
+std::vector<m2::PointD> GetOtherWayLabelPlaces(OtherWayLabel const & label, screen::Screen const & screen,
+                                               double panelPx, std::optional<m2::PointD> const & position,
+                                               std::vector<m2::RectD> const & taken)
+{
+  double const step = kOtherWayLabelStepPoints * screen.m_pxPerPoint;
+  // Each place along the parts, and whether the label may stand there.
+  struct Place
+  {
+    m2::PointD m_point;
+    bool m_isClear = false;
+    bool m_isOffLines = false;
+  };
+  std::vector<Place> places;
+  for (auto const & part : label.m_ownParts)
+  {
+    // Parts are not one stretch.
+    places.emplace_back();
+    double next = 0;
+    double done = 0;
+    for (size_t i = 1; i < part.size(); ++i)
+    {
+      double const length = part[i - 1].Length(part[i]);
+      for (; next < done + length; next += step)
+      {
+        auto & place = places.emplace_back();
+        place.m_point = part[i - 1] + (part[i] - part[i - 1]) * ((next - done) / length);
+        m2::RectD const rect = GetLabelRect(place.m_point, label);
+        // The apps ask it again of what they draw: a pixel for the rounding on the way there.
+        place.m_isClear = screen::IsNameShown(m2::Inflate(rect, 1.0, 1.0), screen, panelPx, position) &&
+                          IsClear(rect, screen) &&
+                          std::ranges::none_of(taken, [&](m2::RectD const & r) { return r.IsIntersect(rect); });
+        place.m_isOffLines = place.m_isClear && std::ranges::none_of(label.m_lines, [&](auto const & line)
+        {
+          for (size_t j = 1; j < line.size(); ++j)
+            if (m2::PointD a = line[j - 1], b = line[j]; m2::Intersect(rect, a, b))
+              return true;
+          return false;
+        });
+      }
+      done += length;
+    }
+  }
+
+  std::vector<m2::PointD> best;
+  for (bool const isOffLines : {true, false})
+  {
+    auto const isGood = [&](Place const & place) { return place.m_isClear && place.m_isOffLines == isOffLines; };
+    size_t longest = 0;
+    size_t middle = 0;
+    size_t count = 0;
+    std::vector<size_t> good;
+    for (size_t i = 0; i < places.size(); ++i)
+    {
+      if (!isGood(places[i]))
+      {
+        count = 0;
+        continue;
+      }
+      good.push_back(i);
+      if (++count > longest)
+      {
+        longest = count;
+        middle = i - (count - 1) / 2;
+      }
+    }
+    std::ranges::stable_sort(good, {}, [&](size_t i) { return i > middle ? i - middle : middle - i; });
+    for (size_t const i : good)
+      best.push_back(places[i].m_point);
+  }
+  return best;
+}
+}  // namespace
+
+std::vector<std::optional<m2::PointD>> PlaceOtherWayLabels(std::vector<OtherWayLabel> const & labels,
+                                                           screen::Screen const & screen, double panelPx,
+                                                           std::optional<m2::PointD> const & position,
+                                                           std::vector<m2::RectD> const & taken)
+{
+  ASSERT_LESS_OR_EQUAL(labels.size(), 2, ());
+  std::vector<std::vector<m2::PointD>> places;
+  std::vector<std::optional<m2::PointD>> placed;
+  for (auto const & label : labels)
+  {
+    auto const & best = places.emplace_back(GetOtherWayLabelPlaces(label, screen, panelPx, position, taken));
+    placed.push_back(best.empty() ? std::nullopt : std::optional(best.front()));
+  }
+  if (labels.size() < 2 || places[0].empty() || places[1].empty())
+    return placed;
+
+  for (double const gap : {kOtherWayLabelGap * labels[0].m_size.y, 0.0})
+  {
+    // Both step aside alike.
+    for (size_t steps = 0; steps < places[0].size() + places[1].size() - 1; ++steps)
+    {
+      for (size_t i = steps - std::min(steps, places[1].size() - 1); i <= std::min(steps, places[0].size() - 1); ++i)
+      {
+        auto const & first = places[0][i];
+        auto const & second = places[1][steps - i];
+        if (!m2::Inflate(GetLabelRect(first, labels[0]), gap, gap).IsIntersect(GetLabelRect(second, labels[1])))
+          return {first, second};
+      }
+    }
+  }
+  return {placed[0], std::nullopt};
 }
 
 bool PlacesAhead::Update(std::vector<m2::PointD> const & route, uint64_t routeNumber,

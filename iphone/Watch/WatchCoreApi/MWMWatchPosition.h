@@ -256,6 +256,8 @@ NS_SWIFT_NAME(WatchLook)
 @property(nonatomic, readonly) uint32_t stopLetter;
 @property(nonatomic, readonly) uint32_t start;
 @property(nonatomic, readonly) uint32_t progressDone;
+@property(nonatomic, readonly) uint32_t otherWay;
+@property(nonatomic, readonly) uint32_t otherWayOutline;
 
 @end
 

@@ -14,6 +14,8 @@ set(SRC
   maps_catalog_tests.cpp
   missed_stop_tests.cpp
   navigation_screen_tests.cpp
+  other_ways_cases.hpp
+  other_ways_tests.cpp
   pick_point_tests.cpp
   place_info_tests.cpp
   place_search_tests.cpp

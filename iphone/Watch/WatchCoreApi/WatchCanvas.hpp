@@ -67,11 +67,13 @@ public:
   void Clear();
 
 private:
-  // The text, its size, color and halo; the fill of a capsule, 0 for a text alone. A mark's shape with its
+  // The text, its size, color and halo; the fill and the edge of a capsule, 0 for a text alone. A mark's shape with its
   // letter, radius and colors.
-  using Key = std::tuple<std::string, float, cpu_render::ColorArgb, cpu_render::ColorArgb, cpu_render::ColorArgb>;
+  using Key = std::tuple<std::string, float, cpu_render::ColorArgb, cpu_render::ColorArgb, cpu_render::ColorArgb,
+                         cpu_render::ColorArgb>;
 
-  CGImageRef Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize, cpu_render::ColorArgb fill);
+  CGImageRef Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize, cpu_render::ColorArgb fill,
+                 cpu_render::ColorArgb edge);
 
   std::map<Key, CGImageRef> m_images;
 };

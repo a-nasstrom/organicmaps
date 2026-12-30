@@ -28,7 +28,15 @@ internal class LabelPainter(private val mark: Drawable) {
         val degrees: Float,
     )
 
-    private class Capsule(val label: Label, val width: Float, val height: Float, val fill: Int)
+    private class Capsule(
+        val label: Label,
+        val width: Float,
+        val height: Float,
+        val fill: Int,
+        // Of a line inside its edge, transparent for none.
+        val edge: Int,
+        val edgeWidth: Float,
+    )
 
     /** Of a mark of the outing, or a dot with a plain center; the places' are among the icons. */
     private class Badge(
@@ -60,6 +68,7 @@ internal class LabelPainter(private val mark: Drawable) {
         }
     private val icon = Paint(Paint.FILTER_BITMAP_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val dst = RectF()
     private val metrics = Paint.FontMetrics()
     private val point = FloatArray(2)
@@ -170,6 +179,12 @@ internal class LabelPainter(private val mark: Drawable) {
         fill.color = capsule.fill
         setCentered(x, y, capsule.width, capsule.height)
         canvas.drawRoundRect(dst, capsule.height / 2, capsule.height / 2, fill)
+        if (capsule.edge != 0) {
+            edge.color = capsule.edge
+            edge.strokeWidth = capsule.edgeWidth
+            dst.inset(capsule.edgeWidth / 2, capsule.edgeWidth / 2)
+            canvas.drawRoundRect(dst, dst.height() / 2, dst.height() / 2, edge)
+        }
         drawLabel(canvas, capsule.label, x, y, 0f)
     }
 
@@ -211,6 +226,8 @@ internal class LabelPainter(private val mark: Drawable) {
         width = buffer.float,
         height = buffer.float,
         fill = buffer.int,
+        edge = buffer.int,
+        edgeWidth = buffer.float,
     )
 
     private fun readBadge(buffer: ByteBuffer) = Badge(

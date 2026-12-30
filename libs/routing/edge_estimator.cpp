@@ -242,6 +242,22 @@ double EdgeEstimator::CalcHeuristic(ms::LatLon const & from, ms::LatLon const & 
   return tight ? (distanceM * m_distanceBiasSecPerM) : (distanceM / m_maxWeightSpeedMpS);
 }
 
+void EdgeEstimator::SetKnownSegments(std::vector<Segment> const & segments, double factor)
+{
+  // A lower weight would break the heuristic's bound.
+  CHECK_GREATER_OR_EQUAL(factor, 1.0, ());
+  m_knownSegments.clear();
+  for (auto const & s : segments)
+    m_knownSegments.emplace(s.GetMwmId(), s.GetFeatureId(), s.GetSegmentIdx(), true /* forward */);
+  m_knownFactor = factor;
+}
+
+bool EdgeEstimator::IsKnown(Segment const & segment) const
+{
+  return m_knownSegments.contains(
+      Segment(segment.GetMwmId(), segment.GetFeatureId(), segment.GetSegmentIdx(), true /* forward */));
+}
+
 double EdgeEstimator::ComputeDefaultLeapWeightSpeed() const
 {
   // 1.76 factor was computed as an average ratio of escape/enter speed to max MWM speed across all MWMs.
@@ -351,7 +367,7 @@ public:
     if (purpose == Purpose::Weight)
       weight *= GetTransitWalkWeightFactor();
 
-    return ApplyStrategy(purpose, weight, distanceM);
+    return ApplyStrategy(purpose, segment, weight, distanceM);
   }
 
 private:
@@ -417,7 +433,7 @@ public:
       return std::min(speedMpS, GetMaxWeightSpeedMpS());
     });
 
-    return ApplyStrategy(purpose, PreferPaved(purpose, GetPreferences(), road, weight), distanceM);
+    return ApplyStrategy(purpose, segment, PreferPaved(purpose, GetPreferences(), road, weight), distanceM);
   }
 
 private:
@@ -515,7 +531,7 @@ double CarEstimator::CalcSegmentWeight(Segment const & segment, RoadGeometry con
     }
   }
 
-  return ApplyStrategy(purpose, result, distanceM);
+  return ApplyStrategy(purpose, segment, result, distanceM);
 }
 
 // EdgeEstimator -----------------------------------------------------------------------------------

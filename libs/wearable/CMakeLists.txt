@@ -31,6 +31,8 @@ set(SRC
   position_heading.hpp
   position_mark.cpp
   position_mark.hpp
+  other_ways.cpp
+  other_ways.hpp
   personal_pace.cpp
   personal_pace.hpp
   phone_route.cpp

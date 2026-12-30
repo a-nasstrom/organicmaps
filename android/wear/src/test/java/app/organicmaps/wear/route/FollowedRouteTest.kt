@@ -93,6 +93,27 @@ class FollowedRouteTest {
         }
     }
 
+    /** Of another way than the usual one: built anew after a kill without them the route turns back to that. */
+    @Test
+    fun keepsTheKnownRoads() {
+        val file = folder.newFile("other.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        val roads = "251201 Austria_Carinthia\n12 0 4,15 2 2\n"
+        // One longer than a text of the file format may be.
+        for (known in listOf(roads, roads.repeat(3000), "")) {
+            FollowedRoute(RouteType.PEDESTRIAN, "Hut", line, entry = FollowedRoute.Entry(knownRoads = known))
+                .write(file)
+            assertEquals(known, FollowedRoute.read(file)!!.entry.knownRoads)
+        }
+        // Of the version before they were kept: all but their count at the end.
+        val bytes = file.readBytes().dropLast(Int.SIZE_BYTES).toByteArray()
+        java.nio.ByteBuffer.wrap(bytes).putInt(9)
+        file.writeBytes(bytes)
+        val read = FollowedRoute.read(file)!!
+        assertEquals("Hut", read.name)
+        assertEquals("", read.entry.knownRoads)
+    }
+
     /** The mark a way back leads to is kept over a kill: the outing goes on there, and ends at the start, 0. */
     @Test
     fun keepsTheMarkOfAWayBack() {

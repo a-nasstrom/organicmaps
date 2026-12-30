@@ -282,10 +282,10 @@ internal class MapRenderer(private val density: Float, private val language: Str
     }
 
     // What is drawn over the map changed: the frame is composed again.
-    private fun changeMap(change: () -> Unit) {
+    fun changeMap(change: (map: Long) -> Unit) {
         handler.post {
             if (map == 0L) return@post
-            change()
+            change(map)
             needsCompose = true
             requestDisplay()
         }
@@ -372,18 +372,25 @@ internal class MapRenderer(private val density: Float, private val language: Str
      * screen pixels at the camera's `zoom`, as MapModel.tap on watchOS: the labels are those of the frame, in its
      * pixels. The answer comes on the main thread.
      */
-    fun pick(lat: Double, lon: Double, radiusPx: Float, zoom: Double, onResult: (MapPlace?) -> Unit) {
-        handler.post {
-            val place =
-                shape?.takeIf { map != 0L }?.let { shape ->
-                    val point = shape.toFrame(lat, lon, tileSizePx)
-                    val frameRadius = radiusPx * 2.0.pow(shape.ground.zoom - zoom).toFloat()
-                    readPlace(
-                        WearMapNative.nativePlaceAt(map, point[0], point[1], frameRadius, ICON_RADIUS_DP * density),
-                        frameRadius,
-                    )
-                }
-            main.post { onResult(place) }
+    fun pick(lat: Double, lon: Double, radiusPx: Float, zoom: Double, onResult: (MapPlace?) -> Unit) =
+        askFrame(lat to lon, zoom, onResult) { map, (x, y), scale ->
+            val radius = radiusPx * scale
+            readPlace(WearMapNative.nativePlaceAt(map, x, y, radius, ICON_RADIUS_DP * density), radius)
+        }
+
+    /**
+     * As [ask], about a [point] of the map in the last frame, given in its pixels with how many of them a pixel of the
+     * screen is at the camera's [zoom].
+     */
+    fun <T> askFrame(
+        point: Pair<Double, Double>,
+        zoom: Double,
+        onResult: (T?) -> Unit,
+        question: (map: Long, point: FloatArray, scale: Float) -> T?,
+    ) = ask(onResult) { map ->
+        shape?.let { shape ->
+            val scale = 2.0.pow(shape.ground.zoom - zoom).toFloat()
+            question(map, shape.toFrame(point.first, point.second, tileSizePx), scale)
         }
     }
 

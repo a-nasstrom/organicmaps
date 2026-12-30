@@ -256,6 +256,19 @@ typedef struct
   double seconds;
 } MWMWatchWay NS_SWIFT_NAME(WatchWay);
 
+/// Another way than the kept route (wearable::OtherWays::Shown).
+NS_SWIFT_NAME(WatchOtherWay)
+NS_SWIFT_SENDABLE
+@interface MWMWatchOtherWay : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+/// Interleaved latitudes and longitudes, as -routeLatLons.
+@property(nonatomic, readonly) NSData * latLons;
+/// The parts no other way shown goes along.
+@property(nonatomic, readonly) NSArray<NSData *> * ownParts;
+/// Than the route, as both times are told; less than 0 when faster.
+@property(nonatomic, readonly) NSInteger moreMinutes;
+@end
+
 /// Builds routes on the watch and guides along them, without the phone. Not thread safe: call it from
 /// one serial queue, not the main one, as building takes up to seconds. It reads the maps of `map`,
 /// which may draw on its own queue at the same time. Sendable to be passed to that queue.
@@ -292,12 +305,15 @@ NS_SWIFT_SENDABLE
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type;
 /// Through the stops in their order, as the phone's route with intermediate points. `goingOn`: the user goes on the way
-/// they go, a stop skipped, and is not turned around where the way on is about as short.
+/// they go, a stop skipped, and is not turned around where the way on is about as short. `knownRoads`: of a recovered
+/// outing (-knownRoads as it was kept), nil for a route planned; on the way those of the route kept hold.
 - (MWMWatchRouteResult)buildRouteFrom:(CLLocationCoordinate2D)start
                                   via:(NSArray<CLLocation *> *)stops
                                    to:(CLLocationCoordinate2D)finish
                                  type:(MWMWatchRouteType)type
-                              goingOn:(BOOL)isGoingOn NS_SWIFT_NAME(buildRoute(from:via:to:type:isGoingOn:));
+                              goingOn:(BOOL)isGoingOn
+                           knownRoads:(nullable NSString *)knownRoads
+    NS_SWIFT_NAME(buildRoute(from:via:to:type:isGoingOn:knownRoads:));
 /// Keeps a route along the track for guidance, as the phone follows tracks: from its first point, with turn
 /// hints where the track bends; the way to it from afar (over 60 m) is the approach, guided before it and not
 /// counted in it, nearer it is straight. Without `approach`, entered straight from `start` at its first point: a
@@ -402,6 +418,21 @@ NS_SWIFT_SENDABLE
 /// Stops a build running on the router's queue; may be called from any thread.
 - (void)cancel;
 - (void)clearRoute;
+
+/// The kept route goes by the roads and may have other ways (wearable::OtherWays); a trail, a track, a way back, a
+/// round trip or the ruler has none.
+@property(nonatomic, readonly) BOOL mayHaveOtherWays;
+/// Looks for one more, as long as the route itself is built; NO when there is no other good one or by -cancel. On the
+/// router's queue, as the rest here.
+- (BOOL)findOtherWay;
+/// Those found, two at most.
+@property(nonatomic, readonly) NSArray<MWMWatchOtherWay *> * otherWays;
+/// It becomes the kept route, and that one takes its place.
+- (void)chooseOtherWay:(NSInteger)index NS_SWIFT_NAME(chooseOtherWay(_:));
+/// Those the kept route is another way than (wearable::Guidance::GetKnownRoads), to be kept with it for a recovery;
+/// empty for a usual one.
+@property(nonatomic, readonly) NSString * knownRoads;
+- (void)clearOtherWays;
 
 /// Another route is built in place of the one planned, kept meanwhile (wearable::RouteAside).
 - (void)putRouteAside;

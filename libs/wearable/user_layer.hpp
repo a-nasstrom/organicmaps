@@ -58,6 +58,16 @@ struct UserMark
   bool m_isChosen = false;
 };
 
+// Another way than the route, in mercator.
+struct OtherWayLine
+{
+  std::vector<m2::PointD> m_points;
+  // Not shared with the route and the other ways: its label stands on one of them, a tap there means it.
+  std::vector<std::vector<m2::PointD>> m_ownParts;
+  // How much longer it takes, as the watch writes it: "+9 min".
+  std::string m_label;
+};
+
 // Tracks, bookmarks and the route of one frame in screen pixels, in draw order. Drawn over the map
 // tiles; the labels go to the overlay placer before the map labels.
 struct UserFrame
@@ -132,6 +142,11 @@ public:
   // The approach to the route's start (Guidance), drawn apart from the route: dashed in its own color, not
   // to be taken for the route. An empty polyline clears it.
   void SetApproach(std::vector<m2::PointD> && polyline) { m_approach = std::move(polyline); }
+  // The other ways found beside the route (OtherWays), pale and under it. Empty: none.
+  void SetOtherWays(std::vector<OtherWayLine> && ways) { m_otherWays = std::move(ways); }
+  std::vector<OtherWayLine> const & GetOtherWays() const { return m_otherWays; }
+  // The squares of the route's ends and of all the marks: a label of another way does not come over them.
+  std::vector<m2::RectD> GetMarkRects(ToScreenFn const & toScreen) const;
   // The legs of a route by points (RouteDraft::GetLines), in the route's color. Empty lines clear them.
   void SetDraft(std::vector<DraftLine> && lines) { m_draft = std::move(lines); }
   // The regions of the maps on the watch, as rings: filled zoomed out, below the zoom of the country maps, to
@@ -190,6 +205,7 @@ private:
   std::vector<std::vector<m2::PointD>> m_breaks;
   std::vector<std::vector<m2::PointD>> m_ground;
   std::vector<m2::PointD> m_approach;
+  std::vector<OtherWayLine> m_otherWays;
   std::vector<DraftLine> m_draft;
   std::vector<std::vector<m2::PointD>> m_regions;
   std::vector<std::vector<m2::PointD>> m_regionsOutline;

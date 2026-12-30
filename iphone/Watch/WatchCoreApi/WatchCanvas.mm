@@ -283,13 +283,13 @@ CGImageRef SymbolImages::Get(std::string const & name)
 
 CGImageRef LabelImages::GetText(cpu_render::PlacedText const & text)
 {
-  return Get(text, {} /* capsuleSize */, 0 /* fill */);
+  return Get(text, {} /* capsuleSize */, 0 /* fill */, 0 /* edge */);
 }
 
 CGImageRef LabelImages::GetCapsule(cpu_render::PlacedCapsule const & capsule)
 {
   m2::PointF const size(static_cast<float>(capsule.m_rect.SizeX()), static_cast<float>(capsule.m_rect.SizeY()));
-  return Get(capsule.m_text, size, capsule.m_fillColor);
+  return Get(capsule.m_text, size, capsule.m_fillColor, capsule.m_edgeColor);
 }
 
 void LabelImages::Clear()
@@ -300,12 +300,12 @@ void LabelImages::Clear()
 }
 
 CGImageRef LabelImages::Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize,
-                            cpu_render::ColorArgb fill)
+                            cpu_render::ColorArgb fill, cpu_render::ColorArgb edge)
 {
   // About 2 MB; those of the frame on the screen are held by it.
   size_t constexpr kMaxImages = 256;
   auto const & style = text.m_style;
-  Key key{text.m_text, style.m_fontSize, style.m_color, style.m_haloColor, fill};
+  Key key{text.m_text, style.m_fontSize, style.m_color, style.m_haloColor, fill, edge};
   if (auto const it = m_images.find(key); it != m_images.end())
     return it->second;
   if (m_images.size() >= kMaxImages)
@@ -327,6 +327,18 @@ CGImageRef LabelImages::Get(cpu_render::PlacedText const & text, m2::PointF cons
     CGContextAddPath(context, path);
     CGContextFillPath(context);
     CGPathRelease(path);
+    if (edge >> 24)
+    {
+      double const width = style.m_fontSize * cpu_render::kCapsuleEdgeShare;
+      CGRect const inner = CGRectInset(rect, width / 2, width / 2);
+      double const radius = inner.size.height / 2;
+      CGPathRef const edgePath = CGPathCreateWithRoundedRect(inner, radius, radius, nullptr);
+      SetStrokeColor(context, edge);
+      CGContextSetLineWidth(context, width);
+      CGContextAddPath(context, edgePath);
+      CGContextStrokePath(context);
+      CGPathRelease(edgePath);
+    }
   }
   // The context is flipped, glyphs are not.
   CGContextSetTextMatrix(context, CGAffineTransformMakeScale(1, -1));
@@ -371,8 +383,12 @@ void AddHeart(CGContextRef context, m2::PointF const & c, CGFloat r)
 
 CGImageRef LabelImages::GetMark(wearable::UserFrame::Mark const & mark)
 {
-  Key key{std::to_string(static_cast<int>(mark.m_shape)) + mark.m_letter, mark.m_radius, mark.m_color,
-          mark.m_outlineColor, 0};
+  Key key{std::to_string(static_cast<int>(mark.m_shape)) + mark.m_letter,
+          mark.m_radius,
+          mark.m_color,
+          mark.m_outlineColor,
+          0,
+          0};
   if (auto const it = m_images.find(key); it != m_images.end())
     return it->second;
 

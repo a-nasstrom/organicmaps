@@ -261,7 +261,7 @@ static_assert(MWMWatchViewRoadster + 1 == static_cast<NSInteger>(wearable::View:
 @end
 
 // A color added to the core's look is added here too.
-static_assert(wearable::kLookColorsCount == 34);
+static_assert(wearable::kLookColorsCount == 36);
 
 @implementation MWMWatchLook
 
@@ -305,6 +305,8 @@ static_assert(wearable::kLookColorsCount == 34);
     _stopLetter = look.m_stopLetter;
     _start = look.m_start;
     _progressDone = look.m_progressDone;
+    _otherWay = look.m_otherWay;
+    _otherWayOutline = look.m_otherWayOutline;
   }
   return self;
 }

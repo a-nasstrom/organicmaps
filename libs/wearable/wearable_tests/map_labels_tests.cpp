@@ -152,6 +152,105 @@ UNIT_TEST(MapLabels_Dots)
   }
 }
 
+UNIT_TEST(MapLabels_OtherWay)
+{
+  using Line = std::vector<m2::PointD>;
+  screen::Screen screen{m2::RectD(0, 0, 200, 200), false /* isRound */, {}, 1};
+  m2::PointD const size(40, 20);
+  auto const placeOne = [](std::vector<Line> const & parts, m2::PointD const & size, screen::Screen const & screen,
+                           std::vector<m2::RectD> const & taken, std::vector<Line> const & lines)
+  { return PlaceOtherWayLabels({{parts, size, lines}}, screen, 0 /* panelPx */, {}, taken)[0]; };
+  std::vector<Line> const own = {{{100, 0}, {100, 200}}};
+
+  // The middle of what is seen, whatever goes on beyond the screen.
+  auto place = placeOne({{{100, -5000}, {100, 200}}}, size, screen, {}, {});
+  TEST(place, ());
+  TEST_ALMOST_EQUAL_ABS(place->x, 100.0, 1e-6, ());
+  TEST_ALMOST_EQUAL_ABS(place->y, 100.0, 5.0, ());
+
+  // The controls, what is taken already, and the route's line are kept off.
+  screen.m_controls = {m2::RectD(0, 120, 200, 200)};
+  place = placeOne(own, size, screen, {}, {});
+  TEST(place && place->y <= 110, ());
+  place = placeOne(own, size, screen, {m2::RectD(80, 50, 120, 120)}, {});
+  TEST(place && place->y <= 40, ());
+  place = placeOne(own, size, screen, {}, {{{0, 20}, {200, 20}}});
+  TEST(place && place->y >= 30 && place->y <= 110, ());
+  // Over a line rather than nowhere.
+  TEST(placeOne(own, size, screen, {}, {{{100, 0}, {100, 200}}}), ());
+
+  // Nowhere: all is taken, off the screen, no parts.
+  TEST(!placeOne(own, size, screen, {m2::RectD(0, 0, 200, 200)}, {}), ());
+  TEST(!placeOne({{{500, 0}, {500, 200}}}, size, screen, {}, {}), ());
+  TEST(!placeOne({}, size, screen, {}, {}), ());
+
+  // The longer of two stretches, not one of both.
+  place = placeOne({{{50, 20}, {50, 40}}, {{150, 20}, {150, 100}}}, size, screen, {}, {});
+  TEST(place && place->x == 150, ());
+
+  // Whole inside a round screen.
+  screen = {m2::RectD(0, 0, 200, 200), true /* isRound */, {}, 1};
+  place = placeOne({{{30, 0}, {30, 200}}}, size, screen, {}, {});
+  TEST(place && std::abs(place->y - 100) < 5, ());
+  TEST(!placeOne({{{10, 0}, {10, 200}}}, size, screen, {}, {}), ());
+
+  // Two at one place step aside; one of them alone where there is no room for both.
+  screen = {m2::RectD(0, 0, 200, 200), false /* isRound */, {}, 1};
+  auto both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, 0, {}, {});
+  // Half a label's height between them.
+  TEST(both[0] && both[1] && std::abs(both[0]->y - both[1]->y) >= 30, ());
+  TEST(std::abs(both[0]->y - 100) < 35 && std::abs(both[1]->y - 100) < 35, ());
+  // Touching rather than one of them.
+  screen.m_controls = {m2::RectD(0, 50, 200, 200)};
+  both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, 0, {}, {});
+  TEST(both[0] && both[1] && std::abs(both[0]->y - both[1]->y) >= 20, ());
+  TEST_LESS(std::abs(both[0]->y - both[1]->y), 30, ());
+  screen.m_controls = {m2::RectD(0, 30, 200, 200)};
+  both = PlaceOtherWayLabels({{own, size, {}}, {own, size, {}}}, screen, 0, {}, {});
+  TEST(both[0] && !both[1], ());
+  both = PlaceOtherWayLabels({{{}, size, {}}, {own, size, {}}}, screen, 0, {}, {});
+  TEST(!both[0] && both[1], ());
+  TEST(PlaceOtherWayLabels({}, screen, 0, {}, {}).empty(), ());
+}
+
+// The apps hide a name by this rule: each place given passes it, wherever the user is, else the label is not seen
+// though there is room for it.
+UNIT_TEST(MapLabels_OtherWayIsShown)
+{
+  m2::PointD const size(60, 30);
+  size_t count = 0;
+  for (bool const isRound : {false, true})
+  {
+    screen::Screen const screen{m2::RectD(0, 0, 400, 400), isRound, {m2::RectD(0, 0, 400, 40)}, 2};
+    for (double const panelPx : {0.0, 100.0})
+    {
+      for (double x = 5; x < 400; x += 15)
+      {
+        // Down by the side of the screen, aslant, and across under the clock.
+        for (std::vector<m2::PointD> const & part :
+             {std::vector<m2::PointD>{{x, -50}, {x, 450}}, {{x, 0}, {400 - x, 400}}, {{0, x}, {400, x}}})
+        {
+          std::optional<m2::PointD> const free = PlaceOtherWayLabels({{{part}, size, {}}}, screen, panelPx, {}, {})[0];
+          if (!free)
+            continue;
+          // The user right there.
+          for (auto const & position : {std::optional<m2::PointD>(), free})
+          {
+            auto const place = PlaceOtherWayLabels({{{part}, size, {}}}, screen, panelPx, position, {})[0];
+            if (!place)
+              continue;
+            ++count;
+            m2::RectD const rect(*place - size / 2, *place + size / 2);
+            TEST(screen::IsNameWhole({400, 400}, isRound, panelPx, 40, rect), (isRound, panelPx, part, *place));
+            TEST(!position || screen::IsNameClearOf(*position, 24, rect), (isRound, panelPx, part, *place));
+          }
+        }
+      }
+    }
+  }
+  TEST_GREATER(count, 100, ());
+}
+
 UNIT_TEST(MapLabels_WayName)
 {
   FakeMeasurer const measurer;

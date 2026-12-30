@@ -498,6 +498,11 @@ final class AppModel: ObservableObject {
       .dropFirst()
       .sink { [weak self, navigator] in self?.map.setPlanned($0, isWhole: navigator.showsWhole) }
       .store(in: &subscriptions)
+    navigator.$otherWays
+      .map(\.found)
+      .removeDuplicates()
+      .sink { [weak self] in self?.map.setOtherWays($0) }
+      .store(in: &subscriptions)
     map.pickStops = { [navigator] in
       guard navigator.canRemoveStop else { return [] }
       return navigator.stops.map { WatchMapBookmark(coordinate: $0.coordinate, argb: 0, name: $0.name) }
@@ -897,6 +902,10 @@ final class AppModel: ObservableObject {
     }
     if map.isOnDirectionMark(point), let target = map.direction.shown {
       selectDirection(to: target)
+      return
+    }
+    if let way = await map.otherWay(atScreenPoint: point) {
+      chooseOtherWay(way)
       return
     }
     guard let tap = await map.tap(atScreenPoint: point) else { return }

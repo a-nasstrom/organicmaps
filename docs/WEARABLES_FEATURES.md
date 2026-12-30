@@ -28,7 +28,7 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
-[Round trip variants](#round-trip-variants), [A route by points](#a-route-by-points),
+[Other ways](#other-ways), [Round trip variants](#round-trip-variants), [A route by points](#a-route-by-points),
 [The ends of a planned route](#the-ends-of-a-planned-route),
 [Map marks](#map-marks), [The map's look](#the-maps-look), [The map of an outing](#the-map-of-an-outing), [Ring of scale](#ring-of-scale), [Picking a point](#picking-a-point), [Bookmark lists](#bookmark-lists), [The phone's route](#the-phones-route),
 [Workout route](#workout-route), [GPS simulator](#gps-simulator).
@@ -462,9 +462,11 @@ one round button, and one cross at the top right, in the place of "my position",
 Rules:
 - A tap on the words of a built route opens its overview; at the other steps the words take the tap, not the map.
 - The overview has its actions in one row of small round buttons under the time and the length: Cancel, Reverse (where
-  the route can be), Show on Map, and Start in green, the way of travel its sign. All are in sight as it opens, on 40 mm
-  and 192 dp too, and scroll away with the list: nothing stays over the heights (the owner's choice of 2026-12-29).
-  While the route is built all but Cancel stay, not usable; Start waits for a position as a spinner, a tap ends it.
+  the route can be), Show on Map, and Start in green, the way of travel its sign. Once the route is built, [Other
+  ways](#other-ways) takes the place of Cancel where it may have them: back to the map, its cross drops the route. All
+  are in sight as it opens, on 40 mm and 192 dp too, and scroll away with the list: nothing stays over the heights
+  (the owner's choice of 2026-12-29). While the route is built all but Cancel stay, not usable; Start waits for a
+  position as a spinner, a tap ends it.
 - "Show on Map" closes the overview and shows the route whole, with its card. The overview's Cancel is the card's cross.
 - The disc under the spinner and under a download's ring is opaque: the map's names are not read through it.
 - From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
@@ -1958,6 +1960,9 @@ Rules:
   (else the nearest in the window): a short loop or an out-and-back killed near its turn goes on along the right leg
   (`GetResumeIndex`). The followed route stays on the disk through a rebuild, so a second kill does not lose it; it
   waits for the map's router after the launch.
+- An [other way](#other-ways) chosen is built again as that way: the roads known when it was found are in the file of the
+  followed route (`knownRoads`: for each map the time it was built, its name and the parts of its features). Those of a
+  map gone or replaced since are left out, and an older file has none: then the usual way comes.
 - Saved as it was, a recovered workout ends where it was left, not at the relaunch; any workout ended while paused
   ends where the pause began. Its laps are counted as it began (the journal's header), not as set now. Positions
   delivered late keep their own times on both watches (watchOS took at most 5 s of a position's age).
@@ -1971,7 +1976,73 @@ watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel
 Wear OS: `Navigator.checkRecovery`, `resumeRecovered`, `MapModel.followFrom`.
 
 Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
-recoveries in `guidance_simulation_tests.cpp`.
+recoveries in `guidance_simulation_tests.cpp`, `OtherWays_ChosenHolds`.
+
+## Other ways
+
+What the user sees: one route is built, as always. Once it is there, the first button of its overview is "Other ways", a
+fork, in the place of Cancel. A tap opens the map with the whole route and looks for others: "Finding other ways…" on
+the card, whose green button starts meanwhile. Each one found, two at most, comes at once as a pale line under the route
+with a small dark label on a part of its own: "+9 min", "−4 min". A tap on the line or the label makes it the route: the
+card, the overview, the start and the ends are its own, the old one is pale, the labels are counted anew. With none,
+"No other ways" stands on the card for 4 s. Of a round trip the button leads to the loops found with it.
+
+Rules:
+- Nothing is looked for, kept or drawn before the button: the route comes as soon as it did (the owner's choice of
+  2026-12-30). A search takes about as long as the route itself: on a simulator, the core optimised, a walk of 3.3 km in
+  95 ms with this and without it, each search 77–108 ms.
+- The search is the route's, through the same points, stops too; only the segments of the ways known, in both
+  directions, cost 1.5 times more. In the weight, never in the time told. Found on 163 routes of Carinthia: 1.25 finds
+  fewer, 2 longer ones.
+- A way is shown when 30 % of its length is not of the ways known, its longest own part is at least 15 % of the length
+  of the route and its time at most 1.35 of the route's. The first which is not good ends the search.
+- The difference is between the times as they are told, at the user's [own pace](#personal-time-on-the-route).
+- The label is on the longest stretch of its own part that is seen, clear of the controls, the marks and the other
+  label, and off the lines where it can be. Only among places where the watch shows it: whole on the screen, below the
+  clock and off the user, as a name. Two are half a label's height apart, closer only where there is no room for that.
+  Without room for a label there is none, the line stays.
+- A tap means a way by its label or by a part of its own within a fingertip, unless the route is as near. Elsewhere it
+  does what it always does.
+- Chosen during the search, it is the route at once and the search goes on after it. Nothing found is searched again.
+  Start pressed while a way is being taken waits for it.
+- The start, other points, another way of travel or its options, and the cross end the search and drop the ways.
+- The way chosen holds for the whole outing: the segments known when it was found cost the same 1.5 times more in each
+  build from the user on: off the route, ahead of time, with a stop skipped or taken out, after a kill. So the rest of
+  it is again the best. The usual route has none, chosen back too; another route planned, the ruler, a trail, a track, a
+  way back and the approach to the start know nothing of them.
+- With all found already, the button only opens the map. The map is fitted to the ways too, unless the user moved it.
+- Along a trail, a track, the phone's route or a way back there are none, and a round trip found alone has none: Cancel
+  stays.
+- The line is of the route's hue, paler and thinner, calm on a dark map; the label has a thin rim, or its dark plate is
+  lost there.
+- The screen readers have an action of the map for each: "Other way, 9 min longer".
+
+Core: `other_ways.*`: `other_ways::kKnownFactor`, `kMinOwnShare`, `kMinLongestOwnShare`, `kMaxTimeShare`, `kMaxCount`,
+`GetOwnParts`, `IsGood`; `OtherWays`: `SetRoute`, `Find`, `Choose`, `GetShown`; `GetKnownRoads` of `Guidance`,
+`other_ways::ToText`, `FromText`; `RouteBuilder::GetRoads`, `Build` (`knownRoads`);
+`EdgeEstimator::SetKnownSegments` of `libs/routing`; `UserLayer::SetOtherWays`; `PlaceOtherWayLabels` (`map_labels.*`);
+`WearableFramework::SetOtherWaysScreen`, `GetOtherWayAt`; `Look::m_otherWay`, `m_otherWayOutline`.
+
+watchOS: `OtherWays.swift`, `Navigator.findOtherWays`, `MWMWatchRouter`, `Spoken.swift` (the actions).
+
+Wear OS: `route/OtherWays.kt` (the search and the choice), `ui/OtherWays.kt` (the words, the actions),
+`map/OtherWaysOnMap.kt`, `OtherWaysNative`.
+
+Strings: `watch_other_ways`, `watch_other_ways_search`, `watch_other_ways_none`, `watch_other_way_longer`,
+`watch_other_way_shorter`, `watch_other_way_same`.
+
+Tests: `OtherWays_*`, `EdgeEstimator_KnownSegments`, `MapLabels_OtherWay*`, `UserLayer_OtherWays`,
+`WearableFramework_OtherWays`, `Look_OtherWay`; both bridges by one table, `other_ways_cases.hpp`; `OtherWaysTest`,
+`FollowedRouteTest.keepsTheKnownRoads` (Wear OS).
+
+Regression checks: from 46.6322,14.2890 to 46.6470,14.2620 on foot two ways come, the labels off the buttons and the
+card, in all the looks; the swap by the label and by the line; the start on the second way and off it: guided on; the
+way of travel changed: they go; a finish 150 m away: "No other ways"; a round trip: the button opens its loops. To
+46.64257,14.26555 on SE 40, "+6 min" chosen: both others have labels; the start on it, some 60 m off it to the right after
+150 m: guided back to it, not to the usual way in the north; the app killed, "Continue": the same way, the same length.
+To 46.63892,14.26950 on xl, the outer one chosen: a gap between the labels.
+
+History: 2026-12-30.
 
 ## Round trip variants
 
@@ -1988,8 +2059,8 @@ sign of what is chosen, blue; gray while it is "any". It opens a short list, a t
 Under the row the same choices as rows with their words, and the start: my location, a point on the map, the search, the
 bookmarks. While it searches, the progress and Cancel take the place of the buttons. Find gives up to 3 loops from the
 start back to it, each a row with its shape north up in the color of its grade and the start as a white dot, its real
-length and climbing. A tap opens the overview, as any route's; the way back from it, its Cancel and the cross of its
-card on the map lead to the loops again, the one looked at marked.
+length and climbing. A tap opens the overview, as any route's; the way back from it, its "Other ways" (Cancel, where it
+is the only one) and the cross of its card on the map lead to the loops again, the one looked at marked.
 
 Rules:
 - The surface and the climb only rank the loops found; the router is the same, and none off the length by more than

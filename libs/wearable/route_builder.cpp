@@ -1,5 +1,7 @@
 #include "wearable/route_builder.hpp"
 
+#include "wearable/other_ways.hpp"
+
 #include "cpu_render/tile_renderer.hpp"
 
 #include "map/relation_track.hpp"
@@ -30,6 +32,7 @@
 
 #include "base/logging.hpp"
 #include "base/math.hpp"
+#include "base/scope_guard.hpp"
 #include "base/timer.hpp"
 
 #include "defines.hpp"
@@ -618,9 +621,15 @@ std::shared_ptr<Route> RouteBuilder::CalculateAhead(std::vector<m2::PointD> cons
   return ahead;
 }
 
+std::string RouteBuilder::GetRoads(std::vector<Route const *> const & routes) const
+{
+  // The segments tell the maps by the router's numbers of them, the same until the maps change.
+  return m_router ? other_ways::ToText(routes, *m_numMwmIds, m_dataSource) : std::string();
+}
+
 RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> checkpoints,
                                      std::shared_ptr<Route> & route, uint32_t timeoutSeconds,
-                                     std::optional<double> const & course)
+                                     std::optional<double> const & course, std::string const & knownRoads)
 {
   ASSERT_GREATER_OR_EQUAL(checkpoints.size(), 2, ());
   route.reset();
@@ -633,6 +642,9 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
     m_router = MakeRouter(type);
     m_routerType = type;
   }
+
+  m_router->SetKnownSegments(other_ways::FromText(knownRoads, *m_numMwmIds, m_dataSource), other_ways::kKnownFactor);
+  SCOPE_GUARD(forget, [this] { m_router->SetKnownSegments({}, 1 /* factor */); });
 
   // Without options in the delegate, the router avoids the roads the user chose, as on the phone.
   m_delegate.Reset();

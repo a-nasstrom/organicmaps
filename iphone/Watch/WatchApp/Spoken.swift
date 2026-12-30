@@ -65,6 +65,7 @@ extension View {
 struct SpokenMap: View {
   @EnvironmentObject private var app: AppModel
   @EnvironmentObject private var model: MapModel
+  @EnvironmentObject private var navigator: Navigator
 
   var body: some View {
     Color.clear
@@ -73,5 +74,10 @@ struct SpokenMap: View {
       .accessibilityAction(named: L("zoom_in"), model.zoomIn)
       .accessibilityAction(named: L("zoom_out"), model.zoomOut)
       .accessibilityAction(named: L("watch_pick_point"), app.startPicking)
+      .accessibilityActions {
+        ForEach(Array(navigator.otherWays.found.enumerated()), id: \.offset) { index, way in
+          Button(way.spoken) { app.chooseOtherWay(index) }
+        }
+      }
   }
 }

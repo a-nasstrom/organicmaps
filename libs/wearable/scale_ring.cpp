@@ -34,9 +34,8 @@ size_t constexpr kLinePoints = 72;
 // Right of and below the center, away from an arrow that looks up; clockwise from the right.
 double constexpr kTextDegrees = 45;
 // The text keeps this far off the controls and the screen's sides, off its top and bottom as a mark does, for the
-// rounded corners, and off the position's mark around the center.
+// rounded corners.
 double constexpr kTextGapPoints = 4;
-double constexpr kMarkReachPoints = 12;
 // The line ends this far from the text.
 double constexpr kLineGapPoints = 2;
 
@@ -105,7 +104,7 @@ m2::PointD GetTextPlace(std::vector<m2::PointD> const & line, m2::PointD const &
   {
     m2::PointD place = point;
     m2::PointD const step = (point - center).Normalize() * screen.m_pxPerPoint;
-    while (!screen::IsNameClearOf(center, kMarkReachPoints * screen.m_pxPerPoint, GetBox(place, textSize)))
+    while (!screen::IsNameClearOf(center, screen::kPositionReachPoints * screen.m_pxPerPoint, GetBox(place, textSize)))
       place += step;
     return place;
   };

@@ -111,7 +111,7 @@ UNIT_TEST(Look_ColorsInTheOrderOfTheFields)
   auto const colors = GetColors(look);
   TEST_EQUAL(colors.front(), look.m_panel, ());
   TEST_EQUAL(colors[1], look.m_panelEdge, ());
-  TEST_EQUAL(colors.back(), look.m_progressDone, ());
+  TEST_EQUAL(colors.back(), look.m_otherWayOutline, ());
 }
 
 // The route's blue in white on the light map, white in a dark edge on the dark ones.
@@ -171,6 +171,17 @@ UNIT_TEST(Look_SidePanel)
     auto const & look = GetLook(view);
     TEST_EQUAL(look.m_turnArrow, look.m_route, (view));
     TEST_GREATER_OR_EQUAL(Contrast(look.m_progressDone, Over(look.m_panelEdge, look.m_panel)), 1.5, (view));
+  }
+}
+
+// Another way is told from the route and from its own outline.
+UNIT_TEST(Look_OtherWay)
+{
+  for (auto const view : kViews)
+  {
+    auto const & look = GetLook(view);
+    TEST_GREATER_OR_EQUAL(Contrast(look.m_otherWay, look.m_route), 1.5, (view));
+    TEST_GREATER_OR_EQUAL(Contrast(look.m_otherWay, look.m_otherWayOutline), 1.5, (view));
   }
 }
 

@@ -155,6 +155,7 @@ struct RouteOptionsScreen: View {
     (.difficultTrails, "avoid_difficult_trails"),
   ]
   private static let types: [(WatchRouteType, String)] = [(.pedestrian, "figure.walk"), (.bicycle, "bicycle")]
+  @EnvironmentObject private var navigator: Navigator
   /// Redraws after a change; the options live in the core's settings.
   @State private var changes = 0
 
@@ -185,6 +186,8 @@ struct RouteOptionsScreen: View {
       }
     }
     .screenTitle(L("driving_options_title"))
+    // Found by the options before.
+    .onChange(of: changes) { navigator.dropOtherWays() }
   }
 
   /// A soft preference kept in the core's settings, redrawn after a change.
