@@ -53,6 +53,7 @@ import kotlin.math.roundToInt
 internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
     val history = state.navigator.workout.history
     val context = LocalContext.current
+    var deleting by remember { mutableStateOf<WorkoutSummary?>(null) }
     LaunchedEffect(Unit) { history.load() }
     ListScreen(stringResource(R.string.history)) {
         val items = history.items
@@ -61,7 +62,7 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
             plain { Text(stringResource(R.string.watch_no_workouts), style = MaterialTheme.typography.bodySmall) }
         }
         items.orEmpty().forEach { summary ->
-            row { modifier, transformation ->
+            row(RowBin.ofSaved { deleting = summary }) { modifier, transformation ->
                 val name = rememberOutingName(state, summary)
                 FilledTonalButton(
                     onClick = { onOpen(summary) },
@@ -81,6 +82,10 @@ internal fun WorkoutsScreen(state: AppState, onOpen: (WorkoutSummary) -> Unit) {
                 )
             }
         }
+    }
+    DeleteDialog(deleting != null, { deleting = null }) {
+        deleting?.let(history::delete)
+        deleting = null
     }
 }
 

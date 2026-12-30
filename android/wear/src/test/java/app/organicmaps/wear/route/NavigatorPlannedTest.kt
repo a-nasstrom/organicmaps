@@ -501,6 +501,43 @@ class NavigatorPlannedTest {
     }
 
     @Test
+    fun theFirstStopGoesNoEarlierAndTheLastNoLater() {
+        fun moves() = navigator.stops.map { stop -> listOf(-1, 1).filter { navigator.canMoveStop(stop, it) } }
+        planFirst()
+        assertEquals(listOf(emptyList<Int>()), moves())
+        assertEquals(false, navigator.canMoveStop(island, 1))
+        planRoundTrip()
+        assertEquals(listOf(listOf(1), listOf(-1)), moves())
+        navigator.moveStop(navigator.stops.first(), -1)
+        assertEquals("Nothing to build", Navigator.Phase.PREVIEW, navigator.phase)
+        navigator.moveStop(navigator.stops.first(), 1)
+        built(route(14.30f))
+        assertEquals(listOf("Hill", "Lake"), navigator.stops.map { it.name })
+    }
+
+    @Test
+    fun aPointOfAnEndIsRemoved() {
+        fun ends() = RouteEnd.entries.filter(navigator::hasPoint)
+        assertEquals(emptyList<RouteEnd>(), ends())
+        planFirst()
+        assertEquals("The user's place is none", listOf(RouteEnd.FINISH), ends())
+        navigator.routeFrom("Kardinalplatz", 46.61, 14.29)
+        built(first)
+        assertEquals(listOf(RouteEnd.START, RouteEnd.FINISH), ends())
+        navigator.removePoint(RouteEnd.NEXT)
+        assertEquals(listOf(RouteEnd.START, RouteEnd.FINISH), ends())
+        navigator.removePoint(RouteEnd.START)
+        built(first)
+        assertEquals(listOf(RouteEnd.FINISH), ends())
+        assertEquals("Lendhafen", navigator.destination?.name)
+        navigator.removePoint(RouteEnd.FINISH)
+        built(route(14.30f))
+        assertEquals("Kreuzbergl", navigator.destination?.name)
+        navigator.removePoint(RouteEnd.FINISH)
+        assertEquals(emptyList<RouteEnd>(), ends())
+    }
+
+    @Test
     fun thePlannedRouteIsShownWhole() {
         fun shown() = mockingDetails(model).invocations.filter { it.method.name == "showAll" }.map { it.arguments[0] }
         navigator.showWhole()

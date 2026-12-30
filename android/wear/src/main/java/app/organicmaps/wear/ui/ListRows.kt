@@ -52,6 +52,7 @@ internal class ListRows(
     private val column: TransformingLazyColumnScope,
     private val spec: TransformationSpec,
     private val target: ScrollTarget = ScrollTarget(),
+    private val isScrolling: () -> Boolean = { false },
 ) {
     private var count = 0
 
@@ -69,6 +70,13 @@ internal class ListRows(
         column.item {
             content(Modifier.fillMaxWidth().transformedHeight(this, spec), SurfaceTransformation(spec))
         }
+    }
+
+    /** A row with its [bin] behind it, if it has one. */
+    fun row(bin: RowBin?, content: @Composable (Modifier, SurfaceTransformation) -> Unit) {
+        if (bin == null) return row(content)
+        count++
+        column.item { RowWithBin(bin, spec, isScrolling, content) }
     }
 
     /** Text or buttons without a surface of the row's: smaller only as far as a round screen would cut them. */

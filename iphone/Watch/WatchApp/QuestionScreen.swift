@@ -110,6 +110,30 @@ private struct DeletionBySwipe: ViewModifier {
   }
 }
 
+/// The last row of the page of what is saved: the same deletion for those who do not know the swipe, asked once too.
+struct DeleteRow: View {
+  let question: String
+  let delete: () -> Void
+  @Environment(\.palette) private var palette
+  @State private var isAsking = false
+
+  init(asking question: String, delete: @escaping () -> Void) {
+    self.question = question
+    self.delete = delete
+  }
+
+  var body: some View {
+    Button { isAsking = true } label: {
+      MarqueeLabel(L("delete"), systemImage: "trash")
+        .foregroundStyle(palette.danger)
+    }
+    .confirmationDialog(question, isPresented: $isAsking, titleVisibility: .visible) {
+      Button(L("delete"), role: .destructive, action: delete)
+      Button(L("cancel"), role: .cancel) {}
+    }
+  }
+}
+
 /// Behind a row. Not of the destructive role: the list would take the row away before the answer.
 struct DeleteSwipeButton: View {
   @Environment(\.palette) private var palette

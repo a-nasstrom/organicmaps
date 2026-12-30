@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
@@ -125,6 +124,8 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
     val entry = library.find(id) ?: return
     val list = entry.collection
     var isDeleting by remember { mutableStateOf(false) }
+    var deletingBookmark by remember { mutableStateOf<Int?>(null) }
+    var deletingTrack by remember { mutableStateOf<Int?>(null) }
     val bookmarksTitle = stringResource(R.string.bookmarks)
     val tracksTitle = stringResource(R.string.tracks_title)
     ListScreen(list.name) {
@@ -135,9 +136,9 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
             links.map()
         }
         if (list.bookmarks.isNotEmpty()) section(bookmarksTitle)
-        bookmarkRows(list.bookmarks) { links.bookmark(id, it) }
+        bookmarkRows(list.bookmarks, { deletingBookmark = it }) { links.bookmark(id, it) }
         if (list.tracks.isNotEmpty()) section(tracksTitle)
-        trackRows(list.tracks) { links.track(id, it) }
+        trackRows(list.tracks, { deletingTrack = it }) { links.track(id, it) }
         if (id != Library.MY_PLACES_ID) {
             deleteRow(R.string.delete_list, THUMBNAIL) { isDeleting = true }
         }
@@ -148,11 +149,15 @@ internal fun CollectionScreen(state: AppState, id: Long, links: BookmarkLinks) {
         links.map()
         library.remove(id)
     }
+    DeleteDialog(deletingBookmark, list.bookmarks, Bookmark::name, { deletingBookmark = null }) {
+        library.removeBookmark(id, it)
+    }
+    DeleteDialog(deletingTrack, list.tracks, Track::name, { deletingTrack = null }) { library.removeTrack(id, it) }
 }
 
-private fun ListRows.bookmarkRows(bookmarks: List<Bookmark>, onOpen: (Int) -> Unit) {
+private fun ListRows.bookmarkRows(bookmarks: List<Bookmark>, onDelete: (Int) -> Unit, onOpen: (Int) -> Unit) {
     bookmarks.forEachIndexed { index, bookmark ->
-        row { modifier, transformation ->
+        row(RowBin.ofSaved { onDelete(index) }) { modifier, transformation ->
             FilledTonalButton(
                 onClick = { onOpen(index) },
                 modifier = modifier,
@@ -166,9 +171,9 @@ private fun ListRows.bookmarkRows(bookmarks: List<Bookmark>, onOpen: (Int) -> Un
     }
 }
 
-private fun ListRows.trackRows(tracks: List<Track>, onOpen: (Int) -> Unit) {
+private fun ListRows.trackRows(tracks: List<Track>, onDelete: (Int) -> Unit, onOpen: (Int) -> Unit) {
     tracks.forEachIndexed { index, track ->
-        row { modifier, transformation ->
+        row(RowBin.ofSaved { onDelete(index) }) { modifier, transformation ->
             FilledTonalButton(
                 onClick = { onOpen(index) },
                 modifier = modifier,
@@ -188,12 +193,7 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
     val bookmark: Bookmark = library.find(id)?.collection?.bookmarks?.getOrNull(index) ?: return
     val navigator = state.navigator
     val toTitle = stringResource(R.string.p2p_to_here)
-    // One mark is easy to set again: not asked. A second tap as the page leaves would take the next mark.
-    val delete =
-        dropUnlessResumed {
-            onBack()
-            library.removeBookmark(id, index)
-        }
+    var isDeleting by remember { mutableStateOf(false) }
     ListScreen(bookmark.name.ifEmpty { "–" }) {
         showOnMapRow {
             library.setVisible(id, true)
@@ -234,7 +234,14 @@ internal fun BookmarkScreen(state: AppState, id: Long, index: Int, onMap: () -> 
                 }
             }
         }
-        deleteRow(onClick = delete)
+        deleteRow { isDeleting = true }
+    }
+    DeleteDialog(isDeleting, bookmark.name, { isDeleting = false }) {
+        // A second tap as the page leaves would take the next one.
+        if (!isDeleting) return@DeleteDialog
+        isDeleting = false
+        onBack()
+        library.removeBookmark(id, index)
     }
 }
 
@@ -284,6 +291,8 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
         deleteRow { isDeleting = true }
     }
     DeleteDialog(isDeleting, track.name, { isDeleting = false }) {
+        // A second tap as the page leaves would take the next one.
+        if (!isDeleting) return@DeleteDialog
         isDeleting = false
         onBack()
         library.removeTrack(id, index)
@@ -293,6 +302,21 @@ internal fun TrackScreen(state: AppState, id: Long, index: Int, onMap: () -> Uni
 @Composable
 private fun DeleteDialog(visible: Boolean, name: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     ConfirmDialog(visible, stringResource(R.string.delete), onDismiss, name.ifEmpty { "–" }, onDelete)
+}
+
+/** Of a row of a list: the one [asked] about by its number. */
+@Composable
+private fun <T> DeleteDialog(
+    asked: Int?,
+    items: List<T>,
+    name: (T) -> String,
+    onDismiss: () -> Unit,
+    onDelete: (Int) -> Unit,
+) {
+    DeleteDialog(asked != null, asked?.let(items::getOrNull)?.let(name).orEmpty(), onDismiss) {
+        onDismiss()
+        asked?.let(onDelete)
+    }
 }
 
 internal fun ListRows.showOnMapRow(onClick: () -> Unit) {

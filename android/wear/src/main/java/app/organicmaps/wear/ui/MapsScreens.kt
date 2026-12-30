@@ -223,7 +223,7 @@ private fun ListRows.localMap(
     outdated: String,
     onDelete: () -> Unit,
 ) {
-    row { modifier, transformation ->
+    row(RowBin.ofSaved(onDelete)) { modifier, transformation ->
         val context = LocalContext.current
         val download = maps.downloads.states[map.id]
         val failure = maps.downloads.failures[map.id]

@@ -149,7 +149,7 @@ std::vector<uint8_t> WriteDisplayList(cpu_render::DisplayList const & list)
 }
 
 // Areas (rings of points, fill, outline style), lines (style, points), marks (center, radius, outline width, color,
-// outline color, shape: wearable::MarkShape).
+// outline color, shape: wearable::MarkShape, letter, its size).
 std::vector<uint8_t> WriteUserFrame(wearable::UserFrame const & frame)
 {
   Writer w;
@@ -178,6 +178,8 @@ std::vector<uint8_t> WriteUserFrame(wearable::UserFrame const & frame)
     w.U32(mark.m_color);
     w.U32(mark.m_outlineColor);
     w.U8(static_cast<uint8_t>(mark.m_shape));
+    w.Str(mark.m_letter);
+    w.F32(mark.m_letterSize);
   }
   return w.Take();
 }

@@ -155,8 +155,10 @@ struct Overlay
   uint8_t m_rank = 0;
   // The feature of a point overlay, to tell about it on a tap; invalid for the user's marks.
   FeatureID m_featureId;
-  // Found under a tap; not the letters of the route's points, which are no places.
+  // Found under a tap; not the outing's marks, which are no places.
   bool m_isTarget = true;
+  // Of a mark drawn apart: nothing is placed, but nothing else comes within this of the position either, in pixels.
+  float m_takenRadius = 0;
 };
 
 // Everything one tile needs, in tile pixel coordinates (origin top left, y down).

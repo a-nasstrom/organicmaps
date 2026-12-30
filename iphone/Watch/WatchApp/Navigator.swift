@@ -458,6 +458,15 @@ final class Navigator: ObservableObject {
     pointsLeft = WatchRoutePoints(start: points.start, stops: points.stops, finish: nil)
   }
 
+  /// One to remove: the user's place is none.
+  func hasPoint(of end: WatchRouteEnd) -> Bool {
+    switch end {
+    case .start: startPoint != nil
+    case .finish: destination != nil
+    default: false
+    }
+  }
+
   func rows(of end: WatchRouteEnd, canLocate: Bool) -> [WatchEndRow] {
     routePoints.rows(of: end, user: myPlace, canLocate: canLocate)
   }
