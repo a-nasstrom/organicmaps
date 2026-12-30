@@ -105,7 +105,7 @@ private fun TrailFacts(trail: Trail, shape: TrailShape?) {
             context.named(R.string.placepage_distance, distance),
         ).joinToString(", ")
     Row(
-        modifier = Modifier.marquee().said(told),
+        modifier = Modifier.marquee(told).said(told),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {

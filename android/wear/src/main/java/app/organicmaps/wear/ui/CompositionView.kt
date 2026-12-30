@@ -81,11 +81,12 @@ private fun Shares(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(Modifier.size(DOT).background(colors[index], CircleShape))
+                    val part = "${name(index)} ${(share * PERCENT).roundToInt()}%"
                     Text(
-                        "${name(index)} ${(share * PERCENT).roundToInt()}%",
+                        part,
                         style = MaterialTheme.typography.bodyExtraSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.marquee(),
+                        modifier = Modifier.marquee(part),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

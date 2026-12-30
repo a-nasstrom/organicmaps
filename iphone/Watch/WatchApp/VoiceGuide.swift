@@ -72,6 +72,16 @@ final class VoiceGuide: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
   }
 
   nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {
+    release()
+  }
+
+  /// Muted, or the navigation ended, in the middle of an instruction.
+  nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didCancel _: AVSpeechUtterance) {
+    release()
+  }
+
+  /// Between the instructions no audio session is kept: it costs battery, and other audio stays ducked.
+  private nonisolated func release() {
     Task { @MainActor in
       guard !self.synthesizer.isSpeaking else { return }
       try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

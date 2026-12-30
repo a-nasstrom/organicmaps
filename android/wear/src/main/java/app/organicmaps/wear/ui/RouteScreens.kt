@@ -219,12 +219,13 @@ private fun Summary(navigator: Navigator) {
 private fun ListRows.daylight(navigator: Navigator) {
     val daylight = navigator.daylight.takeIf { navigator.phase == Navigator.Phase.PREVIEW } ?: return
     plain {
+        val text = daylightText(LocalContext.current, daylight)
         Text(
-            daylightText(LocalContext.current, daylight),
+            text,
             style = MaterialTheme.typography.bodySmall,
             color = daylight.color,
             textAlign = TextAlign.Center,
-            modifier = Modifier.marquee(),
+            modifier = Modifier.marquee(text),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -258,7 +259,7 @@ private fun Totals(navigator: Navigator) {
         length,
         style = MaterialTheme.typography.titleMedium,
         textAlign = TextAlign.Center,
-        modifier = Modifier.marquee().saidInWords(length),
+        modifier = Modifier.marquee(length).saidInWords(length),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -316,7 +317,7 @@ private fun ListRows.approachRow(route: RouteData) {
                 length,
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.good,
-                modifier = Modifier.marquee().saidInWords(length),
+                modifier = Modifier.marquee(length).saidInWords(length),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -472,7 +473,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
             Text(
                 length,
                 style = MaterialTheme.typography.bodyExtraSmall,
-                modifier = Modifier.marquee().saidInWords(length),
+                modifier = Modifier.marquee(length).saidInWords(length),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
