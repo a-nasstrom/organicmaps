@@ -2,6 +2,7 @@
 
 #include "wearable/position_heading.hpp"
 #include "wearable/position_mark.hpp"
+#include "wearable/wearable_tests/compass_cases.hpp"
 
 #include "geometry/distance_on_sphere.hpp"
 
@@ -622,6 +623,94 @@ UNIT_TEST(PositionHeading_MapTurnsBySteps)
   TEST_EQUAL(TurnMap(MapTurn::AlongWay, 358, 2, -1, false), 358, ());
   TEST_EQUAL(TurnMap(MapTurn::AlongWay, 90, 93, -1, true), 93, ());
   TEST_EQUAL(TurnMap(MapTurn::AlongCompass, 90, 200, 120, false), 120, ());
+}
+
+UNIT_TEST(PositionHeading_CompassSides)
+{
+  compass_cases::Test("the core", &GetCompassSide, &GetCompassTurn);
+  // The watch looks east: the north is on the left.
+  TEST_EQUAL(GetCompassSide(-90, -1), 2, ());
+  for (int side = 0; side < kCompassSides; ++side)
+  {
+    int const next = (side + 1) % kCompassSides;
+    double const middle = side * 45;
+    // The same whichever way the north is counted.
+    for (double const turn : {0.0, 360.0, -360.0, 720.0})
+      for (double const off : {-22.0, 0.0, 22.0})
+        TEST_EQUAL(GetCompassSide(turn - middle - off, -1), side, (turn, off));
+    // The edge with the next one, 5° beyond it both ways.
+    TEST_EQUAL(GetCompassSide(-(middle + 27), side), side, ());
+    TEST_EQUAL(GetCompassSide(-(middle + 28), side), next, ());
+    TEST_EQUAL(GetCompassSide(-(middle + 18), next), next, ());
+    TEST_EQUAL(GetCompassSide(-(middle + 17), next), side, ());
+    // A jump to the other side at once.
+    TEST_EQUAL(GetCompassSide(-(middle + 180), side), (side + 4) % kCompassSides, ());
+  }
+}
+
+UNIT_TEST(PositionHeading_CompassEndsTurnBySteps)
+{
+  TEST_EQUAL(GetCompassTurn(-90, -1), 270, ());
+  TEST_EQUAL(GetCompassTurn(12, -1), 10, ());
+  TEST_EQUAL(GetCompassTurn(13, -1), 15, ());
+  TEST_EQUAL(GetCompassTurn(359, -1), 0, ());
+  TEST_EQUAL(GetCompassTurn(-179, -1), 180, ());
+  // Kept until a whole step off, across the north too.
+  TEST_EQUAL(GetCompassTurn(14.9, 10), 10, ());
+  TEST_EQUAL(GetCompassTurn(15, 10), 15, ());
+  TEST_EQUAL(GetCompassTurn(355.1, 0), 0, ());
+  TEST_EQUAL(GetCompassTurn(-5, 0), 355, ());
+  TEST_EQUAL(GetCompassTurn(1, 355), 0, ());
+  TEST_EQUAL(GetCompassTurn(200, 10), 200, ());
+
+  // Round and back: the red end is never more than 30° from the middle of the letter's side. The letters' sizes on the
+  // watches are measured by it.
+  int side = -1, turn = -1;
+  for (int step = 0; step <= 2 * 3700; ++step)
+  {
+    double const north = (step <= 3700 ? step : 2 * 3700 - step) / 10.0;
+    side = GetCompassSide(north, side);
+    turn = GetCompassTurn(north, turn);
+    TEST_EQUAL(turn % kCompassStepDegrees, 0, ());
+    TEST_LESS(std::abs(Difference(turn, north)), kCompassStepDegrees, (north));
+    TEST_LESS_OR_EQUAL(std::abs(Difference(-turn, side * 45)), 30, (north));
+  }
+}
+
+// Standing with the watch in front of the eyes, a wrist never quite still: how often the button is drawn anew.
+UNIT_TEST(PositionHeading_CompassOfATremblingWrist)
+{
+  double constexpr kSeconds = 60;
+  // In the middle of a side and on the edge of two.
+  for (double const look : {90.0, 112.5})
+  {
+    Noise noise(2);
+    auto const trace = Look([&](double t) {
+      return look + 4 * std::sin(2 * std::numbers::pi * t / 3) + 2 * std::sin(2 * std::numbers::pi * t / 0.8) + noise();
+    }, kSeconds);
+    int needle = 0, face = 0, letters = 0;
+    double north = -trace.m_degrees.front();
+    int side = GetCompassSide(north, -1), turn = GetCompassTurn(north, -1);
+    for (double const degrees : trace.m_degrees)
+    {
+      // The needle was drawn at each degree.
+      if (std::abs(Difference(-degrees, north)) >= 1)
+      {
+        north = -degrees;
+        ++needle;
+      }
+      int const newSide = GetCompassSide(-degrees, side);
+      int const newTurn = GetCompassTurn(-degrees, turn);
+      face += newSide != side || newTurn != turn;
+      letters += newSide != side;
+      side = newSide;
+      turn = newTurn;
+    }
+    LOG(LINFO, ("Looking at", look, "for a minute: the needle drawn", needle, "times, the letter and the ends", face));
+    TEST_EQUAL(letters, 0, (look));
+    TEST_LESS(face, 5, (look));
+    TEST_GREATER(needle, 10 * face, (look));
+  }
 }
 
 UNIT_TEST(PositionHeading_CompassFilter)

@@ -9,13 +9,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AlertDialogContent
@@ -70,20 +75,21 @@ internal fun BoxScope.AnswerPlace(list: ScrollableState, answer: @Composable () 
 
 /**
  * A question over any screen with its main [answer] on the arc and the others in the rows above it. A dialog is a
- * window of its own, in the watch's own scale: drawn in the screens' here, as all questions of the app.
+ * window of its own, in the watch's own scale: drawn in the screens' here, as all questions of the app. All its words
+ * are of what is [asked] about, see [ScaledDialog].
  */
 @Composable
-internal fun AnswerDialog(
-    visible: Boolean,
-    question: @Composable () -> Unit,
+internal fun <T : Any> AnswerDialog(
+    asked: T?,
+    question: @Composable (T) -> Unit,
     onDismiss: () -> Unit,
-    answer: @Composable () -> Unit,
-    rows: ListRows.() -> Unit = {},
+    answer: @Composable (T) -> Unit,
+    rows: ListRows.(T) -> Unit = {},
 ) {
-    ScaledDialog(visible, onDismiss) {
-        ListLayout(answer = answer, form = ListForm.QUESTION) {
-            plain(question)
-            rows()
+    ScaledDialog(asked, onDismiss) { about ->
+        ListLayout(answer = { answer(about) }, form = ListForm.QUESTION) {
+            plain { question(about) }
+            rows(about)
         }
     }
 }
@@ -109,7 +115,7 @@ internal fun ConfirmDialog(
     name: String? = null,
     onConfirm: () -> Unit,
 ) {
-    ScaledDialog(visible, onDismiss) {
+    ScaledDialog((question to name).takeIf { visible }, onDismiss) { (question, name) ->
         AlertDialogContent(
             confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = onConfirm) },
             // The name whole too, not running: what goes for good is read at once.
@@ -122,9 +128,36 @@ internal fun ConfirmDialog(
     }
 }
 
+/**
+ * Open while something is [asked] about. The system fades it out after its answer, when that is null already: what was
+ * asked about stays on it till it is gone, but is not to be answered again.
+ */
 @Composable
-internal fun ScaledDialog(visible: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(visible, onDismiss) { ScaledToWatch(content) }
+internal fun <T : Any> ScaledDialog(asked: T?, onDismiss: () -> Unit, content: @Composable (T) -> Unit) {
+    val about = lastAsked(asked)
+    Dialog(asked != null, onDismiss) {
+        ScaledToWatch {
+            Box(Modifier.answered(asked == null), propagateMinConstraints = true) { about?.let { content(it) } }
+        }
+    }
+}
+
+@Composable
+internal fun <T : Any> lastAsked(asked: T?): T? {
+    val last = remember { Ref<T>() }
+    if (asked != null) last.value = asked
+    return last.value
+}
+
+// Neither a finger nor TalkBack reaches what is in it any more.
+private fun Modifier.answered(isAnswered: Boolean) = if (!isAnswered) {
+    this
+} else {
+    clearAndSetSemantics {}.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
 }
 
 private val WORD_EXTRA = 24.dp

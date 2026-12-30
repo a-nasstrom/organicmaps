@@ -657,13 +657,13 @@ internal fun CancelDownloadDialog(maps: MapsState) {
     LaunchedEffect(isAsking) { if (!isAsking) maps.cancelling = null }
     val close = { maps.cancelling = null }
     AnswerDialog(
-        visible = isAsking,
-        question = { QuestionText(asked?.name.orEmpty()) },
+        asked.takeIf { isAsking },
+        question = { QuestionText(it.name) },
         onDismiss = close,
         answer = { MainAnswer(R.string.continue_button, close) },
-    ) {
+    ) { map ->
         answerRow(R.string.cancel_download) {
-            asked?.let { maps.downloads.cancel(it.id) }
+            maps.downloads.cancel(map.id)
             close()
         }
     }

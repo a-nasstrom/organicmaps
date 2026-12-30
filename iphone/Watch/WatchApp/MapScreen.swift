@@ -576,21 +576,22 @@ struct MapScreen: View {
   }
 
   /// "My position": back to the position, then a tap turns the map along the compass (along the way while
-  /// navigating) and back north up. Its own sign, the position's arrow; while the map turns, a compass needle showing
-  /// the north, as on Wear OS.
+  /// navigating) and back north up. Its own sign, the position's arrow; while the map turns, a compass, as on Wear OS.
   private var locationButton: some View {
     Button(action: model.tapPositionButton) {
       Group {
-        if model.isFollowing, model.isMapTurned {
-          CompassNeedle()
-            .rotationEffect(.degrees(model.northOnScreen))
-            // Right to left the turn is mirrored: the east would be on the left.
-            .environment(\.layoutDirection, .leftToRight)
+        if let face = model.compassFace {
+          CompassButtonFace(face: face)
         } else {
           Image(systemName: model.isFollowing ? "location.fill" : "location")
         }
       }
       .scaleEffect(model.isLocating ? 0.8 : 1)
+      .background {
+        if model.compassFace != nil, !model.isDarkMap {
+          CompassDisc()
+        }
+      }
       .overlay {
         if model.isLocating {
           LocatingRing()
@@ -598,7 +599,7 @@ struct MapScreen: View {
       }
     }
     .accessibilityLabel(L("core_my_position"))
-    .accessibilityValue(model.isLocating ? L("watch_waiting_for_gps") : "")
+    .accessibilityValue(model.isLocating ? L("watch_waiting_for_gps") : model.compassFace?.name ?? "")
     // Double Tap: back to the position when neither the card nor the panel has an action of its own.
     .mainAction(app.path.isEmpty && !hasMainAction)
   }
@@ -1050,37 +1051,6 @@ private struct LongPressRing: View {
     .frame(width: 58, height: 58)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
-  }
-}
-
-/// A slim compass needle, the north half red and the south one white, each in two tones split along its axis
-/// as a lit relief.
-struct CompassNeedle: View {
-  var body: some View {
-    ZStack {
-      Facet(isLeft: true).fill(Color(red: 0.94, green: 0.34, blue: 0.29))
-      Facet(isLeft: false).fill(Color(red: 0.79, green: 0.22, blue: 0.17))
-      Group {
-        Facet(isLeft: true).fill(Color(white: 0.78))
-        Facet(isLeft: false).fill(Color(white: 0.96))
-      }
-      .rotationEffect(.degrees(180))
-    }
-    .frame(width: 8.5, height: 28)
-  }
-
-  /// A quarter of the needle: from its tip to the middle, on one side of its axis.
-  private struct Facet: Shape {
-    let isLeft: Bool
-
-    func path(in rect: CGRect) -> Path {
-      var path = Path()
-      path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-      path.addLine(to: CGPoint(x: isLeft ? rect.minX : rect.maxX, y: rect.midY))
-      path.addLine(to: CGPoint(x: rect.midX, y: rect.midY))
-      path.closeSubpath()
-      return path
-    }
   }
 }
 

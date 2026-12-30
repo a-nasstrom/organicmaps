@@ -542,6 +542,16 @@ static_assert(wearable::kLookColorsCount == 34);
   return wearable::IsMapTurned(wearable::GetMapTurn(isOuting, isHeadingUp), wasTurned, wayCourse, look);
 }
 
++ (NSInteger)compassSideOfNorth:(double)north shown:(NSInteger)side
+{
+  return wearable::GetCompassSide(north, static_cast<int>(side));
+}
+
++ (NSInteger)compassTurnOfNorth:(double)north shown:(NSInteger)turn
+{
+  return wearable::GetCompassTurn(north, static_cast<int>(turn));
+}
+
 @end
 
 @implementation MWMWatchPointDirection

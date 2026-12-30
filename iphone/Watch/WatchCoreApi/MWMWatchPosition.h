@@ -350,7 +350,7 @@ NS_SWIFT_NAME(WatchHeading)
 /// An outing goes on: it begins without the course held from before it.
 - (void)setOuting:(BOOL)isOuting;
 - (void)addLocation:(CLLocation *)location NS_SWIFT_NAME(add(_:));
-/// Where the watch looks, for the position's mark and the needle.
+/// Where the watch looks, for the position's mark and the compass on the button.
 @property(nonatomic, readonly) double look;
 /// Where the user goes: along the route while on it, else the last trusted course, held while slower. `routeCourse`
 /// negative off the route.
@@ -381,6 +381,13 @@ NS_SWIFT_NAME(WatchHeading)
                   wasTurned:(BOOL)wasTurned
                   wayCourse:(double)wayCourse
                        look:(double)look NS_SWIFT_NAME(isMapTurned(isOuting:isHeadingUp:wasTurned:wayCourse:look:));
+
+/// The compass on the position button, of where the north is on the screen, degrees clockwise from its top, and of what
+/// is shown now, -1 at first. The side of the world the top of the watch looks at: 0 the north, then clockwise by 45°
+/// (wearable::GetCompassSide).
++ (NSInteger)compassSideOfNorth:(double)north shown:(NSInteger)side NS_SWIFT_NAME(compassSide(north:shown:));
+/// The turn of the needle's ends by steps of 5° (wearable::GetCompassTurn).
++ (NSInteger)compassTurnOfNorth:(double)north shown:(NSInteger)turn NS_SWIFT_NAME(compassTurn(north:shown:));
 
 @end
 

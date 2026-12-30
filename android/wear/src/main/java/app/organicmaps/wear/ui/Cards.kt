@@ -115,10 +115,10 @@ internal fun QuestionText(text: String, style: TextStyle = MaterialTheme.typogra
 /** Where to go back to, one question: a mark or the start, and when they differ also how. */
 @Composable
 internal fun BackDialog(choices: List<BackChoice>, onDismiss: () -> Unit, onBack: (BackChoice) -> Unit) {
-    val tellsHow = choices.distinctBy { it.isByTrack }.size > 1
-    ScaledDialog(choices.isNotEmpty(), onDismiss) {
+    ScaledDialog(choices.ifEmpty { null }, onDismiss) { asked ->
+        val tellsHow = asked.distinctBy { it.isByTrack }.size > 1
         ListScreen(stringResource(R.string.watch_back)) {
-            choices.forEach { choice ->
+            asked.forEach { choice ->
                 val target = if (choice.mark == 0) R.string.watch_back_to_the_start else R.string.watch_back_to_mark
                 val how = if (choice.isByTrack) R.string.watch_back_same_way else R.string.watch_back_by_route
                 row { modifier, transformation ->

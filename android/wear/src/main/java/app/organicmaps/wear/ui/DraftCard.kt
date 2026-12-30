@@ -215,8 +215,8 @@ internal fun DraftDialogs(state: AppState) {
     )
     val dismiss = { draft.isAskingForStart = false }
     AnswerDialog(
-        visible = draft.isAskingForStart,
-        question = { QuestionText(stringResource(R.string.watch_no_location)) },
+        R.string.watch_no_location.takeIf { draft.isAskingForStart },
+        question = { QuestionText(stringResource(it)) },
         onDismiss = dismiss,
         answer = {
             MainAnswer(R.string.watch_wait_for_gps, {
