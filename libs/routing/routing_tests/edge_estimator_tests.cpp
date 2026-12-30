@@ -166,4 +166,36 @@ UNIT_TEST(DistanceBiasedStrategy_CapsFastRoadsKeepsSlowRoads)
                           (c.m_type));
   }
 }
+
+// To look for another way: the known segments cost more in the search, in both directions, never in the time told.
+UNIT_TEST(EdgeEstimator_KnownSegments)
+{
+  RoadGeometry const road(false /* oneWay */, Maxspeed(measurement_utils::Units::Metric, 5, kInvalidSpeed),
+                          RoadGeometry::Points({{0.0, 0.0}, {0.0, 0.01}, {0.0, 0.02}}));
+  for (auto const type : {VehicleType::Car, VehicleType::Bicycle, VehicleType::Pedestrian})
+  {
+    auto const estimator = EdgeEstimator::Create(type, 60.0, {0.5, 3.0}, nullptr /* trafficStash */,
+                                                 nullptr /* dataSourcePtr */, nullptr /* numMwmIds */);
+    for (auto const strategy : {RoadRoutingStrategy::Normal, RoadRoutingStrategy::DistanceBiased})
+    {
+      estimator->SetStrategy(strategy);
+      for (bool const isForward : {true, false})
+      {
+        auto const calc = [&](uint32_t segmentIdx, EdgeEstimator::Purpose purpose)
+        { return estimator->CalcSegmentWeight(Segment(0, 0, segmentIdx, isForward), road, purpose, 0); };
+        double const weight = calc(0, EdgeEstimator::Purpose::Weight);
+        double const eta = calc(0, EdgeEstimator::Purpose::ETA);
+        double const otherWeight = calc(1, EdgeEstimator::Purpose::Weight);
+
+        estimator->SetKnownSegments({Segment(0, 0, 0, true /* forward */)}, 1.5);
+        TEST_ALMOST_EQUAL_ABS(calc(0, EdgeEstimator::Purpose::Weight), 1.5 * weight, 1e-9, (type));
+        TEST_EQUAL(calc(0, EdgeEstimator::Purpose::ETA), eta, (type));
+        TEST_EQUAL(calc(1, EdgeEstimator::Purpose::Weight), otherWeight, (type));
+
+        estimator->SetKnownSegments({}, 1);
+        TEST_EQUAL(calc(0, EdgeEstimator::Purpose::Weight), weight, (type));
+      }
+    }
+  }
+}
 }  // namespace
