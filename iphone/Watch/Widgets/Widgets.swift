@@ -5,6 +5,8 @@ import WidgetKit
 struct OutingWidgets: WidgetBundle {
   var body: some Widget {
     CardWidget()
+    MapWidget()
+    RecordWidget()
   }
 }
 
@@ -57,5 +59,33 @@ struct CardWidget: Widget {
     .configurationDisplayName("watch_menu_start")
     .description(Text(verbatim: "Organic Maps"))
     .supportedFamilies([.accessoryRectangular])
+  }
+}
+
+struct MapWidget: Widget {
+  private static let sample: WidgetContent = {
+    let arrival = Calendar.current.date(bySettingHour: 15, minute: 50, second: 0, of: .now) ?? .now
+    return .route(.init(name: "", arrival: arrival, words: ArrivalWords(arrival, daysAfterToday: 0), done: 0.6))
+  }()
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: WidgetKind.map, provider: OutingProvider(sample: Self.sample)) { entry in
+      MapView(content: entry.content)
+    }
+    .configurationDisplayName("map")
+    .description(Text(verbatim: "Organic Maps"))
+    .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline])
+  }
+}
+
+/// A recording of the kind last chosen: always the same sign.
+struct RecordWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: WidgetKind.record, provider: OutingProvider()) { _ in
+      RecordView()
+    }
+    .configurationDisplayName("start_track_recording")
+    .description(Text(verbatim: "Organic Maps"))
+    .supportedFamilies([.accessoryCircular, .accessoryCorner])
   }
 }

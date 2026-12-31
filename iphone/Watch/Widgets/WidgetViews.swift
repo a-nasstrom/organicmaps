@@ -163,3 +163,117 @@ private struct DoneRing: View {
     .widgetAccentable()
   }
 }
+
+struct MapView: View {
+  let content: WidgetContent
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.redactionReasons) private var redaction
+
+  var body: some View {
+    Group {
+      switch family {
+      case .accessoryInline: inline
+      case .accessoryCorner: corner
+      default: circle
+      }
+    }
+    .widgetURL(WidgetLink.map.url)
+    .containerBackground(.clear, for: .widget)
+  }
+
+  @ViewBuilder private var circle: some View {
+    if case .route(let route) = content {
+      // The words lie over the ring: a label of the gauge's own gets half of the room inside.
+      Gauge(value: min(max(route.done, 0), 1)) {
+        EmptyView()
+      }
+      .gaugeStyle(.accessoryCircularCapacity)
+      .tint(Shade.good)
+      .overlay {
+        VStack(spacing: 1) {
+          Image(systemName: content.symbol)
+            .font(.system(size: route.isPaused ? 16 : 9, weight: .semibold))
+          if !route.isPaused {
+            Text(verbatim: route.words.short)
+              .font(.system(size: 11, weight: .semibold, design: .rounded))
+              .lineLimit(1)
+              .minimumScaleFactor(0.6)
+          }
+        }
+        .padding(.horizontal, 8)
+      }
+      .widgetAccentable()
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(route.told)
+    } else {
+      SignCircle(symbol: content.symbol, name: name)
+    }
+  }
+
+  @ViewBuilder private var corner: some View {
+    if case .route(let route) = content {
+      // The arrival is at the line's end: as a curved text in the corner itself its top is cut off.
+      Image(systemName: content.symbol)
+        .font(.system(size: 16, weight: .semibold))
+        .widgetAccentable()
+        .widgetLabel {
+          Gauge(value: min(max(route.done, 0), 1)) {
+            EmptyView()
+          } currentValueLabel: {
+            EmptyView()
+          } minimumValueLabel: {
+            Text(verbatim: "")
+          } maximumValueLabel: {
+            Text(verbatim: route.isPaused ? "" : route.words.short)
+          }
+          .tint(Shade.good)
+        }
+        .accessibilityLabel(route.told)
+    } else {
+      SignCircle(symbol: content.symbol, name: name)
+    }
+  }
+
+  private var inline: some View {
+    Label {
+      if case .route(let route) = content {
+        let isNameShown = !route.name.isEmpty && !redaction.contains(.privacy)
+        let text = route.isPaused ? Text("watch_paused") : Text(verbatim: route.words.short)
+        isNameShown ? text + Text(verbatim: " • \(route.name)") : text
+      } else {
+        name
+      }
+    } icon: {
+      Image(systemName: content.symbol)
+    }
+  }
+
+  private var name: Text {
+    content == .rest ? Text("map") : Text("watch_workout")
+  }
+}
+
+struct RecordView: View {
+  var body: some View {
+    SignCircle(symbol: "record.circle", name: Text("start_track_recording"))
+      .widgetURL(WidgetLink.record.url)
+      .containerBackground(.clear, for: .widget)
+  }
+}
+
+/// In a circle and in a corner alike.
+private struct SignCircle: View {
+  let symbol: String
+  let name: Text
+
+  var body: some View {
+    ZStack {
+      AccessoryWidgetBackground()
+      Image(systemName: symbol)
+        .font(.title2)
+        .widgetAccentable()
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(name)
+  }
+}

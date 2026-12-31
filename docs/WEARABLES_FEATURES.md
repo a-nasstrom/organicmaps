@@ -1604,14 +1604,13 @@ StartWorkout system protocol and `MarkPlaceIntent`.
 
 ## From the watch face and a tile
 
-On Wear OS so far.
-
-What the user sees:
+What the user sees (the tile of Wear OS is on watchOS a card, in the Smart Stack and in a wide place of a face):
 - The tile at rest: "Start", two green buttons, a walk and a ride, and a gray one of the map.
 - The tile in an outing: the finish's name, a ring of the way done with a flag in it and the arrival; a recording: its
   sign. A tap opens the app.
 - On the watch face "Map": the map's sign, on a route a ring with the flag and the arrival; where the face has a wide
-  place, the finish's name above the arrival. A tap opens the app.
+  place, the finish's name above the arrival. A tap opens the app. In a corner of an Apple Watch the flag, with the
+  way done and the arrival along the rim; in a line of text the arrival and the finish's name.
 - On the watch face "Record Track": always the same sign; a tap begins a recording of the kind last chosen in the
   menu or on the tile.
 - Whatever is begun there has the [countdown](#countdown-before-the-start).
@@ -1619,8 +1618,8 @@ What the user sees:
 Rules:
 - At rest only: during an outing or a countdown any of them just opens the app. It never marks a place, skips the
   countdown or stops anything. So does one the killed app left, till its question is answered.
-- Each tap acts once: not again after the screen is made anew, from the recent apps or after the system ended the process.
-  A screen made anew in the countdown calls the start off, as before.
+- Each tap acts once: not again after the screen is made anew, from the recent apps or after the system ended the
+  process. A screen made anew in the countdown calls the start off, as before.
 - Without the access to the location the usual questions come first; once given, the countdown begins.
 - The summary of an ended workout stays when only the map is asked for.
 - A walk or a ride chosen on the tile is kept as the kind last chosen, as in the menu's "Record Track": the same choice
@@ -1638,9 +1637,9 @@ Rules:
 - The user's pause is its sign and word in place of the flag and the arrival, which is not known then; the ring stays.
   An auto-pause, a lost position and being off the route change nothing: the ongoing activity tells of them. On a
   route rebuilt from the position the ring begins anew, as the app's own.
-- A place on the face for a sign with a text gets a word under it ("Map", "Start") if it has six
+- On Wear OS a place on the face for a sign with a text gets a word under it ("Map", "Start") if it has six
   characters at most, else the sign alone. A recording has "REC" there, the same in all languages, a pause "Paused" or
-  the shorter "Pause".
+  the shorter "Pause". On watchOS no place needs a word under the sign: the line of text has room for the whole word.
 - A new content is sent at once for a start, an end, a pause of the user and another route; else for an arrival changed
   by two minutes or a twentieth of the route done, once in five minutes for the face and in 20 seconds for the tile. An
   arrival that moved on during a pause of any kind goes at once after it.
@@ -1653,7 +1652,26 @@ Rules:
 - Each launch asks the system once for all of them: after a force stop a tap on the face does nothing till then.
 - The tile has one look, dark, whatever the map's. At rest neither the core nor a map or the location is touched.
 
+On watchOS besides:
+- The system takes some tens of new contents a day for each kind, so the card too is told once in five minutes; the
+  starts, the ends and the pauses at once.
+- The card is told once more 10 s after a start: the system puts it into the Smart Stack a moment after the outing is
+  told, with the "Start" it kept from before.
+- The start of an outing brings the card up in the Smart Stack by itself, as far as the system agrees. Above it stands
+  the system's own card of the running workout: its time and a pause.
+- The finish's name is hidden where the user hides private data on a locked watch; the arrival and the signs stay.
+- Nothing is told by the color alone: a face may draw all in its own.
+- Under watchOS 11 the card has no separate buttons: it looks alike, a tap opens the map.
+- The Action button goes by the countdown's setting, as before.
+
 Core: none.
+
+watchOS: the extension `OMapsWatchWidgets` (`iphone/Watch/Widgets/`), with neither the core nor the bridge:
+`WidgetState.swift` (in the app too: what is written, when it is due, the links `organicmaps-watch://walk`, `ride`,
+`record`, `map`), `Widgets.swift`, `WidgetViews.swift`. The app: `WidgetUpdates.swift` (writes into the app group),
+`AppModel.open`. The links are not registered with the system: no other app can send them. Its strings are copied from
+the app's by `scripts/copy_widget_strings.sh`. Tests: `WidgetTests/WidgetStateTests.swift` by
+`scripts/run_widget_tests.sh`, on the Mac: the project has no target for Swift tests.
 
 Wear OS: `Entry.kt` (the extra `open`: `WALK`, `RIDE`, `RECORD`, `MAP`), `MapActivity.open`, `AppSession.open`,
 `Outing.kt`, `FaceContent.kt`; `glance/`: `OutingTileService`, `MapComplicationService`, `RecordComplicationService`,

@@ -138,8 +138,12 @@ It runs without the phone once maps are on the watch. Where the work stands and 
 - `Shared/`: phone <-> watch message types, compiled into both apps. The phone side is
   `iphone/Maps/Core/Watch/`; a bookmarks list, an imported GPX too, goes to the watch with "Send to
   Apple Watch" in the list's menu on the phone.
+- `Widgets/`: the extension `OMapsWatchWidgets`, the signs of the watch face and the card of the Smart Stack
+  (docs/WEARABLES_FEATURES.md "From the watch face and a tile"). It has neither the core nor the maps: the app writes
+  for it what goes on into the app group.
 - `scripts/`: command-line builds of the core for watchOS, core tests in the watch simulator, copying
   maps to a simulator.
+- `WidgetTests/`: tests of `Widgets/WidgetState.swift`, run on the Mac.
 - Planned: `WatchTests/`.
 
 ## Build and run
@@ -151,7 +155,15 @@ xcodebuild -workspace xcode/omim.xcworkspace -scheme OMapsWatch -configuration D
 
 Or open the workspace in Xcode and run `OMapsWatch`. The iPhone app (`OMaps`) embeds the watch app and
 builds it too. For a real watch, set your team and bundle ids in the Signing settings of both
-targets; the watch app's bundle id is the iPhone app's id plus `.watchkitapp`.
+targets; the watch app's bundle id is the iPhone app's id plus `.watchkitapp`: `WATCH_APP_BUNDLE_ID` of the project
+`Watch.xcodeproj`, in Debug and in Release. The extension's id is that plus `.widgets`, the app group's `group.` plus
+that; both follow it by themselves. In the developer account there have to be, which Xcode makes when signing
+automatically:
+- the ids `app.organicmaps.watchkitapp.widgets` and, for Debug, `app.organicmaps.debug.watchkitapp.widgets`;
+- the groups `group.app.organicmaps.watchkitapp` and `group.app.organicmaps.debug.watchkitapp`, each allowed for the
+  watch app's id and for its extension's.
+
+A simulator needs none of it.
 
 The iPhone and the watch app see each other only when the watch app comes from the iPhone app's
 bundle. In a paired simulator, install the iPhone app, then the embedded watch app:
@@ -174,7 +186,23 @@ iphone/Watch/scripts/copy_maps_to_simulator.sh "Apple Watch Series 12 (46mm)" da
 The simulator's location can be set with `xcrun simctl location <simulator> set <lat>,<lon>`. A start
 position can be passed as launch arguments: `-WatchMapLatitude 53.9 -WatchMapLongitude 27.56 -WatchMapZoom 15`.
 
+### The signs of the watch face and the card in a simulator
+
+- After the first install restart the simulator (`xcrun simctl shutdown`, then `boot`): only then the app is in the list
+  of the widgets.
+- Watch face: hold it, swipe to the "+", "All Faces", add one ("Infograph" has corners and circles, "Modular" circles
+  and a wide place, "Timelapse" lines of text), swipe to its complications, tap a place, "Organic Maps", then "Map",
+  "Record Track" or "Start". The crown's button closes it.
+- Smart Stack: swipe up on the face, hold a card, "+", "Organic Maps".
+- The links have no app registered: `simctl openurl` does not open them, only a tap does.
+
 ## Tests
+
+```bash
+iphone/Watch/scripts/run_widget_tests.sh
+```
+
+runs the tests of what the widgets are told, on the Mac.
 
 ```bash
 iphone/Watch/scripts/run_core_tests.sh Debug
