@@ -22,7 +22,7 @@ namespace routing
 class SingleVehicleWorldGraph final : public WorldGraph
 {
 public:
-  SingleVehicleWorldGraph(std::unique_ptr<CrossMwmGraph> crossMwmGraph, std::unique_ptr<IndexGraphLoader> loader,
+  SingleVehicleWorldGraph(std::unique_ptr<CrossMwmGraph> crossMwmGraph, std::shared_ptr<IndexGraphLoader> loader,
                           std::shared_ptr<EdgeEstimator> estimator, MwmHierarchyHandler && hierarchyHandler);
 
   // WorldGraph overrides:
@@ -108,7 +108,7 @@ private:
   RoadGeometry const & GetRoadGeometry(NumMwmId mwmId, uint32_t featureId);
 
   std::unique_ptr<CrossMwmGraph> m_crossMwmGraph;
-  std::unique_ptr<IndexGraphLoader> m_loader;
+  std::shared_ptr<IndexGraphLoader> m_loader;
   std::shared_ptr<EdgeEstimator> m_estimator;
   RoutingOptions m_avoidRoutingOptions;
   WorldGraphMode m_mode = WorldGraphMode::NoLeaps;

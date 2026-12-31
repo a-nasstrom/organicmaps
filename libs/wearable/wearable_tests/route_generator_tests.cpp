@@ -5,6 +5,8 @@
 #include "wearable/route_generator.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "routing/route.hpp"
+
 #include "platform/platform.hpp"
 
 #include "geometry/mercator.hpp"
@@ -13,8 +15,10 @@
 #include "base/math.hpp"
 #include "base/timer.hpp"
 
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
+#include <thread>
 
 namespace route_generator_tests
 {
@@ -176,6 +180,74 @@ UNIT_TEST(LoopGenerator_Outline)
   TEST(outline.front().EqualDxDy(line.front(), 1e-9), ());
   TEST(outline.back().EqualDxDy(line.back(), 1e-9), ());
   TEST(outline[1].EqualDxDy(m2::PointD(0, 3.5), 1e-9), (outline[1]));
+}
+
+// The road graph kept during a search changes nothing: its loops are those of routes built each by a new builder. On
+// the map given by OMIM_LOOP_MAP (Carinthia), over the border too with OMIM_LOOP_NEIGHBOUR (Slovenia West).
+UNIT_TEST(LoopGenerator_KeptGraph)
+{
+  WearableFramework framework({});
+  std::vector<std::string> countries;
+  for (auto const * variable : {"OMIM_LOOP_MAP", "OMIM_LOOP_NEIGHBOUR"})
+  {
+    char const * path = std::getenv(variable);
+    if (!path)
+      break;
+    TEST(framework.RegisterMap(path), ());
+    std::string name = path;
+    base::GetNameFromFullPath(name);
+    base::GetNameWithoutExt(name);
+    countries.push_back(name);
+  }
+  if (countries.empty())
+    return;
+  auto const start =
+      countries.size() == 1 ? mercator::FromLatLon(46.6322, 14.2890) : mercator::FromLatLon(46.5190, 13.7540);
+  RouteBuilder builder(framework.GetDataSource());
+  builder.SetCountries(countries);
+  LoopGenerator generator(builder);
+
+  LoopRequest request;
+  request.m_start = start;
+  request.m_lengthMeters = 5000;
+  for (auto const type : {routing::VehicleType::Pedestrian, routing::VehicleType::Bicycle})
+  {
+    request.m_type = type;
+    auto const loops = generator.Generate(request, 6);
+    TEST(!loops.empty(), (type));
+    for (auto const & loop : loops)
+    {
+      std::vector<m2::PointD> points = {start};
+      points.insert(points.end(), loop.m_waypoints.begin(), loop.m_waypoints.end());
+      points.push_back(start);
+      RouteBuilder fresh(framework.GetDataSource());
+      fresh.SetCountries(countries);
+      std::shared_ptr<routing::Route> route;
+      TEST_EQUAL(fresh.Build(type, points, route), routing::RouterResultCode::NoError, ());
+      TEST_EQUAL(route->GetTotalDistanceMeters(), loop.m_lengthMeters, (type));
+      TEST_EQUAL(LoopGenerator::GetOutline(route->GetPoly().GetPoints(), loop.m_outline.size()), loop.m_outline, ());
+    }
+
+    // Cancelled in the middle, and one right after it.
+    std::atomic<bool> isDone = false;
+    std::thread canceller;
+    auto const cancelled = generator.Generate(request, 6, [&](double)
+    {
+      if (!canceller.joinable())
+        canceller = std::thread([&]
+        {
+          while (!isDone)
+            builder.Cancel();
+        });
+    });
+    isDone = true;
+    canceller.join();
+    TEST(cancelled.empty(), (type));
+    auto const again = generator.Generate(request, 6);
+    TEST_EQUAL(again.size(), loops.size(), (type));
+    for (size_t i = 0; i < loops.size(); ++i)
+      TEST_EQUAL(again[i].m_outline, loops[i].m_outline, (type, i));
+  }
 }
 
 // Not a test: how long and how good the loops are on a real map, given by OMIM_LOOP_MAP as the path to an

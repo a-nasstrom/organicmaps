@@ -47,6 +47,7 @@ public:
   Geometry & GetGeometry(NumMwmId numMwmId) override;
   std::vector<RouteSegment::SpeedCamera> GetSpeedCameraInfo(Segment const & segment) override;
   void Clear() override;
+  void ClearAllExcept(NumMwmId mwmId) override;
 
 private:
   using GeometryPtrT = std::shared_ptr<Geometry>;
@@ -163,6 +164,11 @@ IndexGraphLoaderImpl::GeometryPtrT IndexGraphLoaderImpl::CreateGeometry(MwmSet::
 void IndexGraphLoaderImpl::Clear()
 {
   m_graphs.clear();
+}
+
+void IndexGraphLoaderImpl::ClearAllExcept(NumMwmId mwmId)
+{
+  std::erase_if(m_graphs, [mwmId](auto const & graph) { return graph.first != mwmId; });
 }
 
 }  // namespace

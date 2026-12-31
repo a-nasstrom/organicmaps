@@ -98,12 +98,18 @@ class MapActivity : ComponentActivity() {
         }
         session.downloads.observe(this)
         lifecycle.addObserver(AmbientLifecycleObserver(this, ambient))
-        if (isNew) restoreCamera()
+        val hasCamera = isNew && restoreCamera()
 
         if (hasLocationAccess()) {
             session.model.setLocationAccess(true)
         } else if (!prefs().getBoolean(KEY_LOCATION_ANSWERED, false)) {
             session.state.isAskingLocation = true
+        }
+        // Laying out the first screen takes as long as the tiles of its map. Not under a question over the whole of it.
+        if (hasCamera && !session.state.isAskingLocation && session.navigator.recovered == null) {
+            val screen = windowManager.currentWindowMetrics.bounds
+            session.model.setScreenSize(screen.width(), screen.height())
+            session.renderer.drawAhead(screen.width(), screen.height())
         }
         setContent { WearApp(session.state) }
         // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
@@ -252,9 +258,9 @@ class MapActivity : ComponentActivity() {
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
-    private fun restoreCamera() {
+    private fun restoreCamera(): Boolean {
         val prefs = prefs()
-        if (!prefs.contains(KEY_ZOOM)) return
+        if (!prefs.contains(KEY_ZOOM)) return false
         session.model.restore(
             prefs.getFloat(KEY_LAT, 0f).toDouble(),
             prefs.getFloat(KEY_LON, 0f).toDouble(),
@@ -265,6 +271,7 @@ class MapActivity : ComponentActivity() {
                 prefs.getFloat(KEY_PLACE_LAT, 0f).toDouble() to prefs.getFloat(KEY_PLACE_LON, 0f).toDouble()
             },
         )
+        return true
     }
 
     // Not the default spot before any position: kept, it would stop the map going to the first one (F11), as when the

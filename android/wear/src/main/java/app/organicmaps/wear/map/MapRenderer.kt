@@ -205,6 +205,16 @@ internal class MapRenderer(private val density: Float, private val language: Str
         requestDisplay()
     }
 
+    /** Draws the tiles of the scene for a screen of this size while its surface is not there yet. */
+    fun drawAhead(width: Int, height: Int) {
+        handler.post {
+            if (surface != null) return@post
+            widthPx = width
+            heightPx = height
+            renderTiles()
+        }
+    }
+
     fun setSurface(newSurface: Surface?, width: Int, height: Int) {
         // The surface is gone after the caller returns: wait until the render thread stops drawing on it.
         val done = CountDownLatch(1)
@@ -601,16 +611,20 @@ internal class MapRenderer(private val density: Float, private val language: Str
     private fun renderTiles() {
         handler.removeCallbacks(tilesLater)
         val current = scene
-        if (map == 0L || surface == null || !current.drawsMap) return
-        when (tiles.render(map, current, widthPx, heightPx, if (current.isMoving) 0 else TILES_BATCH_MS)) {
-            MapTiles.Rendered.AWAITED -> {
+        if (map == 0L || widthPx == 0 || !current.drawsMap) return
+        val isAhead = surface == null
+        // One by one ahead of the surface: the main thread waits for this one when it comes.
+        when (tiles.render(map, current, widthPx, heightPx, if (current.isMoving || isAhead) 0 else TILES_BATCH_MS)) {
+            MapTiles.Rendered.AWAITED -> if (isAhead) {
+                handler.post(tilesLater)
+            } else {
                 needsCompose = true
                 requestDisplay()
             }
 
-            MapTiles.Rendered.AHEAD -> handler.post(tilesLater)
+            MapTiles.Rendered.AHEAD -> if (!isAhead) handler.post(tilesLater)
 
-            MapTiles.Rendered.NOTHING -> {
+            MapTiles.Rendered.NOTHING -> if (!isAhead) {
                 val wait = tiles.millisToNext(current)
                 if (wait > 0) handler.postDelayed(tilesLater, wait)
             }
