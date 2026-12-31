@@ -75,6 +75,20 @@
       android:foregroundServiceType="location|health" />
 
     <service
+      android:name=".glance.OutingTileService"
+      android:exported="true"
+      android:icon="@drawable/ic_map"
+      android:label="@string/app_name"
+      android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+      <intent-filter>
+        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+      </intent-filter>
+      <meta-data
+        android:name="androidx.wear.tiles.PREVIEW"
+        android:resource="@drawable/tile_preview" />
+    </service>
+
+    <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"
       android:foregroundServiceType="dataSync"
       tools:node="merge" />

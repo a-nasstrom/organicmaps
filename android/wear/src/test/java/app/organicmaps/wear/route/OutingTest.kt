@@ -1,8 +1,5 @@
 package app.organicmaps.wear.route
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
-import app.organicmaps.wear.R
 import app.organicmaps.wear.ui.coordinatesText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,7 +14,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class OutingTest {
-    private val context = ApplicationProvider.getApplicationContext<Context>()
     private val workout = mock(Workout::class.java).also {
         `when`(it.type).thenReturn(RouteType.BICYCLE)
         `when`(it.values).thenReturn(Workout.Values(meters = 1200.0))
@@ -43,15 +39,6 @@ class OutingTest {
         `when`(workout.isPaused).thenReturn(true)
         `when`(workout.pause).thenReturn(by)
     }
-
-    private fun sign() = (Outing.of(navigator) as Outing.Route).sign(context) { "Turn right." }
-
-    private fun sign(step: GuidanceStep?, state: NavigationState? = turn()): OutingSign? {
-        follow(step, state)
-        return sign()
-    }
-
-    private fun words(text: Int, vararg args: Any) = context.getString(text, *args)
 
     @Test
     fun nothingWithoutAnOuting() {
@@ -88,53 +75,20 @@ class OutingTest {
     }
 
     @Test
-    fun theNextTurnWithItsStreetOrInWords() {
-        assertEquals(OutingSign(R.drawable.ic_turn_right, "Camí Vell"), sign(GuidanceStep.NextTurn(turn())))
-        val nameless = turn(street = "")
-        assertEquals(OutingSign(R.drawable.ic_turn_right, "Turn right."), sign(GuidanceStep.NextTurn(nameless)))
-        assertNull(sign(null, null))
-    }
-
-    /** They would be late. */
-    @Test
-    fun noMetersInTheWords() {
-        val missed = GuidanceStep.StopMissed("B", 120.0)
-        assertEquals(OutingSign(R.drawable.ic_skip_stop, words(R.string.watch_skip_stop, "B")), sign(missed))
-        val off = GuidanceStep.OffRoute(60.0, -1.0)
-        assertEquals(OutingSign(R.drawable.ic_error, words(R.string.watch_off_route)), sign(off))
-    }
-
-    @Test
-    fun theStatesOfTheGuidance() {
-        val steps =
-            mapOf(
-                GuidanceStep.WrongWay to R.string.watch_turn_around,
-                GuidanceStep.Rerouting to R.string.watch_rerouting,
-                GuidanceStep.RouteStart to R.string.watch_route_start,
-                GuidanceStep.StopReached to R.string.watch_stop_reached,
-            )
-        for ((step, text) in steps) assertEquals(OutingSign(step.icon, words(text)), sign(step))
-    }
-
-    @Test
-    fun aPlaceAheadLeavesTheTurn() {
-        val near = GuidanceStep.Near(AheadPoint(AheadKind.WATER, "Font", 42.5, 1.5, 100.0))
-        assertEquals("Camí Vell", sign(near)?.words)
-    }
-
-    @Test
-    fun theUsersPauseAndALostPositionInPlaceOfTheTurn() {
+    fun aRouteItsTurnAndWhyItStands() {
         follow(GuidanceStep.NextTurn(turn()))
-        // At a traffic light.
+        fun outing() = Outing.of(navigator) as Outing.Route
+        assertEquals(GuidanceStep.NextTurn(turn()), outing().step)
+        assertNull(outing().standing)
         pause(Workout.WorkoutPause.BY_ITSELF)
-        assertEquals("Camí Vell", sign()?.words)
+        assertEquals(Standing.AUTO_PAUSED, outing().standing)
         pause(Workout.WorkoutPause.BY_USER)
-        assertEquals(OutingSign(R.drawable.ic_pause, words(R.string.watch_paused)), sign())
+        assertEquals(Standing.PAUSED, outing().standing)
         // Not settled yet.
         `when`(workout.isPauseProvisional).thenReturn(true)
-        assertEquals("Camí Vell", sign()?.words)
+        assertNull(outing().standing)
         `when`(workout.isPositionLost).thenReturn(true)
-        assertEquals(OutingSign(R.drawable.ic_location_off, words(R.string.watch_waiting_for_gps)), sign())
+        assertEquals(Standing.NO_POSITION, outing().standing)
     }
 
     @Test

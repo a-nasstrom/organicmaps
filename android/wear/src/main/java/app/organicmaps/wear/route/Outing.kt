@@ -1,8 +1,6 @@
 package app.organicmaps.wear.route
 
-import android.content.Context
 import app.organicmaps.wear.R
-import app.organicmaps.wear.ui.turnText
 
 /** What goes on, as it is told outside of the app: by the ongoing activity, the tile and the watch face. */
 internal sealed interface Outing {
@@ -72,30 +70,4 @@ internal enum class Standing(val icon: Int, val text: Int) {
             else -> AUTO_PAUSED
         }
     }
-}
-
-/** A sign and its words where the updates come late: without meters, which would not be true any more. */
-internal data class OutingSign(val icon: Int, val words: String)
-
-/**
- * The next turn with its street, or in words without one, or the state in its place. An auto-pause leaves the turn: at
- * each traffic light it would hide it. What is told for a few seconds of a place ahead or the sunset is left out.
- */
-internal fun Outing.Route.sign(
-    context: Context,
-    turnWords: (NavigationState) -> String = { turnText(context, it) },
-): OutingSign? {
-    if (standing != null && standing != Standing.AUTO_PAUSED) {
-        return OutingSign(standing.icon, context.getString(standing.text))
-    }
-    val isBrief = step is GuidanceStep.Near || step is GuidanceStep.Daylight
-    val told = (if (isBrief) state?.let(GuidanceStep::NextTurn) else step) ?: return null
-    val words =
-        when (told) {
-            is GuidanceStep.NextTurn -> told.state.nextStreet.ifEmpty { turnWords(told.state) }
-            is GuidanceStep.StopMissed -> context.getString(R.string.watch_skip_stop, told.letter)
-            is GuidanceStep.OffRoute -> context.getString(R.string.watch_off_route)
-            else -> told.text(context)
-        }
-    return OutingSign(told.icon, words)
 }

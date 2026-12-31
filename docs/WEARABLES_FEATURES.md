@@ -1604,10 +1604,13 @@ StartWorkout system protocol and `MarkPlaceIntent`.
 
 ## From the watch face and a tile
 
-The base only, on Wear OS; the tile and the face's complications themselves come next.
+On Wear OS so far.
 
-What the user sees: a tap there opens the app at the map, or begins a walk, a ride or a recording of the kind last chosen
-in "Record Track", with the [countdown](#countdown-before-the-start).
+What the user sees:
+- The tile at rest: "Start", two green buttons, a walk and a ride, and a gray one of the map.
+- The tile in an outing: the finish's name, a ring of the way done with a flag in it and the arrival; a recording: its
+  sign. A tap opens the app.
+- Whatever is begun there has the [countdown](#countdown-before-the-start).
 
 Rules:
 - At rest only: during an outing or a countdown any of them just opens the app. It never marks a place, skips the
@@ -1619,20 +1622,33 @@ Rules:
 - The kind chosen there is not kept as the last one of "Record Track".
 - Any app may send this, so it does no more than the app's own buttons.
 - What is told outside of the app has one source (`Outing.of`), the ongoing activity's too: nothing, a recording or a
-  route. For a late reader (`Outing.Route.sign`) the next turn is its sign and street, or its words without one, and never
-  meters. The user's pause and a lost position take its place, an auto-pause does not: it comes at each traffic light.
-- The watch face (`FaceContent`): on a route, on foot and by bicycle alike, the finish's name and the arrival, not the
-  way left. The system takes a new content once in five minutes on average: the way left would be some hundreds of
-  meters old on foot and a kilometer or two by bicycle, the arrival some minutes at most. The time is in the watch's
-  12 or 24 hours without AM and PM, "15:50+1" on the next day: seven characters at most. A recording is its sign only.
-- A new content is sent for a start, an end and another route at once; else once in five minutes at most, for an
-  arrival changed by two minutes or a twentieth of the route done.
+  route.
+- The watch face and the tile (`FaceContent`) tell the same: on a route, on foot and by bicycle alike, the finish's name
+  and the arrival, not the way left nor the next turn. The system takes a new content for the face once in five minutes
+  on average: the way left would be some hundreds of meters old on foot and a kilometer or two by bicycle, the arrival
+  some minutes at most. For a tile in sight it asks once in 20 seconds, 100 m of a ride: too late for a turn.
+- The time is in the watch's 12 or 24 hours without AM and PM. On another day "12:50+1" in a round place, seven
+  characters at most, and the day of the week in a wide one and on the tile. A finish without a name: the arrival alone.
+- The user's pause is its sign and word in place of the flag and the arrival, which is not known then; the ring stays.
+  An auto-pause, a lost position and being off the route change nothing: the ongoing activity tells of them. On a
+  route rebuilt from the position the ring begins anew, as the app's own.
+- A new content is sent at once for a start, an end, a pause of the user and another route; else for an arrival changed
+  by two minutes or a twentieth of the route done, once in five minutes for the face and in 20 seconds for the tile. An
+  arrival that moved on during a pause of any kind goes at once after it.
+- A start and an end are always sent, the rest only once the system asked for the outing: nothing for a face and tiles
+  without ours. No timer of its own: it goes with the workout's and the guidance's updates.
+- An outing is shown for 15 minutes without news and is sent again after 10: left by an app the system killed, it goes
+  to the state at rest by itself, at the app's next launch at once.
+- Each launch asks the system once for the tile.
+- The tile has one look, dark, whatever the map's. At rest neither the core nor a map or the location is touched.
 
 Core: none.
 
 Wear OS: `Entry.kt` (the extra `open`: `WALK`, `RIDE`, `RECORD`, `MAP`), `MapActivity.open`, `AppSession.open`,
-`Outing.kt`, `FaceContent.kt`. Closed and opened again at once, the app has two screens for a moment: only the newer one owns the session
-(`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`, `FaceContentTest`; by hand
+`Outing.kt`, `FaceContent.kt`; `glance/`: `OutingTileService`,
+`FaceTexts` (the words of all of them), `GlanceUpdates` (when to send). Closed and opened again at once, the app has two
+screens for a moment: only the newer one owns the session (`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`,
+`FaceContentTest`, `FaceTextsTest`, `GlanceUpdatesTest`, `GlanceServicesTest`; by hand
 `adb shell am start -n app.organicmaps.debug/app.organicmaps.wear.MapActivity --es open WALK`, also right after Back.
 
 History: step 7.4 of the plan.

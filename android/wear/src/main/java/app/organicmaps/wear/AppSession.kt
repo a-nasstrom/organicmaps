@@ -7,6 +7,7 @@ import android.os.Looper
 import android.text.format.DateUtils
 import app.organicmaps.wear.core.SessionNative
 import app.organicmaps.wear.core.WearCore
+import app.organicmaps.wear.glance.GlanceUpdates
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.LocationSource
@@ -54,6 +55,7 @@ internal class AppSession private constructor(private val app: Context, platform
     private val phoneLists: PhoneLists
     val phoneRoute = PhoneRoute(app)
     val task: NavigationTask
+    val glances: GlanceUpdates
     val state: AppState
 
     /** The screen in front asks the system for the location. */
@@ -188,6 +190,7 @@ internal class AppSession private constructor(private val app: Context, platform
         navigator.otherWays.onFound = { state.otherWaysFound(it, app) }
         navigator.aheadMarks = { state.library.shownBookmarks }
         task = NavigationTask(app, navigator)
+        glances = GlanceUpdates(app, navigator)
         navigator.onActiveChanged = { isActive ->
             model.setTracking(isActive)
             // Also when another one began meanwhile: a route from the phone.
@@ -200,12 +203,17 @@ internal class AppSession private constructor(private val app: Context, platform
             } else {
                 task.stop()
             }
+            glances.update()
         }
         navigator.countdown.isNeeded = { isOutingRunning ->
             SessionNative.nativeIsCountdownNeeded(state.settings.startCountdown, isByUser = true, isOutingRunning)
         }
         navigator.countdown.onChanged = ::countdownChanged
-        navigator.guide.onProgress = task::update
+        navigator.guide.onProgress = {
+            task.update()
+            glances.update()
+        }
+        navigator.workout.onUpdated = glances::update
         model.applySettings(settings)
         val paths =
             MapRenderer.Paths(
