@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace wearable
 {
@@ -37,6 +38,9 @@ void Barometer::AddPressure(double seconds, double pascals, std::optional<double
   m_median = median;
   m_lastPressureSeconds = seconds;
   double const height = *GetClimbHeight();
+  m_heights.emplace_back(seconds, height);
+  while (m_heights.front().first < seconds - kKeptSeconds)
+    m_heights.pop_front();
   if (isGap)
     m_recent.clear();
   m_recent.emplace_back(seconds, height);
@@ -125,7 +129,7 @@ void Barometer::AddGps(double seconds, std::optional<double> gps, std::optional<
 
 void Barometer::AddReference(double seconds, double height, double sigma, double accuracy)
 {
-  double const offset = height - m_relative;
+  double const offset = height - *GetClimbHeight(seconds);
   if (!m_startSeconds)
   {
     if (accuracy > kMaxStartAccuracy)
@@ -190,11 +194,6 @@ bool Barometer::IsTooFast() const
   return speed > kMaxClimbSpeed || -speed > (m_isBicycle ? kMaxDescentSpeedByBicycle : kMaxDescentSpeedOnFoot);
 }
 
-bool Barometer::IsLive(double seconds) const
-{
-  return m_lastPressureSeconds && seconds - *m_lastPressureSeconds <= kStaleSeconds;
-}
-
 std::optional<double> Barometer::GetAltitude() const
 {
   if (!m_median || !m_offset)
@@ -202,11 +201,31 @@ std::optional<double> Barometer::GetAltitude() const
   return m_relative + *m_offset;
 }
 
+std::optional<double> Barometer::GetAltitude(double seconds) const
+{
+  auto const height = GetClimbHeight(seconds);
+  if (!height || !m_offset)
+    return {};
+  return *height + *m_offset;
+}
+
 std::optional<double> Barometer::GetClimbHeight() const
 {
   if (!m_median)
     return {};
   return m_relative;
+}
+
+std::optional<double> Barometer::GetClimbHeight(double seconds) const
+{
+  auto const next = std::upper_bound(m_heights.begin(), m_heights.end(), seconds,
+                                     [](double time, auto const & height) { return time < height.first; });
+  if (next == m_heights.begin())
+    return {};
+  auto const & [time, height] = *std::prev(next);
+  if (seconds - time > kStaleSeconds)
+    return {};
+  return height;
 }
 
 double Barometer::GetKelvin(std::optional<double> celsius) const

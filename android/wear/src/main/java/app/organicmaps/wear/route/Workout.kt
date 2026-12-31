@@ -237,25 +237,34 @@ internal class Workout(
      * A position, with the route's height there for a GPS that does not know its own well; while the barometer
      * measures, the terrain's under it is read for it too (the barometer's offset).
      */
-    fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
+    fun add(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) = filled(location) {
+        this.isGuided = isGuided
+        addNow(it, isEarlier = false, routeAltitude())
+        if (SessionNative.nativeWantsTerrain(session, now())) askTerrain(session, it.latitude, it.longitude)
+        update()
+    }
+
+    /**
+     * The positions of a batch before its newest, which [add] takes next: for the way only. The route's height is the
+     * newest's, not theirs, and the screen is updated once, with it.
+     */
+    fun addEarlier(locations: List<Location>) = locations.forEach { location ->
+        filled(location) { addNow(it, isEarlier = true, routeAltitude = null) }
+    }
+
+    private fun filled(location: Location, then: (Location) -> Unit) {
         if (!isRunning || session == 0L) return
-        val level = seaLevel
-        if (level == null) {
-            addNow(location, isGuided, routeAltitude)
-        } else {
-            // A position still queued when its workout ends does not reach the next one (review 8, follow-up 2).
-            val handle = session
-            level.fill(location) { if (session == handle) addNow(it, isGuided, routeAltitude) }
-        }
+        // A position still queued when its workout ends does not reach the next one (review 8, follow-up 2).
+        val handle = session
+        val add = { copy: Location -> if (isRunning && session == handle) then(copy) }
+        seaLevel?.fill(location, add) ?: add(location)
     }
 
     /** Fills the positions' height above the sea before they reach the workout (null: as they come, in tests). */
     var seaLevel: SeaLevel? = null
 
-    private fun addNow(location: Location, isGuided: Boolean, routeAltitude: () -> Double?) {
+    private fun addNow(location: Location, isEarlier: Boolean, routeAltitude: Double?) {
         val handle = session
-        if (!isRunning || handle == 0L) return
-        this.isGuided = isGuided
         SessionNative.nativePowerPlan(handle, now(), inputs.distanceFilter(), inputs.isGpsResting())
         val (height, verticalAccuracy) = gpsHeight(location)
         SessionNative.nativeFix(
@@ -269,10 +278,9 @@ internal class Workout(
             if (location.hasSpeed()) location.speed.toDouble() else Double.NaN,
             if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else Double.NaN,
             if (location.hasBearing()) location.bearing.toDouble() else Double.NaN,
-            routeAltitude() ?: Double.NaN,
+            routeAltitude ?: Double.NaN,
+            isEarlier,
         )
-        if (SessionNative.nativeWantsTerrain(handle, now())) askTerrain(handle, location.latitude, location.longitude)
-        update()
     }
 
     // The core takes it only while the position is the last one.

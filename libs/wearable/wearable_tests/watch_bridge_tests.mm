@@ -231,7 +231,9 @@ public:
                                            speed:fix.m_speed.value_or(-1)
                                    speedAccuracy:fix.m_speedAccuracy.value_or(-1)
                                        timestamp:[NSDate date]];
-      [m_workout addLocation:location demAltitude:fix.m_demAltitude.value_or(std::numeric_limits<double>::quiet_NaN())];
+      [m_workout addLocation:location
+                 demAltitude:fix.m_demAltitude.value_or(std::numeric_limits<double>::quiet_NaN())
+                   isEarlier:NO];
     }
   }
   void HeartRate(double mono, double bpm) override

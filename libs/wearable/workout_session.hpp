@@ -192,7 +192,9 @@ public:
   // Recovered from such a journal: still on the approach, to be led on to the route's start.
   bool IsWaitingForRoute() const { return m_header.m_waitsForRoute; }
 
-  void OnFix(double mono, activity_journal::Fix const & fix);
+  // `isEarlier`: it came in one batch with later ones, which follow in their order: for the way only, dropped when from
+  // before the start, the relaunch or the end of the last pause. The newest one of the batch ends it, without the flag.
+  void OnFix(double mono, activity_journal::Fix const & fix, bool isEarlier = false);
   void OnHeartRate(double mono, double bpm);
   // The barometer's air pressure, Pa, at the rate the watch gives it, and the air's temperature when the watch
   // measures one: at most one each activity_journal::kPressureIntervalMs is journaled.
@@ -329,13 +331,13 @@ private:
   void EndPause(double seconds);
   double GetMovingSeconds(double seconds) const;
 
-  void Sample(double seconds, bool force);
+  void Sample(double seconds, std::optional<double> altitude, bool force);
 
   activity_journal::Header m_header;
   std::unique_ptr<activity_journal::Writer> m_writer;
   // Monotonic seconds at t = 0.
   double m_monoOffset = 0;
-  // Records are not dated before this: the relaunch, or a silent stop told by Tick.
+  // Records are not dated before this: the relaunch.
   uint32_t m_floorMs = 0;
   uint32_t m_lastTimeMs = 0;
   // The moving time shown last (Snapshot::m_shownMovingSeconds); after a recovery as it was shown at each record
@@ -356,6 +358,8 @@ private:
 
   State m_state = State::Running;
   std::optional<double> m_pauseStart;
+  // The height there, for an end in this pause: hours later it is another place's or not kept any more.
+  std::optional<double> m_pauseAltitude;
   std::vector<std::pair<double, double>> m_pauses;
   double m_pausedSeconds = 0;
   std::optional<double> m_endSeconds;
@@ -446,6 +450,10 @@ private:
   std::optional<double> m_lastFixSeconds;
   // The record time of the last position taken: an older one is dropped.
   std::optional<uint32_t> m_lastFixMs;
+  // Of the batch under way.
+  int m_earlierInBatch = 0;
+  int m_batchCount = 0;
+  int m_batchPositions = 0;
   m2::PointD m_lastFixPoint;
   double m_lastFixAccuracy = -1;
   // A stop told by the GPS's silence, from its last position: withdrawn by the next position if it was no stop (the
@@ -455,6 +463,8 @@ private:
   {
     m2::PointD m_point;
     double m_accuracy = -1;
+    // A position from before it: there was no silence.
+    double m_deadline = 0;
     bool m_isMovingThroughout = false;
     // The heart rates measured meanwhile: the average's, if it is withdrawn.
     double m_heartRateSum = 0;
@@ -463,6 +473,7 @@ private:
   std::optional<SilencePause> m_silencePause;
   // Whether the next position came after a silence pause that is no stop: withdraws it or ends it; true when it did.
   bool SettleSilencePause(double seconds, m2::PointD const & point, location::GpsInfo const & info, bool & kept);
+  void WithdrawPause(SilencePause const & pause);
   std::optional<double> m_altitude;
   std::optional<double> m_heartRate;
   double m_heartRateSum = 0;

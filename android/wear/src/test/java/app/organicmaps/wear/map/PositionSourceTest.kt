@@ -11,7 +11,7 @@ class PositionSourceTest {
     private class Fake : LocationSource {
         var running: Request? = null
 
-        override fun start(request: Request, onLocation: (Location) -> Unit) {
+        override fun start(request: Request, onLocations: (List<Location>) -> Unit) {
             running = request
         }
 
@@ -27,7 +27,7 @@ class PositionSourceTest {
     private fun update(plan: PowerPlan?) = source.update(
         plan,
         Request.of(plan ?: PowerPlan(), isResting = false, isAwaited = false),
-        onLocation = {},
+        onLocation = { _, _ -> },
         onAccuracy = {},
     )
 

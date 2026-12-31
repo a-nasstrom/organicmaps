@@ -16,7 +16,10 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
-/** Where the positions come from; asked from the UI thread, they come on it. */
+/**
+ * Where the positions come from; asked from the UI thread, they come on it: one, or several that waited together
+ * (PWR-19), in the order of their times ([inOrder]).
+ */
 internal interface LocationSource {
     /**
      * `isFine`: ten meters or better, by the GPS; else hundreds of meters. At most one position per `distanceMeters`
@@ -44,11 +47,14 @@ internal interface LocationSource {
     }
 
     /** Nothing happens for the request that runs already. */
-    fun start(request: Request, onLocation: (Location) -> Unit)
+    fun start(request: Request, onLocations: (List<Location>) -> Unit)
 
     fun stop()
 
     companion object {
+        /** By their own times, the newest last; one that came twice stays twice, the core drops it. */
+        fun inOrder(locations: List<Location>): List<Location> = locations.sortedBy { it.elapsedRealtimeNanos }
+
         /**
          * The fused provider of Google Play services: the watch's GPS or the phone's position for watches without
          * one, as the watchOS app gets them from Core Location. The platform's GPS without Play services, and in a
@@ -76,14 +82,18 @@ internal class PositionSource(private val filtered: LocationSource, private val 
     fun update(
         plan: PowerPlan?,
         request: LocationSource.Request,
-        onLocation: (Location) -> Unit,
+        onLocation: (newest: Location, earlier: List<Location>) -> Unit,
         onAccuracy: (Location) -> Unit,
     ) {
-        if (plan?.followsAccuracy == true) each.start(LocationSource.Request.EACH, onAccuracy) else each.stop()
+        if (plan?.followsAccuracy == true) {
+            each.start(LocationSource.Request.EACH) { onAccuracy(it.last()) }
+        } else {
+            each.stop()
+        }
         if (plan == null || plan.location == LocationAccuracy.OFF) {
             filtered.stop()
         } else {
-            filtered.start(request, onLocation)
+            filtered.start(request) { onLocation(it.last(), it.dropLast(1)) }
         }
     }
 }
@@ -94,7 +104,7 @@ private class Fused(context: Context) : LocationSource {
     private var running: LocationSource.Request? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(request: LocationSource.Request, onLocation: (Location) -> Unit) {
+    override fun start(request: LocationSource.Request, onLocations: (List<Location>) -> Unit) {
         if (request == running) return
         stop()
         running = request
@@ -108,7 +118,7 @@ private class Fused(context: Context) : LocationSource {
         val newCallback =
             object : LocationCallback() {
                 override fun onLocationResult(result: LocationResult) {
-                    result.lastLocation?.let(onLocation)
+                    if (result.locations.isNotEmpty()) onLocations(LocationSource.inOrder(result.locations))
                 }
             }
         callback = newCallback
@@ -130,14 +140,21 @@ private class PlatformGps(context: Context) : LocationSource {
     private var running: LocationSource.Request? = null
 
     @SuppressLint("MissingPermission")
-    override fun start(request: LocationSource.Request, onLocation: (Location) -> Unit) {
+    override fun start(request: LocationSource.Request, onLocations: (List<Location>) -> Unit) {
         if (request == running) return
         stop()
         running = request
         val provider = if (request.isFine) LocationManager.GPS_PROVIDER else LocationManager.FUSED_PROVIDER
         val available = manager?.allProviders?.contains(provider) == true
         val chosen = if (available) provider else LocationManager.GPS_PROVIDER
-        val newListener = LocationListener { onLocation(it) }
+        val newListener =
+            object : LocationListener {
+                override fun onLocationChanged(location: Location) = onLocations(listOf(location))
+
+                // By default each goes the way of a single one, to the guidance too.
+                override fun onLocationChanged(locations: List<Location>) =
+                    onLocations(LocationSource.inOrder(locations))
+            }
         listener = newListener
         manager?.requestLocationUpdates(
             chosen,
