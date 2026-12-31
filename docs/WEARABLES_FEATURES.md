@@ -76,7 +76,9 @@ watchOS: `MWMWatchRouter` (`updateWithLocation:` maps the notice), `Navigator.pl
 the app goes through it, a line in the log each (category `taps`).
 
 Wear OS: `Guide.tell`, `TurnTaps`: the notices as vibration patterns (distinct left and right ones); the order of the
-taps is seen in `adb shell dumpsys vibrator_manager` (none of ours `cancelled_superseded`).
+taps is seen in `adb shell dumpsys vibrator_manager` (none of ours `cancelled_superseded`). They are vibrations of an
+alarm (`USAGE_ALARM`): without a usage the system takes the short ones for an answer to a touch, silent with touch
+vibration off or while the battery is saved. Only the answer to a finger on the map (`picked`) is one.
 
 Tests: `navigation_screen_tests.cpp`: `NavigationScreen_ATapNeverCutsOffAMoreImportantOne`; `TurnTapsTest.kt`;
 `route_follower_tests.cpp`: `RouteFollower_TurnNotices`, `RouteFollower_NoApproachingNoticeForCloseTurn`,

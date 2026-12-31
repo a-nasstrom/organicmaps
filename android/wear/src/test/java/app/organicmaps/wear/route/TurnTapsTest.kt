@@ -1,7 +1,9 @@
 package app.organicmaps.wear.route
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
@@ -81,6 +83,25 @@ class TurnTapsTest {
         assertTrue(vibrator.isVibrating)
         assertArrayEquals(ARRIVAL, vibrator.pattern)
         assertEquals(-1, vibrator.repeat)
+    }
+
+    /**
+     * Else the system takes the short ones for an answer to a touch, which may be turned off. Android 12 makes the
+     * attributes of Android 13 of the older ones it is given.
+     */
+    @Test
+    @Config(sdk = [32, 33, 35])
+    fun theTapsAreAlarms() {
+        taps.attention()
+        val attributes = vibrator.vibrationAttributesFromLastVibration as VibrationAttributes
+        assertEquals(VibrationAttributes.USAGE_ALARM, attributes.usage)
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun theTapsAreAlarmsBeforeAndroid12() {
+        taps.attention()
+        assertEquals(AudioAttributes.USAGE_ALARM, vibrator.audioAttributesFromLastVibration?.usage)
     }
 
     private fun pass(millis: Long) {

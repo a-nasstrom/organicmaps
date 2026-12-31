@@ -1,10 +1,13 @@
 package app.organicmaps.wear.route
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import app.organicmaps.wear.core.NoticeNative
@@ -115,7 +118,18 @@ internal class TurnTaps(
         }
         playing = tap.rank
         playingUntil = now() + tap.pattern.sum()
-        vibrator?.vibrate(VibrationEffect.createWaveform(tap.pattern, NO_REPEAT))
+        vibrator?.let { vibrateAsAlarm(it, VibrationEffect.createWaveform(tap.pattern, NO_REPEAT)) }
+    }
+
+    // Without a usage the system takes the short ones for an answer to a touch: silent with these turned off or while
+    // the battery is saved. The user asked to be told and does not look at the watch.
+    private fun vibrateAsAlarm(vibrator: Vibrator, effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+        }
     }
 
     private fun now() = SystemClock.elapsedRealtime()
