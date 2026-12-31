@@ -141,7 +141,7 @@
 		455866E14F841C0BE0D0AE61 /* countries.json in Resources */ = {isa = PBXBuildFile; fileRef = 7283DDBD0059181DF6D12AEA /* countries.json */; };
 		B3F15A267E2ABD4BEF2341A5 /* packed_polygons.bin in Resources */ = {isa = PBXBuildFile; fileRef = 461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */; };
 		50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E70058868EA8F7E55268968 /* twm_grid.json */; };
-		D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */; };
+		D67C9D95E21624A9AC8F8101 /* icudt79l.dat in Resources */ = {isa = PBXBuildFile; fileRef = 0CB6BA6078E0932EEF76FF49 /* icudt79l.dat */; };
 		CA3B101E464065452120BC87 /* countries-strings in Resources */ = {isa = PBXBuildFile; fileRef = 457324066321B2CF970BA103 /* countries-strings */; };
 		32400D001B5C77BFA9C0F826 /* sound-strings in Resources */ = {isa = PBXBuildFile; fileRef = F1972E8CBA69ECA860CB5FA8 /* sound-strings */; };
 		D525A8796A6885B4508C9410 /* symbols_watch in Copy Symbols */ = {isa = PBXBuildFile; fileRef = 1907A850393D8332848FEFC0 /* symbols_watch */; };
@@ -808,7 +808,7 @@
 		7283DDBD0059181DF6D12AEA /* countries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = countries.json; path = ../../data/countries.json; sourceTree = "<group>"; };
 		461C9CDB2BAB9154CA6D7D89 /* packed_polygons.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; name = packed_polygons.bin; path = ../../data/packed_polygons.bin; sourceTree = "<group>"; };
 		9E70058868EA8F7E55268968 /* twm_grid.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = twm_grid.json; path = ../../data/twm_grid.json; sourceTree = "<group>"; };
-		0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt78l.dat; path = ../../data/icudt78l.dat; sourceTree = "<group>"; };
+		0CB6BA6078E0932EEF76FF49 /* icudt79l.dat */ = {isa = PBXFileReference; lastKnownFileType = file; name = icudt79l.dat; path = ../../data/icudt79l.dat; sourceTree = "<group>"; };
 		457324066321B2CF970BA103 /* countries-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "countries-strings"; path = "../../data/countries-strings"; sourceTree = "<group>"; };
 		F1972E8CBA69ECA860CB5FA8 /* sound-strings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sound-strings"; path = "../../data/sound-strings"; sourceTree = "<group>"; };
 		1907A850393D8332848FEFC0 /* symbols_watch */ = {isa = PBXFileReference; lastKnownFileType = folder; name = symbols_watch; path = ../../data/symbols_watch; sourceTree = "<group>"; };
@@ -1301,7 +1301,7 @@
 				9C3095298B7C7667DDC51785 /* editor.config */,
 				0FF7CCB919849D699CAE2575 /* categories.txt */,
 				9E70058868EA8F7E55268968 /* twm_grid.json */,
-				0CB6BA6078E0932EEF76FF49 /* icudt78l.dat */,
+				0CB6BA6078E0932EEF76FF49 /* icudt79l.dat */,
 				457324066321B2CF970BA103 /* countries-strings */,
 				F1972E8CBA69ECA860CB5FA8 /* sound-strings */,
 				1907A850393D8332848FEFC0 /* symbols_watch */,
@@ -1943,7 +1943,7 @@
 				F9EACA34B4BC395422A4BB8F /* categories.txt in Resources */,
 				5596C32902900584DF3ACFB2 /* Images.xcassets in Resources */,
 				50FA061D43AFF8BA37D4548A /* twm_grid.json in Resources */,
-				D67C9D95E21624A9AC8F8101 /* icudt78l.dat in Resources */,
+				D67C9D95E21624A9AC8F8101 /* icudt79l.dat in Resources */,
 				CA3B101E464065452120BC87 /* countries-strings in Resources */,
 				32400D001B5C77BFA9C0F826 /* sound-strings in Resources */,
 				0476FDD7488004A576F897D9 /* Localizable.strings in Resources */,
