@@ -11,7 +11,7 @@
     <string name="download_maps">Xəritələri yüklə</string>
     <!-- Settings/Downloader - info for country when download fails -->
     <string name="download_has_failed">Yükləmə uğursuz oldu. Yenidən cəhd etmək üçün toxunun.</string>
-    <!-- Settings/Downloader - info for country which started downloading -->
+    <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
     <string name="downloading">Yüklənir…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometr</string>
@@ -33,7 +33,7 @@
     <string name="zoom_to_country">Xəritədə göstər</string>
     <!-- Message to display at the center of the screen when the country download has failed -->
     <string name="country_status_download_failed">Yükləmə uğursuz oldu</string>
-    <!-- Button text for the button under the country_status_download_failed message -->
+    <!-- Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". -->
     <string name="try_again">Yenidən cəhd et</string>
     <string name="about_menu_title">Organic Maps haqqında</string>
     <!-- Text in About screen -->
@@ -136,6 +136,10 @@
     <string name="category_hospital">Xəstəxana</string>
     <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
     <string name="category_toilet">Tualet</string>
+    <!-- Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! -->
+    <string name="category_shelter">Sığınacaq</string>
+    <!-- Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! -->
+    <string name="category_bicycle">Velosiped</string>
     <!-- Search category for post offices; any changes should be duplicated in categories.txt @category_post! -->
     <string name="category_post">Poçt</string>
     <!-- Search category for police; any changes should be duplicated in categories.txt @category_police! -->
@@ -929,6 +933,10 @@
     <string name="color_picker_hex_label">sRGB onaltılıq rəng kodu #</string>
     <!-- Tab label for the grid color picker mode -->
     <string name="color_picker_grid">Şəbəkə</string>
+    <!-- A menu item of a bookmarks list and a button of the route preview in the Android app: sends the list, or the route and its navigation, to the Wear OS app. -->
+    <string name="watch_send_list_android">Saata göndər</string>
+    <!-- Shown after a bookmarks list or a route was sent to the Wear OS app. -->
+    <string name="watch_list_sent_android">Saata göndərildi</string>
     <!-- Accessibility label for the voice-search mic button in the search bar -->
     <string name="voice_search">Səslə axtarış</string>
     <!-- Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair -->

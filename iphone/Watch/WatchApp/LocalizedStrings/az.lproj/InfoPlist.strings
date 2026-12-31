@@ -4,7 +4,7 @@
 
 
 /* Needed to explain why we require access to GPS coordinates when the app is active. */
-"NSLocationWhenInUseUsageDescription" = "Cari yerinizin müəyyən edilməsi marşrutun izlənməsi və son səyahət edilmiş yol seçimlərinin saxlanmasında istifadə olunur.";
+"NSLocationWhenInUseUsageDescription" = "Naviqasiya və son keçdiyiniz yolu trek kimi saxlamaq üçün məkanınızı müəyyən etmək lazımdır.";
 
 /* Apple Watch app, shown by the system when asking to read Health data: heart rate, steps and calories for the workout summaries. */
 "NSHealthShareUsageDescription" = "Məşq xülasələri üçün nəbz, addımlar və kalorilər.";

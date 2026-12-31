@@ -10,7 +10,7 @@
 "delete" = "Выдаліць";
 "download_maps" = "Спампаваць мапы";
 
-/* Settings/Downloader - info for country which started downloading */
+/* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
 "downloading" = "Спампоўванне…";
 
 /* Choose measurement on first launch alert - choose metric system button */
@@ -138,6 +138,12 @@
 
 /* Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! */
 "category_toilet" = "Прыбіральня";
+
+/* Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! */
+"category_shelter" = "Прытулак";
+
+/* Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! */
+"category_bicycle" = "Ровар";
 
 /* Search category for post offices; any changes should be duplicated in categories.txt @category_post! */
 "category_post" = "Пошта";
@@ -1224,6 +1230,12 @@
 
 /* Toast message shown when track colors are changed in category settings */
 "toast_tracks_color_changed" = "Колер трэкаў зменены";
+
+/* A menu item of a bookmarks list and a button of the route preview in the iPhone app: sends the list, or the route and its navigation, to the Apple Watch app. */
+"watch_send_list" = "Адправіць на Apple Watch";
+
+/* Shown after a bookmarks list or a route was sent to the Apple Watch app. */
+"watch_list_sent" = "Адпраўлена на Apple Watch";
 
 /* Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair */
 "choose_on_map" = "Выбраць на мапе";

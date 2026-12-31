@@ -251,7 +251,7 @@
     <string name="start_track_recording">錄製軌跡</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
     <string name="track_recording_title">軌跡記錄</string>
-    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <!-- Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. -->
     <string name="map">地圖</string>
 
     <!-- SECTION: Uncategorized -->
