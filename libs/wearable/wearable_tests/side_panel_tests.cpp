@@ -577,13 +577,10 @@ UNIT_TEST(SidePanel_Notice)
   }
   TEST_EQUAL(GetNotice({Rerouting, Lap}, near, true), None, ());
 
-  // Of passing only over a far turn; a lap from where the turn is not emphasised.
-  SidePanel::Turn const close{kNoticeTurnMeters, false}, far{kNoticeTurnMeters + 1, false};
-  for (auto const notice : {Daylight, PlaceAhead})
-  {
-    TEST_EQUAL(GetNotice({notice}, close), None, ());
-    TEST_EQUAL(GetNotice({notice}, far), notice, ());
-  }
+  // What was told stays until the turn is emphasised, however near it is.
+  SidePanel::Turn const close{kCloseTurnWalkMeters + 1, false};
+  for (auto const notice : {Lap, Daylight, PlaceAhead})
+    TEST_EQUAL(GetNotice({notice}, close), notice, ());
   TEST_EQUAL(GetNotice({Lap, Daylight}, close), Lap, ());
 
   for (auto const notice : order)

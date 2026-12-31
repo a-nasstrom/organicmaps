@@ -712,7 +712,7 @@ private struct LostPhoneQuestion: ViewModifier {
       }
       .onChange(of: isAsking.wrappedValue) { _, isAsking in
         if isAsking {
-          WKInterfaceDevice.current().play(.notification)
+          WristTaps.play(.notification)
         }
       }
   }
@@ -1025,7 +1025,7 @@ final class LongPress: ObservableObject {
       withAnimation(.linear(duration: Self.duration - Self.ringDelay)) { progress = 1 }
       try? await Task.sleep(for: .seconds(Self.duration - Self.ringDelay))
       guard !Task.isCancelled else { return }
-      WKInterfaceDevice.current().play(.click)
+      WristTaps.click()
       hasFired = true
       task = nil
       ringLocation = nil

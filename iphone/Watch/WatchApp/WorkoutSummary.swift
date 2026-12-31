@@ -640,7 +640,7 @@ struct WorkoutSummaryScreen: View {
             let trackName = place.isEmpty ? summary.start.formatted(date: .long, time: .shortened)
               : "\(place) • \(summary.start.formatted(date: .abbreviated, time: .omitted))"
             library.save(parts: summary.parts, name: trackName)
-            WKInterfaceDevice.current().play(.success)
+            WristTaps.play(.success)
             navigator.arrival = nil
           } label: {
             MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")

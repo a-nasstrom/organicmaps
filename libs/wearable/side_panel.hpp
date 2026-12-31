@@ -258,7 +258,7 @@ enum class Notice : uint8_t
   Lap,
   // A mark dropped: the answer to the user's press.
   Mark,
-  // Of passing: not over a turn within kNoticeTurnMeters either.
+  // Of passing: they begin by MayTellPassing.
   Daylight,
   PlaceAhead,
 };

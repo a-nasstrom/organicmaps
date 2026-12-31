@@ -41,23 +41,27 @@ class AheadTest {
         assertTrue(AheadPoint.readAll(ByteArray(0)).isEmpty())
     }
 
+    /** Which one is the core's choice (route_ahead::GetNearPlace, its tests): among the places only, each once. */
     @Test
     fun eachPlaceIsToldOnceAsItComesNear() {
-        val ahead = Ahead(all)
-        assertNull(ahead.cameNear(150.0))
-        assertEquals(water, ahead.cameNear(210.0))
-        assertNull(ahead.cameNear(220.0))
-        assertEquals(peak, ahead.cameNear(405.0))
-        // The stops have their own notice.
-        assertNull(ahead.cameNear(650.0))
-    }
-
-    @Test
-    fun aPlacePassedByAJumpIsNotTold() {
-        val ahead = Ahead(all)
-        assertNull(ahead.cameNear(700.0))
-        assertNull(ahead.cameNear(280.0))
-        assertEquals(toilets, ahead.cameNear(850.0))
+        val asked = mutableListOf<Pair<List<Double>, Int>>()
+        var near = 0
+        val ahead =
+            Ahead(all) { meters, first, _ ->
+                asked += meters.toList() to first
+                near
+            }
+        assertEquals(water, ahead.takeNear(210.0))
+        near = -1
+        assertNull(ahead.takeNear(220.0))
+        // One passed untold is left out.
+        near = 2
+        assertEquals(toilets, ahead.takeNear(850.0))
+        near = -1
+        assertNull(ahead.takeNear(860.0))
+        // The stops and the finish have their own notices.
+        val places = listOf(300.0, 500.0, 900.0, 1100.0, 1300.0)
+        assertEquals(listOf(places to 0, places to 1, places to 1, places to 3), asked)
     }
 
     @Test

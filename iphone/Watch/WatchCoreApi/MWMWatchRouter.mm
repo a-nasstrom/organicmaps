@@ -989,6 +989,16 @@ struct PlannedRoute
   return wearable::GetAscentBetween(d, c, from, to);
 }
 
++ (NSNumber *)nearPlaceOf:(NSArray<NSNumber *> *)routeMeters first:(NSInteger)first passed:(double)passed
+{
+  std::vector<double> meters;
+  meters.reserve(routeMeters.count);
+  for (NSNumber * place in routeMeters)
+    meters.push_back(place.doubleValue);
+  auto const near = wearable::route_ahead::GetNearPlace(meters, static_cast<size_t>(first), passed);
+  return near ? @(*near) : nil;
+}
+
 + (double)ascentLeftWithDistances:(NSArray<NSNumber *> *)distances
                        cumAscents:(NSArray<NSNumber *> *)cumAscents
                            passed:(double)passed

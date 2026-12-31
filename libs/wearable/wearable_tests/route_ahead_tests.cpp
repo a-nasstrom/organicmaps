@@ -49,6 +49,24 @@ UNIT_TEST(RouteAhead_MarksStopsFinish)
   TEST(FindAhead(framework.GetDataSource(), {At(0, 0)}, marks, {}, StringUtf8Multilang::kDefaultCode).empty(), ());
 }
 
+UNIT_TEST(RouteAhead_NearPlace)
+{
+  std::vector<double> const places = {300, 330, 900};
+  TEST(!GetNearPlace(places, 0, 199), ());
+  TEST_EQUAL(GetNearPlace(places, 0, 200), 0, ());
+  // Two near at once: one after the other, the second as soon as the first is told.
+  TEST_EQUAL(GetNearPlace(places, 0, 250), 0, ());
+  TEST_EQUAL(GetNearPlace(places, 1, 250), 1, ());
+  TEST(!GetNearPlace(places, 2, 250), ());
+  // Not told in time (a close turn): left out once passed, the next one is still told.
+  TEST_EQUAL(GetNearPlace(places, 0, 319), 0, ());
+  TEST_EQUAL(GetNearPlace(places, 0, 320), 1, ());
+  TEST(!GetNearPlace(places, 0, 360), ());
+  // A jump over some of them.
+  TEST_EQUAL(GetNearPlace(places, 0, 850), 2, ());
+  TEST(!GetNearPlace({}, 0, 0), ());
+}
+
 // On the real map: a walk through Klagenfurt's west finds the map's places along it, each within the corridor,
 // ordered, the time by the route's.
 UNIT_TEST(RouteAhead_RealMap)

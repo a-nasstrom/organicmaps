@@ -14,6 +14,7 @@ set(SRC
   app/organicmaps/wear/core/WearMap.hpp
   app/organicmaps/wear/core/WearMapJni.cpp
   app/organicmaps/wear/core/WearMetricsJni.cpp
+  app/organicmaps/wear/core/WearNoticeJni.cpp
   app/organicmaps/wear/core/WearPlatform.cpp
   app/organicmaps/wear/core/WearPlatform.hpp
   app/organicmaps/wear/core/WearRestJni.cpp
