@@ -233,11 +233,20 @@ UNIT_CLASS_TEST(RoutingPreferenceFixture, KeptGraphGivesTheSameRoutes)
     TEST_EQUAL(Calculate(router, result), RouterResultCode::NoError, ());
     return Route(result.GetActive());
   };
-  auto const mwmId = m_data.GetMwmIdByCountryFile(platform::CountryFile("Germany"));
+  auto const cancel = [](IndexRouter & router)
+  {
+    RouterDelegate delegate;
+    delegate.Cancel();
+    RoutesResult result;
+    TEST_EQUAL(Calculate(router, result, delegate), RouterResultCode::Cancelled, ());
+  };
+  platform::CountryFile const country("Germany");
   for (auto const vehicle : {VehicleType::Pedestrian, VehicleType::Bicycle, VehicleType::Car})
   {
     auto kept = Router(vehicle);
     kept->KeepGraph(true);
+    // Cancelled before a map is taken.
+    cancel(*kept);
     // One after another, with the roads to avoid changed between them.
     for (auto const options : {0, 0, int(RoutingOptions::Ferry), 0})
     {
@@ -251,16 +260,23 @@ UNIT_CLASS_TEST(RoutingPreferenceFixture, KeptGraphGivesTheSameRoutes)
 
     auto const expected = calculate(*kept);
     // Cancelled when the graph is there already, as in the middle of a search.
-    RouterDelegate delegate;
-    delegate.Cancel();
-    RoutesResult cancelled;
-    TEST_EQUAL(Calculate(*kept, cancelled, delegate), RouterResultCode::Cancelled, (vehicle));
+    cancel(*kept);
     TEST_EQUAL(calculate(*kept).GetPoly().GetPoints(), expected.GetPoly().GetPoints(), (vehicle));
 
     if (vehicle != VehicleType::Car)
       continue;
+    // A map updated meanwhile: the next build is by the new version.
+    auto const oldId = m_data.GetMwmIdByCountryFile(country);
+    auto const & file = oldId.GetInfo()->GetLocalFile();
+    TEST_EQUAL(m_data.RegisterMap({file.GetDirectory(), country, file.GetVersion() + 1}).second,
+               MwmSet::RegResult::Success, ());
+    TEST_EQUAL(oldId.GetInfo()->GetStatus(), MwmInfo::STATUS_MARKED_TO_DEREGISTER, ());
+    TEST_EQUAL(calculate(*kept).GetPoly().GetPoints(), expected.GetPoly().GetPoints(), ());
+    TEST_EQUAL(oldId.GetInfo()->GetStatus(), MwmInfo::STATUS_DEREGISTERED, ());
+
     // A map removed meanwhile serves until the graph is let go, and no longer.
-    m_data.DeregisterMap(platform::CountryFile("Germany"));
+    auto const mwmId = m_data.GetMwmIdByCountryFile(country);
+    m_data.DeregisterMap(country);
     TEST_EQUAL(calculate(*kept).GetPoly().GetPoints(), expected.GetPoly().GetPoints(), ());
     TEST_EQUAL(mwmId.GetInfo()->GetStatus(), MwmInfo::STATUS_MARKED_TO_DEREGISTER, ());
     kept->KeepGraph(false);

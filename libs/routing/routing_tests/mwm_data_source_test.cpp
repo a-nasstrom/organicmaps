@@ -40,6 +40,7 @@ UNIT_TEST(MwmDataSource_MapUpdatedDuringRouting)
 
   MwmDataSource mwmDataSource(dataSource, numMwmIds);
   TEST_EQUAL(mwmDataSource.GetNumMwmId(id1), numId, ());
+  TEST(!mwmDataSource.HasOutdatedHandles(), ());
 
   auto const [id2, result] = dataSource.RegisterMap(file2);
   TEST_EQUAL(result, MwmSet::RegResult::Success, ());
@@ -48,6 +49,7 @@ UNIT_TEST(MwmDataSource_MapUpdatedDuringRouting)
   // The taken version stays until FreeHandles.
   TEST_EQUAL(mwmDataSource.GetMwmId(numId), id1, ());
   TEST_EQUAL(mwmDataSource.GetHandle(id1).GetId(), id1, ());
+  TEST(mwmDataSource.HasOutdatedHandles(), ());
 
   // Features of the new version (e.g. snapped edges) can't be read with the old handle.
   TEST_THROW(mwmDataSource.GetNumMwmId(id2), RoutingException, ());
@@ -56,6 +58,7 @@ UNIT_TEST(MwmDataSource_MapUpdatedDuringRouting)
   mwmDataSource.FreeHandles();
   TEST_EQUAL(mwmDataSource.GetMwmId(numId), id2, ());
   TEST_EQUAL(mwmDataSource.GetNumMwmId(id2), numId, ());
+  TEST(!mwmDataSource.HasOutdatedHandles(), ());
   TEST_EQUAL(mwmDataSource.GetHandle(id2).GetId(), id2, ());
 }
 
@@ -88,7 +91,11 @@ UNIT_TEST(MwmDataSource_CancelledCalculationTakesNoNewHandles)
   TEST_THROW(mwmDataSource.GetHandle(worldId), RoutingException, ());
   TEST_THROW(mwmDataSource.GetSectionStatus(worldId, ROUTING_FILE_TAG), RoutingException, ());
 
-  // The next route calculation sets its own token.
+  // The next route calculation sets its own token, whether it keeps the handles or not.
+  mwmDataSource.ResetCancellable();
+  TEST(mwmDataSource.GetHandle(worldId).IsAlive(), ());
+  TEST_EQUAL(mwmDataSource.GetHandle(countryId).GetId(), id, ());
+  mwmDataSource.SetCancellable(cancellable);
   mwmDataSource.FreeHandles();
   TEST(mwmDataSource.GetHandle(worldId).IsAlive(), ());
 }

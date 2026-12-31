@@ -8,6 +8,7 @@
 #include "base/cancellable.hpp"
 #include "base/lru_cache.hpp"
 
+#include <algorithm>
 #include <map>
 #include <unordered_map>
 #include <utility>
@@ -72,6 +73,19 @@ public:
 
   /// A cancelled route calculation takes no new handles, see GetHandleSafe. FreeHandles resets |cancellable|.
   void SetCancellable(base::Cancellable const & cancellable) { m_cancellable = &cancellable; }
+
+  /// For the handles that outlive the calculation, which |cancellable| does not.
+  void ResetCancellable() { m_cancellable = nullptr; }
+
+  /// \returns true if a map was updated after its handle was taken. A deleted one still serves.
+  bool HasOutdatedHandles() const
+  {
+    return std::ranges::any_of(m_handles, [this](auto const & idAndHandle)
+    {
+      auto const & [numMwmId, handle] = idAndHandle;
+      return m_dataSource.GetMwmIdByCountryFile(m_numMwmIDs->GetFile(numMwmId)) != handle.GetId();
+    });
+  }
 
   void FreeHandles()
   {

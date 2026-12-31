@@ -432,7 +432,9 @@ void IndexRouter::ClearRouteCalculationState()
 {
   m_roadGraph.ClearState();
   m_directionsEngine->Clear();
-  if (!m_isGraphKept)
+  if (m_isGraphKept)
+    m_dataSource.ResetCancellable();
+  else
     m_dataSource.FreeHandles();
 }
 
@@ -529,6 +531,14 @@ RouterResultCode IndexRouter::CalculateRoute(Checkpoints const & checkpoints, m2
 
   try
   {
+    // The kept graph is of the map's previous version.
+    if (m_dataSource.HasOutdatedHandles())
+    {
+      ClearCachedRoutes();
+      m_keptLoader.reset();
+      m_dataSource.FreeHandles();
+    }
+
     auto const submitted = delegate.GetRoutingOptions();
     auto const options = submitted ? *submitted : RoutingOptions::LoadFromSettings(m_vehicleType);
     auto const preferences = RoutePreferences::LoadFromSettings(m_vehicleType);
