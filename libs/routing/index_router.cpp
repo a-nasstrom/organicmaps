@@ -1729,7 +1729,9 @@ bool IndexRouter::PointsOnEdgesSnapping::FindBestSegments(m2::PointD const & che
       continue;
     }
     bestEdgesRadiusM = radiusM;
-    if (bestSegmentIsAlmostCodirectional || bestEdges.size() >= kMinRoadCandidates)
+    // The way under the checkpoint is the one to take: no other is looked for.
+    bool const isOnWay = (isOutgoing ? m_startOnWay : m_finishOnWay).has_value();
+    if (bestSegmentIsAlmostCodirectional || isOnWay || bestEdges.size() >= kMinRoadCandidates)
       break;
   }
 
