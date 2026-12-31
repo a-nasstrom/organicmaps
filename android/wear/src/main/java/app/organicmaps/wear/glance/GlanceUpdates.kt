@@ -1,27 +1,37 @@
 package app.organicmaps.wear.glance
 
+import android.content.ComponentName
 import android.content.Context
 import android.os.SystemClock
 import androidx.wear.tiles.TileService
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import app.organicmaps.wear.route.FaceContent
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Outing
 import app.organicmaps.wear.route.Standing
 import java.util.concurrent.TimeUnit
 
-/** Tells the system that the tile has something new to show; it then asks for it. */
-internal class GlanceUpdates(private val navigator: Navigator, askTile: () -> Unit) {
+/** Tells the system that the watch face and the tile have something new to show; it then asks for it. */
+internal class GlanceUpdates(private val navigator: Navigator, askFace: () -> Unit, askTile: () -> Unit) {
     constructor(context: Context, navigator: Navigator) : this(
         navigator,
+        { askFace(context, MapComplicationService::class.java) },
         { TileService.getUpdater(context).requestUpdate(OutingTileService::class.java) },
-    )
+    ) {
+        askFace(context, RecordComplicationService::class.java)
+    }
 
-    /** The system asks for a tile once in 20 seconds. */
+    /** The system takes a new complication once in five minutes on average. */
+    val face = Place(TimeUnit.MINUTES.toMillis(5), askFace)
+
+    /** And asks for a tile once in 20 seconds. */
     val tile = Place(TimeUnit.SECONDS.toMillis(20), askTile)
     private var wasAutoPaused = false
 
     init {
-        // At each launch: the outing of an app the system killed is there still.
+        // At each launch: a tap does nothing on what was given before a force stop, and the outing of an app the system
+        // killed is there still.
+        askFace()
         askTile()
     }
 
@@ -33,10 +43,11 @@ internal class GlanceUpdates(private val navigator: Navigator, askTile: () -> Un
         val isResumed = wasAutoPaused && !isAutoPaused
         wasAutoPaused = isAutoPaused
         val content = FaceContent.of(outing, System.currentTimeMillis())
+        face.update(content, isResumed)
         tile.update(content, isResumed)
     }
 
-    /** A place that shows it, not oftener than each [stepMs]. */
+    /** One of the two that show it, not oftener than each [stepMs]. */
     inner class Place(private val stepMs: Long, private val ask: () -> Unit) {
         private var shown: FaceContent = FaceContent.Rest
         private var shownAt = 0L
@@ -74,5 +85,8 @@ internal class GlanceUpdates(private val navigator: Navigator, askTile: () -> Un
         /** How long a content is shown without a newer one: not longer after the system killed the app. */
         val VALID_MS = TimeUnit.MINUTES.toMillis(15)
         private val KEEP_MS = TimeUnit.MINUTES.toMillis(10)
+
+        private fun askFace(context: Context, service: Class<*>) =
+            ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, service)).requestUpdateAll()
     }
 }

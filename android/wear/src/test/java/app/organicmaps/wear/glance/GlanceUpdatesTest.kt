@@ -16,10 +16,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 
-/** How often the system is told of something new for the tile. */
+/** How often the system is told of something new for the watch face and the tile. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class GlanceUpdatesTest {
+    private var faces = 0
     private var tiles = 0
     private val workout = mock(Workout::class.java).also {
         `when`(it.type).thenReturn(RouteType.PEDESTRIAN)
@@ -31,11 +32,12 @@ class GlanceUpdatesTest {
         `when`(it.type).thenReturn(RouteType.PEDESTRIAN)
         `when`(it.phase).thenReturn(Navigator.Phase.IDLE)
     }
-    private val updates = GlanceUpdates(navigator, { tiles++ })
+    private val updates = GlanceUpdates(navigator, { faces++ }, { tiles++ })
 
     @Before
     fun launched() {
-        assertSent(1)
+        assertSent(1, 1)
+        faces = 0
         tiles = 0
     }
 
@@ -51,65 +53,68 @@ class GlanceUpdatesTest {
         updates.update()
     }
 
-    private fun assertSent(tiles: Int) = assertEquals(tiles, this.tiles)
+    private fun assertSent(faces: Int, tiles: Int) = assertEquals(faces to tiles, this.faces to this.tiles)
 
     @Test
     fun nothingAtRest() {
         repeat(3) { later(3600, 0.0) }
-        assertSent(0)
+        assertSent(0, 0)
     }
 
     @Test
     fun onlyTheStartAndTheEndWhenNotThere() {
         follow(true)
         later(0, 600.0)
-        assertSent(1)
+        assertSent(1, 1)
         repeat(5) { later(600, 600.0 * it) }
-        assertSent(1)
+        assertSent(1, 1)
         follow(false)
         later(1, 0.0)
-        assertSent(2)
+        assertSent(2, 2)
     }
 
     @Test
-    fun atItsOwnPace() {
+    fun eachAtItsOwnPace() {
         follow(true)
         later(0, 600.0)
+        updates.face.asked()
         updates.tile.asked()
         later(10, 1200.0)
-        assertSent(1)
+        assertSent(1, 1)
         later(20, 1200.0)
-        assertSent(2)
+        assertSent(1, 2)
+        later(300, 1200.0)
+        assertSent(2, 2)
     }
 
     @Test
     fun theSameIsKeptAlive() {
         follow(true)
         later(0, 600.0)
-        updates.tile.asked()
+        updates.face.asked()
         later(300, 600.0)
-        assertSent(1)
+        assertSent(1, 1)
         later(300, 600.0)
-        assertSent(2)
+        assertSent(2, 1)
     }
 
     @Test
     fun theArrivalAtOnceAfterAPauseOfAnyKind() {
         follow(true)
         later(0, 600.0)
-        updates.tile.asked()
+        updates.face.asked()
         pause(Workout.WorkoutPause.BY_ITSELF)
         later(10, 1200.0)
-        assertSent(1)
+        assertSent(1, 1)
         pause(null)
-        later(1, 1200.0)
-        assertSent(2)
+        later(10, 1200.0)
+        assertSent(2, 1)
         pause(Workout.WorkoutPause.BY_USER)
-        later(1, 1200.0)
-        assertSent(3)
+        later(10, 1200.0)
+        assertSent(3, 1)
         pause(null)
-        later(1, 1200.0)
-        assertSent(4)
+        later(10, 1200.0)
+        assertSent(4, 1)
     }
 
     private fun pause(by: Workout.WorkoutPause?) {

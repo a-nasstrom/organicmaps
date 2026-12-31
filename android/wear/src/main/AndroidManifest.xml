@@ -89,6 +89,41 @@
     </service>
 
     <service
+      android:name=".glance.MapComplicationService"
+      android:exported="true"
+      android:icon="@drawable/ic_map"
+      android:label="@string/map"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT,ICON" />
+      <!-- Told of the changes by GlanceUpdates. -->
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="0" />
+    </service>
+
+    <service
+      android:name=".glance.RecordComplicationService"
+      android:exported="true"
+      android:icon="@drawable/ic_record"
+      android:label="@string/start_track_recording"
+      android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data
+        android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+        android:value="ICON,SHORT_TEXT" />
+      <meta-data
+        android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+        android:value="0" />
+    </service>
+
+    <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"
       android:foregroundServiceType="dataSync"
       tools:node="merge" />

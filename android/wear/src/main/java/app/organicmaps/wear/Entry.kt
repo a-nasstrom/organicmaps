@@ -1,5 +1,6 @@
 package app.organicmaps.wear
 
+import android.content.Context
 import android.content.Intent
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.WorkoutKind
@@ -16,6 +17,8 @@ internal enum class Entry {
     RECORD,
     MAP,
     ;
+
+    fun intent(context: Context): Intent = Intent(context, MapActivity::class.java).putExtra(EXTRA, name)
 
     /** What to record, null for nothing: an outing, one to recover too, and a countdown are only seen. */
     fun kind(navigator: Navigator): WorkoutKind? = when {

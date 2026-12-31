@@ -1610,6 +1610,9 @@ What the user sees:
 - The tile at rest: "Start", two green buttons, a walk and a ride, and a gray one of the map.
 - The tile in an outing: the finish's name, a ring of the way done with a flag in it and the arrival; a recording: its
   sign. A tap opens the app.
+- On the watch face "Map": the map's sign, on a route a ring with the flag and the arrival; where the face has a wide
+  place, the finish's name above the arrival. A tap opens the app.
+- On the watch face "Record Track": always the same sign; a tap begins a recording of the kind last chosen there.
 - Whatever is begun there has the [countdown](#countdown-before-the-start).
 
 Rules:
@@ -1632,6 +1635,8 @@ Rules:
 - The user's pause is its sign and word in place of the flag and the arrival, which is not known then; the ring stays.
   An auto-pause, a lost position and being off the route change nothing: the ongoing activity tells of them. On a
   route rebuilt from the position the ring begins anew, as the app's own.
+- A place on the face for a sign with a text gets a word under it ("Map", "Start", "Paused") if it has six
+  characters at most, else the sign alone.
 - A new content is sent at once for a start, an end, a pause of the user and another route; else for an arrival changed
   by two minutes or a twentieth of the route done, once in five minutes for the face and in 20 seconds for the tile. An
   arrival that moved on during a pause of any kind goes at once after it.
@@ -1639,15 +1644,16 @@ Rules:
   without ours. No timer of its own: it goes with the workout's and the guidance's updates.
 - An outing is shown for 15 minutes without news and is sent again after 10: left by an app the system killed, it goes
   to the state at rest by itself, at the app's next launch at once.
-- Each launch asks the system once for the tile.
+- Each launch asks the system once for all of them: after a force stop a tap on the face does nothing till then.
 - The tile has one look, dark, whatever the map's. At rest neither the core nor a map or the location is touched.
 
 Core: none.
 
 Wear OS: `Entry.kt` (the extra `open`: `WALK`, `RIDE`, `RECORD`, `MAP`), `MapActivity.open`, `AppSession.open`,
-`Outing.kt`, `FaceContent.kt`; `glance/`: `OutingTileService`,
-`FaceTexts` (the words of all of them), `GlanceUpdates` (when to send). Closed and opened again at once, the app has two
-screens for a moment: only the newer one owns the session (`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`,
+`Outing.kt`, `FaceContent.kt`; `glance/`: `OutingTileService`, `MapComplicationService`, `RecordComplicationService`,
+`FaceTexts` (the words of all of them), `GlanceUpdates` (when to send). A sign alone is `ICON` in the manifest: the
+system does not know the library's `MONOCHROMATIC_IMAGE` there. Closed and opened again at once, the app has two screens
+for a moment: only the newer one owns the session (`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`,
 `FaceContentTest`, `FaceTextsTest`, `GlanceUpdatesTest`, `GlanceServicesTest`; by hand
 `adb shell am start -n app.organicmaps.debug/app.organicmaps.wear.MapActivity --es open WALK`, also right after Back.
 
