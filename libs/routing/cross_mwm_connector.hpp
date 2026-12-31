@@ -289,7 +289,7 @@ private:
     connector::WeightsLoadState m_loadState = connector::WeightsLoadState::Unknown;
     uint64_t m_offset = 0;
     WeightT m_granularity = 0;
-    uint16_t m_version;
+    uint16_t m_version = 0;
 
     coding::SparseVector<WeightT> m_v1;
 
@@ -306,6 +306,10 @@ private:
 
     bool Get(uint32_t idx, WeightT & weight) const
     {
+      // No way between the borders of the map, so no section with the weights.
+      if (Empty())
+        return false;
+
       if (m_version < 2)
         if (m_v1.Has(idx))
         {

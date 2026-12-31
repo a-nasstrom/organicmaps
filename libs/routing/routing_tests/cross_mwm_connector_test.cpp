@@ -345,4 +345,26 @@ UNIT_TEST(CMWMC_WeightsSerialization)
   TestWeightsSerialization<base::GeoObjectId>();
   TestWeightsSerialization<TransitId>();
 }
+
+// No enter of the map is connected with its exits, so there are no weights in the section.
+UNIT_TEST(CMWMC_NoWeights)
+{
+  vector<uint8_t> buffer;
+  {
+    CrossMwmConnectorBuilderEx<base::GeoObjectId> builder;
+    builder.AddTransition(base::MakeOsmWay(100ULL), 10, 1, kCarMask, 0 /* oneWayMask */, true /* forwardIsEnter */);
+    builder.PrepareConnector(VehicleType::Car);
+    builder.FillWeights([](Segment const &, Segment const &) { return connector::kNoRoute; });
+    MemWriter<vector<uint8_t>> writer(buffer);
+    builder.Serialize(writer);
+  }
+
+  MemReader reader(buffer.data(), buffer.size());
+  CrossMwmBuilderTestFixture<base::GeoObjectId> test;
+  test.builder.DeserializeTransitions(VehicleType::Car, reader);
+
+  TEST(test.connector.WeightsWereLoaded(), ());
+  TEST(!test.connector.HasWeights(), ());
+  TestOutgoingEdges(test.connector, Segment(kTestMwmId, 10, 1, true /* forward */), {});
+}
 }  // namespace cross_mwm_connector_test
