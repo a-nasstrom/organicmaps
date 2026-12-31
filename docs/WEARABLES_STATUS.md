@@ -53,7 +53,6 @@ is. The details are in the documents it links:
 
 ### What the steps left open
 
-- Step 2: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code).
 - Step 5: a run preset (no running workout yet); values formatted by the platforms, not by the core.
 - Step 4: the Control Center control waits for step 13's widget extension.
 - Checked only in the simulator, a real watch needed: the route saved in Health (step 1), Double Tap and

@@ -55,6 +55,7 @@ set(SRC
   route_generator_tests.cpp
   tile_plan_tests.cpp
   tilt_tests.cpp
+  track_hints_tests.cpp
   trails_tests.cpp
   user_layer_tests.cpp
   voice_notices_tests.cpp

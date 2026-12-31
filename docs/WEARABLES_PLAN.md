@@ -288,7 +288,7 @@ apps show it, the look and the way told apart.
 |---|---|
 | 0 | done: specs of the guidance, stops, wrong way, the position on the route, rerouting, tracks, back to start, the compass, marks, the GPS simulator |
 | 1 | done: `WorkoutRouteFilter`, the route saved with `HKWorkoutRouteBuilder`; checked in the simulator without Health access (the save itself needs Health allowed: on a real watch) |
-| 2 | done: off the route for sure (10 s, moved, accuracy gate, hysteresis), alerts with pauses, the point ahead to rejoin with an arrow, the rebuild from it, 20 m for "turn around"; after a study of the navigators' code. Not done: fewer taps at bends of tracks (the phone's `TrackRouter`, shared code) |
+| 2 | done: off the route for sure (10 s, moved, accuracy gate, hysteresis), alerts with pauses, the point ahead to rejoin with an arrow, the rebuild from it, 20 m for "turn around"; after a study of the navigators' code; no taps at mere bends of tracks (`track_hints.hpp`) |
 | — | done after step 2: `wearable_gps_simulator`, drifting positions for the watch simulator; the approach to a far start (route from a chosen start, a track, a trail) apart from the route, guided first, the workout from the route's start by default; Health access asked again or where to allow it; the position and the map's turn gliding on a bright screen |
 | — | done after step 2: frames moved by the compositor (8 frames instead of 110 on a walk), the gliding return to the position, the compass's beam at a standing dot, Always On without the map (the next turn and the minutes left, drawn each second near a turn, else every 10 s) |
 | 3 | done: the edge of the maps on the watch at every zoom, the maps a route needs (the phone's AbsentRegionsFinder) with Download All and the route built when they arrive, the maps a track leaves in the overview, notes before the location and motion requests as before Health |
@@ -481,7 +481,7 @@ replay gives the same numbers:
 | W6–W7 | left | Wear OS glanceables and the release |
 | 18 | later | workout analysis, after all of the above |
 
-Older debts, when their area is touched: fewer taps at bends of tracks; a grade scale for short rides; round trips
+Older debts, when their area is touched: a grade scale for short rides; round trips
 that look alike on flat ground; a run preset.
 
 ### F. Upstream
