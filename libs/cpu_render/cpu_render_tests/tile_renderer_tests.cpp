@@ -161,6 +161,8 @@ UNIT_TEST(OutdoorPlaces_ByTypes)
   // A stop's shelter.
   TEST(!get({{"amenity", "shelter", "public_transport"}}), ());
   TEST(!get({{"amenity", "shelter"}, {"highway", "bus_stop"}}), ());
+  // None to rest in.
+  TEST(!get({{"amenity", "shelter", "bomb_shelter"}}), ());
 }
 
 UNIT_TEST(OutdoorPlaces_Passes)

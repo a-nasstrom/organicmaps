@@ -30,6 +30,7 @@ public:
     add({"amenity", "shelter"}, OutdoorPlace::Shelter);
     add({"amenity", "shelter", "basic_hut"}, OutdoorPlace::Hut);
     add({"amenity", "shelter", "public_transport"}, {});
+    add({"amenity", "shelter", "bomb_shelter"}, {});
     add({"highway", "bus_stop"}, {});
     add({"public_transport", "platform"}, {});
     add({"tourism", "alpine_hut"}, OutdoorPlace::Hut);
