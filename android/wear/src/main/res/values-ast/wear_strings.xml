@@ -69,6 +69,7 @@
     <string name="length">Llonxitú</string>
     <string name="share_my_location">Compartir el mio allugamientu</string>
     <string name="prefs_group_network">Rede</string>
+    <string name="prefs_group_route">Navegación</string>
     <string name="placepage_distance">Distancia</string>
     <string name="search_show_on_map">Ver nel mapa</string>
     <!-- Menu button -->
