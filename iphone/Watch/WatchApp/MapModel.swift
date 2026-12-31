@@ -2186,6 +2186,12 @@ final class MapModel: NSObject, ObservableObject {
   private let positionMarker = WatchPositionMarker()
   /// The glides and the return to the position, at the screen's rate while any goes on.
   private var animation: Task<Void, Never>?
+  /// The time of its last step.
+  private var steppedAt: TimeInterval = 0
+  /// While nothing it moves would be seen, on the way to this aim.
+  private var glidePause: (end: Task<Void, Never>, aim: WatchGlideAim)?
+  /// On the screen now.
+  private var drawnPicture: WatchGlidePicture?
 
   /// Back to the position: the camera goes from where the map was over the seconds.
   private struct Returning {
@@ -2257,15 +2263,33 @@ final class MapModel: NSObject, ObservableObject {
 
   /// Behind a dialog all wait for the map (restChanged).
   private func startAnimating() {
-    guard animation == nil, !powerPlan.mapRests else { return }
+    guard !powerPlan.mapRests else { return }
+    guard animation == nil else {
+      // Something else to glide to, asked by hand too: from now on.
+      if let glidePause {
+        glidePause.end.cancel()
+        steppedAt = ProcessInfo.processInfo.systemUptime
+      }
+      return
+    }
+    steppedAt = ProcessInfo.processInfo.systemUptime
+    glidePause = nil
     animation = Task { @MainActor [weak self] in
-      var last = ProcessInfo.processInfo.systemUptime
       while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(Constants.animationStep))
+        if let pause = self?.glidePause {
+          await pause.end.value
+        } else {
+          try? await Task.sleep(for: .seconds(Constants.animationStep))
+        }
         guard let self, !Task.isCancelled else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        let glided = stepShown(seconds: now - last)
-        last = now
+        if let pause = glidePause {
+          glidePause = nil
+          passPause(until: now - Constants.animationStep, aim: pause.aim)
+        }
+        let glided = stepShown(seconds: now - steppedAt)
+        steppedAt = now
+        let isReturning = returning != nil
         let returned = (returnProgress ?? 1) >= 1
         if isFollowing, let shownPosition {
           center = followedCenter(of: shownPosition)
@@ -2273,10 +2297,17 @@ final class MapModel: NSObject, ObservableObject {
         if returned {
           returning = nil
         }
-        cameraDidMove()
-        if glided, returned {
+        let isLast = glided && returned
+        // The way back is of the user's hand: at the full rate, as a drag.
+        if isLast || isReturning || isGlideSeen {
+          cameraDidMove()
+        } else {
+          updateNorth()
+        }
+        if isLast {
           break
         }
+        pauseGlide()
       }
       guard let self, !Task.isCancelled else { return }
       animation = nil
@@ -2298,32 +2329,97 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
+  /// What the glides have come to.
+  private var glidePicture: WatchGlidePicture {
+    let camera = camera
+    let position = myLocation == nil ? resumedAt : shownPosition ?? shownCoordinate
+    return WatchGlidePicture(center: camera.center, zoom: camera.zoom, heading: camera.heading,
+                             centerOffsetPx: camera.centerOffsetPx, tilt: camera.tilt,
+                             position: position ?? kCLLocationCoordinate2DInvalid,
+                             latestPosition: shownCoordinate ?? position ?? kCLLocationCoordinate2DInvalid,
+                             mark: positionMarker.mark(in: view), isDimmed: ObjCBool(myLocation == nil || isPositionLost))
+  }
+
+  /// Something has moved by what can be seen since the last picture drawn: a step of a trembling wrist mostly moves the
+  /// arrow by a small part of a pixel.
+  private var isGlideSeen: Bool {
+    guard let map, let drawnPicture else { return true }
+    return WatchPositionMarker.isShiftSeen(from: drawnPicture, to: glidePicture, screen: glideScreen(map))
+  }
+
+  private func glideScreen(_ map: MWMWatchMap) -> WatchGlideScreen {
+    WatchGlideScreen(size: sizePx, pxPerPoint: scale, tileSize: map.tileSizePx)
+  }
+
+  /// What the glides go by until any news.
+  private var glideAim: WatchGlideAim {
+    WatchGlideAim(isOuting: ObjCBool(isOuting), isHeadingUp: ObjCBool(turnsWithUser),
+                  isFollowing: ObjCBool(isFollowing), isMapTurned: ObjCBool(isMapTurned), mapHeading: mapHeading,
+                  routeCourse: routeCourse, view: view)
+  }
+
+  /// No steps until the next one that shows something (wearable::GetGlidePause): most of what a glide costs is waking.
+  /// Not while something else moves the map.
+  private func pauseGlide() {
+    guard let map, let drawnPicture, returning == nil, !isDragging, zoomAnimation == nil, offsetGlide == nil,
+          slide == nil, shownTilt == tilt else { return }
+    let aim = glideAim
+    let seconds = positionMarker.pause(after: glidePicture, drawn: drawnPicture, heading: positionHeading, aim: aim,
+                                       screen: glideScreen(map))
+    guard seconds > 0 else { return }
+    glidePause = (Task { try? await Task.sleep(for: .seconds(seconds + Constants.animationStep)) }, aim)
+  }
+
+  /// The glides at the time, as with a step at each frame of the pause: none of them would have been seen.
+  private func passPause(until time: TimeInterval, aim: WatchGlideAim) {
+    guard time > steppedAt else { return }
+    _ = glidePosition(seconds: time - steppedAt)
+    _ = glideHeading(seconds: time - steppedAt)
+    positionMarker.step(from: steppedAt, to: time, heading: positionHeading, aim: aim)
+    steppedAt = time
+  }
+
+  /// Before the compass or the GPS tells something new, or anything is drawn: the glide goes on from here at once.
+  private func endPause() {
+    guard animation != nil, let pause = glidePause else { return }
+    passPause(until: ProcessInfo.processInfo.systemUptime, aim: pause.aim)
+    pause.end.cancel()
+  }
+
   /// One step of the glide; true once the drawn values are at the latest ones.
   private func stepShown(seconds: TimeInterval) -> Bool {
-    let position = 1 - exp(-seconds / Constants.positionSmoothingSeconds)
-    let turn = 1 - exp(-seconds / Constants.turnSmoothingSeconds)
-    var done = true
-    if let target = shownCoordinate, let current = shownPosition {
-      let next = CLLocationCoordinate2D(latitude: current.latitude + (target.latitude - current.latitude) * position,
-                                        longitude: current.longitude + (target.longitude - current.longitude) * position)
-      let left = CLLocation(latitude: next.latitude, longitude: next.longitude)
-        .distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude))
-      shownPosition = left < 0.3 ? target : next
-      done = done && left < 0.3
-    } else {
-      shownPosition = shownCoordinate
-    }
+    var done = glidePosition(seconds: seconds)
     // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
     // them by its steps of 5°.
     updateMapHeading()
-    let (heading, headingDone) = Self.turn(shownMapHeading, toward: mapHeading, share: turn)
-    shownMapHeading = heading
+    let headingDone = glideHeading(seconds: seconds)
     let tilt = tilt
     shownTilt = fliesCamera ? MWMWatchMap.stepTilt(from: shownTilt, to: tilt, seconds: seconds) : tilt
     done = done && shownTilt == tilt
     aimMark()
     positionMarker.step(seconds: seconds)
     return done && headingDone && positionMarker.isSettled && positionHeading.isSettled
+  }
+
+  private func glidePosition(seconds: TimeInterval) -> Bool {
+    guard let target = shownCoordinate, let current = shownPosition else {
+      shownPosition = shownCoordinate
+      return true
+    }
+    let share = 1 - exp(-seconds / Constants.positionSmoothingSeconds)
+    let next = CLLocationCoordinate2D(latitude: current.latitude + (target.latitude - current.latitude) * share,
+                                      longitude: current.longitude + (target.longitude - current.longitude) * share)
+    let left = CLLocation(latitude: next.latitude, longitude: next.longitude)
+      .distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude))
+    shownPosition = left < 0.3 ? target : next
+    return left < 0.3
+  }
+
+  private func glideHeading(seconds: TimeInterval) -> Bool {
+    let share = 1 - exp(-seconds / Constants.turnSmoothingSeconds)
+    let (heading, isThere) = Self.turn(shownMapHeading, toward: mapHeading, share: share)
+    shownMapHeading = heading
+    return isThere
   }
 
   /// An outing began or ended: one begins without the direction of the last (wearable::PositionHeading::SetOuting).
@@ -2356,10 +2452,14 @@ final class MapModel: NSObject, ObservableObject {
     return ((angle + difference * share + 360).truncatingRemainder(dividingBy: 360), false)
   }
 
+  /// North up or with the user, a navigation unless asked otherwise, else as asked.
+  private var turnsWithUser: Bool {
+    isNavigating ? !isNorthUpNavigating : isHeadingUp
+  }
+
   private func updateMapHeading(force: Bool = false) {
-    // North up or with the user, a navigation unless asked otherwise, else as asked: on an outing the way the user goes,
-    // held while standing, without one along the compass (wearable::GetMapTurn, wearable::TurnMap).
-    let turnsWithUser = isNavigating ? !isNorthUpNavigating : isHeadingUp
+    // On an outing the way the user goes, held while standing, without one along the compass (wearable::GetMapTurn,
+    // wearable::TurnMap).
     let target = WatchHeading.turnMap(isOuting: isOuting, isHeadingUp: turnsWithUser, current: mapHeading,
                                       wayCourse: bearing, look: heading ?? -1, force: force)
     // Set once: each set would redraw the views watching it.
@@ -2390,7 +2490,11 @@ final class MapModel: NSObject, ObservableObject {
   /// Where the user goes: the last trusted course, held while standing; on the route, along it, as the phone's arrow.
   /// Negative before the first course.
   private var bearing: Double {
-    positionHeading.wayCourse(routeCourse: routeSnap.map { $0.isHeld ? -1 : $0.course } ?? -1)
+    positionHeading.wayCourse(routeCourse: routeCourse)
+  }
+
+  private var routeCourse: Double {
+    routeSnap.map { $0.isHeld ? -1 : $0.course } ?? -1
   }
 
   /// The recovered workout ended before a fix: its last position is no longer the user's.
@@ -2555,6 +2659,8 @@ final class MapModel: NSObject, ObservableObject {
   /// The last frame placed for the camera now, the position over it and the north.
   private func updateLayer() {
     guard let map, sizePx.width > 0 else { return }
+    // Something else is drawn, a new frame of the map: with what the glide has come to.
+    endPause()
     updateTilt()
     updateMark()
     let camera = camera
@@ -2618,6 +2724,12 @@ final class MapModel: NSObject, ObservableObject {
         : Constants.noPlacePx
     }
     updateScaleRing(camera, map: map)
+    updateNorth()
+    drawnPicture = glidePicture
+  }
+
+  /// The arrows of the guidance and the compass button have their own steps: with the map and the arrow at rest too.
+  private func updateNorth() {
     let north = -(heading ?? camera.heading)
     self.north.update(north)
     let face = isFollowing && isMapTurned ? CompassFace(north: north, shown: compassFace) : nil
@@ -2775,6 +2887,7 @@ final class MapModel: NSObject, ObservableObject {
         return
       }
     }
+    endPause()
     let isFirst = myLocation == nil
     myLocation = location
     positionMarker.setAccuracy(of: location)
@@ -3115,6 +3228,7 @@ extension MapModel: CLLocationManagerDelegate {
     let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
     Task { @MainActor in
       guard self.isHeadingRunning else { return }
+      self.endPause()
       self.positionHeading.addCompass(heading)
       self.updateMapHeading()
       self.moveShown()

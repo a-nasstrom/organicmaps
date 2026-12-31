@@ -45,7 +45,10 @@ internal class PositionHeading {
      * before the first one.
      */
     fun wayCourse(snap: NavigationState.Snap?): Double =
-        WearMapNative.nativeHeadingWayCourse(heading, snap?.takeUnless { it.isHeld }?.course ?: -1.0)
+        WearMapNative.nativeHeadingWayCourse(heading, routeCourse(snap))
+
+    /** The way the user goes along the route, negative off it. */
+    fun routeCourse(snap: NavigationState.Snap?): Double = snap?.takeUnless { it.isHeld }?.course ?: -1.0
 
     /** The snap while the guidance waits: none once the user goes another way than the route went there. */
     fun hold(snap: NavigationState.Snap?): NavigationState.Snap? =
@@ -81,6 +84,9 @@ internal class PositionHeading {
         lastWay = state[2]
         isSettled = state[3] != 0.0
     }
+
+    /** The core's heading at the time now, for the mark's glide (GlideNative). */
+    fun <T> read(block: (heading: Long, now: Double) -> T): T = block(heading, now())
 
     private fun now(): Double = SystemClock.elapsedRealtimeNanos() / NS_PER_S
 

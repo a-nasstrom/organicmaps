@@ -14,6 +14,7 @@ import app.organicmaps.wear.library.Bookmark
 import app.organicmaps.wear.map.MapModel
 import app.organicmaps.wear.map.MapRenderer
 import app.organicmaps.wear.map.metersBetween
+import app.organicmaps.wear.map.showAll
 import app.organicmaps.wear.protocol.WearWorkout
 import java.io.File
 import java.util.TimeZone

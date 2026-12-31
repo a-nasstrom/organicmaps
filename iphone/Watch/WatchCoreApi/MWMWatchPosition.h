@@ -305,6 +305,45 @@ NS_SWIFT_NAME(WatchPosition)
 
 @end
 
+/// What a glide of the map or of the position's mark shows at a moment (wearable::GlidePicture).
+typedef struct NS_SWIFT_NAME(WatchGlidePicture)
+{
+  /// The map, as -pointAtCoordinate: takes it.
+  CLLocationCoordinate2D center;
+  double zoom;
+  double heading;
+  CGPoint centerOffsetPx;
+  double tilt;
+  /// As drawn and where it glides to, invalid without a position.
+  CLLocationCoordinate2D position;
+  CLLocationCoordinate2D latestPosition;
+  MWMWatchPositionMark mark;
+  BOOL isDimmed;
+} MWMWatchGlidePicture;
+
+/// What a glide goes by until any news (wearable::GlideAim).
+typedef struct NS_SWIFT_NAME(WatchGlideAim)
+{
+  BOOL isOuting;
+  BOOL isHeadingUp;
+  BOOL isFollowing;
+  BOOL isMapTurned;
+  double mapHeading;
+  /// As -wayCourseOnRoute: takes it.
+  double routeCourse;
+  MWMWatchView view;
+} MWMWatchGlideAim;
+
+/// In pixels; `tileSize` is MWMWatchMap.tileSizePx.
+typedef struct NS_SWIFT_NAME(WatchGlideScreen)
+{
+  CGSize size;
+  double pxPerPoint;
+  double tileSize;
+} MWMWatchGlideScreen;
+
+@class MWMWatchHeading;
+
 /// Which mark is at the position and its glide to the latest one, as on Wear OS (wearable::PositionMarker): on an
 /// outing the arrow where the user goes, moving or standing; without one the dot and the arrow's tip where the watch
 /// looks, which grows into the arrow as an outing begins.
@@ -328,6 +367,22 @@ NS_SWIFT_NAME(WatchPositionMarker)
 /// The latest mark is shown.
 @property(nonatomic, readonly) BOOL isSettled;
 - (MWMWatchPositionMark)markInView:(MWMWatchView)view NS_SWIFT_NAME(mark(in:));
+/// Whether what is on the screen moves by what can be seen from the drawn picture to the next one
+/// (wearable::IsShiftSeen).
++ (BOOL)isShiftSeenFrom:(MWMWatchGlidePicture)drawn
+                     to:(MWMWatchGlidePicture)next
+                 screen:(MWMWatchGlideScreen)screen NS_SWIFT_NAME(isShiftSeen(from:to:screen:));
+/// The seconds without a step, beyond the next frame, after the one to the next picture now (wearable::GetGlidePause).
+- (double)pauseAfter:(MWMWatchGlidePicture)next
+               drawn:(MWMWatchGlidePicture)drawn
+             heading:(MWMWatchHeading *)heading
+                 aim:(MWMWatchGlideAim)aim
+              screen:(MWMWatchGlideScreen)screen NS_SWIFT_NAME(pause(after:drawn:heading:aim:screen:));
+/// The steps of a pause, between these times of the system's uptime (wearable::StepMark).
+- (void)stepFrom:(NSTimeInterval)start
+              to:(NSTimeInterval)end
+         heading:(MWMWatchHeading *)heading
+             aim:(MWMWatchGlideAim)aim NS_SWIFT_NAME(step(from:to:heading:aim:));
 
 @end
 
