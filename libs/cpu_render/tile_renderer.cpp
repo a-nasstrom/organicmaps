@@ -1,5 +1,6 @@
 #include "cpu_render/tile_renderer.hpp"
 
+#include "cpu_render/bent_text.hpp"
 #include "cpu_render/hillshade.hpp"
 #include "cpu_render/outdoor_places.hpp"
 
@@ -53,6 +54,12 @@ float constexpr kMinPointStep = 0.25f;
 float constexpr kFarContourPointStep = 3.0f;
 // Text along a line is placed only on a nearly straight part of it.
 float constexpr kMinPathTextLength = 24.0f;
+// Of the font's size, the letters of a name on the average: tiles do not measure texts.
+float constexpr kNarrowLetter = 0.4f;
+float constexpr kUsualLetter = 0.55f;
+float constexpr kWideLetter = 0.7f;
+// Between two zooms a tile is drawn bigger and smaller by this.
+float constexpr kMaxTileScale = std::numbers::sqrt2_v<float>;
 float const kMaxPathTextTurnCos = static_cast<float>(std::cos(15.0 * std::numbers::pi / 180.0));
 
 // Hiking and cycling routes are drawn from this zoom, as in drape.
@@ -742,6 +749,8 @@ private:
     float length = 0;
     for (auto const & part : parts)
       FindStraightestPart(part.m_points, from, to, length);
+    if (kind == OverlayKind::Way)
+      AddBentText(rule, text, rank, style, parts, (from + to) * 0.5f, length);
     if (length < kMinPathTextLength * m_params.m_visualScale)
       return;
 
@@ -763,6 +772,40 @@ private:
     overlay.m_isPathText = true;
     overlay.m_angle = angle;
     overlay.m_pathLength = length;
+    overlay.m_priority = rule.priority;
+    overlay.m_rank = rank;
+    m_list.m_overlays.push_back(std::move(overlay));
+  }
+
+  // The name of a way that may have no straight place for it.
+  void AddBentText(drule::PathTextRule const & rule, std::string const & text, uint8_t rank, TextStyle const & style,
+                   std::vector<LinePart> const & parts, m2::PointF const & straightMiddle, float straightLength)
+  {
+    float const letters = style.m_fontSize * strings::MakeUniString(text).size();
+    NameLengths const lengths = {letters * kNarrowLetter / kMaxTileScale, letters * kUsualLetter,
+                                 letters * kWideLetter * kMaxTileScale};
+    if (straightLength >= lengths.m_max || !HasSeparateLetters(text))
+      return;
+    std::optional<GentlePart> best;
+    for (auto const & part : parts)
+    {
+      auto found = FindGentlePart(part.m_points, lengths, style.m_fontSize / 2,
+                                  straightLength > 0 ? straightMiddle : part.m_points.front(),
+                                  [this](m2::PointF const & p) { return IsInsideTile(p); });
+      if (found && (!best || found->m_score < best->m_score))
+        best = std::move(found);
+    }
+    if (!best)
+      return;
+
+    Overlay overlay;
+    overlay.m_position = best->m_center;
+    overlay.m_text = text;
+    overlay.m_textStyle = style;
+    overlay.m_kind = OverlayKind::Way;
+    overlay.m_isPathText = true;
+    overlay.m_pathLength = best->m_length;
+    overlay.m_bend = std::move(best->m_line);
     overlay.m_priority = rule.priority;
     overlay.m_rank = rank;
     m_list.m_overlays.push_back(std::move(overlay));

@@ -76,6 +76,14 @@ public:
     F32(text.m_center.x);
     F32(text.m_center.y);
     F32(text.m_angle);
+    I32(static_cast<int32_t>(text.m_letters.size()));
+    for (auto const & letter : text.m_letters)
+    {
+      Str(letter.m_text);
+      F32(letter.m_offset.x);
+      F32(letter.m_offset.y);
+      F32(letter.m_angle);
+    }
   }
   void Capsule(cpu_render::PlacedCapsule const & capsule)
   {
@@ -403,9 +411,9 @@ std::vector<uint8_t> WearMap::RenderTile(int x, int y, int zoom)
 }
 
 // Moved flag, then the icons (rect in the atlas, rect on the screen), the labels (text, font size, color, halo color,
-// center, angle), the capsules (a label, width, height, fill, the color and the width of its edge), the badges (whether
-// a dot, center, radius, the symbol's size, fill, the symbol's color) and, after its flag, the capsule of the way's
-// name, its center from the user's position.
+// center, angle, the letters of a name along a bend: text, place from the center, angle), the capsules (a label, width,
+// height, fill, the color and the width of its edge), the badges (whether a dot, center, radius, the symbol's size,
+// fill, the symbol's color) and, after its flag, the capsule of the way's name, its center from the user's position.
 std::vector<uint8_t> WearMap::PlaceOverlays(View const & view, cpu_render::TextMeasurer const & measurer)
 {
   wearable::Frame const frame = MakeFrame(view);

@@ -1,6 +1,8 @@
 project(cpu_render)
 
 set(SRC
+  bent_text.cpp
+  bent_text.hpp
   display_list.hpp
   hillshade.cpp
   hillshade.hpp

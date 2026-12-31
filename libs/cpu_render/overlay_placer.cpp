@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <set>
 #include <tuple>
+#include <utility>
 
 namespace cpu_render
 {
@@ -19,6 +22,8 @@ float constexpr kCapsulePaddingY = 0.12f;
 float constexpr kBadgeRadius = 0.8f;
 // Of the texts' size: a badge is seen beside the route, not read as a name.
 float constexpr kBadgeSymbolSize = 0.6f;
+// A name along a bend is not told again nearer than this many of its widths from the same one.
+float constexpr kSameNameWidths = 2.5f;
 
 std::string_view GetAttribute(std::string_view tag, std::string_view name)
 {
@@ -44,6 +49,12 @@ m2::PointF RotatedSize(m2::PointF const & size, float angle)
   float const c = std::abs(std::cos(angle));
   float const s = std::abs(std::sin(angle));
   return {size.x * c + size.y * s, size.x * s + size.y * c};
+}
+
+m2::PointF Rotated(m2::PointF const & p, float angle)
+{
+  float const c = std::cos(angle), s = std::sin(angle);
+  return {p.x * c - p.y * s, p.x * s + p.y * c};
 }
 
 class Collisions
@@ -201,10 +212,17 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
       result.m_targets.push_back({rect, position, overlay.m_text, overlay.m_featureId});
   };
   std::vector<m2::RectF> badges;
+  std::vector<Candidate> bends;
+  // Where the names of ways could be, straight and then bent, also out of the screen or hidden by something: a name
+  // goes to a place for the road's sake, not because it is free just now, else it jumps to another one as the map is
+  // turned.
+  std::vector<Candidate> places;
   for (auto const & [overlay, source] : candidates)
   {
     m2::PointF const position = overlay->m_position * source->m_scale + source->m_offset;
-    if (!screenRect.IsPointInside(position))
+    if (overlay->m_isPathText && overlay->m_kind == OverlayKind::Way)
+      (overlay->m_bend.empty() ? places : bends).push_back({overlay, source});
+    if (!overlay->m_bend.empty() || !screenRect.IsPointInside(position))
       continue;
 
     // The route's points, the first by their priority, are not hidden by anything.
@@ -331,6 +349,57 @@ PlacedOverlays OverlayPlacer::Place(std::vector<OverlaySource> const & sources, 
         result.m_texts.push_back({overlay->m_auxText, overlay->m_auxTextStyle, auxRect.Center(), 0});
       }
     }
+  }
+
+  if (!isTakenAdded)
+    for (auto const & rect : taken)
+      collisions.Add(rect);
+  // Not to lay out all the names around the screen each time.
+  std::set<std::string_view> seen;
+  for (auto const & [overlay, source] : bends)
+    if (screenRect.IsPointInside(overlay->m_position * source->m_scale + source->m_offset))
+      seen.insert(overlay->m_text);
+  std::vector<m2::PointF> line;
+  for (auto const & [overlay, source] : bends)
+  {
+    if (!seen.contains(overlay->m_text))
+      continue;
+    m2::PointF const position = overlay->m_position * source->m_scale + source->m_offset;
+    auto const & style = overlay->m_textStyle;
+    m2::PointF const size = m_measurer.Measure(overlay->m_text, style.m_fontSize);
+    auto const isFit = [&](Candidate const & c) { return size.x <= c.m_overlay->m_pathLength * c.m_source->m_scale; };
+    auto const isSameNear = [&](Candidate const & c)
+    {
+      m2::PointF const place = c.m_overlay->m_position * c.m_source->m_scale + c.m_source->m_offset;
+      return c.m_overlay->m_text == overlay->m_text && place.Length(position) < kSameNameWidths * size.x && isFit(c);
+    };
+    if (!isFit({overlay, source}) || std::ranges::any_of(places, isSameNear))
+      continue;
+    line.clear();
+    for (auto const & p : overlay->m_bend)
+      line.push_back(p * source->m_scale + source->m_offset);
+    auto bent = BendText(m_measurer, overlay->m_text, style.m_fontSize, line);
+    if (!bent)
+      continue;
+    places.push_back({overlay, source});
+    if (!screenRect.IsPointInside(position))
+      continue;
+    std::vector<m2::RectF> rects;
+    for (auto const & letter : bent->m_letters)
+    {
+      rects.push_back(MakeRect(bent->m_center + Rotated(letter.m_offset, bent->m_angle),
+                               RotatedSize({letter.m_width, size.y}, bent->m_angle + letter.m_angle)));
+    }
+    if (std::ranges::any_of(rects, [&](m2::RectF const & rect) { return collisions.Intersects(rect); }))
+      continue;
+    for (auto const & rect : rects)
+      collisions.Add(rect);
+    // As good as straight.
+    if (bent->m_bend == TextBend())
+      bent->m_letters.clear();
+    // 0 is of the texts that stand upright while the map turns.
+    float const angle = bent->m_angle == 0 ? std::numeric_limits<float>::min() : bent->m_angle;
+    result.m_texts.push_back({overlay->m_text, style, bent->m_center, angle, bent->m_bend, std::move(bent->m_letters)});
   }
   return result;
 }

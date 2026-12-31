@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cpu_render/bent_text.hpp"
 #include "cpu_render/display_list.hpp"
 
 #include "geometry/point2d.hpp"
@@ -49,6 +50,9 @@ struct PlacedText
   TextStyle m_style;
   m2::PointF m_center;  // screen pixels
   float m_angle = 0;    // radians, clockwise on screen
+  // Of a name along a bend: its shape and its letters, which move and turn with it. None in a straight text.
+  TextBend m_bend = {};
+  std::vector<PlacedLetter> m_letters = {};
 };
 
 float constexpr kCapsuleEdgeShare = 1 / 14.0f;
@@ -115,8 +119,8 @@ struct OverlaySource
 
 // Places icons and labels of all visible tiles in screen space, most important first, dropping the ones
 // that overlap already placed ones or a taken rect (but the route's points), and the badges nearer to each other than
-// a badge's width. Icons are drawn at m_symbolScale of their
-// atlas size.
+// a badge's width. Names along bends come after all the others, which they never push out. Icons are drawn at
+// m_symbolScale of their atlas size.
 class OverlayPlacer
 {
 public:

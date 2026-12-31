@@ -68,10 +68,12 @@ public:
 
 private:
   // The text, its size, color and halo; the fill and the edge of a capsule, 0 for a text alone. A mark's shape with its
-  // letter, radius and colors.
+  // letter, radius and colors. The shape of a name along a bend.
   using Key = std::tuple<std::string, float, cpu_render::ColorArgb, cpu_render::ColorArgb, cpu_render::ColorArgb,
-                         cpu_render::ColorArgb>;
+                         cpu_render::ColorArgb, cpu_render::TextBend>;
 
+  // Its middle is the name's center.
+  static CGImageRef CreateBent(cpu_render::PlacedText const & text);
   CGImageRef Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize, cpu_render::ColorArgb fill,
                  cpu_render::ColorArgb edge);
 

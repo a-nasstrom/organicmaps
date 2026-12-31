@@ -628,6 +628,54 @@ UNIT_TEST(WearableFramework_HeadingUpLabels)
   }
 }
 
+UNIT_TEST(WearableFramework_NamesAlongBends)
+{
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(base::JoinPath(GetPlatform().ResourcesDir(), "minsk-pass.mwm")), ());
+  FakeMeasurer const measurer;
+  m2::PointD const center = mercator::FromLatLon(53.8983673, 27.560646);
+  auto const place = [&](Frame const & frame)
+  {
+    auto const tiles = framework.GetVisibleTiles(frame);
+    for (auto const & tile : tiles)
+      framework.RenderTile(tile.m_key);
+    return framework.PlaceOverlays(frame, tiles, measurer).m_texts;
+  };
+  auto const countBent = [](std::vector<cpu_render::PlacedText> const & texts)
+  { return std::ranges::count_if(texts, [](auto const & text) { return !text.m_letters.empty(); }); };
+
+  float constexpr kHalfPi = std::numbers::pi_v<float> / 2;
+  int64_t bent = 0;
+  for (double const zoom : {13.8, 15.0, 16.3})
+  {
+    for (int degrees = 0; degrees < 360; degrees += 40)
+    {
+      Viewport viewport{center, zoom, 800, 800};
+      viewport.m_heading = degrees * std::numbers::pi / 180;
+      Frame const frame = WearableFramework::GetFrame(viewport, 0 /* marginPx */);
+      auto const texts = place(frame);
+      bent += countBent(texts);
+      for (auto const & text : texts)
+      {
+        if (text.m_letters.empty())
+          continue;
+        TEST(text.m_angle > -kHalfPi - 1e-4f && text.m_angle <= kHalfPi + 1e-4f, (text.m_text, text.m_angle));
+        // From left to right in the name's own axes.
+        for (size_t i = 1; i < text.m_letters.size(); ++i)
+          TEST_LESS(text.m_letters[i - 1].m_offset.x, text.m_letters[i].m_offset.x, (text.m_text, i));
+      }
+    }
+    // Neither on a tilted map nor on an outing.
+    Viewport tilted{center, zoom, 800, 800};
+    tilted.m_tilt = MakeTilt(30, 800);
+    TEST_EQUAL(countBent(place(WearableFramework::GetFrame(tilted, 0))), 0, (zoom));
+    framework.SetOuting({true /* isActive */, center, 324, false, {324, 394}});
+    TEST_EQUAL(countBent(place(WearableFramework::GetFrame({center, zoom, 800, 800}, 0))), 0, (zoom));
+    framework.SetOuting({});
+  }
+  TEST_GREATER(bent, 0, ());
+}
+
 UNIT_TEST(WearableFramework_OtherWays)
 {
   WearableFramework framework({});

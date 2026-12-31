@@ -798,6 +798,8 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
     {
       std::erase_if(overlays, [&](cpu_render::Overlay const & overlay)
       {
+        if (!overlay.m_bend.empty())
+          return true;
         m2::PointD const tilePx(tile.m_screenRect.minX() + overlay.m_position.x * scale,
                                 tile.m_screenRect.minY() + overlay.m_position.y * scale);
         return overlay.m_isPathText &&
@@ -812,6 +814,11 @@ cpu_render::PlacedOverlays WearableFramework::PlaceOverlays(Frame const & frame,
       m2::PointD const place = tilt.Project(d);
       overlay.m_position = m2::PointF(anchor + place);
       overlay.m_pathLength *= scale;
+      for (auto & p : overlay.m_bend)
+      {
+        m2::PointD const linePx(tile.m_screenRect.minX() + p.x * scale, tile.m_screenRect.minY() + p.y * scale);
+        p = m2::PointF(anchor + ToHeadingUp(linePx - spaceCenter, space.m_heading));
+      }
       if (overlay.m_isPathText)
       {
         float angle = overlay.m_angle - static_cast<float>(space.m_heading);

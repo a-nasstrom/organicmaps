@@ -2434,6 +2434,15 @@ Rules:
 - A tap is told from a spring and ruins from a castle. With "Outdoors" off, in the phone's style, they are not: both waters
   are a drop, both others a tower.
 - Numbers of houses are shown from zoom 18 on, not from 16: on a small screen they are noise before.
+- The name of a road or a river lies along a gentle bend where no straight piece is long enough for it. It follows one
+  smooth curve, not each jag of the line: at most 12 degrees between neighbour letters and 70 in all, both turns of an S
+  counted, read from either end, and the line no farther from the letters' middle than 0.35 of their size. Otherwise
+  there is no name.
+- Such names come after all the other labels and never push one out. The road chooses the place, not what is free just
+  now: there is no name nearer than 2.5 of its widths to another place for the same one, straight or better bent, also
+  where that one is hidden or out of the screen. Else the name would jump between the two as the map is turned.
+- A name along a bend is one piece: it moves, turns and is zoomed whole, and reads from left to right as a straight one.
+  Not on a tilted map or an outing, and not where letters join or run from the right (Arabic, Hebrew, Devanagari).
 - Light and dark have colors of the watches' own: calmer greens, bluer water, an outline around every name, in the dark
   one weaker shading (`kDarkShadeStrength`). With "Outdoors" off the map and its contour lines are the phone's.
 - The automatic appearance is dark while the sun is down at the user's place, right from the first frame: asked as the
@@ -2445,20 +2454,23 @@ Rules:
 
 Core: `libs/wearable/look.*` (`GetCurrentView`), `daylight.*` (`IsNight`, `GetNextNightCheck`);
 `libs/cpu_render/tile_renderer.cpp` (`kNoPathsMaxZoom`, `MakeTrailBand`, `LineCutter`, `GetTrailColor`),
-`outdoor_places.*` (`IsPath`), `LineLayerPrimitive`; `WearableFramework::ReadSymbolsFile`, `GetSymbolsFolder`;
+`bent_text.*` (`FindGentlePart` for a tile, `BendText` for a frame), `outdoor_places.*` (`IsPath`),
+`LineLayerPrimitive`; `WearableFramework::ReadSymbolsFile`, `GetSymbolsFolder`;
 `data/styles/outdoors/include/watch_icons.mapcss`.
 
 watchOS: `MapModel.swift` (`outdoorsKey`, `terrainKey`, `updateView`), `LayersScreen`; `WatchCanvas.mm`
-(`DrawLineLayer`).
+(`DrawLineLayer`, `LabelImages::CreateBent`).
 
-Wear OS: `MapSettings.kt`, `CurrentView.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`).
+Wear OS: `MapSettings.kt`, `CurrentView.kt`, `LayersScreen` (`ListScreens.kt`); `TileRasterizer.kt` (`drawLineLayer`);
+`LabelPainter.kt` (`drawText`).
 
 Tests: `Look_CurrentView`, `Daylight_NextNightCheck`, `Daylight_NightBySeconds`, `CurrentViewTest`,
 `TileRenderer_NoPathsFromAfar`, `TileRenderer_NoCyclewaysFromAfar`, `OutdoorPlaces_Paths`, `TileRenderer_Trails`,
 `TileRenderer_TrailBand`, `TileRenderer_TrailColor`, `TileRenderer_SoftenTrailColor`, `TileRenderer_DashesAcrossTiles`,
 `TileRenderer_CyclewaysOfTrails`, `TileRenderer_PathsOnTrails`, `TileRenderer_LineChains`, `Contours_*`,
-`Terrain_WatchStyles`, `WatchStyles_*`, `WearableFramework_SymbolsOfEveryView`; `WatchBridge_LineLayer`; `MapSettingsTest.kt`, `TileRasterizerTest.kt`. By hand
-on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The trails: two on one path at 46.6111,
+`Terrain_WatchStyles`, `WatchStyles_*`, `WearableFramework_SymbolsOfEveryView`; `WatchBridge_LineLayer`;
+`BentText_*`, `WearableFramework_NamesAlongBends`, `WearBridge_NamesAlongBends`; `MapSettingsTest.kt`,
+`TileRasterizerTest.kt`. By hand on watchOS, which has no Swift tests: a fresh app, and one with each turned off. The trails: two on one path at 46.6111,
 14.1450 (zoom 14), a cycle route in a town at 46.6160, 13.8480 (zoom 15), a red one in red streets at 46.6600, 14.6280
 (zoom 14), a blue one at 46.6120, 14.5900 (zoom 13).
 
