@@ -26,9 +26,11 @@
 
 #include "defines.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -150,7 +152,9 @@ public:
     BuildMap("East", {eastBorder, {103, {{1, 4.2}, {1, 5.5}}}}, {{kEastBorderId, true}});
   }
 
-  RouterResultCode Calculate(RouterDelegate const & delegate)
+  RouterResultCode Calculate(RouterDelegate const & delegate,
+                             Checkpoints const & checkpoints = {mercator::FromLatLon(1, 0.6),
+                                                                mercator::FromLatLon(1, 5.4)})
   {
     IndexRouter router(VehicleType::Car, false /* loadAltitudes */, [](std::string const &) { return std::string(); },
                        [this](m2::PointD const & pt)
@@ -167,14 +171,13 @@ public:
     }, m_ids, m_tree, m_traffic, m_dataSource);
 
     RoutesResult result;
-    auto const code =
-        router.CalculateRoute(Checkpoints(mercator::FromLatLon(1, 0.6), mercator::FromLatLon(1, 5.4)), {},
-                              false /* adjustToPrevRoute */, false /* needAlternatives */, delegate, result);
+    auto const code = router.CalculateRoute(checkpoints, {}, false /* adjustToPrevRoute */,
+                                            false /* needAlternatives */, delegate, result);
     if (code == RouterResultCode::NoError)
     {
-      // The straight way from the start to the finish.
-      TEST_ALMOST_EQUAL_ABS(result.GetActive().GetRouteSegments().back().GetDistFromBeginningMeters(), 534'000.0,
-                            1000.0, ());
+      // The straight way through all the points.
+      TEST_ALMOST_EQUAL_ABS(result.GetActive().GetRouteSegments().back().GetDistFromBeginningMeters(),
+                            checkpoints.GetSummaryLengthBetweenPointsMeters(), 1000.0, ());
     }
     return code;
   }
@@ -235,5 +238,27 @@ UNIT_TEST(CrossMwm_Progress)
   // It can be exactly at the end of the 1st leap.
   TEST_GREATER_OR_EQUAL(progress[count - 1], static_cast<float>(AStarProgress::kMaxPercent * (0.15 + 0.55 + 0.3 / 3)),
                         (progress));
+}
+
+// There and back with two stops at one place: each way takes its half of the progress, the leg of no length nothing.
+UNIT_TEST(CrossMwm_ProgressWithStops)
+{
+  CrossMwmFixture fixture(40);
+
+  std::vector<float> progress;
+  RouterDelegate delegate{RoutingOptions()};
+  delegate.SetProgressCallback([&progress](float percent) { progress.push_back(percent); });
+  auto const west = mercator::FromLatLon(1, 0.6);
+  auto const east = mercator::FromLatLon(1, 5.5);  // The end of the road, to turn back at it.
+  TEST_EQUAL(fixture.Calculate(delegate, Checkpoints({west, east, east, west})), RouterResultCode::NoError, ());
+
+  TEST(std::ranges::is_sorted(progress), (progress));
+  // The stages of each way are as in the test above.
+  double const way = AStarProgress::kMaxPercent / 2;
+  auto const back = std::ranges::upper_bound(progress, static_cast<float>(way));
+  TEST(back != progress.begin() && back != progress.end(), (progress));
+  TEST_GREATER_OR_EQUAL(*std::prev(back), static_cast<float>(way * (0.15 + 0.55 + 0.3 / 3)), (progress));
+  TEST_LESS(*back, way * (1 + 0.15), (progress));
+  TEST_GREATER(progress.back(), way * (1 + 0.15 + 0.55 / 2), (progress));
 }
 }  // namespace cross_mwm_routing_tests
