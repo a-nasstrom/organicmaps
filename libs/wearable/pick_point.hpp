@@ -86,6 +86,8 @@ struct PickWay
 {
   std::vector<m2::PointD> m_points;
   std::string m_name;
+  // The more important, the more (ftypes::IsWayChecker::SearchRank).
+  uint8_t m_rank = 0;
 };
 
 // A point of ways and the next ones along them, each once: a road at the border is in both maps.
@@ -99,7 +101,7 @@ struct WayNode
 bool IsSameNode(m2::PointD const & l, m2::PointD const & r);
 // Within the radius, mercator.
 std::vector<WayNode> GetWayNodes(std::vector<PickWay> const & ways, m2::PointD const & point, double radius);
-// The roads and paths of the map (IsNamedWay), with names when a language is given.
+// The roads and paths of the map (IsNamedWay) with their ranks, with names when a language is given.
 std::vector<PickWay> ReadWays(DataSource & dataSource, m2::RectD const & rect, int scale, std::optional<int8_t> lang);
 
 // The junction of ways nearest to the point.

@@ -144,6 +144,41 @@ UNIT_TEST(TrackHints_ShortTrack)
   TEST(IsPlainBend(ToWays({kCorner}), ToLine({{0, 90}, {0, 100}, {10, 100}}), kBend), ());
 }
 
+UNIT_TEST(TrackHints_ForkByALesserAngle)
+{
+  using Points = std::vector<std::pair<double, double>>;
+  // Aside by 30 degrees to the right, another path goes on straight.
+  Points const line = {{0, 0}, {0, 100}, {50, 187}};
+  Points const straight = {{0, 100}, {0, 200}};
+  auto const angle = GetForkAngle(ToWays({line, straight}), ToLine(line), 1);
+  TEST(angle, ());
+  TEST_ALMOST_EQUAL_ABS(*angle, 30.0, 1.0, ("To the right"));
+  auto const left =
+      GetForkAngle(ToWays({{{0, 0}, {0, 100}, {-50, 187}}, straight}), ToLine({{0, 0}, {0, 100}, {-50, 187}}), 1);
+  TEST(left, ());
+  TEST_ALMOST_EQUAL_ABS(*left, -30.0, 1.0, ());
+
+  // Nothing else there; the other way turns off as much or more; the line goes straight on itself.
+  TEST(!GetForkAngle(ToWays({line}), ToLine(line), 1), ());
+  TEST(!GetForkAngle(ToWays({line, {{0, 100}, {-50, 187}}}), ToLine(line), 1), ());
+  TEST(!GetForkAngle(ToWays({line, {{0, 100}, {-100, 100}}}), ToLine(line), 1), ());
+  TEST(!GetForkAngle(ToWays({{{0, 0}, {0, 100}, {15, 200}}, straight}), ToLine({{0, 0}, {0, 100}, {15, 200}}), 1), ());
+  // A bridge over it.
+  TEST(!GetForkAngle(ToWays({line, {{-5, 0}, {5, 200}}}), ToLine(line), 1), ());
+  // Beside the ways: a recorded track.
+  TEST(!GetForkAngle(ToWays({line, straight}), ToLine({{8, 0}, {8, 98}, {57, 183}}), 1), ());
+
+  // A lesser way off the road the line goes on by; the line leaves the road by it.
+  auto ways = ToWays({line, straight});
+  ways[0].m_rank = 2;
+  ways[1].m_rank = 1;
+  TEST(!GetForkAngle(ways, ToLine(line), 1), ());
+  ways = ToWays({{{0, 0}, {0, 100}, {0, 200}}, {{0, 100}, {50, 187}}});
+  ways[0].m_rank = 2;
+  ways[1].m_rank = 1;
+  TEST(GetForkAngle(ways, ToLine(line), 1), ());
+}
+
 UNIT_TEST(TrackHints_OnTheMap)
 {
   WearableFramework withMap({});
@@ -154,7 +189,7 @@ UNIT_TEST(TrackHints_OnTheMap)
   RouteBuilder offMap(withoutMap.GetDataSource());
 
   auto const center = mercator::FromLatLon(53.8983673, 27.560646);
-  size_t gone = 0, left = 0;
+  size_t gone = 0, left = 0, added = 0;
   for (auto const & way :
        ReadWays(dataSource, mercator::RectByCenterXYAndSizeInMeters(center, 3000), scales::GetUpperScale(), {}))
   {
@@ -180,6 +215,21 @@ UNIT_TEST(TrackHints_OnTheMap)
             ++left;
           continue;
         }
+        if (before.m_turn == routing::turns::CarDirection::None &&
+            before.m_pedestrianTurn == routing::turns::PedestrianDirection::None)
+        {
+          ++added;
+          auto const & here = segments[i];
+          auto const & same = all->GetRouteSegments()[i];
+          TEST(type == routing::VehicleType::Pedestrian
+                   ? turn.m_pedestrianTurn == routing::turns::PedestrianDirection::TurnLeft ||
+                         turn.m_pedestrianTurn == routing::turns::PedestrianDirection::TurnRight
+                   : turn.m_turn != routing::turns::CarDirection::None,
+               (turn));
+          TEST_EQUAL(here.GetDistFromBeginningMeters(), same.GetDistFromBeginningMeters(), ());
+          TEST_EQUAL(here.GetTimeFromBeginningSec(), same.GetTimeFromBeginningSec(), ());
+          continue;
+        }
         ++gone;
         TEST_EQUAL(turn.m_turn, routing::turns::CarDirection::None, ());
         TEST_EQUAL(turn.m_pedestrianTurn, routing::turns::PedestrianDirection::None, ());
@@ -192,5 +242,7 @@ UNIT_TEST(TrackHints_OnTheMap)
   }
   TEST_GREATER(gone, 50, ());
   TEST_GREATER(left, 50, ());
+  TEST_GREATER(added, 5, ());
+  TEST_LESS(added, left / 2, ("No tap at each driveway"));
 }
 }  // namespace track_hints_tests

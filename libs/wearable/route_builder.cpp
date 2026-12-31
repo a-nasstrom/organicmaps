@@ -478,7 +478,7 @@ RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & s
   // As RoutingSession::AssignRoute.
   route = std::make_shared<Route>(result.GetActive());
   route->SetRoutingSettings(GetRoutingSettings(type));
-  RemovePlainBends(m_dataSource, *route);
+  UpdateTrackHints(m_dataSource, *route);
   return code;
 }
 

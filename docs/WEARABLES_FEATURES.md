@@ -851,8 +851,15 @@ Rules:
   leaves within 20 m; the panel tells the next real turn. It stays at a node of three ways or more, where the line
   leaves the ways or joins them, where it turns back along its way, and without a map of the place. A hairpin of the
   way itself is a bend as any other. A recorded track may lie up to 15 m beside its way; 50 m are compared before and
-  after the bend. Along the trails of Carinthia 3.65 hints per km on foot became 1.10, 1.67 by bicycle 0.87; none at a
-  fork was lost.
+  after the bend.
+- A bend by 20 to 45 degrees is told too, to its side, at a fork where another way no less important than the line's
+  leads straighter on, by 10 degrees and 3 m aside within 10 m: who goes on by themself goes wrong. Not a driveway or
+  a field track off the road the line goes on by, and only of a line that lies on the ways (3 m): the noise of a
+  recorded track would make forks of its own. On foot the hint knows only left and right: at 4 % of these forks
+  another way turns off to the same side by more than the line, and it is not told which of the two.
+- Along the trails of Carinthia 3.65 hints per km on foot became 1.21, 1.67 by bicycle 0.95; none at a fork was lost.
+  Of the forks where another way leads straighter on 941 of 8713 on foot are not told (2000 before), by bicycle 256 of
+  1961 (498).
 - The way to the track's first point: farther than 60 m, the approach (see
   [Approach to the start](#approach-to-the-start)), not part of the track's route; nearer, or without maps or
   a route found, straight from the user as the phone's.
@@ -872,7 +879,7 @@ Rules:
 
 Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
 `FindTrails`, `BuildTrail`; `GetNearestTrailPoint`, `kOnTrailMeters`, `Notice::OnTrail`; `track_hints.*`
-(`RemovePlainBends`, `IsPlainBend`: the ways are read once for the bends within 500 m).
+(`UpdateTrackHints`, `IsPlainBend`, `GetForkAngle`: the ways are read once for the bends within 500 m).
 
 watchOS: `Navigator.follow(track:...)`, `changeDestination(to:at:)`, `buildWaiting`; `AppModel.route(to:)`, `open`,
 `showWhole`; `TrailScreen`, `TrailFlipButtons` in `NavigationPreviews.swift`.
@@ -889,6 +896,7 @@ By hand, in Klagenfurt (46.62128, 14.28600): "Trails nearby", "Wanderweg 34": 1.
 
 Regression checks: at Weißensee (46.70677, 13.31698) "Trails nearby", "26a", followed on foot: at the start the panel
 tells the left turn in 160 m; round the bends of the serpentine below no tap and no turn, only the next fork's.
+At Hermagor (46.63005, 13.37197) "Hermagor - Radnig": "left" in 220 m, where a path goes straight on.
 
 History: the approach apart after step 2, 0c7e1b7, 53347c8.
 

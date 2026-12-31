@@ -5,6 +5,7 @@
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_data.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
 
 #include "platform/distance.hpp"
@@ -132,9 +133,12 @@ std::vector<PickWay> ReadWays(DataSource & dataSource, m2::RectD const & rect, i
   std::vector<PickWay> ways;
   dataSource.ForEachInRect([&](FeatureType & feature)
   {
-    if (feature.GetGeomType() != feature::GeomType::Line || !IsNamedWay(feature::TypesHolder(feature)))
+    feature::TypesHolder const types(feature);
+    if (feature.GetGeomType() != feature::GeomType::Line || !IsNamedWay(types))
       return;
     PickWay way;
+    for (uint32_t const type : types)
+      way.m_rank = std::max<uint8_t>(way.m_rank, ftypes::IsWayChecker::Instance().GetSearchRank(type));
     feature.ForEachPoint([&](m2::PointD const & p) { way.m_points.push_back(p); }, FeatureType::BEST_GEOMETRY);
     if (lang)
       way.m_name = GetWayName(feature, *lang);
