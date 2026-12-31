@@ -18,5 +18,7 @@ It still compiles `drape_frontend/stylist.cpp` until the stylist moves to `index
 - `overlay_placer.*`: places the label and icon candidates of all visible tiles in screen space, most
   important first, without overlaps. Text sizes come from the platform's `TextMeasurer`; icon sizes
   from `SymbolAtlas` (`symbols.xml`).
+- `bent_text.*`: a name along a gentle bend: the tile finds the gentlest part of the road, the placer lays the letters
+  along a smooth curve there.
 - `cpu_render_tests/`: unit tests, also run in the watch simulator by
   `iphone/Watch/scripts/run_core_tests.sh`.

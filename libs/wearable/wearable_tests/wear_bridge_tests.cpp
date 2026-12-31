@@ -1648,6 +1648,9 @@ struct Labels
     std::string m_text;
     m2::PointF m_center;
     float m_angle = 0;
+    // Of a name along a bend.
+    std::string m_letters;
+    std::vector<m2::PointF> m_offsets;
   };
   struct Badge
   {
@@ -1682,16 +1685,27 @@ struct Labels
       float const x = number();
       return m2::PointF(x, number());
     };
+    auto const string = [&]()
+    {
+      auto const size = static_cast<size_t>(integer());
+      TEST_LESS_OR_EQUAL(at + size, bytes.size(), ());
+      std::string const result(reinterpret_cast<char const *>(bytes.data()) + at, size);
+      at += size;
+      return result;
+    };
     auto const label = [&]()
     {
       Label result;
-      auto const size = static_cast<size_t>(integer());
-      TEST_LESS_OR_EQUAL(at + size, bytes.size(), ());
-      result.m_text.assign(reinterpret_cast<char const *>(bytes.data()) + at, size);
-      at += size;
+      result.m_text = string();
       skip(3);  // the size and the colors
       result.m_center = point();
       result.m_angle = number();
+      for (int32_t i = integer(); i > 0; --i)
+      {
+        result.m_letters += string();
+        result.m_offsets.push_back(point());
+        skip(1);  // the angle
+      }
       return result;
     };
     auto const capsule = [&]()
@@ -2394,6 +2408,36 @@ UNIT_TEST(WearBridge_DirectionIsTheCore)
     TEST_EQUAL(bytes.Get<int32_t>(), static_cast<int32_t>(parts.size()), ());
     TEST_EQUAL(bytes.Get<uint32_t>(), parts[0].m_color, ());
   }
+}
+
+UNIT_TEST(WearBridge_NamesAlongBends)
+{
+  if (RegenerationFolder())
+    return;
+  wear::WearMap map(2 /* visualScale */, "en");
+  auto file = platform::LocalCountryFile::MakeForTesting("minsk-pass");
+  TEST_EQUAL(map.GetDataSource().RegisterMap(file).second, MwmSet::RegResult::Success, ());
+  FakeMeasurer const measurer;
+  size_t bent = 0;
+  for (double const zoom : {14.0, 15.0, 16.0})
+  {
+    wear::View const view{53.8983673, 27.560646, zoom, 800, 800};
+    auto const tiles = map.GetVisibleTiles(view);
+    for (size_t i = 5; i + 6 < tiles.size(); i += 7)
+      map.RenderTile(static_cast<int>(tiles[i]), static_cast<int>(tiles[i + 1]), static_cast<int>(tiles[i + 2]));
+    for (auto const & text : Labels(map.PlaceOverlays(view, measurer)).m_texts)
+    {
+      if (text.m_offsets.empty())
+        continue;
+      ++bent;
+      std::string name = text.m_text;
+      std::erase(name, ' ');
+      TEST_EQUAL(text.m_letters, name, ());
+      TEST_LESS(text.m_offsets.front().x, 0, (name));
+      TEST_GREATER(text.m_offsets.back().x, 0, (name));
+    }
+  }
+  TEST_GREATER(bent, 0, ());
 }
 
 // What an outing hides is not found by a tap where it was; what it shows is.

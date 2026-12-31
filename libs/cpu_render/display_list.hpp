@@ -151,6 +151,9 @@ struct Overlay
   bool m_isPathText = false;
   float m_angle = 0;
   float m_pathLength = 0;
+  // Of a name along a bend instead, only where no straight one of the same text is near: the line it follows, tile
+  // pixels, m_pathLength long; m_position is its middle and m_angle is not known yet.
+  std::vector<m2::PointF> m_bend;
   int32_t m_priority = 0;  // higher is placed first
   uint8_t m_rank = 0;
   // The feature of a point overlay, to tell about it on a tap; invalid for the user's marks.
