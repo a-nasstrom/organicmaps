@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.RouteEndsNative
 import app.organicmaps.wear.ui.coordinatesText
+import app.organicmaps.wear.ui.isCoordinatesText
 
 /**
  * The ends of a planned route of points are chosen from its overview, or only its start while the finish is to come
@@ -36,14 +37,16 @@ internal val Navigator.canBeSaved: Boolean get() = canAddStop && type.isNavigabl
  */
 internal val Navigator.nameToSave: String
     get() = routePoints.let { listOfNotNull(it.start.takeIf { loop == null }, it.finish) }
-        .filterNot { it.name in listOf("", myPlaceName, coordinatesText(it.lat, it.lon)) }
-        .joinToString(" - ") { it.name }
+        .map(::ownName)
+        .filter(String::isNotEmpty)
+        .joinToString(" - ")
 
-/** Bare coordinates are no name. */
-internal val Navigator.finishName: String
-    get() = destination?.let { point ->
-        point.name.takeUnless { it == coordinatesText(point.lat, point.lon) }
-    }.orEmpty()
+/** Empty for one without a name of its own. */
+internal val Navigator.finishName: String get() = destination?.let(::ownName).orEmpty()
+
+// Bare coordinates by their look: built, the finish stands on the road, some meters off the place they are of.
+private fun Navigator.ownName(point: Navigator.Point): String =
+    point.name.takeUnless { it == myPlaceName || isCoordinatesText(it) }.orEmpty()
 
 private fun Navigator.Point.at(place: Pair<Double, Double>) = copy(lat = place.first, lon = place.second)
 

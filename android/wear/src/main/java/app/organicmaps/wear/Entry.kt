@@ -18,6 +18,9 @@ internal enum class Entry {
     MAP,
     ;
 
+    /** The kind is the user's choice, as in the recording menu: [RECORD] takes it next. */
+    val isChoice: Boolean get() = this == WALK || this == RIDE
+
     fun intent(context: Context): Intent = Intent(context, MapActivity::class.java).putExtra(EXTRA, name)
 
     /** What to record, null for nothing: an outing, one to recover too, and a countdown are only seen. */

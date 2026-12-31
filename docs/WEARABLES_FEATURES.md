@@ -1612,7 +1612,8 @@ What the user sees:
   sign. A tap opens the app.
 - On the watch face "Map": the map's sign, on a route a ring with the flag and the arrival; where the face has a wide
   place, the finish's name above the arrival. A tap opens the app.
-- On the watch face "Record Track": always the same sign; a tap begins a recording of the kind last chosen there.
+- On the watch face "Record Track": always the same sign; a tap begins a recording of the kind last chosen in the
+  menu or on the tile.
 - Whatever is begun there has the [countdown](#countdown-before-the-start).
 
 Rules:
@@ -1622,7 +1623,8 @@ Rules:
   A screen made anew in the countdown calls the start off, as before.
 - Without the access to the location the usual questions come first; once given, the countdown begins.
 - The summary of an ended workout stays when only the map is asked for.
-- The kind chosen there is not kept as the last one of "Record Track".
+- A walk or a ride chosen on the tile is kept as the kind last chosen, as in the menu's "Record Track": the same choice
+  between the same two buttons. A tap on the face's "Record Track" chooses nothing.
 - Any app may send this, so it does no more than the app's own buttons.
 - What is told outside of the app has one source (`Outing.of`), the ongoing activity's too: nothing, a recording or a
   route.
@@ -1631,19 +1633,23 @@ Rules:
   on average: the way left would be some hundreds of meters old on foot and a kilometer or two by bicycle, the arrival
   some minutes at most. For a tile in sight it asks once in 20 seconds, 100 m of a ride: too late for a turn.
 - The time is in the watch's 12 or 24 hours without AM and PM. On another day "12:50+1" in a round place, seven
-  characters at most, and the day of the week in a wide one and on the tile. A finish without a name: the arrival alone.
+  characters at most, and the day of the week in a wide one and on the tile. A finish without a name of its own,
+  the user's place or bare coordinates: the arrival alone.
 - The user's pause is its sign and word in place of the flag and the arrival, which is not known then; the ring stays.
   An auto-pause, a lost position and being off the route change nothing: the ongoing activity tells of them. On a
   route rebuilt from the position the ring begins anew, as the app's own.
-- A place on the face for a sign with a text gets a word under it ("Map", "Start", "Paused") if it has six
-  characters at most, else the sign alone.
+- A place on the face for a sign with a text gets a word under it ("Map", "Start") if it has six
+  characters at most, else the sign alone. A recording has "REC" there, the same in all languages, a pause "Paused" or
+  the shorter "Pause".
 - A new content is sent at once for a start, an end, a pause of the user and another route; else for an arrival changed
   by two minutes or a twentieth of the route done, once in five minutes for the face and in 20 seconds for the tile. An
   arrival that moved on during a pause of any kind goes at once after it.
 - A start and an end are always sent, the rest only once the system asked for the outing: nothing for a face and tiles
   without ours. No timer of its own: it goes with the workout's and the guidance's updates.
-- An outing is shown for 15 minutes without news and is sent again after 10: left by an app the system killed, it goes
-  to the state at rest by itself, at the app's next launch at once.
+- An outing is shown for an hour without news and is sent again after 10 minutes: left by an app the system killed, it
+  goes to the state at rest by itself, at the app's next launch at once. Not sooner: on a rest no position comes and the
+  workout's timer stands while the watch sleeps, so a running outing would turn into "Start"; that is worse than an old
+  time after a kill.
 - Each launch asks the system once for all of them: after a force stop a tap on the face does nothing till then.
 - The tile has one look, dark, whatever the map's. At rest neither the core nor a map or the location is touched.
 

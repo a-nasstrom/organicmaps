@@ -82,8 +82,11 @@ internal class GlanceUpdates(private val navigator: Navigator, askFace: () -> Un
     }
 
     companion object {
-        /** How long a content is shown without a newer one: not longer after the system killed the app. */
-        val VALID_MS = TimeUnit.MINUTES.toMillis(15)
+        /**
+         * How long a content is shown without a newer one: not longer after the system killed the app. Much longer than
+         * [KEEP_MS]: on a rest no position comes, and the workout's timer stands while the watch sleeps.
+         */
+        val VALID_MS = TimeUnit.HOURS.toMillis(1)
         private val KEEP_MS = TimeUnit.MINUTES.toMillis(10)
 
         private fun askFace(context: Context, service: Class<*>) =

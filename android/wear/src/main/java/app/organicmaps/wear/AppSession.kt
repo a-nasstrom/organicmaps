@@ -297,7 +297,7 @@ internal class AppSession private constructor(private val app: Context, platform
         state.showMap()
         val kind = entry.kind(navigator) ?: return
         state.clearSelection()
-        navigator.startWorkout(kind, alwaysCountsDown = true)
+        navigator.startWorkout(kind, entry.isChoice, alwaysCountsDown = true)
     }
 
     /** A recording of the kind last chosen in the menu, its countdown cut short; in a workout the place is marked. */

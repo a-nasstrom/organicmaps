@@ -64,7 +64,8 @@ class RecordComplicationService : SuspendingComplicationDataSourceService() {
 
     private fun data(type: ComplicationType): ComplicationData? {
         val name = getString(R.string.start_track_recording)
-        val texts = FaceTexts(R.drawable.ic_record, "", null, name, name, word = getString(R.string.watch_menu_start))
+        val texts =
+            FaceTexts(R.drawable.ic_record, "", null, name, name, words = listOf(getString(R.string.watch_menu_start)))
         return complication(this, type, texts, Entry.RECORD)
     }
 }

@@ -354,16 +354,16 @@ internal class Navigator(
     }
 
     /**
-     * What the STEM button starts, as the Ultra's Action button on watchOS: the kind last chosen in the recording menu,
-     * a walk before any (wearable::workout_session::GetStartKind).
+     * What the STEM button starts, as the Ultra's Action button on watchOS: the kind last chosen in the recording menu
+     * or on the tile, a walk before any (wearable::workout_session::GetStartKind).
      */
     val startKind: WorkoutKind
         get() = WorkoutKind.of(SessionNative.nativeStartKind(prefs.getInt(KEY_CHOSEN_KIND, -1)))
 
-    /** A walk or a ride without a route; its start is kept to go back there. */
-    fun startWorkout(kind: WorkoutKind, isMenuChoice: Boolean = false, alwaysCountsDown: Boolean = false) {
+    /** A walk or a ride without a route; its start is kept to go back there. [isChosen] by the user: [startKind]. */
+    fun startWorkout(kind: WorkoutKind, isChosen: Boolean = false, alwaysCountsDown: Boolean = false) {
         if (workout.isRunning) return
-        if (isMenuChoice) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.code).apply()
+        if (isChosen) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.code).apply()
         if (!canLocate { startWorkout(kind, alwaysCountsDown = alwaysCountsDown) }) return
         countdown.run(kind.type, isOutingRunning = false, isAlways = alwaysCountsDown) {
             cancel()

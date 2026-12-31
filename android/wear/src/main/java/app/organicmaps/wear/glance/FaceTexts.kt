@@ -3,7 +3,6 @@ package app.organicmaps.wear.glance
 import android.content.Context
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.FaceContent
-import app.organicmaps.wear.route.WorkoutKind
 import app.organicmaps.wear.route.arrivalDayMark
 import app.organicmaps.wear.ui.clockText
 import app.organicmaps.wear.ui.named
@@ -21,17 +20,20 @@ internal data class FaceTexts(
     val description: String,
     /** Of the route, from 0 to 1. */
     val done: Double = 0.0,
-    /** For a form that wants a word with its sign. */
-    private val word: String = text,
+    /** For a form that wants a word with its sign: the first short enough. */
+    private val words: List<String> = listOf(text),
 ) {
     /** Empty where no word is so short: a cut one tells less than the sign alone. */
-    val shortOrWord: String get() = short.ifEmpty { word.takeIf { it.length <= WORD_LENGTH }.orEmpty() }
+    val shortOrWord: String get() = short.ifEmpty { words.find { it.length <= WORD_LENGTH }.orEmpty() }
 
     companion object {
         const val SHORT_LENGTH = 7
 
         // Faces write words in capitals, wider than the digits.
         private const val WORD_LENGTH = 6
+
+        // The sign known from cameras, the same in all languages: not a string to translate.
+        private const val RECORDING = "REC"
 
         fun of(
             content: FaceContent,
@@ -43,11 +45,8 @@ internal data class FaceTexts(
                 FaceTexts(R.drawable.ic_map, "", null, it, it)
             }
 
-            is FaceContent.Recording -> {
-                val word = context.getString(WorkoutKind.entries.first { it.type == content.type }.title)
-                context.getString(R.string.watch_workout).let {
-                    FaceTexts(content.type.icon, "", null, it, it, word = word)
-                }
+            is FaceContent.Recording -> context.getString(R.string.watch_workout).let {
+                FaceTexts(content.type.icon, "", null, it, it, words = listOf(RECORDING))
             }
 
             is FaceContent.Route -> route(content, context, nowMillis, clock)
@@ -59,16 +58,18 @@ internal data class FaceTexts(
             nowMillis: Long,
             clock: (Long) -> String,
         ): FaceTexts {
-            fun texts(icon: Int, short: String, text: String, words: String) = FaceTexts(
+            fun texts(icon: Int, short: String, text: String, told: String) = FaceTexts(
                 icon,
                 short,
                 title = content.name.ifEmpty { null },
                 text,
-                description = listOf(content.name, words).filter(String::isNotEmpty).joinToString(),
+                description = listOf(content.name, told).filter(String::isNotEmpty).joinToString(),
                 content.done,
             )
             if (content.isPaused) {
-                return context.getString(R.string.watch_paused).let { texts(R.drawable.ic_pause, "", it, it) }
+                val paused = context.getString(R.string.watch_paused)
+                return texts(R.drawable.ic_pause, "", paused, paused)
+                    .copy(words = listOf(paused, context.getString(R.string.watch_pause)))
             }
             val time = clock(content.arrivalMillis)
             val dayMark = arrivalDayMark(nowMillis, content.arrivalMillis).trim()

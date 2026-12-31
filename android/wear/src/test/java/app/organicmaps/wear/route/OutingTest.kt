@@ -1,5 +1,7 @@
 package app.organicmaps.wear.route
 
+import androidx.test.core.app.ApplicationProvider
+import app.organicmaps.wear.R
 import app.organicmaps.wear.ui.coordinatesText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,6 +23,7 @@ class OutingTest {
     }
     private val guide = mock(Guide::class.java)
     private val navigator = mock(Navigator::class.java).also {
+        `when`(it.app).thenReturn(ApplicationProvider.getApplicationContext())
         `when`(it.workout).thenReturn(workout)
         `when`(it.guide).thenReturn(guide)
         `when`(it.type).thenReturn(RouteType.PEDESTRIAN)
@@ -92,7 +95,7 @@ class OutingTest {
     }
 
     @Test
-    fun theFinishByItsNameNotByCoordinates() {
+    fun theFinishByItsOwnNameOnly() {
         follow(null)
         fun name(point: Navigator.Point?): String {
             `when`(navigator.destination).thenReturn(point)
@@ -100,7 +103,13 @@ class OutingTest {
         }
         assertEquals("", name(null))
         assertEquals("Kreuzbergl", name(Navigator.Point("Kreuzbergl", 46.63, 14.29)))
-        assertEquals("", name(Navigator.Point(coordinatesText(46.63, 14.29), 46.63, 14.29)))
+        val bare = Navigator.Point(coordinatesText(46.63, -14.29), 46.63, -14.29)
+        assertEquals("", name(bare))
+        // Built, it ends on the road; after a kill the place asked for is not known.
+        assertEquals("", name(bare.endingOn(floatArrayOf(46.62f, -14.30f, 46.6302f, -14.2903f))))
+        assertEquals("", name(bare.copy(lat = 46.6302, lon = -14.2903)))
+        assertEquals("", name(Navigator.Point(navigator.app.getString(R.string.p2p_your_location), 46.63, 14.29)))
+        assertEquals("46.63", name(Navigator.Point("46.63", 46.63, 14.29)))
     }
 
     private fun turn(street: String = "Camí Vell") = NavigationState(

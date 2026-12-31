@@ -831,6 +831,11 @@ internal class AppState(
 /** What a point without a name is called. */
 internal fun coordinatesText(lat: Double, lon: Double): String = String.format(Locale.US, "%.5f, %.5f", lat, lon)
 
+private val COORDINATES = Regex("""-?\d+\.\d{5}, -?\d+\.\d{5}""")
+
+/** As [coordinatesText] writes them. */
+internal fun isCoordinatesText(name: String): Boolean = COORDINATES.matches(name)
+
 /** The screen dimmed with the wrist down; each minute it is told anew. */
 internal data class Ambient(
     /** Still pixels wear this screen out: what is shown moves a little each minute. */

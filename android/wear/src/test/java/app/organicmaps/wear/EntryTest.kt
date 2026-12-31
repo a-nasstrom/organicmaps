@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mockito.RETURNS_DEFAULTS
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockStatic
@@ -78,6 +79,20 @@ class EntryTest {
     fun atRestARecordingOfItsKind() {
         val kinds = Entry.entries.map { it.kind(navigator) }
         assertEquals(listOf(WorkoutKind.WALK, WorkoutKind.RIDE, WorkoutKind.RIDE, null), kinds)
+    }
+
+    @Test
+    fun theKindChosenOnTheTileIsKeptForTheNext() {
+        native.`when`<Int> { SessionNative.nativeStartKind(anyInt()) }.thenAnswer { it.arguments[0] }
+        fun open(entry: Entry): WorkoutKind {
+            navigator.startWorkout(entry.kind(navigator)!!, entry.isChoice, alwaysCountsDown = true)
+            navigator.countdown.cancel()
+            return navigator.startKind
+        }
+        assertEquals(WorkoutKind.RIDE, open(Entry.RIDE))
+        assertEquals(WorkoutKind.RIDE, open(Entry.RECORD))
+        assertEquals(WorkoutKind.WALK, open(Entry.WALK))
+        assertEquals(listOf(Entry.WALK, Entry.RIDE), Entry.entries.filter { it.isChoice })
     }
 
     @Test

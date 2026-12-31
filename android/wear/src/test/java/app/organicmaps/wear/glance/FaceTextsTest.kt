@@ -76,8 +76,12 @@ class FaceTextsTest {
     @Config(qualifiers = "de")
     fun aWordForASmallOneHasSixCharacters() {
         assertEquals("Karte", texts(FaceContent.Rest).shortOrWord)
-        assertEquals("Fahrrad", context.getString(R.string.routing_options_cycling))
-        assertEquals("", texts(FaceContent.Recording(RouteType.BICYCLE)).shortOrWord)
+        val paused = texts(route.copy(isPaused = true))
+        assertEquals("Pausiert", paused.text)
+        assertEquals("Pause", paused.shortOrWord)
+        for (type in listOf(RouteType.PEDESTRIAN, RouteType.BICYCLE)) {
+            assertEquals("REC", texts(FaceContent.Recording(type)).shortOrWord)
+        }
     }
 
     @Test
