@@ -24,7 +24,8 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [The main menu](#the-main-menu), [Cards](#cards), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
+[Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts),
+[From the watch face and a tile](#from-the-watch-face-and-a-tile), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
@@ -1465,6 +1466,8 @@ Rules: the core's, one for both watches.
   Without a position by then the start waits for one as without the countdown ("Waiting for GPS…").
 - The access to the location is asked for before it; Health's as the workout begins.
 - The watch's extra buttons and the Action button, pressed during it, start at once.
+- A recording begun [from the watch face or a tile](#from-the-watch-face-and-a-tile) always has it, switched off in the
+  settings too: a touch by accident is called off by it. The extra buttons go by the setting.
 
 Core: `start_countdown.*` (`IsNeeded`, `GetStep`: the number, the ring's share, the tap, the time to the next step),
 `SettingsRow::StartCountdown` (`screen_lists.*`). Bridges: `WatchCountdownStep`; `SessionNative.nativeIsCountdownNeeded`,
@@ -1598,6 +1601,35 @@ the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_plac
 
 Tests: none in the core; the built app's `Metadata.appintents` lists `RecordWorkoutIntent` with the
 StartWorkout system protocol and `MarkPlaceIntent`.
+
+## From the watch face and a tile
+
+The base only, on Wear OS; the tile and the face's complications themselves come next.
+
+What the user sees: a tap there opens the app at the map, or begins a walk, a ride or a recording of the kind last chosen
+in "Record Track", with the [countdown](#countdown-before-the-start).
+
+Rules:
+- At rest only: during an outing or a countdown any of them just opens the app. It never marks a place, skips the
+  countdown or stops anything. So does one the killed app left, till its question is answered.
+- Each tap acts once: not again after the screen is made anew, from the recent apps or after the system ended the process.
+  A screen made anew in the countdown calls the start off, as before.
+- Without the access to the location the usual questions come first; once given, the countdown begins.
+- The summary of an ended workout stays when only the map is asked for.
+- The kind chosen there is not kept as the last one of "Record Track".
+- Any app may send this, so it does no more than the app's own buttons.
+- What is told outside of the app has one source (`Outing.of`), the ongoing activity's too: nothing, a recording or a
+  route. For a late reader (`Outing.Route.sign`) the next turn is its sign and street, or its words without one, and never
+  meters. The user's pause and a lost position take its place, an auto-pause does not: it comes at each traffic light.
+
+Core: none.
+
+Wear OS: `Entry.kt` (the extra `open`: `WALK`, `RIDE`, `RECORD`, `MAP`), `MapActivity.open`, `AppSession.open`,
+`Outing.kt`. Closed and opened again at once, the app has two screens for a moment: only the newer one owns the session
+(`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`; by hand
+`adb shell am start -n app.organicmaps.debug/app.organicmaps.wear.MapActivity --es open WALK`, also right after Back.
+
+History: step 7.4 of the plan.
 
 Regression checks: the menu's "Record Track" still starts and stops a recording. On a device: Double Tap on
 each screen of the table; on an Ultra, the Action button's settings list the app with its three kinds, a

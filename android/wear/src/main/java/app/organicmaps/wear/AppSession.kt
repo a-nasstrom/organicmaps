@@ -1,5 +1,6 @@
 package app.organicmaps.wear
 
+import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -280,6 +281,17 @@ internal class AppSession private constructor(private val app: Context, platform
         if (navigator.countdown.isRunning) navigator.countdown.skip() else state.mainActions.perform()
     }
 
+    /**
+     * Opened from outside. At rest a recording begins, always with the countdown, whatever the setting: a touch of the
+     * watch face by accident is called off by it. An outing is only shown.
+     */
+    fun open(entry: Entry) {
+        state.showMap()
+        val kind = entry.kind(navigator) ?: return
+        state.clearSelection()
+        navigator.startWorkout(kind, alwaysCountsDown = true)
+    }
+
     /** A recording of the kind last chosen in the menu, its countdown cut short; in a workout the place is marked. */
     fun recordOrMark() {
         if (navigator.countdown.isRunning) {
@@ -352,11 +364,20 @@ internal class AppSession private constructor(private val app: Context, platform
         var current: AppSession? = null
             private set
 
-        fun get(context: Context, platformGps: Boolean): AppSession =
-            current ?: AppSession(context.applicationContext, platformGps).also { current = it }
+        // Closed and opened again at once, the app has two for a while: the old one goes after the new one is there.
+        private var screen: Activity? = null
 
-        /** The screen is gone: the session too, unless it navigates. */
-        fun releaseIfIdle() {
+        fun get(screen: Activity, platformGps: Boolean): AppSession {
+            this.screen = screen
+            return current ?: AppSession(screen.applicationContext, platformGps).also { current = it }
+        }
+
+        fun isOf(screen: Activity): Boolean = this.screen === screen
+
+        /** The [screen] is gone: the session too, unless it navigates or is another screen's by now. */
+        fun releaseIfIdle(screen: Activity) {
+            if (!isOf(screen)) return
+            this.screen = null
             val session = current ?: return
             session.askLocation = null
             session.onNavigationStarted = null

@@ -361,11 +361,11 @@ internal class Navigator(
         get() = WorkoutKind.of(SessionNative.nativeStartKind(prefs.getInt(KEY_CHOSEN_KIND, -1)))
 
     /** A walk or a ride without a route; its start is kept to go back there. */
-    fun startWorkout(kind: WorkoutKind, isMenuChoice: Boolean = false) {
+    fun startWorkout(kind: WorkoutKind, isMenuChoice: Boolean = false, alwaysCountsDown: Boolean = false) {
         if (workout.isRunning) return
         if (isMenuChoice) prefs.edit().putInt(KEY_CHOSEN_KIND, kind.code).apply()
-        if (!canLocate { startWorkout(kind) }) return
-        countdown.run(kind.type, isOutingRunning = false) {
+        if (!canLocate { startWorkout(kind, alwaysCountsDown = alwaysCountsDown) }) return
+        countdown.run(kind.type, isOutingRunning = false, isAlways = alwaysCountsDown) {
             cancel()
             keepType(kind.type)
             workout.begin(kind.type, isFree = true, waitsForRoute = false, at = model.lastLocation, name = "")
