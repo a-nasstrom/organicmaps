@@ -742,6 +742,13 @@ UNIT_CLASS_TEST(SoftPreferencesFixture, PreferPavedTakesTheLongerPavedWay)
     // The detour is some 190 m longer than the gravel.
     TEST_GREATER(paved, usual + 150, (vehicle, usual, paved));
   }
+
+  // A track without a mapped surface: a walker does not avoid it as unpaved, but prefers the paved way.
+  bool unpaved = false;
+  double const usual = Length(VehicleType::Pedestrian, 3, {}, unpaved);
+  double const paved = Length(VehicleType::Pedestrian, 3, {false /* flat */, true /* paved */}, unpaved);
+  TEST(!unpaved, ());
+  TEST_GREATER(paved, usual + 150, (usual, paved));
 }
 
 UNIT_CLASS_TEST(SoftPreferencesFixture, PreferFlatTakesTheLongerFlatWay)

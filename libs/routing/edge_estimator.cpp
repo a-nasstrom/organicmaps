@@ -97,12 +97,23 @@ double PreferFlat(EdgeEstimator::Purpose purpose, RoutePreferences const & prefe
   return 1.0 + (penalty - 1.0) * kPreferFlatClimbFactor;
 }
 
-// The weight of an unpaved way, more for a paved one.
-double PreferPaved(EdgeEstimator::Purpose purpose, RoutePreferences const & preferences, RoadGeometry const & road,
-                   double weight)
+bool IsUnpaved(RoadGeometry const & road)
 {
-  if (purpose != EdgeEstimator::Purpose::Weight || !preferences.m_preferPaved ||
-      !road.GetRoutingOptions().Has(RoutingOptions::Road::Dirty))
+  return road.GetRoutingOptions().Has(RoutingOptions::Road::Dirty);
+}
+
+// Most tracks have no surface mapped. A walker may not avoid them altogether for it, but one who prefers paved ways
+// takes them for unpaved.
+bool IsUnpavedToWalk(RoadGeometry const & road)
+{
+  auto const type = road.GetHighwayType();
+  return IsUnpaved(road) || type == HighwayType::HighwayTrack || type == HighwayType::HighwayRoad;
+}
+
+// The weight of an unpaved way, more for a paved one.
+double PreferPaved(EdgeEstimator::Purpose purpose, RoutePreferences const & preferences, bool isUnpaved, double weight)
+{
+  if (purpose != EdgeEstimator::Purpose::Weight || !preferences.m_preferPaved || !isUnpaved)
     return weight;
   return weight * kPreferPavedUnpavedFactor;
 }
@@ -360,7 +371,7 @@ public:
                          distanceM, [purpose, this](double speedMpS, double tangent, geometry::Altitude altitude) {
       return speedMpS / PreferFlat(purpose, GetPreferences(), GetPedestrianClimbPenalty(purpose, tangent, altitude));
     });
-    weight = PreferPaved(purpose, GetPreferences(), road, weight);
+    weight = PreferPaved(purpose, GetPreferences(), IsUnpavedToWalk(road), weight);
 
     // Bias the transit alternative away from walking (see SetTransitAltFactors). No-op (factor 1.0)
     // for standalone pedestrian routing and for the primary transit route.
@@ -433,7 +444,7 @@ public:
       return std::min(speedMpS, GetMaxWeightSpeedMpS());
     });
 
-    return ApplyStrategy(purpose, segment, PreferPaved(purpose, GetPreferences(), road, weight), distanceM);
+    return ApplyStrategy(purpose, segment, PreferPaved(purpose, GetPreferences(), IsUnpaved(road), weight), distanceM);
   }
 
 private:
