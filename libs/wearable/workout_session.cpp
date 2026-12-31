@@ -4,11 +4,13 @@
 #include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
+#include "base/logging.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <sstream>
+#include <utility>
 
 namespace wearable
 {
@@ -196,15 +198,22 @@ void WorkoutSession::Input(uint32_t timeMs, Record::Data const & data)
   m_writer->Flush();
 }
 
-void WorkoutSession::OnFix(double mono, Fix const & fix)
+void WorkoutSession::OnFix(double mono, Fix const & fix, bool isEarlier)
 {
   if (m_state == State::Ended)
     return;
+  double const seconds = ToSessionSeconds(mono);
   // Older than the last position taken (another source, times going back): dropped before the records' floor would
   // date it anew (run report P1-1).
-  if (m_lastFixMs && ClampToTimeMs(std::round((mono - m_monoOffset) * 1000)) < *m_lastFixMs)
-    return;
-  Input(ToTimeMs(mono), fix);
+  bool const isOld = m_lastFixMs && ClampToTimeMs(std::round(seconds * 1000)) < *m_lastFixMs;
+  bool const isOutside =
+      isEarlier && (seconds < m_floorMs / 1000.0 || (!m_pauses.empty() && seconds < m_pauses.back().second));
+  if (!isOld && !isOutside)
+    Input(ToTimeMs(mono), fix);
+  if (isEarlier)
+    ++m_earlierInBatch;
+  else if (m_earlierInBatch > 0)
+    Input(ToTimeMs(mono), activity_journal::Batch{std::exchange(m_earlierInBatch, 0) + 1});
 }
 
 void WorkoutSession::OnHeartRate(double mono, double bpm)
@@ -330,6 +339,8 @@ void WorkoutSession::End(double mono, int64_t wallNowMs)
   // The summary is saved from it next: on the disk before.
   if (m_writer)
     m_writer->Flush(true /* waits */);
+  // The journal goes with the summary saved: this stays to be read on a real watch (PWR-19).
+  LOG(LINFO, ("Batches of positions:", m_batchCount, "with", m_batchPositions, "positions"));
 }
 
 void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
@@ -339,17 +350,16 @@ void WorkoutSession::Tick(double monoNow, int64_t wallNowMs)
   uint32_t const timeMs = ToTimeMs(monoNow);
   m_wallSeconds = timeMs / 1000.0;
   m_wallMs = wallNowMs;
-  // Told now, not journaled: no later record may be dated before it, or a replay would not see the stop, also of
-  // the quality's own stop without auto-pause (moving and lost, review 2 R3-7).
-  if (CheckSilence(timeMs / 1000.0))
-    m_floorMs = std::max(m_floorMs, timeMs);
+  // Journaled with an anchor, for a replay to see the stop here too, also the quality's own without auto-pause (moving
+  // and lost, review 2 R3-7): the positions of a batch that come next are dated before it.
+  bool const isStopTold = CheckSilence(timeMs / 1000.0);
   JournalShownIfBehind(timeMs);
   if (!m_writer)
     return;
   // Standing with the GPS silent nothing else writes: the buffered records go to the disk with an anchor. Running, an
   // anchor each kAliveSeconds, so that a kill loses little of the moving time: written, not synced (the page cache
   // outlives a killed app; only a power loss needs the sync, still each kFlushSeconds).
-  if (m_writer->IsIntervalDue(timeMs))
+  if (isStopTold || m_writer->IsIntervalDue(timeMs))
     Input(timeMs, Anchor{wallNowMs, false});
   else if (m_state == State::Running && timeMs >= m_lastTimeMs + kAliveSeconds * 1000)
     Apply(m_writer->Append({timeMs, Anchor{wallNowMs, false}}));
@@ -454,6 +464,11 @@ void WorkoutSession::Apply(Record const & record)
       m_shownMovingSeconds = std::max(m_shownMovingSeconds, data.m_movingSeconds);
       m_journaledShownSeconds = std::max(m_journaledShownSeconds, data.m_movingSeconds);
     }
+    else if constexpr (std::is_same_v<T, activity_journal::Batch>)
+    {
+      ++m_batchCount;
+      m_batchPositions += data.m_positions;
+    }
     else
     {
       m_anchors.emplace_back(record.m_timeMs, data.m_wallMs);
@@ -507,7 +522,7 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   if (!m_isInVehicle && !m_recentFixes.empty() && seconds - m_recentFixes.back().m_seconds >= kGapSeconds)
     m_recentFixes.clear();
   m_recentFixes.push_back({seconds, point, m_route.GetDistanceMeters() + m_route.GetHeldMeters(),
-                           m_barometer.IsLive(seconds) ? m_barometer.GetClimbHeight() : std::nullopt, GetClimbMark()});
+                           m_barometer.GetClimbHeight(seconds), GetClimbMark()});
   while (m_recentFixes.size() > 2 && m_recentFixes[1].m_seconds <= seconds - kVehicleWindowSeconds)
     m_recentFixes.pop_front();
   BeginFastStretch(seconds);
@@ -581,7 +596,7 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
   m_fixAltitude = GetAltitude(fix);
   m_lastFixLatLon = ms::LatLon(fix.m_lat, fix.m_lon);
   m_barometer.AddGps(seconds, fix.m_altitude, fix.m_verticalAccuracy);
-  m_altitude = GetShownAltitude(seconds);
+  m_altitude = GetShownAltitude(m_lastTimeMs / 1000.0);
   if (m_carriedFrom && m_fixAltitude && m_state == State::Running)
   {
     m_climbs.GoBack(*m_carriedFrom, m_fixAltitude);
@@ -593,9 +608,10 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
     if (auto const & jump = m_route.GetConfirmedJump())
     {
       auto const latLon = mercator::ToLatLon(jump->m_point);
-      m_track.push_back({latLon.m_lat, latLon.m_lon, m_altitude, jump->m_time, true});
+      m_track.push_back({latLon.m_lat, latLon.m_lon, GetShownAltitude(jump->m_time), jump->m_time, true});
     }
-    m_track.push_back({fix.m_lat, fix.m_lon, m_altitude, seconds, m_track.empty() || m_route.StartsStretch()});
+    m_track.push_back(
+        {fix.m_lat, fix.m_lon, GetShownAltitude(seconds), seconds, m_track.empty() || m_route.StartsStretch()});
     if (m_header.m_isFree && !m_backAtStart)
       m_backAtStart.emplace(point);
   }
@@ -612,7 +628,7 @@ void WorkoutSession::ApplyFix(double seconds, Fix const & fix)
       m_events.push_back({Event::Type::Lap, seconds, false, *lap, {}});
   if (m_backAtStart && m_backAtStart->Update(point, moving))
     m_events.push_back({Event::Type::BackAtStart, seconds, false, {}, {}});
-  Sample(seconds, false /* force */);
+  Sample(seconds, GetShownAltitude(seconds), false /* force */);
   m_lastFixClimb = GetClimbMark();
 }
 
@@ -670,16 +686,22 @@ void WorkoutSession::ApplyUser(double seconds, UserAction action)
     // Ended while paused, it ends where the pause began: a recovered workout saved the next morning is not a day long
     // in Health (review 2: Save of a recovered workout ended it at the relaunch), nor is any other trailing pause part
     // of it.
+    std::optional<double> altitude;
     if (m_pauseStart)
     {
       m_endSeconds = *m_pauseStart;
+      altitude = m_pauseAltitude;
+      // As at a resume: carried since the pause, not climbed.
+      if (m_carriedFrom && m_fixAltitude)
+        m_climbs.GoBack(*m_carriedFrom, m_fixAltitude);
       m_pauseStart.reset();
     }
     else
     {
       m_endSeconds = std::max(seconds, m_lastTimeMs / 1000.0);
+      altitude = GetShownAltitude(*m_endSeconds);
     }
-    Sample(*m_endSeconds, true /* force */);
+    Sample(*m_endSeconds, altitude, true /* force */);
     m_state = State::Ended;
     return;
   }
@@ -694,6 +716,7 @@ std::optional<double> WorkoutSession::GetSilentDeadlineSeconds() const
 
 bool WorkoutSession::CheckSilence(double seconds)
 {
+  auto const deadline = m_quality.GetSilentDeadline();
   auto const result = m_quality.Tick(seconds);
   if (result.m_event != workout_events::AutoPause::Event::Paused)
     return false;
@@ -703,7 +726,7 @@ bool WorkoutSession::CheckSilence(double seconds)
   m_state = State::AutoPaused;
   m_events.push_back({Event::Type::Paused, *m_pauseStart, false, {}, {}});
   if (m_lastFixSeconds)
-    m_silencePause = SilencePause{m_lastFixPoint, m_lastFixAccuracy, m_isStill == false, 0, 0};
+    m_silencePause = SilencePause{m_lastFixPoint, m_lastFixAccuracy, *deadline, m_isStill == false, 0, 0};
   return true;
 }
 
@@ -720,6 +743,13 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
     return false;
   auto const pause = *m_silencePause;
   m_silencePause.reset();
+  if (seconds < pause.m_deadline)
+  {
+    // It waited with others or came late (PWR-19): there was no silence. The position is taken as if none was told.
+    WithdrawPause(pause);
+    m_quality.Restart(seconds);
+    return false;
+  }
   double const gap = seconds - *m_pauseStart;
   double const straight = mercator::DistanceOnEarth(pause.m_point, point);
   bool const isBicycle = m_header.m_vehicle == routing::VehicleType::Bicycle;
@@ -744,11 +774,8 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   {
     // The motion said moving all through the silence: the GPS was lost, the user went on. No stop: withdrawn, told so
     // after its Paused (live and in a replay alike), and the moving time and the way take the gap in.
-    m_events.push_back({Event::Type::Withdrawn, *m_pauseStart, false, {}, {}});
-    m_pauseStart.reset();
+    WithdrawPause(pause);
     away = straight;
-    m_heartRateSum += pause.m_heartRateSum;
-    m_heartRateCount += pause.m_heartRateCount;
   }
   else
   {
@@ -758,6 +785,15 @@ bool WorkoutSession::SettleSilencePause(double seconds, m2::PointD const & point
   m_quality.Restart(seconds);
   kept = m_route.Resume(info, away);
   return true;
+}
+
+void WorkoutSession::WithdrawPause(SilencePause const & pause)
+{
+  m_events.push_back({Event::Type::Withdrawn, *m_pauseStart, false, {}, {}});
+  m_pauseStart.reset();
+  m_state = State::Running;
+  m_heartRateSum += pause.m_heartRateSum;
+  m_heartRateCount += pause.m_heartRateCount;
 }
 
 void WorkoutSession::GoBackClimb(ClimbMark const & mark)
@@ -876,7 +912,7 @@ bool WorkoutSession::UpdateVehicle(double seconds, m2::PointD const & point, loc
     from.m_longitude = latLon.m_lon;
     from.m_timestamp = since;
     if (m_route.Resume(from, 0))
-      m_track.push_back({latLon.m_lat, latLon.m_lon, m_altitude, since, true});
+      m_track.push_back({latLon.m_lat, latLon.m_lon, GetShownAltitude(since), since, true});
     kept = m_route.Add(info, false);
     m_events.push_back({Event::Type::Resumed, since, false, {}, {}});
   }
@@ -980,6 +1016,7 @@ void WorkoutSession::BeginPause(double seconds)
   ASSERT(!m_pauseStart, ());
   // Not before the last pause ended: dated back, two pauses would overlap.
   m_pauseStart = m_pauses.empty() ? seconds : std::max(seconds, m_pauses.back().second);
+  m_pauseAltitude = GetShownAltitude(*m_pauseStart);
 }
 
 void WorkoutSession::EndPause(double seconds)
@@ -1000,10 +1037,10 @@ double WorkoutSession::GetMovingSeconds(double seconds) const
   return std::max(seconds - paused, 0.0);
 }
 
-void WorkoutSession::Sample(double seconds, bool force)
+void WorkoutSession::Sample(double seconds, std::optional<double> altitude, bool force)
 {
   // A held way shown too: taken back with the samples if it was a vehicle's.
-  WorkoutPoint const point{GetMovingSeconds(seconds), m_route.GetDistanceMeters() + m_route.GetHeldMeters(), m_altitude,
+  WorkoutPoint const point{GetMovingSeconds(seconds), m_route.GetDistanceMeters() + m_route.GetHeldMeters(), altitude,
                            m_heartRate};
   if (!m_samples.empty())
   {
@@ -1079,7 +1116,7 @@ bool WorkoutSession::WantsTerrain(double monoNow) const
 
 std::optional<double> WorkoutSession::GetShownAltitude(double seconds) const
 {
-  return m_barometer.IsLive(seconds) ? m_barometer.GetAltitude() : m_fixAltitude;
+  return m_barometer.IsLive(seconds) ? m_barometer.GetAltitude(seconds) : m_fixAltitude;
 }
 
 std::optional<workout_metrics::Climbs> WorkoutSession::GetClimbs() const
@@ -1138,7 +1175,7 @@ std::vector<WorkoutSession::TrackPoint> WorkoutSession::GetPendingTrack() const
   auto const toPoint = [this](WorkoutRouteFilter::Fix const & fix, bool startsStretch)
   {
     auto const latLon = mercator::ToLatLon(fix.m_point);
-    return TrackPoint{latLon.m_lat, latLon.m_lon, m_altitude, fix.m_time, startsStretch};
+    return TrackPoint{latLon.m_lat, latLon.m_lon, GetShownAltitude(fix.m_time), fix.m_time, startsStretch};
   };
   std::vector<TrackPoint> track = {toPoint(jump->first, true)};
   if (jump->second.m_time > jump->first.m_time)

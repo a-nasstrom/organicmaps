@@ -78,7 +78,9 @@ the app goes through it, a line in the log each (category `taps`).
 Wear OS: `Guide.tell`, `TurnTaps`: the notices as vibration patterns (distinct left and right ones); the order of the
 taps is seen in `adb shell dumpsys vibrator_manager` (none of ours `cancelled_superseded`). They are vibrations of an
 alarm (`USAGE_ALARM`): without a usage the system takes the short ones for an answer to a touch, silent with touch
-vibration off or while the battery is saved. Only the answer to a finger on the map (`picked`) is one.
+vibration off or while the battery is saved. Only the answer to a finger on the map (`picked`) is one. "Do not
+disturb" and the bedtime mode let alarms through, so our taps come there; "Total silence" and the theater mode mute
+everything, ours too (`ignored_app_ops` in that journal): before reading it look at `settings get global zen_mode` (0).
 
 Tests: `navigation_screen_tests.cpp`: `NavigationScreen_ATapNeverCutsOffAMoreImportantOne`; `TurnTapsTest.kt`;
 `route_follower_tests.cpp`: `RouteFollower_TurnNotices`, `RouteFollower_NoApproachingNoticeForCloseTurn`,
@@ -1954,6 +1956,11 @@ Rules (`wearable::Barometer`; docs/wearables_review/11_opus_specs.md, "Altitude 
   a terrain's), each weighted by 25 / σ²; without either the height is unknown, the climb still right.
 - The sensor stops (no pressure for 60 s): the GPS's or the map's heights count with their 5 m dead band from the
   last pressure, the barometer's again when it is back, never both over the same stretch.
+- The pressure comes by itself, a position may come later than it, alone or in a [batch](#workout-route): it has the
+  height of its own time (`GetClimbHeight` at a time; the heights of the last 10 min are kept), so a slope walked in
+  batches is a slope in the track and no stairs.
+- An outing ended while paused ends at the height of the pause's start, kept with it (`m_pauseAltitude`), however long
+  ago that was, also recovered at another place; what came since is no climb.
 
 Core: `barometer.*` (`Barometer`); `WorkoutSession::OnPressure`, `WantsTerrain`; the journal's `Pressure` record
 (4 bytes, 2 more for a temperature, which older readers skip).
@@ -1966,9 +1973,9 @@ Wear OS: `Sensor.TYPE_PRESSURE` at 1 s in `WorkoutSensors` (no permission); `Ses
 `nativeWantsTerrain`; the terrain by `MapRenderer.elevation` (`Workout.readTerrain`).
 
 Tests: `barometer_tests.cpp` (a flat walk with noise, a climb and descent of 600 m, a front standing and walking, a
-cable car, the temperature, relative only, the GPS's heights, the sensor stopping, a recording and a navigation
-alike, a replay and a recovery in the middle); `activity_journal_tests.cpp` (`PressureWithTemperature`); the
-parity fixture `baro_walk` through both bridges; `*Bridge_WantsTerrainIsTheCore`.
+cable car, the temperature, relative only, the GPS's heights, the sensor stopping, the height at a time, a recording
+and a navigation alike, a replay and a recovery in the middle); `activity_journal_tests.cpp`
+(`PressureWithTemperature`); the parity fixture `baro_walk` through both bridges; `*Bridge_WantsTerrainIsTheCore`.
 
 Regression checks: only a real watch has the sensor. Record a walk up and down a hill: the height against a
 summit's marked height, the climb against the route's profile; stand 10 min: no climb.
@@ -2879,6 +2886,16 @@ Rules:
 - A jump that 3 positions in a row confirm (each reachable from the one before) is where the user is:
   the way goes on from there, the jump not counted (a wrong first fix, a long tunnel).
 - The distance is along the kept positions; the route saved has the same positions.
+- Several positions that waited together (PWR-19) all go to the recording, by their own times: the newest the usual
+  way, the earlier ones before it and for the way only. The guidance, the taps, the arrow, the zoom and the rest know
+  the newest alone, and the screen is updated once. On the Apple Watch one of an invalid accuracy is dropped alone.
+  Earlier ones from before the start, a relaunch or the end of the last pause are not taken; of a batch that comes on a
+  rest, or ends it, nothing is recorded, as of a single position.
+- A pause the GPS's silence began is journaled when told, and withdrawn, with no tap, by a position from before the
+  silence was long enough for it: that one only waited. So the way of a batch is whole also when batches come further
+  apart than the silence allows (15 s on foot, 10 s by bicycle); the pause shows, with its tap, until the batch comes.
+- The journal of an outing counts the batches and their positions (`activity_journal::Batch`), no coordinates in it; it
+  goes with the summary saved, so on Wear OS the end of the outing also writes them to logcat (`OMWearCore`).
 - The workout's activity: on foot walking, by bike cycling; outdoor.
 - The route is saved only when Health allows sharing workout routes (asked with the workouts, after the
   app's note); without it the workout is still kept by the app.
@@ -2886,7 +2903,7 @@ Rules:
   takes the approach in (see [Approach to the start](#approach-to-the-start)).
 
 Core: `libs/wearable/workout_route.*`: `WorkoutRouteFilter::Add`, `GetDistanceMeters`,
-`GetLastAddedMeters`.
+`GetLastAddedMeters`; `WorkoutSession::OnFix` (`isEarlier`).
 
 watchOS: `MWMWatchWorkoutRoute` (`MWMWatchRouter.h`); `Navigator.update` (the distance, the positions
 passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRoute(with:)` after
@@ -2911,7 +2928,9 @@ Tests: `WorkoutHistoryTest.anOldDriveOrTransitOpensOfNoKind`, `WorkoutTest`, `Ro
 
 Tests: `workout_route_tests.cpp`: `WorkoutRoute_SteadyWalk`, `WorkoutRoute_InaccurateAndLatePositions`,
 `WorkoutRoute_OutlierDropped`, `WorkoutRoute_ConfirmedJump`, `WorkoutRoute_SpeedByWayOfTravel`,
-`WorkoutRoute_Dropout`, `WorkoutRoute_SimulatedWalk` (1 km with drift and dropouts within 3%).
+`WorkoutRoute_Dropout`, `WorkoutRoute_SimulatedWalk` (1 km with drift and dropouts within 3%);
+`workout_session_tests.cpp`: `WorkoutSession_BatchIsTheSameWay`, `WorkoutSession_BatchAfterSilentStop`,
+`WorkoutSession_BatchFromBefore`, `WorkoutSession_BatchOnASlope`; `LocationBatchTest.kt`, `WorkoutBatchTest.kt`.
 
 Regression checks: record a walk of about 140 m (`simctl location start`): the distance about 130–140 m;
 with Health allowed, the workout in the Fitness app of the paired iPhone with its route on the map.

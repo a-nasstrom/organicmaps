@@ -2086,7 +2086,7 @@ static_assert(static_cast<NSInteger>(wearable::start_countdown::Tap::Strong) == 
   return static_cast<MWMWatchWorkoutState>(_session->GetState());
 }
 
-- (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude
+- (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude isEarlier:(BOOL)isEarlier
 {
   wearable::activity_journal::Fix fix;
   fix.m_lat = location.coordinate.latitude;
@@ -2106,7 +2106,7 @@ static_assert(static_cast<NSInteger>(wearable::start_countdown::Tap::Strong) == 
     fix.m_course = location.course;
   if (!std::isnan(demAltitude))
     fix.m_demAltitude = demAltitude;
-  _session->OnFix(MonoOf(location.timestamp), fix);
+  _session->OnFix(MonoOf(location.timestamp), fix, isEarlier);
 }
 
 - (void)addHeartRate:(double)bpm

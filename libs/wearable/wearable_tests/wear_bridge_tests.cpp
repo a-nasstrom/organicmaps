@@ -75,7 +75,8 @@ JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRecov
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeDestroy(JNIEnv *, jclass, jlong);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeFix(JNIEnv *, jclass, jlong, jdouble, jdouble,
                                                                               jdouble, jdouble, jdouble, jdouble,
-                                                                              jdouble, jdouble, jdouble, jdouble);
+                                                                              jdouble, jdouble, jdouble, jdouble,
+                                                                              jboolean);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartRate(JNIEnv *, jclass, jlong, jdouble,
                                                                                     jdouble);
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePressure(JNIEnv *, jclass, jlong, jdouble,
@@ -472,7 +473,7 @@ public:
     Java_app_organicmaps_wear_core_SessionNative_nativeFix(
         Env(), nullptr, m_handle, mono, fix.m_lat, fix.m_lon, fix.m_altitude.value_or(kNaN),
         AsFloat(fix.m_horizontalAccuracy), AsFloat(fix.m_verticalAccuracy), AsFloat(fix.m_speed),
-        AsFloat(fix.m_speedAccuracy), AsFloat(fix.m_course), fix.m_demAltitude.value_or(kNaN));
+        AsFloat(fix.m_speedAccuracy), AsFloat(fix.m_course), fix.m_demAltitude.value_or(kNaN), false);
   }
   void HeartRate(double mono, double bpm) override
   {
@@ -1053,7 +1054,7 @@ UNIT_TEST(WearBridge_RestsAreTheCore)
   {
     auto const latLon = mercator::ToLatLon(mercator::FromLatLon(46.62, 14.30) + m2::PointD(t * 5e-5, 0));
     Java_app_organicmaps_wear_core_SessionNative_nativeFix(env, nullptr, session, t, latLon.m_lat, latLon.m_lon, kNaN,
-                                                           5, kNaN, 5, 0.3, kNaN, kNaN);
+                                                           5, kNaN, 5, 0.3, kNaN, kNaN, false);
   }
   Java_app_organicmaps_wear_core_SessionNative_nativeSetPaused(env, nullptr, session, 1800, true);
   Java_app_organicmaps_wear_core_SessionNative_nativeSetPaused(env, nullptr, session, 2400, false);

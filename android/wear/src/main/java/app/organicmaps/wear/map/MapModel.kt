@@ -38,6 +38,9 @@ internal class MapModel(
     /** A position came, for the guidance. */
     val locationListeners = ArrayList<(Location) -> Unit>()
 
+    /** The positions that came together with a newer one, for the recording: told before that one. */
+    var onEarlierLocations: (List<Location>) -> Unit = {}
+
     var lat = 0.0
         private set
     var lon = 0.0
@@ -772,9 +775,10 @@ internal class MapModel(
     // Negative before the first course.
     private fun bearing(): Double = positionHeading.wayCourse(routeSnap)
 
-    private fun didUpdate(location: Location) {
+    private fun didUpdate(location: Location, earlier: List<Location>) {
         rest.onPosition(location)
         // On a rest the positions only tell when the user leaves: drifting, they would move the guidance off the way.
+        // So all of a batch, also of the one that ends the rest: a single one is not recorded there either.
         if (isResting) return
         frames.endPause()
         val isFirst = myLocation == null
@@ -786,6 +790,7 @@ internal class MapModel(
         positionHeading.setMoving(markTracker.isMoving)
         positionHeading.onFix(location)
         updateMapHeading()
+        onEarlierLocations(earlier)
         locationListeners.forEach { it(location) }
         if (currentView.isOutdated(location.latitude, location.longitude)) applyStyle()
         if (isFollowing || followsFirst(isFirst)) {

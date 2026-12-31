@@ -558,6 +558,81 @@ UNIT_TEST(WorkoutSession_SavedAfterARecoveryEndsAtTheKill)
   TEST_ALMOST_EQUAL_ABS(summary.m_totalSeconds, 100.0, 1.0, ());
 }
 
+// Ended while paused, the last sample has the height where the user stopped, however long ago, not the one here and
+// now: the chart, the highest point and the climb go by it. A climb of 60 m in 10 min, the GPS 45 m above the terrain.
+UNIT_TEST(WorkoutSession_EndedAtTheHeightOfTheStop)
+{
+  auto const pressureAt = [](double height) { return 101'325 * std::exp(-height / 8434); };
+  auto const fixAt = [](double t, double height)
+  {
+    auto fix = At(1.4 * t, 0, t < 600 ? 1.4 : 0);
+    fix.m_altitude = height;
+    return fix;
+  };
+  // The last position at 596 s: no sample is due at it, the end makes one.
+  int constexpr kStop = 599;
+  for (bool const hasBarometer : {true, false})
+  {
+    auto const walk = [&](WorkoutSession & session)
+    {
+      for (int t = 0; t <= kStop; ++t)
+      {
+        double const height = 500 + 0.1 * t;
+        if (hasBarometer)
+          session.OnPressure(t, pressureAt(height));
+        if (t % 4 != 0)
+          continue;
+        session.OnFix(t, fixAt(t, height + 45));
+        session.OnTerrain(t, At(1.4 * t, 0).m_lat, At(1.4 * t, 0).m_lon, height);
+      }
+    };
+    // Of the terrain, or of the GPS.
+    double const top = hasBarometer ? 560 : 605;
+    auto const check = [&](WorkoutSession const & session, std::string const & name)
+    {
+      auto const summary = session.GetSummary();
+      TEST_ALMOST_EQUAL_ABS(*summary.m_samples.back().m_altitude, top, 1.5, (name, hasBarometer));
+      auto const terrain = workout_analysis::GetTerrain(summary.m_samples);
+      TEST_ALMOST_EQUAL_ABS(*terrain.m_maxAltitude, top, 1.5, (name, hasBarometer));
+      TEST_ALMOST_EQUAL_ABS(*summary.m_ascent, 60.0, 5.0, (name, hasBarometer));
+      TEST_LESS(*summary.m_descent, 1, (name, hasBarometer));
+    };
+
+    for (int const minutes : {5, 15})
+    {
+      WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+      walk(session);
+      int const end = kStop + minutes * 60;
+      for (int t = kStop + 1; t <= end; ++t)
+      {
+        if (hasBarometer)
+          session.OnPressure(t, pressureAt(560));
+        session.Tick(t, kWallStart + t * 1000);
+      }
+      session.End(end, kWallStart + end * 1000);
+      check(session, std::to_string(minutes));
+    }
+
+    // Killed on the way, launched 10 h later at home, 400 m lower.
+    auto const path = TempPath("height_of_stop");
+    {
+      WorkoutSession session(WalkConfig(), path, 0, kWallStart);
+      walk(session);
+    }
+    auto recovered = WorkoutSession::Recover(path, 50, kWallStart + 36'600'000);
+    TEST(recovered, ());
+    for (int t = 50; t <= 120; ++t)
+    {
+      if (hasBarometer)
+        recovered->OnPressure(t, pressureAt(160));
+      recovered->OnFix(t, fixAt(kStop, 205));
+    }
+    recovered->End(121, kWallStart + 36'671'000);
+    check(*recovered, "recovered");
+    std::filesystem::remove(path);
+  }
+}
+
 // A stop told late is dated back to its start: the moving time drops by its wait, the shown one does not, and holds
 // until the moving time catches up (C0-8, wearos-2 N7).
 UNIT_TEST(WorkoutSession_ShownTimeNeverRunsBack)
@@ -2230,8 +2305,9 @@ UNIT_TEST(WorkoutSession_Progress)
 }
 
 // Review 2 R3-7: without auto-pause the silence still stops the quality's own detector (moving, lost). A position
-// that comes after that tick, measured before it, is journaled at the tick: the replay sees the stop first as well.
-UNIT_TEST(WorkoutSession_FloorAfterSilentStop)
+// that comes after that tick, measured before it, keeps its time: the tick is journaled before it, so the replay sees
+// the stop first as well.
+UNIT_TEST(WorkoutSession_LatePositionAfterSilentStop)
 {
   auto const path = TempPath("floor");
   auto config = WalkConfig();
@@ -2249,12 +2325,200 @@ UNIT_TEST(WorkoutSession_FloorAfterSilentStop)
   live.Tick(kMonoStart + 81, kWallStart + 81'000);
   auto const contents = Read(path);
   TEST(contents, ());
-  auto const speed = std::get<Fix>(contents->m_records.back().m_data).m_speed;
-  TEST(speed, ());
-  TEST_ALMOST_EQUAL_ABS(*speed, 1.4, 1e-9, ());
-  TEST_GREATER_OR_EQUAL(contents->m_records.back().m_timeMs, 80'000, ());
+  auto const & records = contents->m_records;
+  auto const late = std::find_if(records.rbegin(), records.rend(),
+                                 [](Record const & r) { return std::holds_alternative<Fix>(r.m_data); });
+  TEST(late != records.rend(), ());
+  TEST_EQUAL(late->m_timeMs, 70'000, ());
+  TEST_EQUAL(std::next(late)->m_timeMs, 80'000, ());
   TEST_EQUAL(WorkoutSession::Replay(*contents)->GetSnapshot(81), snapshot, ());
   std::filesystem::remove(path);
+}
+
+// PWR-19: positions that come together. A walk round the blocks of 60 m, a position each 4 s.
+Fix AtBlock(double meters)
+{
+  double const along = std::fmod(meters, 120);
+  double const before = 60 * std::floor(meters / 120);
+  return along < 60 ? At(before + along, before, 1.4) : At(before + 60, before + along - 60, 1.4);
+}
+
+// The walk's positions by `size` at a time, each batch when its last one is measured, the ones before it dropped unless
+// `keepsAll`; with `ticks` the silence is seen before each batch.
+std::unique_ptr<WorkoutSession> WalkInBatches(std::string const & path, int size, bool keepsAll, bool ticks)
+{
+  auto session = std::make_unique<WorkoutSession>(WalkConfig(), path, kMonoStart, kWallStart);
+  for (int i = 0; i <= 150; i += size)
+  {
+    double const now = 4 * i;
+    if (ticks)
+      session->Tick(kMonoStart + now, kWallStart + static_cast<int64_t>(now * 1000));
+    for (int j = std::max(i - size + 1, 0); keepsAll && j < i; ++j)
+      session->OnFix(kMonoStart + 4 * j, AtBlock(1.4 * 4 * j), true /* isEarlier */);
+    session->OnFix(kMonoStart + now, AtBlock(1.4 * now));
+  }
+  return session;
+}
+
+UNIT_TEST(WorkoutSession_BatchIsTheSameWay)
+{
+  auto const path = TempPath("batch");
+  auto const singly = WalkInBatches("", 1, true, false);
+  auto const batch = WalkInBatches(path, 5, true, false);
+  TEST(batch->GetTrack() == singly->GetTrack(), ());
+  auto const at = kMonoStart + 600;
+  TEST_EQUAL(batch->GetSnapshot(at), singly->GetSnapshot(at), ());
+  TEST_LESS(WalkInBatches("", 5, false, false)->GetSnapshot(at).m_meters, 0.95 * batch->GetSnapshot(at).m_meters, ());
+
+  auto const contents = Read(path);
+  TEST(contents, ());
+  int batches = 0;
+  int positions = 0;
+  for (auto const & record : contents->m_records)
+  {
+    if (auto const * b = std::get_if<Batch>(&record.m_data))
+    {
+      ++batches;
+      positions += b->m_positions;
+    }
+  }
+  TEST_EQUAL(batches, 30, ());
+  TEST_EQUAL(positions, 150, ());
+  std::filesystem::remove(path);
+}
+
+// The silence before a batch is told as a stop by a tick just before it: the positions keep their times all the same.
+UNIT_TEST(WorkoutSession_BatchAfterSilentStop)
+{
+  auto const at = kMonoStart + 600;
+  auto const singly = WalkInBatches("", 1, true, true);
+  auto const & track = singly->GetTrack();
+  double const meters = singly->GetSnapshot(at).m_meters;
+  for (int const size : {5, 10, 15})
+  {
+    auto const path = TempPath("batch_silent");
+    auto const batch = WalkInBatches(path, size, true, true);
+    TEST_ALMOST_EQUAL_ABS(batch->GetSnapshot(at).m_meters, meters, 0.1, (size));
+    TEST_EQUAL(batch->GetTrack().size(), track.size(), (size));
+    TEST(batch->GetPauses().empty(), (size));
+    auto const contents = Read(path);
+    TEST(contents, ());
+    TEST(WorkoutSession::Replay(*contents)->GetTrack() == batch->GetTrack(), (size));
+    TEST_EQUAL(WorkoutSession::Replay(*contents)->GetSnapshot(600), batch->GetSnapshot(at), (size));
+    std::filesystem::remove(path);
+  }
+}
+
+// A position again or older adds nothing; of a batch, nor does one from before the start or from a pause by hand.
+UNIT_TEST(WorkoutSession_BatchFromBefore)
+{
+  WorkoutSession session(WalkConfig(), "", 0, kWallStart);
+  session.OnFix(-8, At(-50, 0, 1.4), true /* isEarlier */);
+  session.OnFix(-4, At(-45, 0, 1.4), true /* isEarlier */);
+  TEST(session.GetTrack().empty(), ());
+  for (int t = 0; t <= 60; t += 4)
+    session.OnFix(t, At(1.4 * t, 0, 1.4));
+  auto const track = session.GetTrack();
+  double const meters = session.GetSnapshot(60).m_meters;
+  session.OnFix(52, At(1.4 * 52, 0, 1.4), true /* isEarlier */);
+  session.OnFix(60, At(84, 0, 1.4), true /* isEarlier */);
+  session.OnFix(60, At(84, 0, 1.4));
+  TEST(session.GetTrack() == track, ());
+  TEST_EQUAL(session.GetSnapshot(60).m_meters, meters, ());
+
+  session.SetPaused(61, true);
+  session.SetPaused(80, false);
+  for (int t = 64; t < 80; t += 4)
+    session.OnFix(t, At(1.4 * t, 0, 1.4), true /* isEarlier */);
+  TEST(session.GetTrack() == track, ());
+  session.OnFix(84, At(1.4 * 84, 0, 1.4), true /* isEarlier */);
+  session.OnFix(88, At(1.4 * 88, 0, 1.4));
+  TEST_EQUAL(session.GetTrack().size(), track.size() + 2, ());
+  TEST_ALMOST_EQUAL_ABS(session.GetSnapshot(88).m_meters, meters + 1.4 * 4, 0.1, ());
+}
+
+// A slope at an even speed, a position each `step` seconds by `size` at a time, the pressure each second by itself.
+std::unique_ptr<WorkoutSession> SlopeInBatches(std::string const & path, bool isBicycle, double speed, double slope,
+                                               int step, int size)
+{
+  auto config = WalkConfig();
+  if (isBicycle)
+  {
+    config.m_kind = WorkoutKind::Ride;
+    config.m_vehicle = routing::VehicleType::Bicycle;
+  }
+  auto session = std::make_unique<WorkoutSession>(config, path, 0, kWallStart);
+  auto const add = [&](int t, bool isEarlier)
+  {
+    auto fix = At(speed * t, 0, speed);
+    fix.m_altitude = 1500 + slope * speed * t;
+    session->OnFix(t, fix, isEarlier);
+  };
+  for (int t = 0; t <= 600; ++t)
+  {
+    session->OnPressure(t, 101'325 * std::exp(-(1500 + slope * speed * t) / 8434));
+    if (t % (step * size) == 0)
+    {
+      for (int earlier = std::max(t - (size - 1) * step, 0); earlier < t; earlier += step)
+        add(earlier, true /* isEarlier */);
+      add(t, false /* isEarlier */);
+    }
+    session->Tick(t, kWallStart + t * 1000);
+  }
+  return session;
+}
+
+// The barometer stands at the newest position's height when a batch comes: each position has the height of its own
+// time, a slope and no stairs.
+UNIT_TEST(WorkoutSession_BatchOnASlope)
+{
+  struct Slope
+  {
+    bool m_isBicycle;
+    double m_speed;
+    double m_slope;
+    int m_step;
+    std::vector<int> m_sizes;
+  };
+  // The last one is faster than 28 m/s, told from a car by its descent (IsDescending): also within one long batch.
+  for (auto const & slope :
+       {Slope{false, 1.1, 0.15, 4, {5, 10}}, Slope{true, 9, -0.08, 2, {5, 10}}, Slope{true, 29.5, -0.12, 1, {10, 100}}})
+  {
+    auto const run = [&slope](std::string const & path, int size)
+    { return SlopeInBatches(path, slope.m_isBicycle, slope.m_speed, slope.m_slope, slope.m_step, size); };
+    auto const singly = run("", 1);
+    auto const samples = singly->GetSummary().m_samples;
+    TEST_ALMOST_EQUAL_ABS(singly->GetSnapshot(600).m_meters, 600 * slope.m_speed, 1.0, ());
+    for (int const size : slope.m_sizes)
+    {
+      auto const path = TempPath("batch_slope");
+      auto const batch = run(path, size);
+      auto const now = batch->GetSnapshot(600);
+      auto const nowSingly = singly->GetSnapshot(600);
+      TEST_EQUAL(now.m_state, nowSingly.m_state, (size, slope.m_speed));
+      TEST_ALMOST_EQUAL_ABS(now.m_meters, nowSingly.m_meters, 0.1, (size, slope.m_speed));
+      TEST_ALMOST_EQUAL_ABS(*now.m_altitude, *nowSingly.m_altitude, 0.1, (size, slope.m_speed));
+      TEST_ALMOST_EQUAL_ABS(*now.m_ascent, *nowSingly.m_ascent, 0.1, (size, slope.m_speed));
+      TEST_ALMOST_EQUAL_ABS(*now.m_descent, *nowSingly.m_descent, 0.1, (size, slope.m_speed));
+      TEST_EQUAL(batch->GetTrack().size(), singly->GetTrack().size(), (size, slope.m_speed));
+      for (size_t i = 0; i < batch->GetTrack().size(); ++i)
+      {
+        TEST_ALMOST_EQUAL_ABS(*batch->GetTrack()[i].m_altitude, *singly->GetTrack()[i].m_altitude, 0.1,
+                              (i, size, slope.m_speed));
+      }
+      auto const batchSamples = batch->GetSummary().m_samples;
+      TEST_EQUAL(batchSamples.size(), samples.size(), (size, slope.m_speed));
+      for (size_t i = 0; i < samples.size(); ++i)
+        TEST_ALMOST_EQUAL_ABS(*batchSamples[i].m_altitude, *samples[i].m_altitude, 0.1, (i, size, slope.m_speed));
+
+      auto const contents = Read(path);
+      TEST(contents, ());
+      auto const replay = WorkoutSession::Replay(*contents);
+      TEST(replay->GetTrack() == batch->GetTrack(), (size, slope.m_speed));
+      TEST_EQUAL(replay->GetSnapshot(600), batch->GetSnapshot(600), (size, slope.m_speed));
+      std::filesystem::remove(path);
+    }
+  }
 }
 
 ms::LatLon LatLonAt(double east, double north)

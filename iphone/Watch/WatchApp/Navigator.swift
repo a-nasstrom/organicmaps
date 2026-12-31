@@ -1295,6 +1295,8 @@ final class Navigator: ObservableObject {
       switch event.type {
       case .withdrawn:
         isWithdrawn = true
+        // Health paused by it goes on from its start.
+        resumedAt = event.date
       case .resumed:
         // A pause held back while provisional and settled only at its resume (a bus taken meanwhile): Health had none
         // of it, the summary has it (review 7 P2).
@@ -2213,17 +2215,26 @@ final class Navigator: ObservableObject {
 
   /// A position for the core's session: the GPS's height when it measures it well, otherwise the route's
   /// elevation chart's at the position (the core chooses); while the barometer measures, the terrain's under it too.
-  private func addToCore(_ location: CLLocation?) {
+  /// The progress and those heights are its own, not of the `earlier` ones: they are for the way only.
+  private func addToCore(_ location: CLLocation?, earlier: [CLLocation] = []) {
     guard let location, let core else { return }
     core.setPowerPlan(distanceFilter: distanceFilterMeters, resting: isGpsResting)
+    for position in earlier {
+      keep(position, in: core, demAltitude: .nan, isEarlier: true)
+    }
     if phase == .navigating, let followedLength {
       core.setProgress(max(followedLength - routeLeftMeters, 0))
     }
-    let kept = core.trackCount
-    core.add(location, demAltitude: passedMeters.flatMap { routeAltitude(at: $0) } ?? .nan)
+    keep(location, in: core, demAltitude: passedMeters.flatMap { routeAltitude(at: $0) } ?? .nan, isEarlier: false)
     if core.wantsTerrain {
       readTerrain(for: location.coordinate)
     }
+    refreshWorkout()
+  }
+
+  private func keep(_ location: CLLocation, in core: WatchWorkout, demAltitude: Double, isEarlier: Bool) {
+    let kept = core.trackCount
+    core.add(location, demAltitude: demAltitude, isEarlier: isEarlier)
     // A position kept for the way: the route saved with the workout too, once its stretch is known to count (review 9
     // P1-1: a vehicle's positions stay out of Health's route).
     if core.trackCount > kept {
@@ -2235,7 +2246,6 @@ final class Navigator: ObservableObject {
       heldRoute.forEach(workout.addRoute)
       heldRoute.removeAll()
     }
-    refreshWorkout()
   }
 
   /// The terrain's height under the position just added, for the barometer's offset: read on the queue as the router
@@ -2428,7 +2438,8 @@ final class Navigator: ObservableObject {
     couldNotRebuild = false
   }
 
-  func update(_ location: CLLocation) {
+  /// The newest position; the `earlier` ones that came together with it are for the recording only.
+  func update(_ location: CLLocation, earlier: [CLLocation] = []) {
     // Not on the approach that the workout does not take in.
     let measures = activity != nil && activity?.waitsForRoute != true
     lastLocation = location
@@ -2451,7 +2462,7 @@ final class Navigator: ObservableObject {
       resume(route: failedResume)
     }
     if measures {
-      addToCore(location)
+      addToCore(location, earlier: earlier)
     }
     guard phase == .navigating else { return }
     guide(by: location)

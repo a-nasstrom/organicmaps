@@ -44,6 +44,9 @@ public:
   // No pressure for this long: the barometer stopped, the heights are the GPS's or the terrain's again until it comes
   // back. A gap is harmless to the height itself: its change across the gap is in the next pressure.
   static double constexpr kStaleSeconds = 60;
+  // The heights are kept this long, for the positions that come late, as in a batch (PWR-19): watchOS takes a
+  // position's age up to this.
+  static double constexpr kKeptSeconds = 10 * 60;
 
   // The offset to the height above the sea. First the median of what the references tell over kStartSeconds from the
   // first one, then a slow correction with the time constant kOffsetTauSeconds, the long end of the spec's 20-30 min:
@@ -105,14 +108,17 @@ public:
   // A position's GPS height with its vertical accuracy: a reference only without the terrain under the user.
   void AddGps(double seconds, std::optional<double> gps, std::optional<double> verticalAccuracy);
 
-  // A pressure within kStaleSeconds.
-  bool IsLive(double seconds) const;
+  // A pressure within kStaleSeconds before that time.
+  bool IsLive(double seconds) const { return GetClimbHeight(seconds).has_value(); }
   // Meters above the sea; none before a reference: then only the change is known.
   std::optional<double> GetAltitude() const;
+  // The same at a time not long past; none before the first pressure and while the barometer was stopped.
+  std::optional<double> GetAltitude(double seconds) const;
   // The height the climb and the descent are counted on: the pressure's own change since the first pressure. The
   // offset's corrections are never climbed (review 8 P1-2): a front's drift while moving is, as on any barometric
   // watch. None before the first pressure.
   std::optional<double> GetClimbHeight() const;
+  std::optional<double> GetClimbHeight(double seconds) const;
   // Counted with kDeadBandMeters while counting; none before two pressures.
   std::optional<workout_metrics::Climbs> GetClimbs() const { return m_climbs.Get(); }
   // Where the climb stands, and back to it: what came since carried the user, told after the fact (a vehicle).
@@ -129,6 +135,8 @@ private:
   std::deque<double> m_window;
   // (seconds, the change of the height) over the last kClimbSpeedSeconds and one before.
   std::deque<std::pair<double, double>> m_recent;
+  // The same over the last kKeptSeconds, through the gaps too.
+  std::deque<std::pair<double, double>> m_heights;
   std::optional<double> m_median;
   std::optional<double> m_lastPressureSeconds;
   // The change of the height since the first pressure.
