@@ -839,13 +839,27 @@ History: step 2 of the plan.
 ## Tracks and trails
 
 What the user sees: a track or a trail is followed like a route: from its nearer end (or the tapped
-point of a trail, in its direction or reversed), with the way to it from the user, turn hints where it
-bends, its heights.
+point of a trail, in its direction or reversed), with the way to it from the user, turn hints where the user may go
+wrong, its heights.
 
 Rules:
 - As the phone's `routing::TrackRouter`; uncertain fixes (accuracy above the matching threshold) do not move
   along a track, as `RoutingSession`; no rerouting along tracks (off it, the arrow to the point ahead, see
   [Off the route](#off-the-route)).
+- A hint, the tap and the panel's turn, is for a choice, not for a bend: `TrackRouter` knows no map and gives one at
+  each bend of 45 degrees or more. It goes where the line follows one way of the map round the bend and nothing else
+  leaves within 20 m; the panel tells the next real turn. It stays at a node of three ways or more, where the line
+  leaves the ways or joins them, where it turns back along its way, and without a map of the place. A hairpin of the
+  way itself is a bend as any other. A recorded track may lie up to 15 m beside its way; 50 m are compared before and
+  after the bend.
+- A bend by 20 to 45 degrees is told too, to its side, at a fork where another way no less important than the line's
+  leads straighter on, by 10 degrees and 3 m aside within 10 m: who goes on by themself goes wrong. Not a driveway or
+  a field track off the road the line goes on by, and only of a line that lies on the ways (3 m): the noise of a
+  recorded track would make forks of its own. On foot the hint knows only left and right: at 4 % of these forks
+  another way turns off to the same side by more than the line, and it is not told which of the two.
+- Along the trails of Carinthia 3.65 hints per km on foot became 1.21, 1.67 by bicycle 0.95; none at a fork was lost.
+  Of the forks where another way leads straighter on 941 of 8713 on foot are not told (2000 before), by bicycle 256 of
+  1961 (498).
 - The way to the track's first point: farther than 60 m, the approach (see
   [Approach to the start](#approach-to-the-start)), not part of the track's route; nearer, or without maps or
   a route found, straight from the user as the phone's.
@@ -864,7 +878,8 @@ Rules:
   top and those at the bottom, so that the card has its whole width for the name. The zoom button makes way for them.
 
 Core: `RouteBuilder::BuildTrack`, `BuildTrackWithApproach`, `BuildTrailRoute` (with the approach),
-`FindTrails`, `BuildTrail`; `GetNearestTrailPoint`, `kOnTrailMeters`, `Notice::OnTrail`.
+`FindTrails`, `BuildTrail`; `GetNearestTrailPoint`, `kOnTrailMeters`, `Notice::OnTrail`; `track_hints.*`
+(`UpdateTrackHints`, `IsPlainBend`, `GetForkAngle`: the ways are read once for the bends within 500 m).
 
 watchOS: `Navigator.follow(track:...)`, `changeDestination(to:at:)`, `buildWaiting`; `AppModel.route(to:)`, `open`,
 `showWhole`; `TrailScreen`, `TrailFlipButtons` in `NavigationPreviews.swift`.
@@ -875,9 +890,13 @@ width on a square one, as high as its lines need inside the rim; the buttons aro
 `FollowTrack`; `TrailGoal`, `Navigator.routeTo`.
 
 Tests: `RouteFollower_Track`, `trails_tests.cpp` (`Trails_NearestPoint`), `TrailGoalTest`, `OpenCardTest`,
-`route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`.
+`route_builder_tests.cpp`: `RouteBuilder_TrackApproachRealMap`; `track_hints_tests.cpp` (`TrackHints_*`).
 
 By hand, in Klagenfurt (46.62128, 14.28600): "Trails nearby", "Wanderweg 34": 1.0 km to it; "Lendkanalweg": already on it.
+
+Regression checks: at Weißensee (46.70677, 13.31698) "Trails nearby", "26a", followed on foot: at the start the panel
+tells the left turn in 160 m; round the bends of the serpentine below no tap and no turn, only the next fork's.
+At Hermagor (46.63005, 13.37197) "Hermagor - Radnig": "left" in 220 m, where a path goes straight on.
 
 History: the approach apart after step 2, 0c7e1b7, 53347c8.
 

@@ -78,6 +78,8 @@ set(SRC
   tile_plan.hpp
   tilt.cpp
   tilt.hpp
+  track_hints.cpp
+  track_hints.hpp
   user_layer.cpp
   user_layer.hpp
   voice_notices.cpp

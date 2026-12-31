@@ -5,6 +5,7 @@
 #include "indexer/data_source.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_data.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/scales.hpp"
 
 #include "platform/distance.hpp"
@@ -92,19 +93,14 @@ std::string GetStopLetter(size_t index, bool isStartMarked)
   return point < kLetters ? std::string(1, static_cast<char>('A' + point)) : std::to_string(point + 1);
 }
 
-std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways, m2::PointD const & point,
-                                               double radius)
+bool IsSameNode(m2::PointD const & l, m2::PointD const & r)
 {
-  struct Node
-  {
-    m2::PointD m_point;
-    // The next points of the ways from here, each once: a road at the border is in both maps.
-    std::vector<m2::PointD> m_next;
-    std::vector<std::string> m_names;
-  };
-  auto const isSame = [](m2::PointD const & l, m2::PointD const & r) { return l.EqualDxDy(r, kMwmPointAccuracy); };
+  return l.EqualDxDy(r, kMwmPointAccuracy);
+}
 
-  std::vector<Node> nodes;
+std::vector<WayNode> GetWayNodes(std::vector<PickWay> const & ways, m2::PointD const & point, double radius)
+{
+  std::vector<WayNode> nodes;
   for (auto const & way : ways)
   {
     auto const & line = way.m_points;
@@ -112,13 +108,13 @@ std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways
     {
       if (line[i].Length(point) > radius)
         continue;
-      auto node = std::ranges::find_if(nodes, [&](Node const & n) { return isSame(n.m_point, line[i]); });
+      auto node = std::ranges::find_if(nodes, [&](WayNode const & n) { return IsSameNode(n.m_point, line[i]); });
       if (node == nodes.end())
         node = nodes.insert(nodes.end(), {line[i], {}, {}});
       auto const addNext = [&](m2::PointD const & next)
       {
-        if (!isSame(next, node->m_point) &&
-            std::ranges::none_of(node->m_next, [&](m2::PointD const & p) { return isSame(p, next); }))
+        if (!IsSameNode(next, node->m_point) &&
+            std::ranges::none_of(node->m_next, [&](m2::PointD const & p) { return IsSameNode(p, next); }))
           node->m_next.push_back(next);
       };
       if (i > 0)
@@ -129,10 +125,35 @@ std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways
         node->m_names.push_back(way.m_name);
     }
   }
+  return nodes;
+}
 
-  std::erase_if(nodes, [](Node const & node) { return node.m_next.size() < 3; });
+std::vector<PickWay> ReadWays(DataSource & dataSource, m2::RectD const & rect, int scale, std::optional<int8_t> lang)
+{
+  std::vector<PickWay> ways;
+  dataSource.ForEachInRect([&](FeatureType & feature)
+  {
+    feature::TypesHolder const types(feature);
+    if (feature.GetGeomType() != feature::GeomType::Line || !IsNamedWay(types))
+      return;
+    PickWay way;
+    for (uint32_t const type : types)
+      way.m_rank = std::max<uint8_t>(way.m_rank, ftypes::IsWayChecker::Instance().GetSearchRank(type));
+    feature.ForEachPoint([&](m2::PointD const & p) { way.m_points.push_back(p); }, FeatureType::BEST_GEOMETRY);
+    if (lang)
+      way.m_name = GetWayName(feature, *lang);
+    ways.push_back(std::move(way));
+  }, rect, scale);
+  return ways;
+}
+
+std::optional<PickJunction> GetNearestJunction(std::vector<PickWay> const & ways, m2::PointD const & point,
+                                               double radius)
+{
+  auto nodes = GetWayNodes(ways, point, radius);
+  std::erase_if(nodes, [](WayNode const & node) { return node.m_next.size() < 3; });
   auto const nearest =
-      std::ranges::min_element(nodes, {}, [&](Node const & node) { return node.m_point.SquaredLength(point); });
+      std::ranges::min_element(nodes, {}, [&](WayNode const & node) { return node.m_point.SquaredLength(point); });
   if (nearest == nodes.end())
     return {};
   PickJunction junction{nearest->m_point, {}};
@@ -146,18 +167,9 @@ std::optional<PickJunction> FindJunction(DataSource & dataSource, m2::PointD con
 {
   if (zoom < kPickJunctionMinZoom)
     return {};
-  std::vector<PickWay> ways;
-  dataSource.ForEachInRect(
-      [&](FeatureType & feature)
-  {
-    if (feature.GetGeomType() != feature::GeomType::Line || !IsNamedWay(feature::TypesHolder(feature)))
-      return;
-    PickWay way;
-    feature.ForEachPoint([&](m2::PointD const & p) { way.m_points.push_back(p); }, FeatureType::BEST_GEOMETRY);
-    way.m_name = GetWayName(feature, lang);
-    ways.push_back(std::move(way));
-  }, m2::RectD(point.x - radius, point.y - radius, point.x + radius, point.y + radius),
-      std::min(static_cast<int>(std::lround(zoom)), scales::GetUpperScale()));
+  auto const ways =
+      ReadWays(dataSource, m2::RectD(point.x - radius, point.y - radius, point.x + radius, point.y + radius),
+               std::min(static_cast<int>(std::lround(zoom)), scales::GetUpperScale()), lang);
   return GetNearestJunction(ways, point, radius);
 }
 

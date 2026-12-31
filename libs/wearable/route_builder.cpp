@@ -1,6 +1,7 @@
 #include "wearable/route_builder.hpp"
 
 #include "wearable/other_ways.hpp"
+#include "wearable/track_hints.hpp"
 
 #include "cpu_render/tile_renderer.hpp"
 
@@ -477,6 +478,7 @@ RouterResultCode RouteBuilder::BuildTrack(VehicleType type, m2::PointD const & s
   // As RoutingSession::AssignRoute.
   route = std::make_shared<Route>(result.GetActive());
   route->SetRoutingSettings(GetRoutingSettings(type));
+  UpdateTrackHints(m_dataSource, *route);
   return code;
 }
 
