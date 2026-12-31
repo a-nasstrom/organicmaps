@@ -123,6 +123,7 @@
 		6205A71E1EB63D24983AC387 /* look.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A4F07DAD50E47EB38DAE713C /* look.cpp */; };
 		58A2EECEE8A0649129DEBF33 /* list_icons.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F82E83A39EB028DDB9BF3731 /* list_icons.cpp */; };
 		7B1D5C2E9A4F46038E21D7A1 /* way_back.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */; };
+		7B1D5C2E9A4F46038E21D7C1 /* track_hints.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B1D5C2E9A4F46038E21D7C2 /* track_hints.cpp */; };
 		08528031B694AAFAD3AAE833 /* map_labels.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E737A06FA99993998BFFDDD0 /* map_labels.cpp */; };
 		51DE9A7E1000000000000001 /* side_panel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 51DE9A7E1000000000000002 /* side_panel.cpp */; };
 		9CCD131A05871D323143F024 /* user_layer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F028D0E7F5A437FA144C2532 /* user_layer.cpp */; };
@@ -757,6 +758,7 @@
 		A4F07DAD50E47EB38DAE713C /* look.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = look.cpp; path = ../../libs/wearable/look.cpp; sourceTree = "<group>"; };
 		F82E83A39EB028DDB9BF3731 /* list_icons.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = list_icons.cpp; path = ../../libs/wearable/list_icons.cpp; sourceTree = "<group>"; };
 		7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = way_back.cpp; path = ../../libs/wearable/way_back.cpp; sourceTree = "<group>"; };
+		7B1D5C2E9A4F46038E21D7C2 /* track_hints.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = track_hints.cpp; path = ../../libs/wearable/track_hints.cpp; sourceTree = "<group>"; };
 		E737A06FA99993998BFFDDD0 /* map_labels.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = map_labels.cpp; path = ../../libs/wearable/map_labels.cpp; sourceTree = "<group>"; };
 		51DE9A7E1000000000000002 /* side_panel.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = side_panel.cpp; path = ../../libs/wearable/side_panel.cpp; sourceTree = "<group>"; };
 		F028D0E7F5A437FA144C2532 /* user_layer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = user_layer.cpp; path = ../../libs/wearable/user_layer.cpp; sourceTree = "<group>"; };
@@ -1225,6 +1227,7 @@
 				A4F07DAD50E47EB38DAE713C /* look.cpp */,
 				F82E83A39EB028DDB9BF3731 /* list_icons.cpp */,
 				7B1D5C2E9A4F46038E21D7A2 /* way_back.cpp */,
+				7B1D5C2E9A4F46038E21D7C2 /* track_hints.cpp */,
 				E737A06FA99993998BFFDDD0 /* map_labels.cpp */,
 				51DE9A7E1000000000000002 /* side_panel.cpp */,
 				F028D0E7F5A437FA144C2532 /* user_layer.cpp */,
@@ -1996,6 +1999,7 @@
 				6205A71E1EB63D24983AC387 /* look.cpp in Sources */,
 				58A2EECEE8A0649129DEBF33 /* list_icons.cpp in Sources */,
 				7B1D5C2E9A4F46038E21D7A1 /* way_back.cpp in Sources */,
+				7B1D5C2E9A4F46038E21D7C1 /* track_hints.cpp in Sources */,
 				08528031B694AAFAD3AAE833 /* map_labels.cpp in Sources */,
 				51DE9A7E1000000000000001 /* side_panel.cpp in Sources */,
 				9CCD131A05871D323143F024 /* user_layer.cpp in Sources */,

@@ -6,6 +6,7 @@
 
 #include "geometry/latlon.hpp"
 #include "geometry/point2d.hpp"
+#include "geometry/rect2d.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -81,13 +82,27 @@ std::string GetStopLetter(size_t index, bool isStartMarked);
 // While the map moves, what is under the mark is looked for this often at most.
 double constexpr kPickStepSeconds = 0.15;
 
-// The junction of ways nearest to the point.
 struct PickWay
 {
   std::vector<m2::PointD> m_points;
   std::string m_name;
 };
 
+// A point of ways and the next ones along them, each once: a road at the border is in both maps.
+struct WayNode
+{
+  m2::PointD m_point;
+  std::vector<m2::PointD> m_next;
+  std::vector<std::string> m_names;
+};
+
+bool IsSameNode(m2::PointD const & l, m2::PointD const & r);
+// Within the radius, mercator.
+std::vector<WayNode> GetWayNodes(std::vector<PickWay> const & ways, m2::PointD const & point, double radius);
+// The roads and paths of the map (IsNamedWay), with names when a language is given.
+std::vector<PickWay> ReadWays(DataSource & dataSource, m2::RectD const & rect, int scale, std::optional<int8_t> lang);
+
+// The junction of ways nearest to the point.
 struct PickJunction
 {
   m2::PointD m_point;
