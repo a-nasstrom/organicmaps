@@ -1585,6 +1585,22 @@ UNIT_TEST(WatchBridge_MapLabels)
   TEST_EQUAL(labels.badges[0].symbolArgb, 0xFF222222, ());
   TEST(!labels.wayName, ());
 
+  // A name along a bend: one image for all its letters, another one for another bend.
+  cpu_render::PlacedText bent = text;
+  bent.m_bend = {6, 0};
+  bent.m_letters = {{"1", {-15, 4}, 10, -0.3f}, {"2", {0, -2}, 10, 0}, {"4", {15, 4}, 10, 0.3f}};
+  cpu_render::PlacedText other = bent;
+  other.m_bend.m_bow = 7;
+  cpu_render::PlacedOverlays bends;
+  bends.m_texts = {text, bent, bent, other};
+  auto const names = [[MWMWatchMapLabels alloc] initWithPlaced:bends marks:{} symbols:symbols images:images].labels;
+  TEST_EQUAL(names.count, 4, ());
+  TEST(names[1].image == names[2].image, ());
+  TEST(names[0].image != names[1].image && names[1].image != names[3].image, ());
+  TEST_EQUAL(names[1].centerPx.x, 50, ());
+  TEST_EQUAL(names[1].angle, 0.5, ());
+  TEST_GREATER(names[1].sizePx.width, 40, ());
+
   placed.m_wayName = capsule;
   // The images outlive the cache.
   images.Clear();

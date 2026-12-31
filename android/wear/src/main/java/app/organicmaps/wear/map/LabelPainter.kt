@@ -19,14 +19,18 @@ import java.nio.ByteBuffer
 internal class LabelPainter(private val mark: Drawable) {
     private class Icon(val src: Rect, val center: PointF, val width: Float, val height: Float)
 
+    private class TextStyle(val fontSize: Float, val color: Int, val haloColor: Int)
+
     private class Label(
         val text: String,
-        val fontSize: Float,
-        val color: Int,
-        val haloColor: Int,
+        val style: TextStyle,
         val center: PointF,
         val degrees: Float,
+        // Of a name along a bend, in its own axes; none of a straight text.
+        val letters: List<Letter>,
     )
+
+    private class Letter(val text: String, val x: Float, val y: Float, val degrees: Float)
 
     private class Capsule(
         val label: Label,
@@ -157,22 +161,33 @@ internal class LabelPainter(private val mark: Drawable) {
     }
 
     private fun drawLabel(canvas: Canvas, label: Label, x: Float, y: Float, degrees: Float) {
-        text.textSize = label.fontSize
-        text.color = label.color
+        text.textSize = label.style.fontSize
+        text.color = label.style.color
         text.getFontMetrics(metrics)
         // The core places the label's center; the baseline goes half the glyphs' height below it.
         val baseline = -(metrics.ascent + metrics.descent) / 2
         canvas.save()
         canvas.translate(x, y)
         if (degrees != 0f) canvas.rotate(degrees)
-        if (label.haloColor ushr 24 != 0) {
-            halo.textSize = label.fontSize
-            halo.color = label.haloColor
-            halo.strokeWidth = label.fontSize * HALO_STROKE
-            canvas.drawText(label.text, 0f, baseline, halo)
+        if (label.style.haloColor ushr 24 != 0) {
+            halo.textSize = label.style.fontSize
+            halo.color = label.style.haloColor
+            halo.strokeWidth = label.style.fontSize * HALO_STROKE
+            drawText(canvas, label, baseline, halo)
         }
-        canvas.drawText(label.text, 0f, baseline, text)
+        drawText(canvas, label, baseline, text)
         canvas.restore()
+    }
+
+    private fun drawText(canvas: Canvas, label: Label, baseline: Float, paint: Paint) {
+        if (label.letters.isEmpty()) canvas.drawText(label.text, 0f, baseline, paint)
+        for (letter in label.letters) {
+            canvas.save()
+            canvas.translate(letter.x, letter.y)
+            canvas.rotate(letter.degrees)
+            canvas.drawText(letter.text, 0f, baseline, paint)
+            canvas.restore()
+        }
     }
 
     private fun drawCapsule(canvas: Canvas, capsule: Capsule, x: Float, y: Float) {
@@ -213,13 +228,16 @@ internal class LabelPainter(private val mark: Drawable) {
     }
 
     private fun readLabel(buffer: ByteBuffer) = Label(
-        text = ByteArray(buffer.int).also(buffer::get).toString(Charsets.UTF_8),
-        fontSize = buffer.float,
-        color = buffer.int,
-        haloColor = buffer.int,
+        text = readText(buffer),
+        style = TextStyle(buffer.float, buffer.int, buffer.int),
         center = PointF(buffer.float, buffer.float),
-        degrees = Math.toDegrees(buffer.float.toDouble()).toFloat(),
+        degrees = readDegrees(buffer),
+        letters = List(buffer.int) { Letter(readText(buffer), buffer.float, buffer.float, readDegrees(buffer)) },
     )
+
+    private fun readText(buffer: ByteBuffer) = ByteArray(buffer.int).also(buffer::get).toString(Charsets.UTF_8)
+
+    private fun readDegrees(buffer: ByteBuffer) = Math.toDegrees(buffer.float.toDouble()).toFloat()
 
     private fun readCapsule(buffer: ByteBuffer) = Capsule(
         label = readLabel(buffer),

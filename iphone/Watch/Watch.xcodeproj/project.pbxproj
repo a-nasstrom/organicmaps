@@ -111,6 +111,7 @@
 		E5849D8918BAB4FA8BE870ED /* MWMWatchMapsCatalog.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4CADE5C40703147EC21D7447 /* MWMWatchMapsCatalog.mm */; };
 		58A0D748ED673D40D126E7DA /* MWMWatchRouter.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8FC8B0C1AA82AC9ABF5EF37B /* MWMWatchRouter.mm */; };
 		B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */ = {isa = PBXBuildFile; fileRef = D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */; };
+		A7C2B41E5D3F4E6A9B10C3D1 /* bent_text.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A7C2B41E5D3F4E6A9B10C3D2 /* bent_text.cpp */; };
 		6F1997B458CB01DD3BAA0D38 /* hillshade.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */; };
 		FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */; };
 		0B8326ED4135DB3964A5AF63 /* outdoor_places.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A80EDE3EAC69EF3A04BBDD0C /* outdoor_places.cpp */; };
@@ -738,6 +739,8 @@
 		7806F138C2948A0029C2B243 /* WatchCanvas.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = WatchCanvas.hpp; sourceTree = "<group>"; };
 		D56DEEFBAFDC9E9BC5D8D28F /* WatchCanvas.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WatchCanvas.mm; sourceTree = "<group>"; };
 		8BADA8EFA824A690BBF07523 /* display_list.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = display_list.hpp; path = ../../libs/cpu_render/display_list.hpp; sourceTree = "<group>"; };
+		A7C2B41E5D3F4E6A9B10C3D2 /* bent_text.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = bent_text.cpp; path = ../../libs/cpu_render/bent_text.cpp; sourceTree = "<group>"; };
+		A7C2B41E5D3F4E6A9B10C3D3 /* bent_text.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = bent_text.hpp; path = ../../libs/cpu_render/bent_text.hpp; sourceTree = "<group>"; };
 		F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = hillshade.cpp; path = ../../libs/cpu_render/hillshade.cpp; sourceTree = "<group>"; };
 		3720FDE2AC5AD904DE8C3260 /* hillshade.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = hillshade.hpp; path = ../../libs/cpu_render/hillshade.hpp; sourceTree = "<group>"; };
 		B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = overlay_placer.cpp; path = ../../libs/cpu_render/overlay_placer.cpp; sourceTree = "<group>"; };
@@ -1132,6 +1135,8 @@
 			isa = PBXGroup;
 			children = (
 				8BADA8EFA824A690BBF07523 /* display_list.hpp */,
+				A7C2B41E5D3F4E6A9B10C3D2 /* bent_text.cpp */,
+				A7C2B41E5D3F4E6A9B10C3D3 /* bent_text.hpp */,
 				F8686ED3F87A59A73FFECBC1 /* hillshade.cpp */,
 				3720FDE2AC5AD904DE8C3260 /* hillshade.hpp */,
 				B0934CD0BD45D7E60E1869C3 /* overlay_placer.cpp */,
@@ -1939,6 +1944,7 @@
 				E5849D8918BAB4FA8BE870ED /* MWMWatchMapsCatalog.mm in Sources */,
 				58A0D748ED673D40D126E7DA /* MWMWatchRouter.mm in Sources */,
 				B45AB05CA3223A2AB1A2AE81 /* WatchCanvas.mm in Sources */,
+				A7C2B41E5D3F4E6A9B10C3D1 /* bent_text.cpp in Sources */,
 				6F1997B458CB01DD3BAA0D38 /* hillshade.cpp in Sources */,
 				FE21DFA13957C75CA988BB1C /* overlay_placer.cpp in Sources */,
 				0B8326ED4135DB3964A5AF63 /* outdoor_places.cpp in Sources */,

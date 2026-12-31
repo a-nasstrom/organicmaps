@@ -172,6 +172,12 @@ std::array<double, 3> GetBounds(CTLineRef line)
   return {width, ascent, descent};
 }
 
+// The halo goes out of the glyphs by half of its stroke; a pixel for smooth edges.
+double GetHaloReach(cpu_render::TextStyle const & style)
+{
+  return style.m_fontSize * kHaloStrokePercent / 200 + 1;
+}
+
 void DrawLineOfText(CGContextRef context, CTLineRef line, CGPoint const & origin)
 {
   CGContextSetTextPosition(context, origin.x, origin.y);
@@ -299,22 +305,62 @@ void LabelImages::Clear()
   m_images.clear();
 }
 
+CGImageRef LabelImages::CreateBent(cpu_render::PlacedText const & text)
+{
+  auto const & style = text.m_style;
+  double halfWidth = 0, halfHeight = 0;
+  for (auto const & letter : text.m_letters)
+  {
+    // Turned in any way, a letter is within its width and the height of a line from its middle.
+    double const reach = (letter.m_width + style.m_fontSize * 1.3) / 2 + GetHaloReach(style);
+    halfWidth = std::max(halfWidth, std::abs(letter.m_offset.x) + reach);
+    halfHeight = std::max(halfHeight, std::abs(letter.m_offset.y) + reach);
+  }
+  auto const widthPx = 2 * static_cast<size_t>(std::ceil(halfWidth));
+  auto const heightPx = 2 * static_cast<size_t>(std::ceil(halfHeight));
+  CGContextRef const context = CreateFlippedContext(widthPx, heightPx, false /* isOpaque */);
+  CGContextSetTextMatrix(context, CGAffineTransformMakeScale(1, -1));
+  CGContextSetLineJoin(context, kCGLineJoinRound);
+  auto const draw = [&](bool halo)
+  {
+    for (auto const & letter : text.m_letters)
+    {
+      CTLineRef const line = CreateLine(letter.m_text, style, halo);
+      auto const [width, ascent, descent] = GetBounds(line);
+      CGContextSaveGState(context);
+      CGContextTranslateCTM(context, widthPx / 2.0 + letter.m_offset.x, heightPx / 2.0 + letter.m_offset.y);
+      CGContextRotateCTM(context, letter.m_angle);
+      DrawLineOfText(context, line, CGPointMake(-width / 2, (ascent - descent) / 2));
+      CGContextRestoreGState(context);
+      CFRelease(line);
+    }
+  };
+  // All the halos first: that of a letter doesn't cover the one before it.
+  if (style.m_haloColor >> 24)
+    draw(true /* halo */);
+  draw(false /* halo */);
+  CGImageRef const image = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  return image;
+}
+
 CGImageRef LabelImages::Get(cpu_render::PlacedText const & text, m2::PointF const & capsuleSize,
                             cpu_render::ColorArgb fill, cpu_render::ColorArgb edge)
 {
   // About 2 MB; those of the frame on the screen are held by it.
   size_t constexpr kMaxImages = 256;
   auto const & style = text.m_style;
-  Key key{text.m_text, style.m_fontSize, style.m_color, style.m_haloColor, fill, edge};
+  Key key{text.m_text, style.m_fontSize, style.m_color, style.m_haloColor, fill, edge, text.m_bend};
   if (auto const it = m_images.find(key); it != m_images.end())
     return it->second;
   if (m_images.size() >= kMaxImages)
     Clear();
+  if (!text.m_letters.empty())
+    return m_images.emplace(std::move(key), CreateBent(text)).first->second;
 
   CTLineRef const line = CreateLine(text.m_text, style, false /* halo */);
   auto const [width, ascent, descent] = GetBounds(line);
-  // The halo goes out of the glyphs by half of its stroke; a pixel for smooth edges.
-  double const margin = 2 * (style.m_fontSize * kHaloStrokePercent / 200 + 1);
+  double const margin = 2 * GetHaloReach(style);
   auto const widthPx = static_cast<size_t>(std::ceil(std::max(width + margin, capsuleSize.x + 2.0)));
   auto const heightPx = static_cast<size_t>(std::ceil(std::max(ascent + descent + margin, capsuleSize.y + 2.0)));
   CGContextRef const context = CreateFlippedContext(widthPx, heightPx, false /* isOpaque */);
@@ -388,7 +434,8 @@ CGImageRef LabelImages::GetMark(wearable::UserFrame::Mark const & mark)
           mark.m_color,
           mark.m_outlineColor,
           0,
-          0};
+          0,
+          {}};
   if (auto const it = m_images.find(key); it != m_images.end())
     return it->second;
 
