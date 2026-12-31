@@ -227,6 +227,26 @@ UNIT_TEST(UserLayer_RouteOverTheGround)
   TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
 }
 
+UNIT_TEST(UserLayer_RouteOverItsTrack)
+{
+  UserLayer layer(1);
+  std::vector<m2::PointD> const route = {{10, 10}, {20, 10}, {30, 40}};
+  std::vector<m2::PointD> other = route;
+  other[1].y += 1e-3;
+  // The first as the list keeps it, rounded.
+  layer.SetTracksAndBookmarks({{{{10, 10}, {20, 10.00001}, {30, 40}}, 0xFF00FF00}, {other, 0xFFFF0000}}, {});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
+
+  layer.SetRoute(std::vector(route), {}, {}, {1});
+  auto const frame = layer.Project(kScreen, ToScreen, 14);
+  // The other track, then the way over the ground and the road, an outline and a line each.
+  TEST_EQUAL(frame.m_lines.size(), 5, ());
+  TEST_EQUAL(frame.m_lines[0].m_style.m_color, 0xFFFF0000, ());
+
+  layer.SetRoute({});
+  TEST_EQUAL(layer.Project(kScreen, ToScreen, 14).m_lines.size(), 2, ());
+}
+
 // The outing's marks: badges placed before the map's and the bookmarks' names, the last one first.
 UNIT_TEST(UserLayer_OutingMarks)
 {

@@ -193,12 +193,25 @@ final class WatchLibrary: ObservableObject {
     store(bookmarks)
   }
 
-  /// A recorded way, as the phone saves a track recording.
-  /// A recorded way: its stretches, the way not counted between them left out.
+  /// A recorded way, as the phone saves a track recording: its stretches, the way not counted between them left out. Or
+  /// a planned route.
   func save(parts: [WatchPolyline], name: String) {
     var places = myPlaces
     places.tracks.append(.init(name: name, color: Self.trackColor, parts: parts))
     store(places)
+  }
+
+  /// A track of the watch goes by this very line.
+  func hasTrack(along line: WatchPolyline) -> Bool {
+    myPlaces.tracks.contains { $0.parts.count == 1 && Self.isSame($0.parts[0], line) }
+  }
+
+  /// Within 2 m: the same route built again, back from another way of travel, ends a rounding off.
+  private static func isSame(_ a: WatchPolyline, _ b: WatchPolyline) -> Bool {
+    let epsilon = 2e-5
+    return a.coordinates.count == b.coordinates.count && zip(a.latLons, b.latLons).allSatisfy {
+      abs($0.0 - $1.0) < epsilon && abs($0.1 - $1.1) < epsilon
+    }
   }
 
   private static func isSame(_ bookmark: WatchBookmarks.Bookmark, _ latitude: Double, _ longitude: Double) -> Bool {

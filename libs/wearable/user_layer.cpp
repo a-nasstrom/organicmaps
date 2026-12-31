@@ -98,6 +98,8 @@ int32_t constexpr kOutingMarkPriority = kRoutePointPriority - 1;
 int32_t constexpr kBookmarkPriority = kOutingMarkPriority - 1;
 // A mark and the place saved with it, about a meter: the apps keep the two in different precision.
 double constexpr kSamePlaceMercator = 1e-5;
+// The points of a route and of the track it was saved as, within 3 m, for the same reason.
+double constexpr kSameLineMercator = 3e-5;
 // A route to a saved place ends at the road beside it.
 double constexpr kRoutePlaceMeters = 30;
 
@@ -418,12 +420,18 @@ UserFrame UserLayer::Project(m2::RectF const & screen, ToScreenFn const & toScre
     for (auto const & line : m_regionsOutline)
       AddLine(line, style, clipRect, toScreen, frame);
   }
+  // The route's own track is not under it: it would show between the dashes of the way over the ground.
+  auto const isRoute = [this](UserLine const & track)
+  {
+    return std::ranges::equal(track.m_points, m_route, [](m2::PointD const & a, m2::PointD const & b)
+    { return a.EqualDxDy(b, kSameLineMercator); });
+  };
   // The selected tracks over the others.
   for (bool const selected : {false, true})
   {
     for (auto const & track : m_tracks)
     {
-      if (track.m_selected != selected)
+      if (track.m_selected != selected || isRoute(track))
         continue;
       if (selected)
       {
