@@ -481,6 +481,18 @@ Rules:
   (the owner's choice of 2026-12-29). While the route is built all but Cancel stay, not usable; Start waits for a
   position as a spinner, a tap ends it.
 - "Show on Map" closes the overview and shows the route whole, with its card. The overview's Cancel is the card's cross.
+- The overview's last row is "Save" (the owner's choice of 2026-12-30: saved today, chosen another day): the route goes
+  among the tracks of My places, and the row becomes a green check with "Saved", a state and not a button. Any route
+  by its points has it, a round trip and another way too; not one along a track or a trail, nor the ruler.
+  - "Saved" is read from the tracks: one of the same line is there, each point within 2 m, as the same route built
+    again ends a rounding off. The track deleted, or the route changed in its points, order, way of travel or way,
+    brings "Save" back.
+  - Kept is the line of the way chosen, without the approach to a far start. The stops are not: a track of the watch is
+    a line, a name and a color.
+  - Its name is as the phone's, "from - to" without an end that has no name of its own (the user's place, bare
+    coordinates); without both, the date and the time as a recording's. A round trip has its title, all the same one.
+  - The map does not draw the track of the route's own line under it: it would show between the dashes of the way over
+    the ground. The route closed, it is there.
 - The disc under the spinner and under a download's ring is opaque: the map's names are not read through it.
 - From one step to the next the card stays, its words and the button cross-fade for 0.2 s, at once with Reduce Motion.
 - It comes and goes as a dial does, for 0.3 s (watchOS) or 0.25 s (Wear OS), at once with Reduce Motion. watchOS: the
@@ -509,19 +521,23 @@ Rules:
 - In a language written from right to left the words and the button are as those of the place's card of that watch.
 
 Core: `MarkShape::Finish` (`user_layer.hpp`), the finish's flag before there is a line; `RouteAside`
-(`route_aside.hpp`), the planned route's guidance while another is built. Tests: `UserLayer_FinishOfRouteBuilt`,
+(`route_aside.hpp`), the planned route's guidance while another is built; `UserLayer::Project`, no track under its own
+route. Tests: `UserLayer_FinishOfRouteBuilt`, `UserLayer_RouteOverItsTrack`,
 `RouteAside_*`, `WearBridge_PlannedRoute*`, `WatchBridge_PlannedRoute*`, the same with `FollowedRoute`,
 `NavigatorPlannedTest` (Wear OS).
 
 watchOS: `MapCard.swift` (`MapCardPlate`, the place's card too; `MapCardContent`, `MapCard`), `NavigationRoute.swift`
-(`RouteStep`, `Navigator.step`, `goBack`, `cardContent`), `Navigator.plannedPoints`, `MapModel.setPlanned`.
+(`RouteStep`, `Navigator.step`, `goBack`, `cardContent`; `SaveRouteRow`), `Navigator.plannedPoints`, `canBeSaved`,
+`nameToSave`, `WatchLibrary.hasTrack`, `MapModel.setPlanned`.
 
 Wear OS: `MapCard.kt` (`MapCardContent`, `MapCard`: the lens and the button at its end by the rim; `CardGrowth`),
-`RouteBars.kt` (`RouteStep`, `routeStep`, `goBack`, `cardContent`), `Navigator.plannedFinish`, `PlanOnMap`. Tests:
-`RouteStepTest`.
+`RouteBars.kt` (`RouteStep`, `routeStep`, `goBack`, `cardContent`), `Navigator.plannedFinish`, `PlanOnMap`; `saveRow` in
+`RouteScreens.kt`, `canBeSaved` and `nameToSave` in `RouteEnds.kt`, `Library.hasTrack`. Tests: `RouteStepTest`,
+`NavigatorSaveTest`, `LibraryTest`.
 
 By hand: "Route from" on a place, then the search or a tap on another one; "Route to" with the location cleared;
-a route of over 20 km through the mountains, its second line.
+a route of over 20 km through the mountains, its second line. Save a route, take the bicycle and go back on foot:
+"Save", then "Saved" again; delete its track: "Save".
 
 ## Stops while navigating
 
@@ -2803,8 +2819,9 @@ visibility (`WatchLibrary` matches by name too); the watch's own list, My places
 (0x4F4D_5741_5443_4800, as watchOS) and is named in the language of the day. Tracks come simplified to 1 m (the
 phone's `SimplifyDP` for the Apple Watch); bookmark colors as the phone draws them (`ColorFromPredefinedColor`, a
 custom one kept). A free recording is saved from its summary as a track of My places named by its start, orange
-(0xFF9800) as the phone's recordings; new hearts red (0xE51B23). The phone's answers wait 15 s at most: a phone the
-watch wakes starts the app's core and loads its bookmarks first.
+(0xFF9800) as the phone's recordings; a planned route from its overview too
+([The way to a route](#the-way-to-a-route)); new hearts red (0xE51B23). The phone's answers wait 15 s at most: a phone
+the watch wakes starts the app's core and loads its bookmarks first.
 
 Core: `libs/kml` (`DeserializerKml`), `ge0::GenerateHttpShowMapUrl`, `libs/wearable/user_layer.*`
 (`SetTracksAndBookmarks`, `NamePlacement`).

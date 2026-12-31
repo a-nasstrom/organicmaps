@@ -194,7 +194,7 @@ private fun ListRows.saveRow(state: AppState, summary: WorkoutSummary, onDone: (
         val place = rememberOutingName(state, summary)
         val name =
             if (place.isEmpty()) {
-                DateUtils.formatDateTime(context, summary.startMillis, TRACK_NAME)
+                trackName(context, summary.startMillis)
             } else {
                 place + SEPARATOR + DateUtils.formatDateTime(context, summary.startMillis, SHORT_DATE)
             }
@@ -493,7 +493,9 @@ private const val DATE_AND_TIME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH
 private const val HINT_WIDTH_SHARE = 0.85f
 
-// The phone's name of a recorded track: when it was recorded.
+/** The phone's name of a track without another: when it was recorded. */
+internal fun trackName(context: Context, millis: Long): String = DateUtils.formatDateTime(context, millis, TRACK_NAME)
+
 private const val TRACK_NAME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR
 

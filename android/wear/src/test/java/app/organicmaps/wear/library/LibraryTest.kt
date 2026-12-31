@@ -91,6 +91,28 @@ class LibraryTest {
         assertTrue(library.shownBookmarks.isEmpty())
     }
 
+    /** Read from the tracks kept, their rounding too: not after a deletion, nor for another line. */
+    @Test
+    fun aRouteIsSavedWhileATrackOfItsLineIsThere() {
+        val line = floatArrayOf(46.62f, 14.30f, 46.625013f, 14.305017f, 46.63f, 14.31f)
+        val library = library()
+        assertFalse(library.hasTrack(line))
+        library.saveTrack(listOf(line.copyOfRange(0, 4), line.copyOfRange(2, 6)), "Of two parts")
+        library.add(hike.copy(tracks = listOf(Track("Of the phone", 0, listOf(line)))))
+        assertFalse(library.hasTrack(line))
+        library.saveTrack(listOf(line), "Island - Lake")
+        assertTrue(library.hasTrack(line.copyOf()))
+        val again = library()
+        assertTrue(again.hasTrack(line))
+        assertFalse(again.hasTrack(floatArrayOf(46.63f, 14.31f, 46.625013f, 14.305017f, 46.62f, 14.30f)))
+        assertFalse(again.hasTrack(line + floatArrayOf(46.64f, 14.32f)))
+        assertFalse(again.hasTrack(line.copyOf().also { it[2] = 46.6251f }))
+        // Built again.
+        assertTrue(again.hasTrack(line.copyOf().also { it[5] = Math.nextUp(it[5]) }))
+        again.removeTrack(Library.MY_PLACES_ID, 1)
+        assertFalse(library().hasTrack(line))
+    }
+
     @Test
     fun theOldHeartsBecomeMyPlaces() {
         File(folder.root, "my_places.json").writeText("""[{"name":"Peak","lat":42.6,"lon":1.6}]""")
