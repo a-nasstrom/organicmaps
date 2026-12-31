@@ -67,14 +67,9 @@ struct WidgetState: Codable, Equatable {
   static let stepSeconds = 300.0
 
   private static let key = "WidgetState"
-  /// Of the app and its extension, whose id is the app's with a word after it.
-  private static let defaults: UserDefaults? = {
-    var id = Bundle.main.bundleIdentifier ?? ""
-    if id.hasSuffix(".widgets") {
-      id.removeLast(".widgets".count)
-    }
-    return UserDefaults(suiteName: "group." + id)
-  }()
+  /// Of the app and its extension: WATCH_APP_GROUP of the project.
+  private static let defaults = (Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String)
+    .flatMap { UserDefaults(suiteName: $0) }
 
   var content = WidgetContent.rest
   var writtenAt = Date.distantPast

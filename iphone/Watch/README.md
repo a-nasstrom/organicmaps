@@ -154,16 +154,8 @@ xcodebuild -workspace xcode/omim.xcworkspace -scheme OMapsWatch -configuration D
 ```
 
 Or open the workspace in Xcode and run `OMapsWatch`. The iPhone app (`OMaps`) embeds the watch app and
-builds it too. For a real watch, set your team and bundle ids in the Signing settings of both
-targets; the watch app's bundle id is the iPhone app's id plus `.watchkitapp`: `WATCH_APP_BUNDLE_ID` of the project
-`Watch.xcodeproj`, in Debug and in Release. The extension's id is that plus `.widgets`, the app group's `group.` plus
-that; both follow it by themselves. In the developer account there have to be, which Xcode makes when signing
-automatically:
-- the ids `app.organicmaps.watchkitapp.widgets` and, for Debug, `app.organicmaps.debug.watchkitapp.widgets`;
-- the groups `group.app.organicmaps.watchkitapp` and `group.app.organicmaps.debug.watchkitapp`, each allowed for the
-  watch app's id and for its extension's.
-
-A simulator needs none of it.
+builds it too. For a real watch, set your team in the Signing settings of all the targets; the watch app's
+bundle id is the iPhone app's id plus `.watchkitapp`. The ids and the app group, and where they are set: [docs/WEARABLES.md](../../docs/WEARABLES.md#builds).
 
 The iPhone and the watch app see each other only when the watch app comes from the iPhone app's
 bundle. In a paired simulator, install the iPhone app, then the embedded watch app:

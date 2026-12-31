@@ -8,7 +8,7 @@
 	<array/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.$(WATCH_APP_BUNDLE_ID)</string>
+		<string>$(WATCH_APP_GROUP)</string>
 	</array>
 </dict>
 </plist>

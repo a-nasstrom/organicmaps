@@ -181,6 +181,7 @@
 		5C0D32300000000000000032 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32300000000000000031 /* WidgetViews.swift */; };
 		5C0D32300000000000000042 /* WidgetUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32300000000000000041 /* WidgetUpdates.swift */; };
 		5C0D32300000000000000055 /* OMapsWatchWidgets.appex in Embed Widgets */ = {isa = PBXBuildFile; fileRef = 5C0D32300000000000000054 /* OMapsWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5C0D32300000000000000057 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5C0D32300000000000000056 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -965,6 +966,7 @@
 		5C0D32300000000000000041 /* WidgetUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetUpdates.swift; sourceTree = "<group>"; };
 		5C0D32300000000000000051 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5C0D32300000000000000052 /* Widgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Widgets.entitlements; sourceTree = "<group>"; };
+		5C0D32300000000000000056 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5C0D32300000000000000054 /* OMapsWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OMapsWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -1506,6 +1508,7 @@
 				5C0D32300000000000000031 /* WidgetViews.swift */,
 				5C0D32300000000000000051 /* Info.plist */,
 				5C0D32300000000000000052 /* Widgets.entitlements */,
+				5C0D32300000000000000056 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Widgets;
 			sourceTree = "<group>";
@@ -1562,6 +1565,7 @@
 			buildConfigurationList = 5C0D32300000000000000066 /* Build configuration list for PBXNativeTarget "OMapsWatchWidgets" */;
 			buildPhases = (
 				5C0D32300000000000000061 /* Sources */,
+				5C0D32300000000000000058 /* Resources */,
 				5C0D32300000000000000062 /* Copy Strings */,
 			);
 			buildRules = (
@@ -1945,6 +1949,14 @@
 				0476FDD7488004A576F897D9 /* Localizable.strings in Resources */,
 				6A0955D375B126329B3DBCA4 /* InfoPlist.strings in Resources */,
 				4E76BD513720EACAE8F2464B /* LocalizableTypes.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C0D32300000000000000058 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C0D32300000000000000057 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2439,6 +2451,7 @@
 			buildSettings = {
 				SDKROOT = watchos;
 				WATCH_APP_BUNDLE_ID = app.organicmaps.debug.watchkitapp;
+				WATCH_APP_GROUP = "group.$(WATCH_APP_BUNDLE_ID)";
 			};
 			name = Debug;
 		};
@@ -2448,6 +2461,7 @@
 			buildSettings = {
 				SDKROOT = watchos;
 				WATCH_APP_BUNDLE_ID = app.organicmaps.watchkitapp;
+				WATCH_APP_GROUP = "group.$(WATCH_APP_BUNDLE_ID)";
 			};
 			name = Release;
 		};
