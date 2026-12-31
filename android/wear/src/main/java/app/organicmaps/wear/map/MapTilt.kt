@@ -68,11 +68,13 @@ internal class TiltGlide {
     private var heightPx = 0
     private var tilt = MapTilt.FLAT
 
+    val isGliding: Boolean get() = degrees != target
+
     /** Goes to the core's angle, or is there at once; whether it has a way to go. */
     fun aim(rule: TiltRule, zoom: Double, isSmooth: Boolean): Boolean {
         target = rule.degrees(zoom)
         if (!isSmooth) degrees = target
-        return degrees != target
+        return isGliding
     }
 
     /** True once it is there. */

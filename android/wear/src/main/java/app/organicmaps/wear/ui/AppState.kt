@@ -28,6 +28,7 @@ import app.organicmaps.wear.map.SelectedPlace
 import app.organicmaps.wear.map.View
 import app.organicmaps.wear.map.coordinateAt
 import app.organicmaps.wear.map.pickPoint
+import app.organicmaps.wear.map.showAll
 import app.organicmaps.wear.map.slideAbove
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.route.AheadPoint

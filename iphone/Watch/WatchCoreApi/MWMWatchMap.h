@@ -376,6 +376,8 @@ NS_SWIFT_SENDABLE
                                        tilt:(double)tiltDegrees
                                      sizePx:(CGSize)sizePx
     NS_SWIFT_NAME(coordinate(atPoint:center:zoom:heading:centerOffsetPx:tilt:sizePx:));
+/// Of a tile of the map at its zoom.
+@property(nonatomic, readonly) double tileSizePx;
 /// Where the point of the map is on such a screen: the inverse of coordinateAtPoint. Pure.
 - (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
                       center:(CLLocationCoordinate2D)center

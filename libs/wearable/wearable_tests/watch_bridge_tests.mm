@@ -1238,6 +1238,58 @@ UNIT_TEST(WatchBridge_CompassIsTheCore)
   }, [](double north, int turn) { return static_cast<int>([MWMWatchHeading compassTurnOfNorth:north shown:turn]); });
 }
 
+UNIT_TEST(WatchBridge_GlidePictureIsTheCore)
+{
+  MWMWatchGlidePicture picture{};
+  picture.center = picture.position = picture.latestPosition = CLLocationCoordinate2DMake(46.62, 14.30);
+  picture.zoom = 16;
+  picture.mark = {.arrowSize = 9, .angle = 90, .edge = 1.5};
+  MWMWatchGlideScreen const screen = {.size = CGSizeMake(324, 394), .pxPerPoint = 2, .tileSize = 512};
+  // Seen, by half a pixel at least, the smaller changes not.
+  auto const isSeen = [&](auto const & change)
+  {
+    MWMWatchGlidePicture next = picture;
+    change(next);
+    return [MWMWatchPositionMarker isShiftSeenFrom:picture to:next screen:screen] == YES;
+  };
+  TEST(!isSeen([](auto &) {}), ());
+  TEST(!isSeen([](auto & p) { p.mark.angle += 1; }), ());
+  TEST(isSeen([](auto & p) { p.mark.angle += 2; }), ());
+  TEST(!isSeen([](auto & p) { p.heading += 0.05; }), ());
+  TEST(isSeen([](auto & p) { p.heading += 0.2; }), ());
+  TEST(isSeen([](auto & p) { p.zoom += 0.01; }), ());
+  TEST(isSeen([](auto & p) { p.tilt += 1; }), ());
+  TEST(!isSeen([](auto & p) { p.centerOffsetPx.y += 0.4; }), ());
+  TEST(isSeen([](auto & p) { p.centerOffsetPx.y += 0.6; }), ());
+  TEST(isSeen([](auto & p) { p.center.longitude += 1e-4; }), ());
+  TEST(isSeen([](auto & p) { p.position.latitude += 1e-4; }), ());
+  TEST(isSeen([](auto & p) { p.latestPosition.latitude += 1e-6; }), ());
+  TEST(isSeen([](auto & p) { p.position = kCLLocationCoordinate2DInvalid; }), ());
+  TEST(isSeen([](auto & p) { p.mark.dotRadius = 1; }), ());
+  TEST(isSeen([](auto & p) { p.mark.accuracyMeters = 20; }), ());
+  TEST(isSeen([](auto & p) { p.isDimmed = YES; }), ());
+
+  // On an outing the arrow turns to the way's course: paused until it is seen to.
+  MWMWatchHeading * heading = [[MWMWatchHeading alloc] init];
+  MWMWatchPositionMarker * marker = [[MWMWatchPositionMarker alloc] init];
+  [heading addCompass:90];
+  MWMWatchGlideAim const aim = {.isOuting = YES, .isFollowing = YES, .routeCourse = -1};
+  [marker aimOnOuting:YES wayCourse:-1 look:90 lastWay:-1 mapTurned:NO];
+  [marker step:std::numeric_limits<double>::infinity()];
+  auto const shown = [&]
+  {
+    MWMWatchGlidePicture now = picture;
+    now.mark = [marker markInView:aim.view];
+    return now;
+  };
+  auto const drawn = shown();
+  TEST_EQUAL([marker pauseAfter:drawn drawn:drawn heading:heading aim:aim screen:screen], 0, ("At rest at once"));
+  [marker aimOnOuting:YES wayCourse:-1 look:93 lastWay:-1 mapTurned:NO];
+  double const now = NSProcessInfo.processInfo.systemUptime;
+  [marker stepFrom:now to:now + 0.5 heading:heading aim:aim];
+  TEST_ALMOST_EQUAL_ABS(shown().mark.angle, 90.0, 1e-9, ("Aimed by the heading"));
+}
+
 UNIT_TEST(WatchBridge_LoopRequestIsTheCore)
 {
   TEST_EQUAL([[MWMWatchLoopRequest alloc] init].side, -1, ("Any"));

@@ -7,6 +7,7 @@ set(SRC
   daylight_tests.cpp
   elevation_profile_tests.cpp
   enum_names_tests.cpp
+  glide_picture_tests.cpp
   list_icons_tests.cpp
   loop_cases.hpp
   look_tests.cpp
@@ -102,6 +103,7 @@ if (JAVA_INCLUDE_PATH AND JAVA_INCLUDE_PATH2)
     ${WEAR_CORE}/WearCatalog.cpp
     ${WEAR_CORE}/WearCompassJni.cpp
     ${WEAR_CORE}/WearDraftJni.cpp
+    ${WEAR_CORE}/WearGlideJni.cpp
     ${WEAR_CORE}/WearMap.cpp
     ${WEAR_CORE}/WearRouter.cpp
     ${WEAR_CORE}/WearRouterJni.cpp

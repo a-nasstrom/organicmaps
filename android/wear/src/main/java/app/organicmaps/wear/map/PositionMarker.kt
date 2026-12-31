@@ -1,6 +1,7 @@
 package app.organicmaps.wear.map
 
 import android.location.Location
+import app.organicmaps.wear.core.GlideNative
 import app.organicmaps.wear.core.WearMapNative
 
 /**
@@ -31,6 +32,22 @@ internal class PositionMarker {
     }
 
     fun jump() = step(Double.POSITIVE_INFINITY)
+
+    /** See [Glide]. */
+    fun pause(
+        drawn: GlidePicture,
+        next: GlidePicture,
+        heading: PositionHeading,
+        aim: GlideAim,
+        screen: GlideScreen,
+    ): Double = heading.read { native, now ->
+        GlideNative.nativePause(drawn.values, next.values, native, marker, aim.values, now, screen.values)
+    }
+
+    /** The steps of a pause, between these seconds ago. */
+    fun stepAgo(from: Double, to: Double, heading: PositionHeading, aim: GlideAim) = heading.read { native, now ->
+        GlideNative.nativeStep(marker, native, aim.values, now - from, now - to)
+    }
 
     /** The mark at the place, on a map turned by [mapHeading]. */
     fun at(place: Pair<Double, Double>, view: View, mapHeading: Double, isDimmed: Boolean): PositionMark {

@@ -8,6 +8,8 @@
 #include "wearable/wearable_tests/side_panel_cases.hpp"
 
 #include "wearable/phone_route.hpp"
+#include "wearable/position_heading.hpp"
+#include "wearable/position_mark.hpp"
 #include "wearable/route_draft.hpp"
 #include "wearable/route_ends.hpp"
 #include "wearable/route_rebuild.hpp"
@@ -58,6 +60,13 @@ extern "C"
 {
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CompassNative_nativeSide(JNIEnv *, jclass, jdouble, jint);
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_CompassNative_nativeTurn(JNIEnv *, jclass, jdouble, jint);
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_GlideNative_nativeIsShiftSeen(JNIEnv *, jclass, jdoubleArray,
+                                                                                        jdoubleArray, jdoubleArray);
+JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_GlideNative_nativePause(JNIEnv *, jclass, jdoubleArray,
+                                                                                 jdoubleArray, jlong, jlong,
+                                                                                 jdoubleArray, jdouble, jdoubleArray);
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_GlideNative_nativeStep(JNIEnv *, jclass, jlong, jlong,
+                                                                             jdoubleArray, jdouble, jdouble);
 JNIEXPORT jlong JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeCreate(JNIEnv *, jclass, jint, jint,
                                                                                   jboolean, jboolean, jdouble, jdouble,
                                                                                   jstring, jstring, jdouble, jlong);
@@ -2174,6 +2183,80 @@ UNIT_TEST(WearBridge_CompassIsTheCore)
   { return Java_app_organicmaps_wear_core_CompassNative_nativeSide(nullptr, nullptr, north, side); },
                       [](double north, int turn)
   { return Java_app_organicmaps_wear_core_CompassNative_nativeTurn(nullptr, nullptr, north, turn); });
+}
+
+UNIT_TEST(WearBridge_GlidePictureIsTheCore)
+{
+  FakeJni jni;
+  JNIEnv * env = jni.Env();
+  auto const toJava = [&](std::vector<double> const & values)
+  {
+    jdoubleArray array = env->NewDoubleArray(static_cast<jsize>(values.size()));
+    env->SetDoubleArrayRegion(array, 0, static_cast<jsize>(values.size()), values.data());
+    return array;
+  };
+  // GlidePicture.kt: the center, the zoom, the heading, the offset, the tilt, the position and the latest one, the
+  // accuracy, the dot, the arrow, its offset, its angle, the edge, dimmed.
+  std::vector<double> const drawn = {46.62, 14.30, 16, 0, 0, 0, 0, 46.62, 14.30, 46.62, 14.30, 0, 0, 9, 0, 90, 1.5, 0};
+  auto const screen = toJava({384, 384, 1, 2, 512});
+  auto const isSeen = [&](size_t field, double change)
+  {
+    auto next = drawn;
+    next[field] += change;
+    return Java_app_organicmaps_wear_core_GlideNative_nativeIsShiftSeen(env, nullptr, toJava(drawn), toJava(next),
+                                                                        screen) != 0;
+  };
+  // By half a pixel at least, the smaller changes not.
+  struct Case
+  {
+    size_t m_field;
+    double m_hidden;
+    double m_seen;
+  };
+  for (auto const & c : std::vector<Case>{{0, 1e-7, 1e-4},
+                                          {1, 1e-7, 1e-4},
+                                          {2, 0.001, 0.01},
+                                          {3, 0.05, 0.2},
+                                          {4, 0.4, 0.6},
+                                          {5, 0.4, 0.6},
+                                          {6, 0, 1},
+                                          {7, 1e-7, 1e-4},
+                                          {8, 1e-7, 1e-4},
+                                          {9, 0, 1e-4},
+                                          {10, 0, 1e-4},
+                                          {11, 0, 20},
+                                          {12, 0, 1},
+                                          {13, 0.1, 0.5},
+                                          {14, 0.1, 0.5},
+                                          {15, 1, 2},
+                                          {17, 0, 1}})
+  {
+    TEST(!isSeen(c.m_field, c.m_hidden), (c.m_field));
+    TEST(isSeen(c.m_field, c.m_seen), (c.m_field));
+  }
+  // The position lost to nothing.
+  TEST(isSeen(7, std::numeric_limits<double>::quiet_NaN()), ());
+
+  // GlideAim.kt: how the map turns, an outing, followed, turned, where to, the route's course, the view.
+  wearable::PositionHeading heading;
+  heading.OnCompass(90, 0);
+  heading.OnCompass(100, 0.1);
+  wearable::PositionMarker marker;
+  auto const step = [&](double from, double to)
+  {
+    Java_app_organicmaps_wear_core_GlideNative_nativeStep(env, nullptr, reinterpret_cast<jlong>(&marker),
+                                                          reinterpret_cast<jlong>(&heading),
+                                                          toJava({0, 1, 1, 0, 0, -1, 0}), from, to);
+    return marker.Get(wearable::View::Light).m_angle;
+  };
+  double const angle = step(0.1, 0.2);
+  auto next = drawn;
+  next[15] = angle;
+  double const pause = Java_app_organicmaps_wear_core_GlideNative_nativePause(
+      env, nullptr, toJava(next), toJava(next), reinterpret_cast<jlong>(&heading), reinterpret_cast<jlong>(&marker),
+      toJava({0, 1, 1, 0, 0, -1, 0}), 0.2, screen);
+  TEST(pause >= 0 && pause < 0.2, (pause));
+  TEST_GREATER(step(0.2, 3), angle, ("To where the watch looks"));
 }
 
 UNIT_TEST(WearBridge_LoopRequestIsTheCore)

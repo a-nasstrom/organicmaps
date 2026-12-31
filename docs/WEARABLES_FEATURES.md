@@ -1266,6 +1266,13 @@ Rules:
   1 − e^(−t/τ): τ 0.3 s for the position (there within a second), 0.12 s for the turns (within some 0.4 s);
   done within 0.3 m and 0.5° (our choice).
 - Steps every 1/60 s, only while anything glides; they move the last frame, they do not compose one.
+- A step of the glides is drawn only once something on the screen has moved by half a pixel since the last picture drawn
+  (`IsShiftSeen`): the farthest of the map's points by the screen's edge, of the arrow's corners, of the circles' edges.
+  While the frames ahead would show nothing, there are no steps either, for up to 9 frames (`GetGlidePause`): the core
+  goes through them on copies, so the map begins to turn at the same frame as without a pause. A reading of the
+  compass, a position, a tap or anything drawn ends the pause, and the steps it left out are made up for (`StepMark`).
+  The last picture of a glide is the exact one; a drag, the zoom and the way back to the position are drawn at each
+  step.
 - Frames are 48 points bigger on each side (our choice: a turn of some 14° around the position low on the
   screen still fills it); a new one is composed (at most 15 a second, as when
   dragging) when the moved last frame leaves less than half of that margin around the screen's corners, when
@@ -1301,13 +1308,14 @@ navigation of 40 s with turns: 20 frames, most at its start and after the map's 
 with its margin takes about as long as one of the screen did (7–11 ms on a Mac).
 
 Core: `tile_plan.*` (`GetCoverZoom`, `TilePacer`, `GetTilePlan`), `WearableFramework::GetTilePlan`, in
-`navigation_screen.*` `GlideZoom` and `GetFrameZoom`; both apps only ask. `MWMWatchMap`'s conversions between points and
-the map take the camera, so they are pure.
+`navigation_screen.*` `GlideZoom` and `GetFrameZoom`, `glide_picture.*`; both apps only ask. `MWMWatchMap`'s
+conversions between points and the map take the camera, so they are pure.
 
 watchOS: `MapLayer` (the frame with its `MapCamera`, its `Placement`, the `Position`), `MapModel` (`camera`,
 `frameCamera`, `cameraEnd`, `frameSizePx`, `cameraDidMove`, `frameCoversScreen`, `updateLayer`, `requestRender`,
 `renderTiles`, `crownZoom`, `glideZoom`; `shownPosition`, `shownMapHeading`, `shownBearing`, `moveShown`,
-`startAnimating`, `stepShown`, `turn`; `showMyPosition`, `Returning`, `followedCenter`;
+`startAnimating`, `stepShown`, `isGlideSeen`, `pauseGlide`, `endPause`, `turn`; `showMyPosition`, `Returning`,
+`followedCenter`;
 `Constants.positionSmoothingSeconds`, `turnSmoothingSeconds`, `animationStep`, `frameMarginPoints`,
 `returnScreensPerSecond`, `returnMinSeconds`, `returnMaxSeconds`, `smoothingMaxJumpMeters`), `MapScreen`
 (`MapLayerView`, `MyPositionMark`, `PositionArrow`). Taps select from the labels of the last frame, the point taken to
@@ -1317,12 +1325,13 @@ Wear OS: done, the same rules and constants: the frame of the CPU renderer, 48 d
 into a `RenderNode` (no bitmap: the replay stays sharp) and replayed on the surface's hardware canvas, moved, turned
 and scaled to the camera, at each Choreographer frame only while anything moves; the position is drawn over it on
 the same canvas (`MapRenderer.kt`: `isComposeDue`, `frameCoversScreen`, `drawScene`; `MapTiles.kt`: the tiles,
-one for each picture while the map moves; `MapZooming.kt`; `MapModel.kt`: `moveShown`, `stepShown`,
-`showMyPosition`, `Returning`). Evicted tiles are not recycled while a recorded frame may draw them.
+one for each picture while the map moves; `MapZooming.kt`; `Glide.kt`, `FrameSteps.kt`; `MapModel.kt`: `moveShown`,
+`stepped`, `showMyPosition`, `Returning`). Evicted tiles are not recycled while a recorded frame may draw them.
 
 Tests: `tile_plan_tests.cpp` (the cover's level, the steps of taps, the crown, a drag and of saving, the order, how many
 tiles the cover and quick taps take), `navigation_screen_tests.cpp` (`NavigationScreen_GlideZoom*`,
-`NavigationScreen_FrameZoom`); regression checks.
+`NavigationScreen_FrameZoom`), `glide_picture_tests.cpp` (a row of compass readings and positions gone through with and
+without the rule: never half a pixel apart, the same at rest); regression checks.
 
 Regression checks: walk with 20 m steps (`wearable_gps_simulator --step 20`, `simctl location start`): the map
 follows, the arrow stays at the center, few frames composed (signposts "Frame"); drag fast: no empty edges until the

@@ -13,7 +13,6 @@ import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.NavigationState
 import app.organicmaps.wear.route.Navigator
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -142,10 +141,10 @@ internal class MapModel(
     private val tilt = TiltGlide()
     private val tiltRule get() = TiltRule(outing.isOuting, isBicycle, settings.tiltDegrees.toDouble())
     private val shownPosition = ShownPosition()
-    private var shownMapHeading = 0.0
     private val positionMarker = PositionMarker()
     private var returning: Returning? = null
-    private val frames = FrameSteps(::step, ::stepped)
+    private val glide = Glide(shownPosition, turning, positionMarker, positionHeading, ::glideScreen)
+    private val frames = FrameSteps(::step, ::stepped) { from, to -> glide.pass(from, to, shownCoordinate()) }
 
     private var power = PowerState()
     private var plan = PowerPlan()
@@ -433,7 +432,7 @@ internal class MapModel(
         if (!isFollowing || !outing.mayTurnMap(usesCompass)) return showMyPosition()
         turning.toggle(outing)
         updateMapHeading(force = true)
-        if (flights.areAtOnce) shownMapHeading = turning.heading
+        if (flights.areAtOnce) turning.jump()
         moveShown()
         onButtonChanged?.invoke()
     }
@@ -564,14 +563,6 @@ internal class MapModel(
     }
 
     /**
-     * A route on the screen, as MapModel.showRoute on watchOS: whole, its ends (the first and the last point) and its
-     * [points], the chosen start and the stops, clear of the controls over the map, also when they change right after
-     * (a route's buttons come with its overview). `latLons` are latitude and longitude pairs.
-     */
-    fun showAll(latLons: FloatArray, points: List<Pair<Double, Double>> = emptyList()) =
-        showArea(latLons, ends(latLons) + points.flatMap { listOf(it.first, it.second) })
-
-    /**
      * Bookmarks, a track or a trail on the screen, as MapModel.show(latLons) on watchOS: all of it clear of the
      * controls (review 6 P1-8). `latLons` are latitude and longitude pairs.
      */
@@ -650,7 +641,7 @@ internal class MapModel(
         val isOverCard = cardOnTheWay != null
         val isLow = WearMapNative.nativeIsPositionLow(outing.isOuting, isFollowing, isMapTurned)
         val anchor = WearMapNative.nativeFollowedAnchor(widthPx, heightPx, isRoundScreen, panelWidth, isLow, isOverCard)
-        return FollowedView.at(shownMapHeading, anchor, widthPx, heightPx)
+        return FollowedView.at(turning.shown, anchor, widthPx, heightPx)
     }
 
     /**
@@ -712,7 +703,7 @@ internal class MapModel(
             if (!smoothsMovement()) stopAnimating()
             returning = null
             target?.let(shownPosition::jumpTo)
-            shownMapHeading = turning.heading
+            turning.jump()
             if (isFollowing && target != null) centerOn(target)
             publish()
             return
@@ -727,7 +718,10 @@ internal class MapModel(
 
     // A step of the glides, the return and the zoom; true while any goes on.
     private fun step(now: Long, seconds: Double): Boolean {
-        val glided = stepShown(seconds)
+        // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
+        // them by its steps of 5°.
+        updateMapHeading()
+        val glided = glide.step(shownCoordinate(), seconds, ::aimMark)
         // All stepped every frame: the zoom, the slide and the tilt go on together.
         val zoomedAndSlid = zooming.step(now, seconds) and stepSlide(now) and tilt.step(seconds)
         val returned = (returning?.share ?: 1.0) >= 1.0
@@ -737,22 +731,15 @@ internal class MapModel(
         return !(glided && returned && zoomedAndSlid)
     }
 
-    private fun stepped() {
-        publish()
+    // The last picture is the exact one, and what the user does by hand goes at the full rate. The seconds without a
+    // step after it.
+    private fun stepped(): Double {
+        val isPlain = frames.isRunning && !(isDragging || returning != null || slide != null || zooming.isBusy)
+        if (!isPlain || glide.isSeen(glidePicture())) publish() else updateNorth()
         if (!frames.isRunning && zooming.isSettling) settleLater()
-    }
-
-    // One step of the glide; true once the drawn values are at the latest ones.
-    private fun stepShown(seconds: Double): Boolean {
-        // The core's look and course glide between the compass's and the GPS's steps themselves: the map's turn follows
-        // them by its steps of 5°.
-        updateMapHeading()
-        val turnShare = 1 - exp(-seconds / TURN_SMOOTHING_S)
-        val done = shownPosition.step(shownCoordinate(), seconds)
-        val (headingNow, headingDone) = turn(shownMapHeading, turning.heading, turnShare)
-        shownMapHeading = headingNow
-        aimMark()
-        return positionMarker.step(seconds) && done && headingDone && positionHeading.isSettled
+        if (!isPlain || tilt.isGliding) return 0.0
+        val aim = turning.aim(outing, isFollowing, positionHeading.routeCourse(routeSnap), view)
+        return glide.pause(glidePicture(), aim)
     }
 
     // Ease out over the pan's time; true once the map is there.
@@ -789,6 +776,7 @@ internal class MapModel(
         rest.onPosition(location)
         // On a rest the positions only tell when the user leaves: drifting, they would move the guidance off the way.
         if (isResting) return
+        frames.endPause()
         val isFirst = myLocation == null
         markTracker.onFix(location)
         myLocation = location
@@ -823,6 +811,7 @@ internal class MapModel(
     private fun didUpdateCompass(degrees: Double) {
         // The sensor tells some 20 readings a second also of a watch lying still: most change nothing.
         if (!positionHeading.onCompass(degrees)) return
+        frames.endPause()
         updateMapHeading()
         moveShown()
     }
@@ -873,8 +862,20 @@ internal class MapModel(
         if (compass.run(plan.compass && usesCompass, keepsLook = plan.mapRests)) positionHeading.stopCompass()
     }
 
+    private fun glidePicture() = camera().let { GlidePicture(it, positionMark(it), shownCoordinate()) }
+
+    private fun glideScreen() =
+        GlideScreen(widthPx, heightPx, isRoundScreen, context.resources.displayMetrics.density, renderer.tileSizePx)
+
+    // The arrows of the guidance and the compass button have their own steps: with the map and the arrow at rest too.
+    private fun updateNorth() {
+        if (north.update(-(heading ?: camera().heading), isFollowing && isMapTurned)) onButtonChanged?.invoke()
+    }
+
     // The scene of the camera now: the position over the map and the north, as updateLayer.
     private fun publish() {
+        // Something else is drawn: with what the glide has come to.
+        frames.endPause()
         if (tilt.aim(tiltRule, zoomTarget, fliesCamera())) frames.start()
         if (!aimMark()) frames.start()
         // The tiles' size comes with the renderer: an area asked for before it is shown now.
@@ -883,9 +884,11 @@ internal class MapModel(
         if (isFollowing) fit.ownPlace = followedView().place(widthPx, heightPx).takeIf { panelWidth > 0 }
         picking.setCamera(lat, lon, zoom)
         val camera = camera()
-        if (north.update(-(heading ?: camera.heading), isFollowing && isMapTurned)) onButtonChanged?.invoke()
+        updateNorth()
         val moving = isDragging || frames.isRunning || zooming.isSettling
-        val scene = MapScene(camera, positionMark(camera), moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
+        val mark = positionMark(camera)
+        glide.onDrawn(GlidePicture(camera, mark, shownCoordinate()))
+        val scene = MapScene(camera, mark, moving, plan.drawsMap, plan.minFrameIntervalSeconds, pin)
         val isMapSeen = plan.drawsMap && power.isVisible && power.isMapShown
         if (!isMapSeen || isPlaceOpen) zooming.hideRing()
         renderer.setScene(
@@ -930,20 +933,27 @@ internal class MapModel(
     }
 }
 
+/**
+ * A route on the screen, as MapModel.showRoute on watchOS: whole, its ends (the first and the last point) and its
+ * [points], the chosen start and the stops, clear of the controls over the map, also when they change right after (a
+ * route's buttons come with its overview). `latLons` are latitude and longitude pairs.
+ */
+internal fun MapModel.showAll(latLons: FloatArray, points: List<Pair<Double, Double>> = emptyList()) =
+    showArea(latLons, ends(latLons) + points.flatMap { listOf(it.first, it.second) })
+
 /** How far a place is from the user as drawn, null without a position. */
 internal fun MapModel.distanceText(lat: Double, lon: Double): String? =
     shownCoordinate()?.let { WearMapNative.nativeDistanceBetween(it.first, it.second, lat, lon) }
 
 // MapModel.swift, Constants.
 private const val MY_POSITION_ZOOM = 16.0
-private const val TURN_SMOOTHING_S = 0.12
 private const val GLIDE_DONE_DEGREES = 0.5
 private const val RETURN_DELAY_MS = 10_000L
 private const val MS_PER_S = 1000.0
 private const val FULL_TURN = 360.0
 
 /** An angle turned by a share of the shortest way toward another; whether it is there. */
-private fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {
+internal fun turn(angle: Double, target: Double, share: Double): Pair<Double, Boolean> {
     val difference = MapCamera.angleDifference(angle, target)
     if (abs(difference) <= GLIDE_DONE_DEGREES) return target to true
     return (angle + difference * share).mod(FULL_TURN) to false

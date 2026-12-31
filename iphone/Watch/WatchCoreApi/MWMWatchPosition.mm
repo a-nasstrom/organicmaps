@@ -2,6 +2,7 @@
 
 #import "MWMWatchWorkout+Core.h"
 
+#include "wearable/glide_picture.hpp"
 #include "wearable/look.hpp"
 #include "wearable/navigation_screen.hpp"
 #include "wearable/pick_point.hpp"
@@ -27,6 +28,50 @@ double Now()
 double Seconds(CLLocation * location)
 {
   return Now() - std::max(-location.timestamp.timeIntervalSinceNow, 0.0);
+}
+
+std::optional<m2::PointD> ToKnownPoint(CLLocationCoordinate2D coordinate)
+{
+  if (!CLLocationCoordinate2DIsValid(coordinate))
+    return {};
+  return mercator::FromLatLon(coordinate.latitude, coordinate.longitude);
+}
+
+wearable::GlidePicture ToCore(MWMWatchGlidePicture const & picture)
+{
+  auto const & mark = picture.mark;
+  return {.m_center = mercator::FromLatLon(picture.center.latitude, picture.center.longitude),
+          .m_zoom = picture.zoom,
+          .m_heading = picture.heading,
+          .m_tilt = picture.tilt,
+          .m_centerOffsetPx = {picture.centerOffsetPx.x, picture.centerOffsetPx.y},
+          .m_position = ToKnownPoint(picture.position),
+          .m_latestPosition = ToKnownPoint(picture.latestPosition),
+          .m_mark = {.m_dotRadius = mark.dotRadius,
+                     .m_arrowSize = mark.arrowSize,
+                     .m_arrowOffset = mark.arrowOffset,
+                     .m_angle = mark.angle,
+                     .m_edge = mark.edge},
+          .m_accuracyMeters = mark.accuracyMeters,
+          .m_isDimmed = static_cast<bool>(picture.isDimmed)};
+}
+
+wearable::GlideAim ToCore(MWMWatchGlideAim const & aim)
+{
+  return {.m_turn = wearable::GetMapTurn(aim.isOuting, aim.isHeadingUp),
+          .m_isOuting = static_cast<bool>(aim.isOuting),
+          .m_isFollowing = static_cast<bool>(aim.isFollowing),
+          .m_isMapTurned = static_cast<bool>(aim.isMapTurned),
+          .m_mapHeading = aim.mapHeading,
+          .m_routeCourse = aim.routeCourse,
+          .m_view = static_cast<wearable::View>(aim.view)};
+}
+
+wearable::GlideScreen ToCore(MWMWatchGlideScreen const & screen)
+{
+  return {.m_sizePx = {screen.size.width, screen.size.height},
+          .m_pxPerPoint = screen.pxPerPoint,
+          .m_tileSizePx = screen.tileSize};
 }
 }  // namespace
 
@@ -403,6 +448,10 @@ static_assert(wearable::kLookColorsCount == 36);
 
 @end
 
+@interface MWMWatchHeading ()
+- (wearable::PositionHeading &)core;
+@end
+
 @implementation MWMWatchPositionMarker
 {
   wearable::PositionMarker _marker;
@@ -444,11 +493,39 @@ static_assert(wearable::kLookColorsCount == 36);
   return {mark.m_dotRadius, mark.m_arrowSize, mark.m_arrowOffset, mark.m_angle, mark.m_edge, accuracy};
 }
 
++ (BOOL)isShiftSeenFrom:(MWMWatchGlidePicture)drawn to:(MWMWatchGlidePicture)next screen:(MWMWatchGlideScreen)screen
+{
+  return wearable::IsShiftSeen(ToCore(drawn), ToCore(next), ToCore(screen));
+}
+
+- (double)pauseAfter:(MWMWatchGlidePicture)next
+               drawn:(MWMWatchGlidePicture)drawn
+             heading:(MWMWatchHeading *)heading
+                 aim:(MWMWatchGlideAim)aim
+              screen:(MWMWatchGlideScreen)screen
+{
+  return wearable::GetGlidePause(ToCore(drawn), ToCore(next), heading.core, _marker, ToCore(aim), Now(),
+                                 ToCore(screen));
+}
+
+- (void)stepFrom:(NSTimeInterval)start
+              to:(NSTimeInterval)end
+         heading:(MWMWatchHeading *)heading
+             aim:(MWMWatchGlideAim)aim
+{
+  wearable::StepMark(_marker, heading.core, ToCore(aim), start, end);
+}
+
 @end
 
 @implementation MWMWatchHeading
 {
   wearable::PositionHeading _heading;
+}
+
+- (wearable::PositionHeading &)core
+{
+  return _heading;
 }
 
 - (void)setCompassFilter:(double)degrees
