@@ -522,6 +522,8 @@
     <string name="watch_other_way_shorter">Teine tee, %s lühem</string>
     <!-- The watches, for the screen readers: another way beside the planned route which takes the same time. -->
     <string name="watch_other_way_same">Teine tee, sama aeg</string>
+    <!-- The watches: the last row of a planned route's overview, in the place of the button "Save" (save), once the route is kept in Bookmarks and Tracks. A state of the thing, "it is saved", not a command. As short as possible. -->
+    <string name="watch_saved">Salvestatud</string>
     <!-- The watches: the last choice of a round trip's direction (watch_loop_direction): towards a place chosen on the map. -->
     <string name="watch_loop_towards">Kaardil oleva punkti poole</string>
     <!-- Apple Watch app: a round trip finder's setting: where the round trip should lie from the start. -->
