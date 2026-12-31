@@ -496,6 +496,17 @@ internal class AppState(
     var mapRequests by mutableIntStateOf(0)
         private set
 
+    /** The question of Stop, over any screen; null with none. */
+    var stopQuestion by mutableStateOf<Int?>(null)
+
+    /** Stop of the outing's cards and of the menu: asked about first, unless the settings say not to. */
+    fun stopOuting() {
+        if (!settings.stopConfirmation) return navigator.stop()
+        val isRecording = navigator.isRecordingOnly
+        stopQuestion =
+            if (isRecording) R.string.watch_stop_recording_question else R.string.watch_stop_navigation_question
+    }
+
     /**
      * Stop while the phone navigates asks first: hidden on the watch, or stopped on the phone. A phone that cannot
      * stop from the watch (an older app) is not asked.

@@ -46,11 +46,13 @@ internal fun NavigationScreen(
     onMap: () -> Unit,
 ) {
     val navigator = state.navigator
-    var isAsking by remember { mutableStateOf(false) }
     var waysBack by remember { mutableStateOf(emptyList<BackChoice>()) }
     val isNavigating = navigator.phase == Navigator.Phase.NAVIGATING
     val isRunning = navigator.workout.isRunning
-    LaunchedEffect(isRunning) { if (!isRunning) onMap() }
+    // With a summary, it opens (WearApp).
+    LaunchedEffect(isRunning) { if (!isRunning && navigator.arrival == null) onMap() }
+    // Leaving: its fields have nothing to tell.
+    if (!isRunning) return
     val fields = state.pages.fields(state.workoutKind, isNavigating)
     val startName = stringResource(R.string.watch_start_point)
     val markTitle = stringResource(R.string.watch_mark)
@@ -66,7 +68,7 @@ internal fun NavigationScreen(
                 onField,
                 onAhead,
                 onMap,
-                onStop = { if (state.settings.stopConfirmation) isAsking = true else navigator.stop() },
+                onStop = state::stopOuting,
                 // One way is gone at once; of more, one question.
                 onBack = { choices -> choices.singleOrNull()?.let(goBack) ?: run { waysBack = choices } },
             )
@@ -77,10 +79,6 @@ internal fun NavigationScreen(
         menu.forEach { menuRow(it) }
     }
     CardsNotice(state)
-    StopDialog(isAsking, navigator.isRecordingOnly, onDismiss = { isAsking = false }) {
-        isAsking = false
-        navigator.stop()
-    }
     BackDialog(waysBack, onDismiss = { waysBack = emptyList() }) { choice ->
         waysBack = emptyList()
         goBack(choice)
@@ -164,12 +162,6 @@ private fun ListRows.elevationChart(state: AppState) {
             AltitudeChart(navigator.workout.samples)
         }
     }
-}
-
-@Composable
-internal fun StopDialog(visible: Boolean, isRecording: Boolean, onDismiss: () -> Unit, onStop: () -> Unit) {
-    val title = if (isRecording) R.string.watch_stop_recording_question else R.string.watch_stop_navigation_question
-    ConfirmDialog(visible, stringResource(title), onDismiss, onConfirm = onStop)
 }
 
 // The heart rate so far; drawn anew when a sample comes.

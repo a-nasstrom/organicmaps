@@ -76,6 +76,9 @@ public:
                                   std::shared_ptr<routing::Route> & route,
                                   uint32_t timeoutSeconds = kBuildTimeoutSeconds,
                                   std::optional<double> const & course = {}, std::string const & knownRoads = {});
+  // For many routes in a row from one place: the road graph of its map, read for one of them, stays for the next ones
+  // until turned off. On the same thread as Build.
+  void KeepGraph(bool isKept);
   // The roads of the routes this builder built, a small text to be kept (other_ways::ToText). Empty when the maps
   // changed since.
   std::string GetRoads(std::vector<routing::Route const *> const & routes) const;
@@ -187,6 +190,7 @@ private:
   std::unique_ptr<storage::CountryTree> m_countryTree;
   std::unique_ptr<traffic::TrafficCache> m_traffic;
   std::unique_ptr<routing::IndexRouter> m_router;
+  bool m_isGraphKept = false;
   // The maps of m_router, by its numbers of them in the route's segments.
   std::shared_ptr<routing::NumMwmIds> m_numMwmIds;
   // All the maps of the countries tree, for the world map's graph across borders.

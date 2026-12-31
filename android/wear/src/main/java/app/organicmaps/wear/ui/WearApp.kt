@@ -1,6 +1,9 @@
 package app.organicmaps.wear.ui
 
 import android.net.Uri
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -11,6 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +45,7 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.letterOf
 import app.organicmaps.wear.route.showWhole
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
 /** The app's screens: the map first, the place, its menu, the layers, the settings and the maps, as on watchOS. */
@@ -90,6 +101,8 @@ private fun Screens(state: AppState) {
                     state.navigator.cancelWaitingForPosition()
                 }
                 wasOnPlan = isOnPlan
+                // At the arrival the map stays until the summary over it is drawn, not a black one.
+                if (it.destination.route == Screen.SUMMARY) awaitNextScreen()
                 state.model.setMapShown(isMapOnTop)
                 // A place's page is of one on the map.
                 state.navigator.isMapSeen = isMapOnTop || it.destination.route == Screen.PLACE
@@ -97,24 +110,26 @@ private fun Screens(state: AppState) {
         }
         val context = LocalContext.current
         val history = remember { SearchHistory(context) }
+        val outingPage = rememberGraphicsLayer()
         SwipeDismissableNavHost(navController = navController, startDestination = Screen.MAP) {
             mapScreens(state, navController) { isMapOnTop }
             mapsScreens(state, navController)
             searchScreens(state, history, navController)
             trailScreens(state, navController)
-            routeScreens(state, navController)
+            routeScreens(state, navController, outingPage)
             workoutScreens(state, navController)
             bookmarkScreens(state, navController)
             settingsScreens(state, navController)
         }
+        SummaryAtEnd(state, navController, outingPage)
         RouteAlerts(state, navController)
         if (state.ambient == null) BackAtStartDialog(state.navigator)
         RecoveryDialog(state)
         if (state.ambient == null) StartCountdownScreen(state.navigator.countdown)
         if (state.ambient == null) RebuildFailureDialog(state.navigator)
+        StopDialog(state, navController)
         PhoneDialogs(state)
         CancelDownloadDialog(state.maps)
-        // Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
         // Accepting the phone's route over another screen leads back to the map.
         LaunchedEffect(state.mapRequests) {
             if (state.mapRequests > 0) navController.popBackStack(Screen.MAP, inclusive = false)
@@ -124,13 +139,43 @@ private fun Screens(state: AppState) {
         LaunchedEffect(isRunning) {
             if (isRunning) navController.popBackStack(Screen.MAP, inclusive = false)
         }
-        val ended = state.navigator.arrival?.id?.takeIf { state.ambient == null }
-        LaunchedEffect(ended) {
-            if (ended == null) return@LaunchedEffect
-            navController.popBackStack(Screen.MAP, inclusive = false)
-            navController.navigate(Screen.summary(ended))
-        }
         AskedScreens(state, navController)
+    }
+}
+
+// The summary opens before the outing's end is drawn: what is on the screen, the map or the outing's page, stays while
+// it is laid out. Dimmed, the arrival is told by the screen with the wrist down (AlwaysOnScreen).
+@Composable
+private fun SummaryAtEnd(state: AppState, navController: NavHostController, outingPage: GraphicsLayer) {
+    var isPageKept by remember { mutableStateOf(false) }
+    if (isPageKept) Canvas(Modifier.fillMaxSize()) { drawLayer(outingPage) }
+    LaunchedEffect(navController) {
+        snapshotFlow { state.navigator.arrival?.id?.takeIf { state.ambient == null } }.filterNotNull().collect {
+            isPageKept = navController.currentDestination?.route == Screen.NAVIGATION
+            navController.navigate(Screen.summary(it)) { popUpTo(Screen.MAP) }
+            awaitNextScreen()
+            isPageKept = false
+        }
+    }
+}
+
+// It stays after its answer until the next screen is drawn: laid out meanwhile, the summary left the watch black.
+@Composable
+private fun StopDialog(state: AppState, navController: NavHostController) {
+    val navigator = state.navigator
+    val isRunning = navigator.workout.isRunning
+    LaunchedEffect(isRunning) {
+        if (isRunning) return@LaunchedEffect
+        awaitNextScreen()
+        state.stopQuestion = null
+    }
+    val question = state.stopQuestion
+    ConfirmDialog(question != null, question?.let { stringResource(it) }.orEmpty(), { state.stopQuestion = null }) {
+        // Tapped twice, it does not take the summary away.
+        if (navigator.workout.isRunning) {
+            navigator.stop()
+            navController.popBackStack(Screen.MAP, inclusive = false)
+        }
     }
 }
 
@@ -197,7 +242,6 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
     val iAmHere = stringResource(R.string.share_my_position)
     val go = { screen: String -> { navController.navigate(screen) } }
     val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
-    var isAskingStop by remember { mutableStateOf(false) }
     val updateMaps = stringResource(R.string.downloader_update_maps).takeUnless { state.maps.updates.isEmpty }
     val navigator = state.navigator
     // The core's entries in its order, the same as on watchOS (wearable::screen::GetMenu).
@@ -210,13 +254,8 @@ private fun MainMenu(state: AppState, navController: NavHostController) {
             hasPosition = state.model.myPosition() != null,
             hasDirection = state.direction.isSet,
         )
-    val links = MenuLinks(go, toMap, updateMaps) { isAskingStop = true }
+    val links = MenuLinks(go, toMap, updateMaps)
     MenuScreen(entries.mapNotNull { menuItem(it, state, links, myPosition, iAmHere) })
-    StopDialog(isAskingStop, state.navigator.isRecordingOnly, { isAskingStop = false }) {
-        isAskingStop = false
-        state.navigator.stop()
-        toMap()
-    }
 }
 
 /** The menu's rows wanted during an outing, after its cards. */
@@ -236,7 +275,6 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
             go = { screen -> { navController.navigate(screen) } },
             toMap = { navController.popBackStack(Screen.MAP, inclusive = false) },
             updateMaps = null,
-            askStop = {},
         )
     val canSkip = state.navigator.guide.stopToSkip != null
     return ScreenLists.outingMenu(state.isPhoneGuiding, hasPosition, state.direction.isSet, canSkip).mapNotNull {
@@ -245,12 +283,7 @@ private fun outingMenu(state: AppState, navController: NavHostController): List<
 }
 
 /** Where the menu's rows lead. */
-private class MenuLinks(
-    val go: (String) -> () -> Unit,
-    val toMap: () -> Unit,
-    val updateMaps: String?,
-    val askStop: () -> Unit,
-)
+private class MenuLinks(val go: (String) -> () -> Unit, val toMap: () -> Unit, val updateMaps: String?)
 
 @Suppress("CyclomaticComplexMethod")
 @Composable
@@ -375,19 +408,8 @@ private fun firstMenuItem(entry: ScreenLists.MenuEntry, state: AppState, links: 
             // One word for all that runs; the question after it says what stops.
             val title = if (isRunning) R.string.navigation_stop_button else R.string.watch_cancel_route
             MenuItem(R.drawable.ic_close, title, destination, isStop = true) {
-                when {
-                    !isRunning -> {
-                        navigator.cancel()
-                        links.toMap()
-                    }
-
-                    state.settings.stopConfirmation -> links.askStop()
-
-                    else -> {
-                        navigator.stop()
-                        links.toMap()
-                    }
-                }
+                if (isRunning) state.stopOuting() else navigator.cancel()
+                if (state.stopQuestion == null) links.toMap()
             }
         }
 
@@ -469,7 +491,11 @@ private fun NavGraphBuilder.trailScreens(state: AppState, navController: NavHost
 }
 
 // The planned route's overview, the roads to avoid and the maps a route needs.
-private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHostController) {
+private fun NavGraphBuilder.routeScreens(
+    state: AppState,
+    navController: NavHostController,
+    outingPage: GraphicsLayer,
+) {
     val toMap: () -> Unit = { navController.popBackStack(Screen.MAP, inclusive = false) }
     composable(Screen.ROUTE) {
         RouteOverviewScreen(
@@ -496,12 +522,20 @@ private fun NavGraphBuilder.routeScreens(state: AppState, navController: NavHost
         RouteEndScreen(state, end, links)
     }
     composable(Screen.NAVIGATION) {
-        NavigationScreen(
-            state,
-            onAhead = { navController.navigate(Screen.AHEAD) },
-            onField = { navController.navigate(Screen.field(it.ordinal)) },
-            menu = outingMenu(state, navController),
-        ) { navController.popBackStack(Screen.MAP, inclusive = false) }
+        // Its last picture, for the frames between the outing's end and the summary.
+        val kept =
+            Modifier.drawWithContent {
+                if (state.navigator.workout.isRunning) outingPage.record { this@drawWithContent.drawContent() }
+                drawLayer(outingPage)
+            }
+        Box(kept.fillMaxSize()) {
+            NavigationScreen(
+                state,
+                onAhead = { navController.navigate(Screen.AHEAD) },
+                onField = { navController.navigate(Screen.field(it.ordinal)) },
+                menu = outingMenu(state, navController),
+            ) { navController.popBackStack(Screen.MAP, inclusive = false) }
+        }
     }
     composable(Screen.START_WORKOUT) {
         StartWorkoutScreen { kind ->
@@ -717,6 +751,11 @@ private fun UnitsScreen(state: AppState, onDone: () -> Unit) {
 
 // The large round watch (454 px at 320 dpi), drawn as Material 3 sizes it.
 private const val REFERENCE_WIDTH_DP = 227f
+
+// Until a screen that opens is drawn: its first frames are empty.
+private suspend fun awaitNextScreen() = repeat(NEXT_SCREEN_FRAMES) { withFrameNanos {} }
+
+private const val NEXT_SCREEN_FRAMES = 3
 
 private object Screen {
     const val MAP = "map"

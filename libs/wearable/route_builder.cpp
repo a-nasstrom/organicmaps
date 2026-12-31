@@ -621,6 +621,13 @@ std::shared_ptr<Route> RouteBuilder::CalculateAhead(std::vector<m2::PointD> cons
   return ahead;
 }
 
+void RouteBuilder::KeepGraph(bool isKept)
+{
+  m_isGraphKept = isKept;
+  if (m_router)
+    m_router->KeepGraph(isKept);
+}
+
 std::string RouteBuilder::GetRoads(std::vector<Route const *> const & routes) const
 {
   // The segments tell the maps by the router's numbers of them, the same until the maps change.
@@ -641,6 +648,7 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
   {
     m_router = MakeRouter(type);
     m_routerType = type;
+    m_router->KeepGraph(m_isGraphKept);
   }
 
   m_router->SetKnownSegments(other_ways::FromText(knownRoads, *m_numMwmIds, m_dataSource), other_ways::kKnownFactor);

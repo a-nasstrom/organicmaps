@@ -50,6 +50,11 @@ struct SearchResultsScreen: View {
   @State private var results: [WatchFoundPlace] = []
   @State private var isFinished = false
 
+  private struct Asked: Equatable {
+    let query: String
+    let isReady: Bool
+  }
+
   var body: some View {
     List {
       ForEach(Array(results.enumerated()), id: \.offset) { _, found in
@@ -70,9 +75,10 @@ struct SearchResultsScreen: View {
       }
     }
     .screenTitle(query.trimmingCharacters(in: .whitespaces))
-    .task(id: query) {
+    .task(id: Asked(query: query, isReady: app.search != nil)) {
       guard let search = app.search else {
-        isFinished = true
+        // It comes in a moment, and this runs again.
+        app.makeSearch()
         return
       }
       results = []

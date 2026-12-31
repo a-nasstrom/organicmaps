@@ -219,6 +219,49 @@ UNIT_TEST(Routing_UsesAltitudeFromTheSelectedSnap)
   TEST_ALMOST_EQUAL_ABS(partial.GetTotalTimeSec(), complete.GetTotalTimeSec(), 1e-8, ());
 }
 
+UNIT_CLASS_TEST(RoutingPreferenceFixture, KeptGraphGivesTheSameRoutes)
+{
+  auto const calculate = [](IndexRouter & router)
+  {
+    RoutesResult result;
+    TEST_EQUAL(Calculate(router, result), RouterResultCode::NoError, ());
+    return Route(result.GetActive());
+  };
+  auto const mwmId = m_data.GetMwmIdByCountryFile(platform::CountryFile("Germany"));
+  for (auto const vehicle : {VehicleType::Pedestrian, VehicleType::Bicycle, VehicleType::Car})
+  {
+    auto kept = Router(vehicle);
+    kept->KeepGraph(true);
+    // One after another, with the roads to avoid changed between them.
+    for (auto const options : {0, 0, int(RoutingOptions::Ferry), 0})
+    {
+      RoutingOptions::SaveToSettings(vehicle, RoutingOptions(options));
+      auto const expected = calculate(*Router(vehicle));
+      auto const route = calculate(*kept);
+      TEST_EQUAL(route.GetPoly().GetPoints(), expected.GetPoly().GetPoints(), (vehicle, options));
+      TEST_EQUAL(route.GetTotalTimeSec(), expected.GetTotalTimeSec(), (vehicle, options));
+      TEST_EQUAL(UsesRoadType(route, RoutingOptions::Ferry), options == 0, (vehicle, options));
+    }
+
+    auto const expected = calculate(*kept);
+    // Cancelled when the graph is there already, as in the middle of a search.
+    RouterDelegate delegate;
+    delegate.Cancel();
+    RoutesResult cancelled;
+    TEST_EQUAL(Calculate(*kept, cancelled, delegate), RouterResultCode::Cancelled, (vehicle));
+    TEST_EQUAL(calculate(*kept).GetPoly().GetPoints(), expected.GetPoly().GetPoints(), (vehicle));
+
+    if (vehicle != VehicleType::Car)
+      continue;
+    // A map removed meanwhile serves until the graph is let go, and no longer.
+    m_data.DeregisterMap(platform::CountryFile("Germany"));
+    TEST_EQUAL(calculate(*kept).GetPoly().GetPoints(), expected.GetPoly().GetPoints(), ());
+    TEST_EQUAL(mwmId.GetInfo()->GetStatus(), MwmInfo::STATUS_MARKED_TO_DEREGISTER, ());
+    kept->KeepGraph(false);
+    TEST_EQUAL(mwmId.GetInfo()->GetStatus(), MwmInfo::STATUS_DEREGISTERED, ());
+  }
+}
+
 UNIT_CLASS_TEST(SurfaceRoutingFixture, BicycleDirtyMatchesMappedUnpavedSurfaces)
 {
   RoutingOptions::SaveToSettings(VehicleType::Bicycle, RoutingOptions(RoutingOptions::Dirty));

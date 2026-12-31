@@ -119,6 +119,11 @@ void TestIndexGraphLoader::Clear()
   m_graphs.clear();
 }
 
+void TestIndexGraphLoader::ClearAllExcept(NumMwmId mwmId)
+{
+  std::erase_if(m_graphs, [mwmId](auto const & graph) { return graph.first != mwmId; });
+}
+
 void TestIndexGraphLoader::AddGraph(NumMwmId mwmId, unique_ptr<IndexGraph> graph)
 {
   routing_test::AddGraph(m_graphs, mwmId, std::move(graph));

@@ -11,6 +11,7 @@
 
 #include "base/assert.hpp"
 #include "base/math.hpp"
+#include "base/scope_guard.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -249,6 +250,9 @@ std::vector<LoopRoute> LoopGenerator::Generate(LoopRequest const & request, size
   auto const bearings = GetBearings(GetWantedBearing(request));
   size_t const totalTries = bearings.size() * kTriesPerBearing;
   size_t tries = 0;
+  // Reading the graph takes longer than a short route by it.
+  m_builder.KeepGraph(true);
+  SCOPE_GUARD(freeGraph, [this] { m_builder.KeepGraph(false); });
   for (size_t i = 0; i < bearings.size(); ++i)
   {
     double const bearing = bearings[i];
