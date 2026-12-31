@@ -57,27 +57,28 @@ internal class NavigationTask(private val context: Context, private val navigato
 
     fun notification(): Notification = build(context, content().also { shown = it })
 
-    private fun content(): Content {
-        val guide = navigator.guide
-        val now = guide.state
-        val workout = navigator.workout
-        if (navigator.phase != Navigator.Phase.NAVIGATING && workout.isRunning) {
-            val done = PlaceTexts.interval(context, (workout.seconds / SECONDS_PER_MINUTE).toInt()) + SEPARATOR +
-                PlaceTexts.distance(workout.values.meters)
-            return Content(workout.type.icon, context.getString(R.string.watch_workout), done)
-        }
-        val left =
-            now?.let {
-                PlaceTexts.interval(context, (it.secondsLeft / SECONDS_PER_MINUTE).roundToInt()) + SEPARATOR +
-                    PlaceTexts.distance(it.metersLeft)
-            }
-        val step = guide.step()
-        return Content(
-            step?.icon ?: navigator.type.icon,
-            step?.text(context) ?: context.getString(R.string.map),
-            left.orEmpty(),
-            step?.mapIcon,
-        )
+    private fun content(): Content = when (val outing = Outing.of(navigator)) {
+        // Counted down to.
+        is Outing.None -> Content(navigator.type.icon, context.getString(R.string.map), "")
+
+        is Outing.Recording ->
+            Content(
+                outing.type.icon,
+                context.getString(R.string.watch_workout),
+                PlaceTexts.interval(context, (outing.seconds / SECONDS_PER_MINUTE).toInt()) + SEPARATOR +
+                    PlaceTexts.distance(outing.meters),
+            )
+
+        is Outing.Route ->
+            Content(
+                outing.step?.icon ?: outing.type.icon,
+                outing.step?.text(context) ?: context.getString(R.string.map),
+                outing.state?.let {
+                    PlaceTexts.interval(context, (it.secondsLeft / SECONDS_PER_MINUTE).roundToInt()) + SEPARATOR +
+                        PlaceTexts.distance(it.metersLeft)
+                }.orEmpty(),
+                outing.step?.mapIcon,
+            )
     }
 
     companion object {

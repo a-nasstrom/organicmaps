@@ -24,7 +24,8 @@ Contents: [Turn notices](#turn-notices), ["Then" turn](#then-turn),
 [Wrong way](#wrong-way), [Position on the route](#position-on-the-route),
 [Off the route](#off-the-route), [Rerouting](#rerouting), [Approach to the start](#approach-to-the-start), [Tracks and trails](#tracks-and-trails), [The main menu](#the-main-menu), [Cards](#cards), [Back to start](#back-to-start),
 [Compass button and map orientation](#compass-button-and-map-orientation), [Smooth movement](#smooth-movement),
-[Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts), [Metric pages](#metric-pages),
+[Always On](#always-on), [Countdown before the start](#countdown-before-the-start), [Ready to go](#ready-to-go), [Hands-free shortcuts](#hands-free-shortcuts),
+[From the watch face and a tile](#from-the-watch-face-and-a-tile), [Metric pages](#metric-pages),
 [Ahead](#ahead), [Personal time on the route](#personal-time-on-the-route), [Voice instructions](#voice-instructions),
 [Finish after sunset](#finish-after-sunset), [Route chevrons](#route-chevrons),
 [Auto-pause, laps, short workouts](#auto-pause-laps-short-workouts), [Height and climb](#height-and-climb),
@@ -1465,6 +1466,8 @@ Rules: the core's, one for both watches.
   Without a position by then the start waits for one as without the countdown ("Waiting for GPS…").
 - The access to the location is asked for before it; Health's as the workout begins.
 - The watch's extra buttons and the Action button, pressed during it, start at once.
+- A recording begun [from the watch face or a tile](#from-the-watch-face-and-a-tile) always has it, switched off in the
+  settings too: a touch by accident is called off by it. The extra buttons go by the setting.
 
 Core: `start_countdown.*` (`IsNeeded`, `GetStep`: the number, the ring's share, the tap, the time to the next step),
 `SettingsRow::StartCountdown` (`screen_lists.*`). Bridges: `WatchCountdownStep`; `SessionNative.nativeIsCountdownNeeded`,
@@ -1598,6 +1601,69 @@ the bottom bar's metrics buttons; strings `watch_workout_walk`, `watch_mark_plac
 
 Tests: none in the core; the built app's `Metadata.appintents` lists `RecordWorkoutIntent` with the
 StartWorkout system protocol and `MarkPlaceIntent`.
+
+## From the watch face and a tile
+
+On Wear OS so far.
+
+What the user sees:
+- The tile at rest: "Start", two green buttons, a walk and a ride, and a gray one of the map.
+- The tile in an outing: the finish's name, a ring of the way done with a flag in it and the arrival; a recording: its
+  sign. A tap opens the app.
+- On the watch face "Map": the map's sign, on a route a ring with the flag and the arrival; where the face has a wide
+  place, the finish's name above the arrival. A tap opens the app.
+- On the watch face "Record Track": always the same sign; a tap begins a recording of the kind last chosen in the
+  menu or on the tile.
+- Whatever is begun there has the [countdown](#countdown-before-the-start).
+
+Rules:
+- At rest only: during an outing or a countdown any of them just opens the app. It never marks a place, skips the
+  countdown or stops anything. So does one the killed app left, till its question is answered.
+- Each tap acts once: not again after the screen is made anew, from the recent apps or after the system ended the process.
+  A screen made anew in the countdown calls the start off, as before.
+- Without the access to the location the usual questions come first; once given, the countdown begins.
+- The summary of an ended workout stays when only the map is asked for.
+- A walk or a ride chosen on the tile is kept as the kind last chosen, as in the menu's "Record Track": the same choice
+  between the same two buttons. A tap on the face's "Record Track" chooses nothing.
+- Any app may send this, so it does no more than the app's own buttons.
+- What is told outside of the app has one source (`Outing.of`), the ongoing activity's too: nothing, a recording or a
+  route.
+- The watch face and the tile (`FaceContent`) tell the same: on a route, on foot and by bicycle alike, the finish's name
+  and the arrival, not the way left nor the next turn. The system takes a new content for the face once in five minutes
+  on average: the way left would be some hundreds of meters old on foot and a kilometer or two by bicycle, the arrival
+  some minutes at most. For a tile in sight it asks once in 20 seconds, 100 m of a ride: too late for a turn.
+- The time is in the watch's 12 or 24 hours without AM and PM. On another day "12:50+1" in a round place, seven
+  characters at most, and the day of the week in a wide one and on the tile. A finish without a name of its own,
+  the user's place or bare coordinates: the arrival alone.
+- The user's pause is its sign and word in place of the flag and the arrival, which is not known then; the ring stays.
+  An auto-pause, a lost position and being off the route change nothing: the ongoing activity tells of them. On a
+  route rebuilt from the position the ring begins anew, as the app's own.
+- A place on the face for a sign with a text gets a word under it ("Map", "Start") if it has six
+  characters at most, else the sign alone. A recording has "REC" there, the same in all languages, a pause "Paused" or
+  the shorter "Pause".
+- A new content is sent at once for a start, an end, a pause of the user and another route; else for an arrival changed
+  by two minutes or a twentieth of the route done, once in five minutes for the face and in 20 seconds for the tile. An
+  arrival that moved on during a pause of any kind goes at once after it.
+- A start and an end are always sent, the rest only once the system asked for the outing: nothing for a face and tiles
+  without ours. No timer of its own: it goes with the workout's and the guidance's updates.
+- An outing is shown for an hour without news and is sent again after 10 minutes: left by an app the system killed, it
+  goes to the state at rest by itself, at the app's next launch at once. Not sooner: on a rest no position comes and the
+  workout's timer stands while the watch sleeps, so a running outing would turn into "Start"; that is worse than an old
+  time after a kill.
+- Each launch asks the system once for all of them: after a force stop a tap on the face does nothing till then.
+- The tile has one look, dark, whatever the map's. At rest neither the core nor a map or the location is touched.
+
+Core: none.
+
+Wear OS: `Entry.kt` (the extra `open`: `WALK`, `RIDE`, `RECORD`, `MAP`), `MapActivity.open`, `AppSession.open`,
+`Outing.kt`, `FaceContent.kt`; `glance/`: `OutingTileService`, `MapComplicationService`, `RecordComplicationService`,
+`FaceTexts` (the words of all of them), `GlanceUpdates` (when to send). A sign alone is `ICON` in the manifest: the
+system does not know the library's `MONOCHROMATIC_IMAGE` there. Closed and opened again at once, the app has two screens
+for a moment: only the newer one owns the session (`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`,
+`FaceContentTest`, `FaceTextsTest`, `GlanceUpdatesTest`, `GlanceServicesTest`; by hand
+`adb shell am start -n app.organicmaps.debug/app.organicmaps.wear.MapActivity --es open WALK`, also right after Back.
+
+History: step 7.4 of the plan.
 
 Regression checks: the menu's "Record Track" still starts and stops a recording. On a device: Double Tap on
 each screen of the table; on an Ultra, the Action button's settings list the app with its three kinds, a
