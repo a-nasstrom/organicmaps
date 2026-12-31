@@ -454,6 +454,22 @@ final class Navigator: ObservableObject {
                      finish: destination.map { WatchRoutePoint(name: $0.name, coordinate: $0.asked ?? $0.coordinate) })
   }
 
+  /// To be kept among the tracks for another day: a route by its points, a round trip too. A track and a trail are there
+  /// already, the ruler only measures.
+  var canBeSaved: Bool {
+    canAddStop && destination?.type.isNavigable == true
+  }
+
+  /// As the phone's (BookmarkManager::GenerateSavedRouteName): "from - to" without an end that has no name of its own,
+  /// the user's place or bare coordinates; empty without both. A round trip by its title.
+  var nameToSave: String {
+    let points = loop == nil ? [routePoints.start, routePoints.finish] : [routePoints.finish]
+    return points.compactMap { $0 }
+      .filter { !["", Self.myPlaceName, AppModel.coordinatesText($0.coordinate)].contains($0.name) }
+      .map(\.name)
+      .joined(separator: " - ")
+  }
+
   /// Of the planned route closed or not found, as they were then: the points it was made of are these on the map again.
   private var pointsLeft: WatchRoutePoints?
 

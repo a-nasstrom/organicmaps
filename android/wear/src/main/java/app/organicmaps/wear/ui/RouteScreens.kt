@@ -58,6 +58,7 @@ import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.arrivalDayMark
 import app.organicmaps.wear.route.canAddStop
+import app.organicmaps.wear.route.canBeSaved
 import app.organicmaps.wear.route.canChooseEnds
 import app.organicmaps.wear.route.canMoveStop
 import app.organicmaps.wear.route.canReverse
@@ -66,6 +67,7 @@ import app.organicmaps.wear.route.followFromStart
 import app.organicmaps.wear.route.hasPoint
 import app.organicmaps.wear.route.letterOfStop
 import app.organicmaps.wear.route.moveStop
+import app.organicmaps.wear.route.nameToSave
 import app.organicmaps.wear.route.removePoint
 import app.organicmaps.wear.route.removeStop
 import app.organicmaps.wear.route.reverse
@@ -106,8 +108,38 @@ internal fun RouteOverviewScreen(state: AppState, onMap: () -> Unit, onEnd: (Rou
         val route = navigator.route?.takeIf { navigator.phase == Navigator.Phase.PREVIEW }
         route?.elevation?.let { elevation -> lines { ElevationChart(elevation, navigator.type) } }
         route?.composition?.let { composition -> lines { CompositionView(composition) } }
+        if (navigator.canBeSaved) route?.let { saveRow(state, it) }
     }
     StopDialog(navigator, choosing) { choosing = null }
+}
+
+// Keeps the route among the tracks. That it is there is read from them: a track deleted or a route changed brings
+// "Save" back.
+private fun ListRows.saveRow(state: AppState, route: RouteData) {
+    row { modifier, transformation ->
+        val context = LocalContext.current
+        val library = state.library
+        val isSaved = remember(library.entries, route) { library.hasTrack(route.line) }
+        val text = stringResource(if (isSaved) R.string.watch_saved else R.string.save)
+        val colors = ButtonDefaults.filledTonalButtonColors()
+        FilledTonalButton(
+            onClick = {
+                val name = state.navigator.nameToSave.ifEmpty { trackName(context, System.currentTimeMillis()) }
+                library.saveTrack(listOf(route.line), name)
+            },
+            // Saved is a state, not a button that is off.
+            modifier = if (isSaved) modifier.said(text) else modifier,
+            enabled = !isSaved,
+            colors = colors.copy(
+                disabledContainerColor = colors.containerColor,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledIconColor = palette.good,
+            ),
+            transformation = transformation,
+            icon = { Icon(painterResource(if (isSaved) R.drawable.ic_check else R.drawable.ic_bookmarks), null) },
+            label = { Marquee(text) },
+        )
+    }
 }
 
 // One more place after the finish.

@@ -79,6 +79,40 @@ extension Navigator {
   }
 }
 
+/// Keeps the planned route among the tracks. That it is there is read from them: a track deleted or a route changed
+/// brings "Save" back.
+private struct SaveRouteRow: View {
+  @Environment(\.palette) private var palette
+  @EnvironmentObject private var library: WatchLibrary
+  let route: WatchPolyline
+  /// Not observed: the lines are compared only when the route or the tracks change.
+  let navigator: Navigator
+
+  var body: some View {
+    if library.hasTrack(along: route) {
+      Label {
+        MarqueeText(text: L("watch_saved"))
+          .foregroundStyle(.secondary)
+      } icon: {
+        Image(systemName: "checkmark")
+          .foregroundStyle(palette.good)
+      }
+      .labelStyle(.row)
+      // Without the sign's own "Selected".
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(L("watch_saved"))
+    } else {
+      Button {
+        let name = navigator.nameToSave
+        library.save(parts: [route], name: name.isEmpty ? Date.now.formatted(date: .long, time: .shortened) : name)
+        WristTaps.play(.success)
+      } label: {
+        MarqueeLabel(L("save"), systemImage: "square.and.arrow.down")
+      }
+    }
+  }
+}
+
 /// The route before the start, as the phone's route planning: the way of travel, time, length and heights,
 /// the points from the start through the stops to the finish, and the start of the guidance.
 struct RouteOverviewScreen: View {
@@ -230,6 +264,11 @@ struct RouteOverviewScreen: View {
         }
         Section(L("watch_road_types")) {
           CompositionView(parts: RouteParts.ways(composition))
+        }
+      }
+      if navigator.canBeSaved, let route = navigator.route {
+        Section {
+          SaveRouteRow(route: route, navigator: navigator)
         }
       }
     }

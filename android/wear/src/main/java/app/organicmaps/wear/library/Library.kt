@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONException
@@ -94,9 +95,20 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         },
     )
 
-    /** A recorded way, as the phone saves a track recording: its stretches, the way not counted left out. */
+    /**
+     * A recorded way, as the phone saves a track recording: its stretches, the way not counted left out. Or a planned
+     * route.
+     */
     fun saveTrack(parts: List<FloatArray>, name: String) =
         store(myPlaces.let { it.copy(tracks = it.tracks + Track(name, TRACK_COLOR, parts)) })
+
+    /**
+     * A track of the watch goes by this very line, within 2 m: the same route built again, back from another way of
+     * travel, ends a rounding off.
+     */
+    fun hasTrack(line: FloatArray): Boolean = myPlaces.tracks.mapNotNull { it.parts.singleOrNull() }.any { part ->
+        part.size == line.size && part.indices.all { abs(part[it] - line[it]) < SAME_LINE }
+    }
 
     fun removeBookmark(id: Long, index: Int) {
         val collection = find(id)?.collection ?: return
@@ -191,6 +203,9 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         private const val EXTENSION = ".list"
         private const val OLD_PLACES = "my_places.json"
         private const val KEY_HIDDEN = "hiddenLists"
+
+        // Of a degree.
+        private const val SAME_LINE = 2e-5f
 
         /** The watch's own list, as WatchLibrary.myPlacesId. */
         const val MY_PLACES_ID = 0x4F4D_5741_5443_4800L

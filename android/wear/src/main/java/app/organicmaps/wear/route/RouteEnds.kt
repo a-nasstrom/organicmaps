@@ -24,6 +24,21 @@ internal val Navigator.myPlace: Navigator.Point?
 internal val Navigator.routePoints: RoutePoints
     get() = RoutePoints(startPoint, stops, destination?.let { it.at(it.asked ?: (it.lat to it.lon)) })
 
+/**
+ * To be kept among the tracks for another day: a route by its points, a round trip too. A track and a trail are there
+ * already, the ruler only measures.
+ */
+internal val Navigator.canBeSaved: Boolean get() = canAddStop && type.isNavigable
+
+/**
+ * As the phone's (BookmarkManager::GenerateSavedRouteName): "from - to" without an end that has no name of its own, the
+ * user's place or bare coordinates; empty without both. A round trip by its title.
+ */
+internal val Navigator.nameToSave: String
+    get() = routePoints.let { listOfNotNull(it.start.takeIf { loop == null }, it.finish) }
+        .filterNot { it.name in listOf("", myPlaceName, coordinatesText(it.lat, it.lon)) }
+        .joinToString(" - ") { it.name }
+
 private fun Navigator.Point.at(place: Pair<Double, Double>) = copy(lat = place.first, lon = place.second)
 
 /** Built, the route ends at the end of the [line], on the road. */
