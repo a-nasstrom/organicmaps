@@ -45,6 +45,10 @@ final class WidgetUpdates {
     for kind in [WidgetKind.map, WidgetKind.card] {
       WidgetCenter.shared.reloadTimelines(ofKind: kind)
     }
+    // Asked anew only when told so: a new timeline alone does not bring the card up in the Smart Stack.
+    if #available(watchOS 11.0, *) {
+      WidgetCenter.shared.invalidateRelevance(ofKind: WidgetKind.card)
+    }
     // The Smart Stack takes the card up a moment after an outing is told, with the "Start" it kept from before.
     if isStart {
       DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
