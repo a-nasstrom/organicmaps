@@ -43,10 +43,10 @@ internal class StartCountdown(context: Context, private val taps: TurnTaps) {
             .apply { setReferenceCounted(false) }
     }
 
-    /** Counts down to [onStart], or calls it now when none is needed. */
-    fun run(type: RouteType, isOutingRunning: Boolean, onStart: () -> Unit) {
+    /** Counts down to [onStart], or calls it now when none is needed, unless [isAlways]. */
+    fun run(type: RouteType, isOutingRunning: Boolean, isAlways: Boolean = false, onStart: () -> Unit) {
         if (isRunning) return
-        if (!isNeeded(isOutingRunning)) return onStart()
+        if (!isAlways && !isNeeded(isOutingRunning)) return onStart()
         this.onStart = onStart
         beganMs = SystemClock.elapsedRealtime()
         wakeLock.acquire(WAKE_MS)

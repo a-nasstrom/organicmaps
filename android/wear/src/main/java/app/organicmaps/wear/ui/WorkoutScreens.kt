@@ -35,6 +35,7 @@ import androidx.wear.compose.material3.Text
 import app.organicmaps.wear.R
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.Standing
 import app.organicmaps.wear.route.Workout
 import app.organicmaps.wear.route.WorkoutKind
 
@@ -106,13 +107,11 @@ internal fun MetricChoicesScreen(state: AppState, metric: Metric, onDone: () -> 
 
 /** Why the workout stands: no position for a while, told apart from the user's stop; or a stop. */
 @Composable
-internal fun StopSign(workout: Workout) {
-    // No position for a while, or its first seconds (a pause not settled): not the user's stop (S7).
-    if (workout.isPositionLost || workout.isPauseProvisional) {
-        NoPositionSign()
-    } else if (workout.isPaused) {
-        PausedSign(isAuto = workout.pause != Workout.WorkoutPause.BY_USER)
-    }
+internal fun StopSign(workout: Workout) = when (Standing.of(workout)) {
+    Standing.NO_POSITION -> NoPositionSign()
+    Standing.AUTO_PAUSED -> PausedSign(isAuto = true)
+    Standing.PAUSED -> PausedSign(isAuto = false)
+    null -> Unit
 }
 
 @Composable

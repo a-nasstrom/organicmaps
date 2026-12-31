@@ -18,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
+import androidx.core.view.doOnPreDraw
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.route.LocationLack
@@ -113,7 +114,22 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(session.state) }
         // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
-        if (savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
+        if (savedInstanceState == null) {
+            session.state.showPhoneRouteWhenNavigating()
+            open(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    // Once the screen is there: the countdown is seen from its first number.
+    private fun open(intent: Intent) {
+        val entry = Entry.of(intent) ?: return
+        window.decorView.doOnPreDraw { session.open(entry) }
+        window.decorView.invalidate()
     }
 
     // The watch's extra buttons, where it has them, while the app is in front (the watchOS app's Double Tap and Action
@@ -165,11 +181,13 @@ class MapActivity : ComponentActivity() {
 
     override fun onStop() {
         unregisterReceiver(locationSwitch)
-        session.phoneRoute.pause()
-        session.model.setScreen(visible = false, alwaysOn = false)
-        // Opened for one action at once: back later, the map is looked at first.
-        session.state.openPlaceDial(false)
-        session.state.openZoomDial(false)
+        if (AppSession.isOf(this)) {
+            session.phoneRoute.pause()
+            session.model.setScreen(visible = false, alwaysOn = false)
+            // Opened for one action at once: back later, the map is looked at first.
+            session.state.openPlaceDial(false)
+            session.state.openZoomDial(false)
+        }
         super.onStop()
     }
 
@@ -179,8 +197,8 @@ class MapActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        session.state.ambient = null
-        AppSession.releaseIfIdle()
+        if (AppSession.isOf(this)) session.state.ambient = null
+        AppSession.releaseIfIdle(this)
         super.onDestroy()
     }
 

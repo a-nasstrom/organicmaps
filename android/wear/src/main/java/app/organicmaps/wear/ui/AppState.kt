@@ -482,8 +482,7 @@ internal class AppState(
     fun acceptPhoneRoute() {
         isOfferingPhoneRoute = false
         if (navigator.route != null || navigator.workout.isRunning) navigator.stop()
-        // The summary of an ended workout comes first and leads back to the map.
-        if (navigator.arrival == null) ++mapRequests
+        showMap()
         showPhoneRoute()
     }
 
@@ -496,6 +495,11 @@ internal class AppState(
     /** Asks the screens to go back to the map; counts up. */
     var mapRequests by mutableIntStateOf(0)
         private set
+
+    /** Not over the summary of an ended workout, which comes first and leads back to the map. */
+    fun showMap() {
+        if (navigator.arrival == null) ++mapRequests
+    }
 
     /** The question of Stop, over any screen; null with none. */
     var stopQuestion by mutableStateOf<Int?>(null)
@@ -826,6 +830,11 @@ internal class AppState(
 
 /** What a point without a name is called. */
 internal fun coordinatesText(lat: Double, lon: Double): String = String.format(Locale.US, "%.5f, %.5f", lat, lon)
+
+private val COORDINATES = Regex("""-?\d+\.\d{5}, -?\d+\.\d{5}""")
+
+/** As [coordinatesText] writes them. */
+internal fun isCoordinatesText(name: String): Boolean = COORDINATES.matches(name)
 
 /** The screen dimmed with the wrist down; each minute it is told anew. */
 internal data class Ambient(

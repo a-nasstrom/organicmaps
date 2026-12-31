@@ -157,6 +157,9 @@ internal class Workout(
     private var markCount = 0
     private var onMarkPlaced: ((lat: Double, lon: Double) -> Unit)? = null
 
+    /** After each input and tick, at least each half minute. */
+    var onUpdated: (() -> Unit)? = null
+
     /** Without a route and at its start again: its end is offered. */
     var isBackAtStart by mutableStateOf(false)
 
@@ -631,6 +634,7 @@ internal class Workout(
         showMarks(SessionNative.nativeMarks(handle))
         events.readMarks()
         schedule(handle)
+        onUpdated?.invoke()
     }
 
     private fun showMarks(marks: DoubleArray) {
