@@ -54,6 +54,13 @@ Rules:
 - Haptics (watchOS `WKHapticType`): approaching `.click`; turn `.navigationLeftTurn`,
   `.navigationRightTurn` by its side, else `.navigationGenericManeuver`. Turned off by the setting "Taps
   before turns".
+- A tap never cuts off one as important or more: it comes 0.3 s after it (`screen::GetTapDelay`). The most important
+  first: the next turn (before it, at it, "turn around"; the start of an outing too, as the first turn's comes right
+  after it); the route (off it, back on it, its start, a stop, the arrival); the rest (a place ahead, the sunset, a lap,
+  a mark, a pause, the countdown's numbers). Of those that wait, the most important is kept, of equal ones the last; the
+  others are left out, as each has its card. An answer to a finger on the map is left out while another tap plays. Apple
+  does not document how long its haptics last: 1 s is taken for a turn's, 0.6 s for the others.
+- With "Taps before turns" off, a stop reached and the arrival are still told, as are the workout's own taps.
 - The watch's own state is out of the app's reach: no public API tells Silent Mode, Haptics off in Sounds &
   Haptics, or a Focus (`WKInterfaceDevice.play` has no result). Apple's guide: in Silent Mode the haptic still
   comes and only its sound is muted; how Haptics off or a Focus treat an app's haptics is not documented.
@@ -65,12 +72,16 @@ Rules:
 Core: `libs/wearable/route_follower.*`: `RouteFollower::Update` gives `State::m_notice`
 (`Notice::Approaching`, `Notice::Turn`); `GetNotice`, `GetLeadMeters`.
 
-watchOS: `MWMWatchRouter` (`updateWithLocation:` maps the notice), `Navigator.playNotice`.
+watchOS: `MWMWatchRouter` (`updateWithLocation:` maps the notice), `Navigator.playNotice`; `WristTaps`: every tap of
+the app goes through it, a line in the log each (category `taps`).
 
-Wear OS: call `RouteFollower::Update` per position through JNI, map the notices to vibration patterns
-(distinct left and right ones).
+Wear OS: `Guide.tell`, `TurnTaps`: the notices as vibration patterns (distinct left and right ones); the order of the
+taps is seen in `adb shell dumpsys vibrator_manager` (none of ours `cancelled_superseded`). They are vibrations of an
+alarm (`USAGE_ALARM`): without a usage the system takes the short ones for an answer to a touch, silent with touch
+vibration off or while the battery is saved. Only the answer to a finger on the map (`picked`) is one.
 
-Tests: `route_follower_tests.cpp`: `RouteFollower_TurnNotices`, `RouteFollower_NoApproachingNoticeForCloseTurn`,
+Tests: `navigation_screen_tests.cpp`: `NavigationScreen_ATapNeverCutsOffAMoreImportantOne`; `TurnTapsTest.kt`;
+`route_follower_tests.cpp`: `RouteFollower_TurnNotices`, `RouteFollower_NoApproachingNoticeForCloseTurn`,
 `RouteFollower_Guidance`; `guidance_simulation_tests.cpp`: every walk checks each turn is told at most
 once ahead and once at it (`TestEachTurnOnce`).
 
@@ -1631,7 +1642,14 @@ two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), else the
 shown in their order along the route. The title opens the whole list, to the finish, with the way back. A tap
 on a row shows the place on the map. When
 one comes within 100 m: a gentle tap (`.notification`, not a turn's) and its name with its icon's glyph for 6 s over
-the map, on a plate in its kind's color, never over a turn closer than 150 m.
+the map, on a plate in its kind's color, not shortly before a turn.
+
+The tap and the name come together, and only when the name can be seen (`screen::MayTellPassing`, the sunset's warning
+by the same rule and before a place): no other tap at this position, no other notice on the screen, on the route, the
+next turn not emphasised by the panel and farther than that by the 6 s of the card at a brisk pace: 75 m on foot
+(60 + 15), 180 m by bicycle (150 + 30). Until then the place waits; passed meanwhile, it is left out. Once told, it
+stays until the turn is emphasised (`GetNotice`): "in 250 m…" told meanwhile takes its place. Counted on eight routes in
+Carinthia: on foot 13 of 22 places are told, by bicycle 8 of 22; the others are seen on the map and in the list.
 
 Rules:
 - The map's places within 80 m of the route (our choice: a spring a short walk off the path counts, a hut across
@@ -1643,10 +1661,12 @@ Rules:
   profile's rises between the position and it.
 - Found once per route kept (built, rebuilt), on the router's queue: the route is read in stretches of 1 km,
   the map queried in rects around them.
-- Each place is told once; one passed already (a rebuild, a jump of the position) is not.
+- Each place is told once; one passed by more than 20 m (a rebuild, a jump of the position) is not. Two near at once
+  are told one after the other (`GetNearPlace`).
 
 Core: `route_ahead.*` (`AheadKind`, `AheadPoint`, `AheadMark`, `route_ahead::FindAhead`, `GetTimeAt`,
-`GetAscentBetween`, `kCorridorMeters`, `kSamePlaceMeters`). The icons: [The map's icons in lists](#the-maps-icons-in-lists).
+`GetAscentBetween`, `GetNearPlace`, `kCorridorMeters`, `kSamePlaceMeters`). The icons:
+[The map's icons in lists](#the-maps-icons-in-lists).
 
 watchOS: `MWMWatchAheadPoint`, `MWMWatchRouter.ahead(markLatLons:markNames:stops:)`,
 `ascent(distances:altitudes:from:to:)`; `Navigator.ahead`, `nearAhead`, `findAhead`, `tellNearAhead`,
@@ -1790,8 +1810,8 @@ What the user sees: on the route overview the arrival in orange or red and, unde
 • sunset 16:17" or "Arrival after sunset • sunset 16:17" in orange, or "Arrival after dark • sunset 16:17" in red when
 the finish at the user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same
 over the map for 8 s with a tap at the start, and again only when it gets worse (after the sunset, then in the dark),
-never over a turn closer than 150 m. A metric field "Until sunset" (by default on the walk's and ride's third page
-while navigating, and a choice of every kind).
+not shortly before a turn, as a place ahead ([Ahead](#ahead)). A metric field "Until sunset" (by default on the walk's
+and ride's third page while navigating, and a choice of every kind).
 
 Rules:
 - The arrival is the route's time left at the user's own pace with the rests (see Personal time on the route), with

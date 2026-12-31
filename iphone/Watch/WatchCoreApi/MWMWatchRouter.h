@@ -367,6 +367,11 @@ NS_SWIFT_SENDABLE
                                               markNames:(NSArray<NSString *> *)markNames
                                                   stops:(NSArray<CLLocation *> *)stops
     NS_SWIFT_NAME(ahead(markLatLons:markNames:stops:));
+/// The place to tell now of those ordered along the route, from `first` on; nil for none
+/// (wearable::route_ahead::GetNearPlace).
++ (nullable NSNumber *)nearPlaceOf:(NSArray<NSNumber *> *)routeMeters
+                             first:(NSInteger)first
+                            passed:(double)passed NS_SWIFT_NAME(nearPlace(of:first:passed:));
 /// The climbing between two distances of an elevation profile.
 + (double)ascentWithDistances:(NSArray<NSNumber *> *)distances
                    cumAscents:(NSArray<NSNumber *> *)cumAscents

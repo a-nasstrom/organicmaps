@@ -64,6 +64,8 @@ double constexpr kCorridorMeters = 80;
 double constexpr kSamePlaceMeters = 50;
 // A place just passed is still told for this much of the way.
 double constexpr kPassedMeters = 20;
+// Coming within this of a place it is told (our choice: some steps before, as the turn's notice on foot).
+double constexpr kNearMeters = 100;
 
 // The points along the route (mercator), each once and first where the route passes it, with the stops and the
 // finish; `lang` names the objects, as the app's language.
@@ -79,6 +81,10 @@ struct Place
   m2::PointD m_point;
 };
 std::vector<bool> PickNext(routing::FollowedPolyline const & route, std::vector<Place> const & places, size_t count);
+
+// The place to tell now, of those ordered along the route: the first the user has come near and not passed yet, from
+// `first` on, those before it told already. The stops and the finish have their own notices: not among the places.
+std::optional<size_t> GetNearPlace(std::vector<double> const & routeMeters, size_t first, double passedMeters);
 
 // Seconds from the route's start to a distance along it, by the route's own times.
 double GetTimeAt(routing::Route const & route, double routeMeters);

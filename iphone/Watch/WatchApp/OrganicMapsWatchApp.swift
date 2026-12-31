@@ -340,7 +340,7 @@ final class AppModel: ObservableObject {
     // On the approach to a route's start: a place only.
     if navigator.dropMark(at: place, onPlaced: save) == nil, CLLocationCoordinate2DIsValid(place) {
       save(place)
-      WKInterfaceDevice.current().play(.click)
+      WristTaps.play(.click)
     }
   }
 
@@ -644,10 +644,10 @@ final class AppModel: ObservableObject {
       defaults.set(key, forKey: Self.seenRouteKey)
       if isFreeForPhoneRoute {
         showPhoneRoute()
-        WKInterfaceDevice.current().play(.notification)
+        WristTaps.play(.notification)
       } else if phone.asksAboutSend {
         isOfferingPhoneRoute = true
-        WKInterfaceDevice.current().play(.notification)
+        WristTaps.play(.notification)
       }
     } else if !isHidden, !isShowingPhoneRoute, isFreeForPhoneRoute {
       showPhoneRoute()
@@ -1123,7 +1123,7 @@ final class AppModel: ObservableObject {
 
   /// Told once with one tap; the direction stays until it is cleared.
   private func tellPointReached() {
-    WKInterfaceDevice.current().play(.success)
+    WristTaps.play(.success)
     isPointReached = true
     pointReachedTask?.cancel()
     pointReachedTask = Task { [weak self] in

@@ -2,6 +2,7 @@ package app.organicmaps.wear.route
 
 import android.content.Context
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.core.WearStrings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -70,19 +71,22 @@ internal data class AheadPoint(
 }
 
 /** What lies ahead on the route being followed, ordered along it, and which of it was told as it came near. */
-internal class Ahead(val points: List<AheadPoint> = emptyList()) {
-    private val told = HashSet<Int>()
+internal class Ahead(
+    val points: List<AheadPoint> = emptyList(),
+    private val findNear: (DoubleArray, Int, Double) -> Int = { meters, first, passed ->
+        RouterNative.nativeNearPlace(meters, first, passed)
+    },
+) {
+    private val places = points.filterNot { it.kind.isOfRoute }
+    private val placeMeters = DoubleArray(places.size) { places[it].routeMeters }
+    private var toldCount = 0
 
-    /** Within 100 m of a place (the watchOS app's choice: some steps before); each once, not when passed already. */
-    fun cameNear(passedMeters: Double): AheadPoint? {
-        var near: AheadPoint? = null
-        for ((index, point) in points.withIndex()) {
-            val left = point.routeMeters - passedMeters
-            // Ordered along the route: the rest is farther.
-            if (left > NEAR_M) break
-            if (told.add(index) && left > -PASSED_M && !point.kind.isOfRoute) near = point
-        }
-        return near
+    /** The place to tell now as it is near, by the core's choice; each once. */
+    fun takeNear(passedMeters: Double): AheadPoint? {
+        val near = findNear(placeMeters, toldCount, passedMeters)
+        if (near < 0) return null
+        toldCount = near + 1
+        return places[near]
     }
 
     /** A place just passed stays a few steps. */
@@ -105,7 +109,6 @@ internal class Ahead(val points: List<AheadPoint> = emptyList()) {
     }
 
     private companion object {
-        const val NEAR_M = 100.0
         const val PASSED_M = 20.0
         val SIGHTS =
             setOf(AheadKind.VIEWPOINT, AheadKind.PEAK, AheadKind.HUT, AheadKind.SHELTER, AheadKind.MARK)

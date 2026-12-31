@@ -739,10 +739,6 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeMayMapTapOpenCard(isOnOuting: Boolean): Boolean
 
-    /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
-    @JvmStatic
-    external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
-
     /**
      * The largest rectangle clear of the [controls] over the map, fours of left, top, right, bottom in pixels
      * (wearable::screen::GetFreeArea): left, top, right, bottom. [screen]: width, height, round (1) or not, pixels per

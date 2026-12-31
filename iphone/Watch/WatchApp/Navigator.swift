@@ -1310,7 +1310,7 @@ final class Navigator: ObservableObject {
       case .backAtStart:
         // A free workout, not a route: offered to end back at its start.
         if activity?.isRecording == true, phase == .idle {
-          WKInterfaceDevice.current().play(Tap.arrival)
+          WristTaps.play(Tap.arrival)
           isOfferingEndAtStart = true
         }
       default:
@@ -1328,6 +1328,7 @@ final class Navigator: ObservableObject {
       arrivalSeconds = router.arrivalSeconds(outing: core.outing)
       // The sunset against the arrival that grows with the pause, each minute as on the way.
       checkDaylight()
+      showPendingDaylight()
     }
     let pause: WorkoutPause? = snapshot.state == .running || snapshot.state == .ended
       ? nil : core.pausedByUser ? .byUser : .byItself
@@ -1385,7 +1386,7 @@ final class Navigator: ObservableObject {
     guard paused != isPaused else { return }
     isPaused = paused
     if taps {
-      WKInterfaceDevice.current().play(paused ? .stop : .start)
+      WristTaps.play(paused ? .stop : .start)
     }
   }
 
@@ -1418,7 +1419,7 @@ final class Navigator: ObservableObject {
   }
 
   private func tell(_ lap: WatchLap) {
-    WKInterfaceDevice.current().play(Tap.ahead)
+    WristTaps.play(Tap.ahead)
     lapNotice = lap
     lapNoticeTask?.cancel()
     lapNoticeTask = Task { [weak self] in
@@ -1683,7 +1684,7 @@ final class Navigator: ObservableObject {
       onMarkPlaced = onPlaced
     }
     refreshWorkout()
-    WKInterfaceDevice.current().play(Tap.ahead)
+    WristTaps.play(Tap.ahead)
     // The answer to the press comes before a lap's notice.
     lapNotice = nil
     countMarkNotice()
@@ -1730,7 +1731,7 @@ final class Navigator: ObservableObject {
   /// Ends the navigation on the way with its summary, as the watch's Workout app ends a workout.
   func stop() {
     if activity != nil {
-      WKInterfaceDevice.current().play(.stop)
+      WristTaps.play(.stop)
       arrival = summary(reached: false)
       endActivity()
     }
@@ -2040,7 +2041,9 @@ final class Navigator: ObservableObject {
   @Published private(set) var ahead: [WatchAheadPoint] = []
   /// A place ahead came near: shown a few seconds, with a tap.
   @Published private(set) var nearAhead: WatchAheadPoint?
-  private var toldAhead = Set<Int>()
+  /// Those of it told as they came near; the stops and the finish have their own notices.
+  private var aheadPlaces: [WatchAheadPoint] = []
+  private var toldAheadCount = 0
   private var nearAheadTask: Task<Void, Never>?
 
   private func findAhead() {
@@ -2051,34 +2054,41 @@ final class Navigator: ObservableObject {
       let points = router.ahead(markLatLons: marks.latLons, markNames: marks.names, stops: stops)
       DispatchQueue.main.async {
         self.ahead = points
-        self.toldAhead = []
+        self.aheadPlaces = points.filter { $0.kind != .stop && $0.kind != .finish }
+        self.toldAheadCount = 0
       }
     }
   }
 
-  /// Within 100 m of a place ahead (our choice: some steps before, as the turn's notice on foot): a tap and its
-  /// name; each once. The stops and the finish have their own notices.
-  private func tellNearAhead() {
-    guard let passed = passedMeters else { return }
-    let nearMeters = 100.0
-    for (index, point) in ahead.enumerated() where !toldAhead.contains(index) {
-      let left = point.routeMeters - passed
-      // Ordered along the route: the rest is farther.
-      guard left <= nearMeters else { break }
-      toldAhead.insert(index)
-      // Passed already (a rebuild, a jump of the position): not told.
-      guard left > -20, point.kind != .stop, point.kind != .finish else { continue }
-      if Self.turnHaptics {
-        WKInterfaceDevice.current().play(Tap.ahead)
-      }
-      nearAhead = point
-      nearAheadTask?.cancel()
-      nearAheadTask = Task { [weak self] in
-        try? await Task.sleep(for: .seconds(6))
-        guard !Task.isCancelled else { return }
-        self?.nearAhead = nil
-      }
+  /// A place ahead that is near by the core's choice: a tap and its name; each once. It waits, not told yet, until its
+  /// card can be seen; passed meanwhile, it is left out.
+  private func tellNearAhead(isTapped: Bool) {
+    guard mayTellPassing(isTapped: isTapped), let passed = passedMeters,
+          let near = WatchRouter.nearPlace(of: aheadPlaces.map { NSNumber(value: $0.routeMeters) },
+                                           first: toldAheadCount, passed: passed)?.intValue else { return }
+    toldAheadCount = near + 1
+    if Self.turnHaptics {
+      WristTaps.play(Tap.ahead)
     }
+    nearAhead = aheadPlaces[near]
+    nearAheadTask?.cancel()
+    nearAheadTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(6))
+      guard !Task.isCancelled else { return }
+      self?.nearAhead = nil
+    }
+  }
+
+  /// A place ahead or the sunset may be told, by the core's rule; `isTapped`: this position had a tap of its own.
+  private func mayTellPassing(isTapped: Bool) -> Bool {
+    guard let details else { return false }
+    let isNoticeShown = isRouteStarted || reached != nil || lapNotice != nil || markNotice != nil
+      || daylightNotice != nil || nearAhead != nil
+    return WatchPosition.mayTellPassing(metersToTurn: details.distanceToTurn?.meters ?? -1,
+                                        bicycle: coreType == .bicycle, isTurnPanelDue: isTurnPanelDue,
+                                        isTapped: isTapped,
+                                        isNoticeShown: isNoticeShown,
+                                        isRouteLost: isRerouting || isWrongWay || details.distanceToRoute != nil)
   }
 
   /// The way to a place ahead from the position: meters, seconds by the route's times, and the climbing.
@@ -2122,20 +2132,17 @@ final class Navigator: ObservableObject {
     guard phase == .navigating, let warning, warning.light.rawValue > toldLight.rawValue else { return }
     toldLight = warning.light
     daylightPending = warning
-    showPendingDaylight()
   }
 
   /// A worse light to tell, until it can be seen (run G6): as on Wear OS, its 8 s and its tap begin only when no other
   /// notice and no close turn hides it.
   private var daylightPending: DaylightWarning?
 
-  private func showPendingDaylight() {
-    guard let warning = daylightPending, !isRerouting, !isWrongWay, !isRouteStarted, reached == nil,
-          details?.distanceToRoute == nil,
-          WatchPosition.mayNoticeOverTurn(details?.distanceToTurn?.meters ?? -1) else { return }
+  private func showPendingDaylight(isTapped: Bool = false) {
+    guard let warning = daylightPending, mayTellPassing(isTapped: isTapped) else { return }
     daylightPending = nil
     if Self.turnHaptics {
-      WKInterfaceDevice.current().play(Tap.ahead)
+      WristTaps.play(Tap.ahead)
     }
     daylightNotice = warning
     daylightNoticeTask?.cancel()
@@ -2371,6 +2378,7 @@ final class Navigator: ObservableObject {
     arrivalSeconds = 0
     entersAtNearest = false
     ahead = []
+    aheadPlaces = []
     nearAhead = nil
     startsWhenBuilt = false
     if !isBuilt {
@@ -2754,7 +2762,7 @@ final class Navigator: ObservableObject {
   private func didUpdate(_ state: WatchNavigationState, location: CLLocation) {
     if state.finished {
       let arrivedText = router?.arrivedVoiceText ?? ""
-      WKInterfaceDevice.current().play(Tap.arrival)
+      WristTaps.play(Tap.arrival, .route)
       let endsOuting = core?.endsAtArrival(backMark: destination?.backMark.map { NSNumber(value: $0) }) ?? true
       if endsOuting {
         arrival = summary(reached: true)
@@ -2770,10 +2778,10 @@ final class Navigator: ObservableObject {
       voice.say(arrivedText)
       return
     }
-    if state.stopReached, !stops.isEmpty {
+    let isAtStop = state.stopReached && !stops.isEmpty
+    if isAtStop {
       stops.removeFirst()
       keepFollowed(resetsProgress: false)
-      WKInterfaceDevice.current().play(Tap.arrival)
       show(.stop)
     }
     if state.routeStarted {
@@ -2804,6 +2812,11 @@ final class Navigator: ObservableObject {
       // A brief turn (wearable::Guidance) too: its side's tap, only its voice is left out.
       playNotice(state.notice, turn: turn)
     }
+    // After the turn's tap, which it does not cut off.
+    if isAtStop {
+      WristTaps.play(Tap.arrival, .route)
+    }
+    let isTapped = isAskedNow || isAtStop || (!isMuted && state.notice != .none)
     if !isMuted {
       voice.say(state.voiceText)
     }
@@ -2830,11 +2843,14 @@ final class Navigator: ObservableObject {
       distanceMeters = state.leftMeters
       timeSeconds = state.leftSeconds
       routeLeftMeters = state.distanceToEndMeters
-      tellNearAhead()
       savePace()
       checkDaylight()
     }
-    showPendingDaylight()
+    // The sunset before a place ahead, which waits for it.
+    showPendingDaylight(isTapped: isTapped)
+    if !state.onApproach {
+      tellNearAhead(isTapped: isTapped)
+    }
     // Off it for sure where the core builds anew (Guidance: off the approach a new approach from here, the route kept,
     // tracks and trails too; off a route by the roads that route anew), as the phone rebuilds, when the core's pauses
     // allow (wearable::RouteRebuild).
@@ -2907,24 +2923,23 @@ final class Navigator: ObservableObject {
   /// one of the turn's side at the turn.
   private func playNotice(_ notice: WatchTurnNotice, turn: WatchTurn) {
     guard Self.turnHaptics else { return }
-    let device = WKInterfaceDevice.current()
     switch notice {
     case .approaching:
-      device.play(Tap.approaching)
+      WristTaps.play(Tap.approaching, .turn)
     case .turn:
       switch turn {
-      case .left, .sharpLeft, .slightLeft, .uTurnLeft, .exitHighwayLeft: device.play(Tap.left)
-      case .right, .sharpRight, .slightRight, .uTurnRight, .exitHighwayRight: device.play(Tap.right)
-      default: device.play(Tap.otherTurn)
+      case .left, .sharpLeft, .slightLeft, .uTurnLeft, .exitHighwayLeft: WristTaps.play(Tap.left, .turn)
+      case .right, .sharpRight, .slightRight, .uTurnRight, .exitHighwayRight: WristTaps.play(Tap.right, .turn)
+      default: WristTaps.play(Tap.otherTurn, .turn)
       }
     case .turnAround:
-      device.play(Tap.turnAround)
+      WristTaps.play(Tap.turnAround, .turn)
     case .routeStart:
-      device.play(Tap.routeStart)
+      WristTaps.play(Tap.routeStart, .route)
     case .offRoute:
-      device.play(Tap.offRoute)
+      WristTaps.play(Tap.offRoute, .route)
     case .backOnRoute:
-      device.play(Tap.backOnRoute)
+      WristTaps.play(Tap.backOnRoute, .route)
     case .none:
       break
     @unknown default:

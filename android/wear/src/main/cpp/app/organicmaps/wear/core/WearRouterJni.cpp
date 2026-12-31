@@ -568,6 +568,16 @@ JNIEXPORT jbyteArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeF
                                                 router_jni::ToStdString(env, language)));
 }
 
+JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeNearPlace(JNIEnv * env, jclass,
+                                                                                   jdoubleArray routeMeters, jint first,
+                                                                                   jdouble passedMeters)
+{
+  std::vector<double> meters(env->GetArrayLength(routeMeters));
+  env->GetDoubleArrayRegion(routeMeters, 0, static_cast<jsize>(meters.size()), meters.data());
+  auto const place = wearable::route_ahead::GetNearPlace(meters, static_cast<size_t>(first), passedMeters);
+  return place ? static_cast<jint>(*place) : -1;
+}
+
 JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSeconds(JNIEnv *, jclass, jlong handle,
                                                                                     jdouble fromMeters,
                                                                                     jdouble toMeters)

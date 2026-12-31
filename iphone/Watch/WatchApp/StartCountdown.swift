@@ -50,8 +50,9 @@ final class StartCountdown: ObservableObject {
     timer?.cancel()
     let step = WatchCountdownStep(seconds: seconds, shown: shown?.number ?? 0)
     switch step.tap {
-    case .light: WKInterfaceDevice.current().play(.click)
-    case .strong: WKInterfaceDevice.current().play(.start)
+    case .light: WristTaps.play(.click)
+    // Right before the first turn's.
+    case .strong: WristTaps.play(.start, .turn)
     default: break
     }
     guard step.number > 0 else {

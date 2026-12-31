@@ -54,13 +54,48 @@ UNIT_TEST(NavigationScreen_TurnNear)
   TEST(!IsTurnNear(-1), ());
 }
 
-UNIT_TEST(NavigationScreen_NoticeOverTurn)
+UNIT_TEST(NavigationScreen_PassingIsToldWhenItIsSeen)
 {
-  TEST(MayNoticeOverTurn(151), ());
-  TEST(!MayNoticeOverTurn(150), ());
-  TEST(!MayNoticeOverTurn(20), ());
-  // No turn known: nothing to cover.
-  TEST(MayNoticeOverTurn(-1), ());
+  // Far from the next turn, or without one.
+  TEST(MayTellPassing({}), ());
+  TEST(MayTellPassing({.m_isBicycle = true}), ());
+  TEST(MayTellPassing({.m_metersToTurn = 76}), ());
+  TEST(!MayTellPassing({.m_metersToTurn = 75}), ());
+  TEST(MayTellPassing({.m_metersToTurn = 181, .m_isBicycle = true}), ());
+  TEST(!MayTellPassing({.m_metersToTurn = 180, .m_isBicycle = true}), ());
+  // "In 300 m turn right" was just told: the panel shows the turn for some seconds more.
+  TEST(!MayTellPassing({.m_metersToTurn = 300, .m_isTurnPanelDue = true}), ());
+  TEST(!MayTellPassing({.m_metersToTurn = 300, .m_isTapped = true}), ());
+  TEST(!MayTellPassing({.m_isNoticeShown = true}), ());
+  TEST(!MayTellPassing({.m_isRouteLost = true}), ());
+}
+
+UNIT_TEST(NavigationScreen_ThePlacesCardIsNotCutByTheTurn)
+{
+  // As long as the card stays, at an usual pace of a walk and of a ride.
+  double constexpr kCardSeconds = 6;
+  for (auto const [isBicycle, metersPerSecond] : {std::pair{false, 1.4}, {false, 2.5}, {true, 5.0}})
+  {
+    double meters = 0;
+    while (!MayTellPassing({.m_metersToTurn = meters, .m_isBicycle = isBicycle}))
+      ++meters;
+    TEST(!IsTurnPanelDue(meters - kCardSeconds * metersPerSecond, isBicycle, -1), (isBicycle, metersPerSecond));
+  }
+}
+
+UNIT_TEST(NavigationScreen_ATapNeverCutsOffAMoreImportantOne)
+{
+  // Nothing plays.
+  TEST_EQUAL(GetTapDelay(TapRank::Other, TapRank::Turn, 0), 0, ());
+  TEST_EQUAL(GetTapDelay(TapRank::Other, TapRank::Turn, -5), 0, ());
+  // The turn's at once.
+  TEST_EQUAL(GetTapDelay(TapRank::Turn, TapRank::Route, 0.5), 0, ());
+  TEST_EQUAL(GetTapDelay(TapRank::Turn, TapRank::Other, 0.5), 0, ());
+  TEST_EQUAL(GetTapDelay(TapRank::Route, TapRank::Other, 0.5), 0, ());
+  // The others after it, told apart.
+  for (auto const asked : {TapRank::Turn, TapRank::Route, TapRank::Other})
+    TEST_ALMOST_EQUAL_ABS(GetTapDelay(asked, TapRank::Turn, 0.5), 0.5 + kTapGapSeconds, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetTapDelay(TapRank::Other, TapRank::Other, 0.5), 0.5 + kTapGapSeconds, 1e-9, ());
 }
 
 UNIT_TEST(NavigationScreen_MapTapOpensNoCardOnOuting)

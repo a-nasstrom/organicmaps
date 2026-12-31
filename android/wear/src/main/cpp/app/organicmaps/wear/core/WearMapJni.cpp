@@ -1157,12 +1157,6 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMa
   return wearable::screen::MayMapTapOpenCard(isOnOuting);
 }
 
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
-                                                                                                jdouble metersToTurn)
-{
-  return wearable::screen::MayNoticeOverTurn(metersToTurn);
-}
-
 namespace
 {
 // The screen less the controls over the map: the controls as fours of left, top, right, bottom in pixels; the screen

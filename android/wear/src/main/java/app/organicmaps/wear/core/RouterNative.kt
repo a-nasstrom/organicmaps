@@ -375,6 +375,13 @@ internal object RouterNative {
         doneMeters: Double,
     ): Double
 
+    /**
+     * The place to tell now of those ordered along the route, from [first] on, -1 for none
+     * (wearable::route_ahead::GetNearPlace).
+     */
+    @JvmStatic
+    external fun nativeNearPlace(routeMeters: DoubleArray, first: Int, passedMeters: Double): Int
+
     /** The climbing between two distances of an elevation profile. */
     @JvmStatic
     external fun nativeAscent(distances: FloatArray, cumAscents: FloatArray, from: Double, to: Double): Double
