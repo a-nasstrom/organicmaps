@@ -43,7 +43,7 @@ is. The details are in the documents it links:
 | 10 | done | Chevrons along the route; banners pass touches | [Route chevrons](WEARABLES_FEATURES.md#route-chevrons) |
 | 11 | done | Auto-pause, laps (a setting, off by default), short workouts, back at the start | [Auto-pause, laps](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts) |
 | 12 | done | Round trips in a direction, distinct variants with their shapes, ranked by the surface and the climb asked, from any start | [Round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |
-| 13 | left | Complications, the Smart Stack, Control Center controls | [Plan](WEARABLES_PLAN.md#step-13-complications-and-the-smart-stack) |
+| 13 | partly | Signs of the watch face, the card of the Smart Stack, the tile; left: Control Center controls | [From the watch face and a tile](WEARABLES_FEATURES.md#from-the-watch-face-and-a-tile) |
 | 14 | left | Battery in sight: whether the charge lasts to the finish | [Plan](WEARABLES_PLAN.md#step-14-battery-in-sight) |
 | 15 | left | The workout mirrored on the iPhone, a Live Activity | [Plan](WEARABLES_PLAN.md#step-15-the-workout-mirrored-on-the-iphone) |
 | 16 | left | Guidance alongside another workout app | [Plan](WEARABLES_PLAN.md#step-16-alongside-another-workout-app) |
@@ -54,7 +54,7 @@ is. The details are in the documents it links:
 ### What the steps left open
 
 - Step 5: a run preset (no running workout yet); values formatted by the platforms, not by the core.
-- Step 4: the Control Center control waits for step 13's widget extension.
+- Step 4: the Control Center control is to go into the widget extension, which step 13 made.
 - Checked only in the simulator, a real watch needed: the route saved in Health (step 1), Double Tap and
   the Action button (step 4), the large font's two fields, map transfer from the phone and background
   downloads (roadmap 4), power use.

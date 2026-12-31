@@ -301,6 +301,23 @@ tile mode and the shared message fields.
   not. `iphone/Watch/scripts/build_core.sh` builds the libraries from the command line.
 - **iOS:** the `OMaps` target depends on `OMapsWatch` and embeds it, so every iOS build also builds
   the watch app and the core libraries for watchOS.
+- **What the watch app needs in the Apple developer account.** Xcode makes these itself when it signs automatically with
+  a team signed in there; a simulator needs none of them:
+
+  | | Release | Debug | Target |
+  |---|---|---|---|
+  | The watch app's id | `app.organicmaps.watchkitapp` | `app.organicmaps.debug.watchkitapp` | `OMapsWatch` |
+  | The extension's id | `app.organicmaps.watchkitapp.widgets` | `app.organicmaps.debug.watchkitapp.widgets` | `OMapsWatchWidgets` |
+  | The app group | `group.app.organicmaps.watchkitapp` | `group.app.organicmaps.debug.watchkitapp` | both |
+
+  Both ids have to be allowed for the group: its entitlement is in `WatchApp/OMapsWatch.entitlements`, beside HealthKit,
+  and in `Widgets/Widgets.entitlements`, where it is the only one. The phone app has no part in the group.
+  All of them come from `WATCH_APP_BUNDLE_ID`, a build setting of the project `Watch.xcodeproj`, one line for Debug and
+  one for Release: another prefix is written there, and in `IPHONE_APP_BUNDLE_ID` of the target `OMapsWatch`, the phone
+  app's id. `WATCH_APP_GROUP` beside the first is `group.` and that id; the entitlements and, as `AppGroup`, both
+  `Info.plist` take the group from it, and the code from `Info.plist`. The team (`DEVELOPMENT_TEAM`) is set in both
+  targets. The extension has its own `PrivacyInfo.xcprivacy`: the defaults of the
+  group, reason `1C8F.1`.
 - **Desktop CMake:** `cpu_render` and `wearable` are added to `libs/CMakeLists.txt` with their tests,
   so renderer logic is tested on Linux and macOS CI without a watch.
 - **Wear OS:** `android/wear` builds `liborganicmaps_wear.so` (`android/wear/src/main/cpp`) from the

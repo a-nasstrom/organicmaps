@@ -464,10 +464,18 @@ final class Navigator: ObservableObject {
   /// the user's place or bare coordinates; empty without both. A round trip by its title.
   var nameToSave: String {
     let points = loop == nil ? [routePoints.start, routePoints.finish] : [routePoints.finish]
-    return points.compactMap { $0 }
-      .filter { !["", Self.myPlaceName, AppModel.coordinatesText($0.coordinate)].contains($0.name) }
-      .map(\.name)
+    return points.compactMap { Self.ownName($0?.name) }
       .joined(separator: " - ")
+  }
+
+  /// Nil without a name of its own.
+  var finishName: String? { Self.ownName(destination?.name) }
+
+  /// Bare coordinates by their look: built or taken up after a kill, the finish stands on the road, some meters off the
+  /// place they are of.
+  private static func ownName(_ name: String?) -> String? {
+    guard let name, !["", myPlaceName].contains(name), !AppModel.isCoordinatesText(name) else { return nil }
+    return name
   }
 
   /// Of the planned route closed or not found, as they were then: the points it was made of are these on the map again.
