@@ -298,6 +298,15 @@ UNIT_TEST(ActivityJournal_Terrain)
   std::filesystem::remove(path);
 }
 
+UNIT_TEST(ActivityJournal_Batch)
+{
+  auto const path = TempPath("batch");
+  auto const written = WriteJournal(path, {{1000, Batch{5}}});
+  TEST_EQUAL(std::get<Batch>(written[0].m_data).m_positions, 5, ());
+  TEST_EQUAL(Read(path)->m_records, written, ());
+  std::filesystem::remove(path);
+}
+
 // A mark goes to the disk at once, as the user's other actions.
 UNIT_TEST(ActivityJournal_Mark)
 {

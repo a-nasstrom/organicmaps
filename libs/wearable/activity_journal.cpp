@@ -41,6 +41,7 @@ enum class Type : uint8_t
   Shown,
   Terrain,
   Mark,
+  Batch,
 };
 
 // Read up to here. A 25th byte follows, the map's slope that nothing fills nor reads any more: written unknown (0xFF)
@@ -59,6 +60,7 @@ size_t constexpr kShownSize = 8;
 size_t constexpr kTerrainSize = 10;
 size_t constexpr kMarkSize = 10;
 size_t constexpr kMarkWithWaitingSize = 11;
+size_t constexpr kBatchSize = 2;
 
 uint8_t constexpr kUnknownU8 = 0xFF;
 uint16_t constexpr kUnknownU16 = 0xFFFF;
@@ -193,6 +195,8 @@ Type GetType(Record const & record)
       return Type::Terrain;
     else if constexpr (std::is_same_v<T, Mark>)
       return Type::Mark;
+    else if constexpr (std::is_same_v<T, Batch>)
+      return Type::Batch;
     else
       return Type::Anchor;
   }, record.m_data);
@@ -269,6 +273,10 @@ void EncodeRecord(Record const & record, std::vector<uint8_t> & bytes)
       e.Put(ToUnsigned<uint16_t>(data.m_number, 1, kUnknownU16));
       if (data.m_isWaiting)
         e.Put(uint8_t{1});
+    }
+    else if constexpr (std::is_same_v<T, Batch>)
+    {
+      e.Put(ToUnsigned<uint16_t>(data.m_positions, 1, kUnknownU16));
     }
     else
     {
@@ -411,6 +419,13 @@ std::optional<Record> DecodeRecord(Type type, uint32_t timeMs, uint8_t const * p
     if (size >= kMarkWithWaitingSize)
       mark.m_isWaiting = d.Get<uint8_t>() != 0;
     record.m_data = mark;
+    return record;
+  }
+  case Type::Batch:
+  {
+    if (!fits(kBatchSize))
+      return {};
+    record.m_data = Batch{d.Get<uint16_t>()};
     return record;
   }
   case Type::Invalid: break;
@@ -678,6 +693,8 @@ std::string DebugPrint(Record const & record)
       out << "Terrain " << data.m_lat << " " << data.m_lon << " " << data.m_meters;
     else if constexpr (std::is_same_v<T, Mark>)
       out << "Mark " << data.m_number << " " << data.m_lat << " " << data.m_lon << (data.m_isWaiting ? " waiting" : "");
+    else if constexpr (std::is_same_v<T, Batch>)
+      out << "Batch " << data.m_positions;
     else
       out << "Anchor " << data.m_wallMs << (data.m_isRelaunch ? " relaunch" : "");
   }, record.m_data);

@@ -203,6 +203,7 @@ internal object SessionNative {
         speedAccuracy: Double,
         course: Double,
         demAltitude: Double,
+        isEarlier: Boolean,
     )
 
     @JvmStatic

@@ -951,8 +951,11 @@ NS_SWIFT_NAME(WatchWorkout)
 /// The laps' length as journaled at its start, 0 for no laps: a recovered workout counts them as it began.
 @property(nonatomic, readonly) double lapMeters;
 @property(nonatomic, readonly) MWMWatchWorkoutState state;
-/// The position with the map's height there for a GPS that does not know its own well (NaN when unknown).
-- (void)addLocation:(CLLocation *)location demAltitude:(double)demAltitude NS_SWIFT_NAME(add(_:demAltitude:));
+/// The position with the map's height there for a GPS that does not know its own well (NaN when unknown);
+/// `isEarlier`: of a batch, before its newest (wearable::WorkoutSession::OnFix).
+- (void)addLocation:(CLLocation *)location
+        demAltitude:(double)demAltitude
+          isEarlier:(BOOL)isEarlier NS_SWIFT_NAME(add(_:demAltitude:isEarlier:));
 - (void)addHeartRate:(double)bpm NS_SWIFT_NAME(add(heartRate:));
 /// The barometer's air pressure, Pa, as the altimeter gives it: the height and the climb (wearable::Barometer).
 - (void)addPressure:(double)pascals NS_SWIFT_NAME(add(pressure:));

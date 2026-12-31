@@ -434,7 +434,8 @@ final class MapModel: NSObject, ObservableObject {
   private var stopMarks = [WatchMapBookmark]()
   /// Of a route by points.
   private var draftMarks = [WatchMapBookmark]()
-  var onLocation: ((CLLocation) -> Void)?
+  /// The newest position, and those that came together with it, for the recording.
+  var onLocation: ((CLLocation, _ earlier: [CLLocation]) -> Void)?
   var onMapsChanged: ((WatchMapCore) -> Void)?
   /// The first whole map is on screen.
   var onDrawn: (() -> Void)?
@@ -2876,13 +2877,16 @@ final class MapModel: NSObject, ObservableObject {
     }
   }
 
-  private func didUpdate(_ location: CLLocation) {
+  /// One position, or several that waited together (PWR-19), by their times.
+  private func didUpdate(_ locations: [CLLocation]) {
+    guard let location = locations.last else { return }
     if isMotionRunning {
       power.position(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude,
                      accuracy: location.horizontalAccuracy, time: ProcessInfo.processInfo.systemUptime)
       if powerState.isStationary {
         // Coarse positions on a rest only tell when the user leaves: they would move the arrow and the
-        // guidance off the way.
+        // guidance off the way. So all of a batch, also of the one that ends the rest: a single one is not recorded
+        // there either.
         checkRest()
         return
       }
@@ -2896,7 +2900,7 @@ final class MapModel: NSObject, ObservableObject {
     // After the moving it is trusted by.
     positionHeading.add(location)
     updateMapHeading()
-    onLocation?(location)
+    onLocation?(location, locations.dropLast())
     dropTurnedSnap()
     if isFarFromViewPlace(location.coordinate) {
       applyStyle()
@@ -3219,8 +3223,10 @@ extension MapModel: CLLocationManagerDelegate {
   }
 
   nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    guard let location = locations.last, location.horizontalAccuracy >= 0 else { return }
-    Task { @MainActor in self.didUpdate(location) }
+    // A bad one is dropped alone.
+    let known = locations.filter { $0.horizontalAccuracy >= 0 }.sorted { $0.timestamp < $1.timestamp }
+    guard !known.isEmpty else { return }
+    Task { @MainActor in self.didUpdate(known) }
   }
 
   nonisolated func locationManager(_: CLLocationManager, didUpdateHeading newHeading: CLHeading) {

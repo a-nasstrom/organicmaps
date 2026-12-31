@@ -333,6 +333,29 @@ UNIT_TEST(Barometer_Gap)
   TEST_EQUAL(barometer.GetClimbs()->m_ascent, 0, ());
 }
 
+// A position that comes late asks for the height of its own time, across a gap too.
+UNIT_TEST(Barometer_HeightAtATime)
+{
+  Barometer barometer;
+  TEST(!barometer.GetClimbHeight(0), ());
+  for (double t = 10; t <= 40; t += 1)
+    barometer.AddPressure(t, Pascals(100 + t), {}, Barometer::Moves::ByUser);
+  barometer.AddGps(40, 600, 5);
+  // The median lags 2 s.
+  TEST_ALMOST_EQUAL_ABS(*barometer.GetClimbHeight(20.5), 8.0, 0.3, ());
+  TEST_ALMOST_EQUAL_ABS(*barometer.GetAltitude(20.5), 580.0, 0.3, ());
+  // Newer than the last pressure; from before the first, as of one that came then.
+  TEST_EQUAL(barometer.GetClimbHeight(45), barometer.GetClimbHeight(), ());
+  TEST(!barometer.GetClimbHeight(5), ());
+
+  for (double t = 200; t <= 210; t += 1)
+    barometer.AddPressure(t, Pascals(300), {}, Barometer::Moves::ByUser);
+  TEST_ALMOST_EQUAL_ABS(*barometer.GetClimbHeight(20.5), 8.0, 0.3, ());
+  TEST(!barometer.IsLive(150), ());
+  TEST(!barometer.GetAltitude(150), ());
+  TEST(barometer.IsLive(205), ());
+}
+
 // The session: positions each 2 s walking east at 1.2 m/s or standing, with the GPS's height (vertical accuracy 8 m),
 // the terrain's under it when `terrain`, and the pressure each second while `pressure` is on.
 namespace session

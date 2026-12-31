@@ -411,11 +411,11 @@ final class AppModel: ObservableObject {
       catalogVersion = await downloader.dataVersion
     }
     draft.onAwaited = { [weak self] in self?.buildAwaitedDraft(isRound: $0) }
-    map.onLocation = { [weak self] location in
+    map.onLocation = { [weak self] location, earlier in
       guard let self else { return }
       navigator.distanceFilterMeters = map.distanceFilterMeters
       navigator.isGpsResting = map.isGpsResting
-      navigator.update(location)
+      navigator.update(location, earlier: earlier)
       if map.direction.isReached(at: location.coordinate) {
         tellPointReached()
       }

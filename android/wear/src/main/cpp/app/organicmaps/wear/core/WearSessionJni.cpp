@@ -226,9 +226,12 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeRou
   return env->NewStringUTF(session_jni::Get(handle).GetHeader().m_routeId.c_str());
 }
 
-JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeFix(
-    JNIEnv *, jclass, jlong handle, jdouble mono, jdouble lat, jdouble lon, jdouble altitude, jdouble accuracy,
-    jdouble verticalAccuracy, jdouble speed, jdouble speedAccuracy, jdouble course, jdouble demAltitude)
+JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeFix(JNIEnv *, jclass, jlong handle,
+                                                                              jdouble mono, jdouble lat, jdouble lon,
+                                                                              jdouble altitude, jdouble accuracy,
+                                                                              jdouble verticalAccuracy, jdouble speed,
+                                                                              jdouble speedAccuracy, jdouble course,
+                                                                              jdouble demAltitude, jboolean isEarlier)
 {
   using session_jni::FromJava;
   wearable::activity_journal::Fix fix;
@@ -241,7 +244,7 @@ JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeFix(
   fix.m_speedAccuracy = FromJava(speedAccuracy);
   fix.m_course = FromJava(course);
   fix.m_demAltitude = FromJava(demAltitude);
-  session_jni::Get(handle).OnFix(mono, fix);
+  session_jni::Get(handle).OnFix(mono, fix, isEarlier);
 }
 
 JNIEXPORT void JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeHeartRate(JNIEnv *, jclass, jlong handle,

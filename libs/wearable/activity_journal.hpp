@@ -149,6 +149,14 @@ struct Mark
   bool operator==(Mark const &) const = default;
 };
 
+// This many positions came together, the ones just before this record among them: whether a watch delivers them so
+// (PWR-19). Older readers skip this record type.
+struct Batch
+{
+  int m_positions = 0;
+  bool operator==(Batch const &) const = default;
+};
+
 // The wall time at a record time: written with each periodic flush and at a relaunch.
 struct Anchor
 {
@@ -159,7 +167,8 @@ struct Anchor
 
 struct Record
 {
-  using Data = std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown, Terrain, Mark>;
+  using Data =
+      std::variant<Fix, HeartRate, Pressure, UserAction, Plan, Anchor, Motion, Progress, Shown, Terrain, Mark, Batch>;
 
   // Milliseconds since the workout's start on the monotonic clock.
   uint32_t m_timeMs = 0;
