@@ -3,6 +3,7 @@ package app.organicmaps.wear.route
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.R
+import app.organicmaps.wear.ui.coordinatesText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -134,6 +135,18 @@ class OutingTest {
         assertEquals("Camí Vell", sign()?.words)
         `when`(workout.isPositionLost).thenReturn(true)
         assertEquals(OutingSign(R.drawable.ic_location_off, words(R.string.watch_waiting_for_gps)), sign())
+    }
+
+    @Test
+    fun theFinishByItsNameNotByCoordinates() {
+        follow(null)
+        fun name(point: Navigator.Point?): String {
+            `when`(navigator.destination).thenReturn(point)
+            return (Outing.of(navigator) as Outing.Route).name
+        }
+        assertEquals("", name(null))
+        assertEquals("Kreuzbergl", name(Navigator.Point("Kreuzbergl", 46.63, 14.29)))
+        assertEquals("", name(Navigator.Point(coordinatesText(46.63, 14.29), 46.63, 14.29)))
     }
 
     private fun turn(street: String = "Camí Vell") = NavigationState(

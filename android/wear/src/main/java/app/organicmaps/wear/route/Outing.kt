@@ -18,6 +18,8 @@ internal sealed interface Outing {
     /** The [step] and the [state] are null before the first position. */
     data class Route(
         val type: RouteType,
+        /** The finish's, a round trip's title; empty for a place without one. */
+        val name: String,
         val step: GuidanceStep?,
         val state: NavigationState?,
         val arrivalSeconds: Double,
@@ -35,7 +37,14 @@ internal sealed interface Outing {
                     val guide = navigator.guide
                     // A pause not settled: the turn stays, as on the dimmed screen, till the position is lost for sure.
                     val told = standing.takeIf { !workout.isPauseProvisional || workout.isPositionLost }
-                    Route(navigator.type, guide.step(), guide.state, navigator.arrivalSeconds, told)
+                    Route(
+                        navigator.type,
+                        navigator.finishName,
+                        guide.step(),
+                        guide.state,
+                        navigator.arrivalSeconds,
+                        told,
+                    )
                 }
 
                 workout.isRunning ->

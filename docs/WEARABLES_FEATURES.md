@@ -1621,12 +1621,18 @@ Rules:
 - What is told outside of the app has one source (`Outing.of`), the ongoing activity's too: nothing, a recording or a
   route. For a late reader (`Outing.Route.sign`) the next turn is its sign and street, or its words without one, and never
   meters. The user's pause and a lost position take its place, an auto-pause does not: it comes at each traffic light.
+- The watch face (`FaceContent`): on a route, on foot and by bicycle alike, the finish's name and the arrival, not the
+  way left. The system takes a new content once in five minutes on average: the way left would be some hundreds of
+  meters old on foot and a kilometer or two by bicycle, the arrival some minutes at most. The time is in the watch's
+  12 or 24 hours without AM and PM, "15:50+1" on the next day: seven characters at most. A recording is its sign only.
+- A new content is sent for a start, an end and another route at once; else once in five minutes at most, for an
+  arrival changed by two minutes or a twentieth of the route done.
 
 Core: none.
 
 Wear OS: `Entry.kt` (the extra `open`: `WALK`, `RIDE`, `RECORD`, `MAP`), `MapActivity.open`, `AppSession.open`,
-`Outing.kt`. Closed and opened again at once, the app has two screens for a moment: only the newer one owns the session
-(`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`; by hand
+`Outing.kt`, `FaceContent.kt`. Closed and opened again at once, the app has two screens for a moment: only the newer one owns the session
+(`AppSession.isOf`). Tests: `EntryTest`, `OutingTest`, `FaceContentTest`; by hand
 `adb shell am start -n app.organicmaps.debug/app.organicmaps.wear.MapActivity --es open WALK`, also right after Back.
 
 History: step 7.4 of the plan.

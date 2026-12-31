@@ -323,6 +323,13 @@ private fun fieldDescription(state: AppState, panel: SidePanel, field: SidePanel
 internal fun SidePanel.title(field: SidePanel.Field): Int =
     if (isToStart && field.metric == Metric.REMAINING_DISTANCE) R.string.watch_to_start else field.metric.title
 
+/** The time in the watch's 12 or 24 hours, without AM and PM. */
+internal fun clockText(context: Context, millis: Long): String = SidePanelNative.nativeArrivalText(
+    TimeUnit.MILLISECONDS.toSeconds(millis),
+    TimeUnit.MILLISECONDS.toSeconds(TimeZone.getDefault().getOffset(millis).toLong()).toInt(),
+    DateFormat.is24HourFormat(context),
+)
+
 // The turn as the voice says it.
 internal fun turnText(context: Context, turn: NavigationState): String =
     SidePanelNative.nativeTurnText(VoiceGuide.wordsLocale(context), turn.turn.ordinal, turn.roundaboutExit)
@@ -431,14 +438,7 @@ internal fun fieldText(state: AppState, field: SidePanel.Field): String {
 
         Metric.ASCENT, Metric.REMAINING_ASCENT -> PlaceTexts.altitudeValue(value)
 
-        Metric.ARRIVAL -> {
-            val arrival = rememberSecond() + (value * MS_PER_S).toLong()
-            SidePanelNative.nativeArrivalText(
-                TimeUnit.MILLISECONDS.toSeconds(arrival),
-                TimeUnit.MILLISECONDS.toSeconds(TimeZone.getDefault().getOffset(arrival).toLong()).toInt(),
-                DateFormat.is24HourFormat(context),
-            )
-        }
+        Metric.ARRIVAL -> clockText(context, rememberSecond() + (value * MS_PER_S).toLong())
 
         else -> PlaceTexts.distance(value)
     }

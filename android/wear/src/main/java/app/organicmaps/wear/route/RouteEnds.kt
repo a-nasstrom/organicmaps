@@ -39,6 +39,12 @@ internal val Navigator.nameToSave: String
         .filterNot { it.name in listOf("", myPlaceName, coordinatesText(it.lat, it.lon)) }
         .joinToString(" - ") { it.name }
 
+/** Bare coordinates are no name. */
+internal val Navigator.finishName: String
+    get() = destination?.let { point ->
+        point.name.takeUnless { it == coordinatesText(point.lat, point.lon) }
+    }.orEmpty()
+
 private fun Navigator.Point.at(place: Pair<Double, Double>) = copy(lat = place.first, lon = place.second)
 
 /** Built, the route ends at the end of the [line], on the road. */
