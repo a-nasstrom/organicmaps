@@ -116,6 +116,12 @@ std::unique_ptr<m4::Tree<NumMwmId>> MakeNumMwmTree(NumMwmIds const & numMwmIds,
 }
 }  // namespace
 
+RoutingOptions::RoadType GetAvoidableRoads(VehicleType type)
+{
+  auto const roads = RoutingOptions::GetSupportedOptions(type);
+  return type == VehicleType::Pedestrian ? roads & ~RoutingOptions::Dirty : roads;
+}
+
 RouteBuilder::RouteBuilder(DataSource & dataSource)
   : m_dataSource(dataSource)
   , m_traffic(std::make_unique<traffic::TrafficCache>())

@@ -6,6 +6,7 @@
 #include "routing/route.hpp"
 #include "routing/router_delegate.hpp"
 #include "routing/routing_callbacks.hpp"
+#include "routing/routing_options.hpp"
 #include "routing/vehicle_mask.hpp"
 
 #include "kml/type_utils.hpp"
@@ -51,6 +52,9 @@ struct Trail
   uint32_t m_color = 0;         // ARGB
   double m_distanceMeters = 0;  // to its nearest road
 };
+
+// The roads a watch offers to avoid. For a walk not the unpaved ones, though the router can: "prefer paved" is for it.
+routing::RoutingOptions::RoadType GetAvoidableRoads(routing::VehicleType type);
 
 // Builds routes on the watch with the maps registered in the data source, without the phone.
 // Call Build from one thread at a time, off the UI thread: it takes up to seconds. The data source may
