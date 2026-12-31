@@ -210,16 +210,6 @@ android {
   }
 }
 
-// Wear publisher only in Google debug/beta until the watch app ships (#12030); other variants keep
-// the WearBridge no-op. Deferred because AGP creates flavor+buildType configurations after the
-// script is evaluated.
-afterEvaluate {
-  dependencies {
-    googleDebugImplementation project(':sdk:wear:gms')
-    googleBetaImplementation project(':sdk:wear:gms')
-  }
-}
-
 dependencies {
   implementation project(':libs:api')
   implementation project(':libs:branding')
@@ -243,8 +233,9 @@ dependencies {
   fdroidImplementation project(':sdk:location:gms:foss')
 
   // Wear OS phone-side seam (interface + registry + no-op); wear-protocol arrives transitively.
-  // The Google publisher that plugs into it is declared in the afterEvaluate block above.
   implementation project(':sdk:wear:core')
+  // Google Play services publisher for the watch; other flavors keep the WearBridge no-op.
+  googleImplementation project(':sdk:wear:gms')
 
   coreLibraryDesugaring libs.android.tools.desugaring
 
@@ -314,12 +305,12 @@ def allowedPermissions = [
     // app.organicmaps.web.(debug|beta|profileable)
     ~/name='app\.organicmaps(\.web)?(\.debug|\.beta|\.profileable)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'/
 ]
-// The watch's workouts are written to Health Connect by the variants with the link to the watch (:sdk:wear:gms).
+// The watch's workouts are written to Health Connect by the variants with the link to the watch, all of Google.
 def healthPermissions = [
     'EXERCISE', 'EXERCISE_ROUTE', 'DISTANCE', 'ELEVATION_GAINED', 'HEART_RATE', 'STEPS', 'TOTAL_CALORIES_BURNED'
 ].collect { "name='android.permission.health.WRITE_${it}'".toString() }
 registerCheckApkPermissionsTasks(project, allowedPermissions,
-    [googleDebug: healthPermissions, googleBeta: healthPermissions])
+    ['Debug', 'Beta', 'Release', 'Profileable'].collectEntries { ["google$it".toString(), healthPermissions] })
 
 
 androidComponents {

@@ -6690,6 +6690,7 @@ tags = android-app,android-wear,apple-maps,qt,apple-watch
 en = Navigation
 af = Navigasie
 ar = الملاحة
+ast = Navegación
 az = Naviqasiya
 be = Навігацыя
 bg = Навигация

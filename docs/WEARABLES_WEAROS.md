@@ -350,7 +350,7 @@ How every step goes:
   asset), waits for a phone that is away or not allowed yet, and is written there with the app closed
   (`WatchWorkoutService`, `WatchWorkouts`, `HealthRecords`): the session with its way and pauses, the distance, the
   ascent, the steps, the calories and the heart rate. The platform's own API, Android 14 and later, no library; the
-  permissions only in the variants with the watch link (Google debug and beta), which the APK's permission check knows.
+  permissions only in the variants with the watch link (all of Google), which the APK's permission check knows.
   Left: telling that the phone is too old; a workout deleted on the watch stays in Health Connect, as on iOS. Before
   the release: the data types declared in the Play Console. Found on the way: a workout started after standing lost up
   to minutes, as its first position was from before the start and the auto-pause counted from it.
