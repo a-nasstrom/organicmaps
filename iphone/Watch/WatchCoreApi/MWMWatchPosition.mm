@@ -119,6 +119,9 @@ SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ClearDirection);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, AddToMarks);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, RemoveFromMarks);
 SAME_NUMBER(MWMWatchPlaceAction, wearable::screen::PlaceAction, ByPoints);
+SAME_NUMBER(MWMWatchTapRank, wearable::screen::TapRank, Turn);
+SAME_NUMBER(MWMWatchTapRank, wearable::screen::TapRank, Route);
+SAME_NUMBER(MWMWatchTapRank, wearable::screen::TapRank, Other);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, MapGroup);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, Appearance);
 SAME_NUMBER(MWMWatchSettingsRow, wearable::screen::SettingsRow, StartCountdown);
@@ -436,9 +439,23 @@ static_assert(wearable::kLookColorsCount == 36);
   return wearable::screen::IsTurnNear(metersToTurn);
 }
 
-+ (BOOL)mayNoticeOverTurn:(double)metersToTurn
++ (BOOL)mayTellPassingWithMetersToTurn:(double)metersToTurn
+                        isTurnPanelDue:(BOOL)isTurnPanelDue
+                              isTapped:(BOOL)isTapped
+                         isNoticeShown:(BOOL)isNoticeShown
+                           isRouteLost:(BOOL)isRouteLost
 {
-  return wearable::screen::MayNoticeOverTurn(metersToTurn);
+  return wearable::screen::MayTellPassing({.m_metersToTurn = metersToTurn,
+                                           .m_isTurnPanelDue = isTurnPanelDue == YES,
+                                           .m_isTapped = isTapped == YES,
+                                           .m_isNoticeShown = isNoticeShown == YES,
+                                           .m_isRouteLost = isRouteLost == YES});
+}
+
++ (double)tapDelayForAsked:(MWMWatchTapRank)asked playing:(MWMWatchTapRank)playing secondsLeft:(double)secondsLeft
+{
+  using wearable::screen::TapRank;
+  return wearable::screen::GetTapDelay(static_cast<TapRank>(asked), static_cast<TapRank>(playing), secondsLeft);
 }
 
 + (BOOL)mayMapTapOpenCardOnOuting:(BOOL)isOnOuting

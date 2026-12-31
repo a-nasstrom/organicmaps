@@ -34,6 +34,17 @@ bool MayNoticeOverTurn(double metersToTurn)
   return metersToTurn < 0 || metersToTurn > kNoticeTurnMeters;
 }
 
+bool MayTellPassing(PassingInput const & input)
+{
+  return !input.m_isTapped && !input.m_isNoticeShown && !input.m_isRouteLost && !input.m_isTurnPanelDue &&
+         MayNoticeOverTurn(input.m_metersToTurn);
+}
+
+double GetTapDelay(TapRank asked, TapRank playing, double playingSecondsLeft)
+{
+  return playingSecondsLeft <= 0 || asked < playing ? 0 : playingSecondsLeft + kTapGapSeconds;
+}
+
 bool MayMapTapOpenCard(bool isOnOuting)
 {
   return !isOnOuting;

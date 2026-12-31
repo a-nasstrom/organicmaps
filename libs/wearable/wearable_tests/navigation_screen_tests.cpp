@@ -63,6 +63,34 @@ UNIT_TEST(NavigationScreen_NoticeOverTurn)
   TEST(MayNoticeOverTurn(-1), ());
 }
 
+UNIT_TEST(NavigationScreen_PassingIsToldWhenItIsSeen)
+{
+  // Far from the next turn, or without one.
+  TEST(MayTellPassing({}), ());
+  TEST(MayTellPassing({.m_metersToTurn = 151}), ());
+  TEST(!MayTellPassing({.m_metersToTurn = 150}), ());
+  // "In 300 m turn right" was just told: the panel shows the turn for some seconds more.
+  TEST(!MayTellPassing({.m_metersToTurn = 300, .m_isTurnPanelDue = true}), ());
+  TEST(!MayTellPassing({.m_metersToTurn = 300, .m_isTapped = true}), ());
+  TEST(!MayTellPassing({.m_isNoticeShown = true}), ());
+  TEST(!MayTellPassing({.m_isRouteLost = true}), ());
+}
+
+UNIT_TEST(NavigationScreen_ATapNeverCutsOffAMoreImportantOne)
+{
+  // Nothing plays.
+  TEST_EQUAL(GetTapDelay(TapRank::Other, TapRank::Turn, 0), 0, ());
+  TEST_EQUAL(GetTapDelay(TapRank::Other, TapRank::Turn, -5), 0, ());
+  // The turn's at once.
+  TEST_EQUAL(GetTapDelay(TapRank::Turn, TapRank::Route, 0.5), 0, ());
+  TEST_EQUAL(GetTapDelay(TapRank::Turn, TapRank::Other, 0.5), 0, ());
+  TEST_EQUAL(GetTapDelay(TapRank::Route, TapRank::Other, 0.5), 0, ());
+  // The others after it, told apart.
+  for (auto const asked : {TapRank::Turn, TapRank::Route, TapRank::Other})
+    TEST_ALMOST_EQUAL_ABS(GetTapDelay(asked, TapRank::Turn, 0.5), 0.5 + kTapGapSeconds, 1e-9, ());
+  TEST_ALMOST_EQUAL_ABS(GetTapDelay(TapRank::Other, TapRank::Other, 0.5), 0.5 + kTapGapSeconds, 1e-9, ());
+}
+
 UNIT_TEST(NavigationScreen_MapTapOpensNoCardOnOuting)
 {
   TEST(MayMapTapOpenCard(false /* isOnOuting */), ());

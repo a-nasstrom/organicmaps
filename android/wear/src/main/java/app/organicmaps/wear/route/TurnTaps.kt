@@ -1,17 +1,55 @@
 package app.organicmaps.wear.route
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import app.organicmaps.wear.core.NoticeNative
 import app.organicmaps.wear.core.SessionNative
 
 /**
  * The taps on the wrist by their meaning, instead of the phone's voice (Navigator.Tap in the watchOS app): a light one
  * before a turn, then the turn's side at it, told apart without looking: left is two pairs of taps, right one steady
- * row, as Apple's watch taps its own turns (our choice of the rhythm: Wear OS has no taps of the sides).
+ * row, as Apple's watch taps its own turns (our choice of the rhythm: Wear OS has no taps of the sides). A tap never
+ * cuts off one as important or more ([delay], the core's rule): it comes right after it, the most important of those
+ * that wait, the last one of these. Main thread.
  */
-internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) {
+internal class TurnTaps(
+    context: Context,
+    private val delay: (asked: Int, playing: Int, secondsLeft: Double) -> Double = { asked, playing, secondsLeft ->
+        NoticeNative.nativeTapDelay(asked, playing, secondsLeft)
+    },
+    private val isEnabled: () -> Boolean,
+) {
+    // wearable::screen::TapRank, in its order.
+    private enum class Rank { TURN, ROUTE, OTHER }
+
+    // Pauses and vibrations in turn, milliseconds, the first a pause.
+    private class Tap(val rank: Rank, vararg val pattern: Long)
+
     private val vibrator = context.getSystemService(Vibrator::class.java)
+    private val main = Handler(Looper.getMainLooper())
+
+    // With the wrist down the watch sleeps between positions: awake until the tap that waits.
+    private val awake =
+        context
+            .getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "app.organicmaps.wear:taps")
+            .apply { setReferenceCounted(false) }
+
+    private var playing = Rank.OTHER
+    private var playingUntil = 0L
+    private var waiting: Tap? = null
+    private val playWaiting =
+        Runnable {
+            waiting?.let {
+                waiting = null
+                vibrate(it)
+            }
+        }
 
     fun play(notice: Notice, turn: Turn) {
         when (notice) {
@@ -32,14 +70,15 @@ internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) 
 
             Notice.OFF_ROUTE -> play(OFF_ROUTE)
 
-            Notice.BACK_ON_ROUTE, Notice.ROUTE_START -> play(GOOD)
+            Notice.BACK_ON_ROUTE, Notice.ROUTE_START -> play(ON_ROUTE)
         }
     }
 
-    fun arrival() = play(ARRIVAL)
+    /** At a stop or the finish; told also without the taps of the turns. */
+    fun arrival() = vibrate(ARRIVAL)
 
     /** Something to look at that is not a turn. */
-    fun attention() = play(APPROACHING)
+    fun attention() = play(ATTENTION)
 
     /** A workout stands or goes on; told, as the rest of it, also without the taps of the turns. */
     fun paused(isPaused: Boolean) = vibrate(if (isPaused) PAUSED else RESUMED)
@@ -51,36 +90,55 @@ internal class TurnTaps(context: Context, private val isEnabled: () -> Boolean) 
         else -> Unit
     }
 
-    /** The map came under the mark that chooses a point: as light as a button's. */
+    /** The map came under the mark that chooses a point: as light as a button's, left out while another tap plays. */
     fun picked() {
+        if (now() < playingUntil) return
         vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
     }
 
     /** A lap done, the start again. */
     fun told() = vibrate(GOOD)
 
-    private fun play(pattern: LongArray) {
-        if (isEnabled()) vibrate(pattern)
+    private fun play(tap: Tap) {
+        if (isEnabled()) vibrate(tap)
     }
 
-    private fun vibrate(pattern: LongArray) {
-        vibrator?.vibrate(VibrationEffect.createWaveform(pattern, NO_REPEAT))
+    private fun vibrate(tap: Tap) {
+        val seconds = delay(tap.rank.ordinal, playing.ordinal, (playingUntil - now()) / MS_PER_S)
+        if (seconds > 0) {
+            if (waiting.let { it == null || tap.rank <= it.rank }) waiting = tap
+            val millis = (seconds * MS_PER_S).toLong()
+            awake.acquire(millis + AWAKE_SPARE_MS)
+            main.removeCallbacks(playWaiting)
+            main.postDelayed(playWaiting, millis)
+            return
+        }
+        playing = tap.rank
+        playingUntil = now() + tap.pattern.sum()
+        vibrator?.vibrate(VibrationEffect.createWaveform(tap.pattern, NO_REPEAT))
     }
 
-    // Pauses and vibrations in turn, milliseconds, the first a pause.
+    private fun now() = SystemClock.elapsedRealtime()
+
     private companion object {
         const val NO_REPEAT = -1
-        val APPROACHING = longArrayOf(0, 60)
-        val LEFT = longArrayOf(0, 60, 80, 60, 260, 60, 80, 60)
-        val RIGHT = longArrayOf(0, 60, 80, 60, 80, 60, 80, 60, 80, 60, 80, 60)
-        val OTHER_TURN = longArrayOf(0, 250)
-        val TURN_AROUND = longArrayOf(0, 250, 120, 250)
-        val OFF_ROUTE = longArrayOf(0, 500)
-        val GOOD = longArrayOf(0, 60, 80, 160)
-        val PAUSED = longArrayOf(0, 300)
-        val RESUMED = longArrayOf(0, 80, 80, 80)
-        val COUNT = longArrayOf(0, 40)
-        val START = longArrayOf(0, 400)
-        val ARRIVAL = longArrayOf(0, 60, 80, 60, 80, 400)
+        const val MS_PER_S = 1000.0
+        const val AWAKE_SPARE_MS = 500L
+        val APPROACHING = Tap(Rank.TURN, 0, 60)
+        val LEFT = Tap(Rank.TURN, 0, 60, 80, 60, 260, 60, 80, 60)
+        val RIGHT = Tap(Rank.TURN, 0, 60, 80, 60, 80, 60, 80, 60, 80, 60, 80, 60)
+        val OTHER_TURN = Tap(Rank.TURN, 0, 250)
+        val TURN_AROUND = Tap(Rank.TURN, 0, 250, 120, 250)
+        val OFF_ROUTE = Tap(Rank.ROUTE, 0, 500)
+        val ON_ROUTE = Tap(Rank.ROUTE, 0, 60, 80, 160)
+        val ARRIVAL = Tap(Rank.ROUTE, 0, 60, 80, 60, 80, 400)
+        val ATTENTION = Tap(Rank.OTHER, 0, 60)
+        val GOOD = Tap(Rank.OTHER, 0, 60, 80, 160)
+        val PAUSED = Tap(Rank.OTHER, 0, 300)
+        val RESUMED = Tap(Rank.OTHER, 0, 80, 80, 80)
+        val COUNT = Tap(Rank.OTHER, 0, 40)
+
+        // Right before the first turn's.
+        val START = Tap(Rank.TURN, 0, 400)
     }
 }

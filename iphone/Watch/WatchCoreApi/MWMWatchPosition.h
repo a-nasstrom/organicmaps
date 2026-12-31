@@ -68,6 +68,13 @@ typedef NS_ENUM(NSInteger, MWMWatchPlaceAction) {
   MWMWatchPlaceActionByPoints,
 } NS_SWIFT_NAME(WatchPlaceAction);
 
+/// The taps on the wrist by what they tell, the most important first (wearable::screen::TapRank).
+typedef NS_ENUM(NSInteger, MWMWatchTapRank) {
+  MWMWatchTapRankTurn,
+  MWMWatchTapRankRoute,
+  MWMWatchTapRankOther,
+} NS_SWIFT_NAME(WatchTapRank);
+
 /// The settings' rows with their groups' headers (wearable::screen::SettingsRow).
 typedef NS_ENUM(NSInteger, MWMWatchSettingsRow) {
   MWMWatchSettingsRowOutingScreenGroup,
@@ -297,8 +304,19 @@ NS_SWIFT_NAME(WatchPosition)
 /// (wearable::screen::IsTurnNear).
 + (BOOL)isTurnNear:(double)metersToTurn NS_SWIFT_NAME(isTurnNear(_:));
 
-/// A notice of passing may take the panel's place: the next turn is far, or none (a negative distance).
-+ (BOOL)mayNoticeOverTurn:(double)metersToTurn NS_SWIFT_NAME(mayNoticeOverTurn(_:));
+/// A notice of passing (a place ahead, the sunset) may be told now (wearable::screen::MayTellPassing): `metersToTurn`
+/// is negative without a turn.
++ (BOOL)mayTellPassingWithMetersToTurn:(double)metersToTurn
+                        isTurnPanelDue:(BOOL)isTurnPanelDue
+                              isTapped:(BOOL)isTapped
+                         isNoticeShown:(BOOL)isNoticeShown
+                           isRouteLost:(BOOL)isRouteLost
+    NS_SWIFT_NAME(mayTellPassing(metersToTurn:isTurnPanelDue:isTapped:isNoticeShown:isRouteLost:));
+
+/// Seconds a tap waits for the one that plays (wearable::screen::GetTapDelay).
++ (double)tapDelayForAsked:(MWMWatchTapRank)asked
+                   playing:(MWMWatchTapRank)playing
+               secondsLeft:(double)secondsLeft NS_SWIFT_NAME(tapDelay(asked:playing:secondsLeft:));
 
 /// A tap or a long tap on the map may open a card: not during an outing (wearable::screen::MayMapTapOpenCard).
 + (BOOL)mayMapTapOpenCardOnOuting:(BOOL)isOnOuting NS_SWIFT_NAME(mayMapTapOpenCard(isOnOuting:));

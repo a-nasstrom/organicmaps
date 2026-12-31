@@ -8,9 +8,9 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.organicmaps.wear.core.NoticeNative
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.core.SessionNative
-import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.MapModel
 import java.util.Locale
 import java.util.UUID
@@ -113,7 +113,7 @@ internal class Guide(
             now.isOffRoute -> GuidanceStep.OffRoute(now.rejoinMeters, now.rejoinCourse)
 
             // Never over a turn that is close.
-            told != null && WearMapNative.nativeMayNoticeOverTurn(now.metersToTurn) -> told
+            told != null && NoticeNative.nativeMayNoticeOverTurn(now.metersToTurn) -> told
 
             now.onRoute -> GuidanceStep.NextTurn(now)
 
@@ -165,6 +165,7 @@ internal class Guide(
                     navigator.workout.outing()?.let(router::arrivalSeconds)?.let { navigator.arrivalSeconds = it }
                     // The sunset against the arrival that grows with the pause, each minute as on the way.
                     checkEachMinute()
+                    showPendingDaylight()
                 }
                 main.postDelayed(this, REST_TICK_MS)
             }
@@ -268,9 +269,9 @@ internal class Guide(
             voice.say(text)
             return
         }
-        if (newState.isStopReached && navigator.stops.isNotEmpty()) {
+        val isAtStop = newState.isStopReached && navigator.stops.isNotEmpty()
+        if (isAtStop) {
             navigator.goOnThrough(navigator.stops.drop(1))
-            taps.arrival()
             show(Passing.STOP_REACHED, PASSING_MS)
         }
         if (newState.isRouteStarted) {
@@ -279,20 +280,22 @@ internal class Guide(
         }
         state = newState
         newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }
-        showPendingDaylight()
         model.setRouteSnap(newState.snap)
-        tell(newState, location)
-        if (!newState.isOnApproach) {
-            checkEachMinute()
-            tellNearAhead()
-        }
+        val isTold = tell(newState, location)
+        // After the turn's tap, which it does not cut off.
+        if (isAtStop) taps.arrival()
+        if (!newState.isOnApproach) checkEachMinute()
+        // The sunset before a place ahead, which waits for it.
+        val isTapped = isTold || isAtStop
+        showPendingDaylight(isTapped)
+        if (!newState.isOnApproach) tellNearAhead(isTapped)
         if (leaving.isEmpty() && !navigator.isBuilding) rebuildWhenLost(newState, location)
         onProgress?.invoke()
     }
 
     // The taps and the voice. A stop passed by: one tap, no voice, and nothing of the way back to it until the user
-    // answers.
-    private fun tell(newState: NavigationState, location: Location) {
+    // answers. Whether there was a tap to give.
+    private fun tell(newState: NavigationState, location: Location): Boolean {
         val isAskedNow = missedStop.onPosition(newState, location)
         val isMuted = missedStop.mutes(newState.notice)
         if (isAskedNow) {
@@ -303,6 +306,7 @@ internal class Guide(
         }
         if (!isMuted) voice.say(newState.voiceText)
         missedStop.show(location, isNextLeaving)
+        return isAskedNow || (!isMuted && newState.notice != Notice.NONE)
     }
 
     private fun rebuildWhenLost(newState: NavigationState, location: Location) {
@@ -486,11 +490,10 @@ internal class Guide(
         }) { points -> if (number == session) ahead = Ahead(points.orEmpty()) }
     }
 
-    private fun tellNearAhead() {
-        // These have their seconds first: a place by the route's start took them from "Route start". After them it is
-        // still near.
-        if (passing == Passing.ROUTE_START || passing == Passing.STOP_REACHED) return
-        nearPoint = ahead.cameNear(passedMeters ?: return) ?: return
+    // A place ahead waits, not told yet, until its card can be seen; passed meanwhile, it is left out.
+    private fun tellNearAhead(isTapped: Boolean) {
+        if (!mayTellPassing(isTapped)) return
+        nearPoint = ahead.takeNear(passedMeters ?: return) ?: return
         taps.attention()
         show(Passing.AHEAD, AHEAD_MS)
     }
@@ -500,21 +503,31 @@ internal class Guide(
         if (daylight.light <= toldLight) return
         toldLight = daylight.light
         isDaylightPending = true
-        showPendingDaylight()
     }
 
     // A worse light to tell, until it can be seen (run G6): its 8 s and its tap begin only when there is a state to
     // show it over and no other notice or close turn hides it, as on watchOS.
     private var isDaylightPending = false
 
-    private fun showPendingDaylight() {
-        if (!isDaylightPending) return
-        val now = state
-        val mayOverTurn = now != null && WearMapNative.nativeMayNoticeOverTurn(now.metersToTurn)
-        if (!mayTellPassing(now, isRerouting, passing != null, mayOverTurn)) return
+    private fun showPendingDaylight(isTapped: Boolean = false) {
+        if (!isDaylightPending || !mayTellPassing(isTapped)) return
         isDaylightPending = false
         taps.attention()
         show(Passing.DAYLIGHT, DAYLIGHT_MS)
+    }
+
+    // By the core's rule; [isTapped]: this position had a tap of its own.
+    private fun mayTellPassing(isTapped: Boolean): Boolean {
+        val now = state ?: return false
+        val events = navigator.workout.events
+        return NoticeNative.nativeMayTellPassing(
+            metersToTurn = now.metersToTurn,
+            isTurnPanelDue = now.isTurnPanelDue,
+            isTapped = isTapped,
+            isNoticeShown =
+                passing != null || events.lapNotice != null || events.markNotice != null,
+            isRouteLost = isRerouting || now.isWrongWay || now.isOffRoute,
+        )
     }
 
     private fun show(what: Passing, millis: Long) {
@@ -536,15 +549,3 @@ internal class Guide(
         const val AHEAD_MS = 6000L
     }
 }
-
-/**
- * Whether a notice waiting to be told (the sunset's) may show now and begin its seconds: over a guidance state, not
- * while the route is built again, another notice shows, the user goes the wrong way or is off the route, nor over a
- * close turn ([mayOverTurn], the core's rule). As Navigator.showPendingDaylight on watchOS.
- */
-internal fun mayTellPassing(
-    now: NavigationState?,
-    isRerouting: Boolean,
-    isPassing: Boolean,
-    mayOverTurn: Boolean,
-): Boolean = now != null && !isRerouting && !isPassing && !now.isWrongWay && !now.isOffRoute && mayOverTurn

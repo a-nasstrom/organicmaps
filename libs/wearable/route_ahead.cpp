@@ -158,6 +158,14 @@ std::vector<AheadPoint> FindAhead(DataSource & dataSource, std::vector<m2::Point
   return result;
 }
 
+std::optional<size_t> GetNearPlace(std::vector<double> const & routeMeters, size_t first, double passedMeters)
+{
+  for (size_t i = first; i < routeMeters.size() && routeMeters[i] <= passedMeters + kNearMeters; ++i)
+    if (routeMeters[i] > passedMeters - kPassedMeters)
+      return i;
+  return {};
+}
+
 std::vector<bool> PickNext(routing::FollowedPolyline const & route, std::vector<Place> const & places, size_t count)
 {
   std::vector<bool> picked(places.size(), false);

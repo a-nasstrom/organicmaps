@@ -843,7 +843,7 @@ final class MapModel: NSObject, ObservableObject {
       guard !Task.isCancelled, isPicking else { return }
       pickSettling = nil
       if let picked = pick.picked, picked.kind != .point, !isUnderMark(picked.coordinate) {
-        WKInterfaceDevice.current().play(.click)
+        WristTaps.click()
         startSlide(to: picked.coordinate)
       }
     }
