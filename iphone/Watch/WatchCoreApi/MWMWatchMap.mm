@@ -810,6 +810,11 @@ void DrawImage(CGContextRef context, CGImageRef image, CGRect rect)
   return CLLocationCoordinate2DMake(latLon.m_lat, latLon.m_lon);
 }
 
+- (double)tileSizePx
+{
+  return _framework->GetTileSizePx();
+}
+
 - (CGPoint)pointAtCoordinate:(CLLocationCoordinate2D)coordinate
                       center:(CLLocationCoordinate2D)center
                         zoom:(double)zoom

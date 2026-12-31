@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.LocalReduceMotion
 import app.organicmaps.wear.R
 import app.organicmaps.wear.map.MissingMap
+import app.organicmaps.wear.map.showAll
 import app.organicmaps.wear.maps.MapDownloads
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.Trail

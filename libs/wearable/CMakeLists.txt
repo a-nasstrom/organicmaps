@@ -9,6 +9,8 @@ set(SRC
   daylight.hpp
   elevation_profile.cpp
   elevation_profile.hpp
+  glide_picture.cpp
+  glide_picture.hpp
   guidance.cpp
   guidance.hpp
   list_icons.cpp

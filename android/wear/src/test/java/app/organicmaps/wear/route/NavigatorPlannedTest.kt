@@ -539,7 +539,7 @@ class NavigatorPlannedTest {
 
     @Test
     fun thePlannedRouteIsShownWhole() {
-        fun shown() = mockingDetails(model).invocations.filter { it.method.name == "showAll" }.map { it.arguments[0] }
+        fun shown() = mockingDetails(model).invocations.filter { it.method.name == "showArea" }.map { it.arguments[0] }
         navigator.showWhole()
         assertEquals(0, shown().size)
         planFirst()

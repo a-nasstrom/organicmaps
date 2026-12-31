@@ -28,6 +28,8 @@ internal class MapZooming {
     /** Until the frame is composed for the zoom it ended at. */
     val isSettling: Boolean get() = SystemClock.uptimeMillis() - changedAt < SETTLE_MS
 
+    val isBusy: Boolean get() = isAnimating || isSettling
+
     val secondsSinceByHand: Double get() = (SystemClock.uptimeMillis() - byHandAt) / MS_PER_S
 
     /** The zoom an outing asks for; null to stay. */
