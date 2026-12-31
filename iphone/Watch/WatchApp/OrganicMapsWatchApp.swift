@@ -23,6 +23,11 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.navigator.voice)
         .environmentObject(app.downloader)
         .environmentObject(app.draft)
+        .onOpenURL { url in
+          if let link = WidgetLink(url) {
+            app.open(link)
+          }
+        }
     }
   }
 }
@@ -229,6 +234,10 @@ final class AppModel: ObservableObject {
     String(format: "%.5f, %.5f", coordinate.latitude, coordinate.longitude)
   }
 
+  static func isCoordinatesText(_ text: String) -> Bool {
+    text.wholeMatch(of: /-?\d+\.\d{5}, -?\d+\.\d{5}/) != nil
+  }
+
   /// Takes the selected route point out of the route, as the phone's "Remove stop".
   func removeSelectedRoutePoint() {
     guard let selection, let point = selection.routePoint else { return }
@@ -311,16 +320,37 @@ final class AppModel: ObservableObject {
   }
 
   private var subscriptions = Set<AnyCancellable>()
+  private var widgets: WidgetUpdates?
 
   /// A recording, as the menu's "Record Track": the map at the position. Not without the location access: it would
   /// stand at 0 m (watchos-2 N2).
-  func startRecording(kind: WatchWorkoutKind) {
-    guard map.canLocate(retry: { [weak self] in self?.startRecording(kind: kind) }) else { return }
+  func startRecording(kind: WatchWorkoutKind, alwaysCountsDown: Bool = false) {
+    let retry = { [weak self] in self?.startRecording(kind: kind, alwaysCountsDown: alwaysCountsDown) ?? () }
+    guard map.canLocate(retry: retry) else { return }
     path.removeAll()
-    navigator.countdown.run(kind: kind, isOutingRunning: navigator.activity != nil) { [navigator, map] in
+    navigator.countdown.run(kind: kind, isOutingRunning: navigator.activity != nil,
+                            always: alwaysCountsDown) { [navigator, map] in
       navigator.startWorkout(kind: kind)
       map.showMyPosition()
     }
+  }
+
+  /// Opened by a widget. At rest a recording begins, always with the countdown: a touch of the watch face by accident is
+  /// called off by it. An outing, one to recover too, and a countdown are only shown.
+  func open(_ link: WidgetLink) {
+    path.removeAll()
+    placeDetails = nil
+    guard link.isStart(isOutingRunning: navigator.activity != nil, isCountingDown: navigator.countdown.shown != nil)
+    else { return }
+    var kind = Navigator.startKind
+    if link != .record {
+      kind = link == .ride ? .ride : .walk
+      // The user's choice, as in the recording menu.
+      navigator.rememberChosen(kind)
+    }
+    selection = nil
+    navigator.arrival = nil
+    startRecording(kind: kind, alwaysCountsDown: true)
   }
 
   /// A mark where the user is, a waypoint of the way (the Mark card, the Action button during a workout): the outing's,
@@ -476,6 +506,7 @@ final class AppModel: ObservableObject {
     hasDirection = map.direction.isSet
     // A workout the killed app left: asked about over the map (RecoveryNote).
     navigator.checkRecovery()
+    widgets = WidgetUpdates(navigator: navigator)
     navigator.$phase
       .sink { [weak self] phase in
         if phase != .building {

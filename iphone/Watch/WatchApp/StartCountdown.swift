@@ -17,10 +17,10 @@ final class StartCountdown: ObservableObject {
   private var onStart: (() -> Void)?
   private var timer: Task<Void, Never>?
 
-  /// Counts down to `onStart`, or calls it now when none is needed.
-  func run(kind: WatchWorkoutKind, isOutingRunning: Bool, onStart: @escaping () -> Void) {
+  /// Counts down to `onStart`, or calls it now when none is needed; `always`, whatever the setting.
+  func run(kind: WatchWorkoutKind, isOutingRunning: Bool, always: Bool = false, onStart: @escaping () -> Void) {
     guard shown == nil else { return }
-    let isOn = UserDefaults.standard.object(forKey: Self.settingKey) as? Bool ?? true
+    let isOn = always || UserDefaults.standard.object(forKey: Self.settingKey) as? Bool ?? true
     guard WatchCountdownStep.isNeeded(isOn: isOn, isByUser: true, isOutingRunning: isOutingRunning) else {
       onStart()
       return
