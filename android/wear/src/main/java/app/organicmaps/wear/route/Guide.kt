@@ -112,8 +112,8 @@ internal class Guide(
 
             now.isOffRoute -> GuidanceStep.OffRoute(now.rejoinMeters, now.rejoinCourse)
 
-            // Never over a turn that is close.
-            told != null && NoticeNative.nativeMayNoticeOverTurn(now.metersToTurn) -> told
+            // Until the turn is emphasised, as over the map.
+            told != null && !now.isTurnPanelDue -> told
 
             now.onRoute -> GuidanceStep.NextTurn(now)
 
@@ -522,6 +522,7 @@ internal class Guide(
         val events = navigator.workout.events
         return NoticeNative.nativeMayTellPassing(
             metersToTurn = now.metersToTurn,
+            isBicycle = navigator.type == RouteType.BICYCLE,
             isTurnPanelDue = now.isTurnPanelDue,
             isTapped = isTapped,
             isNoticeShown =

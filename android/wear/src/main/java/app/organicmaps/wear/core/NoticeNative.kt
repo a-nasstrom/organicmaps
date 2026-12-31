@@ -6,14 +6,15 @@ internal object NoticeNative {
         System.loadLibrary("organicmaps_wear")
     }
 
-    /** A notice of passing may take the panel's place: the next turn is far, or none (a negative distance). */
-    @JvmStatic
-    external fun nativeMayNoticeOverTurn(metersToTurn: Double): Boolean
-
-    /** A notice of passing (a place ahead, the sunset) may be told now (wearable::screen::MayTellPassing). */
+    /**
+     * A notice of passing (a place ahead, the sunset) may be told now (wearable::screen::MayTellPassing): [metersToTurn]
+     * is negative without a turn.
+     */
+    @Suppress("LongParameterList")
     @JvmStatic
     external fun nativeMayTellPassing(
         metersToTurn: Double,
+        isBicycle: Boolean,
         isTurnPanelDue: Boolean,
         isTapped: Boolean,
         isNoticeShown: Boolean,

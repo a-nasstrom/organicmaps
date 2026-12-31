@@ -307,11 +307,12 @@ NS_SWIFT_NAME(WatchPosition)
 /// A notice of passing (a place ahead, the sunset) may be told now (wearable::screen::MayTellPassing): `metersToTurn`
 /// is negative without a turn.
 + (BOOL)mayTellPassingWithMetersToTurn:(double)metersToTurn
+                               bicycle:(BOOL)bicycle
                         isTurnPanelDue:(BOOL)isTurnPanelDue
                               isTapped:(BOOL)isTapped
                          isNoticeShown:(BOOL)isNoticeShown
                            isRouteLost:(BOOL)isRouteLost
-    NS_SWIFT_NAME(mayTellPassing(metersToTurn:isTurnPanelDue:isTapped:isNoticeShown:isRouteLost:));
+    NS_SWIFT_NAME(mayTellPassing(metersToTurn:bicycle:isTurnPanelDue:isTapped:isNoticeShown:isRouteLost:));
 
 /// Seconds a tap waits for the one that plays (wearable::screen::GetTapDelay).
 + (double)tapDelayForAsked:(MWMWatchTapRank)asked

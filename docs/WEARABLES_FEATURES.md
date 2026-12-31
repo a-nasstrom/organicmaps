@@ -1642,12 +1642,14 @@ two sights (a viewpoint, a peak, a hut, a shelter, a mark of the user), else the
 shown in their order along the route. The title opens the whole list, to the finish, with the way back. A tap
 on a row shows the place on the map. When
 one comes within 100 m: a gentle tap (`.notification`, not a turn's) and its name with its icon's glyph for 6 s over
-the map, on a plate in its kind's color, never over a turn closer than 150 m.
+the map, on a plate in its kind's color, not shortly before a turn.
 
 The tap and the name come together, and only when the name can be seen (`screen::MayTellPassing`, the sunset's warning
 by the same rule and before a place): no other tap at this position, no other notice on the screen, on the route, the
-next turn not emphasised by the panel and not within 150 m. Until then the place waits; passed meanwhile, it is left
-out. In a town, where turns are closer than that, most places are not told: they are seen on the map and in the list.
+next turn not emphasised by the panel and farther than that by the 6 s of the card at a brisk pace: 75 m on foot
+(60 + 15), 180 m by bicycle (150 + 30). Until then the place waits; passed meanwhile, it is left out. Once told, it
+stays until the turn is emphasised (`GetNotice`): "in 250 m…" told meanwhile takes its place. Counted on eight routes in
+Carinthia: on foot 13 of 22 places are told, by bicycle 8 of 22; the others are seen on the map and in the list.
 
 Rules:
 - The map's places within 80 m of the route (our choice: a spring a short walk off the path counts, a hut across
@@ -1808,8 +1810,8 @@ What the user sees: on the route overview the arrival in orange or red and, unde
 • sunset 16:17" or "Arrival after sunset • sunset 16:17" in orange, or "Arrival after dark • sunset 16:17" in red when
 the finish at the user's pace comes within the margin before the sunset, after it or after dusk; navigating, the same
 over the map for 8 s with a tap at the start, and again only when it gets worse (after the sunset, then in the dark),
-never over a turn closer than 150 m. A metric field "Until sunset" (by default on the walk's and ride's third page
-while navigating, and a choice of every kind).
+not shortly before a turn, as a place ahead ([Ahead](#ahead)). A metric field "Until sunset" (by default on the walk's
+and ride's third page while navigating, and a choice of every kind).
 
 Rules:
 - The arrival is the route's time left at the user's own pace with the rests (see Personal time on the route), with

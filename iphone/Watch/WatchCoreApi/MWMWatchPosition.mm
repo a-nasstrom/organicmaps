@@ -440,12 +440,14 @@ static_assert(wearable::kLookColorsCount == 36);
 }
 
 + (BOOL)mayTellPassingWithMetersToTurn:(double)metersToTurn
+                               bicycle:(BOOL)bicycle
                         isTurnPanelDue:(BOOL)isTurnPanelDue
                               isTapped:(BOOL)isTapped
                          isNoticeShown:(BOOL)isNoticeShown
                            isRouteLost:(BOOL)isRouteLost
 {
   return wearable::screen::MayTellPassing({.m_metersToTurn = metersToTurn,
+                                           .m_isBicycle = bicycle == YES,
                                            .m_isTurnPanelDue = isTurnPanelDue == YES,
                                            .m_isTapped = isTapped == YES,
                                            .m_isNoticeShown = isNoticeShown == YES,

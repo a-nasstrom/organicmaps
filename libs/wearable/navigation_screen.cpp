@@ -29,15 +29,12 @@ bool IsTurnNear(double metersToTurn)
   return metersToTurn >= 0 && metersToTurn < kNearTurnMeters;
 }
 
-bool MayNoticeOverTurn(double metersToTurn)
-{
-  return metersToTurn < 0 || metersToTurn > kNoticeTurnMeters;
-}
-
 bool MayTellPassing(PassingInput const & input)
 {
-  return !input.m_isTapped && !input.m_isNoticeShown && !input.m_isRouteLost && !input.m_isTurnPanelDue &&
-         MayNoticeOverTurn(input.m_metersToTurn);
+  if (input.m_isTapped || input.m_isNoticeShown || input.m_isRouteLost || input.m_isTurnPanelDue)
+    return false;
+  double const roomMeters = input.m_isBicycle ? kPassingRoomBicycleMeters : kPassingRoomWalkMeters;
+  return input.m_metersToTurn < 0 || input.m_metersToTurn > GetCloseTurnMeters(input.m_isBicycle) + roomMeters;
 }
 
 double GetTapDelay(TapRank asked, TapRank playing, double playingSecondsLeft)

@@ -4,17 +4,12 @@
 
 extern "C"
 {
-JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_NoticeNative_nativeMayNoticeOverTurn(JNIEnv *, jclass,
-                                                                                               jdouble metersToTurn)
-{
-  return wearable::screen::MayNoticeOverTurn(metersToTurn);
-}
-
 JNIEXPORT jboolean JNICALL Java_app_organicmaps_wear_core_NoticeNative_nativeMayTellPassing(
-    JNIEnv *, jclass, jdouble metersToTurn, jboolean isTurnPanelDue, jboolean isTapped, jboolean isNoticeShown,
-    jboolean isRouteLost)
+    JNIEnv *, jclass, jdouble metersToTurn, jboolean isBicycle, jboolean isTurnPanelDue, jboolean isTapped,
+    jboolean isNoticeShown, jboolean isRouteLost)
 {
   return wearable::screen::MayTellPassing({.m_metersToTurn = metersToTurn,
+                                           .m_isBicycle = isBicycle == JNI_TRUE,
                                            .m_isTurnPanelDue = isTurnPanelDue == JNI_TRUE,
                                            .m_isTapped = isTapped == JNI_TRUE,
                                            .m_isNoticeShown = isNoticeShown == JNI_TRUE,

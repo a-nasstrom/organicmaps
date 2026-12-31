@@ -21,8 +21,10 @@ double constexpr kCloseTurnBicycleMeters = 150;
 // The voice told the turn ("in 250 m turn left", or the first instruction at the start): it stays emphasised this
 // long however far the turn is, so that what was heard is seen.
 double constexpr kTurnToldSeconds = 8;
-// A notice of passing (a place ahead came near, the sunset) is not told over a turn this near.
-double constexpr kNoticeTurnMeters = 150;
+// A notice of passing (a place ahead came near, the sunset) begins this much before the turn is emphasised, which takes
+// its place: 6 s at a brisk pace, as long as the place's card stays (our choice).
+double constexpr kPassingRoomWalkMeters = 15;
+double constexpr kPassingRoomBicycleMeters = 30;
 
 double GetCloseTurnMeters(bool isBicycle);
 
@@ -39,14 +41,12 @@ double constexpr kNearTurnMeters = 200;
 
 bool IsTurnNear(double metersToTurn);
 
-// A notice of passing may show instead of the next turn: the turn is far, or there is none (a negative distance).
-bool MayNoticeOverTurn(double metersToTurn);
-
 // What goes on at a position as a notice of passing waits to be told.
 struct PassingInput
 {
   // Negative without a turn.
   double m_metersToTurn = -1;
+  bool m_isBicycle = false;
   // The panel emphasises the turn (IsTurnPanelDue): nothing of passing is seen beside it.
   bool m_isTurnPanelDue = false;
   // The position had a tap of its own: a turn's, a stop's, the question about a stop passed by.
@@ -57,8 +57,8 @@ struct PassingInput
   bool m_isRouteLost = false;
 };
 
-// It is told, by its tap and its card together, only when the card can be seen and the tap cuts off no other. Until
-// then it waits.
+// It is told, by its tap and its card together, only when the card can be seen to its end and the tap cuts off no
+// other. Until then it waits.
 bool MayTellPassing(PassingInput const & input);
 
 // The taps on the wrist by what they tell, the most important first.

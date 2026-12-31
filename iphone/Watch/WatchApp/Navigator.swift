@@ -2085,7 +2085,8 @@ final class Navigator: ObservableObject {
     let isNoticeShown = isRouteStarted || reached != nil || lapNotice != nil || markNotice != nil
       || daylightNotice != nil || nearAhead != nil
     return WatchPosition.mayTellPassing(metersToTurn: details.distanceToTurn?.meters ?? -1,
-                                        isTurnPanelDue: isTurnPanelDue, isTapped: isTapped,
+                                        bicycle: coreType == .bicycle, isTurnPanelDue: isTurnPanelDue,
+                                        isTapped: isTapped,
                                         isNoticeShown: isNoticeShown,
                                         isRouteLost: isRerouting || isWrongWay || details.distanceToRoute != nil)
   }

@@ -190,8 +190,6 @@ Notice GetNotice(std::vector<Notice> const & waiting, std::optional<SidePanel::T
       notice = w;
   if (notice > Notice::OffRoute && turn && turn->m_isEmphasised)
     return Notice::None;
-  if (notice >= Notice::Daylight && turn && !MayNoticeOverTurn(turn->m_meters))
-    return Notice::None;
   return notice;
 }
 
