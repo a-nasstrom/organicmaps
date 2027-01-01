@@ -2115,6 +2115,8 @@ Rules:
 - The question can tell a navigation from a free recording (C0-3): the journal's header knows which it was
   (`WatchWorkout.isFree`, `SessionNative.nativeIsFree`; `RecoveredWorkout.isNavigation`, `Recovered.isNavigation`).
   The wording itself comes with the screens (wave 3).
+- This question is the first of all, before the location's and any other. What the phone sent waits for the answer and
+  is taken in after it ([The phone's route](#the-phones-route)).
 - After Continue the map follows the position at once, at the journal's last position until the first fix comes,
   not at a spot saved earlier (C0-4).
 - A navigation's line is entered again at the first point ahead of the journaled progress within 25 m of the user
@@ -2983,6 +2985,10 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   The watch idle on the map shows it at once. Guiding its own route, recording a workout (also a free one) or with a
   screen over the map, the watch asks with a tap on the wrist: "Route from phone", Accept or Later. Accept ends the
   watch's own as its Stop does (the summary saved and shown), then shows the phone's; Later keeps it in the menu.
+- A send, of the user or of the switch, waits while the watch asks about the workout a killed app left or counts down to
+  one of its own, and is taken in after that by the same rules: shown, asked about, or in the menu only. It counts as
+  new until then, also over one more kill (`holdsPhoneRoute`). On watchOS it waits for every other question over the map
+  and for the summary too, and they wait for its own: the system's alert closes the sheet under it unanswered.
 - A sent route is the phone's state only while the phone says so: it writes the time on it with every change and at
   least every 10 min (`KEY_SEEN_AT`, `seenAt`; the send's own time from an older phone), and its packets count too.
   Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
@@ -3076,7 +3082,8 @@ the watch app there, open its map), `WatchMapsSource`, `WatchMaps` and `WatchReq
 
 Tests: `phone_route_tests.cpp` (the line taken over: on it, far from it, an out-and-back),
 `RouteBuilder_PhoneRouteApproachRealMap`, `NavigatorPlannedTest` (`thePhonesRouteIsTakenOverWithItsApproach`),
-`PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
+`PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteOrderTest.kt` (a send after a kill of the watch app),
+`PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
 `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes; the switch's sends), `WatchAppTest.kt`,
@@ -3101,6 +3108,9 @@ planning it from your location: the watch has the new line without another send.
 Send a walk that begins 400 m from you and tap the green button: the green dashes along the streets to its start, "To
 the start", the whole walk after them. Let the phone navigate, go 85 m off its line and go on with the watch: the dashes
 lead back to the line beside you, no "Route start" there.
+Record a walk, kill the watch app, send a route from the phone and open the watch app: "Continue" first. After Continue
+the phone's route is asked about, after Delete it is on the map; with "Show on watch" there is no question, after
+Continue it is in the menu.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 

@@ -688,6 +688,24 @@ final class AppModel: ObservableObject {
     phoneRouteInView()
   }
 
+  /// Answered before anything the iPhone sent: the workout a killed app left first of all, then what else is asked or
+  /// told in a sheet, the countdown and a summary. The system's alert closes a sheet under it unanswered and is then
+  /// gone itself. The send waits and is taken in after the answer by the usual rules (RootScreen).
+  var holdsPhoneRoute: Bool {
+    navigator.recovered != nil || navigator.countdown.shown != nil || navigator.arrival != nil ||
+      navigator.missingMaps?.blocksRoute == true || navigator.errorKey != nil || navigator.workout.isAskingHealth ||
+      map.isAskingLocation || map.isTellingLocationOff || map.isAskingMotion
+  }
+
+  private var phoneRouteAwaitsAnswer = false
+
+  /// Nothing holds the iPhone's route any more.
+  func phoneRouteLetIn() {
+    if phoneRouteAwaitsAnswer {
+      phoneRouteInView()
+    }
+  }
+
   /// What the iPhone sent came, went or changed (by its key). A new one arrives: shown when the watch is free,
   /// asked about otherwise; one already taken in is shown again as the app comes up, unless the user hid it.
   private func phoneRouteChanged(_ key: Int64) {
@@ -697,9 +715,14 @@ final class AppModel: ObservableObject {
       defaults.removeObject(forKey: Self.hiddenRouteKey)
       isOfferingPhoneRoute = false
       phoneRouteAwaitsMap = false
+      phoneRouteAwaitsAnswer = false
       return
     }
     guard WKApplication.shared().applicationState != .background, phone.routeState.polyline != nil else { return }
+    phoneRouteAwaitsAnswer = holdsPhoneRoute
+    if phoneRouteAwaitsAnswer {
+      return
+    }
     let isAsked = Date.now.timeIntervalSince(phoneRouteAskedAt) < Self.askedPhoneRouteWait
     if isAsked, !isBusyForPhoneRoute {
       phoneRouteAskedAt = .distantPast
@@ -755,9 +778,8 @@ final class AppModel: ObservableObject {
 
   /// A recording with the phone's route on its map already goes on with it.
   private var isBusyForPhoneRoute: Bool {
-    navigator.phase != .idle || navigator.isBuilding || navigator.recovered != nil ||
-      navigator.countdown.shown != nil || (navigator.activity != nil && !isShowingPhoneRoute) || hasDirection ||
-      draft.isOpen || map.isPicking
+    navigator.phase != .idle || navigator.isBuilding || (navigator.activity != nil && !isShowingPhoneRoute) ||
+      hasDirection || draft.isOpen || map.isPicking
   }
 
   /// No screen, sheet or summary over the map.

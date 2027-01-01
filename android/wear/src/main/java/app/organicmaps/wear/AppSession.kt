@@ -179,6 +179,7 @@ internal class AppSession private constructor(private val app: Context, platform
         model.picking.stops = { if (navigator.canRemoveStop) navigator.stops else emptyList() }
         phoneRoute.onChanged = state::phoneRouteChanged
         phoneRoute.onArrived = state::phoneRouteArrived
+        phoneRoute.isHeld = state::holdsPhoneRoute
         phoneRoute.onRead = ::updatePhoneTask
         state.onPhoneGuiding = ::updatePhoneTask
         model.onEarlierLocations = navigator.workout::addEarlier
