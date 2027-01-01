@@ -105,13 +105,34 @@ class FollowedRouteTest {
                 .write(file)
             assertEquals(known, FollowedRoute.read(file)!!.entry.knownRoads)
         }
-        // Of the version before they were kept: all but their count at the end.
-        val bytes = file.readBytes().dropLast(Int.SIZE_BYTES).toByteArray()
+        // Of the version before they were kept: all but their count and what came after them.
+        val bytes = file.readBytes().dropLast(Int.SIZE_BYTES + 2).toByteArray()
         java.nio.ByteBuffer.wrap(bytes).putInt(9)
         file.writeBytes(bytes)
         val read = FollowedRoute.read(file)!!
         assertEquals("Hut", read.name)
         assertEquals("", read.entry.knownRoads)
+    }
+
+    /** Killed on the approach or after it, whether the workout waited for the start or not; older files do not tell. */
+    @Test
+    fun keepsWhetherItIsOnTheApproach() {
+        val file = folder.newFile("approach.route")
+        val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
+        for ((isOnApproach, isUnderWay) in listOf(true to false, false to true, true to true)) {
+            val entry = FollowedRoute.Entry(isOnApproach = isOnApproach, isUnderWay = isUnderWay)
+            FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = entry).write(file)
+            val read = FollowedRoute.read(file)!!
+            assertEquals(isOnApproach, read.entry.isOnApproach)
+            assertEquals(isUnderWay, read.entry.isUnderWay)
+        }
+        val bytes = file.readBytes().dropLast(2).toByteArray()
+        java.nio.ByteBuffer.wrap(bytes).putInt(10)
+        file.writeBytes(bytes)
+        val read = FollowedRoute.read(file)!!
+        assertEquals("Trail", read.name)
+        assertFalse(read.entry.isOnApproach)
+        assertFalse(read.entry.isUnderWay)
     }
 
     /** The mark a way back leads to is kept over a kill: the outing goes on there, and ends at the start, 0. */

@@ -139,6 +139,13 @@ class NavigatorLocationTest {
         assertNull(ApproachPosition(prefs).last)
     }
 
+    // The same with a workout that counts the approach: its journal has the position.
+    @Test
+    fun killedOnACountedApproachItsWayIsShown() {
+        val (line, approach) = recoverWithAnApproach(ApplicationProvider.getApplicationContext(), isOnApproach = true)
+        verify(renderer).setRoute(line, approach)
+    }
+
     // On the route the approach is behind: only the route's line.
     @Test
     fun killedOnTheRouteItsApproachIsNotShown() {
@@ -146,11 +153,15 @@ class NavigatorLocationTest {
         verify(renderer).setRoute(line, FloatArray(0))
     }
 
-    private fun recoverWithAnApproach(context: Application): Pair<FloatArray, FloatArray> {
+    private fun recoverWithAnApproach(
+        context: Application,
+        isOnApproach: Boolean = false,
+    ): Pair<FloatArray, FloatArray> {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
         val approach = floatArrayOf(46.60f, 14.30f, 46.62f, 14.30f)
-        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = FollowedRoute.Entry(approach = approach))
+        val entry = FollowedRoute.Entry(approach = approach, isOnApproach = isOnApproach)
+        FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = entry)
             .write(File(context.filesDir, "workout.route"))
         navigator.recovery.resume()
         return line to approach

@@ -2123,6 +2123,12 @@ Rules:
   (else the nearest in the window): a short loop or an out-and-back killed near its turn goes on along the right leg
   (`GetResumeIndex`). The followed route stays on the disk through a rebuild, so a second kill does not lose it; it
   waits for the map's router after the launch.
+- Killed on the approach to the route's start, it is led by the approach again: along a track, a trail or the phone's
+  route by the whole line, by the roads through the start. So it is with "Approach in the workout" on and off: on, the
+  workout goes on with what it measured and waits for nothing. Whether the start is reached yet is kept with the
+  followed route (`isOnApproach`), written again as the start is reached or the line joined on the way: after that there
+  is no way back to it. A file without it tells no more than the journal: only a workout that waits for the start is on
+  the approach. That the phone was on the way along the route is kept too (`isUnderWay`): "Off the route" stays so.
 - An [other way](#other-ways) chosen is built again as that way: the roads known when it was found are in the file of the
   followed route (`knownRoads`: for each map the time it was built, its name and the parts of its features). Those of a
   map gone or replaced since are left out, and an older file has none: then the usual way comes.
@@ -2132,14 +2138,15 @@ Rules:
 - The summary's road types and their lengths are of the way done: a jump of the position the workout did not
   count (a step over 500 m) is not matched to the roads (C0-5, `map_matching::MatchTrack`).
 
-Core: `WorkoutSession::Recover`, `GetResumeLine`, `map_matching::MatchTrack`.
+Core: `WorkoutSession::Recover`, `GetResumeCourse`, `GetResumeLine`, `map_matching::MatchTrack`.
 
-watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel.follow(from:)`.
+watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `FollowedRoute`, `MapModel.follow(from:)`.
 
-Wear OS: `RouteRecovery.kt` (`check`, `resume`), `MapModel.followFrom`.
+Wear OS: `RouteRecovery.kt` (`check`, `resume`), `FollowedRoute.kt`, `MapModel.followFrom`.
 
-Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
-recoveries in `guidance_simulation_tests.cpp`, `OtherWays_ChosenHolds`.
+Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`, `ResumedOnTheApproach`),
+`WorkoutRoute_ResumeCourse`, `MapMatching_JumpIsNoPiece`, the recoveries in `guidance_simulation_tests.cpp`,
+`OtherWays_ChosenHolds`, `FollowedRouteTest.kt`, `NavigatorLocationTest.kt`.
 
 ## Other ways
 
@@ -3111,6 +3118,9 @@ lead back to the line beside you, no "Route start" there.
 Record a walk, kill the watch app, send a route from the phone and open the watch app: "Continue" first. After Continue
 the phone's route is asked about, after Delete it is on the map; with "Show on watch" there is no question, after
 Continue it is in the menu.
+Go towards the start of a sent walk with "Approach in the workout" on, kill the watch app before it and tap Continue:
+the dashes to the start again, the way and the time go on. The same by the roads from a marked start. Killed after the
+start: along the route, no way back.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 

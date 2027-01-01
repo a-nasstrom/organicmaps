@@ -54,6 +54,9 @@ internal class RouteRecovery(
     private var failedRoute: FollowedRoute? = null
     private var isRetrying = false
 
+    // The start of the route followed is not reached yet.
+    private var isOnApproach = false
+
     /** The start of the route being built again was marked on the map ([Navigator.wasStartMarked]). */
     val isStartMarked: Boolean get() = resumingRoute?.entry?.isStartMarked == true
 
@@ -85,7 +88,7 @@ internal class RouteRecovery(
         wentOnWithoutRoute = isWithoutRoute(wasNavigation, pendingRoute != null)
         line = pendingRoute?.latLons
         pendingRoute?.let {
-            val approach = if (workout.waitsForRoute) it.entry.approach else FloatArray(0)
+            val approach = if (isLeftOnApproach(it)) it.entry.approach else FloatArray(0)
             renderer.setRoute(it.latLons, approach, it.entry.parts)
         }
         if (model.myPosition() != null) takePending()
@@ -122,6 +125,9 @@ internal class RouteRecovery(
         }
     }
 
+    // A file of an older version does not tell: then only a workout that waits for the start does.
+    private fun isLeftOnApproach(route: FollowedRoute) = route.entry.isOnApproach || workout.waitsForRoute
+
     private fun build(route: FollowedRoute) {
         pendingRoute = null
         val user = model.myPosition() ?: return
@@ -131,7 +137,7 @@ internal class RouteRecovery(
         val passed = workout.passedMeters ?: 0.0
         val back = route.resumeWayBack(passed, user.first, user.second)
         // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
-        val course = route.resumeCourse(workout.waitsForRoute, passed, user.first, user.second)
+        val course = route.resumeCourse(isLeftOnApproach(route), passed, user.first, user.second)
         if (back != null) {
             navigator.build(route.finish, emptyList(), Course.OfWayBack(back))
         } else if (course.byRoads) {
@@ -164,9 +170,16 @@ internal class RouteRecovery(
     /** The guidance along a route begins. */
     fun didStart(data: RouteData) {
         failedRoute = null
+        isOnApproach = data.approach.distanceMeters > 0
         keepFollowed(data)
         approachPosition.clear()
         model.lastLocation?.let(::keepOnApproach)
+    }
+
+    /** The start reached or the line joined: a recovery does not lead back to the start. */
+    fun didReachRouteStart(data: RouteData) {
+        isOnApproach = false
+        writeFollowed(data)
     }
 
     /** On the way to the route's start with the workout waiting for it: the journal has no position. */
@@ -186,7 +199,7 @@ internal class RouteRecovery(
     /** As [keepFollowed], the progress along the line stays. */
     fun writeFollowed(data: RouteData) {
         val finish = navigator.destination
-        val entry = FollowedRoute.Entry(navigator.entersAtNearest, data, finish, navigator.wasStartMarked)
+        val entry = FollowedRoute.Entry(navigator, data, isOnApproach)
         val isRoads = !navigator.isFollowingTrack
         FollowedRoute(navigator.type, finish?.name.orEmpty(), data.line, navigator.stops, isRoads, entry)
             .write(followedFile)

@@ -1325,7 +1325,7 @@ UNIT_TEST(WearBridge_KilledOnTheApproachKeepsTheStart)
   auto const user = at(5500, 1000);
 
   auto const course = FakeJni::Floats(Java_app_organicmaps_wear_core_SessionNative_nativeResumeCourse(
-      env, nullptr, jni.Floats(line), false, true /* waitsForRoute */, 0, user.m_lat, user.m_lon));
+      env, nullptr, jni.Floats(line), false, true /* isOnApproach */, 0, user.m_lat, user.m_lon));
   TEST_EQUAL(course[4], 1, ("with the approach"));
   std::vector<float> const kept(course.begin() + 5, course.end());
   TEST_EQUAL(kept, line, ());

@@ -979,14 +979,14 @@ NS_SWIFT_NAME(WatchWorkout)
 - (BOOL)endsAtArrivalWithBackMark:(nullable NSNumber *)backMark NS_SWIFT_NAME(endsAtArrival(backMark:));
 /// How a recovered navigation goes on, the core's one decision for both watches (wearable::GetResumeCourse): by the
 /// roads built again from the user, as a reroute; a trail or a track from where the user is on it, searched only
-/// forward from the progress, with no approach; killed on the approach (`waitsForRoute`), through the route's start or
+/// forward from the progress, with no approach; killed on the approach (`isOnApproach`), through the route's start or
 /// along the whole line again.
 + (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
                                      byRoads:(BOOL)byRoads
-                               waitsForRoute:(BOOL)waitsForRoute
+                                isOnApproach:(BOOL)isOnApproach
                                 passedMeters:(double)passedMeters
                                         user:(CLLocationCoordinate2D)user
-    NS_SWIFT_NAME(resumeCourse(line:byRoads:waitsForRoute:passedMeters:user:));
+    NS_SWIFT_NAME(resumeCourse(line:byRoads:isOnApproach:passedMeters:user:));
 /// The line the watch follows of the phone's route it takes over (followed from the watch, or gone on with when the
 /// phone is lost), with the approach to its first point; `metersLeft`: what the phone had left of it, negative when not
 /// known (wearable::phone_route::GetHandOverLine).

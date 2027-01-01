@@ -30,7 +30,8 @@ internal class FollowedRoute(
      * the trail or track; [approach], the way to it, shown after a kill on it until the first fix, empty without one;
      * [breaks], of a way back ([RouteData.breaks]), and [outingName] and [backMark], also of one
      * ([Navigator.Point]); [isStartMarked], [Navigator.wasStartMarked]; [knownRoads], of another way than the usual
-     * one ([RouteData.knownRoads]): built anew without them the route turns back to it.
+     * one ([RouteData.knownRoads]): built anew without them the route turns back to it; [isOnApproach], its start not
+     * reached yet, whether the workout waits for it or not; [isUnderWay] ([Course.OfTrack]).
      */
     @Suppress("LongParameterList")
     class Entry(
@@ -41,16 +42,20 @@ internal class FollowedRoute(
         val backMark: Int? = null,
         val isStartMarked: Boolean = false,
         val knownRoads: String = "",
+        val isOnApproach: Boolean = false,
+        val isUnderWay: Boolean = false,
     ) {
-        constructor(isNearest: Boolean, data: RouteData, finish: Navigator.Point?, isStartMarked: Boolean) :
+        constructor(navigator: Navigator, data: RouteData, isOnApproach: Boolean) :
             this(
-                isNearest,
+                navigator.entersAtNearest,
                 data.approach.line,
                 data.breaks,
-                finish?.outingName,
-                finish?.backMark,
-                isStartMarked,
+                navigator.destination?.outingName,
+                navigator.destination?.backMark,
+                navigator.wasStartMarked,
                 data.knownRoads,
+                isOnApproach,
+                navigator.isUnderWay,
             )
 
         /** For the map. */
@@ -73,6 +78,7 @@ internal class FollowedRoute(
         val start: Pair<Double, Double>?,
         val line: FloatArray,
         val hasApproach: Boolean,
+        private val isUnderWay: Boolean = false,
     ) {
         /** Its line begins where it was entered: never chosen anew by the nearest point (review 9 P1-4). */
         val course: Course
@@ -80,24 +86,25 @@ internal class FollowedRoute(
                 if (byRoads) {
                     Course.Roads
                 } else {
-                    Course.OfTrack(line, hasApproach, fromStart = true, isNamed = false)
+                    Course.OfTrack(line, hasApproach, fromStart = true, isNamed = false, isUnderWay)
                 }
     }
 
     /**
      * The core's one decision for both watches (wearable::GetResumeCourse): by the roads built again from the user, as
      * a reroute; a trail or a track from where the user is on it, searched only forward from the journal's progress,
-     * with no approach; killed on the approach ([waitsForRoute]), through the route's start or along the whole line
+     * with no approach; killed on the approach ([isOnApproach]), through the route's start or along the whole line
      * again.
      */
-    fun resumeCourse(waitsForRoute: Boolean, passedMeters: Double, userLat: Double, userLon: Double): ResumeCourse {
+    fun resumeCourse(isOnApproach: Boolean, passedMeters: Double, userLat: Double, userLon: Double): ResumeCourse {
         val values =
-            SessionNative.nativeResumeCourse(latLons, isRoads, waitsForRoute, passedMeters, userLat, userLon)
+            SessionNative.nativeResumeCourse(latLons, isRoads, isOnApproach, passedMeters, userLat, userLon)
         return ResumeCourse(
             byRoads = values[BY_ROADS] != 0f,
             start = if (values[HAS_START] != 0f) values[START_LAT].toDouble() to values[START_LON].toDouble() else null,
             line = values.copyOfRange(LINE, values.size),
             hasApproach = values[HAS_APPROACH] != 0f,
+            isUnderWay = entry.isUnderWay,
         )
     }
 
@@ -140,6 +147,8 @@ internal class FollowedRoute(
                 val roads = entry.knownRoads.encodeToByteArray()
                 out.writeInt(roads.size)
                 out.write(roads)
+                out.writeBoolean(entry.isOnApproach)
+                out.writeBoolean(entry.isUnderWay)
             }
         } catch (ignored: IOException) {
             // The workout is recovered without its route.
@@ -148,7 +157,7 @@ internal class FollowedRoute(
     }
 
     companion object {
-        private const val VERSION = 10
+        private const val VERSION = 11
         private const val NO_MARK = -1
 
         // SessionNative.nativeResumeCourse's layout.
@@ -198,6 +207,8 @@ internal class FollowedRoute(
             backMark = if (version >= 8) input.readInt().takeIf { it != NO_MARK } else null,
             isStartMarked = version >= 9 && input.readBoolean(),
             knownRoads = ByteArray(if (version >= 10) input.readInt() else 0).also(input::readFully).decodeToString(),
+            isOnApproach = version >= 11 && input.readBoolean(),
+            isUnderWay = version >= 11 && input.readBoolean(),
         )
     }
 }

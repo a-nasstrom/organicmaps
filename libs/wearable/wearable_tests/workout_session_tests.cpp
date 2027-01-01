@@ -3,6 +3,7 @@
 #include "wearable/map_matching.hpp"
 #include "wearable/wearable_tests/gps_simulator.hpp"
 #include "wearable/workout_analysis.hpp"
+#include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
 
 #include "indexer/data_source.hpp"
@@ -1457,6 +1458,58 @@ UNIT_TEST(WorkoutSession_KillLosesLittleTime)
   double const moving = recovered->GetSnapshot(500).m_movingSeconds;
   TEST_GREATER_OR_EQUAL(moving, shown - WorkoutSession::kAliveSeconds - 1, (shown));
   TEST_LESS_OR_EQUAL(moving, shown, ());
+}
+
+// A navigation killed on the approach to its route's start, and after it, with the workout counting the approach and
+// waiting for the start: on the approach it is led to the start again, what is measured stays; after it never back.
+UNIT_TEST(WorkoutSession_ResumedOnTheApproach)
+{
+  auto const path = TempPath("approach");
+  auto const point = [](double east)
+  {
+    auto const fix = At(east, 0);
+    return ms::LatLon(fix.m_lat, fix.m_lon);
+  };
+  // The route from 400 m to 1400 m east of where the user starts.
+  std::vector<ms::LatLon> const line = {point(400), point(900), point(1400)};
+  auto config = WalkConfig();
+  config.m_isFree = false;
+  for (bool const waits : {false, true})
+  {
+    for (double const walked : {280.0, 700.0})
+    {
+      bool const isOnApproach = walked < 400;
+      // Counted from the route's start when the workout waits for it.
+      double const from = waits ? 400 : 0;
+      if (waits && isOnApproach)
+      {
+        TEST(WorkoutSession::JournalWaiting(config, path, kWallStart), ());
+      }
+      else
+      {
+        WorkoutSession session(config, path, 0, kWallStart);
+        for (int t = 0; from + 1.4 * t <= walked; ++t)
+        {
+          session.OnProgress(t, std::max(from + 1.4 * t - 400, 0.0));
+          session.OnFix(t, At(from + 1.4 * t, 0, 1.4));
+        }
+      }
+      auto const session = WorkoutSession::Recover(path, 50, kWallStart + 600'000);
+      TEST(session, (waits, walked));
+      TEST_EQUAL(session->IsWaitingForRoute(), waits && isOnApproach, (walked));
+      TEST_ALMOST_EQUAL_ABS(session->GetSnapshot(50).m_meters, std::max(walked - from, 0.0), 10.0, (waits, walked));
+      auto const passed = session->GetPassedMeters().value_or(0);
+      for (bool const byRoads : {false, true})
+      {
+        auto const course = GetResumeCourse(line, byRoads, isOnApproach, passed, point(walked));
+        TEST_EQUAL(course.m_start.has_value(), byRoads && isOnApproach, (waits, walked));
+        TEST_EQUAL(course.m_hasApproach, !byRoads && isOnApproach, (waits, walked));
+        if (!byRoads)
+          TEST_LESS(ms::DistanceOnEarth(course.m_line.front(), point(std::max(walked, 400.0))), 10, (waits, walked));
+      }
+      std::filesystem::remove(path);
+    }
+  }
 }
 
 // watchos-2 N9: walking at 1.5 m/s far from any route and outside the maps, with the saving GPS's positions every
