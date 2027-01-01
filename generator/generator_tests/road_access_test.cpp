@@ -310,6 +310,60 @@ UNIT_CLASS_TEST(TestAccessFixture, Customers)
   }
 }
 
+// Forest and farm roads are closed for through traffic, but not for those who walk.
+UNIT_CLASS_TEST(TestAccessFixture, AgriculturalAndForestry)
+{
+  CreateCollectors();
+  AddWay(MakeOsmElementWithNodes(1 /* id */, {{"highway", "track"}, {"vehicle", "forestry"}},
+                                 OsmElement::EntityType::Way, {10, 11}));
+  AddWay(MakeOsmElementWithNodes(2 /* id */, {{"highway", "track"}, {"motor_vehicle", "agricultural"}},
+                                 OsmElement::EntityType::Way, {20, 21}));
+  AddWay(MakeOsmElementWithNodes(
+      3 /* id */, {{"highway", "track"}, {"access", "forestry"}, {"motor_vehicle", "forestry"}, {"bicycle", "no"}},
+      OsmElement::EntityType::Way, {30, 31}));
+  // The most specific tag wins.
+  AddWay(MakeOsmElementWithNodes(
+      4 /* id */, {{"highway", "track"}, {"access", "yes"}, {"motor_vehicle", "no"}, {"motorcar", "forestry"}},
+      OsmElement::EntityType::Way, {40, 41}));
+  AddWay(MakeOsmElementWithNodes(5 /* id */, {{"highway", "track"}, {"motor_vehicle", "agricultural;forestry"}},
+                                 OsmElement::EntityType::Way, {50, 51}));
+  Finish();
+
+  using Type = RoadAccess::Type;
+  auto const check = [this](uint32_t way, Type pedestrian, Type bicycle, Type car)
+  {
+    auto const sure = RoadAccess::Confidence::Sure;
+    TEST_EQUAL(Get(VehicleType::Pedestrian).GetAccessWithoutConditional(way), make_pair(pedestrian, sure), (way));
+    TEST_EQUAL(Get(VehicleType::Bicycle).GetAccessWithoutConditional(way), make_pair(bicycle, sure), (way));
+    TEST_EQUAL(Get(VehicleType::Car).GetAccessWithoutConditional(way), make_pair(car, sure), (way));
+  };
+  check(1, Type::Yes, Type::Destination, Type::Destination);
+  check(2, Type::Yes, Type::Yes, Type::Destination);
+  check(3, Type::Private, Type::No, Type::Destination);
+  check(4, Type::Yes, Type::Yes, Type::Destination);
+  check(5, Type::Yes, Type::Yes, Type::Destination);
+}
+
+UNIT_CLASS_TEST(TestAccessFixture, BarriersOnlyForCars)
+{
+  CreateCollectors();
+  uint64_t way = 0;
+  for (auto const * barrier : {"block", "debris", "jersey_barrier", "log"})
+  {
+    ++way;
+    AddWay(MakeOsmElementWithNodes(way, {{"highway", "track"}}, OsmElement::EntityType::Way, {way * 10, way * 10 + 1}));
+    AddNode(MakeOsmElement(way * 10 + 1, {{"barrier", barrier}}, OsmElement::EntityType::Node));
+  }
+  Finish();
+
+  for (uint32_t i = 1; i <= way; ++i)
+  {
+    TEST_EQUAL(Get(VehicleType::Car).GetAccessWithoutConditional({i, 1}).first, RoadAccess::Type::No, (i));
+    TEST_EQUAL(Get(VehicleType::Bicycle).GetAccessWithoutConditional({i, 1}).first, RoadAccess::Type::Yes, (i));
+    TEST_EQUAL(Get(VehicleType::Pedestrian).GetAccessWithoutConditional({i, 1}).first, RoadAccess::Type::Yes, (i));
+  }
+}
+
 // https://www.openstreetmap.org/way/797145238#map=19/-34.61801/-58.36501
 UNIT_CLASS_TEST(TestAccessFixture, HgvDesignated)
 {
