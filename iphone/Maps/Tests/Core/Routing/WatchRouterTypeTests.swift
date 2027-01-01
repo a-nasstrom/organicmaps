@@ -120,7 +120,7 @@ final class WatchRouteSummaryTests: XCTestCase {
     XCTAssertEqual(decoded.destination, "Klagenfurter Hütte")
     // A hundredth of a degree of latitude, twice: some 2.2 km, as WearRoute.meters.
     XCTAssertEqual(try XCTUnwrap(decoded.polyline).meters, 2224, accuracy: 5)
-    XCTAssertEqual(decoded.summary { _ in "2.2 km" }, "Klagenfurter Hütte · 2.2 km")
+    XCTAssertEqual(decoded.summary { _ in "2.2 km" }, "Klagenfurter Hütte • 2.2 km")
     // An older iPhone names none: the length alone.
     sent.destination = nil
     let older = try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent))
