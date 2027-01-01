@@ -225,6 +225,8 @@ set(SRC
   translator_interface.hpp
   translator_world.cpp
   translator_world.hpp
+  tunnel_bridge_altitudes.cpp
+  tunnel_bridge_altitudes.hpp
   translators_pool.cpp
   translators_pool.hpp
   unpack_mwm.cpp
