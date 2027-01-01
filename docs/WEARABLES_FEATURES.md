@@ -2950,6 +2950,9 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   planning, other points, the navigation, reroutes and a lost route keep the send; the next route needs a new one.
   Unsent, the phone tells the watch there is nothing (also clearing what a killed session left). The send's time
   names it (`navigationId`); a route an older phone app publishes without it counts as nothing on the watch.
+- Any built route on foot or by bicycle can be sent, also one that starts elsewhere than at the user. While none is
+  built, or it is built again, the button is off: a tap is never without an answer (`WatchDataSource.hasRoute` on the
+  iPhone, `isBuilt` on Android).
 - With "Show on watch" the start of a navigation is a send too, each start a new one, also of a route sent by hand
   before. Planning sends nothing, and a reroute, edited points or the same state again are no start. Following a track
   is a navigation. Turned on during a navigation it sends that one at once; turned off, what is shown stays till its
@@ -3077,6 +3080,8 @@ Turn "Show on watch" on and start a walk on the phone: on the watch at once, wit
 the face. Plan only, or start by car: nothing. Start it while the watch records a walk: the walk goes on, and after it
 the menu has the route. Hide it on the watch and let the phone reroute: still hidden. Send a walk by hand and change it
 to cycling on the phone: gone for a moment, then there again.
+Plan a walk from another place than yours and send it: "Sent", and the watch shows it. Start it on the phone, "OK" to
+planning it from your location: the watch has the new line without another send.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 
