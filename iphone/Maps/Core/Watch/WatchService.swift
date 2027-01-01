@@ -313,7 +313,7 @@ final class WatchService: NSObject {
         MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
       return [:]
-    case .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed, .alive:
+    case .hideNavigation, .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed, .alive:
       return [:]
     }
   }

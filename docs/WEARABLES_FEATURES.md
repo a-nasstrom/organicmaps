@@ -2965,7 +2965,7 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
 - On Wear OS the phone opens the map at such a start (`WatchApp.openMap`, a link `om-watch://<application id>/map`
   that carries nothing else), by an urgent broadcast to the watch's companion app: a plain one waits for up to two
   minutes while that app sleeps. It makes no second map and ends nothing: an outing goes on, an open menu stays open.
-  Over the watch face or another app our map comes up; with a dark screen it is there when the wrist is raised.
+  Over the watch face or another app our map comes up; a dark screen lights up with it.
 - Shown on the watch, it stays so until the send ends, the user hides it or something replaces it (a direction). While
   the phone plans it again it has no line: nothing is drawn, and it is back with the line, guided if the phone started
   meanwhile. A route lost on the way leaves the panel and the icon as they are; going on with the watch waits for its
@@ -2984,6 +2984,14 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
+- Apple Watch tells the iPhone what the user hides ("Hide on watch", the cross, a stop the iPhone did not hear) and what
+  the watch goes on with by itself (`hideNavigation`, `navigation.hide`, with the send's name): the iPhone navigates on.
+  Out of reach, it hears it later; an older iPhone app ignores it. "Later" and a send of the switch that finds the watch
+  busy are not told: the route is only put off.
+- A touch on the iPhone's Live Activity in the Smart Stack opens our app on the watch (watchOS 11.1;
+  `WKSupportsLiveActivityLaunchAttributeTypes` names that one only, not the track recording's) and shows the phone's
+  route, also one put off before, as the touch is the user's own wish. With an outing of the watch's own, a planned
+  route, a direction or points being put the app comes up as it is.
 - While the phone navigates the map follows the position, whether its route came so or was shown whole before the
   start.
 - On Wear OS the watch stays with the map while the phone guides what it shows, as in an outing of its own: after the
@@ -3012,8 +3020,9 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
 
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 
-watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation), `OrganicMapsWatchApp.swift`
-(`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`, `automaticPhoneRouteArrived`),
+watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation, tellHidden),
+`OrganicMapsWatchApp.swift` (`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`,
+`automaticPhoneRouteArrived`, `hidePhoneRoute`, `openPhoneRoute`),
 `StopPhoneButton`, the question in `RootScreen`, `PhoneMapsScreen`; the iPhone's `WatchService.swift` (`sendRoute`,
 `WatchNavigationSwitch`), the route preview's watch button (`NavigationDashboardViewController`) and the settings' row
 (`RootSettingsInteractor`).

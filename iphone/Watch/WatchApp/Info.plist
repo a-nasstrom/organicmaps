@@ -41,6 +41,10 @@
 	<array>
 		<string>workout-processing</string>
 	</array>
+	<key>WKSupportsLiveActivityLaunchAttributeTypes</key>
+	<array>
+		<string>WatchNavigationLiveActivityAttributes</string>
+	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(IPHONE_APP_BUNDLE_ID)</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>

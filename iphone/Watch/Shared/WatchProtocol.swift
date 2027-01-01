@@ -37,6 +37,10 @@ enum WatchProtocol {
     /// Stop, and the watch's time of sending it in milliseconds since 1970 (`StopRequest`). Another navigation,
     /// started meanwhile, goes on; a stop older than `stopAcceptAge` is dropped. An empty reply.
     case stopNavigation = "navigation.stop"
+    /// Watch -> phone with `[Int64]`: the `navigationId` the user hid on the watch, or that the watch goes on with by
+    /// itself. The phone navigates on and takes its Live Activity away. A message, or user info delivered later when
+    /// the phone is out of reach; an older phone ignores both.
+    case hideNavigation = "navigation.hide"
     /// Phone -> watch user info with `[String]`, map ids whose file transfer failed on the phone's side: the watch
     /// tells the map did not come. Only the sending side learns of a failed transfer.
     case mapTransferFailed = "maps.failed"
