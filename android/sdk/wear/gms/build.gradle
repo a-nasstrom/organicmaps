@@ -13,6 +13,10 @@ dependencies {
   implementation project(':libs:wear-protocol-gms')
   implementation project(':sdk:wear:core')
 
+  implementation(libs.androidx.wear.remote) {
+    // It asks for play-services-basement 18.10, which requires minSdk 23; what it calls is in ours.
+    exclude group: 'com.google.android.gms'
+  }
   implementation libs.google.gms.wearable
 
   testImplementation libs.androidx.junit

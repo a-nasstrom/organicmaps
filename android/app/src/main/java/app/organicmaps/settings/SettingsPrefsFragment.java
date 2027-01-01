@@ -32,10 +32,12 @@ import app.organicmaps.sdk.util.NetworkPolicy;
 import app.organicmaps.sdk.util.PowerManagment;
 import app.organicmaps.sdk.util.SharedPropertiesUtils;
 import app.organicmaps.sdk.util.log.LogsManager;
+import app.organicmaps.sdk.wear.WearBridge;
 import app.organicmaps.util.ThemeSwitcher;
 import app.organicmaps.util.Utils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.Locale;
+import kotlin.Unit;
 
 public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements LanguagesFragment.Listener
 {
@@ -71,6 +73,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     initBookmarksBackupPrefsCallbacks();
     initScreenSleepEnabledPrefsCallbacks();
     initShowOnLockScreenPrefsCallbacks();
+    initShowOnWatchPrefsCallbacks();
     initNightNavigationPrefsCallbacks();
   }
 
@@ -117,6 +120,7 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
     updateVoiceInstructionsPrefsSummary();
     updateRoutingSettingsPrefsSummary();
     updateMapLanguageCodeSummary();
+    updateShowOnWatchPrefsVisibility();
   }
 
   @Override
@@ -497,6 +501,29 @@ public class SettingsPrefsFragment extends BaseXmlSettingsFragment implements La
       Config.setShowOnLockScreenEnabled(newVal);
       Utils.showOnLockScreen(newVal, requireActivity());
       return true;
+    });
+  }
+
+  private void initShowOnWatchPrefsCallbacks()
+  {
+    final Preference pref = getPreference(getString(R.string.pref_show_on_watch));
+
+    ((TwoStatePreference) pref).setChecked(Config.isShowOnWatchEnabled());
+    pref.setOnPreferenceChangeListener((preference, newValue) -> {
+      final boolean newVal = (Boolean) newValue;
+      Config.setShowOnWatchEnabled(newVal);
+      WearBridge.setShowsOnWatch(newVal);
+      return true;
+    });
+  }
+
+  // Only with a paired watch that has the app, in reach now or not.
+  private void updateShowOnWatchPrefsVisibility()
+  {
+    WearBridge.findWatchApp(isFound -> {
+      if (isAdded())
+        getPreference(getString(R.string.pref_show_on_watch)).setVisible(isFound);
+      return Unit.INSTANCE;
     });
   }
 

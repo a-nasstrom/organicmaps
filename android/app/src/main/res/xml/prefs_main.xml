@@ -74,6 +74,11 @@
       android:title="@string/enable_show_on_lock_screen"
       android:summary="@string/enable_show_on_lock_screen_description"
       android:defaultValue="true" />
+    <SwitchPreferenceCompat
+      android:key="@string/pref_show_on_watch"
+      android:title="@string/watch_show_navigation"
+      android:summary="@string/watch_show_navigation_hint"
+      app:isPreferenceVisible="false" />
   </androidx.preference.PreferenceCategory>
   <androidx.preference.PreferenceCategory
     android:title="@string/prefs_group_maps_data">

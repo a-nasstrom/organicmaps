@@ -142,14 +142,16 @@ public class MwmApplication extends Application implements Application.ActivityL
     getMapsReadiness().runWhenReady(() -> {
       ThemeSwitcher.INSTANCE.synchronizeApplicationTheme();
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);
+      // The settings are read by now; no navigation starts before the maps are ready.
+      WearBridge.setShowsOnWatch(Config.isShowOnWatchEnabled());
     });
 
     DownloaderNotifier.createNotificationChannel(this);
     initNavigationService();
     // Navigation start/stop and the route, from the routing state owner so every trigger is covered (phone
     // UI, Android Auto, notification stop). They reach a paired Wear OS watch only after the user's "Send to
-    // watch" (WearBridge); no-op unless the Google Wear bridge is present. The initial publish clears what a
-    // force-killed session left on the watch.
+    // watch" or by the switch "Show on watch" (WearBridge); no-op unless the Google Wear bridge is present. The
+    // initial publish clears what a force-killed session left on the watch.
     RoutingController.get().addNavigationStateListener(WearBridge::publishNavigating);
     WearBridge.publishNavigating(RoutingController.get().isNavigating());
     RoutingController.get().addRouteListener(WatchRoute.INSTANCE::publish);

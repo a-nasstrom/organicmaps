@@ -1,4 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- Opens the map on the watch, from Android 6 on; no older phone is paired with Wear OS (WatchApp). -->
+  <uses-sdk tools:overrideLibrary="androidx.wear.remote.interactions,androidx.wear.core" />
 
   <!-- The watch's workouts written to Health Connect, when the user turns it on there (HealthRecords). -->
   <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />

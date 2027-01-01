@@ -8,9 +8,9 @@ import app.organicmaps.wear.protocol.WearRoute
 interface WearNavigationPublisher {
     /**
      * The state item at once: the mode, the route planned or followed (null when none is sent) and the id of what was
-     * sent (WearNavigationData.KEY_NAVIGATION_ID, 0 without it).
+     * sent (WearNavigationData.KEY_NAVIGATION_ID, 0 without it), by the switch or by the user (KEY_AUTOMATIC).
      */
-    fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long)
+    fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long, isAutomatic: Boolean)
 
     fun publish(details: WearNavigationDetails)
 

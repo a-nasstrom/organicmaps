@@ -52,6 +52,7 @@ internal class GmsWearNavigationPublisher(
     private var route: WearRoute? = null
 
     private var navigationId = 0L
+    private var isAutomatic = false
 
     // The watch takes the send as the phone's state only while this comes (WearNavigationData.KEY_SEEN_AT). The timer
     // stands still while the phone sleeps: a navigation renews it with its details too.
@@ -108,7 +109,7 @@ internal class GmsWearNavigationPublisher(
             }
     }
 
-    override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long) {
+    override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long, isAutomatic: Boolean) {
         requireMainThread()
         val newlyStarted = mode == WearNavigationMode.NAVIGATION && !delivery.isActive
         delivery.setMode(mode)
@@ -125,6 +126,7 @@ internal class GmsWearNavigationPublisher(
         this.mode = mode
         this.route = route
         this.navigationId = navigationId
+        this.isAutomatic = isAutomatic
         putState(isUrgent = true)
     }
 
@@ -140,6 +142,7 @@ internal class GmsWearNavigationPublisher(
             route,
             navigationId,
             System.currentTimeMillis(),
+            isAutomatic,
         )
         val request = dataMapRequest.asPutDataRequest()
         if (isUrgent) request.setUrgent()

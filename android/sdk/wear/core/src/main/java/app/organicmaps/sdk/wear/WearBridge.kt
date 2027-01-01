@@ -13,7 +13,12 @@ import app.organicmaps.wear.protocol.isForWatch
 object WearBridge {
     private val NO_OP =
         object : WearNavigationPublisher {
-            override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long) = Unit
+            override fun publish(
+                mode: WearNavigationMode,
+                route: WearRoute?,
+                navigationId: Long,
+                isAutomatic: Boolean,
+            ) = Unit
 
             override fun publish(details: WearNavigationDetails) = Unit
 
@@ -74,15 +79,42 @@ object WearBridge {
         publisher = implementation
     }
 
+    @Volatile private var watchApp: WearWatchApp? = null
+
+    fun register(implementation: WearWatchApp) {
+        watchApp = implementation
+    }
+
+    /** Whether a paired watch has the app, told on the main thread: the switch is there only then. */
+    @JvmStatic
+    fun findWatchApp(onAnswer: (Boolean) -> Unit) {
+        watchApp?.isInstalled(onAnswer) ?: onAnswer(false)
+    }
+
     // The phone's route and navigation reach the watch only after the user's "Send to watch" (the owner's decision
     // B3), from it until the route is closed on the phone or its way of travel becomes one the watches do not take: a
     // reroute, a failed one too, or other points keep it; the next route needs a new send. Main thread.
     private var navigating = false
     private var route: WearRoute? = null
 
+    // With the switch "Show on watch" the start of a navigation is a send too, each a new one, which ends with that
+    // navigation: planning sends nothing.
+    private var showsOnWatch = false
+    private var isSentBySwitch = false
+
+    /** The switch: turned on during a navigation it sends that one; turned off, what is sent stays till its end. */
+    @JvmStatic
+    fun setShowsOnWatch(isOn: Boolean) {
+        showsOnWatch = isOn
+        sendBySwitch()
+    }
+
     /** What was sent, by the time of the send: the watch names it in a stop; 0 when nothing is sent. Main thread. */
     var navigationId = 0L
         private set
+
+    private var isAutomatic = false
+    private var lastSend = 0L
 
     @JvmStatic
     val isSentToWatch: Boolean get() = navigationId != 0L
@@ -98,15 +130,35 @@ object WearBridge {
     @JvmStatic
     fun sendRouteToWatch(): Boolean {
         if (route == null) return false
-        navigationId = System.currentTimeMillis()
-        publishState()
+        newSend(isBySwitch = false)
         return true
+    }
+
+    // Once in a navigation; its route may come after its start.
+    private fun sendBySwitch(): Boolean {
+        if (!showsOnWatch || !navigating || isSentBySwitch || route == null) return false
+        newSend(isBySwitch = true)
+        watchApp?.openMap()
+        return true
+    }
+
+    private fun newSend(isBySwitch: Boolean) {
+        isAutomatic = isBySwitch
+        isSentBySwitch = isSentBySwitch || isBySwitch
+        // Two sends within a millisecond are two.
+        lastSend = maxOf(System.currentTimeMillis(), lastSend + 1)
+        navigationId = lastSend
+        publishState()
     }
 
     @JvmStatic
     fun publishNavigating(navigating: Boolean) {
         this.navigating = navigating
-        publishState()
+        if (!navigating) {
+            if (isAutomatic) endSend()
+            isSentBySwitch = false
+        }
+        if (!sendBySwitch()) publishState()
     }
 
     @JvmStatic
@@ -128,17 +180,22 @@ object WearBridge {
     fun publishRoute(route: WearRoute?, isRouteOpen: Boolean) {
         val isForWatch = route == null || route.router.isForWatch
         this.route = route.takeIf { isForWatch }
-        if (!isRouteOpen || !isForWatch) navigationId = 0L
-        publishState()
+        if (!isRouteOpen || !isForWatch) endSend()
+        if (!sendBySwitch()) publishState()
+    }
+
+    private fun endSend() {
+        navigationId = 0L
+        isAutomatic = false
     }
 
     // Unsent, the watch is told there is nothing: also what a killed session left there is cleared.
     private fun publishState() {
         if (isSentToWatch) {
             val mode = if (navigating) WearNavigationMode.NAVIGATION else WearNavigationMode.NORMAL
-            publisher.publish(mode, route, navigationId)
+            publisher.publish(mode, route, navigationId, isAutomatic)
         } else {
-            publisher.publish(WearNavigationMode.NORMAL, null, 0L)
+            publisher.publish(WearNavigationMode.NORMAL, null, 0L, isAutomatic = false)
         }
     }
 }
