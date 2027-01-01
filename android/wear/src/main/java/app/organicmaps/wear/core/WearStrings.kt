@@ -24,11 +24,11 @@ internal object WearStrings {
     @JvmStatic
     fun localizedString(key: String): String = string(key) ?: key
 
-    /** The decimal separator, then the grouping one. */
+    /** The decimal separator, then the grouping one in the next line: in the core either may be of several bytes. */
     @JvmStatic
     fun numberSeparators(language: String): String {
         val symbols = DecimalFormatSymbols.getInstance(Locale.forLanguageTag(language))
-        return "${symbols.decimalSeparator}${symbols.groupingSeparator}"
+        return "${symbols.decimalSeparator}\n${symbols.groupingSeparator}"
     }
 
     @SuppressLint("DiscouragedApi")
