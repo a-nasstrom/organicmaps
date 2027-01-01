@@ -98,6 +98,9 @@ internal class PhoneRoute(context: Context) :
      */
     var onArrived: (() -> Unit)? = null
 
+    /** Something is asked about first: what comes meanwhile is not taken in, also over a relaunch, until [takeIn]. */
+    var isHeld: () -> Boolean = { false }
+
     /** Counts the user's sends that came: each gives a tap on the wrist, the same route sent again too. */
     var arrivals by mutableIntStateOf(0)
         private set
@@ -338,7 +341,12 @@ internal class PhoneRoute(context: Context) :
         // The phone's state read: it is there.
         if (state != null) heard()
         onRead?.invoke()
-        if (memory.arrived(navigationKey, newRoute != null)) arrived()
+        takeIn()
+    }
+
+    /** What the phone sent arrives, when it is new to the watch and nothing holds it. */
+    fun takeIn() {
+        if (!isHeld() && memory.arrived(navigationKey, route != null)) arrived()
     }
 
     // The packets of the same send may be newer than its item.

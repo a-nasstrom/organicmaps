@@ -643,6 +643,9 @@ private fun RouteAlerts(state: AppState, navController: NavHostController) {
 @Composable
 private fun AccessNotes(state: AppState): Boolean {
     when {
+        // The workout a killed app left is asked about first.
+        state.navigator.recovery.asked != null -> return false
+
         state.isAskingLocation -> {
             // Refused for good, or the location is switched off: Continue opens the settings, the app's or the watch's.
             val (title, text) =
@@ -678,6 +681,8 @@ private fun AccessNotes(state: AppState): Boolean {
 // The question of Stop while the phone navigates, and the phone's answers.
 @Composable
 private fun PhoneDialogs(state: AppState) {
+    val holdsPhoneRoute = state.holdsPhoneRoute
+    LaunchedEffect(holdsPhoneRoute) { if (!holdsPhoneRoute) state.phoneRouteLetIn() }
     PhoneStopDialog(state)
     PhoneRouteOfferDialog(state)
     MessageDialog(state.phoneMessage) { state.phoneMessage = null }

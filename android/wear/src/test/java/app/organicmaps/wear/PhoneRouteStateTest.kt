@@ -202,6 +202,31 @@ class PhoneRouteStateTest {
         assertEquals(taps + 1, route.arrivals)
     }
 
+    /** Something is asked about first: the send arrives once, after it, also when the app was killed meanwhile. */
+    @Test
+    fun aHeldSendArrivesAfterwards() {
+        var isHeld = true
+        var arrived = 0
+        fun listen() {
+            route.isHeld = { isHeld }
+            route.onArrived = { ++arrived }
+        }
+        listen()
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        route.takeIn()
+        assertEquals(0, arrived)
+        route.pause()
+        route = PhoneRoute(app)
+        listen()
+        route.resume()
+        idle()
+        assertEquals(0, arrived)
+        isHeld = false
+        route.takeIn()
+        route.takeIn()
+        assertEquals(1, arrived)
+    }
+
     /** Lost on the way: the phone navigates on, and ends it on the watch's word. */
     @Test
     fun theNavigationGoesOnWithoutALine() {

@@ -2115,12 +2115,20 @@ Rules:
 - The question can tell a navigation from a free recording (C0-3): the journal's header knows which it was
   (`WatchWorkout.isFree`, `SessionNative.nativeIsFree`; `RecoveredWorkout.isNavigation`, `Recovered.isNavigation`).
   The wording itself comes with the screens (wave 3).
+- This question is the first of all, before the location's and any other. What the phone sent waits for the answer and
+  is taken in after it ([The phone's route](#the-phones-route)).
 - After Continue the map follows the position at once, at the journal's last position until the first fix comes,
   not at a spot saved earlier (C0-4).
 - A navigation's line is entered again at the first point ahead of the journaled progress within 25 m of the user
   (else the nearest in the window): a short loop or an out-and-back killed near its turn goes on along the right leg
   (`GetResumeIndex`). The followed route stays on the disk through a rebuild, so a second kill does not lose it; it
   waits for the map's router after the launch.
+- Killed on the approach to the route's start, it is led by the approach again: along a track, a trail or the phone's
+  route by the whole line, by the roads through the start. So it is with "Approach in the workout" on and off: on, the
+  workout goes on with what it measured and waits for nothing. Whether the start is reached yet is kept with the
+  followed route (`isOnApproach`), written again as the start is reached or the line joined on the way: after that there
+  is no way back to it. A file without it tells no more than the journal: only a workout that waits for the start is on
+  the approach. That the phone was on the way along the route is kept too (`isUnderWay`): "Off the route" stays so.
 - An [other way](#other-ways) chosen is built again as that way: the roads known when it was found are in the file of the
   followed route (`knownRoads`: for each map the time it was built, its name and the parts of its features). Those of a
   map gone or replaced since are left out, and an older file has none: then the usual way comes.
@@ -2130,14 +2138,15 @@ Rules:
 - The summary's road types and their lengths are of the way done: a jump of the position the workout did not
   count (a step over 500 m) is not matched to the roads (C0-5, `map_matching::MatchTrack`).
 
-Core: `WorkoutSession::Recover`, `GetResumeLine`, `map_matching::MatchTrack`.
+Core: `WorkoutSession::Recover`, `GetResumeCourse`, `GetResumeLine`, `map_matching::MatchTrack`.
 
-watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel.follow(from:)`.
+watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `FollowedRoute`, `MapModel.follow(from:)`.
 
-Wear OS: `RouteRecovery.kt` (`check`, `resume`), `MapModel.followFrom`.
+Wear OS: `RouteRecovery.kt` (`check`, `resume`), `FollowedRoute.kt`, `MapModel.followFrom`.
 
-Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
-recoveries in `guidance_simulation_tests.cpp`, `OtherWays_ChosenHolds`.
+Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`, `ResumedOnTheApproach`),
+`WorkoutRoute_ResumeCourse`, `MapMatching_JumpIsNoPiece`, the recoveries in `guidance_simulation_tests.cpp`,
+`OtherWays_ChosenHolds`, `FollowedRouteTest.kt`, `NavigatorLocationTest.kt`.
 
 ## Other ways
 
@@ -2983,6 +2992,12 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   The watch idle on the map shows it at once. Guiding its own route, recording a workout (also a free one) or with a
   screen over the map, the watch asks with a tap on the wrist: "Route from phone", Accept or Later. Accept ends the
   watch's own as its Stop does (the summary saved and shown), then shows the phone's; Later keeps it in the menu.
+- A send, of the user or of the switch, waits while the watch asks about the workout a killed app left or counts down to
+  one of its own, and is taken in after that by the same rules: shown, asked about, or in the menu only. It counts as
+  new until then, also over one more kill (`holdsPhoneRoute`). On watchOS it waits for every other question over the map
+  and for the summary too, and they wait for its own: the system's alert closes the sheet under it unanswered.
+- A launch before the phone's state is read does not count as the phone ending its route (watchOS, `phoneRouteInView`):
+  the send taken in or hidden before a kill stays so.
 - A sent route is the phone's state only while the phone says so: it writes the time on it with every change and at
   least every 10 min (`KEY_SEEN_AT`, `seenAt`; the send's own time from an older phone), and its packets count too.
   Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
@@ -3076,7 +3091,8 @@ the watch app there, open its map), `WatchMapsSource`, `WatchMaps` and `WatchReq
 
 Tests: `phone_route_tests.cpp` (the line taken over: on it, far from it, an out-and-back),
 `RouteBuilder_PhoneRouteApproachRealMap`, `NavigatorPlannedTest` (`thePhonesRouteIsTakenOverWithItsApproach`),
-`PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
+`PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteOrderTest.kt` (a send after a kill of the watch app),
+`PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
 `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes; the switch's sends), `WatchAppTest.kt`,
@@ -3101,6 +3117,13 @@ planning it from your location: the watch has the new line without another send.
 Send a walk that begins 400 m from you and tap the green button: the green dashes along the streets to its start, "To
 the start", the whole walk after them. Let the phone navigate, go 85 m off its line and go on with the watch: the dashes
 lead back to the line beside you, no "Route start" there.
+Record a walk, kill the watch app, send a route from the phone and open the watch app: "Continue" first. After Continue
+the phone's route is asked about, after Delete it is on the map; with "Show on watch" there is no question, after
+Continue it is in the menu.
+Go towards the start of a sent walk with "Approach in the workout" on, kill the watch app before it and tap Continue:
+the dashes to the start again, the way and the time go on. The same by the roads from a marked start. Killed after the
+start: along the route, no way back.
+Follow a sent route on the Apple Watch, kill the watch app and tap Continue: the same send is not asked about again.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 

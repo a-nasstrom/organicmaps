@@ -133,19 +133,19 @@ std::vector<ms::LatLon> GetResumeLine(std::vector<ms::LatLon> const & line, doub
   return rest;
 }
 
-ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads, bool waitsForRoute,
-                             double passedMeters, ms::LatLon const & user)
+ResumeCourse GetResumeCourse(std::vector<ms::LatLon> const & line, bool byRoads, bool isOnApproach, double passedMeters,
+                             ms::LatLon const & user)
 {
   ResumeCourse course;
   course.m_byRoads = byRoads;
   if (byRoads)
   {
-    if (waitsForRoute && !line.empty())
+    if (isOnApproach && !line.empty())
       course.m_start = line.front();
     return course;
   }
-  course.m_hasApproach = waitsForRoute;
-  course.m_line = waitsForRoute ? line : GetResumeLine(line, passedMeters, user);
+  course.m_hasApproach = isOnApproach;
+  course.m_line = isOnApproach ? line : GetResumeLine(line, passedMeters, user);
   return course;
 }
 

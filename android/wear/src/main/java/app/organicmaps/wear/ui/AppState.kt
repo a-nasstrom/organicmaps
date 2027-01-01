@@ -483,6 +483,18 @@ internal class AppState(
     var isOfferingPhoneRoute by mutableStateOf(false)
         private set
 
+    /**
+     * Answered before anything the phone sent: the workout a killed app left, and the countdown of a new one. The send
+     * waits and is taken in after it by the usual rules. As AppModel.holdsPhoneRoute on watchOS.
+     */
+    val holdsPhoneRoute: Boolean get() = navigator.recovery.asked != null || navigator.countdown.isRunning
+
+    /** Nothing holds the phone's route any more. */
+    fun phoneRouteLetIn() {
+        phoneRoute.takeIn()
+        phoneRouteChanged()
+    }
+
     /** A route the user sent from the phone arrived: shown when the watch is free, asked about otherwise. */
     fun phoneRouteArrived() {
         awaitsMap = false
@@ -512,7 +524,6 @@ internal class AppState(
     // A recording with the phone's route on its map already goes on with it.
     private val isBusyForPhoneRoute: Boolean
         get() = navigator.phase != Navigator.Phase.IDLE || navigator.route != null ||
-            navigator.recovery.asked != null || navigator.countdown.isRunning ||
             (navigator.workout.isRunning && !isShowingPhoneRoute) || direction.isSet || draft.isOpen ||
             model.picking.isActive
 
@@ -616,7 +627,7 @@ internal class AppState(
         if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false
         // Nothing sent: what waited for it as the app opened is not due; the next send arrives as such.
         if (phoneRoute.navigationKey == 0L) showsWhenNavigating = false
-        if (showsWhenNavigating && phoneRoute.route != null) {
+        if (showsWhenNavigating && phoneRoute.route != null && !holdsPhoneRoute) {
             showsWhenNavigating = false
             if (isFreeForPhoneRoute()) showPhoneRoute() else phoneRouteShown()
         } else {

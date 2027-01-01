@@ -390,7 +390,10 @@ internal class Navigator(
     fun didReachRouteStart() {
         // The way to the route's start is not its part (as watchOS without "approach in workout").
         workout.didReachRouteStart(model.lastLocation)
-        route?.let { renderer.setRoute(it.line, FloatArray(0), it.parts(course.routeName(destination))) }
+        route?.let {
+            renderer.setRoute(it.line, FloatArray(0), it.parts(course.routeName(destination)))
+            recovery.didReachRouteStart(it)
+        }
     }
 
     /** The route or its approach built again from the user on the way. */
