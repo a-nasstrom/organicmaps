@@ -7,6 +7,8 @@ import Foundation
 enum WatchProtocol {
   /// Bump only for incompatible changes: new optional fields need no bump.
   static let version = 1
+  /// What a touch on the navigation's Live Activity opens: the iPhone its map, the watch the phone's route.
+  static let navigationLink = URL(string: "om://navigation")!
 
   enum Key {
     static let version = "version"
@@ -37,6 +39,10 @@ enum WatchProtocol {
     /// Stop, and the watch's time of sending it in milliseconds since 1970 (`StopRequest`). Another navigation,
     /// started meanwhile, goes on; a stop older than `stopAcceptAge` is dropped. An empty reply.
     case stopNavigation = "navigation.stop"
+    /// Watch -> phone with `[Int64]`: the `navigationId` the user hid on the watch, or that the watch goes on with by
+    /// itself. The phone navigates on and takes its Live Activity away. A message, or user info delivered later when
+    /// the phone is out of reach; an older phone ignores both.
+    case hideNavigation = "navigation.hide"
     /// Phone -> watch user info with `[String]`, map ids whose file transfer failed on the phone's side: the watch
     /// tells the map did not come. Only the sending side learns of a failed transfer.
     case mapTransferFailed = "maps.failed"
@@ -213,6 +219,16 @@ struct WatchDistance: Codable, Equatable {
 
   var value: Double
   var unit: Unit
+
+  /// In meters, whatever the unit the phone sent.
+  var meters: Double {
+    switch unit {
+    case .meters: value
+    case .kilometers: value * 1000
+    case .feet: value * 0.3048
+    case .miles: value * 1609.344
+    }
+  }
 }
 
 /// The same values as `RouteTurnDirection` in the iPhone app.

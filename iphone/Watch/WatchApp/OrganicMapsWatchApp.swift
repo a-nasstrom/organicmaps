@@ -24,7 +24,10 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.downloader)
         .environmentObject(app.draft)
         .onOpenURL { url in
-          if let link = WidgetLink(url) {
+          // A touch on the iPhone's Live Activity in the Smart Stack.
+          if url == WatchProtocol.navigationLink {
+            app.openPhoneRoute()
+          } else if let link = WidgetLink(url) {
             app.open(link)
           }
         }
@@ -675,6 +678,16 @@ final class AppModel: ObservableObject {
     phoneRouteChanged(phone.routeState.navigationKey)
   }
 
+  /// When the user touched the iPhone's Live Activity: the iPhone's state may be read only after it.
+  private var phoneRouteAskedAt = Date.distantPast
+  private static let askedPhoneRouteWait: TimeInterval = 10
+
+  /// The user's own wish to see the iPhone's navigation: shown also when it was put off before.
+  func openPhoneRoute() {
+    phoneRouteAskedAt = .now
+    phoneRouteInView()
+  }
+
   /// What the iPhone sent came, went or changed (by its key). A new one arrives: shown when the watch is free,
   /// asked about otherwise; one already taken in is shown again as the app comes up, unless the user hid it.
   private func phoneRouteChanged(_ key: Int64) {
@@ -687,6 +700,14 @@ final class AppModel: ObservableObject {
       return
     }
     guard WKApplication.shared().applicationState != .background, phone.routeState.polyline != nil else { return }
+    let isAsked = Date.now.timeIntervalSince(phoneRouteAskedAt) < Self.askedPhoneRouteWait
+    if isAsked, !isBusyForPhoneRoute {
+      phoneRouteAskedAt = .distantPast
+      defaults.set(key, forKey: Self.seenRouteKey)
+      path.removeAll()
+      showPhoneRoute()
+      return
+    }
     isOfferingPhoneRoute = isOfferingPhoneRoute && phone.asksAboutSend
     let isHidden = defaults.object(forKey: Self.hiddenRouteKey) as? Int64 == key
     if defaults.object(forKey: Self.seenRouteKey) as? Int64 != key {
@@ -724,7 +745,7 @@ final class AppModel: ObservableObject {
     // Its iPhone silent for an hour: in the menu.
     guard phone.isSendCurrent else { return }
     if isBusyForPhoneRoute {
-      hidePhoneRoute()
+      putOffPhoneRoute()
     } else if isMapInView {
       showPhoneRoute()
     } else {
@@ -756,7 +777,7 @@ final class AppModel: ObservableObject {
   /// Not now: reachable from the menu until the phone ends it, not shown again by itself.
   func declinePhoneRoute() {
     isOfferingPhoneRoute = false
-    hidePhoneRoute()
+    putOffPhoneRoute()
   }
 
   /// Nothing the user does is dropped for the phone's route: no workout (a free recording keeps the phase idle), no
@@ -766,8 +787,14 @@ final class AppModel: ObservableObject {
       phone.isSendCurrent
   }
 
-  /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
+  /// Hidden by the user, on the watch only: the phone keeps it, without its Live Activity.
   func hidePhoneRoute() {
+    putOffPhoneRoute()
+    phone.routeState.navigationId.map(phone.tellHidden)
+  }
+
+  /// Not shown again by itself while it lasts.
+  private func putOffPhoneRoute() {
     isPhoneRouteTaken = false
     phoneRouteAwaitsMap = false
     let key = phone.routeState.navigationKey
@@ -781,12 +808,13 @@ final class AppModel: ObservableObject {
 
   /// Hidden here at once, and stopped on the phone as by its own Stop.
   func stopPhoneNavigation() {
-    hidePhoneRoute()
+    putOffPhoneRoute()
     guard let id = phone.routeState.navigationId else { return }
     Task {
       do {
         try await phone.stopNavigation(id)
       } catch {
+        phone.tellHidden(id)
         // A slow answer from an iPhone that did stop: nothing to tell.
         isPhoneStopUnreachable = phone.tellsStopUnreachable(id)
       }
@@ -799,13 +827,19 @@ final class AppModel: ObservableObject {
   /// route, a walk or a ride by its kind).
   func followPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
-    navigator.onNextStart = { [weak self] in self?.isPhoneRouteTaken = false }
+    let id = phone.routeState.navigationId
+    let leavePhone = { [weak self] in
+      guard let self, isPhoneRouteTaken else { return }
+      isPhoneRouteTaken = false
+      id.map(phone.tellHidden)
+    }
+    navigator.onNextStart = leavePhone
     // Also when the iPhone is lost: what it had left last is searched forward from.
     navigator.takeOver(phoneRoute: polyline, name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
                        metersLeft: phone.details?.remainingDistance?.meters, from: map.myLocation)
     if !navigator.isBuilding {
       navigator.onNextStart = nil
-      isPhoneRouteTaken = false
+      leavePhone()
     }
   }
 

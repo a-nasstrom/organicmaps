@@ -41,9 +41,12 @@ final class WatchService: NSObject {
   /// Says that what the user sent lasts (`WatchRouteState.seenAt`). It stands still while the app is suspended: a
   /// navigation renews it with its positions too.
   private var renewal: Timer?
+  /// The navigation sent to the watch in its Smart Stack; nil where there is none.
+  private var activity: WatchNavigationActivityRule?
 
   @objc func start() {
     guard session == nil, WCSession.isSupported() else { return }
+    startActivity()
     let session = WCSession.default
     session.delegate = self
     session.activate()
@@ -201,6 +204,7 @@ final class WatchService: NSObject {
       sendRouteState()
     }
     updateHeartbeat()
+    updateActivity()
     if let details {
       sendDetails(details)
     }
@@ -237,10 +241,39 @@ final class WatchService: NSObject {
     }
     guard heartbeat == nil else { return }
     heartbeat = Timer.scheduledTimer(withTimeInterval: WatchProtocol.aliveInterval, repeats: true) { [weak self] _ in
+      self?.updateActivity()
       guard let self, canSend, let session, session.isReachable,
             let message = try? WatchProtocol.message(.alive, [String]()) else { return }
       session.sendMessage(message, replyHandler: nil)
     }
+  }
+
+  private func startActivity() {
+    guard #available(iOS 18.0, *), !ProcessInfo.processInfo.isiOSAppOnMac else { return }
+    activity = WatchNavigationActivityRule(activity: WatchNavigationLiveActivity(),
+                                           turnName: { WatchDataSource.text(turn: $0.rawValue, roundaboutExit: $1 ?? 0) })
+    NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil,
+                                           queue: .main) { [weak self] _ in self?.activity?.end() }
+  }
+
+  /// With every position, and with the heartbeat while there is none.
+  private func updateActivity() {
+    guard let activity else { return }
+    let isNavigating = RoutingManager.routingManager.isOnRoute || MWMRouter.isResumingNavigation()
+    let state = UIApplication.shared.applicationState
+    activity.update(.init(sendId: canSend && isNavigating ? sentId : nil,
+                          details: routeState.details,
+                          isBicycle: routeState.routerType == .bicycle,
+                          isPhoneAppInFront: state == .active,
+                          isPhoneAppBehind: state == .background,
+                          isWatchAppInFront: session?.isReachable == true))
+  }
+
+  /// Hidden on the watch, or gone on with by the watch itself: the navigation stays here, its Live Activity goes.
+  private func hideActivity(_ message: [String: Any]) {
+    guard let id = WatchProtocol.payload([Int64].self, of: message)?.first else { return }
+    activity?.hide(id)
+    updateActivity()
   }
 
   private func sendDetails(_ details: WatchNavigationDetails) {
@@ -312,6 +345,9 @@ final class WatchService: NSObject {
       if stop.navigationId == routeState.navigationId, RoutingManager.routingManager.isOnRoute {
         MWMNavigationDashboardManager.shared().stopRoutingButtonDidTap()
       }
+      return [:]
+    case .hideNavigation:
+      hideActivity(message)
       return [:]
     case .routeState, .navigationDetails, .pushBookmarks, .mapTransferFailed, .alive:
       return [:]
@@ -402,6 +438,12 @@ extension WatchService: WCSessionDelegate {
         replyHandler([WatchProtocol.Key.error: error.localizedDescription])
       }
     }
+  }
+
+  /// What the watch could not tell at once.
+  func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+    guard WatchProtocol.kind(of: userInfo) == .hideNavigation else { return }
+    DispatchQueue.main.async { self.hideActivity(userInfo) }
   }
 
   func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
