@@ -224,7 +224,7 @@ final class NavigationControlView: SolidTouchView {
   func onNavigationInfoUpdated(_ info: MWMNavigationDashboardEntity) {
     navigationInfo = info
     guard isVisible else { return }
-    sendToWatchButton.isHidden = !WatchService.shared.canSendRoute
+    updateSendToWatchButton()
     let routingNumberAttributes: [NSAttributedString.Key: Any] =
       [
         NSAttributedString.Key.foregroundColor: UIColor.blackPrimaryText,
@@ -304,6 +304,7 @@ final class NavigationControlView: SolidTouchView {
 
   @IBAction
   private func extendAction() {
+    updateSendToWatchButton()
     isExtended = !isExtended
     refreshDiminishTimer()
   }
@@ -329,6 +330,12 @@ final class NavigationControlView: SolidTouchView {
     if WatchService.shared.sendRoute() {
       Toast.show(withText: L("watch_list_sent"))
     }
+    updateSendToWatchButton()
+  }
+
+  private func updateSendToWatchButton() {
+    sendToWatchButton.isHidden = !WatchService.shared.canSendRoute
+    sendToWatchButton.isEnabled = WatchDataSource.hasRoute
   }
 
   @IBAction

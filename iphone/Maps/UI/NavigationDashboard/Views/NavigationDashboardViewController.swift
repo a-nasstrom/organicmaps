@@ -412,6 +412,9 @@ final class NavigationDashboardViewController: UIViewController {
     impactGenerator.impactOccurred()
     if WatchService.shared.sendRoute() {
       Toast.show(withText: L("watch_list_sent"))
+    } else {
+      // The watch app or the route is gone since the button was drawn.
+      sendToWatchButton.isEnabled = false
     }
   }
 
@@ -619,6 +622,8 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
     bookmarksButton.isHidden = isFollowTrackPlanning
     saveRouteAsTrackButton.isHidden = isFollowTrackPlanning
     sendToWatchButton.isHidden = !WatchService.shared.canSendRoute
+    // At the start of a planning the core may still have the route before it.
+    sendToWatchButton.isEnabled = viewModel.dashboardState != .planning && WatchDataSource.hasRoute
     let actionWidthPriority: UILayoutPriority = isFollowTrackPlanning ? .defaultHigh : .required
     for constraint in actionButtonWidthConstraints where constraint.priority != actionWidthPriority {
       constraint.isActive = false
@@ -644,7 +649,6 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
       transportTransitStepsView.setNavigationInfo(nil)
       updateElevationProfile(with: nil, activePointDistance: nil)
       saveRouteAsTrackButton.isEnabled = viewModel.isSaveRouteAsTrackEnabled
-      sendToWatchButton.isEnabled = false
       navigationControlView.isVisible = false
 
     case .prepare, .ready, .planning:
@@ -661,7 +665,6 @@ extension NavigationDashboardViewController: NavigationDashboard.Rendering {
       settingsBadge.isHidden = !viewModel.routingOptions.hasOptions
       settingsBadge.number = viewModel.routingOptions.enabledOptionsCount
       saveRouteAsTrackButton.isEnabled = viewModel.isSaveRouteAsTrackEnabled
-      sendToWatchButton.isEnabled = viewModel.dashboardState == .ready
       navigationControlView.isVisible = false
 
     case .hidden:

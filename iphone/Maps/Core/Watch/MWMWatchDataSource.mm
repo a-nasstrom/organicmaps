@@ -132,16 +132,18 @@ NSData * ToLatLonData(Points const & points)
 
 @implementation MWMWatchDataSource
 
-+ (NSData *)routePolyline
++ (BOOL)hasRoute
 {
   auto const & rm = GetFramework().GetRoutingManager();
-  if (!rm.IsRoutingActive() || !rm.IsRouteBuilt() || !rm.RoutingSession().GetRoute())
-    return nil;
-  auto const & points = rm.GetRoutePolyline().GetPoints();
-  if (points.size() < 2)
-    return nil;
+  // A route that does not start at the user's position is RouteNoFollowing, which IsRouteBuilt() leaves out.
+  return (rm.IsRouteBuilt() || rm.RoutingSession().IsNoFollowing()) && rm.IsRouteValid();
+}
 
-  return ToLatLonData(Simplify(points));
++ (NSData *)routePolyline
+{
+  if (!self.hasRoute)
+    return nil;
+  return ToLatLonData(Simplify(GetFramework().GetRoutingManager().GetRoutePolyline().GetPoints()));
 }
 
 + (nullable MWMWatchMapFile *)mapFile:(platform::LocalCountryFile const &)file name:(std::string const &)name

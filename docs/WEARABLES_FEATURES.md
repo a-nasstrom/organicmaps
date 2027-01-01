@@ -2935,21 +2935,24 @@ History: W5.1.
 What the user sees: the phone's settings have "Show on watch" ("On foot and by bicycle", off by default) in the group
 "Navigation", there only with a watch that has the app. On, a navigation on foot or by bicycle started on the phone is
 on the watch without a question; on Wear OS our map opens there by itself, on Apple Watch a tile with the next turn
-comes to the Smart Stack and a touch on it opens our map. Without the switch nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
-button of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when a
-watch with the app is there and the route is on foot or by bicycle). Then the watch's menu has "Route from phone": its
-route on the watch's map and the [card](#the-one-card-over-the-map) whose green button follows it with the watch's own
-guidance. While the phone navigates what it sent, the panel has its next turn and what is left, and nothing else is over
-the map: a tap on the panel opens the menu, "Go on with the watch" and "Stop" at its top; while the watch records they
-are on the outing's pages. Maps > From phone lists the maps downloaded on the phone with their sizes: a tap brings one,
-marked on its way, then on the watch. A track or a bookmark list opened on the phone goes over with the list's "Send to
-watch" (Bookmark lists).
+comes to the Smart Stack and a touch on it opens our map. Without the switch nothing comes to the watch by itself. The
+user plans a route on the phone and taps the watch button of the route preview ("Send to watch", next to Save on Android
+and to Save as track on the iPhone; shown when a watch with the app is there and the route is on foot or by bicycle).
+Then the watch's menu has "Route from phone": its route on the watch's map and the [card](#the-one-card-over-the-map)
+whose green button follows it with the watch's own guidance. While the phone navigates what it sent, the panel has its
+next turn and what is left, and nothing else is over the map: a tap on the panel opens the menu, "Go on with the watch"
+and "Stop" at its top; while the watch records they are on the outing's pages. Maps > From phone lists the maps
+downloaded on the phone with their sizes: a tap brings one, marked on its way, then on the watch. A track or a bookmark
+list opened on the phone goes over with the list's "Send to watch" (Bookmark lists).
 
 Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-01: but with the phone's switch):
 - The phone publishes its route and navigation only after the send, until the route is closed on the phone: its
   planning, other points, the navigation, reroutes and a lost route keep the send; the next route needs a new one.
   Unsent, the phone tells the watch there is nothing (also clearing what a killed session left). The send's time
   names it (`navigationId`); a route an older phone app publishes without it counts as nothing on the watch.
+- Any built route on foot or by bicycle can be sent, also one that starts elsewhere than at the user. While none is
+  built, or it is built again, the button is off: a tap is never without an answer (`WatchDataSource.hasRoute` on the
+  iPhone, `isBuilt` on Android).
 - With "Show on watch" the start of a navigation is a send too, each start a new one, also of a route sent by hand
   before. Planning sends nothing, and a reroute, edited points or the same state again are no start. Following a track
   is a navigation. Turned on during a navigation it sends that one at once; turned off, what is shown stays till its
@@ -3077,6 +3080,8 @@ Turn "Show on watch" on and start a walk on the phone: on the watch at once, wit
 the face. Plan only, or start by car: nothing. Start it while the watch records a walk: the walk goes on, and after it
 the menu has the route. Hide it on the watch and let the phone reroute: still hidden. Send a walk by hand and change it
 to cycling on the phone: gone for a moment, then there again.
+Plan a walk from another place than yours and send it: "Sent", and the watch shows it. Start it on the phone, "OK" to
+planning it from your location: the watch has the new line without another send.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 
