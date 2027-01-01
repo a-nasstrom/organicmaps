@@ -257,7 +257,8 @@ with both forms. In a pause the arrow of a roundabout is smaller: the exit's num
 beside each other.
 
 watchOS: the mark is 44 points on the 40 mm, larger with the screen, clear of the roundest corner, the Ultra's. It is
-under the bar of the top buttons, whose empty place takes its taps. `MinimalPanelView.swift`, `MapScreen`, `MapModel`
+under the bar of the top buttons, whose empty place takes its taps: of its own width, since after a return to the map
+the bar would leave 10 points of it. `MinimalPanelView.swift`, `MapScreen`, `MapModel`
 (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as "WatchPanelForm". The dimmed screen is the same with both
 forms.
 
@@ -271,6 +272,8 @@ off it, built again; no GPS; a pause by the user and an auto-pause (stand for ha
 menu and a place opened from the search, with their cross: the mark stays where it is; a route planned on the way; a
 notice of two lines without a route: the position is seen under it; a tap on the mark's middle and edges opens the
 cards, one on the map beside and under it moves nothing and opens nothing; the clock with the sign of no iPhone, Arabic.
+After each return to the map, twice in a row, the mark's middle and the usual panel's top still open the cards: from the
+cards, the menu, a sheet, a question, the place's dial and the wrist down; without an outing the menu's button opens it.
 
 Regression checks: a route planned, a trail and a point asked for during a recording: the mark, its tap, the cross (the position
 is seen beside the panel), the start, all without a jump of the map; on the 40 mm and the Ultra: a walk and a ride, on a
