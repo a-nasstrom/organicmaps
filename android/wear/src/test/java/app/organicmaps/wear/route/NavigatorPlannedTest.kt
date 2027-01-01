@@ -691,9 +691,9 @@ class NavigatorPlannedTest {
         val again =
             Navigator(application, renderer, model, mock(TurnTaps::class.java), mock(VoiceGuide::class.java), workout)
         `when`(model.myPosition()).thenReturn(null)
-        again.resumeRecovered()
-        assertTrue(again.isWaitingToResume)
-        assertArrayEquals(first.line, again.recoveredLine, 0f)
+        again.recovery.resume()
+        assertTrue(again.recovery.isWaiting)
+        assertArrayEquals(first.line, again.recovery.line, 0f)
     }
 
     private fun calls(of: Any, name: String) = mockingDetails(of).invocations.count { it.method.name == name }

@@ -2131,7 +2131,7 @@ Core: `WorkoutSession::Recover`, `GetResumeLine`, `map_matching::MatchTrack`.
 
 watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel.follow(from:)`.
 
-Wear OS: `Navigator.checkRecovery`, `resumeRecovered`, `MapModel.followFrom`.
+Wear OS: `RouteRecovery.kt` (`check`, `resume`), `MapModel.followFrom`.
 
 Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
 recoveries in `guidance_simulation_tests.cpp`, `OtherWays_ChosenHolds`.

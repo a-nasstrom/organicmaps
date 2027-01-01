@@ -29,7 +29,7 @@ internal sealed interface Outing {
             val workout = navigator.workout
             val standing = Standing.of(workout)
             return when {
-                navigator.recovered != null -> None
+                navigator.recovery.asked != null -> None
 
                 navigator.phase == Navigator.Phase.NAVIGATING -> {
                     val guide = navigator.guide

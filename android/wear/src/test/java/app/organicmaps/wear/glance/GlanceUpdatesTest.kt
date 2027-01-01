@@ -3,6 +3,7 @@ package app.organicmaps.wear.glance
 import app.organicmaps.wear.route.FaceContent
 import app.organicmaps.wear.route.Guide
 import app.organicmaps.wear.route.Navigator
+import app.organicmaps.wear.route.RouteRecovery
 import app.organicmaps.wear.route.RouteType
 import app.organicmaps.wear.route.Workout
 import java.time.Duration
@@ -29,6 +30,7 @@ class GlanceUpdatesTest {
     private val navigator = mock(Navigator::class.java).also {
         `when`(it.workout).thenReturn(workout)
         `when`(it.guide).thenReturn(mock(Guide::class.java))
+        `when`(it.recovery).thenReturn(mock(RouteRecovery::class.java))
         `when`(it.type).thenReturn(RouteType.PEDESTRIAN)
         `when`(it.phase).thenReturn(Navigator.Phase.IDLE)
     }

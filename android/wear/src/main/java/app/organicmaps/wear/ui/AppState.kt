@@ -511,9 +511,10 @@ internal class AppState(
 
     // A recording with the phone's route on its map already goes on with it.
     private val isBusyForPhoneRoute: Boolean
-        get() = navigator.phase != Navigator.Phase.IDLE || navigator.route != null || navigator.recovered != null ||
-            navigator.countdown.isRunning || (navigator.workout.isRunning && !isShowingPhoneRoute) ||
-            direction.isSet || draft.isOpen || model.picking.isActive
+        get() = navigator.phase != Navigator.Phase.IDLE || navigator.route != null ||
+            navigator.recovery.asked != null || navigator.countdown.isRunning ||
+            (navigator.workout.isRunning && !isShowingPhoneRoute) || direction.isSet || draft.isOpen ||
+            model.picking.isActive
 
     /** The watch's own navigation or workout ends as by its Stop (its summary saved and shown), then the phone's. */
     fun acceptPhoneRoute() {
@@ -635,7 +636,7 @@ internal class AppState(
     // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.
     private fun drawPhoneRoute() {
         // The watch's own route, or a recovered navigation's line until its route is rebuilt (S11), stays drawn.
-        if (navigator.route != null || navigator.recoveredLine != null) {
+        if (navigator.route != null || navigator.recovery.line != null) {
             drawnPhoneRoute = null
             return
         }
