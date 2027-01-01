@@ -368,14 +368,21 @@ UNIT_CLASS_TEST(TestRawGenerator, MiniRoundabout)
   BuildFB("./data/test_data/osm/mini_roundabout.osm", mwmName, false /* makeWorld */);
 
   size_t roadsCount = 0;
+  size_t namedCount = 0;
   ForEachFB(mwmName, [&](feature::FeatureBuilder const & fb)
   {
     if (fb.HasType(roadType))
+    {
       ++roadsCount;
+      if (fb.GetName() == "Road1")
+        ++namedCount;
+    }
   });
 
   // Splitted on 3 parts + 4 created roundabouts.
   TEST_EQUAL(roadsCount, 4 + 3, ());
+  // All parts of the road keep its name.
+  TEST_EQUAL(namedCount, 3, ());
 
   // Prepare features data source.
   BuildFeatures(mwmName);

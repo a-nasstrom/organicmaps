@@ -165,10 +165,10 @@ bool MiniRoundaboutTransformer::AddRoundaboutToRoad(RoundaboutUnit const & round
     auto surrogateRoad = CreateSurrogateRoad(roundaboutOnRoad, roundaboutCircle, road, itPointUpd);
     if (surrogateRoad.size() < 2)
       return false;
-    auto fbSurrogateRoad = CreateFb(std::move(surrogateRoad), roundaboutOnRoad.m_roadId);
-    for (auto const & t : roundaboutOnRoad.m_roadTypes)
-      fbSurrogateRoad.AddType(t);
 
+    // Both parts keep the types, name, ref and metadata of the road.
+    auto fbSurrogateRoad = roundaboutOnRoad.m_road;
+    fbSurrogateRoad.AssignPoints(std::move(surrogateRoad));
     newRoads.push_back(std::move(fbSurrogateRoad));
   }
 
@@ -257,7 +257,7 @@ void MiniRoundaboutTransformer::ProcessRoundabouts(std::function<void(feature::F
       // Since we obtain |feature| pointer on element from |fbsRoads| above, we can't allow reallocation of this vector.
       // If this CHECK will fire someday, just increase kReserveSize constant.
       CHECK_LESS(fbsRoads.size(), kReserveSize, ());
-      if (!AddRoundaboutToRoad({wayId, center, feature->GetTypes()}, circlePlain, road, fbsRoads))
+      if (!AddRoundaboutToRoad({center, *feature}, circlePlain, road, fbsRoads))
         continue;
 
       feature->AssignPoints(std::move(road));
