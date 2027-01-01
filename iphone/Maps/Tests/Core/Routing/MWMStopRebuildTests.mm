@@ -7,6 +7,7 @@
 #import "MWMNavigationDashboardManager.h"
 #import "MWMRouter.h"
 #import "MWMRoutingManager.h"
+#import "MWMWatchDataSource.h"
 #import "MapViewController.h"
 
 #import <objc/runtime.h>
@@ -149,13 +150,14 @@
     UIButton * button = (UIButton *)view;
     for (NSString * action in [button actionsForTarget:dashboard forControlEvent:UIControlEventTouchUpInside])
     {
-      if (![@[@"didTapStartRouteButton", @"didTapSaveRouteAsTrackButton"] containsObject:action])
+      if (![@[@"didTapStartRouteButton", @"didTapSaveRouteAsTrackButton", @"didTapSendToWatchButton"]
+              containsObject:action])
         continue;
       [found addObject:action];
       XCTAssertEqual(button.isEnabled, enabled, @"%@", action);
     }
   }
-  XCTAssertEqual(found.count, 2U);
+  XCTAssertEqual(found.count, 3U);
 }
 
 - (void)testAddingStopsResumesNavigationAndSavesTheUpdatedItinerary
@@ -338,6 +340,30 @@
   [self waitForRouteReadyAfter:^{ [MWMRouter reverseRoute]; }];
   XCTAssertFalse(MWMRouter.isOnRoute);
   XCTAssertEqual(MWMNavigationDashboardManager.sharedManager.state, MWMNavigationDashboardStateReady);
+}
+
+- (void)testARouteFromAnotherPlaceCanBeSentToTheWatch
+{
+  XCTAssertTrue(MWMWatchDataSource.hasRoute);
+  MWMRoutePoint * start = [[MWMRoutePoint alloc] initWithCGPoint:CGPointMake(1.5, 1.5)
+                                                           title:@"Start"
+                                                        subtitle:nil
+                                                            type:MWMRoutePointTypeStart
+                                               intermediateIndex:0];
+  [self waitForRouteReadyAfter:^{
+    [MWMRouter buildFromPoint:start bestRouter:NO];
+    // Not the line of the route before.
+    XCTAssertFalse(MWMWatchDataSource.hasRoute);
+    XCTAssertNil(MWMWatchDataSource.routePolyline);
+  }];
+  XCTAssertTrue(GetFramework().GetRoutingManager().RoutingSession().IsNoFollowing());
+  XCTAssertTrue(MWMWatchDataSource.hasRoute);
+  XCTAssertNotNil(MWMWatchDataSource.routePolyline);
+  [self checkRouteActionsEnabled:YES];
+
+  [MWMRouter stopRouting];
+  XCTAssertFalse(MWMWatchDataSource.hasRoute);
+  XCTAssertNil(MWMWatchDataSource.routePolyline);
 }
 
 - (void)testCarPlayHandoffClearsPendingPhoneResume

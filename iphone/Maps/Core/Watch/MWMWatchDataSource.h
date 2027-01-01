@@ -41,6 +41,9 @@ NS_SWIFT_NAME(WatchTrackInfo)
 NS_SWIFT_NAME(WatchDataSource)
 @interface MWMWatchDataSource : NSObject
 
+/// A route is built, wherever it starts; not while it is built or built again.
+@property(class, nonatomic, readonly) BOOL hasRoute;
+
 /// The built route, simplified to about a meter, as interleaved latitude and longitude 32-bit floats;
 /// nil when there is no route.
 + (nullable NSData *)routePolyline;

@@ -134,9 +134,7 @@ final class WatchService: NSObject {
   /// "Send to Apple Watch" in the route preview; false without a built route on foot or by bicycle or a watch with the
   /// app.
   @objc func sendRoute() -> Bool {
-    guard canSendRoute, RoutingManager.routingManager.isRoutingActive, WatchDataSource.routePolyline() != nil else {
-      return false
-    }
+    guard canSendRoute, WatchDataSource.hasRoute else { return false }
     newSend(isAutomatic: false)
     updateRoute(polylineChanged: true)
     return true
@@ -157,7 +155,7 @@ final class WatchService: NSObject {
     }
     let isSent = navigationSwitch.sends(isOn: Settings.showOnWatchEnabled(), isNavigating: isNavigating,
                                         hasRoute: routing.isOnRoute && Self.isForWatch(routing.type) &&
-                                          WatchDataSource.routePolyline() != nil)
+                                          WatchDataSource.hasRoute)
     if isSent {
       newSend(isAutomatic: true)
     }
