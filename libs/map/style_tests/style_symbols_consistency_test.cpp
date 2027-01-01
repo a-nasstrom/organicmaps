@@ -5,6 +5,8 @@
 #include "indexer/drawing_rules.hpp"
 #include "indexer/map_style_reader.hpp"
 
+#include "platform/platform.hpp"
+
 #include "base/logging.hpp"
 
 #include "coding/parse_xml.hpp"
@@ -49,11 +51,23 @@ StringSet GetSymbolsSetFromDrawingRule()
   return symbols;
 }
 
-StringSet GetSymbolsSetFromResourcesFile(std::string_view density)
+// The watches' styles are drawn with sets of their own, of one density (wearable::GetSymbolsFolder).
+std::string GetWatchSymbolsFile(MapStyle mapStyle)
+{
+  switch (mapStyle)
+  {
+  case MapStyleOutdoorsWatchLight: return "symbols_watch/light/symbols.xml";
+  case MapStyleOutdoorsWatchDark: return "symbols_watch/dark/symbols.xml";
+  case MapStyleOutdoorsNeonBlue: return "symbols_watch/neon/symbols.xml";
+  case MapStyleOutdoorsRoadster: return "symbols_watch/roadster/symbols.xml";
+  default: return {};
+  }
+}
+
+StringSet GetSymbolsSetFromResourcesFile(ReaderPtr<Reader> const & reader)
 {
   StringSet symbols;
   SymbolsXmlParsingDispatcher dispatcher(symbols);
-  ReaderPtr<Reader> reader = GetStyleReader().GetResourceReader("symbols.xml", density);
   ReaderSource<ReaderPtr<Reader>> source(reader);
   ParseXML(source, dispatcher);
   return symbols;
@@ -70,9 +84,9 @@ UNIT_TEST(Test_SymbolsConsistency)
   {
     StringSet const drawingRuleSymbols = GetSymbolsSetFromDrawingRule();
 
-    for (std::string_view density : densities)
+    auto const check = [&](std::string_view density, ReaderPtr<Reader> const & reader)
     {
-      StringSet const resourceStyles = GetSymbolsSetFromResourcesFile(density);
+      StringSet const resourceStyles = GetSymbolsSetFromResourcesFile(reader);
 
       std::vector<std::string> missed;
       std::set_difference(drawingRuleSymbols.begin(), drawingRuleSymbols.end(), resourceStyles.begin(),
@@ -85,7 +99,13 @@ UNIT_TEST(Test_SymbolsConsistency)
         LOG(LINFO, ("Symbols mismatch: style", mapStyle, ", density", density, ", missed", missed));
         res = false;
       }
-    }
+    };
+
+    if (std::string const file = GetWatchSymbolsFile(mapStyle); !file.empty())
+      check("watch", GetPlatform().GetReader(file));
+    else
+      for (std::string_view density : densities)
+        check(density, GetStyleReader().GetResourceReader("symbols.xml", density));
   });
 
   TEST(res, ());
