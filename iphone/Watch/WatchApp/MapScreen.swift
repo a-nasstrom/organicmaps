@@ -34,8 +34,14 @@ struct RootScreen: View {
             })
   }
 
+  /// One question at a time, the system keeps no other: the workout a killed app left is asked about first; the
+  /// iPhone's route waits for all (AppModel.holdsPhoneRoute), and they for it once it is asked about.
+  private var mayAsk: Bool {
+    navigator.recovered == nil && !app.isOfferingPhoneRoute
+  }
+
   private var isShowingError: Binding<Bool> {
-    Binding(get: { navigator.errorKey != nil }, set: { isShown in
+    Binding(get: { navigator.errorKey != nil && mayAsk }, set: { isShown in
       if !isShown {
         navigator.errorKey = nil
       }
@@ -89,7 +95,7 @@ struct RootScreen: View {
     }
     // Before the system's requests, whatever screen asked: the position at the first start, Health and the motion
     // when a workout needs them, one after the other.
-    .questionSheet(isPresented: Binding(get: { workout.isAskingHealth }, set: {
+    .questionSheet(isPresented: Binding(get: { workout.isAskingHealth && mayAsk }, set: {
       if !$0 {
         workout.answerHealth(allow: false)
       }
@@ -116,7 +122,7 @@ struct RootScreen: View {
         }
       }
     }
-    .questionSheet(isPresented: Binding(get: { model.isAskingLocation }, set: {
+    .questionSheet(isPresented: Binding(get: { model.isAskingLocation && mayAsk }, set: {
       if !$0 {
         model.answerLocation(allow: false)
       }
@@ -124,7 +130,8 @@ struct RootScreen: View {
       AccessNote(image: "location.fill", color: palette.action, title: L("watch_location_access_title"),
                  text: L("watch_location_access_text"), answer: model.answerLocation)
     }
-    .questionSheet(isPresented: $model.isTellingLocationOff) {
+    .questionSheet(isPresented: Binding(get: { model.isTellingLocationOff && mayAsk },
+                                        set: { model.isTellingLocationOff = $0 })) {
       // Nothing to choose: told once.
       let isSwitchedOff = model.isLocationSwitchedOff
       QuestionScreen(image: "location.slash.fill", color: palette.accent,
@@ -144,7 +151,7 @@ struct RootScreen: View {
         model.tellLocationOffIfDenied()
       }
     }
-    .questionSheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth }, set: {
+    .questionSheet(isPresented: Binding(get: { model.isAskingMotion && !workout.isAskingHealth && mayAsk }, set: {
       if !$0 {
         model.answerMotion(allow: false)
       }
@@ -154,7 +161,7 @@ struct RootScreen: View {
     }
     // Instead of the route that needs them: the maps to download, the route built when they are there. Over
     // the overview too, where another way of travel is chosen.
-    .questionSheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true },
+    .questionSheet(isPresented: Binding(get: { navigator.missingMaps?.blocksRoute == true && mayAsk },
                                         set: {
                                           if !$0 {
                                             navigator.dismissMissingMaps()
@@ -185,6 +192,11 @@ struct RootScreen: View {
       Text(app.phone.sentRouteSummary)
     }
     .coversMap(app.isOfferingPhoneRoute)
+    .onChange(of: app.holdsPhoneRoute) { _, holds in
+      if !holds {
+        app.phoneRouteLetIn()
+      }
+    }
     // The sensors and the frames follow what the user sees.
     .onChange(of: scenePhase, initial: true) {
       updateScreen()

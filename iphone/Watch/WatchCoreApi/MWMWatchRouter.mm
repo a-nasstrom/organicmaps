@@ -2161,12 +2161,12 @@ static_assert(static_cast<NSInteger>(wearable::start_countdown::Tap::Strong) == 
 
 + (MWMWatchResumeCourse *)resumeCourseOfLine:(NSArray<NSNumber *> *)latLons
                                      byRoads:(BOOL)byRoads
-                               waitsForRoute:(BOOL)waitsForRoute
+                                isOnApproach:(BOOL)isOnApproach
                                 passedMeters:(double)passedMeters
                                         user:(CLLocationCoordinate2D)user
 {
   return [[MWMWatchResumeCourse alloc]
-      initWithCourse:wearable::GetResumeCourse(ToLatLons(latLons), byRoads, waitsForRoute, passedMeters,
+      initWithCourse:wearable::GetResumeCourse(ToLatLons(latLons), byRoads, isOnApproach, passedMeters,
                                                ms::LatLon(user.latitude, user.longitude))];
 }
 

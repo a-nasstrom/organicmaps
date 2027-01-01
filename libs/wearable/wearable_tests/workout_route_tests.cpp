@@ -284,7 +284,7 @@ UNIT_TEST(WorkoutRoute_ResumeCourse)
   ms::LatLon const a(46.62, 14.30), b(46.63, 14.30), c(46.63, 14.32);
   ms::LatLon const user(46.625, 14.30005);
   // By the roads: built again from the user, as a reroute; killed on the approach, through the route's start.
-  auto course = GetResumeCourse({a, b, c}, true /* byRoads */, false /* waitsForRoute */, 500, user);
+  auto course = GetResumeCourse({a, b, c}, true /* byRoads */, false /* isOnApproach */, 500, user);
   TEST(course.m_byRoads, ());
   TEST(!course.m_start, ());
   TEST(course.m_line.empty(), ());
@@ -299,5 +299,10 @@ UNIT_TEST(WorkoutRoute_ResumeCourse)
   course = GetResumeCourse({a, b, c}, false, true, 0, user);
   TEST(course.m_hasApproach, ());
   TEST_EQUAL(course.m_line, std::vector<ms::LatLon>({a, b, c}), ());
+  // Killed on the approach the nearest point of the line is not where it is entered: neither of a track nor of a
+  // phone's route under way, whose line begins where the user comes back to it.
+  course = GetResumeCourse({a, b, c}, false, true, 0, c);
+  TEST(course.m_hasApproach, ());
+  TEST_EQUAL(course.m_line.front(), a, ());
 }
 }  // namespace workout_route_tests

@@ -2334,7 +2334,7 @@ UNIT_TEST(GuidanceSimulation_ArrivesAfterTheWholeRound)
     line.push_back(mercator::ToLatLon(point.GetPoint()));
   auto const user = Offset(3, 3000);
   auto const course =
-      GetResumeCourse(line, false /* byRoads */, false /* waitsForRoute */, 500, mercator::ToLatLon(user));
+      GetResumeCourse(line, false /* byRoads */, false /* isOnApproach */, 500, mercator::ToLatLon(user));
   TEST(!course.m_hasApproach, ());
   std::vector<m2::PointD> rest;
   for (auto const & point : course.m_line)

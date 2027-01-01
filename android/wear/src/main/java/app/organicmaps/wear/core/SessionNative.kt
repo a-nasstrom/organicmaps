@@ -246,7 +246,7 @@ internal object SessionNative {
     external fun nativeResumeCourse(
         latLons: FloatArray,
         byRoads: Boolean,
-        waitsForRoute: Boolean,
+        isOnApproach: Boolean,
         passedMeters: Double,
         userLat: Double,
         userLon: Double,

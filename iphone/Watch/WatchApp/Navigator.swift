@@ -1907,6 +1907,7 @@ final class Navigator: ObservableObject {
     recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
     routeBreaks = pendingRoute?.breaks ?? []
     recoveredLine = pendingRoute?.line
+    recoveredApproach = pendingRoute.flatMap { $0.isOnApproach == true ? $0.approach : nil }
     if let pendingRoute, lastLocation != nil {
       resume(route: pendingRoute)
     }
@@ -1981,9 +1982,11 @@ final class Navigator: ObservableObject {
         return
       }
     }
-    // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6).
+    // The core's decision (wearable::GetResumeCourse), with the stops not passed yet (review 2 P1-6). A file from before
+    // it was kept does not tell of the approach: then only a workout that waits for the start does.
+    let isOnApproach = route.isOnApproach == true || activity?.waitsForRoute == true
     let course = WatchWorkout.resumeCourse(line: line,
-                                           byRoads: route.isRoads, waitsForRoute: activity?.waitsForRoute == true,
+                                           byRoads: route.isRoads, isOnApproach: isOnApproach,
                                            passedMeters: core?.passedMeters?.doubleValue ?? 0,
                                            user: lastLocation.coordinate)
     if course.byRoads {
@@ -1992,14 +1995,15 @@ final class Navigator: ObservableObject {
       }
       build(to: Destination(name: route.name, coordinate: CLLocationCoordinate2D(latitude: finish.0, longitude: finish.1),
                             type: route.type, outingName: route.outingName, backMark: route.backMark),
-            from: lastLocation, stops: stopsLeft, knownRoads: route.knownRoads)
+            from: planningStart, stops: stopsLeft, knownRoads: route.knownRoads)
     } else {
       let line = WatchPolyline(latLons: stride(from: 0, to: course.line.count - 1, by: 2).map {
         (course.line[$0].doubleValue, course.line[$0 + 1].doubleValue)
       })
       // Its line begins where the user chose to enter it: never entered anew at its nearest point (review 9 P1-4).
       follow(track: [line], name: route.name, type: route.type, from: lastLocation, approach: course.hasApproach,
-             fromStart: true, outingName: route.outingName, backMark: route.backMark, isNamed: false)
+             fromStart: true, outingName: route.outingName, backMark: route.backMark, isNamed: false,
+             isUnderWay: route.isUnderWay == true)
       if phase == .building {
         stops = stopsLeft
       }
@@ -2017,7 +2021,8 @@ final class Navigator: ObservableObject {
     FollowedRoute(type: destination.type, name: destination.name, line: route, stops: stops,
                   isRoads: !isFollowingTrack, entersAtNearest: entersAtNearest, approach: approach,
                   breaks: routeBreaks.isEmpty ? nil : routeBreaks, outingName: destination.outingName,
-                  backMark: destination.backMark, isStartMarked: wasStartMarked, knownRoads: knownRoads)
+                  backMark: destination.backMark, isStartMarked: wasStartMarked, knownRoads: knownRoads,
+                  isOnApproach: isOnApproach, isUnderWay: isUnderWay)
       .save(to: Self.followedURL)
     guard resetsProgress else { return }
     followedLength = zip(route.latLons, route.latLons.dropFirst()).reduce(0) {
@@ -3016,6 +3021,9 @@ final class Navigator: ObservableObject {
       addToCore(location)
       workout.beginCollecting()
     }
+    // A recovery does not lead back to the start.
+    isOnApproach = false
+    keepFollowed(resetsProgress: false)
   }
 
   private var routeStartedTask: Task<Void, Never>?
@@ -3201,10 +3209,14 @@ struct FollowedRoute: Codable {
   /// `WatchRouter.knownRoads` of another way than the usual one: built anew without them the route turns back to it;
   /// nil in files from before it was kept.
   var knownRoads: String?
+  /// Its start not reached yet, whether the workout waits for it or not; nil in files from before it was kept.
+  var isOnApproach: Bool?
+  /// `Navigator.isUnderWay`; nil in files from before it was kept.
+  var isUnderWay: Bool?
 
   init(type: WatchRouteType, name: String, line: WatchPolyline, stops: [Stop], isRoads: Bool, entersAtNearest: Bool,
        approach: WatchPolyline?, breaks: [Double]?, outingName: String?, backMark: Int?, isStartMarked: Bool,
-       knownRoads: String) {
+       knownRoads: String, isOnApproach: Bool, isUnderWay: Bool) {
     routeType = type.rawValue
     self.name = name
     self.line = line
@@ -3217,6 +3229,8 @@ struct FollowedRoute: Codable {
     self.backMark = backMark
     self.isStartMarked = isStartMarked
     self.knownRoads = knownRoads
+    self.isOnApproach = isOnApproach
+    self.isUnderWay = isUnderWay
   }
 
   var isRoads: Bool { roads ?? false }

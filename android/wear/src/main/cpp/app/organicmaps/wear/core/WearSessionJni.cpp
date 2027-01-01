@@ -297,10 +297,10 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_wear_core_SessionNative_nativePas
 // How a recovered navigation goes on (wearable::GetResumeCourse), see FollowedRoute.resumeCourse in Kotlin for the
 // layout: by the roads, through a start, its lat and lon, with an approach, then the line's lat, lon pairs.
 JNIEXPORT jfloatArray JNICALL Java_app_organicmaps_wear_core_SessionNative_nativeResumeCourse(
-    JNIEnv * env, jclass, jfloatArray latLons, jboolean byRoads, jboolean waitsForRoute, jdouble passedMeters,
+    JNIEnv * env, jclass, jfloatArray latLons, jboolean byRoads, jboolean isOnApproach, jdouble passedMeters,
     jdouble userLat, jdouble userLon)
 {
-  auto const course = wearable::GetResumeCourse(session_jni::ToLatLons(env, latLons), byRoads, waitsForRoute,
+  auto const course = wearable::GetResumeCourse(session_jni::ToLatLons(env, latLons), byRoads, isOnApproach,
                                                 passedMeters, ms::LatLon(userLat, userLon));
   auto const start = course.m_start.value_or(ms::LatLon());
   std::vector<float> out = {course.m_byRoads ? 1.f : 0.f, course.m_start ? 1.f : 0.f, static_cast<float>(start.m_lat),

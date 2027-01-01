@@ -703,11 +703,17 @@ class NavigatorPlannedTest {
     fun thePhonesRouteIsTakenOverWithItsApproach() {
         shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         for ((left, title) in listOf(null to R.string.watch_to_start, 900.0 to R.string.watch_off_route)) {
+            navigator.includeApproachInWorkout(left != null)
             navigator.takeOver(floatArrayOf(46.61f, 14.30f, 46.63f, 14.31f), RouteType.PEDESTRIAN, "Phone", left)
             built(withApproach)
             assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
             assertSame(withApproach, navigator.route)
             assertEquals(title, navigator.toStartTitle)
+            // What a killed app goes on by: on the approach until the start, whether the workout counts it or not.
+            val kept = checkNotNull(followed).entry
+            assertEquals(true to (left != null), kept.isOnApproach to kept.isUnderWay)
+            navigator.didReachRouteStart()
+            assertEquals(false, followed?.entry?.isOnApproach)
             navigator.cancel()
         }
     }

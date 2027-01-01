@@ -585,19 +585,19 @@ UNIT_TEST(WatchBridge_HandOverAndResumeAreTheCore)
   }
   for (BOOL const byRoads : {NO, YES})
   {
-    for (BOOL const waits : {NO, YES})
+    for (BOOL const isOnApproach : {NO, YES})
     {
       MWMWatchResumeCourse * course = [MWMWatchWorkout resumeCourseOfLine:ToNumbers(line)
                                                                   byRoads:byRoads
-                                                            waitsForRoute:waits
+                                                             isOnApproach:isOnApproach
                                                              passedMeters:250
                                                                      user:coordinate];
-      auto const core = wearable::GetResumeCourse(line, byRoads, waits, 250, user);
-      TEST_EQUAL(static_cast<bool>(course.byRoads), core.m_byRoads, (byRoads, waits));
-      TEST_EQUAL(CLLocationCoordinate2DIsValid(course.start), core.m_start.has_value(), (byRoads, waits));
+      auto const core = wearable::GetResumeCourse(line, byRoads, isOnApproach, 250, user);
+      TEST_EQUAL(static_cast<bool>(course.byRoads), core.m_byRoads, (byRoads, isOnApproach));
+      TEST_EQUAL(CLLocationCoordinate2DIsValid(course.start), core.m_start.has_value(), (byRoads, isOnApproach));
       if (core.m_start)
         TEST(ms::LatLon(course.start.latitude, course.start.longitude).EqualDxDy(*core.m_start, 1e-12), ());
-      TEST_EQUAL(static_cast<bool>(course.hasApproach), core.m_hasApproach, (byRoads, waits));
+      TEST_EQUAL(static_cast<bool>(course.hasApproach), core.m_hasApproach, (byRoads, isOnApproach));
       TestSameLine(ToLatLons(course.line), core.m_line);
     }
   }
