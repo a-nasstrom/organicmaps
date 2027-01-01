@@ -587,7 +587,7 @@ struct PlannedRoute
 
 + (MWMWatchRoads)supportedRoadsFor:(MWMWatchRouteType)type
 {
-  return ToRoads(RoutingOptions::GetSupportedOptions(ToVehicle(type)));
+  return ToRoads(wearable::GetAvoidableRoads(ToVehicle(type)));
 }
 
 + (MWMWatchRoads)avoidedRoadsFor:(MWMWatchRouteType)type

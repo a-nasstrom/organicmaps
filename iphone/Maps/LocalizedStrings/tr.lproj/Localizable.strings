@@ -45,9 +45,6 @@
 "close" = "Kapat";
 "download" = "İndir";
 
-/* REMOVE THIS STRING AFTER REFACTORING */
-"continue_button" = "Sürdür";
-
 /* "Add new bookmark list" dialog title */
 "add_new_set" = "Yeni Liste Ekle";
 
@@ -886,11 +883,6 @@
 "editor_edits_sent_message" = "Notunuz OpenStreetMap'e gönderilecektir";
 "text_more_button" = "…daha fazla";
 "refresh" = "Yenile";
-
-/* iOS dialog for the case when recent track recording is on and the app comes back from background */
-"recent_track_background_dialog_title" = "En son seyahat edilen rotanızı kaydetmeyi devre dışı bırakmak istiyor musunuz?";
-"off_recent_track_background_button" = "Devre Dışı Bırak";
-"recent_track_background_dialog_message" = "Organic Maps, en son seyahat ettiğiniz rotayı kaydetmek için arka planda coğrafi konumunuzu kullanır.";
 "general_settings" = "Genel ayarlar";
 
 /* "traffic" as in road congestion */
@@ -1123,7 +1115,7 @@
 /* Button or menu item that shows a hidden imported polygon area (zone or region) of a bookmark list on the map */
 "show_area" = "Alanı göster";
 
-/* Main screen title "Map" displayed in the navigation back button's menu. */
+/* Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. */
 "map" = "Harita";
 
 /* Message for the bug report alert. */

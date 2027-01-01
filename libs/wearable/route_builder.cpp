@@ -116,6 +116,12 @@ std::unique_ptr<m4::Tree<NumMwmId>> MakeNumMwmTree(NumMwmIds const & numMwmIds,
 }
 }  // namespace
 
+RoutingOptions::RoadType GetAvoidableRoads(VehicleType type)
+{
+  auto const roads = RoutingOptions::GetSupportedOptions(type);
+  return type == VehicleType::Pedestrian ? roads & ~RoutingOptions::Dirty : roads;
+}
+
 RouteBuilder::RouteBuilder(DataSource & dataSource)
   : m_dataSource(dataSource)
   , m_traffic(std::make_unique<traffic::TrafficCache>())
@@ -669,16 +675,8 @@ RouterResultCode RouteBuilder::Build(VehicleType type, std::vector<m2::PointD> c
     // are not found on a map that is not there).
     if (code != RouterResultCode::Cancelled && !FindMissingMaps(checkpoints).empty())
       return RouterResultCode::NeedMoreMaps;
-  }
-  if (code == RouterResultCode::RouteNotFound)
-  {
-    // The way under a point may be cut off from the others (steps, the lanes of a bus station): to any near it.
-    m_router->SetOnWayRadius(0, 0);
-    m_delegate.SetTimeout(timeoutSeconds);
-    route = Calculate(checkpoints, m2::PointD::Zero() /* direction */, code);
-  }
-  if (!route)
     return code == RouterResultCode::NoError ? RouterResultCode::RouteNotFound : code;
+  }
   if (course)
     if (auto ahead = CalculateAhead(checkpoints, *course, *route))
       route = std::move(ahead);

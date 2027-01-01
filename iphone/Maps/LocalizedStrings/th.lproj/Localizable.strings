@@ -45,9 +45,6 @@
 "close" = "ปิด";
 "download" = "ดาวน์โหลด";
 
-/* REMOVE THIS STRING AFTER REFACTORING */
-"continue_button" = "ดำเนินการต่อ";
-
 /* "Add new bookmark list" dialog title */
 "add_new_set" = "เพิ่มชุดใหม่";
 
@@ -886,11 +883,6 @@
 "editor_edits_sent_message" = "บันทึกของคุณจะถูกส่งไปยัง OpenStreetMap";
 "text_more_button" = "…เพิ่มเติม";
 "refresh" = "อัปเดต";
-
-/* iOS dialog for the case when recent track recording is on and the app comes back from background */
-"recent_track_background_dialog_title" = "ปิดการใช้งานการบันทึกเส้นทางที่คุณเดินทางเมื่อเร็ว ๆ นี้?";
-"off_recent_track_background_button" = "ปิดการใช้งาน";
-"recent_track_background_dialog_message" = "Organic Maps ใช้ตำแหน่งทางภูมิศาสตร์ของคุณในพื้นหลังเพื่อบันทึกเส้นทางที่คุณเดินทางเมื่อเร็ว ๆ นี้";
 "general_settings" = "การตั้งค่าทั่วไป";
 
 /* "traffic" as in road congestion */
@@ -1123,7 +1115,7 @@
 /* Button or menu item that shows a hidden imported polygon area (zone or region) of a bookmark list on the map */
 "show_area" = "แสดงพื้นที่";
 
-/* Main screen title "Map" displayed in the navigation back button's menu. */
+/* Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. */
 "map" = "แผนที่";
 
 /* Message for the bug report alert. */

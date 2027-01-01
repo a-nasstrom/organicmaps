@@ -474,7 +474,8 @@ build_and_run.sh watchsimulator arm64 Release "Apple Watch Series 12 (46mm)" \
   watch simulator, `arm64` and `arm64_32` devices; the bench links for all three.
 - Loading classificator and drules takes 13 ms and about 16 MB; this is most of the memory.
 - `df::Stylist` compiles and works without `drape`, which confirms seam 1.
-- ICU data is 1.3 MB (`data/icudt78l.dat`); the whole bench binary with ICU code is 1.6 MB.
+- ICU data was 1.3 MB, 3.3 MB since ICU 79 (`data/icudt79l.dat`, letter orders added);
+  the whole bench binary with ICU code is 1.6 MB.
 - `arm64_32` adds 13 warnings in Organic Maps code about `uint64_t` narrowed to `size_t`, mostly file
   sizes and offsets in `coding` and `indexer/v2`. Harmless for maps under 4 GB; review before
   release.

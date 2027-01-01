@@ -117,7 +117,8 @@ double CalcEstimatedTimeToPass(double const distanceMeters, HighwayClass const h
 
 bool PathIsFakeLoop(RouteJunctions const & path)
 {
-  return path.size() == 2 && path[0] == path[1];
+  // An ending projected onto a segment's end is off it by the rounding of the coordinates.
+  return path.size() == 2 && path[0].GetPoint().EqualDxDy(path[1].GetPoint(), mercator::kPointEqualityEps);
 }
 
 double CalcRouteDistanceM(RouteJunctions const & junctions, uint32_t start, uint32_t end)

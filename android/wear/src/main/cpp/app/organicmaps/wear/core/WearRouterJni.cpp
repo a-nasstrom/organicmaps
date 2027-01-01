@@ -719,7 +719,7 @@ JNIEXPORT jobjectArray JNICALL Java_app_organicmaps_wear_core_RouterNative_nativ
 // The roads the way of travel can avoid, and those it avoids, as the watch apps' bits.
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeSupportedRoads(JNIEnv *, jclass, jint type)
 {
-  return router_jni::ToRoads(routing::RoutingOptions::GetSupportedOptions(wear::ToVehicle(router_jni::Type(type))));
+  return router_jni::ToRoads(wearable::GetAvoidableRoads(wear::ToVehicle(router_jni::Type(type))));
 }
 
 JNIEXPORT jint JNICALL Java_app_organicmaps_wear_core_RouterNative_nativeAvoidedRoads(JNIEnv *, jclass, jint type)

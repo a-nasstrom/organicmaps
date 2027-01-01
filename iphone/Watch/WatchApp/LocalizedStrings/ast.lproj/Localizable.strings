@@ -153,7 +153,7 @@
 "length" = "Llonxitú";
 "share_my_location" = "Compartir el mio allugamientu";
 "prefs_group_network" = "Rede";
-"prefs_group_route" = "Navigation";
+"prefs_group_route" = "Navegación";
 
 /* Setting name which enables or disables zoom buttons on the map screen. */
 "pref_zoom_title" = "“+” and “-” buttons on the map";
@@ -350,7 +350,7 @@
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
 "track_recording_title" = "Track Recording";
 
-/* Main screen title "Map" displayed in the navigation back button's menu. */
+/* Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. */
 "map" = "Mapa";
 
 

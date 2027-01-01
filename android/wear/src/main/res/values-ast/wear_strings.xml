@@ -69,6 +69,7 @@
     <string name="length">Llonxitú</string>
     <string name="share_my_location">Compartir el mio allugamientu</string>
     <string name="prefs_group_network">Rede</string>
+    <string name="prefs_group_route">Navegación</string>
     <string name="placepage_distance">Distancia</string>
     <string name="search_show_on_map">Ver nel mapa</string>
     <!-- Menu button -->
@@ -150,7 +151,7 @@
     <string name="button_layer_outdoor">Al aire llibre</string>
     <!-- Prompt to start recording a track. -->
     <string name="start_track_recording">Grabar trayeutu</string>
-    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <!-- Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. -->
     <string name="map">Mapa</string>
 
     <!-- SECTION: Uncategorized -->

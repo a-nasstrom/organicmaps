@@ -53,4 +53,30 @@
     <tag k="highway" v="residential" /><tag k="surface" v="asphalt" />
     <tag k="name" v="Hill exit" />
   </way>
+  <!-- A short track without a mapped surface and a paved detour 16 % longer. -->
+  <node id="31" lat="3" lon="1" />
+  <node id="32" lat="3" lon="1.01" />
+  <node id="33" lat="3" lon="1.02" />
+  <node id="34" lat="3.003" lon="1.015" />
+  <node id="35" lat="3" lon="1.03" />
+  <way id="30">
+    <nd ref="31" /><nd ref="32" />
+    <tag k="highway" v="residential" /><tag k="surface" v="asphalt" />
+    <tag k="name" v="Track approach" />
+  </way>
+  <way id="31">
+    <nd ref="32" /><nd ref="33" />
+    <tag k="highway" v="track" />
+    <tag k="name" v="Track shortcut" />
+  </way>
+  <way id="32">
+    <nd ref="32" /><nd ref="34" /><nd ref="33" />
+    <tag k="highway" v="residential" /><tag k="surface" v="asphalt" />
+    <tag k="name" v="Paved detour of the track" />
+  </way>
+  <way id="33">
+    <nd ref="33" /><nd ref="35" />
+    <tag k="highway" v="residential" /><tag k="surface" v="asphalt" />
+    <tag k="name" v="Track exit" />
+  </way>
 </osm>
