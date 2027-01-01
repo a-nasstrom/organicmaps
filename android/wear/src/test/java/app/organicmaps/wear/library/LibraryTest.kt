@@ -91,6 +91,42 @@ class LibraryTest {
         assertTrue(library.shownBookmarks.isEmpty())
     }
 
+    @Test
+    fun aHiddenListIsShownByWhatCameNotByWhatWent() {
+        val library = library()
+        library.save("Spring", 1.0, 2.0)
+        library.save("Peak", 3.0, 4.0)
+        library.saveTrack(listOf(floatArrayOf(1f, 2f, 1.1f, 2f)), "Walk")
+        val id = Library.MY_PLACES_ID
+        val removals = listOf<() -> Unit>(
+            { library.unsave(1.0, 2.0) },
+            { library.removeBookmark(id, 0) },
+            { library.removeTrack(id, 0) },
+        )
+        for (remove in removals) {
+            library.setVisible(id, false)
+            remove()
+            assertFalse(library.find(id)!!.isVisible)
+            assertFalse(library().find(id)!!.isVisible)
+        }
+        assertTrue(library.myPlaces.bookmarks.isEmpty() && library.myPlaces.tracks.isEmpty())
+        library.save("Spring", 1.0, 2.0)
+        assertTrue(library.find(id)!!.isVisible)
+        library.unsave(1.0, 2.0)
+        assertTrue(library().find(id)!!.isVisible)
+    }
+
+    @Test
+    fun myPlacesDeletedWhileHiddenAreShownWhenMadeAgain() {
+        val library = library()
+        library.save("Spring", 1.0, 2.0)
+        library.setVisible(Library.MY_PLACES_ID, false)
+        library.remove(Library.MY_PLACES_ID)
+        library.save("Peak", 3.0, 4.0)
+        assertTrue(library.find(Library.MY_PLACES_ID)!!.isVisible)
+        assertTrue(library().find(Library.MY_PLACES_ID)!!.isVisible)
+    }
+
     /** Read from the tracks kept, their rounding too: not after a deletion, nor for another line. */
     @Test
     fun aRouteIsSavedWhileATrackOfItsLineIsThere() {

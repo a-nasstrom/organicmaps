@@ -114,21 +114,23 @@ final class WatchLibrary: ObservableObject {
   }
 
   /// A list of the watch changed, under its own number: the watch's places are not matched by name with
-  /// the phone's lists, whose default one has the same name.
-  private func store(_ bookmarks: WatchBookmarks) {
+  /// the phone's lists, whose default one has the same name. What came to a list `shows` it on the map; one that lost
+  /// something stays as it was.
+  private func store(_ bookmarks: WatchBookmarks, shows: Bool = true) {
     do {
       try FileManager.default.createDirectory(at: bookmarksDirectory, withIntermediateDirectories: true)
       try WatchProtocol.encode(bookmarks).write(to: url(of: bookmarks.categoryId), options: .atomic)
     } catch {
       logger.error("Cannot save bookmarks: \(error.localizedDescription)")
     }
-    let collection = Collection(bookmarks: bookmarks, isVisible: true)
     if let index = collections.firstIndex(where: { $0.id == bookmarks.categoryId }) {
-      collections[index] = collection
+      collections[index].bookmarks = bookmarks
     } else {
-      collections.append(collection)
+      collections.append(Collection(bookmarks: bookmarks, isVisible: true))
     }
-    setVisible(true, collection: bookmarks.categoryId)
+    if shows {
+      setVisible(true, collection: bookmarks.categoryId)
+    }
   }
 
   func remove(collection id: UInt64) {
@@ -176,21 +178,21 @@ final class WatchLibrary: ObservableObject {
   func unsave(_ latitude: Double, _ longitude: Double) {
     var places = myPlaces
     places.bookmarks.removeAll { Self.isSame($0, latitude, longitude) }
-    store(places)
+    store(places, shows: false)
   }
 
   func removeBookmark(at index: Int, collection id: UInt64) {
     guard var bookmarks = collections.first(where: { $0.id == id })?.bookmarks,
           bookmarks.bookmarks.indices.contains(index) else { return }
     bookmarks.bookmarks.remove(at: index)
-    store(bookmarks)
+    store(bookmarks, shows: false)
   }
 
   func removeTrack(at index: Int, collection id: UInt64) {
     guard var bookmarks = collections.first(where: { $0.id == id })?.bookmarks,
           bookmarks.tracks.indices.contains(index) else { return }
     bookmarks.tracks.remove(at: index)
-    store(bookmarks)
+    store(bookmarks, shows: false)
   }
 
   /// A recorded way, as the phone saves a track recording: its stretches, the way not counted between them left out. Or
