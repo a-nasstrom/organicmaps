@@ -78,9 +78,9 @@ committing it. Nothing is written without the variable, which names the reposito
 real-map walk's line is built anew from the map:
 
 ```bash
-WEARABLE_REGENERATE_FIXTURE=$PWD OMIM_ROUTE_MAP=<path to Austria_Carinthia.mwm> build-claude/wearable_tests --filter='Parity_ExpectationsAreTheLiveRun|ResumeRealMap_GoesOn.*'
-WEARABLE_REGENERATE_FIXTURE=$PWD build-claude/wearable_tests --filter='WearBridge_Fixtures.*'
-WEARABLE_REGENERATE_FIXTURE=$PWD build-claude/wearable_tests --filter='SidePanel_FixtureIsTheCore|EnumNames.*'
+WEARABLE_REGENERATE_FIXTURE=$PWD OMIM_ROUTE_MAP=<path to Austria_Carinthia.mwm> build-<name>/wearable_tests --filter='Parity_ExpectationsAreTheLiveRun|ResumeRealMap_GoesOn.*'
+WEARABLE_REGENERATE_FIXTURE=$PWD build-<name>/wearable_tests --filter='WearBridge_Fixtures.*'
+WEARABLE_REGENERATE_FIXTURE=$PWD build-<name>/wearable_tests --filter='SidePanel_FixtureIsTheCore|EnumNames.*'
 ```
 
 ## A field log as a fixture

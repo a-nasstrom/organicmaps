@@ -47,7 +47,8 @@ and the app asks the server for exactly that version. So new maps reach a watch 
 
 The aim: maps no worse than the ready ones of Organic Maps, exact and rather quick to build. By small pieces, each checked by
 itself, one coder and one piece at a time, as on the watches. The apps are **not** switched to our maps: they must only work with
-them rightly, on the watches and on the phone, with search and routes. Hosting stays put off.
+them rightly, on the watches and on the phone, with search and routes. Also when all of it is done they stay on the ready maps
+of Organic Maps until the release (the owner, 2027-01-02). Hosting stays put off.
 
 - **Several countries, not Slovenia alone:** mountains, towns, a sea, rivers and lakes. The owner left the choice to me and allowed
   the USA or South America too. Small ones, each with something the others have not (the ready map's size, version 261110):

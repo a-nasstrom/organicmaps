@@ -1,19 +1,22 @@
 # Wearables: where the work stands and how to continue
 
-The entry point for the next sessions on the watch apps (written 2026-12-15, after steps 0–12 of the
-Apple Watch plan; the Wear OS app's state added the same day, after its step W4.4 on 2026-12-16). It says what is done, what is left, what was decided and why, and where everything
-is. The details are in the documents it links:
+The entry point for the next sessions on the watch apps (written 2026-12-15, renewed 2027-01-02). It says what is done, what was
+decided and why, and where everything is; **what is ahead is in [WEARABLES_NEXT.md](WEARABLES_NEXT.md)**. The details are in the
+documents it links:
 
 | Document | What it holds |
 |---|---|
 | [WEARABLES.md](WEARABLES.md) | Architecture (`libs/wearable`, `cpu_render`, the platform contract), power, builds, the repository workflow, the roadmap |
+| [WEARABLES_NEXT.md](WEARABLES_NEXT.md) | What is ahead, in its order; what was put off and what was decided against |
+| [WEARABLES_RELEASE.md](WEARABLES_RELEASE.md) | What is needed before the stores |
 | [WEARABLES_PLAN.md](WEARABLES_PLAN.md) | The Apple Watch feature plan, steps 0–19, the rules for every step and the progress table |
+| [WEARABLES_PLAN_C.md](WEARABLES_PLAN_C.md), [_D](WEARABLES_PLAN_D.md), [_H](WEARABLES_PLAN_H.md), [WEARABLES_RUN_FIXES.md](WEARABLES_RUN_FIXES.md) | History: how the stages after the steps were decided, built and checked |
 | [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md) | The spec of every feature built: what the user sees, the rules, core and platform code, tests, regression checks |
 | [WEARABLES_REFERENCES.md](WEARABLES_REFERENCES.md) | Where the ideas, rules and formulas come from |
 | [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md) | The Wear OS research, its steps W1–W7 and the parity table |
 | [wearables_research/](wearables_research/README.md) | The research reports and notes (Russian), what each concluded and what was taken |
 | [iphone/Watch/README.md](../iphone/Watch/README.md), [libs/wearable/README.md](../libs/wearable/README.md) | The watchOS app's files, the core's files |
-| [MAPS_GENERATOR_PLAN.md](MAPS_GENERATOR_PLAN.md) | A task apart from the watches, later: building and hosting the maps ourselves |
+| [MAPS_GENERATOR_PLAN.md](MAPS_GENERATOR_PLAN.md) | Own maps: what is open, the pieces, what the builds showed; the guide of a build is [OWN_MAPS_BUILD.md](OWN_MAPS_BUILD.md) |
 
 ## Branches
 
@@ -44,11 +47,11 @@ is. The details are in the documents it links:
 | 11 | done | Auto-pause, laps (a setting, off by default), short workouts, back at the start | [Auto-pause, laps](WEARABLES_FEATURES.md#auto-pause-laps-short-workouts) |
 | 12 | done | Round trips in a direction, distinct variants with their shapes, ranked by the surface and the climb asked, from any start | [Round trip variants](WEARABLES_FEATURES.md#round-trip-variants) |
 | 13 | partly | Signs of the watch face, the card of the Smart Stack, the tile; left: Control Center controls | [From the watch face and a tile](WEARABLES_FEATURES.md#from-the-watch-face-and-a-tile) |
-| 14 | left | Battery in sight: whether the charge lasts to the finish | [Plan](WEARABLES_PLAN.md#step-14-battery-in-sight) |
-| 15 | left | The workout mirrored on the iPhone, a Live Activity | [Plan](WEARABLES_PLAN.md#step-15-the-workout-mirrored-on-the-iphone) |
-| 16 | left | Guidance alongside another workout app | [Plan](WEARABLES_PLAN.md#step-16-alongside-another-workout-app) |
-| 17 | left | Safety without a server | [Plan](WEARABLES_PLAN.md#step-17-safety-without-a-server) |
-| 18 | later | Workout analysis, from the screenshots below | [Plan](WEARABLES_PLAN.md#step-18-workout-analysis) |
+| 14 | dropped | Battery in sight: whether the charge lasts to the finish (the owner, 2026-12-21) | [Plan](WEARABLES_PLAN.md#step-14-battery-in-sight) |
+| 15 | put off | The workout mirrored on the iPhone (a Live Activity of the iPhone's own navigation is done) | [Plan](WEARABLES_PLAN.md#step-15-the-workout-mirrored-on-the-iphone) |
+| 16 | put off | Guidance alongside another workout app | [Plan](WEARABLES_PLAN.md#step-16-alongside-another-workout-app) |
+| 17 | put off | Safety without a server | [Plan](WEARABLES_PLAN.md#step-17-safety-without-a-server) |
+| 18 | put off | Workout analysis, from the screenshots below | [Plan](WEARABLES_PLAN.md#step-18-workout-analysis) |
 | 19 | watches done | Off navigation the dot with a beam where the user looks; navigating and moving the arrow where the user goes; left: a real watch's walk, both phones | [Plan](WEARABLES_PLAN.md#step-19-where-the-user-looks-and-where-the-user-goes) |
 
 ### What the steps left open
@@ -64,10 +67,6 @@ is. The details are in the documents it links:
 
 ### Found in the last steps, not done
 
-- **The rebuild policy is in Swift.** The pauses (10, 30, 60, 120 s), the 50 m before a retry and the
-  give-up live in `Navigator.swift`. The Ferrostar study advised moving them into the C++ core before Wear
-  OS reimplements them (W3 in [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md)). Also Swift-only: the auto-pause
-  ticker (every 2 s), saving the personal pace (each minute, at the end).
 - **The cycling grade fits sportives, not short rides.** British Cycling's score (km × climb in km, bands
   100/200/300/450) grades a 30 km ride with 670 m of climbing "Easy"; so the round trip difficulty does
   little by bicycle under about 60 km. Research a scale for shorter rides before changing it.
@@ -102,7 +101,8 @@ Steps W1–W7 of [WEARABLES_WEAROS.md](WEARABLES_WEAROS.md), on the same core th
 | W4.4 | done | The main action by the double pinch (Wear OS 7) or an extra button, which also records and marks places |
 | W5.1 | done | The phone's bookmark lists on the watch, its share sheet for the position and places, a recording saved as a track |
 | W5.2 | done | The phone's route and its guidance on the watch's map, followed on the watch; maps sent from the phone; standalone |
-| W6–W7 | left | glanceables (not on the Apple Watch either); release |
+| W6 | done | The tile and the marks of the watch face |
+| W7 | left | [Release](WEARABLES_RELEASE.md) |
 
 Left open there: a really outdated map replaced on update (the servers keep only the current data);
 the phone's guidance reaches a watch only while its app is in front, as on watchOS. To check
@@ -161,8 +161,9 @@ They hold for the next steps (the reasons are in the specs and the plan):
 - Every step: core logic in `libs/wearable` with C++ tests in `libs/wearable/wearable_tests`; its spec
   in [WEARABLES_FEATURES.md](WEARABLES_FEATURES.md); the progress row in [WEARABLES_PLAN.md](WEARABLES_PLAN.md);
   the READMEs; a check in the simulator; commit and push when the step is done.
-- Check every watch change on the three sizes: SE 40 mm, Series 46 mm, Ultra 49 mm. Layouts break
-  differently ("10 km" broke into letters only on 40 mm; the turn panel overlapped the Ultra's buttons).
+- Check every watch change on the smallest and the largest size of each platform: SE 40 mm and Ultra 49 mm, the small and the xl round
+  Wear OS; the others only when needed. Layouts break differently ("10 km" broke into letters only on 40 mm; the turn panel
+  overlapped the Ultra's buttons).
 - Guidance must never regress: study the open navigation engines first, rerun the guidance simulations
   and the real-map tests after each change.
 - Metrics from published formulas with their sources; our own choices marked as such.

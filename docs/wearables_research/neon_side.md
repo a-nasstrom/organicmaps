@@ -77,7 +77,7 @@ PopkaStudio. Прототип на часах пока не запускали.
 | В кадре | Что показать в Organic Maps | Откуда взять |
 |---|---|---|
 | Стрелка и 20 м | Ближайший манёвр и расстояние до него | [RouteFollower::State](../../libs/wearable/route_follower.hpp), [Guidance](../../libs/wearable/guidance.hpp) |
-| 40 км/ч | Текущая скорость в единицах пользователя. При потере сигнала убрать устаревшее число | [Motion.kt](../../android/wear/src/main/java/app/organicmaps/wear/map/Motion.kt), [качество позиции](../../libs/wearable/position_quality.hpp) |
+| 40 км/ч | Текущая скорость в единицах пользователя. При потере сигнала убрать устаревшее число | [Motion.kt](../../android/wear/src/main/java/app/organicmaps/wear/ui/Motion.kt), [качество позиции](../../libs/wearable/position_quality.hpp) |
 | Дом и 500 м | Предлагается финишный флаг и остаток пути по маршруту `m_leftMeters` | В оригинале [расстояние по прямой до дома](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L2508-L2510). Смена иконки нужна, чтобы не путать эти величины |
 | 86th St | Текущая улица под стрелкой. Скрыть плашку, если названия нет | [В прошивке берётся текущее ребро](https://github.com/PopaSpinka/PopkaStudio/blob/3d0287b63732cba303c274d78e7a96fcc01fa013/firmware/PopkaWatch/gpsmap.h#L2427). В [Route](../../libs/routing/route.hpp) есть `GetCurrentStreetName`, а [RouteFollower](../../libs/wearable/route_follower.cpp) выдаёт `m_nextStreet` для улицы после манёвра |
 
@@ -100,7 +100,7 @@ PopkaStudio. Прототип на часах пока не запускали.
    развилки, воду и мосты. Ореол попробовать широкой полупрозрачной линией под основной. Сравнить с одной
    контрастной линией на параллельных дорожках. Проверить смену стиля при заполненном кеше.
 3. **watchOS.** Проверить ту же компоновку в [MapScreen](../../iphone/Watch/WatchApp/MapScreen.swift) и
-   [NavigationViews](../../iphone/Watch/WatchApp/NavigationViews.swift). Согласовать преобразования в
+   [NavigationPages](../../iphone/Watch/WatchApp/NavigationPages.swift). Согласовать преобразования в
    [MapModel](../../iphone/Watch/WatchApp/MapModel.swift) и [MWMWatchMap](../../iphone/Watch/WatchCoreApi/MWMWatchMap.h).
    Сохранить действующее поведение Always On без карты.
 

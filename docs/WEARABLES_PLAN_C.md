@@ -1,5 +1,7 @@
 # Wearables: the work plan for section C
 
+**Done, kept as history. What is ahead: [WEARABLES_NEXT.md](WEARABLES_NEXT.md).**
+
 Written 2026-12-21 before any agent got a task. It says what is built in which order, who touches which files and how
 each piece is checked, so that sessions working at the same time never meet in a file. The items it refers to (C0–C10,
 the rows of C9) are in [WEARABLES_PLAN.md](WEARABLES_PLAN.md#next-the-order-from-2026-12-20).

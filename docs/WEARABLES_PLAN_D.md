@@ -1,5 +1,7 @@
 # Wearables: the work plan for section D
 
+**Done, kept as history. What is ahead: [WEARABLES_NEXT.md](WEARABLES_NEXT.md).**
+
 Written 2026-12-21, after section C. The same way of working as [WEARABLES_PLAN_C.md](WEARABLES_PLAN_C.md): its
 roles, rules, lanes and gate hold here unchanged (core first, both watches from one spec, strings only in
 `strings.txt`, one smoke check per coder on the smallest watches, a review of each wave's diff, the verifier's

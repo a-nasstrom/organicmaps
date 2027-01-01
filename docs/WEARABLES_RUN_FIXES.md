@@ -1,5 +1,7 @@
 # Wearables: what the first full run found, and who fixes it
 
+**Done, kept as history. What is ahead: [WEARABLES_NEXT.md](WEARABLES_NEXT.md).**
+
 Written 2026-12-22 from the first full run on the devices (`reports/full-run/watchos.md`, `wearos.md`, local, with
 screenshots; the rows are those of `reports/full-run/scenarios.md`) on Apple Watch SE 40 mm and Ultra 49 mm,
 `OM_Wear_small_round` and `OM_Wear_xl_round` with the paired phone. No crash and no lost outing was seen. The rules,
