@@ -200,6 +200,7 @@ class WearNavigationDataMapCodecTest {
     @Test
     fun aSentRouteIsThePhonesStateOnlyWhileThePhoneSaysSo() {
         val seen = 1_766_400_000_000L
+
         fun after(millis: Long) = WearNavigationData.sentRoute(seen, seen + millis)
         assertEquals(WearNavigationData.SentRoute.CURRENT, after(0))
         assertEquals(WearNavigationData.SentRoute.CURRENT, after(WearNavigationData.SEND_CURRENT_MS))
@@ -211,6 +212,21 @@ class WearNavigationDataMapCodecTest {
         assertEquals(WearNavigationData.SentRoute.CURRENT, after(-30_000))
         // Two renewals missed and one held back by the system for half an hour do not end it.
         assertTrue(2 * WearNavigationData.SEND_RENEW_MS + 30 * 60_000L < WearNavigationData.SEND_CURRENT_MS)
+    }
+
+    @Test
+    fun theStateSaysWhoSentIt() {
+        val bySwitch = DataMap()
+        WearNavigationDataMapCodec.encode(bySwitch, WearNavigationMode.NAVIGATION, null, 7L, isAutomatic = true)
+        assertTrue(WearNavigationDataMapCodec.decodeAutomatic(bySwitch))
+        // By the user, as from an older phone: no key at all, so the item is the same as before.
+        val byUser = DataMap()
+        WearNavigationDataMapCodec.encode(byUser, WearNavigationMode.NAVIGATION, null, 7L)
+        assertFalse(WearNavigationDataMapCodec.decodeAutomatic(byUser))
+        assertFalse(byUser.containsKey(WearNavigationData.KEY_AUTOMATIC))
+        // An older watch reads the rest as of any send.
+        assertEquals(WearNavigationMode.NAVIGATION, WearNavigationDataMapCodec.decode(bySwitch))
+        assertEquals(7L, WearNavigationDataMapCodec.decodeNavigationId(bySwitch))
     }
 
     @Test

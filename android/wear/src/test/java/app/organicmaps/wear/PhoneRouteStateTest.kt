@@ -11,6 +11,7 @@ import app.organicmaps.wear.protocol.WearRoute
 import app.organicmaps.wear.protocol.WearRouter
 import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
 import app.organicmaps.wear.protocol.gms.WearNavigationDetailsDataMapCodec
+import app.organicmaps.wear.route.RouteType
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.CapabilityInfo
@@ -39,10 +40,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The phone's guidance with the wrist down: not asked for, and nothing old on the screen raised again. */
+/**
+ * The phone's state as it comes: a send lasts while it has no line, and with the wrist down its guidance is not asked
+ * for, and nothing old is on the screen raised again.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], instrumentedPackages = ["app.organicmaps.wear.core"])
-class PhoneRouteDimmedTest {
+class PhoneRouteStateTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
     private val capabilities = mock(CapabilityClient::class.java) { call ->
@@ -79,9 +83,13 @@ class PhoneRouteDimmedTest {
         }
     }
     private val router = mockStatic(RouterNative::class.java) { call ->
-        if (call.method.name == "nativePhoneRouteType") 0 else RETURNS_DEFAULTS.answer(call)
+        if (call.method.name == "nativePhoneRouteType") RouteType.BICYCLE.ordinal else RETURNS_DEFAULTS.answer(call)
     }
     private lateinit var route: PhoneRoute
+    private var mode = WearNavigationMode.NAVIGATION
+    private var line: WearRoute? = WearRoute(floatArrayOf(46f, 14f, 46.1f, 14.1f), WearRouter.BICYCLE)
+    private var sentId = System.currentTimeMillis()
+    private var isAutomatic = false
 
     private fun phone(): CapabilityInfo {
         val node = mock(Node::class.java) { if (it.method.name == "getId") "phone" else RETURNS_DEFAULTS.answer(it) }
@@ -92,9 +100,7 @@ class PhoneRouteDimmedTest {
 
     private fun state(): DataItemBuffer {
         val map = DataMap()
-        val line = WearRoute(floatArrayOf(46f, 14f, 46.1f, 14.1f), WearRouter.PEDESTRIAN)
-        val now = System.currentTimeMillis()
-        WearNavigationDataMapCodec.encode(map, WearNavigationMode.NAVIGATION, line, now)
+        WearNavigationDataMapCodec.encode(map, mode, line, sentId, isAutomatic = isAutomatic)
         val item = mock(DataItem::class.java) {
             when (it.method.name) {
                 "getData" -> map.toByteArray()
@@ -113,6 +119,21 @@ class PhoneRouteDimmedTest {
     }
 
     private fun idle(time: Duration = Duration.ZERO) = shadowOf(Looper.getMainLooper()).idleFor(time)
+
+    private fun phoneChanges(mode: WearNavigationMode, line: WearRoute?, sentId: Long = this.sentId) {
+        this.mode = mode
+        this.line = line
+        this.sentId = sentId
+        val info = mock(CapabilityInfo::class.java) {
+            if (it.method.name == "getName") {
+                WearNavigationData.CAPABILITY_PHONE_APP
+            } else {
+                RETURNS_DEFAULTS.answer(it)
+            }
+        }
+        route.onCapabilityChanged(info)
+        idle()
+    }
 
     private fun tell() {
         val map = DataMap()
@@ -142,6 +163,55 @@ class PhoneRouteDimmedTest {
         idle()
         router.close()
         wearable.close()
+    }
+
+    /** Planned again on the phone, then started: the same send, with no line while it is built. */
+    @Test
+    fun aSendLastsWhileItsRouteIsPlannedAgain() {
+        val sent = line
+        var arrived = 0
+        route.onArrived = { ++arrived }
+        phoneChanges(WearNavigationMode.NORMAL, null)
+        assertNull(route.route)
+        assertFalse(route.isNavigating)
+        assertEquals(sentId, route.navigationId)
+        phoneChanges(WearNavigationMode.NAVIGATION, sent)
+        assertEquals(sent, route.route)
+        assertTrue(route.isNavigating)
+        assertEquals(0, arrived)
+        phoneChanges(WearNavigationMode.NORMAL, null, sentId = 0L)
+        assertEquals(0L, route.navigationId)
+    }
+
+    /** By the phone's switch: it arrives as any send, each start anew, without the tap of the user's own. */
+    @Test
+    fun aSendOfTheSwitchGivesNoTap() {
+        val taps = route.arrivals
+        var arrived = 0
+        route.onArrived = { ++arrived }
+        isAutomatic = true
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        assertTrue(route.isAutomatic)
+        assertEquals(1, arrived)
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        assertEquals(2, arrived)
+        assertEquals(taps, route.arrivals)
+        isAutomatic = false
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        assertFalse(route.isAutomatic)
+        assertEquals(taps + 1, route.arrivals)
+    }
+
+    /** Lost on the way: the phone navigates on, and ends it on the watch's word. */
+    @Test
+    fun theNavigationGoesOnWithoutALine() {
+        phoneChanges(WearNavigationMode.NAVIGATION, null)
+        assertTrue(route.isNavigating)
+        assertTrue(route.canStopOnPhone)
+        assertEquals(RouteType.BICYCLE, route.type)
+        idle(Duration.ofMillis(WearNavigationData.PHONE_LOST_MS + 1))
+        assertTrue(route.isPhoneLost)
+        assertFalse(route.asksAboutLostPhone)
     }
 
     @Test

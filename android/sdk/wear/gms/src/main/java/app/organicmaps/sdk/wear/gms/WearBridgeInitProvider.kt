@@ -17,6 +17,7 @@ class WearBridgeInitProvider : ContentProvider() {
         context?.let {
             WearBridge.register(GmsWearNavigationPublisher(it))
             WearBridge.register(WatchBookmarks(it))
+            WearBridge.register(WatchApp(it))
         }
         return true
     }

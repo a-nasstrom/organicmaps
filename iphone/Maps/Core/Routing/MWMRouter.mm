@@ -218,6 +218,11 @@ static MWMFollowTrackResult OnFollowTrackResult(FollowTrackResult result)
 {
   return GetFramework().GetRoutingManager().IsRoutingFollowing();
 }
++ (BOOL)isResumingNavigation
+{
+  return [self router].resumeFollowingAfterBuild;
+}
+
 + (BOOL)isRouteValid
 {
   return GetFramework().GetRoutingManager().IsRouteValid();

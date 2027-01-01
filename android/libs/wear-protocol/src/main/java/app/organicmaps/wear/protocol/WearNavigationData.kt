@@ -9,6 +9,15 @@ import java.nio.ByteBuffer
 object WearNavigationData {
     const val CAPABILITY_PHONE_APP = "organic_maps_phone_app"
 
+    // The watch app is installed (res/values/wear.xml of android/wear), in reach or not.
+    const val CAPABILITY_WATCH_APP = "organic_maps_watch_app"
+
+    /**
+     * The link that brings the watch's map to the front and nothing else (MapActivity's filter): of the phone's own
+     * variant of the app, as the Data Layer pairs them by the same package.
+     */
+    fun mapLink(packageName: String): String = "om-watch://$packageName/map"
+
     // Dynamic: advertised by the watch only while its UI is listening for navigation.
     const val CAPABILITY_ACTIVE_WATCH_UI = "organic_maps_active_navigation_watch_ui"
     const val PATH_NAVIGATION_STATE = "/organicmaps/navigation/state"
@@ -104,6 +113,11 @@ object WearNavigationData {
     // The phone's navigation while it navigates: its start time in milliseconds. A phone that sends it handles
     // PATH_STOP_NAVIGATION; an older one does not.
     const val KEY_NAVIGATION_ID = "navigation_id"
+
+    // The send is not the user's own but by the phone's switch "Show on watch", at the start of a navigation: the watch
+    // asks nothing and taps nothing. An older watch ignores it and asks as of any send; an older phone writes none. As
+    // WatchRouteState.isAutomatic on the Apple Watch.
+    const val KEY_AUTOMATIC = "automatic"
 
     // The details as the watch's own guidance shows them.
     const val KEY_TURN = "turn"

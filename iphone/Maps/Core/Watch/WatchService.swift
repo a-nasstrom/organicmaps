@@ -1,5 +1,23 @@
 import WatchConnectivity
 
+/// The switch "Show on watch": the start of a navigation on foot or by bicycle counts as the user's send. As WearBridge
+/// on Android.
+struct WatchNavigationSwitch {
+  /// Once in a navigation: neither a reroute nor the switch turned off and on is another start.
+  private var isSent = false
+
+  /// Whether the navigation that runs is sent now: as it starts, as its route comes or as the switch is turned on.
+  mutating func sends(isOn: Bool, isNavigating: Bool, hasRoute: @autoclosure () -> Bool) -> Bool {
+    guard isNavigating else {
+      isSent = false
+      return false
+    }
+    guard isOn, !isSent, hasRoute() else { return false }
+    isSent = true
+    return true
+  }
+}
+
 /// The phone end of the watch link: shares the route and navigation, and sends maps, bookmarks and
 /// tracks when the watch asks. The protocol is in `iphone/Watch/Shared/WatchProtocol.swift`.
 @objc(MWMWatchService)
@@ -76,10 +94,23 @@ final class WatchService: NSObject {
     updateRoute(polylineChanged: true)
   }
 
+  /// A navigation began, or goes on along an edited route.
+  @objc func navigationDidStart() {
+    updateRoute(polylineChanged: false)
+  }
+
+  /// Turned on during a navigation the switch sends that one; turned off, what is sent stays till its end.
+  func showOnWatchDidChange() {
+    updateRoute(polylineChanged: false)
+  }
+
   /// What the user sent with "Send to Apple Watch", by the time of the send. The route goes to the watch only then
   /// (the owner's decision B3), and its navigation once started, until the route is closed on the iPhone; reroutes
   /// keep it, the next route needs a new send. The watch names it in its stop.
   private var sentId: Int64?
+  /// What is sent came by the switch: it ends with its navigation, as planning sends nothing.
+  private var isSentAutomatic = false
+  private var navigationSwitch = WatchNavigationSwitch()
 
   /// "Send to Apple Watch" is offered: a watch with the app, and a route on foot or by bicycle.
   @objc var canSendRoute: Bool {
@@ -103,29 +134,58 @@ final class WatchService: NSObject {
     guard canSendRoute, RoutingManager.routingManager.isRoutingActive, WatchDataSource.routePolyline() != nil else {
       return false
     }
-    sentId = Int64(Date().timeIntervalSince1970 * 1000)
+    newSend(isAutomatic: false)
     updateRoute(polylineChanged: true)
     return true
+  }
+
+  private func newSend(isAutomatic: Bool) {
+    sentId = Int64(Date().timeIntervalSince1970 * 1000)
+    isSentAutomatic = isAutomatic
+  }
+
+  /// The start of a navigation is a send with the switch on; true when it was sent now.
+  private func sendBySwitch() -> Bool {
+    let routing = RoutingManager.routingManager
+    // Its points edited, the navigation goes on once the route is built.
+    let isNavigating = routing.isOnRoute || MWMRouter.isResumingNavigation()
+    if isSentAutomatic, !isNavigating {
+      sentId = nil
+    }
+    let isSent = navigationSwitch.sends(isOn: Settings.showOnWatchEnabled(), isNavigating: isNavigating,
+                                        hasRoute: routing.isOnRoute && Self.isForWatch(routing.type) &&
+                                          WatchDataSource.routePolyline() != nil)
+    if isSent {
+      newSend(isAutomatic: true)
+    }
+    return isSent
   }
 
   /// Forced, it is sent even when unchanged: the watch may keep a route of an earlier run of the app. Unsent, the
   /// watch is told there is nothing.
   private func updateRoute(polylineChanged: Bool, force: Bool = false) {
+    let polylineChanged = sendBySwitch() || polylineChanged
     let routing = RoutingManager.routingManager
     // Closed, or another way of travel than the watch takes chosen after the send: the send ends, so that neither the
-    // route nor its guidance goes out; the next route needs a new send.
-    if !routing.isRoutingActive || !Self.isForWatch(routing.type) {
+    // route nor its guidance goes out; the next route needs a new send. With its points still there it is only planned
+    // again, as from walking to cycling: its send stays, without a line until the new one.
+    let isRouteOpen = routing.isRoutingActive || MWMRouter.pointsCount() > 0
+    if !isRouteOpen || !Self.isForWatch(routing.type) {
       sentId = nil
     }
     var state = routeState
     if sentId == nil {
       state = WatchRouteState()
-    } else if polylineChanged {
+    } else if polylineChanged || !routing.isRoutingActive {
       state.polyline = WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) }
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
       state.destination = Self.destination()
     }
+    if sentId == nil {
+      isSentAutomatic = false
+    }
     state.navigationId = sentId
+    state.isAutomatic = isSentAutomatic ? true : nil
     state.phoneLink = sentId == nil ? nil : WatchProtocol.phoneLinkVersion
     state.isNavigating = state.polyline != nil && routing.isOnRoute
     let details = state.isNavigating ? routing.routeInfo.map(Self.details) : nil

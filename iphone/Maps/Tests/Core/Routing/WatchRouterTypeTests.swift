@@ -14,6 +14,48 @@ final class WatchRouterTypeTests: XCTestCase {
   }
 }
 
+/// The switch "Show on watch" sends the start of a navigation, as WearBridge on Android.
+final class WatchNavigationSwitchTests: XCTestCase {
+  func test_TheStartIsSentOnce() {
+    var sender = WatchNavigationSwitch()
+    // Planning sends nothing.
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: false, hasRoute: true))
+    XCTAssertTrue(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+    // The positions after it, a reroute, a lost route too: no start.
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: true, hasRoute: false))
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+    // The next navigation is another send.
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: false, hasRoute: true))
+    XCTAssertTrue(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+  }
+
+  func test_TurnedOnDuringANavigationItSendsIt() {
+    var sender = WatchNavigationSwitch()
+    XCTAssertFalse(sender.sends(isOn: false, isNavigating: true, hasRoute: true))
+    XCTAssertTrue(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+    // Off and on again: the same navigation, maybe hidden on the watch.
+    XCTAssertFalse(sender.sends(isOn: false, isNavigating: true, hasRoute: true))
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+  }
+
+  /// By car, or a followed track whose route is not built yet.
+  func test_ItWaitsForARouteTheWatchTakes() {
+    var sender = WatchNavigationSwitch()
+    XCTAssertFalse(sender.sends(isOn: true, isNavigating: true, hasRoute: false))
+    XCTAssertTrue(sender.sends(isOn: true, isNavigating: true, hasRoute: true))
+  }
+
+  func test_TheStateSaysWhoSentIt() throws {
+    var sent = WatchRouteState()
+    sent.isAutomatic = true
+    XCTAssertEqual(try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent)).isAutomatic, true)
+    // By the user, or an older iPhone: no key.
+    sent.isAutomatic = nil
+    XCTAssertNil(try WatchProtocol.decode(WatchRouteState.self, from: WatchProtocol.encode(sent)).isAutomatic)
+  }
+}
+
 /// The watch's "Stop on iPhone": a stop not delivered within `WatchProtocol.stopAcceptAge` is dropped by the iPhone,
 /// before the watch gives up at `stopWait`, as on Wear OS (`WearNavigationData.STOP_ACCEPT_MS`, `STOP_WAIT_MS`).
 final class WatchStopRequestTests: XCTestCase {

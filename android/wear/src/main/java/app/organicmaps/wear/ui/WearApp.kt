@@ -104,6 +104,7 @@ private fun Screens(state: AppState) {
                 // At the arrival the map stays until the summary over it is drawn, not a black one.
                 if (it.destination.route == Screen.SUMMARY) awaitNextScreen()
                 state.model.setMapShown(isMapOnTop)
+                if (isMapOnTop) state.mapShown()
                 // A place's page is of one on the map.
                 state.navigator.isMapSeen = isMapOnTop || it.destination.route == Screen.PLACE
             }
@@ -396,6 +397,8 @@ private fun phoneMenuItem(entry: ScreenLists.MenuEntry, state: AppState, toMap: 
 @Composable
 private fun firstMenuItem(entry: ScreenLists.MenuEntry, state: AppState, links: MenuLinks): MenuItem? {
     if (entry == ScreenLists.MenuEntry.GO_ON_WITH_WATCH || entry == ScreenLists.MenuEntry.STOP_PHONE) {
+        // The phone looks for its route again: no line to go on along.
+        if (entry == ScreenLists.MenuEntry.GO_ON_WITH_WATCH && state.phoneRoute.route == null) return null
         return phoneMenuItem(entry, state, links.toMap)
     }
     val navigator = state.navigator
