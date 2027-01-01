@@ -19,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
 import androidx.core.view.doOnPreDraw
+import androidx.lifecycle.Lifecycle
 import androidx.wear.ambient.AmbientLifecycleObserver
 import app.organicmaps.wear.protocol.WearNavigationData
 import app.organicmaps.wear.route.LocationLack
@@ -63,12 +64,16 @@ class MapActivity : ComponentActivity() {
 
     // Granted or not, the navigation goes on; without it the watch face does not lead back to it.
     private val notificationAccess =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { session.accessAnswered() }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            session.accessAnswered()
+            session.updatePhoneTask()
+        }
 
     private val ambient =
         object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                 session.state.ambient = Ambient(movesPixels = ambientDetails.burnInProtectionRequired)
+                session.phoneRoute.isDimmed = true
                 session.model.setScreen(visible = false, alwaysOn = true)
             }
 
@@ -78,6 +83,7 @@ class MapActivity : ComponentActivity() {
 
             override fun onExitAmbient() {
                 session.state.ambient = null
+                session.phoneRoute.isDimmed = false
                 session.model.setScreen(visible = true, alwaysOn = false)
             }
         }
@@ -88,6 +94,7 @@ class MapActivity : ComponentActivity() {
         session = AppSession.get(this, intent.getBooleanExtra(EXTRA_PLATFORM_GPS, false))
         session.askLocation = ::askLocation
         session.onNavigationStarted = ::workoutStarted
+        session.onPhoneTask = ::phoneTaskShown
         session.state.askSensors = ::askSensors
         session.state.onSensorsAnswer = { allow ->
             hasAnsweredSensors = true
@@ -114,10 +121,9 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(session.state) }
         // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
-        if (savedInstanceState == null) {
-            session.state.showPhoneRouteWhenNavigating()
-            open(intent)
-        }
+        // Also brought back by the system after it killed the process.
+        if (isNew || savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
+        if (savedInstanceState == null) open(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -164,6 +170,7 @@ class MapActivity : ComponentActivity() {
         updateLocationAccess()
         if (session.state.lacksSensors && session.sensors.missingAccess.isEmpty()) session.didAllowSensors()
         session.model.setScreen(visible = true, alwaysOn = false)
+        if (session.isPhoneTaskDue) phoneTaskShown()
     }
 
     override fun onPause() {
@@ -197,7 +204,10 @@ class MapActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (AppSession.isOf(this)) session.state.ambient = null
+        if (AppSession.isOf(this)) {
+            session.state.ambient = null
+            session.phoneRoute.isDimmed = false
+        }
         AppSession.releaseIfIdle(this)
         super.onDestroy()
     }
@@ -260,7 +270,14 @@ class MapActivity : ComponentActivity() {
         }
     }
 
-    // Once, as the first navigation starts: then it is seen what for.
+    // Not over another question: then as the app comes to the front after it.
+    private fun phoneTaskShown() {
+        val state = session.state
+        val isAsking = state.isAskingLocation || state.isAskingSensors || session.navigator.recovered != null
+        if (lifecycle.currentState == Lifecycle.State.RESUMED && state.ambient == null && !isAsking) askNotifications()
+    }
+
+    // Once, as the first navigation starts, the watch's or the phone's: then it is seen what for.
     // True when asked: its answer ends the start's questions (run report W7).
     private fun askNotifications(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false

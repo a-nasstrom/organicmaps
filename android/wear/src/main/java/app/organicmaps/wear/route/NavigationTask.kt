@@ -28,7 +28,7 @@ internal class NavigationTask(private val context: Context, private val navigato
     private var shown: Content? = null
     private var lastUpdate = 0L
 
-    private data class Content(val icon: Int, val step: String, val left: String, val mapIcon: MapIcon? = null) {
+    internal data class Content(val icon: Int, val step: String, val left: String, val mapIcon: MapIcon? = null) {
         fun hasSignOf(other: Content) = icon == other.icon && mapIcon == other.mapIcon
     }
 
@@ -92,7 +92,13 @@ internal class NavigationTask(private val context: Context, private val navigato
         fun emptyNotification(context: Context): Notification =
             build(context, Content(R.drawable.ic_turn_straight, context.getString(R.string.map), ""))
 
-        private fun build(context: Context, content: Content): Notification {
+        /** Shared with the phone's navigation (PhoneTask), which adds its own to it. */
+        fun build(
+            context: Context,
+            content: Content,
+            id: Int = NOTIFICATION_ID,
+            add: NotificationCompat.Builder.() -> Unit = {},
+        ): Notification {
             val title = context.getString(R.string.prefs_group_route)
             context
                 .getSystemService(NotificationManager::class.java)
@@ -118,8 +124,9 @@ internal class NavigationTask(private val context: Context, private val navigato
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setOngoing(true)
                     .setSilent(true)
+                    .apply(add)
             OngoingActivity
-                .Builder(context, NOTIFICATION_ID, builder)
+                .Builder(context, id, builder)
                 .setStaticIcon(sign.toIcon(context))
                 .setTouchIntent(open)
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)

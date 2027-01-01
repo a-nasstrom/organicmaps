@@ -1,0 +1,202 @@
+package app.organicmaps.wear
+
+import android.app.Application
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.protocol.WearNavigationData
+import app.organicmaps.wear.protocol.WearNavigationDetails
+import app.organicmaps.wear.protocol.WearNavigationMode
+import app.organicmaps.wear.protocol.WearRoute
+import app.organicmaps.wear.protocol.WearRouter
+import app.organicmaps.wear.protocol.gms.WearNavigationDataMapCodec
+import app.organicmaps.wear.protocol.gms.WearNavigationDetailsDataMapCodec
+import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.CapabilityInfo
+import com.google.android.gms.wearable.DataClient
+import com.google.android.gms.wearable.DataItem
+import com.google.android.gms.wearable.DataItemBuffer
+import com.google.android.gms.wearable.DataMap
+import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.Node
+import com.google.android.gms.wearable.Wearable
+import java.time.Duration
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.RETURNS_DEFAULTS
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockStatic
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The phone's guidance with the wrist down: not asked for, and nothing old on the screen raised again. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], instrumentedPackages = ["app.organicmaps.wear.core"])
+class PhoneRouteDimmedTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+
+    private val capabilities = mock(CapabilityClient::class.java) { call ->
+        when (call.method.name) {
+            "addLocalCapability" -> Tasks.forResult<Void>(null).also { isAsked = true }
+            "removeLocalCapability" -> Tasks.forResult<Void>(null).also { isAsked = false }
+            "getCapability" -> Tasks.forResult(phone())
+            "addListener" -> Tasks.forResult<Void>(null)
+            "removeListener" -> Tasks.forResult(true)
+            else -> RETURNS_DEFAULTS.answer(call)
+        }
+    }
+    private val data = mock(DataClient::class.java) { call ->
+        when (call.method.name) {
+            "getDataItems" -> Tasks.forResult(state())
+            "addListener" -> Tasks.forResult<Void>(null)
+            "removeListener" -> Tasks.forResult(true)
+            else -> RETURNS_DEFAULTS.answer(call)
+        }
+    }
+    private val messages = mock(MessageClient::class.java) { call ->
+        when (call.method.name) {
+            "addListener" -> Tasks.forResult<Void>(null)
+            "removeListener" -> Tasks.forResult(true)
+            else -> RETURNS_DEFAULTS.answer(call)
+        }
+    }
+    private val wearable = mockStatic(Wearable::class.java) { call ->
+        when (call.method.name) {
+            "getCapabilityClient" -> capabilities
+            "getDataClient" -> data
+            "getMessageClient" -> messages
+            else -> RETURNS_DEFAULTS.answer(call)
+        }
+    }
+    private val router = mockStatic(RouterNative::class.java) { call ->
+        if (call.method.name == "nativePhoneRouteType") 0 else RETURNS_DEFAULTS.answer(call)
+    }
+    private lateinit var route: PhoneRoute
+
+    private fun phone(): CapabilityInfo {
+        val node = mock(Node::class.java) { if (it.method.name == "getId") "phone" else RETURNS_DEFAULTS.answer(it) }
+        return mock(CapabilityInfo::class.java) {
+            if (it.method.name == "getNodes") setOf(node) else RETURNS_DEFAULTS.answer(it)
+        }
+    }
+
+    private fun state(): DataItemBuffer {
+        val map = DataMap()
+        val line = WearRoute(floatArrayOf(46f, 14f, 46.1f, 14.1f), WearRouter.PEDESTRIAN)
+        val now = System.currentTimeMillis()
+        WearNavigationDataMapCodec.encode(map, WearNavigationMode.NAVIGATION, line, now)
+        val item = mock(DataItem::class.java) {
+            when (it.method.name) {
+                "getData" -> map.toByteArray()
+                "getAssets" -> emptyMap<String, Any>()
+                "freeze" -> it.mock
+                else -> RETURNS_DEFAULTS.answer(it)
+            }
+        }
+        return mock(DataItemBuffer::class.java) {
+            when (it.method.name) {
+                "getCount" -> 1
+                "get" -> item
+                else -> RETURNS_DEFAULTS.answer(it)
+            }
+        }
+    }
+
+    private fun idle(time: Duration = Duration.ZERO) = shadowOf(Looper.getMainLooper()).idleFor(time)
+
+    private fun tell() {
+        val map = DataMap()
+        WearNavigationDetailsDataMapCodec.encode(map, WearNavigationDetails(metersToTurn = 120.0, metersLeft = 900.0))
+        route.onMessageReceived(
+            mock(MessageEvent::class.java) {
+                when (it.method.name) {
+                    "getPath" -> WearNavigationData.PATH_NAVIGATION_DETAILS
+                    "getData" -> map.toByteArray()
+                    else -> RETURNS_DEFAULTS.answer(it)
+                }
+            },
+        )
+    }
+
+    @Before
+    fun guided() {
+        route = PhoneRoute(app)
+        route.resume()
+        idle()
+        assertTrue(route.isNavigating)
+    }
+
+    @After
+    fun tearDown() {
+        route.pause()
+        idle()
+        router.close()
+        wearable.close()
+    }
+
+    @Test
+    fun thePhoneIsAskedOnlyWithTheScreenBright() {
+        assertTrue(isAsked)
+        route.isDimmed = true
+        idle()
+        assertFalse(isAsked)
+        // Back in front with the wrist still down.
+        route.pause()
+        route.resume()
+        idle()
+        assertFalse(isAsked)
+        route.isDimmed = false
+        idle()
+        assertTrue(isAsked)
+        // Behind the watch face, whatever the screen.
+        route.pause()
+        route.isDimmed = true
+        route.isDimmed = false
+        idle()
+        assertFalse(isAsked)
+    }
+
+    @Test
+    fun noOldDistanceAfterTheWristWasDown() {
+        tell()
+        assertEquals(120.0, route.details?.metersToTurn)
+        route.isDimmed = true
+        assertNull(route.details)
+        // Sent before the phone knew.
+        tell()
+        assertNull(route.details)
+        route.isDimmed = false
+        assertNull(route.details)
+        tell()
+        assertNotNull(route.details)
+    }
+
+    @Test
+    fun theSilenceWithTheWristDownIsNotALostPhone() {
+        val lost = Duration.ofMillis(WearNavigationData.PHONE_LOST_MS + 1)
+        route.isDimmed = true
+        idle(lost)
+        assertFalse(route.isPhoneLost)
+        route.isDimmed = false
+        idle(lost)
+        assertTrue(route.isPhoneLost)
+    }
+
+    private companion object {
+        /**
+         * The phone is told to send its guidance (WearNavigationData.CAPABILITY_ACTIVE_WATCH_UI). One for all the
+         * tests, as the registry keeps the first one's client.
+         */
+        var isAsked = false
+    }
+}

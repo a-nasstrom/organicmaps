@@ -75,6 +75,20 @@
       android:exported="false"
       android:foregroundServiceType="location|health" />
 
+    <!-- The phone's navigation goes on or ends with the app behind the watch face: from Play services, which the base
+         class checks. -->
+    <service
+      android:name=".PhoneStateService"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:path="/organicmaps/navigation/state" />
+      </intent-filter>
+    </service>
+
     <service
       android:name=".glance.OutingTileService"
       android:exported="true"

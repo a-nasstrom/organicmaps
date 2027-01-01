@@ -585,9 +585,13 @@ internal class AppState(
         }
     }
 
+    /** The phone's route is shown or not any more, guided by the phone or not. */
+    var onPhoneGuiding: (() -> Unit)? = null
+
     private fun phoneRouteShown() {
         drawPhoneRoute()
         model.setPhoneGuiding(isPhoneGuiding, phoneRoute.type == RouteType.BICYCLE)
+        onPhoneGuiding?.invoke()
     }
 
     // The watch's own route is drawn instead, by the navigator; back to the phone's when it ends.

@@ -79,8 +79,6 @@ internal class PhoneRoute(context: Context) :
     /** What the phone's side of the link knows (WearNavigationData.KEY_PHONE_LINK); 1 from an older phone. */
     private var phoneLink = 1
 
-    // The phone's last word on what it sent: the item's time, or its packets since (WearNavigationData.sentRoute).
-    private var seenAt = 0L
     private val sentRoute get() = WearNavigationData.sentRoute(seenAt, System.currentTimeMillis())
 
     /** The phone navigates what it sent, and ends it on the watch's word. */
@@ -141,6 +139,24 @@ internal class PhoneRoute(context: Context) :
     /** The route or the navigation changed. */
     var onChanged: (() -> Unit)? = null
 
+    /** The phone's state was read, changed or not. */
+    var onRead: (() -> Unit)? = null
+
+    /** The phone's last word on what it sent: its state item's time, or its packets since. */
+    var seenAt = 0L
+        private set
+
+    /**
+     * The wrist is down: the screen tells nothing of the phone's guidance, so the phone sends none, and its silence is
+     * not counted. The last details go at once: raised again, the screen shows no old distance.
+     */
+    var isDimmed = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (ui.resumed) listenToGuidance()
+        }
+
     fun resume() {
         val generation = ui.resume()
         asksAboutSend = WearNavigationData.isRecentSend(navigationId, System.currentTimeMillis())
@@ -151,7 +167,7 @@ internal class PhoneRoute(context: Context) :
         heard()
         messageClient.addListener(this).addOnSuccessListener {
             if (ui.isCurrent(generation)) {
-                activeUi.activate(this)
+                if (!isDimmed) activeUi.activate(this)
             } else if (!ui.resumed) {
                 messageClient.removeListener(this)
             }
@@ -178,6 +194,19 @@ internal class PhoneRoute(context: Context) :
         activeUi.deactivate(this)
     }
 
+    private fun listenToGuidance() {
+        main.removeCallbacks(lose)
+        if (!isDimmed) {
+            activeUi.activate(this)
+            main.postDelayed(lose, WearNavigationData.PHONE_LOST_MS)
+            return
+        }
+        activeUi.deactivate(this)
+        main.removeCallbacks(expire)
+        ui.expireDetails()
+        details = null
+    }
+
     /**
      * The phone ends this navigation, as by its own Stop; told whether the phone could be reached within
      * WearNavigationData.STOP_WAIT_MS; the phone drops a stop older than the shorter STOP_ACCEPT_MS. An answer that
@@ -200,6 +229,8 @@ internal class PhoneRoute(context: Context) :
     }
 
     override fun onMessageReceived(event: MessageEvent) {
+        // Sent before the phone knew.
+        if (isDimmed) return
         if (event.path == WearNavigationData.PATH_NAVIGATION_ALIVE) {
             if (ui.resumed && isNavigating) heardNow()
             return
@@ -285,6 +316,7 @@ internal class PhoneRoute(context: Context) :
         }
         // The phone's state read: it is there.
         if (state != null) heard()
+        onRead?.invoke()
         if (memory.arrived(navigationKey, newRoute != null)) {
             asksAboutSend = WearNavigationData.isRecentSend(newId, System.currentTimeMillis())
             ++arrivals
@@ -307,7 +339,7 @@ internal class PhoneRoute(context: Context) :
         isPhoneLost = false
         isLostAnswered = false
         main.removeCallbacks(lose)
-        main.postDelayed(lose, WearNavigationData.PHONE_LOST_MS)
+        if (!isDimmed) main.postDelayed(lose, WearNavigationData.PHONE_LOST_MS)
     }
 
     /** The user hid what the phone sent on the watch: not shown again by itself until the phone ends it. */
