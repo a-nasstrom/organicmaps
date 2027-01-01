@@ -584,9 +584,9 @@ internal class Navigator(
 
     /**
      * The phone's route taken over by the watch, followed from the watch or gone on with when the phone is lost: on
-     * forward from the user's point on it, with no approach, started once built with no second tap (wearos F28),
-     * recorded from then as a walk or a ride by its kind (wearable::phone_route::GetHandOverLine; [metersLeft]: what
-     * the phone had left of it, when known).
+     * forward from the user's point on it, or, far from it, by the approach to its start or to where it goes on
+     * (wearable::phone_route::GetHandOverLine; [metersLeft]: what the phone had left of it, when known). Started once
+     * built with no second tap (wearos F28), recorded as a walk or a ride by its kind.
      */
     fun takeOver(line: FloatArray, type: RouteType, name: String, metersLeft: Double?) {
         if (!canChangeRoute || line.size < 4) return
@@ -594,9 +594,17 @@ internal class Navigator(
         startPoint = null
         keepType(type)
         val rest = user?.let { RouterNative.nativeHandOverLine(line, metersLeft ?: -1.0, it.first, it.second) } ?: line
-        build(Point(name, 0.0, 0.0), emptyList(), Course.OfTrack(rest, hasApproach = false))
+        val course = Course.OfTrack(rest, fromStart = true, isNamed = false, isUnderWay = metersLeft != null)
+        build(Point(name, 0.0, 0.0), emptyList(), course)
         startsWhenBuilt = phase == Phase.BUILDING
     }
+
+    /** The phone was on the way along the route taken over from it. */
+    internal val isUnderWay: Boolean get() = (course as? Course.OfTrack)?.isUnderWay == true
+
+    /** What the way left is on the approach: to the route's start, or back to a route under way. */
+    val toStartTitle: Int
+        get() = if (isUnderWay) R.string.watch_off_route else R.string.watch_to_start
 
     /** Building a route that starts once built (a recovery, the phone's route): what was shown before stays. */
     val isStartingAtOnce: Boolean get() = phase == Phase.BUILDING && startsWhenBuilt

@@ -109,7 +109,7 @@ struct AlwaysOnScreen: View {
   }
 
   private var toStart: some View {
-    Text(L("watch_to_start"))
+    Text(navigator.toStartTitle)
       .foregroundStyle(palette.good)
   }
 

@@ -70,8 +70,9 @@ class NavigatorPlannedTest {
 
     @Before
     fun plan() {
+        val handOver = arrayOf("nativeHandOverLine" to floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f))
         val light = "nativeArrivalLight" to longArrayOf(0, 0)
-        natives += told(RouterNative::class.java, light, "nativeIsPositionFreshForStart" to true)
+        natives += told(RouterNative::class.java, light, "nativeIsPositionFreshForStart" to true, *handOver)
         natives += told(WearMapNative::class.java, "nativeStopIndex" to 0, "nativeMayRemoveStop" to true)
         natives += mockStatic(SessionNative::class.java)
         natives +=
@@ -696,4 +697,18 @@ class NavigatorPlannedTest {
     }
 
     private fun calls(of: Any, name: String) = mockingDetails(of).invocations.count { it.method.name == name }
+
+    /** The phone's route taken over: followed at once, by the approach to its start, or back to it when under way. */
+    @Test
+    fun thePhonesRouteIsTakenOverWithItsApproach() {
+        shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        for ((left, title) in listOf(null to R.string.watch_to_start, 900.0 to R.string.watch_off_route)) {
+            navigator.takeOver(floatArrayOf(46.61f, 14.30f, 46.63f, 14.31f), RouteType.PEDESTRIAN, "Phone", left)
+            built(withApproach)
+            assertEquals(Navigator.Phase.NAVIGATING, navigator.phase)
+            assertSame(withApproach, navigator.route)
+            assertEquals(title, navigator.toStartTitle)
+            navigator.cancel()
+        }
+    }
 }

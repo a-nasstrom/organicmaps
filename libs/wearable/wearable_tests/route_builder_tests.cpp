@@ -2,6 +2,7 @@
 
 #include "wearable/elevation_profile.hpp"
 #include "wearable/map_matching.hpp"
+#include "wearable/phone_route.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_composition.hpp"
 #include "wearable/wearable_framework.hpp"
@@ -126,6 +127,50 @@ UNIT_TEST(RouteBuilder_TrackApproachRealMap)
              routing::RouterResultCode::NoError, ());
   TEST(!approach, ());
   TEST(route->GetPoly().GetPoints().front().EqualDxDy(near, mercator::kPointEqualityEps), ());
+}
+
+// The phone's route taken over far from it: the approach by the map's roads to its start, or to where it goes on.
+UNIT_TEST(RouteBuilder_PhoneRouteApproachRealMap)
+{
+  char const * path = std::getenv("OMIM_ROUTE_MAP");
+  if (!path)
+    return;
+  WearableFramework framework({});
+  TEST(framework.RegisterMap(path), ());
+  RouteBuilder builder(framework.GetDataSource());
+  std::string name = path;
+  base::GetNameFromFullPath(name);
+  base::GetNameWithoutExt(name);
+  builder.SetCountries({name});
+  auto const type = routing::VehicleType::Pedestrian;
+  std::shared_ptr<routing::Route> planned;
+  TEST_EQUAL(
+      builder.Build(type, mercator::FromLatLon(46.6240, 14.3080), mercator::FromLatLon(46.6290, 14.3230), planned),
+      routing::RouterResultCode::NoError, ());
+  std::vector<ms::LatLon> line;
+  for (auto const & point : planned->GetPoly().GetPoints())
+    line.push_back(mercator::ToLatLon(point));
+  double const total = planned->GetTotalDistanceMeters();
+
+  // 400 m from its start; near its finish; from the start again with 1 km left.
+  ms::LatLon const nearStart(46.6215, 14.3040), nearFinish(46.6300, 14.3260);
+  for (auto const & [user, left] : {std::pair(nearStart, -1.0), {nearFinish, -1.0}, {nearStart, 1000.0}})
+  {
+    kml::TrackGeometry track;
+    for (auto const & point : phone_route::GetHandOverLine(line, left, user))
+      track.emplace_back(mercator::FromLatLon(point), geometry::kDefaultAltitudeMeters);
+    std::shared_ptr<routing::Route> route, approach;
+    TEST_EQUAL(builder.BuildTrackWithApproach(type, mercator::FromLatLon(user), track, route, approach),
+               routing::RouterResultCode::NoError, ());
+    TEST(approach, (user, left));
+    LOG(LINFO, ("From", user, "the approach", approach->GetTotalDistanceMeters(), "m, the route",
+                route->GetTotalDistanceMeters(), "of", total));
+    TEST_GREATER(approach->GetPoly().GetSize(), 3, ());
+    if (left < 0)
+      TEST_ALMOST_EQUAL_ABS(route->GetTotalDistanceMeters(), total, 5.0, ());
+    else
+      TEST_LESS(route->GetTotalDistanceMeters(), left + 5, ());
+  }
 }
 
 UNIT_TEST(RouteBuilder_CompositionRealMap)

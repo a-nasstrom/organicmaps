@@ -76,7 +76,12 @@ internal class FollowedRoute(
     ) {
         /** Its line begins where it was entered: never chosen anew by the nearest point (review 9 P1-4). */
         val course: Course
-            get() = if (byRoads) Course.Roads else Course.OfTrack(line, hasApproach, fromStart = true)
+            get() =
+                if (byRoads) {
+                    Course.Roads
+                } else {
+                    Course.OfTrack(line, hasApproach, fromStart = true, isNamed = false)
+                }
     }
 
     /**

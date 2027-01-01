@@ -268,7 +268,7 @@ internal val Metric.Tone.color: Color
 private fun tileTitle(state: AppState, metric: Metric): Int {
     val isToStart = state.navigator.guide.state?.isOnApproach == true
     val isLeft = metric == Metric.REMAINING_DISTANCE || metric == Metric.REMAINING_TIME
-    return if (isToStart && isLeft) R.string.watch_to_start else metric.title
+    return if (isToStart && isLeft) state.navigator.toStartTitle else metric.title
 }
 
 private val MEASURED = setOf(Metric.HEART_RATE, Metric.HEART_RATE_ZONE, Metric.ENERGY, Metric.STEPS)

@@ -582,7 +582,7 @@ internal class AppState(
         // watch's own navigation starts, also when the phone is lost (the watch's own GPS along the same route, a walk
         // or a ride by its kind), what the phone had left last searched forward from.
         navigator.onNextStart = ::hidePhoneRoute
-        navigator.takeOver(route.latLons, type, name, phoneRoute.details?.metersLeft)
+        navigator.takeOver(route.latLons, type, name, phoneRoute.metersLeft)
         if (navigator.phase != Navigator.Phase.BUILDING) {
             navigator.onNextStart = null
             hidePhoneRoute()

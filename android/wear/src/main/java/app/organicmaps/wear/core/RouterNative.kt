@@ -15,8 +15,8 @@ internal object RouterNative {
     external fun nativePhoneRouteType(router: Int): Int
 
     /**
-     * The phone's route the watch takes over: its rest (lat, lon pairs) forward from the user's point on it, searched
-     * from what the phone had left ([metersLeft], negative when not known) or else from its start
+     * The line (lat, lon pairs) the watch follows of the phone's route it takes over, with the approach to its first
+     * point; [metersLeft]: what the phone had left of it, negative when not known
      * (wearable::phone_route::GetHandOverLine).
      */
     @JvmStatic

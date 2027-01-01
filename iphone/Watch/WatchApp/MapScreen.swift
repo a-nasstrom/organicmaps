@@ -649,7 +649,8 @@ struct MapScreen: View {
           .transition(.asymmetric(insertion: .opacity, removal: .identity))
       }
       if let usual, minimal == nil, !isLuminanceReduced {
-        SidePanel(panel: usual, details: app.navigationDetails, width: Self.width(ofShare: usual.share),
+        SidePanel(panel: usual, details: app.navigationDetails, toStartTitle: navigator.toStartTitle,
+                  width: Self.width(ofShare: usual.share),
                   hasCards: navigator.activity != nil, isMain: isPanelMain, onOpen: openFromPanel)
           .overMap()
           .transition(.move(edge: .leading))
