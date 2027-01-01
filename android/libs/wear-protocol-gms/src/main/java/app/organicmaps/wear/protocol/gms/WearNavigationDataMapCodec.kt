@@ -15,6 +15,7 @@ object WearNavigationDataMapCodec {
         route: WearRoute? = null,
         navigationId: Long = 0L,
         seenAtMillis: Long = navigationId,
+        isAutomatic: Boolean = false,
     ) {
         dataMap.putInt(WearNavigationData.KEY_VERSION, WearNavigationData.VERSION)
         dataMap.putString(WearNavigationData.KEY_MODE, mode.name)
@@ -22,6 +23,7 @@ object WearNavigationDataMapCodec {
             dataMap.putLong(WearNavigationData.KEY_NAVIGATION_ID, navigationId)
             dataMap.putInt(WearNavigationData.KEY_PHONE_LINK, WearNavigationData.PHONE_LINK_TIMED_STOP)
             dataMap.putLong(WearNavigationData.KEY_SEEN_AT, seenAtMillis)
+            if (isAutomatic) dataMap.putBoolean(WearNavigationData.KEY_AUTOMATIC, true)
         }
         if (route != null) {
             dataMap.putFloatArray(WearNavigationData.KEY_ROUTE, route.latLons)
@@ -35,6 +37,9 @@ object WearNavigationDataMapCodec {
         if (dataMap.getInt(WearNavigationData.KEY_VERSION, -1) != WearNavigationData.VERSION) return 0L
         return dataMap.getLong(WearNavigationData.KEY_NAVIGATION_ID, 0L)
     }
+
+    /** Sent by the phone's switch, not by the user's tap (WearNavigationData.KEY_AUTOMATIC). */
+    fun decodeAutomatic(dataMap: DataMap): Boolean = dataMap.getBoolean(WearNavigationData.KEY_AUTOMATIC, false)
 
     /** When the phone last said its send lasts (WearNavigationData.KEY_SEEN_AT); an older phone: the send's time. */
     fun decodeSeenAt(dataMap: DataMap): Long =

@@ -70,6 +70,14 @@ class PhoneRouteMemoryTest {
     }
 
     @Test
+    fun aRouteSentByTheSwitchNeverAsks() {
+        assertEquals(AutomaticArrival.SHOWN, automaticArrival(isBusy = false, isMapShown = true))
+        assertEquals(AutomaticArrival.SHOWN_ON_MAP, automaticArrival(isBusy = false, isMapShown = false))
+        assertEquals(AutomaticArrival.MENU_ONLY, automaticArrival(isBusy = true, isMapShown = true))
+        assertEquals(AutomaticArrival.MENU_ONLY, automaticArrival(isBusy = true, isMapShown = false))
+    }
+
+    @Test
     fun aTakenRouteIsBackWithItsLine() {
         assertTrue(isPhoneRouteOnMap(isTaken = true, hasLine = true, isNavigating = false))
         // Planned again on the phone.

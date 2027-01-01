@@ -23,6 +23,20 @@ internal fun showsPhoneRouteAtOnce(
     isMapShown: Boolean,
 ): Boolean = !hasOwnRoute && !isWorkoutRunning && !hasDirection && isMapShown
 
+/** What becomes of a route the phone's switch "Show on watch" sent: never a question nor a tap. */
+internal enum class AutomaticArrival { SHOWN, SHOWN_ON_MAP, MENU_ONLY }
+
+/**
+ * Nothing the user does on the watch is touched: then the route is in the menu only, also after that ends. A screen
+ * over the map is not in the way: the route is there when the user is back on the map. As
+ * AppModel.automaticPhoneRouteArrived on watchOS.
+ */
+internal fun automaticArrival(isBusy: Boolean, isMapShown: Boolean): AutomaticArrival = when {
+    isBusy -> AutomaticArrival.MENU_ONLY
+    isMapShown -> AutomaticArrival.SHOWN
+    else -> AutomaticArrival.SHOWN_ON_MAP
+}
+
 /**
  * Whether the phone's route the watch took is on its map now. Taken, it stays so until the send ends, the user hides it
  * or something replaces it; planned again on the phone, it has no line for a while: then there is nothing to show, and

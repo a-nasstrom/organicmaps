@@ -627,6 +627,7 @@ final class AppModel: ObservableObject {
 
   func showPhoneRoute() {
     isOfferingPhoneRoute = false
+    phoneRouteAwaitsMap = false
     guard let polyline = phone.routeState.polyline else {
       // Accepted while the phone plans it again: there with its line.
       isPhoneRouteTaken = phone.routeState.navigationKey != 0
@@ -682,6 +683,7 @@ final class AppModel: ObservableObject {
       defaults.removeObject(forKey: Self.seenRouteKey)
       defaults.removeObject(forKey: Self.hiddenRouteKey)
       isOfferingPhoneRoute = false
+      phoneRouteAwaitsMap = false
       return
     }
     guard WKApplication.shared().applicationState != .background, phone.routeState.polyline != nil else { return }
@@ -689,7 +691,10 @@ final class AppModel: ObservableObject {
     let isHidden = defaults.object(forKey: Self.hiddenRouteKey) as? Int64 == key
     if defaults.object(forKey: Self.seenRouteKey) as? Int64 != key {
       defaults.set(key, forKey: Self.seenRouteKey)
-      if isFreeForPhoneRoute {
+      phoneRouteAwaitsMap = false
+      if phone.routeState.isAutomatic == true {
+        automaticPhoneRouteArrived()
+      } else if isFreeForPhoneRoute {
         showPhoneRoute()
         WristTaps.play(.notification)
       } else if phone.asksAboutSend {
@@ -699,6 +704,44 @@ final class AppModel: ObservableObject {
     } else if !isHidden, !isShowingPhoneRoute, isFreeForPhoneRoute {
       showPhoneRoute()
     }
+  }
+
+  /// Sent by the iPhone's switch under a screen over the map: there when the user is back on the map.
+  private var phoneRouteAwaitsMap = false
+
+  /// Back on the map from a screen over it.
+  func mapInView() {
+    if phoneRouteAwaitsMap {
+      automaticPhoneRouteArrived()
+    }
+  }
+
+  /// Sent by the iPhone's switch "Show on watch": never a question nor a tap. Nothing the user does on the watch is
+  /// touched: then the route is in the menu only, also after that ends. As automaticArrival on Wear OS.
+  private func automaticPhoneRouteArrived() {
+    isOfferingPhoneRoute = false
+    phoneRouteAwaitsMap = false
+    // Its iPhone silent for an hour: in the menu.
+    guard phone.isSendCurrent else { return }
+    if isBusyForPhoneRoute {
+      hidePhoneRoute()
+    } else if isMapInView {
+      showPhoneRoute()
+    } else {
+      phoneRouteAwaitsMap = true
+    }
+  }
+
+  /// A recording with the phone's route on its map already goes on with it.
+  private var isBusyForPhoneRoute: Bool {
+    navigator.phase != .idle || navigator.isBuilding || navigator.recovered != nil ||
+      navigator.countdown.shown != nil || (navigator.activity != nil && !isShowingPhoneRoute) || hasDirection ||
+      draft.isOpen || map.isPicking
+  }
+
+  /// No screen, sheet or summary over the map.
+  var isMapInView: Bool {
+    navigator.arrival == nil && path.isEmpty && placeDetails == nil && !isPlaceDialOpen
   }
 
   /// The watch's own navigation or workout ends as by its Stop (its summary saved and shown), then the phone's.
@@ -719,13 +762,14 @@ final class AppModel: ObservableObject {
   /// Nothing the user does is dropped for the phone's route: no workout (a free recording keeps the phase idle), no
   /// route of the watch, no direction to a point, no screen or sheet over the map.
   private var isFreeForPhoneRoute: Bool {
-    navigator.phase == .idle && navigator.activity == nil && !hasDirection && navigator.arrival == nil && path.isEmpty &&
-      placeDetails == nil && !isPlaceDialOpen && !draft.isOpen && phone.isSendCurrent
+    navigator.phase == .idle && navigator.activity == nil && !hasDirection && isMapInView && !draft.isOpen &&
+      phone.isSendCurrent
   }
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
   func hidePhoneRoute() {
     isPhoneRouteTaken = false
+    phoneRouteAwaitsMap = false
     let key = phone.routeState.navigationKey
     if key != 0 {
       UserDefaults.standard.set(key, forKey: Self.hiddenRouteKey)

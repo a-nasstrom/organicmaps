@@ -89,6 +89,7 @@ class PhoneRouteStateTest {
     private var mode = WearNavigationMode.NAVIGATION
     private var line: WearRoute? = WearRoute(floatArrayOf(46f, 14f, 46.1f, 14.1f), WearRouter.BICYCLE)
     private var sentId = System.currentTimeMillis()
+    private var isAutomatic = false
 
     private fun phone(): CapabilityInfo {
         val node = mock(Node::class.java) { if (it.method.name == "getId") "phone" else RETURNS_DEFAULTS.answer(it) }
@@ -99,7 +100,7 @@ class PhoneRouteStateTest {
 
     private fun state(): DataItemBuffer {
         val map = DataMap()
-        WearNavigationDataMapCodec.encode(map, mode, line, sentId)
+        WearNavigationDataMapCodec.encode(map, mode, line, sentId, isAutomatic = isAutomatic)
         val item = mock(DataItem::class.java) {
             when (it.method.name) {
                 "getData" -> map.toByteArray()
@@ -180,6 +181,25 @@ class PhoneRouteStateTest {
         assertEquals(0, arrived)
         phoneChanges(WearNavigationMode.NORMAL, null, sentId = 0L)
         assertEquals(0L, route.navigationId)
+    }
+
+    /** By the phone's switch: it arrives as any send, each start anew, without the tap of the user's own. */
+    @Test
+    fun aSendOfTheSwitchGivesNoTap() {
+        val taps = route.arrivals
+        var arrived = 0
+        route.onArrived = { ++arrived }
+        isAutomatic = true
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        assertTrue(route.isAutomatic)
+        assertEquals(1, arrived)
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        assertEquals(2, arrived)
+        assertEquals(taps, route.arrivals)
+        isAutomatic = false
+        phoneChanges(WearNavigationMode.NAVIGATION, line, sentId + 1)
+        assertFalse(route.isAutomatic)
+        assertEquals(taps + 1, route.arrivals)
     }
 
     /** Lost on the way: the phone navigates on, and ends it on the watch's word. */

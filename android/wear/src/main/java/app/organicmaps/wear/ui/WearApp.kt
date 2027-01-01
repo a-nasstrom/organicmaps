@@ -104,6 +104,7 @@ private fun Screens(state: AppState) {
                 // At the arrival the map stays until the summary over it is drawn, not a black one.
                 if (it.destination.route == Screen.SUMMARY) awaitNextScreen()
                 state.model.setMapShown(isMapOnTop)
+                if (isMapOnTop) state.mapShown()
                 // A place's page is of one on the map.
                 state.navigator.isMapSeen = isMapOnTop || it.destination.route == Screen.PLACE
             }

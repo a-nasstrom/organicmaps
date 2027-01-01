@@ -76,6 +76,10 @@ internal class PhoneRoute(context: Context) :
     var navigationId by mutableStateOf(0L)
         private set
 
+    /** Sent by the phone's switch (WearNavigationData.KEY_AUTOMATIC): nothing is asked and no tap is given. */
+    var isAutomatic = false
+        private set
+
     /** What the phone sent as the watch tells it apart (phoneRouteKey); null while it is not known. */
     var navigationKey: Long? = null
         private set
@@ -94,7 +98,7 @@ internal class PhoneRoute(context: Context) :
      */
     var onArrived: (() -> Unit)? = null
 
-    /** Counts the sends that came: each gives a tap on the wrist, the same route sent again too. */
+    /** Counts the user's sends that came: each gives a tap on the wrist, the same route sent again too. */
     var arrivals by mutableIntStateOf(0)
         private set
 
@@ -167,7 +171,7 @@ internal class PhoneRoute(context: Context) :
         asksAboutSend = WearNavigationData.isRecentSend(navigationId, System.currentTimeMillis())
         // Kept from an earlier time in front, its phone silent since: gone, also when the phone cannot be read now.
         if (navigationId != 0L && sentRoute == WearNavigationData.SentRoute.GONE) {
-            apply(WearNavigationMode.NORMAL, null, 0L)
+            apply(WearNavigationMode.NORMAL, null, UNSENT)
         }
         heard()
         messageClient.addListener(this).addOnSuccessListener {
@@ -264,8 +268,8 @@ internal class PhoneRoute(context: Context) :
             .addOnSuccessListener { capability ->
                 if (generation != refreshes) return@addOnSuccessListener
                 val phone = NavigationStateSource.selectCompanion(capability.nodes)
-                if (phone == null) apply(null, null, 0L) else read(phone.id, generation)
-            }.addOnFailureListener { if (generation == refreshes) apply(null, null, 0L) }
+                if (phone == null) apply(null, null, UNSENT) else read(phone.id, generation)
+            }.addOnFailureListener { if (generation == refreshes) apply(null, null, UNSENT) }
     }
 
     private fun read(phone: String, generation: Int) {
@@ -284,27 +288,29 @@ internal class PhoneRoute(context: Context) :
                 apply(
                     map?.let(WearNavigationDataMapCodec::decode),
                     map?.let(WearNavigationDataMapCodec::decodeRoute),
-                    map?.let(WearNavigationDataMapCodec::decodeNavigationId) ?: 0L,
-                    map?.let(WearNavigationDataMapCodec::decodePhoneLink) ?: 1,
-                    map?.let(WearNavigationDataMapCodec::decodeSeenAt) ?: 0L,
+                    map?.let(::Send) ?: UNSENT,
                 )
             }
         }
     }
 
-    private fun apply(
-        state: WearNavigationMode?,
-        stateRoute: WearRoute?,
-        sentId: Long,
-        link: Int = 1,
-        itemSeenAt: Long = 0L,
-    ) {
+    // What the state says of the send itself.
+    private class Send(val id: Long, val phoneLink: Int, val seenAt: Long, val isAutomatic: Boolean) {
+        constructor(map: DataMap) : this(
+            WearNavigationDataMapCodec.decodeNavigationId(map),
+            WearNavigationDataMapCodec.decodePhoneLink(map),
+            WearNavigationDataMapCodec.decodeSeenAt(map),
+            WearNavigationDataMapCodec.decodeAutomatic(map),
+        )
+    }
+
+    private fun apply(state: WearNavigationMode?, stateRoute: WearRoute?, send: Send) {
         // The phone out of reach for a while, its state unreadable: what it sent stays until it says otherwise.
         if (state == null && navigationId != 0L) return
-        phoneLink = link
-        // The packets of the same send may be newer than its item.
-        seenAt = if (sentId == navigationId) maxOf(seenAt, itemSeenAt) else itemSeenAt
-        val newId = if (isTaken(stateRoute)) sentId else 0L
+        phoneLink = send.phoneLink
+        isAutomatic = send.isAutomatic
+        seenAt = lastWord(send)
+        val newId = if (isTaken(stateRoute)) send.id else 0L
         navigationKey = phoneRouteKey(state, newId)
         // Unsent, there is nothing.
         val isSent = newId != 0L
@@ -323,11 +329,16 @@ internal class PhoneRoute(context: Context) :
         // The phone's state read: it is there.
         if (state != null) heard()
         onRead?.invoke()
-        if (memory.arrived(navigationKey, newRoute != null)) {
-            asksAboutSend = WearNavigationData.isRecentSend(newId, System.currentTimeMillis())
-            ++arrivals
-            onArrived?.invoke()
-        }
+        if (memory.arrived(navigationKey, newRoute != null)) arrived()
+    }
+
+    // The packets of the same send may be newer than its item.
+    private fun lastWord(send: Send): Long = if (send.id == navigationId) maxOf(seenAt, send.seenAt) else send.seenAt
+
+    private fun arrived() {
+        asksAboutSend = WearNavigationData.isRecentSend(navigationId, System.currentTimeMillis())
+        if (!isAutomatic) ++arrivals
+        onArrived?.invoke()
     }
 
     // Of a kind the watches do not have, or its phone silent for too long: as if nothing were sent.
@@ -366,6 +377,7 @@ internal class PhoneRoute(context: Context) :
         fun type(router: WearRouter): RouteType? = RouteType.of(RouterNative.nativePhoneRouteType(router.ordinal))
 
         private const val TAG = "PhoneRoute"
+        private val UNSENT = Send(id = 0L, phoneLink = 1, seenAt = 0L, isAutomatic = false)
 
         // The phone sends its guidance every second or so: after this its last is old.
         private const val DETAILS_STALE_MS = 5_000L

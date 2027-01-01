@@ -257,6 +257,9 @@ struct WatchRouteState: Codable, Equatable {
   /// The phone's navigation: its start in milliseconds since 1970, kept through reroutes until the route closes. A
   /// phone that sends it ends the navigation on `stopNavigation`; an older one sends none.
   var navigationId: Int64?
+  /// Sent by the iPhone's switch "Show on watch" at the start of a navigation, not by the user's tap: the watch asks
+  /// nothing and taps nothing. nil from an older iPhone; an older watch asks as of any send.
+  var isAutomatic: Bool?
   /// `WatchProtocol.phoneLinkVersion` from an iPhone that says it is here every 2 s; nil from an older one.
   var phoneLink: Int?
   /// When the iPhone last said that what it sent lasts, in milliseconds since 1970; nil from an older one.

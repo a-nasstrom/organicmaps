@@ -38,6 +38,8 @@ internal enum class Entry {
         /** Null when there is none, or it is done already: the recent apps repeat the intent a task began with. */
         fun of(intent: Intent): Entry? {
             if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+            // The phone's link (WearNavigationData.mapLink) opens the map only.
+            if (intent.action == Intent.ACTION_VIEW) return null
             val name = intent.getStringExtra(EXTRA)
             return entries.find { it.name == name }
         }
