@@ -114,7 +114,7 @@ class MapActivity : ComponentActivity() {
             session.state.isAskingLocation = true
         }
         // Laying out the first screen takes as long as the tiles of its map. Not under a question over the whole of it.
-        if (hasCamera && !session.state.isAskingLocation && session.navigator.recovered == null) {
+        if (hasCamera && !session.state.isAskingLocation && session.navigator.recovery.asked == null) {
             val screen = windowManager.currentWindowMetrics.bounds
             session.model.setScreenSize(screen.width(), screen.height())
             session.renderer.drawAhead(screen.width(), screen.height())
@@ -273,7 +273,7 @@ class MapActivity : ComponentActivity() {
     // Not over another question: then as the app comes to the front after it.
     private fun phoneTaskShown() {
         val state = session.state
-        val isAsking = state.isAskingLocation || state.isAskingSensors || session.navigator.recovered != null
+        val isAsking = state.isAskingLocation || state.isAskingSensors || session.navigator.recovery.asked != null
         if (lifecycle.currentState == Lifecycle.State.RESUMED && state.ambient == null && !isAsking) askNotifications()
     }
 

@@ -22,10 +22,12 @@ class OutingTest {
         `when`(it.seconds).thenReturn(300.0)
     }
     private val guide = mock(Guide::class.java)
+    private val recovery = mock(RouteRecovery::class.java)
     private val navigator = mock(Navigator::class.java).also {
         `when`(it.app).thenReturn(ApplicationProvider.getApplicationContext())
         `when`(it.workout).thenReturn(workout)
         `when`(it.guide).thenReturn(guide)
+        `when`(it.recovery).thenReturn(recovery)
         `when`(it.type).thenReturn(RouteType.PEDESTRIAN)
         `when`(it.arrivalSeconds).thenReturn(600.0)
         `when`(it.phase).thenReturn(Navigator.Phase.IDLE)
@@ -50,7 +52,7 @@ class OutingTest {
         assertEquals(Outing.None, Outing.of(navigator))
         // Killed and not continued yet.
         `when`(workout.isRunning).thenReturn(true)
-        `when`(navigator.recovered)
+        `when`(recovery.asked)
             .thenReturn(Workout.Recovered(RouteType.PEDESTRIAN, true, "", isEnded = false))
             .thenReturn(null)
         assertEquals(Outing.None, Outing.of(navigator))

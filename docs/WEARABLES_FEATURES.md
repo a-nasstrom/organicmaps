@@ -257,7 +257,8 @@ with both forms. In a pause the arrow of a roundabout is smaller: the exit's num
 beside each other.
 
 watchOS: the mark is 44 points on the 40 mm, larger with the screen, clear of the roundest corner, the Ultra's. It is
-under the bar of the top buttons, whose empty place takes its taps. `MinimalPanelView.swift`, `MapScreen`, `MapModel`
+under the bar of the top buttons, whose empty place takes its taps: of its own width, since after a return to the map
+the bar would leave 10 points of it. `MinimalPanelView.swift`, `MapScreen`, `MapModel`
 (`minimalPanelFrame`), `SettingsScreen` (`.panel`), kept as "WatchPanelForm". The dimmed screen is the same with both
 forms.
 
@@ -271,6 +272,8 @@ off it, built again; no GPS; a pause by the user and an auto-pause (stand for ha
 menu and a place opened from the search, with their cross: the mark stays where it is; a route planned on the way; a
 notice of two lines without a route: the position is seen under it; a tap on the mark's middle and edges opens the
 cards, one on the map beside and under it moves nothing and opens nothing; the clock with the sign of no iPhone, Arabic.
+After each return to the map, twice in a row, the mark's middle and the usual panel's top still open the cards: from the
+cards, the menu, a sheet, a question, the place's dial and the wrist down; without an outing the menu's button opens it.
 
 Regression checks: a route planned, a trail and a point asked for during a recording: the mark, its tap, the cross (the position
 is seen beside the panel), the start, all without a jump of the map; on the 40 mm and the Ultra: a walk and a ride, on a
@@ -948,6 +951,8 @@ Rules (the user's decisions, December 2026):
 - The workout: by default measured from the route's start (the session runs from the start of the guidance,
   to keep it going with the wrist down, its measuring waits); with "Approach in the workout" from the user's
   start. The choice is kept.
+- The phone's route taken over far from it has the approach too: to its start, or back to it when the phone was on the
+  way along it ([The phone's route](#the-phones-route)).
 - The question "via the start or without it" on starting from a chosen start is gone: the approach is always
   there, the user may go to the route another way.
 
@@ -2129,7 +2134,7 @@ Core: `WorkoutSession::Recover`, `GetResumeLine`, `map_matching::MatchTrack`.
 
 watchOS: `Navigator.checkRecovery`, `continueRecovered` (`resumedAt`), `MapModel.follow(from:)`.
 
-Wear OS: `Navigator.checkRecovery`, `resumeRecovered`, `MapModel.followFrom`.
+Wear OS: `RouteRecovery.kt` (`check`, `resume`), `MapModel.followFrom`.
 
 Tests: `workout_session_tests.cpp` (`CutAndRecover`, `KillLosesLittleTime`), `MapMatching_JumpIsNoPiece`, the
 recoveries in `guidance_simulation_tests.cpp`, `OtherWays_ChosenHolds`.
@@ -2983,6 +2988,14 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
   itself, only the menu's row; one already on the map stays there. After 12 h it is gone. A phone app that starts
   again clears what it left at once.
+- Followed from the watch, or gone on with when the phone is lost, it goes on from the user's point on it, started at
+  once. More than 60 m from that point the way there is an [approach](#approach-to-the-start), by the same rules as to
+  a track (the green dashes, joined anywhere, "Approach in the workout"): a route the phone did not navigate is taken
+  whole, to its start, whatever point of it is the nearest; one under way goes on from its point nearest to the user
+  ahead of the phone's progress, on the first of the ways about as near (50 m), so that an out-and-back keeps its
+  turn. Back to one under way the watch says "Off the route" instead of "To the start", and no "Route start": that was
+  long ago. The progress is the phone's last word, kept also when the phone is lost (`PhoneRoute.metersLeft` on Wear
+  OS). Without the maps or a way the line goes straight (`GetHandOverLine`).
 - Before the start the cross hides the route on the watch. Stop, while the phone navigates, asks "Hide on watch" or
   "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
@@ -3041,7 +3054,8 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   which do not link the core, keep a one-line mirror pinned by a test to the same numbers (`WearRouter.isForWatch`,
   `WatchRouterType.isForWatch`). The phone's ruler is not sent, by the owner's decision. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
 
-Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
+Core: `phone_route.*` (`GetWatchVehicle`, `GetHandOverLine`); the phone's routing (`RoutingManager`), the watch's
+`wearable::UserLayer` route line.
 
 watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation, tellHidden),
 `OrganicMapsWatchApp.swift` (`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`,
@@ -3060,7 +3074,9 @@ question), `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's `WearRoute`, `
 preview's watch button (`RoutingBottomMenuController`), the settings' row (`SettingsPrefsFragment`) and `WatchApp` (is
 the watch app there, open its map), `WatchMapsSource`, `WatchMaps` and `WatchRequestService` in `sdk/wear/gms`.
 
-Tests: `PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
+Tests: `phone_route_tests.cpp` (the line taken over: on it, far from it, an out-and-back),
+`RouteBuilder_PhoneRouteApproachRealMap`, `NavigatorPlannedTest` (`thePhonesRouteIsTakenOverWithItsApproach`),
+`PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
 `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes; the switch's sends), `WatchAppTest.kt`,
@@ -3082,6 +3098,9 @@ the menu has the route. Hide it on the watch and let the phone reroute: still hi
 to cycling on the phone: gone for a moment, then there again.
 Plan a walk from another place than yours and send it: "Sent", and the watch shows it. Start it on the phone, "OK" to
 planning it from your location: the watch has the new line without another send.
+Send a walk that begins 400 m from you and tap the green button: the green dashes along the streets to its start, "To
+the start", the whole walk after them. Let the phone navigate, go 85 m off its line and go on with the watch: the dashes
+lead back to the line beside you, no "Route start" there.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 

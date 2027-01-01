@@ -271,7 +271,7 @@ private fun BoxScope.OffRouteRows(meters: Double, place: PanelPlace) {
 @Composable
 private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPlace) {
     val (number, unit) = splitUnit(fieldText(state, panel.main))
-    val isToStart = panel.isToStart && panel.main.metric == Metric.REMAINING_DISTANCE
+    val isToStart = panel.isToStart(panel.main)
     val color = if (isToStart) palette.approach else palette.primaryText
     // Mixed with the panel, not let through: a transparent outline would show over the digits.
     val dimmed = color.copy(alpha = DIMMED_ALPHA).compositeOver(palette.panel)
@@ -297,7 +297,7 @@ private fun BoxScope.MainRows(state: AppState, panel: SidePanel, place: PanelPla
 private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPlace) {
     panel.lines.forEach { field ->
         val isClimb = field.metric == Metric.ASCENT || field.metric == Metric.REMAINING_ASCENT
-        val isLeftToStart = panel.isToStart && field.metric == Metric.REMAINING_DISTANCE
+        val isLeftToStart = panel.isToStart(field)
         val icon =
             when {
                 isLeftToStart -> R.drawable.ic_route_start
@@ -317,11 +317,13 @@ private fun BoxScope.LineRows(state: AppState, panel: SidePanel, place: PanelPla
 
 @Composable
 private fun fieldDescription(state: AppState, panel: SidePanel, field: SidePanel.Field): String =
-    stringResource(panel.title(field)) + ", " + fieldText(state, field)
+    stringResource(panel.title(field, state.navigator.toStartTitle)) + ", " + fieldText(state, field)
 
-/** What the field is; on the approach the way left is to the route's start. */
-internal fun SidePanel.title(field: SidePanel.Field): Int =
-    if (isToStart && field.metric == Metric.REMAINING_DISTANCE) R.string.watch_to_start else field.metric.title
+/** What the field is; on the approach the way left is to the route's start, `toStart` (Navigator.toStartTitle). */
+internal fun SidePanel.title(field: SidePanel.Field, toStart: Int = R.string.watch_to_start): Int =
+    if (isToStart(field)) toStart else field.metric.title
+
+private fun SidePanel.isToStart(field: SidePanel.Field) = isToStart && field.metric == Metric.REMAINING_DISTANCE
 
 /** The time in the watch's 12 or 24 hours, without AM and PM. */
 internal fun clockText(context: Context, millis: Long): String = SidePanelNative.nativeArrivalText(

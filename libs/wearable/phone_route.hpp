@@ -19,10 +19,14 @@ namespace phone_route
 std::optional<routing::VehicleType> GetWatchVehicle(routing::RouterType router);
 
 // The phone's route the watch takes over, followed from the watch or gone on with on the watch's own GPS when the
-// phone is lost: the rest of it forward from the user's point on it, entered there with no approach to a start behind,
-// started at once (review 5, P1-4). The point is searched forward from what the phone had left of the route when that
-// is known (`metersLeft`, negative when not), else from the route's start, the first point near the user
-// (GetResumeIndex): a loop or an out-and-back is taken on its way out, never reversed.
+// phone is lost, started at once (review 5, P1-4). Both watches follow it from its first point with the approach there
+// (RouteBuilder::BuildTrackWithApproach), which is none for a user on the line. `metersLeft`: what the phone had left
+// of it, negative when not known (the phone did not navigate it). On the line (within RouteBuilder::kApproachMeters of
+// where it goes on): the rest of it forward from the user's point. The point is searched forward from what was left,
+// else from the route's start, the first point near the user (GetResumeIndex): a loop or an out-and-back is taken on
+// its way out, never reversed. Farther, what was left not known: the whole line, not begun yet. Known: from its point
+// nearest to the user ahead of the progress, on the first of the ways about as near (kSameLegMeters), so that no turn
+// of an out-and-back is cut.
 std::vector<ms::LatLon> GetHandOverLine(std::vector<ms::LatLon> const & line, double metersLeft,
                                         ms::LatLon const & user);
 }  // namespace phone_route

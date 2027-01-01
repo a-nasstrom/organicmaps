@@ -9,6 +9,8 @@ struct SidePanel: View {
   let panel: WatchSidePanel
   /// The turn's sign.
   let details: WatchNavigationDetails?
+  /// What the way left is on the approach.
+  let toStartTitle: String
   /// In points.
   let width: CGFloat
   /// A workout on the watch: a swipe and Double Tap open its cards too.
@@ -237,7 +239,7 @@ struct SidePanel: View {
   }
 
   private func title(of field: WatchPanelField) -> String {
-    isToStart(field) ? L("watch_to_start") : field.metric.title
+    isToStart(field) ? toStartTitle : field.metric.title
   }
 
   private func digits(_ size: CGFloat, _ weight: Font.Weight) -> Font {

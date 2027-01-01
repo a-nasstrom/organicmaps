@@ -93,7 +93,7 @@ class NavigatorLocationTest {
     @Test
     fun recoveredWorkoutWaitsForTheLocationAccess() {
         fun resumed() = mockingDetails(workout).invocations.count { it.method.name == "resume" }
-        navigator.resumeRecovered()
+        navigator.recovery.resume()
         assertEquals(1, asked)
         assertEquals(0, resumed())
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
@@ -109,15 +109,15 @@ class NavigatorLocationTest {
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         val line = floatArrayOf(46.62f, 14.30f, 46.63f, 14.31f)
         FollowedRoute(RouteType.PEDESTRIAN, "Lendweg", line).write(File(context.filesDir, "workout.route"))
-        navigator.resumeRecovered()
-        assertArrayEquals(line, navigator.recoveredLine, 0f)
-        assertTrue(navigator.isWaitingToResume)
+        navigator.recovery.resume()
+        assertArrayEquals(line, navigator.recovery.line, 0f)
+        assertTrue(navigator.recovery.isWaiting)
         verify(renderer).setRoute(line, FloatArray(0))
 
-        navigator.deleteRecovered()
-        assertNull(navigator.recoveredLine)
+        navigator.recovery.delete()
+        assertNull(navigator.recovery.line)
         // Nor does the first position, come after it, start its navigation.
-        assertFalse(navigator.isWaitingToResume)
+        assertFalse(navigator.recovery.isWaiting)
         verify(renderer).setRoute(FloatArray(0), FloatArray(0))
     }
 
@@ -133,7 +133,7 @@ class NavigatorLocationTest {
         verify(renderer).setRoute(line, approach)
         verify(model).followFrom(46.61, 14.30)
 
-        navigator.deleteRecovered()
+        navigator.recovery.delete()
         verify(renderer).setRoute(FloatArray(0), FloatArray(0))
         verify(model).setWorkoutMark(null)
         assertNull(ApproachPosition(prefs).last)
@@ -152,7 +152,7 @@ class NavigatorLocationTest {
         val approach = floatArrayOf(46.60f, 14.30f, 46.62f, 14.30f)
         FollowedRoute(RouteType.PEDESTRIAN, "Trail", line, entry = FollowedRoute.Entry(approach = approach))
             .write(File(context.filesDir, "workout.route"))
-        navigator.resumeRecovered()
+        navigator.recovery.resume()
         return line to approach
     }
 

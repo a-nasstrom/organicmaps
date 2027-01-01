@@ -987,9 +987,9 @@ NS_SWIFT_NAME(WatchWorkout)
                                 passedMeters:(double)passedMeters
                                         user:(CLLocationCoordinate2D)user
     NS_SWIFT_NAME(resumeCourse(line:byRoads:waitsForRoute:passedMeters:user:));
-/// The phone's route the watch takes over (followed from the watch, or gone on with when the phone is lost): its rest
-/// forward from the user's point on it, searched from what the phone had left (`metersLeft`, negative when not known)
-/// or else from its start; entered there with no approach, started at once (wearable::phone_route::GetHandOverLine).
+/// The line the watch follows of the phone's route it takes over (followed from the watch, or gone on with when the
+/// phone is lost), with the approach to its first point; `metersLeft`: what the phone had left of it, negative when not
+/// known (wearable::phone_route::GetHandOverLine).
 + (NSArray<NSNumber *> *)handOverLineOfLine:(NSArray<NSNumber *> *)latLons
                                  metersLeft:(double)metersLeft
                                        user:(CLLocationCoordinate2D)user

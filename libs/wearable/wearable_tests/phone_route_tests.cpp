@@ -56,4 +56,46 @@ UNIT_TEST(PhoneRoute_HandOverGoesOnForward)
   TEST_EQUAL(line.size(), loop.size(), ());
   TEST_LESS(ms::DistanceOnEarth(line.front(), loop.front()), 10, ());
 }
+
+// Far from the line the whole of a route not begun is taken, whatever point of it is the nearest; one the phone
+// navigated goes on from its progress.
+UNIT_TEST(PhoneRoute_HandOverFarFromTheLine)
+{
+  std::vector<ms::LatLon> const line = {At(0, 0), At(0, 1000), At(1000, 1000), At(1000, 2000)};
+  // Beside its start, its middle and its finish.
+  for (auto const & user : {At(-430, 0), At(500, 1100), At(1000, 2100), At(1430, 2000)})
+    TEST_EQUAL(GetHandOverLine(line, -1, user), line, (user));
+  // On the line the rest of it, up to where the approach begins.
+  TEST_LESS(ms::DistanceOnEarth(GetHandOverLine(line, -1, At(-55, 300)).front(), At(0, 300)), 5, ());
+  TEST_EQUAL(GetHandOverLine(line, -1, At(-65, 300)), line, ());
+
+  // 2000 m left, 1000 m done: on from there, also when the start is nearer.
+  auto rest = GetHandOverLine(line, 2000, At(-300, 200));
+  TEST_LESS(ms::DistanceOnEarth(rest.front(), line[1]), 5, ());
+  TEST_EQUAL(rest.back(), line.back(), ());
+  // Strayed 80 m since, along the route: to the point beside the user.
+  rest = GetHandOverLine(line, 2000, At(400, 1080));
+  TEST_LESS(ms::DistanceOnEarth(rest.front(), At(400, 1000)), 5, ());
+  TEST_EQUAL(rest.size(), 3, ());
+  // All of it done: its end.
+  rest = GetHandOverLine(line, 0, At(1300, 2000));
+  TEST_EQUAL(rest.size(), 2, ());
+  TEST_LESS(ms::DistanceOnEarth(rest.front(), line.back()), 5, ());
+}
+
+// The way back of an out-and-back being nearer to a user away from both does not cut the turn between them.
+UNIT_TEST(PhoneRoute_HandOverFarFromAnOutAndBack)
+{
+  std::vector<ms::LatLon> const outAndBack = {At(0, 0), At(0, 600), At(10, 600), At(10, 0)};
+  auto const user = At(90, 400);
+  TEST_EQUAL(GetHandOverLine(outAndBack, -1, user), outAndBack, ());
+  // 200 m done: to the way out.
+  auto rest = GetHandOverLine(outAndBack, 1010, user);
+  TEST_EQUAL(rest.size(), 4, ());
+  TEST_LESS(ms::DistanceOnEarth(rest.front(), At(0, 400)), 5, ());
+  // 300 m left: to the way back.
+  rest = GetHandOverLine(outAndBack, 300, user);
+  TEST_EQUAL(rest.size(), 2, ());
+  TEST_LESS(ms::DistanceOnEarth(rest.front(), At(10, 300)), 5, ());
+}
 }  // namespace phone_route_tests

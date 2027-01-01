@@ -229,6 +229,7 @@ final class Navigator: ObservableObject {
     var track: (parts: [WatchPolyline], name: String)?
     var isTrackNamed = false
     var followsFromStart = false
+    var isUnderWay = false
     var missingMaps: MissingMaps?
     var retryBuild: (() -> Void)?
     /// From a start chosen while the user's position was not known: the way there from them is still to be found.
@@ -844,12 +845,13 @@ final class Navigator: ObservableObject {
 
   /// Guidance along a track as the phone gives it: an approach to its first point, then hints where it bends.
   /// Without `approach`, entered straight from the user at its first point: a recovered navigation's line (C0-1).
+  /// Not `isNamed`, a line taken over from the phone or recovered: its name is not that of the way.
   /// `startsAtOnce` starts the navigation once built, with no second tap (the phone's route, wearos F28).
   /// Without `fromStart`, a track far from the user at its start but near along it is entered at its nearest point
   /// (wearable::ChooseTrailEntry, run G3).
   func follow(track parts: [WatchPolyline], name: String, type: WatchRouteType, from location: CLLocation?,
               approach: Bool = true, startsAtOnce: Bool = false, fromStart: Bool = false, outingName: String? = nil,
-              backMark: Int? = nil, isNewWay: Bool = true) {
+              backMark: Int? = nil, isNewWay: Bool = true, isNamed: Bool = true, isUnderWay: Bool = false) {
     let latLons = parts.reduce(into: Data()) { $0.append($1.coordinates) }
     guard let last = parts.last?.latLons.last else { return }
     let destination = Destination(name: name, coordinate: CLLocationCoordinate2D(latitude: last.0, longitude: last.1),
@@ -857,10 +859,10 @@ final class Navigator: ObservableObject {
     let retry = { [weak self] in
       guard let self else { return }
       follow(track: parts, name: name, type: type, from: location, approach: approach, fromStart: fromStart,
-             outingName: outingName, backMark: backMark, isNewWay: isNewWay)
+             outingName: outingName, backMark: backMark, isNewWay: isNewWay, isNamed: isNamed, isUnderWay: isUnderWay)
     }
     let asked = Asked(destination: destination, startPoint: startPoint, isFollowingTrack: true, track: (parts, name),
-                      isTrackNamed: approach, followsFromStart: fromStart, retryBuild: retry)
+                      isTrackNamed: isNamed, followsFromStart: fromStart, isUnderWay: isUnderWay, retryBuild: retry)
     build(asked, isNewWay: isNewWay, from: location, missing: { router, _ in
       router.missingMaps(alongLatLons: latLons)
     }) { router, start in
@@ -895,8 +897,9 @@ final class Navigator: ObservableObject {
   var onNextStart: (() -> Void)?
 
   /// The phone's route taken over by the watch, followed from the watch or gone on with when the phone is lost: on
-  /// forward from the user's point on it, with no approach, started at once, recorded from now as a walk or a ride by
-  /// its kind (wearable::phone_route::GetHandOverLine; `metersLeft`: what the phone had left of it, when known).
+  /// forward from the user's point on it, or, far from it, by the approach to its start or to where it goes on
+  /// (wearable::phone_route::GetHandOverLine; `metersLeft`: what the phone had left of it, when known). Started at
+  /// once, recorded as a walk or a ride by its kind.
   func takeOver(phoneRoute line: WatchPolyline, name: String, type: WatchRouteType, metersLeft: Double?,
                 from user: CLLocation?) {
     var rest = line
@@ -907,7 +910,8 @@ final class Navigator: ObservableObject {
         (numbers[$0].doubleValue, numbers[$0 + 1].doubleValue)
       })
     }
-    follow(track: [rest], name: name, type: type, from: user, approach: false, startsAtOnce: true)
+    follow(track: [rest], name: name, type: type, from: user, startsAtOnce: true, fromStart: true, isNamed: false,
+           isUnderWay: metersLeft != nil)
   }
 
   /// Guidance along the trail with its heights, as the phone follows a selected one: from the point the
@@ -935,6 +939,13 @@ final class Navigator: ObservableObject {
   @Published private(set) var entersAtNearest = false
   /// The trail or track was asked from its start: kept for another way of travel or the other way.
   private var followsFromStart = false
+  /// The phone was on the way along the route taken over from it: its first point is where the user comes back to it.
+  private var isUnderWay = false
+
+  /// What the way left is on the approach: to the route's start, or back to a route under way.
+  var toStartTitle: String {
+    L(isUnderWay ? "watch_off_route" : "watch_to_start")
+  }
 
   /// The trail or track entered at its start rather than at its nearest point.
   func followFromStart() {
@@ -1988,7 +1999,7 @@ final class Navigator: ObservableObject {
       })
       // Its line begins where the user chose to enter it: never entered anew at its nearest point (review 9 P1-4).
       follow(track: [line], name: route.name, type: route.type, from: lastLocation, approach: course.hasApproach,
-             fromStart: true, outingName: route.outingName, backMark: route.backMark)
+             fromStart: true, outingName: route.outingName, backMark: route.backMark, isNamed: false)
       if phase == .building {
         stops = stopsLeft
       }
@@ -2385,6 +2396,7 @@ final class Navigator: ObservableObject {
     lastTrack = asked.track
     isTrackNamed = asked.isTrackNamed
     followsFromStart = asked.followsFromStart
+    isUnderWay = asked.isUnderWay
     missingMaps = asked.missingMaps
     retryBuild = asked.retryBuild
     needsApproach = asked.needsApproach
@@ -2742,8 +2754,8 @@ final class Navigator: ObservableObject {
     if let destination {
       planned = Asked(destination: destination, stops: stops, startPoint: startPoint, loop: loop,
                       isFollowingTrack: isFollowingTrack, trail: lastTrail, track: lastTrack,
-                      isTrackNamed: isTrackNamed, followsFromStart: followsFromStart, missingMaps: missingMaps,
-                      retryBuild: retryBuild, needsApproach: needsApproach)
+                      isTrackNamed: isTrackNamed, followsFromStart: followsFromStart, isUnderWay: isUnderWay,
+                      missingMaps: missingMaps, retryBuild: retryBuild, needsApproach: needsApproach)
       replacedPoints = nil
       let router = router
       queue.async { router?.dropRouteAside() }
@@ -2986,7 +2998,8 @@ final class Navigator: ObservableObject {
   /// it took the approach in.
   private func didReachRouteStart(at location: CLLocation) {
     approach = nil
-    isRouteStarted = true
+    // One under way was started long ago.
+    isRouteStarted = !isUnderWay
     routeStartedTask?.cancel()
     routeStartedTask = Task { [weak self] in
       try? await Task.sleep(for: .seconds(Constants.stopReachedSeconds))

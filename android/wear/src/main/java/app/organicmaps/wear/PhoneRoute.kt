@@ -145,6 +145,13 @@ internal class PhoneRoute(context: Context) :
     var details by mutableStateOf<WearNavigationDetails?>(null)
         private set
 
+    /**
+     * What the phone had left of [route] when it last told, null when it has not: kept without its [details], for the
+     * watch that goes on by itself.
+     */
+    var metersLeft: Double? = null
+        private set
+
     /** The route or the navigation changed. */
     var onChanged: (() -> Unit)? = null
 
@@ -254,6 +261,7 @@ internal class PhoneRoute(context: Context) :
             } ?: return
         if (ui.acceptDetails(received)) {
             details = received
+            received.metersLeft?.let { metersLeft = it }
             main.removeCallbacks(expire)
             main.postDelayed(expire, DETAILS_STALE_MS)
             heardNow()
@@ -324,6 +332,7 @@ internal class PhoneRoute(context: Context) :
             route = newRoute
             isNavigating = navigating
             navigationId = newId
+            metersLeft = null
             onChanged?.invoke()
         }
         // The phone's state read: it is there.
