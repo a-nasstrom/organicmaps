@@ -198,8 +198,9 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         return id
     }
 
-    private fun sorted(list: List<Entry>) =
-        list.sortedWith(compareBy({ it.collection.id != MY_PLACES_ID }, { it.collection.name.lowercase() }))
+    private fun sorted(list: List<Entry>) = list.sortedWith(
+        compareBy<Entry> { it.collection.id != MY_PLACES_ID }.thenBy(nameOrder()) { it.collection.name },
+    )
 
     companion object {
         private const val TAG = "Library"

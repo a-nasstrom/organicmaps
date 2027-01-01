@@ -127,6 +127,25 @@ class LibraryTest {
         assertTrue(library().find(Library.MY_PLACES_ID)!!.isVisible)
     }
 
+    @Test
+    fun listsGoByNumbersAndTheLettersOfTheLanguage() {
+        val names = listOf("day 1", "Day 2", "Day 10", "Étape 3", "Etape 10", "Oslo", "Zeltweg", "Ёлка", "Жук")
+        val library = library()
+        for (name in names.reversed()) library.add(hike.copy(name = name))
+        library.save("Spring", 1.0, 2.0)
+        assertEquals(listOf("My places") + names, library.entries.map { it.collection.name })
+        assertEquals(listOf("My places") + names, library().entries.map { it.collection.name })
+    }
+
+    /** Ö is an O with a mark in German and a letter after Z in Swedish. */
+    @Test
+    @Config(qualifiers = "sv")
+    fun theOrderIsOfTheAppsLanguage() {
+        val library = library()
+        for (name in listOf("Öland", "Oslo", "Zeltweg")) library.add(hike.copy(name = name))
+        assertEquals(listOf("Oslo", "Zeltweg", "Öland"), library.entries.map { it.collection.name })
+    }
+
     /** Read from the tracks kept, their rounding too: not after a deletion, nor for another line. */
     @Test
     fun aRouteIsSavedWhileATrackOfItsLineIsThere() {

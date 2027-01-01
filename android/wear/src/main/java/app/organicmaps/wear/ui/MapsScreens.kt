@@ -36,6 +36,7 @@ import androidx.wear.input.wearableExtender
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.CatalogNative
 import app.organicmaps.wear.core.WearStrings
+import app.organicmaps.wear.library.nameOrder
 import app.organicmaps.wear.maps.Catalog
 import app.organicmaps.wear.maps.CatalogNode
 import app.organicmaps.wear.maps.DownloadFailure
@@ -57,6 +58,10 @@ import app.organicmaps.wear.protocol.WearPhoneMap
 internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> Unit) {
     val maps = state.maps
     val names = rememberNames(state, maps.downloads.states.keys + maps.countryMaps.map { it.id })
+    val listed =
+        remember(maps.countryMaps, names) {
+            maps.countryMaps.sortedWith(compareBy(nameOrder()) { names[it.id] ?: it.id })
+        }
     var deleting by remember { mutableStateOf<LocalMap?>(null) }
     var refused by remember { mutableStateOf<Long?>(null) }
     val labels = MapsLabels()
@@ -69,7 +74,7 @@ internal fun MapsScreen(state: AppState, onDownload: () -> Unit, onPhone: () -> 
         section(labels.onWatch)
         if (maps.countryMaps.isEmpty()) plain { PlainText(labels.noMaps) }
         // As the phone's downloader, without the world maps.
-        maps.countryMaps.forEach { map -> localMap(maps, map, names, labels.outdated) { deleting = map } }
+        listed.forEach { map -> localMap(maps, map, names, labels.outdated) { deleting = map } }
         row { modifier, transformation ->
             FilledTonalButton(
                 onClick = onDownload,
