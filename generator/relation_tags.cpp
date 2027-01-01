@@ -4,6 +4,7 @@
 
 #include "indexer/classificator.hpp"
 
+#include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
 
 namespace generator
@@ -118,22 +119,23 @@ void RelationTagsWay::Process(RelationElement const & e)
        * with an optionally prepended network code followed by a "/".
        * Its parsed by indexer/road_shields_parser.cpp.
        */
-      std::string ref(e.GetTagValue("ref"));
+      std::string const ref(e.GetTagValue("ref"));
       if (!ref.empty())
       {
-        auto refBase = m_current->GetTag("ref");
-        if (refBase == ref)
-          refBase.clear();
-
+        std::string shield = ref;
         auto const network = e.GetTagValue("network");
         // Not processing networks with more than 15 chars (see road_shields_parser.cpp).
         if (!network.empty() && network.find('/') == std::string::npos && network.size() < 15)
-          ref = std::string(network).append(1, '/').append(ref);
+          shield = std::string(network).append(1, '/').append(ref);
 
-        if (!refBase.empty())
-          ref = refBase + ';' + ref;
-
-        Base::AddCustomTag("ref", ref);
+        // A road can be in several relations, each of them adds its shield to the same tag.
+        m_current->UpdateTagFn("ref", [&](std::string & refs)
+        {
+          if (refs.empty() || refs == ref)
+            refs = std::move(shield);
+          else if (!base::IsExist(strings::Tokenize(refs, ";"), shield))
+            refs.append(1, ';').append(shield);
+        });
       }
     }
     else
