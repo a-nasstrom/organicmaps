@@ -37,7 +37,7 @@ internal fun CompositionView(composition: Composition) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Shares(WearStrings.localizedType("psurface"), shares(composition.surfaceMeters), SURFACE_COLORS) {
+        Shares(stringResource(R.string.watch_loop_surface), shares(composition.surfaceMeters), SURFACE_COLORS) {
             stringResource(SURFACES[it])
         }
         Shares(stringResource(R.string.watch_road_types), shares(composition.wayMeters), WAY_COLORS) {

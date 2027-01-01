@@ -533,7 +533,7 @@ struct WorkoutSummaryScreen: View {
       }
       // As the route overview tells it before the start, for the way done.
       if let composition {
-        Section(NSLocalizedString("type.psurface", tableName: "LocalizableTypes", comment: "")) {
+        Section(L("watch_loop_surface")) {
           CompositionView(parts: RouteParts.surfaces(composition))
         }
         Section(L("watch_road_types")) {
