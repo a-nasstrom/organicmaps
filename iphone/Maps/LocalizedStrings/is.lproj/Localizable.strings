@@ -489,7 +489,7 @@
 /* «Hide» context menu */
 "hide" = "Fela";
 "categories" = "Flokkar";
-"history" = "Breytingaferill";
+"history" = "Ferill";
 "search_not_found" = "Úbbs, engar niðurstöður fundust.";
 
 /* The message when user did not find anything in the search. */

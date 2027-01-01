@@ -348,7 +348,7 @@
     <!-- «Hide» context menu -->
     <string name="hide">Fela</string>
     <string name="categories">Flokkar</string>
-    <string name="history">Breytingaferill</string>
+    <string name="history">Ferill</string>
     <string name="search_not_found">Úbbs, engar niðurstöður fundust.</string>
     <!-- The message when user did not find anything in the search. -->
     <string name="search_not_found_query">Sæktu kortið af því svæði sem þú ert að leita á eða prófaðu að bæta við nafni á nálægum bæ eða þorpi.</string>

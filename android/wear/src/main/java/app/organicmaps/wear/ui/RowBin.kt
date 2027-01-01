@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The red bin behind a row, shown by a swipe to the left, as on the Apple Watch: what [onPress] of it does, and
- * [onFullSwipe], which is easy to do unmeant and so never deletes by itself.
+ * [onFullSwipe], which is easy to do unmeant and so never deletes by itself. To the left in every language, as the
+ * library has it: a swipe to the right is the system's way back in every language too.
  */
 internal class RowBin private constructor(val onPress: () -> Unit, val onFullSwipe: () -> Unit) {
     companion object {

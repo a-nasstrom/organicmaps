@@ -371,7 +371,7 @@ private fun rememberFit(
     val measured = text.map { if (it.isDigit()) '0' else it }.joinToString("")
     return remember(measured, size, room, density, families) {
         fun style(family: FontFamily, size: TextUnit) =
-            TextStyle(fontFamily = family, fontSize = size, letterSpacing = size * OUTLINE / 2)
+            TextStyle(fontFamily = family, fontSize = size, letterSpacing = size * OUTLINE / 2).ofItsWords()
         val available = with(density) { room.toPx() }
 
         fun width(style: TextStyle) = measurer.measure(measured, style, maxLines = 1).size.width

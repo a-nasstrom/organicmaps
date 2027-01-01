@@ -11,6 +11,7 @@
 #include "wearable/power_policy.hpp"
 #include "wearable/scale_ring.hpp"
 #include "wearable/screen_lists.hpp"
+#include "wearable/side_panel.hpp"
 #include "wearable/tile_plan.hpp"
 #include "wearable/wearable_framework.hpp"
 
@@ -773,7 +774,13 @@ JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeDis
 JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeFormatAltitude(JNIEnv * env, jclass,
                                                                                             jdouble meters)
 {
-  return env->NewStringUTF(platform::Distance::FormatAltitude(meters).c_str());
+  return env->NewStringUTF(wearable::screen::GetHeightText(meters).c_str());
+}
+
+JNIEXPORT jstring JNICALL Java_app_organicmaps_wear_core_WearMapNative_nativeKeepSign(JNIEnv * env, jclass,
+                                                                                      jstring text)
+{
+  return env->NewStringUTF(wearable::screen::KeepSign(ToString(env, text)).c_str());
 }
 
 // The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off, 1 coarse,

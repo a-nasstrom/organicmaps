@@ -10,6 +10,7 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace wearable::screen
@@ -232,6 +233,15 @@ std::optional<Look::Color> GetMinimalColor(Look const & look, MinimalState state
 
 // The speed's number in the panel, without its unit: whole from 10 up, with one decimal below.
 std::string GetSpeedText(double metersPerSecond, measurement_utils::Units units);
+
+// "-48 m", "+4 min", "9:45 +1": in a language from right to left the first sign would go to the other side of its
+// number, they are isolated together there.
+std::string KeepSign(std::string const & text, std::string_view language);
+// In the language of the app.
+std::string KeepSign(std::string const & text);
+
+// A height or a climb with its unit, whole meters or feet.
+std::string GetHeightText(double meters);
 
 // The arrival in its line: "9:45", the hours and minutes only. "AM" and "PM" or the day after ("+1") make it
 // wider than the narrowest panel (65 points of 61 at the line's size); the pages tell them.

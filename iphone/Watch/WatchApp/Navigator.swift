@@ -2189,7 +2189,7 @@ final class Navigator: ObservableObject {
   /// arrivalDayMark on Wear OS; empty today.
   static func arrivalDayMark(arrival: Date, now: Date) -> String {
     let days = WatchDaylight.daysAfterToday(arrival: arrival, now: now)
-    return days > 0 ? " +\(days)" : ""
+    return WatchSidePanel.text(signed: days > 0 ? " +\(days)" : "")
   }
 
   /// The pace learned on the way, kept for the next routes: saved each minute and at the end.

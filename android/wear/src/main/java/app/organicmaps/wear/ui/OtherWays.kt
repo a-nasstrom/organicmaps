@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import androidx.core.view.ViewCompat
 import app.organicmaps.wear.R
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.route.FoundWays
 import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.OtherWay
@@ -20,7 +21,7 @@ internal fun OtherWay.label(context: Context): String {
     } else {
         ""
     }
-    return sign + PlaceTexts.interval(context, abs(moreMinutes))
+    return WearMapNative.nativeKeepSign(sign + PlaceTexts.interval(context, abs(moreMinutes)))
 }
 
 /** "Other way, 9 min longer". */

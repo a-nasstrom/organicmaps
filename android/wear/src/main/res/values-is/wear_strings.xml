@@ -152,7 +152,7 @@
     <!-- «Hide» context menu -->
     <string name="hide">Fela</string>
     <string name="categories">Flokkar</string>
-    <string name="history">Breytingaferill</string>
+    <string name="history">Ferill</string>
     <string name="search_not_found">Úbbs, engar niðurstöður fundust.</string>
     <string name="p2p_your_location">Staðsetning þín</string>
     <string name="p2p_start">Upphaf</string>

@@ -24,7 +24,6 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import kotlin.math.abs
@@ -32,10 +31,11 @@ import kotlin.math.sqrt
 
 /**
  * A running line fades out at its ends rather than being cut there, and at the rim of a round screen where that comes
- * first. At its start it fades in a margin of its own beside the line: its first letter is whole before it runs.
+ * first. At its start, the right one where the text [isRtl], it fades in a margin of its own beside the line: its first
+ * letter is whole before it runs.
  */
-internal fun Modifier.marqueeFade(line: Modifier.() -> Modifier) =
-    this.then(MarqueeFadeElement).line().padding(horizontal = FADE)
+internal fun Modifier.marqueeFade(isRtl: Boolean, line: Modifier.() -> Modifier) =
+    this.then(MarqueeFadeElement(isRtl)).line().padding(horizontal = FADE)
 
 /** From the side of a round screen of this [diameter] to its rim at the height [y]. */
 internal fun rimInset(y: Float, diameter: Float): Float {
@@ -46,17 +46,18 @@ internal fun rimInset(y: Float, diameter: Float): Float {
 
 private val FADE = 6.dp
 
-private data object MarqueeFadeElement : ModifierNodeElement<MarqueeFadeNode>() {
-    override fun create() = MarqueeFadeNode()
+private data class MarqueeFadeElement(private val isRtl: Boolean) : ModifierNodeElement<MarqueeFadeNode>() {
+    override fun create() = MarqueeFadeNode(isRtl)
 
-    override fun update(node: MarqueeFadeNode) = Unit
+    override fun update(node: MarqueeFadeNode) = node.update(isRtl)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "marqueeFade"
+        properties["isRtl"] = isRtl
     }
 }
 
-private class MarqueeFadeNode :
+private class MarqueeFadeNode(private var isRtl: Boolean) :
     Modifier.Node(),
     LayoutModifierNode,
     DrawModifierNode,
@@ -68,6 +69,12 @@ private class MarqueeFadeNode :
     // while the list scrolls.
     private var rimLeft = 0f
     private var rimRight = 0f
+
+    fun update(isRtl: Boolean) {
+        if (this.isRtl == isRtl) return
+        this.isRtl = isRtl
+        invalidateDraw()
+    }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val fade = FADE.roundToPx()
@@ -101,7 +108,6 @@ private class MarqueeFadeNode :
     override fun ContentDrawScope.draw() {
         if (!isRunning) return drawContent()
         val fade = FADE.toPx()
-        val isRtl = layoutDirection == LayoutDirection.Rtl
         val left = if (rimLeft == 0f && !isRtl) 0f else fade + rimLeft
         val right = size.width - if (rimRight == 0f && isRtl) 0f else fade + rimRight
         val canvas = drawContext.canvas

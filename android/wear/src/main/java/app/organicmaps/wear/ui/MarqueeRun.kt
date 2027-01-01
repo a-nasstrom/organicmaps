@@ -16,10 +16,10 @@ import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.invalidateMeasurement
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -32,25 +32,28 @@ import kotlinx.coroutines.launch
 /**
  * A line wider than its room runs once round to its start again, where it stays: a line running on and on costs as much
  * as a moving map. It runs again when it is back in view, with other [words] and after the screen was dark. Not
- * Compose's basicMarquee: that one starts anew at each change of the width, by any digit of a distance.
+ * Compose's basicMarquee: that one starts anew at each change of the width, by any digit of a distance. It begins at
+ * the right where its text [isRtl], whatever the screen around.
  */
-internal fun Modifier.runRound(words: String) = this then MarqueeRunElement(words)
+internal fun Modifier.runRound(words: String, isRtl: Boolean) = this then MarqueeRunElement(words, isRtl)
 
 /** What tells a text from another: a distance or a percent that only counts on does not run each time. */
 internal fun wordsOf(text: String): String = text.filter(Char::isLetter)
 
-private data class MarqueeRunElement(private val words: String) : ModifierNodeElement<MarqueeRunNode>() {
-    override fun create() = MarqueeRunNode(words)
+private data class MarqueeRunElement(private val words: String, private val isRtl: Boolean) :
+    ModifierNodeElement<MarqueeRunNode>() {
+    override fun create() = MarqueeRunNode(words, isRtl)
 
-    override fun update(node: MarqueeRunNode) = node.setWords(words)
+    override fun update(node: MarqueeRunNode) = node.update(words, isRtl)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "runRound"
         properties["words"] = words
+        properties["isRtl"] = isRtl
     }
 }
 
-private class MarqueeRunNode(private var words: String) :
+private class MarqueeRunNode(private var words: String, private var isRtl: Boolean) :
     Modifier.Node(),
     LayoutModifierNode,
     DrawModifierNode,
@@ -65,9 +68,11 @@ private class MarqueeRunNode(private var words: String) :
     // From the line's start to its second copy's.
     private val roundWidth get() = lineWidth + roomWidth * GAP_SHARE
 
-    fun setWords(new: String) {
-        if (words == new) return
-        words = new
+    fun update(words: String, isRtl: Boolean) {
+        if (this.words == words && this.isRtl == isRtl) return
+        this.words = words
+        this.isRtl = isRtl
+        invalidateMeasurement()
         restart()
     }
 
@@ -103,7 +108,7 @@ private class MarqueeRunNode(private var words: String) :
         lineWidth = line.width
         roomWidth = constraints.constrainWidth(line.width)
         if (overflows != overflowed) restart()
-        return layout(roomWidth, line.height) { line.placeRelative(0, 0) }
+        return layout(roomWidth, line.height) { line.place(if (isRtl) roomWidth - lineWidth else 0, 0) }
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = 0
@@ -120,7 +125,6 @@ private class MarqueeRunNode(private var words: String) :
     // Drawn in the line's own place, not in the room's.
     override fun ContentDrawScope.draw() {
         if (!overflows) return drawContent()
-        val isRtl = layoutDirection == LayoutDirection.Rtl
         val way = if (isRtl) 1 else -1
         val left = if (isRtl) (lineWidth - roomWidth).toFloat() else 0f
         clipRect(left = left, right = left + roomWidth) {

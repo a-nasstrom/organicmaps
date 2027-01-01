@@ -485,6 +485,10 @@ internal object WearMapNative {
     @JvmStatic
     external fun nativeFormatAltitude(meters: Double): String
 
+    /** wearable::screen::KeepSign: "+4 min", "−15 min", "9:45 +1". */
+    @JvmStatic
+    external fun nativeKeepSign(text: String): String
+
     /**
      * The sensors and the frames for what the app does (wearable::GetPowerPlan): location accuracy (0 off,
      * 1 coarse, 2 browse, 3 precise), meters between positions, background location (0 or 1), compass (0 or 1),

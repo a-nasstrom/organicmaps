@@ -4,7 +4,6 @@
 
 #include "wearable/side_panel.hpp"
 
-#include "platform/distance.hpp"
 #include "platform/measurement_utils.hpp"
 
 #include <optional>
@@ -210,7 +209,12 @@ wearable::screen::SidePanelInput ToCore(MWMWatchSidePanelInput * input)
 
 + (NSString *)climbText:(double)meters
 {
-  return @(platform::Distance::FormatAltitude(meters).c_str());
+  return @(wearable::screen::GetHeightText(meters).c_str());
+}
+
++ (NSString *)signedText:(NSString *)text
+{
+  return @(wearable::screen::KeepSign(text.UTF8String).c_str());
 }
 
 + (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours

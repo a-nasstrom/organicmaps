@@ -489,7 +489,7 @@
 /* «Hide» context menu */
 "hide" = "Skryť";
 "categories" = "Kategórie";
-"history" = "Archív";
+"history" = "História";
 "search_not_found" = "Ľutujeme, ale nič sme nenašli.";
 
 /* The message when user did not find anything in the search. */
