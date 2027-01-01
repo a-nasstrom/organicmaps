@@ -113,14 +113,16 @@ final class WatchService: NSObject {
   private func updateRoute(polylineChanged: Bool, force: Bool = false) {
     let routing = RoutingManager.routingManager
     // Closed, or another way of travel than the watch takes chosen after the send: the send ends, so that neither the
-    // route nor its guidance goes out; the next route needs a new send.
-    if !routing.isRoutingActive || !Self.isForWatch(routing.type) {
+    // route nor its guidance goes out; the next route needs a new send. With its points still there it is only planned
+    // again, as from walking to cycling: its send stays, without a line until the new one.
+    let isRouteOpen = routing.isRoutingActive || MWMRouter.pointsCount() > 0
+    if !isRouteOpen || !Self.isForWatch(routing.type) {
       sentId = nil
     }
     var state = routeState
     if sentId == nil {
       state = WatchRouteState()
-    } else if polylineChanged {
+    } else if polylineChanged || !routing.isRoutingActive {
       state.polyline = WatchDataSource.routePolyline().map { WatchPolyline(coordinates: $0) }
       state.routerType = WatchRouterType(rawValue: Int(routing.type.rawValue))
       state.destination = Self.destination()

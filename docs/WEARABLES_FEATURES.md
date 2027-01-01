@@ -2984,8 +2984,9 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
 - Only routes on foot and by bicycle reach the watch (C10, the owner, 2026-12-20). The phones offer the send only
   for them, and a sent route whose way of travel is changed on the phone to another ends the send, as closing it
   does: neither that route nor its guidance goes out, and the next route needs a new send (`WearBridge.publishRoute`,
-  `WatchService.updateRoute`). A route by car, public
-  transport or the ruler that an older phone app still sends counts as nothing sent on the watch (`PhoneRoute.type`,
+  `WatchService.updateRoute`). From walking to cycling the send stays: the iPhone closes the route for that change, but
+  its points are still there. A route by car, public transport or the ruler that an older phone app still sends counts
+  as nothing sent on the watch (`PhoneRoute.type`,
   `PhoneLink.apply`). The rule is the core's, for both watches (`wearable::phone_route::GetWatchVehicle`); the phones,
   which do not link the core, keep a one-line mirror pinned by a test to the same numbers (`WearRouter.isForWatch`,
   `WatchRouterType.isForWatch`). The phone's ruler is not sent, by the owner's decision. A map from the phone replaces the watch's; its world maps and terrain come from the servers.
