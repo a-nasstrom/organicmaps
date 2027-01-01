@@ -2963,6 +2963,8 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
 - While the phone navigates the map follows the position, whether its route came so or was shown whole before the
   start.
+- With the wrist down the screen tells the time only, so on Wear OS the phone is asked for no guidance then, and its
+  silence is not a lost phone. Raised, the panel has a dash until the phone's next word, never an old distance.
 - The phone's route goes when the phone closes it; a route of the watch's own is drawn instead, the phone's back
   when it ends. The line is simplified to 1 m (MWMWatchDataSource). A turn is close as the watch's own (60 m on
   foot, 150 m by bicycle). The phone's guidance is old after 5 s without news.
@@ -2989,7 +2991,8 @@ question), `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's `WearRoute`, `
 preview's watch button (`RoutingBottomMenuController`) and `WatchMapsSource`, `WatchMaps` and `WatchRequestService`
 in `sdk/wear/gms`.
 
-Tests: `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`, `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
+Tests: `PhoneRouteDimmedTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`, `PhoneListsCodecTest.kt`,
+`WatchRouteTest.kt`,
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes), `GmsWearNavigationPublisherRobolectricTest.kt`,
 `WatchRequestServiceTest.kt`. No Swift tests (no watch test target).

@@ -69,6 +69,7 @@ class MapActivity : ComponentActivity() {
         object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                 session.state.ambient = Ambient(movesPixels = ambientDetails.burnInProtectionRequired)
+                session.phoneRoute.isDimmed = true
                 session.model.setScreen(visible = false, alwaysOn = true)
             }
 
@@ -78,6 +79,7 @@ class MapActivity : ComponentActivity() {
 
             override fun onExitAmbient() {
                 session.state.ambient = null
+                session.phoneRoute.isDimmed = false
                 session.model.setScreen(visible = true, alwaysOn = false)
             }
         }
@@ -196,7 +198,10 @@ class MapActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (AppSession.isOf(this)) session.state.ambient = null
+        if (AppSession.isOf(this)) {
+            session.state.ambient = null
+            session.phoneRoute.isDimmed = false
+        }
         AppSession.releaseIfIdle(this)
         super.onDestroy()
     }
