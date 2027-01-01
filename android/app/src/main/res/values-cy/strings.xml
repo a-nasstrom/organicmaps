@@ -959,6 +959,10 @@
     <string name="color_picker_grid">Grid</string>
     <!-- A menu item of a bookmarks list and a button of the route preview in the Android app: sends the list, or the route and its navigation, to the Wear OS app. -->
     <string name="watch_send_list_android">Anfon i’r oriawr</string>
+    <!-- Phone apps, a switch in the navigation settings: a navigation started on the phone is shown on the watch by itself. Keep short! -->
+    <string name="watch_show_navigation">Dangos ar yr oriawr</string>
+    <!-- Phone apps, the line under the switch "Show on watch": which navigations are shown. -->
+    <string name="watch_show_navigation_hint">Ar droed ac ar feic</string>
     <!-- Shown after a bookmarks list or a route was sent to the Wear OS app. -->
     <string name="watch_list_sent_android">Wedi’i anfon i’r oriawr</string>
     <!-- Accessibility label for the voice-search mic button in the search bar -->
