@@ -210,7 +210,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.ofItsWords(),
             // Here it is read whole.
             maxLines = if (LocalMovesOn.current) 1 else Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis,
@@ -220,7 +220,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
         if (info != null && info.secondaryTitle.isNotEmpty()) {
             Text(
                 info.secondaryTitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.ofItsWords(),
                 maxLines = 1,
                 textAlign = TextAlign.Center,
             )
@@ -230,7 +230,7 @@ private fun PlaceHeader(state: AppState, place: SelectedPlace, info: PlaceInfo?,
             val line = facts.joinToString(SEPARATOR)
             Text(
                 line,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.ofItsWords(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -370,7 +370,7 @@ private fun ExpandableText(text: String) {
     var isExpanded by remember { mutableStateOf(false) }
     Text(
         text,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.ofItsWords(),
         maxLines = if (isExpanded) Int.MAX_VALUE else COLLAPSED_LINES,
         overflow = TextOverflow.Ellipsis,
         modifier =

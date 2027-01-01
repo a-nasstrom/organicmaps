@@ -41,6 +41,7 @@ private struct RunningTitle: View {
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.layoutDirection) private var layoutDirection
   @State private var place = MarqueeRun.Place()
 
   var body: some View {
@@ -62,6 +63,7 @@ private struct RunningTitle: View {
       .frame(width: width - overflow, alignment: .leading)
       .clipped()
       .mask { MarqueeRun.Edges(isLeadingCut: place.isCut, isTrailingCut: overflow > 0.5) }
+      .environment(\.layoutDirection, overflow > 0.5 ? MarqueeRun.direction(of: title) : layoutDirection)
       .task(id: runs ? MarqueeRun.words(of: title) : nil) {
         place = .init()
         guard runs else { return }

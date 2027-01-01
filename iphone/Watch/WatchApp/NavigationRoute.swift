@@ -259,7 +259,7 @@ struct RouteOverviewScreen: View {
       }
       // As route planners show them: what the way goes along before the start.
       if navigator.phase == .preview, let composition = navigator.composition {
-        Section(NSLocalizedString("type.psurface", tableName: "LocalizableTypes", comment: "")) {
+        Section(L("watch_loop_surface")) {
           CompositionView(parts: RouteParts.surfaces(composition))
         }
         Section(L("watch_road_types")) {

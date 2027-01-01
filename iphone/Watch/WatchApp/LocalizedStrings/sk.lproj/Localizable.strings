@@ -222,7 +222,7 @@
 /* «Hide» context menu */
 "hide" = "Skryť";
 "categories" = "Kategórie";
-"history" = "Archív";
+"history" = "História";
 "search_not_found" = "Ľutujeme, ale nič sme nenašli.";
 "p2p_your_location" = "Vaša poloha";
 "p2p_start" = "Štart";

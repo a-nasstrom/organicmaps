@@ -3,6 +3,7 @@
 #include "wearable/pick_point.hpp"
 #include "wearable/route_builder.hpp"
 #include "wearable/route_composition.hpp"
+#include "wearable/side_panel.hpp"
 
 #include "platform/distance.hpp"
 
@@ -440,8 +441,8 @@ RouteDraft::Card RouteDraft::GetCard() const
   auto const before = getOfPin(GetAcceptedWay());
   double const added = after.m_meters - before.m_meters;
   card.m_details = Card::Details::Text;
-  card.m_text = card.m_letter + " • " + (after.m_isExact && before.m_isExact ? "" : "≈ ") + (added < 0 ? "−" : "+") +
-                Format(std::fabs(added));
+  card.m_text = card.m_letter + " • " + (after.m_isExact && before.m_isExact ? "" : "≈ ") +
+                screen::KeepSign((added < 0 ? "−" : "+") + Format(std::fabs(added)));
   return card;
 }
 

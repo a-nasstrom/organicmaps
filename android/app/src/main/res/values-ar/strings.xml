@@ -348,7 +348,7 @@
     <!-- «Hide» context menu -->
     <string name="hide">إخفاء</string>
     <string name="categories">التصنيفات</string>
-    <string name="history">سجل البحث</string>
+    <string name="history">السجل</string>
     <string name="search_not_found">المعذرة، لم أعثر على أية نتائج.</string>
     <!-- The message when user did not find anything in the search. -->
     <string name="search_not_found_query">قم بتنزيل المنطقة التي تبحث فيها أو حاول إضافة اسم بلدة/قرية قريبة.</string>

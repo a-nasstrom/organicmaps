@@ -56,7 +56,6 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
-import app.organicmaps.wear.route.arrivalDayMark
 import app.organicmaps.wear.route.canAddStop
 import app.organicmaps.wear.route.canBeSaved
 import app.organicmaps.wear.route.canChooseEnds
@@ -254,7 +253,7 @@ private fun ListRows.daylight(navigator: Navigator) {
         val text = daylightText(LocalContext.current, daylight)
         Text(
             text,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.ofItsWords(),
             color = daylight.color,
             textAlign = TextAlign.Center,
             modifier = Modifier.marquee(text),
@@ -289,7 +288,7 @@ private fun Totals(navigator: Navigator) {
     val length = PlaceTexts.interval(context, minutes) + SEPARATOR + PlaceTexts.distance(route.distanceMeters)
     Text(
         length,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleMedium.ofItsWords(),
         textAlign = TextAlign.Center,
         modifier = Modifier.marquee(length).saidInWords(length),
         maxLines = 1,
@@ -298,11 +297,11 @@ private fun Totals(navigator: Navigator) {
     // After the approach too, with the user's rests; "+1" on the next day.
     val now = System.currentTimeMillis()
     val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
-    val time = DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+    val time = PlaceTexts.arrival(context, now, arrival)
     Text(
         time,
         modifier = Modifier.said(context.named(R.string.watch_arrival, time)),
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.ofItsWords(),
         color = navigator.daylight?.color ?: MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -347,7 +346,7 @@ private fun ListRows.approachRow(route: RouteData) {
                 PlaceTexts.distance(route.approach.distanceMeters) + SEPARATOR + PlaceTexts.interval(context, minutes)
             Text(
                 length,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.ofItsWords(),
                 color = palette.good,
                 modifier = Modifier.marquee(length).saidInWords(length),
                 maxLines = 1,
@@ -504,7 +503,7 @@ internal fun ElevationChart(elevation: Elevation, type: RouteType, passedMeters:
                     "  ↘ " + PlaceTexts.altitudeValue(elevation.descent)
             Text(
                 length,
-                style = MaterialTheme.typography.bodyExtraSmall,
+                style = MaterialTheme.typography.bodyExtraSmall.ofItsWords(),
                 modifier = Modifier.marquee(length).saidInWords(length),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -348,7 +348,7 @@
     <!-- «Hide» context menu -->
     <string name="hide">Skryť</string>
     <string name="categories">Kategórie</string>
-    <string name="history">Archív</string>
+    <string name="history">História</string>
     <string name="search_not_found">Ľutujeme, ale nič sme nenašli.</string>
     <!-- The message when user did not find anything in the search. -->
     <string name="search_not_found_query">Stiahnite si región, v ktorom hľadáte, alebo skúste pridať názov blízkeho mesta/obce.</string>

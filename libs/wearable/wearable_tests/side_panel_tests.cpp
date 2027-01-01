@@ -216,6 +216,31 @@ UNIT_TEST(SidePanel_SpeedText)
   TEST_EQUAL(GetSpeedText(20 / 3.6, Units::Imperial), "12", ());
 }
 
+UNIT_TEST(SidePanel_KeepSign)
+{
+  for (std::string const text : {"-48 m", "+4 min", "9:45 +1", "\u22124 \u043C\u0438\u043D"})
+    for (auto const language : {"en", "ru", "hy"})
+      TEST_EQUAL(KeepSign(text, language), text, ());
+  // No sign of a number.
+  for (std::string const text : {"", "+", "- 4", "48 \u0645", "12:50+1", "4-3 \u0645", "\u2013 \u0645"})
+    TEST_EQUAL(KeepSign(text, "ar"), text, ());
+
+  TEST_EQUAL(KeepSign("-48 \u0645\u062A\u0631", "ar"), "\u2066-48\u2069 \u0645\u062A\u0631", ());
+  TEST_EQUAL(KeepSign("\u221215\u05D3\u05E7", "he"), "\u2066\u221215\u2069\u05D3\u05E7", ());
+  TEST_EQUAL(KeepSign("\u221215\u05D3\u05E7", "iw"), "\u2066\u221215\u2069\u05D3\u05E7", ());
+  // After an arrival's time, with its "AM" and without.
+  TEST_EQUAL(KeepSign("9:45 \u0635 +1", "ar"), "9:45 \u0635 \u2066+1\u2069", ());
+  TEST_EQUAL(KeepSign("9:45 +1", "he"), "9:45 \u2066+1\u2069", ());
+  // A fraction and thousands.
+  TEST_EQUAL(KeepSign("+1.2 \u0643\u0645", "ar"), "\u2066+1.2\u2069 \u0643\u0645", ());
+  TEST_EQUAL(KeepSign("+\u06F1\u066B\u06F2", "fa"), "\u2066+\u06F1\u066B\u06F2\u2069", ());
+  TEST_EQUAL(KeepSign("-1,411 \u0642\u062F\u0645", "ar"), "\u2066-1,411\u2069 \u0642\u062F\u0645", ());
+  TEST_EQUAL(KeepSign("-11\u00A0411\u00A0\u0645", "ar"), "\u2066-11\u00A0411\u2069\u00A0\u0645", ());
+  TEST_EQUAL(KeepSign("+1.", "ar"), "\u2066+1\u2069.", ());
+  // The sign is of the hours alone.
+  TEST_EQUAL(KeepSign("+1 \u0633 20 \u062F", "ar"), "\u2066+1\u2069 \u0633 20 \u062F", ());
+}
+
 UNIT_TEST(SidePanel_ArrivalText)
 {
   time_t constexpr kMidnight = 20'000 * 86'400;

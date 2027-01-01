@@ -420,12 +420,12 @@
 <message id="kilometers_per_hour">
 <extracomment>abbreviation for kilometers per hour</extracomment>
 <source>km/h</source>
-<translation>کیلومتربرساعت (km/h)</translation>
+<translation>km/h</translation>
 </message>
 <message id="miles_per_hour">
 <extracomment>Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h</extracomment>
 <source>mph</source>
-<translation>مایل بر ساعت (mph)</translation>
+<translation>mph</translation>
 </message>
 <message id="hour">
 <extracomment>Short label for hours (time unit), placed after a number</extracomment>

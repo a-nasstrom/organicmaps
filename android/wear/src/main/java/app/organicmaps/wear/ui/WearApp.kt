@@ -207,9 +207,7 @@ private fun AskedScreens(state: AppState, navController: NavHostController) {
 // The map, its place and its menu.
 private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostController, isMapOnTop: () -> Boolean) {
     composable(Screen.MAP) {
-        MapScreen(
-            state,
-            isOnTop = isMapOnTop(),
+        val links =
             MapLinks(
                 menu = { navController.navigate(Screen.MENU) },
                 search = { navController.navigate(Screen.SEARCH) },
@@ -225,8 +223,8 @@ private fun NavGraphBuilder.mapScreens(state: AppState, navController: NavHostCo
                     state.openTrail = state.trails.preview?.trail
                     navController.navigate(if (way != null) Screen.summary(way.id) else Screen.TRAIL)
                 },
-            ),
-        )
+            )
+        MapDirection { MapScreen(state, isOnTop = isMapOnTop(), links) }
     }
     composable(Screen.PLACE) {
         state.selection?.let { PlaceScreen(state, it) { navController.popBackStack(Screen.MAP, inclusive = false) } }

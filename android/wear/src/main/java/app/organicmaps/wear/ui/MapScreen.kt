@@ -259,9 +259,11 @@ private fun BoxScope.MapCards(
         links,
     )
     if (hasDial) DraftStartDial(state, narrow)
-    DraftDialogs(state)
     if (card is OpenCard.OfTrail) TrailFlipButtons(state, narrow, panelWidth)
-    PhoneRouteNews(state)
+    LanguageDirection {
+        DraftDialogs(state)
+        PhoneRouteNews(state)
+    }
 }
 
 // Its place is kept for the map.

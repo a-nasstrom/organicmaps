@@ -6,6 +6,7 @@ import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import app.organicmaps.wear.core.OtherWaysNative
 import app.organicmaps.wear.core.RouterNative
+import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.ui.SpokenWays
 import app.organicmaps.wear.ui.label
 import app.organicmaps.wear.ui.spoken
@@ -275,8 +276,10 @@ class OtherWaysTest {
     fun theDifferenceHasItsSign() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val texts =
-            listOf(75, -9, 0).map {
-                OtherWay(FloatArray(0), it).let { way -> way.label(context) to way.spoken(context) }
+            mockStatic(WearMapNative::class.java) { call -> call.arguments[0] }.use {
+                listOf(75, -9, 0).map {
+                    OtherWay(FloatArray(0), it).let { way -> way.label(context) to way.spoken(context) }
+                }
             }
         assertEquals(
             listOf(

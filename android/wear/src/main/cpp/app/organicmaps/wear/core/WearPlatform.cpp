@@ -182,10 +182,12 @@ namespace platform
 Locale GetCurrentLocale()
 {
   auto const & language = wear::WearPlatform::Instance().Language();
-  // The decimal one, then the grouping one, which may be a space of several bytes.
+  // The decimal one, then the grouping one in the next line.
   std::string const separators = wear::GetJavaString(wear::g_numberSeparatorsMethod, language);
+  auto const decimalSize = separators.find('\n');
   // The core tells languages by the first part only: "zh" of "zh-Hant".
-  return {languages::Normalize(language), "", "", separators.substr(0, 1), separators.substr(1)};
+  return {languages::Normalize(language), "", "", separators.substr(0, decimalSize),
+          separators.substr(decimalSize + 1)};
 }
 
 std::unique_ptr<StringCollator> CreateStringCollator(std::string const &)

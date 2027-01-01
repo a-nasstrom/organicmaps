@@ -134,7 +134,6 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
     var composition by remember { mutableStateOf<Composition?>(null) }
     LaunchedEffect(summary.id) { state.navigator.router.compositionOf(summary) { composition = it } }
     val isJustEnded = state.navigator.arrival?.id == summary.id
-    val surfaces = WearStrings.localizedType("psurface")
     ListScreen(stringResource(summaryTitle(summary))) {
         plain { Header(state, summary) }
         // A workout too short to keep, just ended: Keep or Delete side by side, Delete asking once, as on watchOS. Not
@@ -146,7 +145,7 @@ internal fun WorkoutSummaryScreen(state: AppState, summary: WorkoutSummary, acti
         }
         lines { Totals(summary, analysis, settings.imperialUnits) }
         charts(summary, analysis, maxHeartRate, settings.imperialUnits)
-        composition?.let { if (surfaces.isNotEmpty()) lines { CompositionView(it) } }
+        composition?.let { lines { CompositionView(it) } }
         if (summary.laps.isNotEmpty()) lines { LapsTable(summary.laps) }
         if (analysis.splits.isNotEmpty()) {
             lines { SplitsTable(analysis.splits, summary.type, settings) }
