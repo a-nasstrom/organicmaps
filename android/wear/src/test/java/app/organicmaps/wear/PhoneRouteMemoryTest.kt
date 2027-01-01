@@ -69,6 +69,16 @@ class PhoneRouteMemoryTest {
         assertFalse(showsAtOnce(isMapShown = false))
     }
 
+    @Test
+    fun aTakenRouteIsBackWithItsLine() {
+        assertTrue(isPhoneRouteOnMap(isTaken = true, hasLine = true, isNavigating = false))
+        // Planned again on the phone.
+        assertFalse(isPhoneRouteOnMap(isTaken = true, hasLine = false, isNavigating = false))
+        // Lost on the way: still guided by the phone.
+        assertTrue(isPhoneRouteOnMap(isTaken = true, hasLine = false, isNavigating = true))
+        assertFalse(isPhoneRouteOnMap(isTaken = false, hasLine = true, isNavigating = true))
+    }
+
     private fun showsAtOnce(
         hasOwnRoute: Boolean = false,
         isWorkoutRunning: Boolean = false,

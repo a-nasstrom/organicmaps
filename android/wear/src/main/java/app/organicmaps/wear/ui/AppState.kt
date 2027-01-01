@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.LibraryNative
+import app.organicmaps.wear.isPhoneRouteOnMap
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.CameraRest
@@ -409,6 +410,7 @@ internal class AppState(
     fun showDirection(place: SelectedPlace, title: String) {
         select(null)
         dropShown()
+        isPhoneRouteTaken = false
         direction.show(place.lat, place.lon, title)
         if (locationLack == null) model.showMyPosition() else needLocation(model::showMyPosition)
     }
@@ -418,8 +420,9 @@ internal class AppState(
      * watch is free, asked about otherwise (isOfferingPhoneRoute); taken from the menu too. Opening the app shows it
      * again unless the user hid it or does something else.
      */
-    var isShowingPhoneRoute by mutableStateOf(false)
-        private set
+    val isShowingPhoneRoute: Boolean
+        get() = isPhoneRouteOnMap(isPhoneRouteTaken, phoneRoute.route != null, phoneRoute.isNavigating)
+    private var isPhoneRouteTaken by mutableStateOf(false)
     private var showsWhenNavigating = false
     private var drawnPhoneRoute: FloatArray? = null
 
@@ -427,7 +430,7 @@ internal class AppState(
         val route = phoneRoute.route ?: return
         isOfferingPhoneRoute = false
         direction.clear()
-        isShowingPhoneRoute = true
+        isPhoneRouteTaken = true
         // It is what is looked at now.
         clearSelection()
         dropShown()
@@ -461,8 +464,8 @@ internal class AppState(
     /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {
         isAskingPhoneStop = false
-        isShowingPhoneRoute = false
-        if (phoneRoute.route != null) phoneRoute.hide()
+        isPhoneRouteTaken = false
+        phoneRoute.hide()
         phoneRouteShown()
     }
 
@@ -569,8 +572,8 @@ internal class AppState(
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
-        if (phoneRoute.route == null) {
-            isShowingPhoneRoute = false
+        if (phoneRoute.navigationId == 0L) {
+            isPhoneRouteTaken = false
             isOfferingPhoneRoute = false
         }
         // The phone ended it meanwhile: nothing left to ask.

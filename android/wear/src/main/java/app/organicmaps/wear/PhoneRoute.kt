@@ -58,12 +58,16 @@ internal class PhoneRoute(context: Context) :
         }
     private var refreshes = 0
 
-    /** The route the phone plans or follows, as sent; null without one or without the phone. */
+    /**
+     * The route the phone plans or follows, as sent; null without one or without the phone, and while the phone plans
+     * what it sent again or looks for a lost route: the send (navigationId) lasts through that.
+     */
     var route by mutableStateOf<WearRoute?>(null)
         private set
 
-    /** The route's way of travel, on foot or by bicycle, as the watch follows it. */
-    val type: RouteType get() = route?.router?.let { type(it) } ?: RouteType.PEDESTRIAN
+    /** The route's way of travel, on foot or by bicycle, as the watch follows it; the last one's without a line. */
+    var type = RouteType.PEDESTRIAN
+        private set
 
     var isNavigating by mutableStateOf(false)
         private set
@@ -126,7 +130,8 @@ internal class PhoneRoute(context: Context) :
     var isLostAnswered by mutableStateOf(false)
         private set
 
-    val asksAboutLostPhone: Boolean get() = isPhoneLost && !isLostAnswered
+    // Without a line there is nothing to go on along.
+    val asksAboutLostPhone: Boolean get() = isPhoneLost && !isLostAnswered && route != null
 
     fun answerLostPhone() {
         isLostAnswered = true
@@ -307,7 +312,8 @@ internal class PhoneRoute(context: Context) :
         val mode = if (isSent) state ?: WearNavigationMode.NORMAL else WearNavigationMode.NORMAL
         ui.setMode(mode)
         if (mode == WearNavigationMode.NORMAL) details = null
-        val navigating = mode == WearNavigationMode.NAVIGATION && newRoute != null
+        val navigating = mode == WearNavigationMode.NAVIGATION
+        newRoute?.let { sent -> type(sent.router) }?.let { type = it }
         if (newRoute != route || navigating != isNavigating || newId != navigationId) {
             route = newRoute
             isNavigating = navigating

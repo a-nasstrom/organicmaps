@@ -2947,6 +2947,10 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   planning, other points, the navigation, reroutes and a lost route keep the send; the next route needs a new one.
   Unsent, the phone tells the watch there is nothing (also clearing what a killed session left). The send's time
   names it (`navigationId`); a route an older phone app publishes without it counts as nothing on the watch.
+- Shown on the watch, it stays so until the send ends, the user hides it or something replaces it (a direction). While
+  the phone plans it again it has no line: nothing is drawn, and it is back with the line, guided if the phone started
+  meanwhile. A route lost on the way leaves the panel and the icon as they are; going on with the watch waits for its
+  line.
 - A sent route arrives once (a drop of the phone's state or a relaunch is not a new send; PhoneRouteMemory and
   `WatchPhoneRouteSeen`), and only with the app in front: one sent while the app is behind arrives as it comes up.
   The watch idle on the map shows it at once. Guiding its own route, recording a workout (also a free one) or with a
@@ -3001,7 +3005,7 @@ question), `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's `WearRoute`, `
 preview's watch button (`RoutingBottomMenuController`) and `WatchMapsSource`, `WatchMaps` and `WatchRequestService`
 in `sdk/wear/gms`.
 
-Tests: `PhoneTaskTest.kt`, `PhoneRouteDimmedTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
+Tests: `PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
 `PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes), `GmsWearNavigationPublisherRobolectricTest.kt`,

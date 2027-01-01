@@ -555,14 +555,15 @@ final class AppModel: ObservableObject {
     // new, not back to the phone's one when the route of the watch ends.
     var lastPolyline: WatchPolyline?
     var lastPhonePolyline: WatchPolyline?
-    // The phone's route is shown only when taken from the menu, and goes away when the phone drops it.
+    // What the phone sent goes with the send. Planned again on the phone, it has no line for a while: then there is
+    // nothing to show, and it is back with the line.
     phone.$routeState
-      .map { $0.polyline == nil }
-      .removeDuplicates()
-      .sink { [weak self] isGone in
-        if isGone {
-          self?.isShowingPhoneRoute = false
+      .sink { [weak self] state in
+        guard let self else { return }
+        if state.navigationKey == 0 {
+          isPhoneRouteTaken = false
         }
+        showTakenPhoneRoute(of: state)
       }
       .store(in: &subscriptions)
     // A route the user sent from the iPhone: shown when the watch is free, asked about otherwise; only in front, so
@@ -603,9 +604,20 @@ final class AppModel: ObservableObject {
     phone.start()
   }
 
-  /// The phone's route on the watch's map, as the user took it from the menu: the watch and the phone plan
-  /// their routes apart, the phone's shown only when asked for.
+  /// The phone's route on the watch's map, as it came or as the user took it from the menu: the watch and the phone
+  /// plan their routes apart.
   @Published private(set) var isShowingPhoneRoute = false
+  /// Until the send ends, the user hides it or something replaces it. As isPhoneRouteOnMap on Wear OS.
+  private var isPhoneRouteTaken = false {
+    didSet { showTakenPhoneRoute(of: phone.routeState) }
+  }
+
+  private func showTakenPhoneRoute(of state: WatchRouteState) {
+    let isShown = isPhoneRouteTaken && state.polyline != nil
+    if isShowingPhoneRoute != isShown {
+      isShowingPhoneRoute = isShown
+    }
+  }
 
   /// Back to the map, there.
   func show(_ coordinate: CLLocationCoordinate2D) {
@@ -614,13 +626,17 @@ final class AppModel: ObservableObject {
   }
 
   func showPhoneRoute() {
-    guard let polyline = phone.routeState.polyline else { return }
     isOfferingPhoneRoute = false
+    guard let polyline = phone.routeState.polyline else {
+      // Accepted while the phone plans it again: there with its line.
+      isPhoneRouteTaken = phone.routeState.navigationKey != 0
+      return
+    }
     dropDirection()
     // It is what is looked at now.
     selection = nil
     dropShown()
-    isShowingPhoneRoute = true
+    isPhoneRouteTaken = true
     if isPhoneGuiding {
       // The map follows the position, as on an outing of the watch's own.
       path.removeAll()
@@ -709,7 +725,7 @@ final class AppModel: ObservableObject {
 
   /// Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts.
   func hidePhoneRoute() {
-    isShowingPhoneRoute = false
+    isPhoneRouteTaken = false
     let key = phone.routeState.navigationKey
     if key != 0 {
       UserDefaults.standard.set(key, forKey: Self.hiddenRouteKey)
@@ -739,13 +755,13 @@ final class AppModel: ObservableObject {
   /// route, a walk or a ride by its kind).
   func followPhoneRoute() {
     guard let polyline = phone.routeState.polyline else { return }
-    navigator.onNextStart = { [weak self] in self?.isShowingPhoneRoute = false }
+    navigator.onNextStart = { [weak self] in self?.isPhoneRouteTaken = false }
     // Also when the iPhone is lost: what it had left last is searched forward from.
     navigator.takeOver(phoneRoute: polyline, name: L("watch_route_from_iphone"), type: phone.routeState.watchType,
                        metersLeft: phone.details?.remainingDistance?.meters, from: map.myLocation)
     if !navigator.isBuilding {
       navigator.onNextStart = nil
-      isShowingPhoneRoute = false
+      isPhoneRouteTaken = false
     }
   }
 
@@ -1128,6 +1144,7 @@ final class AppModel: ObservableObject {
     dropShown()
     closePlace()
     forgetPointReached()
+    isPhoneRouteTaken = false
     map.setDirection(to: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), name: name)
     hasDirection = true
     // From where the user is.

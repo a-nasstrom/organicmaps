@@ -24,6 +24,14 @@ internal fun showsPhoneRouteAtOnce(
 ): Boolean = !hasOwnRoute && !isWorkoutRunning && !hasDirection && isMapShown
 
 /**
+ * Whether the phone's route the watch took is on its map now. Taken, it stays so until the send ends, the user hides it
+ * or something replaces it; planned again on the phone, it has no line for a while: then there is nothing to show, and
+ * it is back with the line. The navigation goes on without one: a route lost on the way is looked for again.
+ */
+internal fun isPhoneRouteOnMap(isTaken: Boolean, hasLine: Boolean, isNavigating: Boolean): Boolean =
+    isTaken && (hasLine || isNavigating)
+
+/**
  * The routes the phone sent, as the watch took them, kept across launches: the one taken in last (an arrival is taken
  * in once, not again after a drop of the phone's state or a relaunch) and the one the user hid (not shown again by
  * itself until the phone's navigation ends). Main thread.
