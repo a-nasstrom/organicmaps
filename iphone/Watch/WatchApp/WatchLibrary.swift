@@ -127,6 +127,7 @@ final class WatchLibrary: ObservableObject {
       collections[index].bookmarks = bookmarks
     } else {
       collections.append(Collection(bookmarks: bookmarks, isVisible: true))
+      collections.sort(by: Self.isBefore)
     }
     if shows {
       setVisible(true, collection: bookmarks.categoryId)
@@ -233,6 +234,12 @@ final class WatchLibrary: ObservableObject {
       guard let data = try? Data(contentsOf: url),
             let bookmarks = try? WatchProtocol.decode(WatchBookmarks.self, from: data) else { return nil }
       return Collection(bookmarks: bookmarks, isVisible: !hidden.contains(String(bookmarks.categoryId)))
-    }.sorted { $0.bookmarks.name.localizedStandardCompare($1.bookmarks.name) == .orderedAscending }
+    }.sorted(by: Self.isBefore)
+  }
+
+  /// My places first, then by name, as on Wear OS.
+  private static func isBefore(_ a: Collection, _ b: Collection) -> Bool {
+    if (a.id == myPlacesId) != (b.id == myPlacesId) { return a.id == myPlacesId }
+    return a.bookmarks.name.localizedStandardCompare(b.bookmarks.name) == .orderedAscending
   }
 }
