@@ -114,10 +114,9 @@ class MapActivity : ComponentActivity() {
         }
         setContent { WearApp(session.state) }
         // Opened while the phone navigates, the app shows its route, as the phone's navigation screen came first.
-        if (savedInstanceState == null) {
-            session.state.showPhoneRouteWhenNavigating()
-            open(intent)
-        }
+        // Also brought back by the system after it killed the process.
+        if (isNew || savedInstanceState == null) session.state.showPhoneRouteWhenNavigating()
+        if (savedInstanceState == null) open(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
