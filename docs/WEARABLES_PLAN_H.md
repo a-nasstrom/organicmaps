@@ -1,5 +1,7 @@
 # Wearables: stage H, a new look for the outing
 
+**The history of stage H and of what came after it, up to 2027-01-02. What is ahead: [WEARABLES_NEXT.md](WEARABLES_NEXT.md).**
+
 The owner's brief of 2026-12-22, written down so nothing of it is lost. It is the next stage after the fixes of the
 full run are merged into `wearables` (the owner's order: H, then the way between GPS fixes (I), then the rest).
 It is not yet a plan by waves and lanes: that is written before any coder starts, as for section C
@@ -1075,6 +1077,7 @@ both watches, in the platform's own components:
    6. Own maps, in the same way of working: [MAPS_GENERATOR_PLAN.md](MAPS_GENERATOR_PLAN.md).
       **Started on 2027-01-01:** Slovenia, Carinthia and Montenegro are built and compared with the ready maps; what ours lacks is
       listed there, the first fixes are with the coder.
+   7. Then the structure of the code, before the stores (the owner, 2027-01-02): [WEARABLES_NEXT.md](WEARABLES_NEXT.md), 2.
    The owner saw the whole list on 2026-12-30, with 8.4 and 8.5 in it: "all is fine by the plan, we work".
    What was put off stays put off: sensors between GPS fixes, navigation without Health (now item 8.2), beside another workout,
    the workout's analysis, the workout on the iPhone, safety, hosting of maps, the phone app in the watches' design.

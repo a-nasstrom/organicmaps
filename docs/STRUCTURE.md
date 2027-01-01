@@ -74,9 +74,11 @@ Automatically [generated](TRANSLATIONS.md#technical-details):
 - `tools/` - various scripts for building packages and maps, testing, managing translations etc.
 
 - `generator/` - map building tool.
+- `coastline_generator/` - makes the sea of maps from ready coastline polygons, see [OWN_MAPS_BUILD.md](OWN_MAPS_BUILD.md).
 - `geo_index_benchmark/` - compares the geometry index of a map with the rebuilt one of the latest version.
 - `poly_borders/` - borders post-processing tool.
 - `skin_generator/` - a console app for building skin files with icons and symbols.
+- `terrain_generator/` - makes `.twm` terrain files from heights, see [OWN_MAPS_BUILD.md](OWN_MAPS_BUILD.md).
 - `topography_generator/` - generates isolines from SRTM data.
 - `track_generator/` - generates smooth tracks based on waypoints from KML.
 
