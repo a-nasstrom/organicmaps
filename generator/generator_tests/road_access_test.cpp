@@ -283,6 +283,33 @@ UNIT_CLASS_TEST(TestAccessFixture, CarPermit)
              make_pair(RoadAccess::Type::Private, RoadAccess::Confidence::Sure), ());
 }
 
+UNIT_CLASS_TEST(TestAccessFixture, Customers)
+{
+  CreateCollectors();
+  AddWay(MakeOsmElementWithNodes(1 /* id */, {{"highway", "service"}, {"access", "customers"}},
+                                 OsmElement::EntityType::Way, {10, 11}));
+  AddWay(MakeOsmElementWithNodes(2 /* id */, {{"highway", "service"}, {"access", "customers"}, {"foot", "yes"}},
+                                 OsmElement::EntityType::Way, {20, 21}));
+  // A through road stays open.
+  AddWay(MakeOsmElementWithNodes(3 /* id */, {{"highway", "primary"}, {"access", "customers"}},
+                                 OsmElement::EntityType::Way, {30, 31}));
+  AddWay(MakeOsmElementWithNodes(4 /* id */, {{"highway", "service"}}, OsmElement::EntityType::Way, {40, 41}));
+  AddNode(MakeOsmElement(41 /* id */, {{"barrier", "gate"}, {"access", "customers"}}, OsmElement::EntityType::Node));
+  Finish();
+
+  auto const yes = make_pair(RoadAccess::Type::Yes, RoadAccess::Confidence::Sure);
+  auto const destination = make_pair(RoadAccess::Type::Destination, RoadAccess::Confidence::Sure);
+  for (auto const vehicle : {VehicleType::Pedestrian, VehicleType::Bicycle, VehicleType::Car})
+  {
+    auto const & access = Get(vehicle);
+    TEST_EQUAL(access.GetAccessWithoutConditional(1), destination, (vehicle));
+    TEST_EQUAL(access.GetAccessWithoutConditional(2), vehicle == VehicleType::Pedestrian ? yes : destination,
+               (vehicle));
+    TEST_EQUAL(access.GetAccessWithoutConditional(3), yes, (vehicle));
+    TEST_EQUAL(access.GetAccessWithoutConditional({4, 1}), destination, (vehicle));
+  }
+}
+
 // https://www.openstreetmap.org/way/797145238#map=19/-34.61801/-58.36501
 UNIT_CLASS_TEST(TestAccessFixture, HgvDesignated)
 {
