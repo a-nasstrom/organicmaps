@@ -2963,8 +2963,9 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   put nothing changes: the phone's route is in the menu only, with an outing or a planned route of the watch once that
   has ended (their menus have Stop instead). Hidden on the watch, the navigation stays hidden; the next one comes again.
 - On Wear OS the phone opens the map at such a start (`WatchApp.openMap`, a link `om-watch://<application id>/map`
-  that carries nothing else). It makes no second map and ends nothing: an outing goes on, an open menu stays open. Over
-  the watch face or another app our map comes up; with a dark screen it is there when the wrist is raised.
+  that carries nothing else), by an urgent broadcast to the watch's companion app: a plain one waits for up to two
+  minutes while that app sleeps. It makes no second map and ends nothing: an outing goes on, an open menu stays open.
+  Over the watch face or another app our map comes up; with a dark screen it is there when the wrist is raised.
 - Shown on the watch, it stays so until the send ends, the user hides it or something replaces it (a direction). While
   the phone plans it again it has no line: nothing is drawn, and it is back with the line, guided if the phone started
   meanwhile. A route lost on the way leaves the panel and the icon as they are; going on with the watch waits for its

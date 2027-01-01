@@ -1,6 +1,7 @@
 package app.organicmaps.sdk.wear.gms
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -48,7 +49,7 @@ internal class WatchApp(
         const val TAG = "WatchApp"
 
         fun opener(context: Context): (Intent, String) -> Unit {
-            val helper by lazy { RemoteActivityHelper(context) }
+            val helper by lazy { RemoteActivityHelper(UrgentBroadcasts(context)) }
             return { intent, watch ->
                 val started = helper.startRemoteActivity(intent, watch)
                 started.addListener({
@@ -61,4 +62,12 @@ internal class WatchApp(
             }
         }
     }
+}
+
+/**
+ * RemoteActivityHelper asks the watch's companion app by a plain broadcast, and Android holds such a one for up to two
+ * minutes while that app sleeps.
+ */
+private class UrgentBroadcasts(context: Context) : ContextWrapper(context) {
+    override fun sendBroadcast(intent: Intent) = super.sendBroadcast(intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
 }
