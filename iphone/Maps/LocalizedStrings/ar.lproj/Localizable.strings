@@ -489,7 +489,7 @@
 /* «Hide» context menu */
 "hide" = "إخفاء";
 "categories" = "التصنيفات";
-"history" = "سجل البحث";
+"history" = "السجل";
 "search_not_found" = "المعذرة، لم أعثر على أية نتائج.";
 
 /* The message when user did not find anything in the search. */

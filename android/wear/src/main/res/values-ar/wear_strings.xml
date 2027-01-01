@@ -152,7 +152,7 @@
     <!-- «Hide» context menu -->
     <string name="hide">إخفاء</string>
     <string name="categories">التصنيفات</string>
-    <string name="history">سجل البحث</string>
+    <string name="history">السجل</string>
     <string name="search_not_found">المعذرة، لم أعثر على أية نتائج.</string>
     <string name="p2p_your_location">موقعك</string>
     <string name="p2p_start">ابدأ</string>

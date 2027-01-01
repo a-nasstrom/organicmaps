@@ -222,7 +222,7 @@
 /* «Hide» context menu */
 "hide" = "إخفاء";
 "categories" = "التصنيفات";
-"history" = "سجل البحث";
+"history" = "السجل";
 "search_not_found" = "المعذرة، لم أعثر على أية نتائج.";
 "p2p_your_location" = "موقعك";
 "p2p_start" = "ابدأ";
