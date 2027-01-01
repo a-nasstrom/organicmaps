@@ -3099,6 +3099,28 @@ buttons: smaller first, then running. Tests: `MarqueeRunTest`, `MarqueeFadeTest`
 
 watchOS: `Marquee`, `MarqueeRun` (`Marquee.swift`), `ScreenTitle.swift`.
 
+## Languages from right to left
+
+What the user sees: in Arabic, Hebrew and Persian the menus, the lists, the settings, the dialogs and the pages begin
+at the right, with their icons there and the switches at the left. The map and what lies over it stand where they do
+in every language.
+
+Rules:
+- Not turned: the map, its buttons, the side panel and the small one, the ring of scale, the compass, the turns, the
+  charts, play. Turned: the signs of "onward" and "back". The words of a card or a notice over the map are in the
+  language's direction.
+- On Wear OS the place's dial and the round button of a card over the map are at their places too; on the Apple Watch,
+  without a panel, they are at the left.
+- On Wear OS a line is read by its own first letter: a Latin name in an Arabic list begins with its first letter and
+  runs to the left, an Arabic one begins at the right and runs to the right. Coordinates are read from the left.
+- On Wear OS the way back is a swipe to the right and the bin of a row is under a swipe to the left in every language:
+  so the system and its library have them, and they do not meet.
+
+Wear OS: `supportsRtl` in the manifest, `Directions.kt`; a sign that turns has `autoMirrored`. Tests:
+`DirectionsTest`.
+
+watchOS: `layoutDirection` in `MapScreen.swift`, `MapCard.swift`.
+
 ## Units
 
 The units are the short ones of `data/strings/strings.txt`, the same on both watches: `m`, `km`, `ft`, `mi`,

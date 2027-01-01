@@ -125,19 +125,21 @@ internal fun BottomCard(
         } else {
             Modifier.keepTouches()
         }
-    Column(
-        modifier =
-            modifier
-                .background(palette.panel.copy(alpha = MAP_CARD_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
-                .then(open)
-                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-    ) {
-        Title(title, if (spoken == title) Modifier else Modifier.said(spoken))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
-            content = details,
-        )
+    LanguageDirection {
+        Column(
+            modifier =
+                modifier
+                    .background(palette.panel.copy(alpha = MAP_CARD_ALPHA), RoundedCornerShape(MAP_CARD_CORNER))
+                    .then(open)
+                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        ) {
+            Title(title, if (spoken == title) Modifier else Modifier.said(spoken))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
+                content = details,
+            )
+        }
     }
 }
 
@@ -151,7 +153,7 @@ private fun Title(title: String, modifier: Modifier) {
     Text(
         title,
         // The watchOS footnote, 13 points.
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.labelSmall.ofItsWords(),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(end = 8.dp).marquee(title).then(modifier),
@@ -168,7 +170,7 @@ internal fun Subtitle(
     Text(
         text,
         modifier = Modifier.marquee(text).then(modifier),
-        style = MaterialTheme.typography.bodyExtraSmall,
+        style = MaterialTheme.typography.bodyExtraSmall.ofItsWords(),
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

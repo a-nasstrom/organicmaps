@@ -93,34 +93,36 @@ internal fun BoxScope.SkipStopCard(
 @Composable
 private fun StopPlate(content: MapCardContent, modifier: Modifier) {
     val spoken = listOfNotNull(content.title.spoken, content.below?.spoken).joinToString()
-    Row(
-        modifier
-            .overMap()
-            .clip(CircleShape)
-            .background(palette.panel)
-            .keepTouches()
-            .said(spoken)
-            .height(26.dp)
-            .padding(start = 4.dp, end = 10.dp),
-        Arrangement.spacedBy(5.dp),
-        Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(18.dp).background(palette.stop, CircleShape), Alignment.Center) {
+    LanguageDirection {
+        Row(
+            modifier
+                .overMap()
+                .clip(CircleShape)
+                .background(palette.panel)
+                .keepTouches()
+                .said(spoken)
+                .height(26.dp)
+                .padding(start = 4.dp, end = 10.dp),
+            Arrangement.spacedBy(5.dp),
+            Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(18.dp).background(palette.stop, CircleShape), Alignment.Center) {
+                Text(
+                    content.title.text,
+                    color = palette.stopLetter,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
             Text(
-                content.title.text,
-                color = palette.stopLetter,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                content.below?.text.orEmpty(),
+                color = palette.primaryText,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
         }
-        Text(
-            content.below?.text.orEmpty(),
-            color = palette.primaryText,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
     }
 }
 

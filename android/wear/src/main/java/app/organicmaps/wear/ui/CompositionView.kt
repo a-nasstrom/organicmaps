@@ -84,7 +84,7 @@ private fun Shares(
                     val part = "${name(index)} ${(share * PERCENT).roundToInt()}%"
                     Text(
                         part,
-                        style = MaterialTheme.typography.bodyExtraSmall,
+                        style = MaterialTheme.typography.bodyExtraSmall.ofItsWords(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.marquee(part),
                         maxLines = 1,

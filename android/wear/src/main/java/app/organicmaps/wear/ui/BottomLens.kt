@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
@@ -79,8 +78,7 @@ internal fun LensBelow(text: String, color: Color? = null) {
     Box(Modifier.lineHeight(style)) { ClimbMarquee(text, style, shown) }
 }
 
-/** In the direction of its own words: the map around is from the left to the right in every language. */
-internal fun TextStyle.inLens() = copy(textAlign = TextAlign.Center, textDirection = TextDirection.Content)
+internal fun TextStyle.inLens() = ofItsWords().copy(textAlign = TextAlign.Center)
 
 /** As high as the [style] says: the letters of some languages are higher, the line under them would leave the lens. */
 @Composable

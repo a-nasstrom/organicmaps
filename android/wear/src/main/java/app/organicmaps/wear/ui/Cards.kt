@@ -106,7 +106,7 @@ private fun Card(look: CardLook, isEnabled: Boolean, modifier: Modifier, onClick
 internal fun QuestionText(text: String, style: TextStyle = MaterialTheme.typography.bodyMedium) {
     Text(
         text,
-        style = style,
+        style = style.ofItsWords(),
         textAlign = TextAlign.Center,
         maxLines = Int.MAX_VALUE,
     )

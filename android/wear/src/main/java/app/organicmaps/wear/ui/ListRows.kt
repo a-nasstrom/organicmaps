@@ -106,11 +106,14 @@ internal fun rowSpacing(): Dp = (touchTarget() - ButtonDefaults.Height).coerceAt
 /**
  * A line that runs along when it does not fit, as Marquee in the watchOS app: still for a moment, then once round to
  * its start again ([runRound]), anew with another [text] than one counting on. Its text ends in an ellipsis where it
- * stands still ([LocalMovesOn]).
+ * stands still ([LocalMovesOn]). The text is [ofItsWords].
  */
 @Composable
-internal fun Modifier.marquee(text: String): Modifier =
-    if (LocalMovesOn.current) marqueeFade { runRound(wordsOf(text)) } else this
+internal fun Modifier.marquee(text: String): Modifier {
+    if (!LocalMovesOn.current) return this
+    val isRtl = isRtl(text)
+    return marqueeFade(isRtl) { runRound(wordsOf(text), isRtl) }
+}
 
 /** A label, a value or a title in one line running along it rather than cut or wrapped. */
 @Composable
@@ -123,8 +126,9 @@ internal fun Marquee(
     Text(
         text,
         modifier = modifier.marquee(text).saidInWords(text),
-        style = style,
+        style = style.ofItsWords(),
         color = color,
+        textAlign = lineAlign(style),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -165,8 +169,9 @@ internal fun ClimbMarquee(text: String, style: TextStyle, color: Color) {
     Text(
         line,
         modifier = Modifier.fillMaxWidth().marquee(text).saidInWords(text),
-        style = style,
+        style = style.ofItsWords(),
         color = color,
+        textAlign = lineAlign(style),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         inlineContent = mapOf(CLIMB to sign),
@@ -199,7 +204,8 @@ internal fun WrappingText(text: String, style: TextStyle = LocalTextStyle.curren
     val scale = FIT_SCALES.getOrNull(step) ?: return Marquee(text, style = style)
     Text(
         text,
-        style = style.copy(fontSize = style.fontSize * scale),
+        style = style.copy(fontSize = style.fontSize * scale).ofItsWords(),
+        textAlign = lineAlign(style),
         maxLines = maxLines,
         onTextLayout = {
             // A word wider than the line is broken, which is no overflow.
@@ -214,7 +220,14 @@ internal val FIT_SCALES = listOf(1f, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f)
 
 @Composable
 internal fun Marquee(text: AnnotatedString) {
-    Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.marquee(text.text))
+    Text(
+        text,
+        modifier = Modifier.marquee(text.text),
+        style = LocalTextStyle.current.ofItsWords(),
+        textAlign = lineAlign(LocalTextStyle.current),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** The icon of a row: as wide in all rows of a list, so that their captions begin on one line. */
