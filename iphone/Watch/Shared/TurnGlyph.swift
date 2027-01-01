@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A turn's arrow as one thick line with round ends, in the current color: the system's arrows are thinner and their
-/// ends square. Compiled into the watch app and the iPhone's widgets. The finish is a flag of the same line, a roundabout a ring with room for the exit's number. VoiceOver
-/// is told the turn by what holds it (WatchTurn.words).
+/// ends square. The finish is a flag of the same line, a roundabout a ring with room for the exit's number. VoiceOver
+/// is told the turn by what holds it (WatchTurn.words). Compiled into the watch app and the iPhone's widgets.
 struct TurnGlyph: View {
   let turn: WatchTurn
   var roundaboutExit: Int?

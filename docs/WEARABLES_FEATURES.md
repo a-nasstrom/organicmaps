@@ -2935,15 +2935,15 @@ History: W5.1.
 What the user sees: the phone's settings have "Show on watch" ("On foot and by bicycle", off by default) in the group
 "Navigation", there only with a watch that has the app. On, a navigation on foot or by bicycle started on the phone is
 on the watch without a question; on Wear OS our map opens there by itself, on Apple Watch a tile with the next turn
-comes to the Smart Stack and a touch on it opens our map. Without the switch nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
-button of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when a
-watch with the app is there and the route is on foot or by bicycle). Then the watch's menu has "Route from phone": its
-route on the watch's map and the [card](#the-one-card-over-the-map) whose green button follows it with the watch's own
-guidance. While the phone navigates what it sent, the panel has its next turn and what is left, and nothing else is over
-the map: a tap on the panel opens the menu, "Go on with the watch" and "Stop" at its top; while the watch records they
-are on the outing's pages. Maps > From phone lists the maps downloaded on the phone with their sizes: a tap brings one,
-marked on its way, then on the watch. A track or a bookmark list opened on the phone goes over with the list's "Send to
-watch" (Bookmark lists).
+comes to the Smart Stack and a touch on it opens our map. Without the switch nothing comes to the watch by itself. The
+user plans a route on the phone and taps the watch button of the route preview ("Send to watch", next to Save on Android
+and to Save as track on the iPhone; shown when a watch with the app is there and the route is on foot or by bicycle).
+Then the watch's menu has "Route from phone": its route on the watch's map and the [card](#the-one-card-over-the-map)
+whose green button follows it with the watch's own guidance. While the phone navigates what it sent, the panel has its
+next turn and what is left, and nothing else is over the map: a tap on the panel opens the menu, "Go on with the watch"
+and "Stop" at its top; while the watch records they are on the outing's pages. Maps > From phone lists the maps
+downloaded on the phone with their sizes: a tap brings one, marked on its way, then on the watch. A track or a bookmark
+list opened on the phone goes over with the list's "Send to watch" (Bookmark lists).
 
 Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-01: but with the phone's switch):
 - The phone publishes its route and navigation only after the send, until the route is closed on the phone: its
