@@ -19,6 +19,7 @@ NSString * const kUDAutoNightModeOff = @"AutoNightModeOff";
 NSString * const kThemeMode = @"ThemeMode";
 NSString * const kiCLoudSynchronizationEnabledKey = @"iCLoudSynchronizationEnabled";
 NSString * const kUDFileLoggingEnabledKey = @"FileLoggingEnabledKey";
+NSString * const kUDShowOnWatchKey = @"ShowOnWatch";
 NSString * const kUDDidShowICloudSynchronizationEnablingAlert = @"kUDDidShowICloudSynchronizationEnablingAlert";
 }  // namespace
 
@@ -188,6 +189,16 @@ NSString * const kUDDidShowICloudSynchronizationEnablingAlert = @"kUDDidShowIClo
   auto & f = GetFramework();
   f.AllowAutoZoom(enabled);
   f.SaveAutoZoom(enabled);
+}
+
++ (BOOL)showOnWatchEnabled
+{
+  return [NSUserDefaults.standardUserDefaults boolForKey:kUDShowOnWatchKey];
+}
+
++ (void)setShowOnWatchEnabled:(BOOL)enabled
+{
+  [NSUserDefaults.standardUserDefaults setBool:enabled forKey:kUDShowOnWatchKey];
 }
 
 + (BOOL)searchHistoryEnabled

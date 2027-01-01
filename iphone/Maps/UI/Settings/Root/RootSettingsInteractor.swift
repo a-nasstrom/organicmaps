@@ -130,6 +130,7 @@ final class RootSettingsInteractor {
                       iCloudSynchronizationState: iCloudSynchronizationState,
                       map3DEnabled: settings.perspectiveViewEnabled(),
                       autoZoomEnabled: settings.autoZoomEnabled(),
+                      showOnWatchEnabled: WatchService.shared.canSendToWatch ? settings.showOnWatchEnabled() : nil,
                       ttsEnabled: MWMTextToSpeech.isTTSEnabled(),
                       fileLoggingEnabled: settings.isFileLoggingEnabled(),
                       logFileSize: settings.logFileSize(),
@@ -162,6 +163,9 @@ final class RootSettingsInteractor {
       settings.setPerspectiveViewEnabled(enabled)
     case .autoZoom:
       settings.setAutoZoomEnabled(enabled)
+    case .showOnWatch:
+      settings.setShowOnWatchEnabled(enabled)
+      WatchService.shared.showOnWatchDidChange()
     case .searchHistory:
       settings.setSearchHistoryEnabled(enabled)
       if !enabled {

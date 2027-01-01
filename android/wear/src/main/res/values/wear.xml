@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Tells the phone that the watch has the app, also out of reach (WearNavigationData.CAPABILITY_WATCH_APP). -->
+  <string-array name="android_wear_capabilities" translatable="false">
+    <item>organic_maps_watch_app</item>
+  </string-array>
+</resources>

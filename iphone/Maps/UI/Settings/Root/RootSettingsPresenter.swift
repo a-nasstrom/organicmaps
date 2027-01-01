@@ -155,17 +155,23 @@ final class RootSettingsPresenter {
   }
 
   private func navigationItems(_ state: RootSettingsState) -> [RootSettingsItemViewModel] {
-    [
+    let showOnWatch = state.showOnWatchEnabled.map {
+      SettingsItemViewModel(setting: .showOnWatch,
+                            detail: L("watch_show_navigation_hint"),
+                            kind: .switcher(isOn: $0, isEnabled: true))
+    }
+    return [
       SettingsItemViewModel(setting: .perspectiveView,
                             kind: .switcher(isOn: state.map3DEnabled, isEnabled: true)),
       SettingsItemViewModel(setting: .autoZoom,
                             kind: .switcher(isOn: state.autoZoomEnabled, isEnabled: true)),
+      showOnWatch,
       SettingsItemViewModel(setting: .voiceInstructions,
                             detail: state.ttsEnabled ? L("on") : L("off"),
                             kind: .link),
       SettingsItemViewModel(setting: .routingOptions,
                             kind: .link),
-    ]
+    ].compactMap(\.self)
   }
 
   private func networkItems(_ state: RootSettingsState) -> [RootSettingsItemViewModel] {

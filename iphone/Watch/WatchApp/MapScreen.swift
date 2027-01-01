@@ -196,6 +196,11 @@ struct RootScreen: View {
     .onChange(of: app.path.isEmpty && app.placeDetails == nil, initial: true) { _, isShown in
       app.map.setMapShown(isShown)
     }
+    .onChange(of: app.isMapInView) { _, isInView in
+      if isInView {
+        app.mapInView()
+      }
+    }
     // The planned route's map and overview left for another screen: its Go does not start behind it. A recovered or
     // handed over route waits on.
     .onChange(of: [nil, .routeOverview].contains(app.path.last) && app.placeDetails == nil) { _, isOnPlan in

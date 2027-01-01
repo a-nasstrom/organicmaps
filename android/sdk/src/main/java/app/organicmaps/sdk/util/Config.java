@@ -42,6 +42,7 @@ public final class Config
   private static final String KEY_MISC_KEEP_SCREEN_ON = "KeepScreenOn";
 
   private static final String KEY_MISC_SHOW_ON_LOCK_SCREEN = "ShowOnLockScreen";
+  private static final String KEY_SHOW_ON_WATCH = "ShowOnWatch";
   private static final String KEY_MISC_AGPS_TIMESTAMP = "AGPSTimestamp";
   private static final String KEY_DONATE_URL = "DonateUrl";
   private static final String KEY_PREF_SEARCH_HISTORY = "SearchHistoryEnabled";
@@ -218,6 +219,17 @@ public final class Config
   public static void setShowOnLockScreenEnabled(boolean enabled)
   {
     setBool(KEY_MISC_SHOW_ON_LOCK_SCREEN, enabled);
+  }
+
+  /** A navigation on foot or by bicycle started on the phone is shown on the watch by itself. */
+  public static boolean isShowOnWatchEnabled()
+  {
+    return getBool(KEY_SHOW_ON_WATCH, false);
+  }
+
+  public static void setShowOnWatchEnabled(boolean enabled)
+  {
+    setBool(KEY_SHOW_ON_WATCH, enabled);
   }
 
   public static boolean useGoogleServices()

@@ -7,9 +7,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import app.organicmaps.wear.AutomaticArrival
 import app.organicmaps.wear.PhoneRoute
 import app.organicmaps.wear.R
+import app.organicmaps.wear.automaticArrival
 import app.organicmaps.wear.core.LibraryNative
+import app.organicmaps.wear.isPhoneRouteOnMap
 import app.organicmaps.wear.library.Library
 import app.organicmaps.wear.library.PhoneLists
 import app.organicmaps.wear.map.CameraRest
@@ -409,6 +412,7 @@ internal class AppState(
     fun showDirection(place: SelectedPlace, title: String) {
         select(null)
         dropShown()
+        isPhoneRouteTaken = false
         direction.show(place.lat, place.lon, title)
         if (locationLack == null) model.showMyPosition() else needLocation(model::showMyPosition)
     }
@@ -418,16 +422,21 @@ internal class AppState(
      * watch is free, asked about otherwise (isOfferingPhoneRoute); taken from the menu too. Opening the app shows it
      * again unless the user hid it or does something else.
      */
-    var isShowingPhoneRoute by mutableStateOf(false)
-        private set
+    val isShowingPhoneRoute: Boolean
+        get() = isPhoneRouteOnMap(isPhoneRouteTaken, phoneRoute.route != null, phoneRoute.isNavigating)
+    private var isPhoneRouteTaken by mutableStateOf(false)
     private var showsWhenNavigating = false
+
+    // Sent by the phone's switch under a screen over the map: there when the user is back on the map.
+    private var awaitsMap = false
     private var drawnPhoneRoute: FloatArray? = null
 
     fun showPhoneRoute() {
         val route = phoneRoute.route ?: return
         isOfferingPhoneRoute = false
+        awaitsMap = false
         direction.clear()
-        isShowingPhoneRoute = true
+        isPhoneRouteTaken = true
         // It is what is looked at now.
         clearSelection()
         dropShown()
@@ -461,8 +470,9 @@ internal class AppState(
     /** Hidden on the watch only: the phone keeps it, and it is not shown again by itself while it lasts. */
     fun hidePhoneRoute() {
         isAskingPhoneStop = false
-        isShowingPhoneRoute = false
-        if (phoneRoute.route != null) phoneRoute.hide()
+        isPhoneRouteTaken = false
+        awaitsMap = false
+        phoneRoute.hide()
         phoneRouteShown()
     }
 
@@ -475,8 +485,35 @@ internal class AppState(
 
     /** A route the user sent from the phone arrived: shown when the watch is free, asked about otherwise. */
     fun phoneRouteArrived() {
-        if (isFreeForPhoneRoute()) showPhoneRoute() else isOfferingPhoneRoute = true
+        awaitsMap = false
+        when {
+            phoneRoute.isAutomatic -> automaticPhoneRouteArrived()
+            isFreeForPhoneRoute() -> showPhoneRoute()
+            else -> isOfferingPhoneRoute = true
+        }
     }
+
+    /** Back on the map from a screen over it. */
+    fun mapShown() {
+        if (awaitsMap) phoneRouteArrived()
+    }
+
+    private fun automaticPhoneRouteArrived() {
+        isOfferingPhoneRoute = false
+        // Its phone silent for an hour: in the menu.
+        if (phoneRoute.isHidden) return
+        when (automaticArrival(isBusyForPhoneRoute, model.isMapShown)) {
+            AutomaticArrival.SHOWN -> showPhoneRoute()
+            AutomaticArrival.SHOWN_ON_MAP -> awaitsMap = true
+            AutomaticArrival.MENU_ONLY -> hidePhoneRoute()
+        }
+    }
+
+    // A recording with the phone's route on its map already goes on with it.
+    private val isBusyForPhoneRoute: Boolean
+        get() = navigator.phase != Navigator.Phase.IDLE || navigator.route != null || navigator.recovered != null ||
+            navigator.countdown.isRunning || (navigator.workout.isRunning && !isShowingPhoneRoute) ||
+            direction.isSet || draft.isOpen || model.picking.isActive
 
     /** The watch's own navigation or workout ends as by its Stop (its summary saved and shown), then the phone's. */
     fun acceptPhoneRoute() {
@@ -569,9 +606,10 @@ internal class AppState(
 
     /** The phone's route came, changed or went; or the watch's route did. */
     fun phoneRouteChanged() {
-        if (phoneRoute.route == null) {
-            isShowingPhoneRoute = false
+        if (phoneRoute.navigationId == 0L) {
+            isPhoneRouteTaken = false
             isOfferingPhoneRoute = false
+            awaitsMap = false
         }
         // The phone ended it meanwhile: nothing left to ask.
         if (!phoneRoute.canStopOnPhone) isAskingPhoneStop = false

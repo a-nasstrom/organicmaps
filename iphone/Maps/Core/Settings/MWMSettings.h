@@ -52,6 +52,10 @@ NS_SWIFT_NAME(Settings)
 + (BOOL)autoZoomEnabled;
 + (void)setAutoZoomEnabled:(BOOL)enabled;
 
+/// A navigation on foot or by bicycle started on the iPhone is shown on the Apple Watch by itself.
++ (BOOL)showOnWatchEnabled;
++ (void)setShowOnWatchEnabled:(BOOL)enabled;
+
 + (BOOL)searchHistoryEnabled;
 + (void)setSearchHistoryEnabled:(BOOL)enabled;
 

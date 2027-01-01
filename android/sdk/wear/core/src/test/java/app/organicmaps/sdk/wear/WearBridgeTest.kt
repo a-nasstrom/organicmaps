@@ -20,6 +20,7 @@ class WearBridgeTest {
         // Back to no route and no navigation: the bridge is a process singleton.
         WearBridge.publishNavigating(false)
         WearBridge.publishRoute(null, isRouteOpen = false)
+        WearBridge.setShowsOnWatch(false)
     }
 
     @Test
@@ -125,6 +126,112 @@ class WearBridgeTest {
         assertFalse(WearBridge.isSentToWatch)
     }
 
+    /** With the switch the start of a navigation is a send, and nothing else is. */
+    @Test
+    fun theSwitchSendsTheStartOfANavigation() {
+        val events = watched()
+        WearBridge.setShowsOnWatch(true)
+        // Planning sends nothing.
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertEquals(listOf("NORMAL 0 0"), events)
+        WearBridge.publishNavigating(true)
+        val first = WearBridge.navigationId
+        assertEquals(listOf("NAVIGATION 4 $first by switch", "open"), events.drop(1))
+
+        // Told again, a reroute, a failed one too: no start.
+        events.clear()
+        WearBridge.publishNavigating(true)
+        WearBridge.publishRoute(null, isRouteOpen = true)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertEquals(first, WearBridge.navigationId)
+        assertFalse("open" in events)
+
+        // Planned again: nothing on the watch, then the next start is another send.
+        WearBridge.publishNavigating(false)
+        assertEquals("NORMAL 0 0", events.last())
+        WearBridge.publishNavigating(true)
+        assertTrue(WearBridge.navigationId > first)
+        assertEquals(listOf("NAVIGATION 4 ${WearBridge.navigationId} by switch", "open"), events.takeLast(2))
+    }
+
+    /** The route of a followed track may come after its navigation began. */
+    @Test
+    fun theSwitchWaitsForTheRoute() {
+        val events = watched()
+        WearBridge.setShowsOnWatch(true)
+        WearBridge.publishNavigating(true)
+        assertEquals(listOf("NORMAL 0 0"), events)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertEquals(listOf("NAVIGATION 4 ${WearBridge.navigationId} by switch", "open"), events.drop(1))
+    }
+
+    @Test
+    fun withoutTheSwitchOrByCarTheStartIsNoSend() {
+        val events = watched()
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        assertFalse(WearBridge.isSentToWatch)
+        WearBridge.publishNavigating(false)
+        WearBridge.setShowsOnWatch(true)
+        WearBridge.publishRoute(WearRoute(route.latLons, WearRouter.VEHICLE), isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        assertFalse(WearBridge.isSentToWatch)
+        assertFalse("open" in events)
+    }
+
+    @Test
+    fun turnedOnDuringANavigationTheSwitchSendsIt() {
+        val events = watched()
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        WearBridge.publishNavigating(true)
+        WearBridge.setShowsOnWatch(true)
+        val sent = WearBridge.navigationId
+        assertEquals(listOf("NAVIGATION 4 $sent by switch", "open"), events.takeLast(2))
+        // Off, it stays till its end; on again it is the same navigation, maybe hidden on the watch.
+        WearBridge.setShowsOnWatch(false)
+        assertEquals(sent, WearBridge.navigationId)
+        WearBridge.setShowsOnWatch(true)
+        assertEquals(sent, WearBridge.navigationId)
+        WearBridge.publishNavigating(false)
+        assertFalse(WearBridge.isSentToWatch)
+    }
+
+    /** "Send to watch" stays the user's own with the switch too; the start after it is a send of the switch. */
+    @Test
+    fun aRouteSentByHandIsSentAnewAtItsStart() {
+        val events = watched()
+        WearBridge.setShowsOnWatch(true)
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertTrue(WearBridge.sendRouteToWatch())
+        val byHand = WearBridge.navigationId
+        assertEquals("NORMAL 4 $byHand", events.last())
+        WearBridge.publishNavigating(true)
+        val atStart = WearBridge.navigationId
+        assertTrue(atStart > byHand)
+        assertEquals(listOf("NAVIGATION 4 $atStart by switch", "open"), events.takeLast(2))
+        // By hand during it: asked about as any, and no start follows.
+        assertTrue(WearBridge.sendRouteToWatch())
+        assertEquals("NAVIGATION 4 ${WearBridge.navigationId}", events.last())
+        WearBridge.publishRoute(route, isRouteOpen = true)
+        assertEquals("NAVIGATION 4 ${WearBridge.navigationId}", events.last())
+    }
+
+    // What the watch gets, its map being opened too.
+    private fun watched(): MutableList<String> {
+        val events = mutableListOf<String>()
+        WearBridge.register(RecordingPublisher(events))
+        WearBridge.register(
+            object : WearWatchApp {
+                override fun isInstalled(onAnswer: (Boolean) -> Unit) = onAnswer(true)
+
+                override fun openMap() {
+                    events += "open"
+                }
+            },
+        )
+        return events
+    }
+
     /** The phone's mirror of the watch core's rule (wearable::phone_route): the same routing::RouterType numbers. */
     @Test
     fun theRuleOfWhatTheWatchTakesIsTheCores() {
@@ -144,8 +251,9 @@ class WearBridgeTest {
     }
 
     private class RecordingPublisher(private val events: MutableList<String>) : WearNavigationPublisher {
-        override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long) {
-            events += "${mode.name} ${route?.latLons?.size ?: 0} $navigationId"
+        override fun publish(mode: WearNavigationMode, route: WearRoute?, navigationId: Long, isAutomatic: Boolean) {
+            val sender = if (isAutomatic) " by switch" else ""
+            events += "${mode.name} ${route?.latLons?.size ?: 0} $navigationId$sender"
         }
 
         override fun publish(details: WearNavigationDetails) {

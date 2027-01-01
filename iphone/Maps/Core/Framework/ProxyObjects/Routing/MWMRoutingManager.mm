@@ -261,6 +261,7 @@ bool IsLeftHandTraffic(storage::CountryId const & countryId)
 {
   [self saveRoute];
   self.rm.FollowRoute();
+  [[MWMWatchService shared] navigationDidStart];
   [MWMThemeManager invalidate];
 }
 

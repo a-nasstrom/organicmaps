@@ -71,6 +71,8 @@ class EntryTest {
         assertNull(Entry.of(Intent()))
         assertNull(Entry.of(Intent().putExtra(Entry.EXTRA, "STOP")))
         assertNull(Entry.of(Intent().putExtra(Entry.EXTRA, 1)))
+        // A link only brings the map up, whatever comes with it.
+        assertNull(Entry.of(Intent(Intent.ACTION_VIEW).putExtra(Entry.EXTRA, "WALK")))
         // The recent apps open the task again by the intent it began with.
         assertNull(Entry.of(intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
     }
@@ -84,6 +86,7 @@ class EntryTest {
     @Test
     fun theKindChosenOnTheTileIsKeptForTheNext() {
         native.`when`<Int> { SessionNative.nativeStartKind(anyInt()) }.thenAnswer { it.arguments[0] }
+
         fun open(entry: Entry): WorkoutKind {
             navigator.startWorkout(entry.kind(navigator)!!, entry.isChoice, alwaysCountsDown = true)
             navigator.countdown.cancel()

@@ -935,6 +935,10 @@
     <string name="color_picker_grid">شبکه</string>
     <!-- A menu item of a bookmarks list and a button of the route preview in the Android app: sends the list, or the route and its navigation, to the Wear OS app. -->
     <string name="watch_send_list_android">ارسال به ساعت</string>
+    <!-- Phone apps, a switch in the navigation settings: a navigation started on the phone is shown on the watch by itself. Keep short! -->
+    <string name="watch_show_navigation">نمایش روی ساعت</string>
+    <!-- Phone apps, the line under the switch "Show on watch": which navigations are shown. -->
+    <string name="watch_show_navigation_hint">پیاده و با دوچرخه</string>
     <!-- Shown after a bookmarks list or a route was sent to the Wear OS app. -->
     <string name="watch_list_sent_android">به ساعت ارسال شد</string>
     <!-- Accessibility label for the voice-search mic button in the search bar -->
