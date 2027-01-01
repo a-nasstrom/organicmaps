@@ -4,8 +4,8 @@
 [wearables_research/own_maps_data.md](wearables_research/own_maps_data.md). План работ:
 [MAPS_GENERATOR_PLAN.md](MAPS_GENERATOR_PLAN.md).
 
-Проверено на Mac (14 ядер, 48 ГБ) на Словении. На Linux и на больших странах не проверяли. Команды выполняются из корня
-репозитория.
+Проверено на Mac (14 ядер, 48 ГБ) на Словении, Каринтии и Черногории. На Linux и на больших странах не проверяли.
+Команды выполняются из корня репозитория.
 
 ## Из чего собирается карта
 
@@ -87,6 +87,17 @@ own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source sonny 
 own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source glo30 --maps Slovenia_East Slovenia_West
 ```
 
+Черногории у Sonny нет, кроме квадрата N42E018, это побережье с Котором. Её высоты берутся из Copernicus (`glo30`). Два
+источника могут лежать в одной папке ссылками, если каждый квадрат взят только из одного. Здесь сначала берётся Sonny,
+остальное из `glo30`; в `SRTM_PATH` указать `mixed`:
+
+```bash
+(cd own_maps/sources/heights && mkdir -p mixed && cd mixed && for f in ../sonny/*.zip ../glo30/*.zip; do [ -e "${f##*/}" ] || ln -s "$f" .; done)
+```
+
+Квадрат Котора лучше брать у Sonny: с ним с готовой картой до 3% совпали 15 веломаршрутов Черногории из 18 и все 17
+пеших, а с `glo30` 10 и 12. На крутой тропе над Котором из-за других высот велосипед уходит в объезд на 14 км.
+
 ## 2. Море
 
 Нужно один раз на все страны. Архив читается прямо с диска Google, на компьютер не сохраняется; вместо ссылки можно дать
@@ -109,6 +120,28 @@ own_maps/.venv/bin/python tools/python/own_maps/build_coasts.py --tool build-own
 ```bash
 (cd tools/python && ../../own_maps/.venv/bin/python -m maps_generator --config ../../own_maps/build/map_generator.ini --countries="Slovenia_*" --skip="IsolinesInfo,Descriptions,Popularity,MwmDiffs")
 ```
+
+### Несколько стран за одну сборку
+
+Соседние карты собирают вместе, из выгрузок одного дня. Выгрузки переводят в `.o5m` и сливают в один файл. Программа
+`osmconvert` появляется в `own_maps/build/osmctools` после первой сборки.
+
+```bash
+(cd own_maps/sources/osm && for c in slovenia montenegro austria; do ../../build/osmctools/osmconvert $c-latest.osm.pbf --drop-author --drop-version --out-o5m -o=$c.o5m; done)
+```
+
+```bash
+(cd own_maps/sources/osm && ../../build/osmctools/osmconvert slovenia.o5m montenegro.o5m austria.o5m --out-o5m -o=countries.o5m && echo "$(md5 -q countries.o5m)  countries.o5m" > countries.o5m.md5)
+```
+
+В `PLANET_URL` указать `countries.o5m`, в `--countries` перечислить карты:
+`"Slovenia_*, Austria_Carinthia, Montenegro"`. Три страны собираются около 15 минут.
+
+Выгрузка больше самой карты нужна в двух случаях:
+
+- карта это часть страны: для Каринтии нужна выгрузка всей Австрии, отдельной у Geofabrik нет;
+- граница карты проходит не точно по границе выгрузки, и у самой границы может не хватить дорог. Это мелочь: в Словении,
+  собранной без Италии, Хорватии и Венгрии, таких нашлось несколько штук.
 
 Словения занимает около 8 минут. Результат в `own_maps/build/maps/<дата>/<версия>/`. В журнале будет сообщение, что берег
 собрать не удалось и он загружается: так и должно быть, из выгрузки одной страны берег не собрать, берётся готовый из шага 2.
@@ -137,10 +170,18 @@ own_maps/.venv/bin/python tools/python/own_maps/mirror_maps.py fetch Slovenia Au
 own_maps/.venv/bin/python tools/python/own_maps/compare_maps.py --tools build-own-maps --ready own_maps/ready/maps/261110 --own own_maps/build/maps/<дата>/<версия>
 ```
 
-Папка `261110` называется по версии `data/countries.json`, после обновления каталога номер будет другим. Сверка идёт меньше
-минуты. Сравнивает размеры, число объектов каждого типа, 52 маршрута (машина, велосипед, пешком, в том числе через
-границу) и 28 поисковых запросов, печатает только отличия. Маршруты и запросы лежат в
-`tools/python/own_maps/compare/slovenia`; для новой страны нужна своя такая папка.
+Папка `261110` называется по версии `data/countries.json`, после обновления каталога номер будет другим. Сверка идёт
+меньше минуты. Сравнивает размеры карт и их секций, число объектов каждого типа, 53 маршрута (машина, велосипед,
+пешком, в том числе через границу и через площадь) и 28 поисковых запросов, печатает только отличия. Дороги сверяет по
+одной, на том же месте: номера и остальные поля; маркированные тропы по их номерам в OSM. Первый ответ поиска у
+похожих мест иногда меняется от запуска к запуску.
+
+Маршруты и запросы лежат в `tools/python/own_maps/compare/<страна>`, сейчас это `slovenia`, `carinthia` и
+`montenegro`; для новой страны нужна своя такая папка. Нужные страны перечислить в конце команды:
+
+```bash
+own_maps/.venv/bin/python tools/python/own_maps/compare_maps.py --tools build-own-maps --ready own_maps/ready/maps/261110 --own own_maps/build/maps/<дата>/<версия> --cases slovenia carinthia montenegro
+```
 
 ## 6. Проба на часах в симуляторе
 

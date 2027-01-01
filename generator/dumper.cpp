@@ -5,15 +5,22 @@
 
 #include "indexer/classificator.hpp"
 #include "indexer/feature_processor.hpp"
+#include "indexer/features_offsets_table.hpp"
+#include "indexer/ftypes_matcher.hpp"
 #include "indexer/search_string_utils.hpp"
 #include "indexer/trie_reader.hpp"
 
+#include "coding/files_container.hpp"
 #include "coding/string_utf8_multilang.hpp"
+
+#include "geometry/mercator.hpp"
 
 #include <algorithm>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <map>
+#include <set>
 #include <vector>
 
 #include "defines.hpp"
@@ -105,6 +112,46 @@ void DumpTypes(string const & fPath)
   }
   cout << "Total features: " << doClass.m_totalCount << endl;
   cout << "Features with names: " << doClass.m_namesCount << endl;
+}
+
+///////////////////////////////////////////////////////////////////
+
+void DumpRoads(string const & fPath)
+{
+  auto const print = [](std::string_view key, std::string_view value)
+  {
+    cout << '\t' << key << '=';
+    for (char const c : value)
+      cout << (c == '\t' || c == '\n' || c == '\r' ? ' ' : c);
+  };
+
+  cout << std::fixed << std::setprecision(5);
+  std::set<uint32_t> trails;
+  feature::ForEachFeature(fPath, [&](FeatureType & f, uint32_t)
+  {
+    for (uint32_t const id : f.GetRelations())
+      trails.insert(id);
+
+    if (f.GetGeomType() != feature::GeomType::Line || !ftypes::IsWayChecker::Instance()(f))
+      return;
+
+    f.ParseGeometry(FeatureType::BEST_GEOMETRY);
+    size_t const count = f.GetPointsCount();
+    auto const middle = mercator::ToLatLon(f.GetPoint(count / 2));
+    cout << "road\t" << middle.m_lat << '\t' << middle.m_lon << '\t' << count;
+    if (auto const & ref = f.GetRef(); !ref.empty())
+      print("ref", ref);
+    f.GetMetadata().ForEach([&](feature::Metadata::EType type, string const & value)
+    { print(feature::ToString(type), value); });
+    cout << '\n';
+  });
+
+  FilesContainerR const cont(fPath);
+  if (!cont.IsExist(RELATION_OSMIDS_FILE_TAG))
+    return;
+  auto const osmIds = feature::FeaturesOffsetsTable::Load(cont, RELATION_OSMIDS_FILE_TAG);
+  for (uint32_t const id : trails)
+    cout << "trail\t" << osmIds->GetFeatureOffset(id) << '\n';
 }
 
 ///////////////////////////////////////////////////////////////////

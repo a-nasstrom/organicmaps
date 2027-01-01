@@ -155,6 +155,7 @@ DEFINE_double(stats_geom_min_factor, 2.0f,
               "similar to a more detailed one if it has <min_factor times less elements.");
 DEFINE_bool(stats_types, false, "Print feature stats by type.");
 DEFINE_bool(dump_types, false, "Prints all types combinations and their total count.");
+DEFINE_bool(dump_roads, false, "Prints the numbers and the fields of all roads and OSM ids of the marked routes.");
 DEFINE_bool(dump_prefixes, false, "Prints statistics on feature's' name prefixes.");
 DEFINE_bool(dump_search_tokens, false, "Print statistics on search tokens.");
 DEFINE_string(dump_feature_names, "", "Print all feature names by 2-letter locale.");
@@ -557,6 +558,9 @@ MAIN_WITH_ERROR_HANDLING([](int argc, char ** argv)
 
   if (FLAGS_dump_types)
     features_dumper::DumpTypes(dataFile);
+
+  if (FLAGS_dump_roads)
+    features_dumper::DumpRoads(dataFile);
 
   if (FLAGS_dump_prefixes)
     features_dumper::DumpPrefixes(dataFile);
