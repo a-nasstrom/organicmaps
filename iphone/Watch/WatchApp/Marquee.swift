@@ -12,10 +12,13 @@ struct Marquee<Content: View>: View {
   var stillLines: Int? = 1
   /// Other ones run anew (MarqueeRun.words).
   var words = ""
+  /// Of a line that does not fit, which begins where it is read from (MarqueeRun.direction); nil for the screen's.
+  var direction: LayoutDirection?
   @ViewBuilder let content: Content
   @Environment(\.isLuminanceReduced) private var isLuminanceReduced
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.layoutDirection) private var layoutDirection
   @State private var contentWidth: CGFloat = 0
   @State private var boxWidth: CGFloat = 0
   @State private var place = MarqueeRun.Place()
@@ -52,6 +55,7 @@ struct Marquee<Content: View>: View {
         .clipped()
         .mask { MarqueeRun.Edges(isLeadingCut: place.isCut, isTrailingCut: overflows) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+        .environment(\.layoutDirection, overflows ? direction ?? layoutDirection : layoutDirection)
       }
     }
     // Runs only on screen: the task ends when the line goes away.
@@ -105,6 +109,18 @@ enum MarqueeRun {
     text.filter(\.isLetter)
   }
 
+  /// By the first letter: a Latin name in an Arabic list is read from its beginning. Numbers alone, as coordinates,
+  /// are read from the left.
+  static func direction(of text: String) -> LayoutDirection {
+    guard let letter = text.unicodeScalars.first(where: \.properties.isAlphabetic) else { return .leftToRight }
+    // Hebrew, Arabic and their presentation forms.
+    let isRightToLeft = switch letter.value {
+    case 0x0590 ... 0x08FF, 0xFB1D ... 0xFDFF, 0xFE70 ... 0xFEFF: true
+    default: false
+    }
+    return isRightToLeft ? .rightToLeft : .leftToRight
+  }
+
   /// The mask of the line's box: fades out where the line is cut.
   struct Edges: View {
     let isLeadingCut: Bool
@@ -142,7 +158,8 @@ struct MarqueeText: View {
   var spoken: String?
 
   var body: some View {
-    Marquee(fitScale: fitScale, stillLines: stillLines, words: MarqueeRun.words(of: text)) { Text(text) }
+    Marquee(fitScale: fitScale, stillLines: stillLines, words: MarqueeRun.words(of: text),
+            direction: MarqueeRun.direction(of: text)) { Text(text) }
       .told(spoken ?? text.signsInWords)
   }
 }
