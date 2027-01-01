@@ -5,6 +5,11 @@
 namespace features_dumper
 {
 void DumpTypes(std::string const & fPath);
+
+// A line for each road: the middle point, the count of points, the number and the fields of the place page.
+// Then OSM ids of the marked routes.
+void DumpRoads(std::string const & fPath);
+
 void DumpPrefixes(std::string const & fPath);
 
 // Writes top maxTokensToShow tokens sorted by their

@@ -4,6 +4,7 @@
 
 #include "indexer/classificator.hpp"
 
+#include "base/stl_helpers.hpp"
 #include "base/string_utils.hpp"
 
 namespace generator
@@ -90,15 +91,10 @@ bool RelationTagsWay::IsAcceptBoundary(RelationElement const & e) const
 
 void RelationTagsWay::Process(RelationElement const & e)
 {
-  // https://github.com/organicmaps/organicmaps/issues/4051
-  /// @todo We skip useful Linear tags. Put workaround now and review *all* this logic in future!
-  /// Should parse classifier types for Relations separately and combine classifier types
-  /// with Nodes and Ways, according to the drule's geometry type.
-  auto const barrier = e.GetTagValue("barrier");
-  if (!barrier.empty())
-    Base::AddCustomTag("barrier", barrier);
-
   auto const type = e.GetType();
+  // Borders of parks are mapped as multipolygons too: https://www.openstreetmap.org/relation/1766290
+  if (type == "multipolygon" && IsAcceptBoundary(e))
+    Base::AddCustomTag("boundary", e.GetTagValue("boundary"));
   if (Base::IsSkipRelation(type))
     return;
 
@@ -118,22 +114,23 @@ void RelationTagsWay::Process(RelationElement const & e)
        * with an optionally prepended network code followed by a "/".
        * Its parsed by indexer/road_shields_parser.cpp.
        */
-      std::string ref(e.GetTagValue("ref"));
+      std::string const ref(e.GetTagValue("ref"));
       if (!ref.empty())
       {
-        auto refBase = m_current->GetTag("ref");
-        if (refBase == ref)
-          refBase.clear();
-
+        std::string shield = ref;
         auto const network = e.GetTagValue("network");
         // Not processing networks with more than 15 chars (see road_shields_parser.cpp).
         if (!network.empty() && network.find('/') == std::string::npos && network.size() < 15)
-          ref = std::string(network).append(1, '/').append(ref);
+          shield = std::string(network).append(1, '/').append(ref);
 
-        if (!refBase.empty())
-          ref = refBase + ';' + ref;
-
-        Base::AddCustomTag("ref", ref);
+        // A road can be in several relations, each of them adds its shield to the same tag.
+        m_current->UpdateTagFn("ref", [&](std::string & refs)
+        {
+          if (refs.empty() || refs == ref)
+            refs = std::move(shield);
+          else if (!base::IsExist(strings::Tokenize(refs, ";"), shield))
+            refs.append(1, ';').append(shield);
+        });
       }
     }
     else

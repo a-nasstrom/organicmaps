@@ -56,6 +56,8 @@ TagMapping const kMotorCarTagMapping = {
     {OsmElement::Tag("motorcar", "no"), RoadAccess::Type::No},
     {OsmElement::Tag("motorcar", "private"), RoadAccess::Type::Private},
     {OsmElement::Tag("motorcar", "destination"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("motorcar", "agricultural"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("motorcar", "forestry"), RoadAccess::Type::Destination},
     {OsmElement::Tag("motorcar", "permit"), RoadAccess::Type::Permit},
 };
 
@@ -66,6 +68,9 @@ TagMapping const kMotorVehicleTagMapping = {
     {OsmElement::Tag("motor_vehicle", "no"), RoadAccess::Type::No},
     {OsmElement::Tag("motor_vehicle", "private"), RoadAccess::Type::Private},
     {OsmElement::Tag("motor_vehicle", "destination"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("motor_vehicle", "agricultural"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("motor_vehicle", "agricultural;forestry"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("motor_vehicle", "forestry"), RoadAccess::Type::Destination},
     {OsmElement::Tag("motor_vehicle", "permit"), RoadAccess::Type::Permit},
 };
 
@@ -76,6 +81,8 @@ TagMapping const kVehicleTagMapping = {
     {OsmElement::Tag("vehicle", "no"), RoadAccess::Type::No},
     {OsmElement::Tag("vehicle", "private"), RoadAccess::Type::Private},
     {OsmElement::Tag("vehicle", "destination"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("vehicle", "agricultural"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("vehicle", "forestry"), RoadAccess::Type::Destination},
     {OsmElement::Tag("vehicle", "permit"), RoadAccess::Type::Permit},
 };
 
@@ -83,14 +90,16 @@ TagMapping const kCarBarriersTagMapping = {
     {OsmElement::Tag("barrier", "block"), RoadAccess::Type::No},
     {OsmElement::Tag("barrier", "bollard"), RoadAccess::Type::No},
     {OsmElement::Tag("barrier", "cycle_barrier"), RoadAccess::Type::No},
+    {OsmElement::Tag("barrier", "debris"), RoadAccess::Type::No},
+    {OsmElement::Tag("barrier", "jersey_barrier"), RoadAccess::Type::No},
+    {OsmElement::Tag("barrier", "log"), RoadAccess::Type::No},
     {OsmElement::Tag("barrier", "yes"), RoadAccess::Type::No},
     {OsmElement::Tag("barrier", "chain"), RoadAccess::Type::Private},
     {OsmElement::Tag("barrier", "gate"), RoadAccess::Type::Private},
     {OsmElement::Tag("barrier", "lift_gate"), RoadAccess::Type::Private},
     {OsmElement::Tag("barrier", "swing_gate"), RoadAccess::Type::Private},
 
-    // TODO (@gmoryes) The types below should be added.
-    //  {OsmElement::Tag("barrier", "log"), RoadAccess::Type::No},
+    // TODO (@gmoryes) The type below should be added.
     //  {OsmElement::Tag("barrier", "motorcycle_barrier"), RoadAccess::Type::No},
 };
 
@@ -129,6 +138,7 @@ TagMapping const kDefaultTagMapping = {
     {OsmElement::Tag("access", "no"), RoadAccess::Type::No},
     {OsmElement::Tag("access", "private"), RoadAccess::Type::Private},
     {OsmElement::Tag("access", "destination"), RoadAccess::Type::Destination},
+    {OsmElement::Tag("access", "customers"), RoadAccess::Type::Destination},
     {OsmElement::Tag("access", "emergency"), RoadAccess::Type::No},
     {OsmElement::Tag("access", "military"), RoadAccess::Type::No},
     {OsmElement::Tag("access", "agricultural"), RoadAccess::Type::Private},

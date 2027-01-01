@@ -6,6 +6,8 @@
 
 #include "indexer/classificator_loader.hpp"
 
+#include <algorithm>
+
 // TODO: Rewrite these tests using RelationTagsEnricher with some test mock of IntermediateDataReaderInterface.
 namespace relation_tags_tests
 {
@@ -80,7 +82,7 @@ UNIT_TEST(Process_route_with_ref)
 
   // Verify roads tags.
   TEST_EQUAL(road10.GetTag("ref"), "E-99", ());
-  TEST_EQUAL(road11.GetTag("ref"), "F-16", ());
+  TEST_EQUAL(road11.GetTag("ref"), "F-16;E-99", ());
 }
 
 UNIT_TEST(Process_route_with_ref_network)
@@ -129,7 +131,64 @@ UNIT_TEST(Process_route_with_ref_network)
 
   // Verify roads tags.
   TEST_EQUAL(road10.GetTag("ref"), "IT:RA/SP60", ());
-  TEST_EQUAL(road11.GetTag("ref"), "SP62", ());  // TODO: Check refs inheritance (expected "IT:RA/SP60;SP62")
+  TEST_EQUAL(road11.GetTag("ref"), "SP62;IT:RA/SP60", ());
+}
+
+UNIT_TEST(Process_several_routes_with_ref)
+{
+  auto const makeRoad = [](std::string const & ref, std::string const & network)
+  {
+    RelationElement e;
+    e.m_tags = {{"type", "route"}, {"route", "road"}, {"ref", ref}};
+    if (!network.empty())
+      e.m_tags.emplace("network", network);
+    return e;
+  };
+
+  std::unordered_map<Key, RelationElement> relations = {
+      {1, makeRoad("E 66", "e-road")},      {2, makeRoad("E 55", "e-road")}, {3, makeRoad("A10", "AT:A-road")},
+      {4, makeRoad("A11", "AT:A-road")},    {5, makeRoad("E 61", "e-road")}, {6, makeRoad("M-3", "")},
+      {7, makeRoad("E 762", "e-road")},     {8, makeRoad("B100", "")},       {9, makeRoad("E 55", "e-road")},
+      {10, makeRoad("E 1", "a/wrong-one")},
+  };
+  TestOSMElementCacheReader reader(relations);
+
+  struct Case
+  {
+    std::string m_ref;
+    std::vector<uint64_t> m_relations;
+    std::string m_expected;
+  };
+
+  for (auto const & c : std::initializer_list<Case>{
+           {"A10", {1, 2, 3}, "A10;e-road/E 66;e-road/E 55;AT:A-road/A10"},
+           // The number of the road itself gets its network.
+           {"A11", {4, 5}, "AT:A-road/A11;e-road/E 61"},
+           {"M-3", {7, 6}, "M-3;e-road/E 762"},
+           {"B100", {1, 8}, "B100;e-road/E 66"},
+           {"B100", {8, 1}, "B100;e-road/E 66"},
+           {"", {1}, "e-road/E 66"},
+           // Two relations for two parts of one European road.
+           {"", {2, 9}, "e-road/E 55"},
+           {"B94;B100", {8, 1}, "B94;B100;e-road/E 66"},
+           // A part of another number is not the same number.
+           {"B1001", {8}, "B1001;B100"},
+           {"A10", {10}, "A10;E 1"},
+       })
+  {
+    Tags tags = {{"highway", "primary"}};
+    if (!c.m_ref.empty())
+      tags.emplace_back("ref", c.m_ref);
+    auto road = MakeOsmElement(20, tags, OsmElement::EntityType::Way);
+
+    RelationTagsWay rtw;
+    rtw.Reset(20, &road);
+    for (auto const id : c.m_relations)
+      rtw(id, reader);
+
+    TEST_EQUAL(road.GetTag("ref"), c.m_expected, (c.m_ref, c.m_relations));
+    TEST_EQUAL(std::ranges::count(road.Tags(), "ref", &OsmElement::Tag::m_key), 1, (c.m_ref));
+  }
 }
 
 UNIT_TEST(Process_associatedStreet)
@@ -303,6 +362,44 @@ UNIT_TEST(RelationTags_BadBoundary)
   TEST(!outerWay7.HasTag("name"), ());
   TEST(!outerWay7.HasTag("name:en"), ());
   TEST(outerWay7.GetTag("wikidata").empty(), ());
+}
+
+UNIT_TEST(RelationTags_MultipolygonBoundary)
+{
+  classificator::Load();
+
+  auto const makeRelation = [](std::string const & boundary)
+  {
+    RelationElement e;
+    e.m_ways = {{1, "outer"}, {2, "inner"}};
+    e.m_tags = {{"type", "multipolygon"}, {"name", "Hohe Tauern"}, {"leisure", "nature_reserve"}};
+    if (!boundary.empty())
+      e.m_tags.emplace("boundary", boundary);
+    return e;
+  };
+
+  std::unordered_map<Key, RelationElement> relations = {
+      {1, makeRelation("national_park")}, {2, makeRelation("land_area")}, {3, makeRelation("")}};
+  TestOSMElementCacheReader reader(relations);
+
+  auto const getTags = [&reader](uint64_t way, uint64_t relation)
+  {
+    auto element = MakeOsmElement(way, {}, OsmElement::EntityType::Way);
+    RelationTagsWay rtw;
+    rtw.Reset(way, &element);
+    rtw(relation, reader);
+    return element.Tags();
+  };
+
+  // Only the boundary goes to the ways, not the name or the other types of the area.
+  auto const outer = getTags(1, 1);
+  TEST_EQUAL(outer.size(), 1, (outer));
+  TEST_EQUAL(outer[0].m_key, "boundary", ());
+  TEST_EQUAL(outer[0].m_value, "national_park", ());
+
+  TEST(getTags(2, 1).empty(), ());
+  TEST(getTags(1, 2).empty(), ());
+  TEST(getTags(1, 3).empty(), ());
 }
 
 }  // namespace relation_tags_tests
