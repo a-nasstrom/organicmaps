@@ -6,6 +6,7 @@ import android.text.format.DateUtils
 import app.organicmaps.wear.R
 import app.organicmaps.wear.core.WearMapNative
 import app.organicmaps.wear.map.OpeningHours
+import app.organicmaps.wear.route.arrivalDayMark
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.Date
@@ -27,6 +28,11 @@ internal object PlaceTexts {
 
     /** A height or a climb in the units of the settings. */
     fun altitudeValue(meters: Double): String = WearMapNative.nativeFormatAltitude(meters)
+
+    /** "9:45", "9:45 +1" on the next day. */
+    fun arrival(context: Context, now: Long, arrival: Long): String = WearMapNative.nativeKeepSign(
+        DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival),
+    )
 
     fun distance(meters: Double): String = WearMapNative.nativeFormatDistance(meters)
 

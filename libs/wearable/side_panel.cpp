@@ -2,6 +2,9 @@
 
 #include "wearable/navigation_screen.hpp"
 
+#include "platform/distance.hpp"
+#include "platform/locale.hpp"
+
 #include "base/assert.hpp"
 #include "base/string_utils.hpp"
 
@@ -169,6 +172,49 @@ std::string GetSpeedText(double metersPerSecond, measurement_utils::Units units)
   double const kmph = measurement_utils::MpsToKmph(metersPerSecond);
   double const speed = units == measurement_utils::Units::Imperial ? measurement_utils::KmphToMiph(kmph) : kmph;
   return measurement_utils::ToStringPrecision(speed, speed < kWholeFrom ? 1 : 0);
+}
+
+std::string KeepSign(std::string const & text, std::string_view language)
+{
+  // Those of the app, "iw" is Java's Hebrew.
+  static std::initializer_list<std::string_view> constexpr kFromRight = {"ar", "fa", "he", "iw"};
+  if (std::ranges::find(kFromRight, language) == kFromRight.end())
+    return text;
+
+  auto const isSign = [](strings::UniChar c) { return c == '-' || c == '+' || c == 0x2212; };
+  auto const isSpace = [](strings::UniChar c) { return c == ' ' || c == 0xA0 || c == 0x202F; };
+  // The Arabic and Persian ones are of some durations.
+  auto const isDigit = [](strings::UniChar c)
+  { return (c >= '0' && c <= '9') || (c >= 0x660 && c <= 0x669) || (c >= 0x6F0 && c <= 0x6F9); };
+  // Between two digits: of a fraction or of thousands.
+  auto const isSeparator = [](strings::UniChar c)
+  { return c == '.' || c == ',' || c == 0x66B || c == 0x66C || c == 0xA0 || c == 0x202F; };
+
+  auto const chars = strings::MakeUniString(text);
+  size_t const size = chars.size();
+  for (size_t begin = 0; begin + 1 < size; ++begin)
+  {
+    if (!isSign(chars[begin]) || !isDigit(chars[begin + 1]) || (begin > 0 && !isSpace(chars[begin - 1])))
+      continue;
+    size_t end = begin + 2;
+    while (end < size &&
+           (isDigit(chars[end]) || (isSeparator(chars[end]) && end + 1 < size && isDigit(chars[end + 1]))))
+      ++end;
+    auto const part = [&chars](size_t from, size_t to)
+    { return strings::ToUtf8({chars.begin() + from, chars.begin() + to}); };
+    return part(0, begin) + "\u2066" + part(begin, end) + "\u2069" + part(end, size);
+  }
+  return text;
+}
+
+std::string KeepSign(std::string const & text)
+{
+  return KeepSign(text, platform::GetCurrentLocale().m_language);
+}
+
+std::string GetHeightText(double meters)
+{
+  return KeepSign(platform::Distance::FormatAltitude(meters));
 }
 
 std::string GetArrivalText(time_t arrival, int32_t utcOffsetSeconds, bool is24Hours)

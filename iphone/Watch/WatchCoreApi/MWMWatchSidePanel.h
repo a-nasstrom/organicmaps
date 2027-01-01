@@ -145,8 +145,10 @@ NS_SWIFT_NAME(WatchSidePanel)
 
 /// The speed's number in the units of the settings, without its unit (wearable::screen::GetSpeedText).
 + (NSString *)speedText:(double)metersPerSecond NS_SWIFT_NAME(text(speed:));
-/// A climb with its unit after a space, whole meters or feet (platform::Distance::FormatAltitude), as on Wear OS.
+/// A climb with its unit after a space, whole meters or feet (wearable::screen::GetHeightText), as on Wear OS.
 + (NSString *)climbText:(double)meters NS_SWIFT_NAME(text(climb:));
+/// The sign at its number in a language from right to left too (wearable::screen::KeepSign).
++ (NSString *)signedText:(NSString *)text NS_SWIFT_NAME(text(signed:));
 /// In the watch's time zone (wearable::screen::GetArrivalText).
 + (NSString *)arrivalText:(NSDate *)arrival is24Hours:(BOOL)is24Hours NS_SWIFT_NAME(text(arrival:is24Hours:));
 

@@ -30,7 +30,6 @@ import app.organicmaps.wear.core.MetricsNative
 import app.organicmaps.wear.core.RouterNative
 import app.organicmaps.wear.route.Metric
 import app.organicmaps.wear.route.WorkoutKind
-import app.organicmaps.wear.route.arrivalDayMark
 import app.organicmaps.wear.route.shownArrivalSeconds
 import java.text.NumberFormat
 import java.util.Date
@@ -186,7 +185,7 @@ private fun remaining(context: Context, state: AppState, metric: Metric, now: Lo
         val own = navigator.guide.state
         val seconds = shownArrivalSeconds(own, navigator.arrivalSeconds, state.phoneArrivalSeconds) ?: return null
         val arrival = now + (seconds * MS_PER_S).toLong()
-        return DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+        return PlaceTexts.arrival(context, now, arrival)
     }
     val left = state.navigator.guide.state ?: return null
     return when (metric) {

@@ -56,7 +56,6 @@ import app.organicmaps.wear.route.Navigator
 import app.organicmaps.wear.route.RouteData
 import app.organicmaps.wear.route.RouteEnd
 import app.organicmaps.wear.route.RouteType
-import app.organicmaps.wear.route.arrivalDayMark
 import app.organicmaps.wear.route.canAddStop
 import app.organicmaps.wear.route.canBeSaved
 import app.organicmaps.wear.route.canChooseEnds
@@ -298,11 +297,11 @@ private fun Totals(navigator: Navigator) {
     // After the approach too, with the user's rests; "+1" on the next day.
     val now = System.currentTimeMillis()
     val arrival = now + (navigator.arrivalSeconds * MS_PER_S).toLong()
-    val time = DateFormat.getTimeFormat(context).format(Date(arrival)) + arrivalDayMark(now, arrival)
+    val time = PlaceTexts.arrival(context, now, arrival)
     Text(
         time,
         modifier = Modifier.said(context.named(R.string.watch_arrival, time)),
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.ofItsWords(),
         color = navigator.daylight?.color ?: MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

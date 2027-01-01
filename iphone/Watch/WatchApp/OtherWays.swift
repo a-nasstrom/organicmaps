@@ -19,7 +19,7 @@ struct OtherWays: Equatable {
 extension WatchOtherWay {
   /// Than the route: "+9 min", "−15 min".
   var label: String {
-    (moreMinutes > 0 ? "+" : moreMinutes < 0 ? "−" : "") + duration
+    WatchSidePanel.text(signed: (moreMinutes > 0 ? "+" : moreMinutes < 0 ? "−" : "") + duration)
   }
 
   /// "Other way, 9 min longer".
