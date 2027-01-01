@@ -673,9 +673,13 @@ final class AppModel: ObservableObject {
   /// replaced before the user accepts it.
   @Published var isOfferingPhoneRoute = false
 
-  /// The app came to the front: a route sent meanwhile arrives now.
+  /// The app came to the front: a route sent meanwhile arrives now. Nothing sent is told by the link alone: as the app
+  /// starts its state is not read yet, and a route taken in before a kill would come as a new one.
   func phoneRouteInView() {
-    phoneRouteChanged(phone.routeState.navigationKey)
+    let key = phone.routeState.navigationKey
+    if key != 0 {
+      phoneRouteChanged(key)
+    }
   }
 
   /// When the user touched the iPhone's Live Activity: the iPhone's state may be read only after it.

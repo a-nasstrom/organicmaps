@@ -2996,6 +2996,8 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   one of its own, and is taken in after that by the same rules: shown, asked about, or in the menu only. It counts as
   new until then, also over one more kill (`holdsPhoneRoute`). On watchOS it waits for every other question over the map
   and for the summary too, and they wait for its own: the system's alert closes the sheet under it unanswered.
+- A launch before the phone's state is read does not count as the phone ending its route (watchOS, `phoneRouteInView`):
+  the send taken in or hidden before a kill stays so.
 - A sent route is the phone's state only while the phone says so: it writes the time on it with every change and at
   least every 10 min (`KEY_SEEN_AT`, `seenAt`; the send's own time from an older phone), and its packets count too.
   Silent for an hour (the app killed or replaced, the phone dead or its app asleep), the route is not shown by
@@ -3121,6 +3123,7 @@ Continue it is in the menu.
 Go towards the start of a sent walk with "Approach in the workout" on, kill the watch app before it and tap Continue:
 the dashes to the start again, the way and the time go on. The same by the roads from a marked start. Killed after the
 start: along the route, no way back.
+Follow a sent route on the Apple Watch, kill the watch app and tap Continue: the same send is not asked about again.
 Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
 tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 
