@@ -220,6 +220,22 @@ final class PhoneLink: NSObject, ObservableObject {
     _ = try await send(.stopNavigation, payload: stop.payload, timeout: WatchProtocol.stopWait)
   }
 
+  /// The user hid this navigation on the watch, or the watch goes on with it by itself: the phone's Live Activity goes.
+  /// Out of reach, the phone is told once it is back.
+  func tellHidden(_ id: Int64) {
+    Task {
+      do {
+        _ = try await send(.hideNavigation, payload: [id])
+      } catch LinkError.badReply {
+        // An older iPhone: it has no Live Activity to take away.
+      } catch {
+        guard let session, session.activationState == .activated,
+              let message = try? WatchProtocol.message(.hideNavigation, [id]) else { return }
+        session.transferUserInfo(message)
+      }
+    }
+  }
+
   func listBookmarkCategories() async throws -> [WatchBookmarkCategory] {
     try await request(.listBookmarkCategories, payload: [String](), reply: [WatchBookmarkCategory].self)
   }

@@ -2934,8 +2934,8 @@ History: W5.1.
 
 What the user sees: the phone's settings have "Show on watch" ("On foot and by bicycle", off by default) in the group
 "Navigation", there only with a watch that has the app. On, a navigation on foot or by bicycle started on the phone is
-on the watch without a question; on Wear OS our map opens there by itself, on Apple Watch it shows once the user opens
-the app. Without the switch nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
+on the watch without a question; on Wear OS our map opens there by itself, on Apple Watch a tile with the next turn
+comes to the Smart Stack and a touch on it opens our map. Without the switch nothing comes to the watch by itself. The user plans a route on the phone and taps the watch
 button of the route preview ("Send to watch", next to Save on Android and to Save as track on the iPhone; shown when a
 watch with the app is there and the route is on foot or by bicycle). Then the watch's menu has "Route from phone": its
 route on the watch's map and the [card](#the-one-card-over-the-map) whose green button follows it with the watch's own
@@ -2965,7 +2965,7 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
 - On Wear OS the phone opens the map at such a start (`WatchApp.openMap`, a link `om-watch://<application id>/map`
   that carries nothing else), by an urgent broadcast to the watch's companion app: a plain one waits for up to two
   minutes while that app sleeps. It makes no second map and ends nothing: an outing goes on, an open menu stays open.
-  Over the watch face or another app our map comes up; with a dark screen it is there when the wrist is raised.
+  Over the watch face or another app our map comes up; a dark screen lights up with it.
 - Shown on the watch, it stays so until the send ends, the user hides it or something replaces it (a direction). While
   the phone plans it again it has no line: nothing is drawn, and it is back with the line, guided if the phone started
   meanwhile. A route lost on the way leaves the panel and the icon as they are; going on with the watch waits for its
@@ -2984,6 +2984,34 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
   "Stop on phone"; the stop names the
   send, so the phone ends only that navigation, and tells nothing when the phone has ended it already. A route the
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
+- Apple Watch tells the iPhone what the user hides ("Hide on watch", the cross, a stop the iPhone did not hear) and what
+  the watch goes on with by itself (`hideNavigation`, `navigation.hide`, with the send's name): the iPhone navigates on.
+  Out of reach, it hears it later; an older iPhone app ignores it. "Later" and a send of the switch that finds the watch
+  busy are not told: the route is only put off.
+- While the iPhone navigates what was sent, by the switch or by hand, it has a Live Activity (iOS 18 and watchOS 11;
+  before them all is as without it): an iPhone app cannot open its watch app, and the watch brings the iPhone's Live
+  Activity to its Smart Stack by itself. `WatchNavigationActivityRule` drives it by the state of `WatchService`. It
+  starts with the navigation, as the app is in front then, and ends at once with it, with the send and when the watch
+  hides it. What a killed run left is ended as the app starts. Dismissed by the user, or refused by the system (switched
+  off in the settings: a line in the log), it is not back in that navigation.
+- It shows what the watch's panel does, from the same details (`WatchNavigationTile`): the turn's sign (`TurnGlyph`, one
+  drawing for the watch and the iPhone's extension, never mirrored), the distance to it, what is left and the arrival;
+  on the lock screen and in the expanded Dynamic Island the street too. Before the first position, off the route and
+  while it is planned again the iPhone tells no turn: the finish's flag with what is left as the large number. Never the
+  destination's name: others see the lock screen.
+- It is updated with the positions and the heartbeat, with no timer of its own, when a shown text changes: at once for
+  another turn, else every 5 s at most. Unchanged, it is renewed every 30 s. After 45 s of silence it is stale: a dash
+  for the distance, the rest dimmed. iOS 27.3 marks it only two minutes after the last update, whatever the date.
+- Once for each turn it alerts, which taps the wrist and brings the tile up: at the moment of the turn's own notice
+  (Turn notices; `WatchTurnNotice` mirrors the core's constants), only with the iPhone's app behind and ours not in
+  front on the watch. A turn whose moment passes otherwise is not told later; an approaching one and the finish are not told.
+  The words are those of the voice (`GetTtsText`).
+- On the iPhone a touch on it opens the app at the map, from any of its screens, by `WatchProtocol.navigationLink`; the
+  activity without a link only brings the app up as it was left.
+- A touch on the iPhone's Live Activity in the Smart Stack opens our app on the watch with the same link (watchOS 11.1;
+  `WKSupportsLiveActivityLaunchAttributeTypes` names that one only, not the track recording's) and shows the phone's
+  route, also one put off before, as the touch is the user's own wish. With an outing of the watch's own, a planned
+  route, a direction or points being put the app comes up as it is.
 - While the phone navigates the map follows the position, whether its route came so or was shown whole before the
   start.
 - On Wear OS the watch stays with the map while the phone guides what it shows, as in an outing of its own: after the
@@ -3012,10 +3040,12 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic; 2027-01-0
 
 Core: none of its own: the phone's routing (`RoutingManager`), the watch's `wearable::UserLayer` route line.
 
-watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation), `OrganicMapsWatchApp.swift`
-(`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`, `automaticPhoneRouteArrived`),
+watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigation, tellHidden),
+`OrganicMapsWatchApp.swift` (`showPhoneRoute`, `followPhoneRoute`, `phoneRouteChanged`, `acceptPhoneRoute`,
+`automaticPhoneRouteArrived`, `hidePhoneRoute`, `openPhoneRoute`),
 `StopPhoneButton`, the question in `RootScreen`, `PhoneMapsScreen`; the iPhone's `WatchService.swift` (`sendRoute`,
-`WatchNavigationSwitch`), the route preview's watch button (`NavigationDashboardViewController`) and the settings' row
+`WatchNavigationSwitch`), its Live Activity (`WatchNavigationActivity.swift`, the extension's
+`WatchNavigationLiveActivity*.swift`), the route preview's watch button (`NavigationDashboardViewController`) and the settings' row
 (`RootSettingsInteractor`).
 
 Wear OS: `PhoneTask.kt` (the Ongoing Activity), `PhoneStateService.kt`, `PhoneRoute.kt` (`isDimmed`,
@@ -3032,7 +3062,8 @@ Tests: `PhoneTaskTest.kt`, `PhoneRouteStateTest.kt`, `PhoneRouteTest.kt`, `Phone
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes; the switch's sends), `WatchAppTest.kt`,
 `GmsWearNavigationPublisherRobolectricTest.kt`, `WatchRequestServiceTest.kt`. On the iPhone `WatchNavigationSwitchTests`
-(the switch's sends, the state's mark). No Swift tests of the watch (no watch test target).
+(the switch's sends, the state's mark), `WatchNavigationActivityTests.swift` (when the Live Activity is there, what goes
+out to it, one alert for a turn, its texts). No Swift tests of the watch (no watch test target).
 
 Regression checks: plan a route on the paired phone and start it without sending: nothing on the watch, no menu
 entry. Send it from the route preview: the watch idle on the map shows it; start the navigation on the phone and move
@@ -3046,6 +3077,8 @@ Turn "Show on watch" on and start a walk on the phone: on the watch at once, wit
 the face. Plan only, or start by car: nothing. Start it while the watch records a walk: the walk goes on, and after it
 the menu has the route. Hide it on the watch and let the phone reroute: still hidden. Send a walk by hand and change it
 to cycling on the phone: gone for a moment, then there again.
+Start a sent walk on the iPhone and lock it: the tile on the lock screen and, with a real watch, in the Smart Stack; one
+tap before each turn; a touch opens our map. "Hide on watch", then end it on the iPhone: gone each time. By car: none.
 
 History: W5.2.
 

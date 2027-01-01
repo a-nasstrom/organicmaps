@@ -1074,7 +1074,6 @@
 				A1C4D5E60718293A4B5C6D01 /* Cards.swift */,
 				5D3B90E7A1484C26F0B7D912 /* Spoken.swift */,
 				5D3B90E7A1484C276AB7D912 /* TouchTarget.swift */,
-				7F6229B20399B55EA6849F25 /* TurnGlyph.swift */,
 				693D60DA5FAC6CC56DAB82A0 /* NavigationPages.swift */,
 				F0DD01EFF28D910A701EDCAD /* NavigationTiles.swift */,
 				A2518C39EFAAFB3476A2A483 /* NavigationAhead.swift */,
@@ -1162,6 +1161,7 @@
 		9D10A42589C8F5479091BEBD /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				7F6229B20399B55EA6849F25 /* TurnGlyph.swift */,
 				35743AC65BD5BEAB9F513749 /* WatchProtocol.swift */,
 			);
 			path = Shared;

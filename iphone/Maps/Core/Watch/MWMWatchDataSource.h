@@ -52,6 +52,10 @@ NS_SWIFT_NAME(WatchDataSource)
 + (NSArray<MWMWatchBookmarkInfo *> *)bookmarksInCategory:(uint64_t)categoryId;
 + (NSArray<MWMWatchTrackInfo *> *)tracksInCategory:(uint64_t)categoryId;
 
+/// The turn in the voice's words and the app's language, "Turn left", by the numbers of MWMRouteTurnDirection; empty
+/// for a turn without words.
++ (NSString *)textOfTurn:(NSInteger)turn roundaboutExit:(NSInteger)exit NS_SWIFT_NAME(text(turn:roundaboutExit:));
+
 @end
 
 NS_ASSUME_NONNULL_END

@@ -732,16 +732,6 @@ private struct LostPhoneQuestion: ViewModifier {
 }
 
 extension WatchDistance {
-  /// In meters, whatever the unit the phone sent.
-  var meters: Double {
-    switch unit {
-    case .meters: value
-    case .kilometers: value * 1000
-    case .feet: value * 0.3048
-    case .miles: value * 1609.344
-    }
-  }
-
   /// A distance to a route in each unit it is told in, as wide as it becomes, its digits all of one width.
   var widest: [WatchDistance] {
     switch unit {
