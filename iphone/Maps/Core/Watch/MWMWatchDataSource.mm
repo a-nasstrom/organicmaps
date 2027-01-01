@@ -1,8 +1,12 @@
 #import "MWMWatchDataSource.h"
+#import "LocaleTranslator.h"
 
 #include <CoreApi/Framework.h>
 
 #include "map/bookmark_manager.hpp"
+
+#include "routing/turns_sound_settings.hpp"
+#include "routing/turns_tts_text.hpp"
 
 #include "storage/storage.hpp"
 
@@ -259,6 +263,35 @@ NSData * ToLatLonData(Points const & points)
                                                         parts:parts]];
   }
   return tracks;
+}
+
++ (NSString *)textOfTurn:(NSInteger)turn roundaboutExit:(NSInteger)exit
+{
+  using namespace routing::turns;
+  static sound::GetTtsText const tts = []
+  {
+    sound::GetTtsText text;
+    text.SetLocale(locale_translator::bcp47ToTwineLanguage(NSLocale.preferredLanguages.firstObject));
+    return text;
+  }();
+  // MWMRouteTurnDirection has the core's numbers.
+  auto const direction = static_cast<CarDirection>(turn);
+  auto const exitNum = static_cast<uint8_t>(exit);
+  auto const units = measurement_utils::GetMeasurementUnits();
+  auto const text = [&](CarDirection direction, bool then)
+  { return tts.GetTurnNotification({0 /* distanceUnits */, exitNum, then, direction, units}); };
+  switch (direction)
+  {
+  // No words for these.
+  case CarDirection::None:
+  case CarDirection::StayOnRoundAbout:
+  case CarDirection::StartAtEndOfStreet: return @"";
+  case CarDirection::EnterRoundAbout:
+    if (exit > 0)
+      return @((text(direction, false) + " " + text(CarDirection::LeaveRoundAbout, true)).c_str());
+    [[fallthrough]];
+  default: return @(text(direction, false).c_str());
+  }
 }
 
 @end

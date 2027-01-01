@@ -7,6 +7,8 @@ import Foundation
 enum WatchProtocol {
   /// Bump only for incompatible changes: new optional fields need no bump.
   static let version = 1
+  /// What a touch on the navigation's Live Activity opens: the iPhone its map, the watch the phone's route.
+  static let navigationLink = URL(string: "om://navigation")!
 
   enum Key {
     static let version = "version"
@@ -217,6 +219,16 @@ struct WatchDistance: Codable, Equatable {
 
   var value: Double
   var unit: Unit
+
+  /// In meters, whatever the unit the phone sent.
+  var meters: Double {
+    switch unit {
+    case .meters: value
+    case .kilometers: value * 1000
+    case .feet: value * 0.3048
+    case .miles: value * 1609.344
+    }
+  }
 }
 
 /// The same values as `RouteTurnDirection` in the iPhone app.

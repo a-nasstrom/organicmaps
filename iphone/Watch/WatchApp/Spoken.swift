@@ -53,6 +53,15 @@ extension String {
   }
 }
 
+extension WatchTurn {
+  private static let locale = VoiceGuide.voiceLocale()
+
+  /// The turn in the voice's words, as on Wear OS: "Turn left."
+  func words(roundaboutExit: Int?) -> String {
+    WatchRouter.text(turn: rawValue, roundaboutExit: roundaboutExit ?? 0, locale: Self.locale)
+  }
+}
+
 extension View {
   /// One text, in place of what is inside: its bare numbers and signs. Framed as seen: a running line inside is wider
   /// than the screen.

@@ -10,5 +10,8 @@ struct OMapsWidgetExtensionBundle: WidgetBundle {
     if #available(iOS 16.2, *), !ProcessInfo.processInfo.isiOSAppOnMac {
       TrackRecordingLiveActivityConfiguration()
     }
+    if #available(iOS 18.0, *), !ProcessInfo.processInfo.isiOSAppOnMac {
+      WatchNavigationLiveActivityConfiguration()
+    }
   }
 }

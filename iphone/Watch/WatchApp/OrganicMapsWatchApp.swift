@@ -3,7 +3,6 @@ import CoreLocation
 import os
 import SwiftUI
 import WatchKit
-import WidgetKit
 
 @main
 struct OrganicMapsWatchApp: App {
@@ -25,12 +24,13 @@ struct OrganicMapsWatchApp: App {
         .environmentObject(app.downloader)
         .environmentObject(app.draft)
         .onOpenURL { url in
-          if let link = WidgetLink(url) {
+          // A touch on the iPhone's Live Activity in the Smart Stack.
+          if url == WatchProtocol.navigationLink {
+            app.openPhoneRoute()
+          } else if let link = WidgetLink(url) {
             app.open(link)
           }
         }
-        // A touch on the iPhone's Live Activity in the Smart Stack.
-        .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in app.openPhoneRoute() }
     }
   }
 }

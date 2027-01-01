@@ -7,9 +7,10 @@ final class LiveActivityManager {
     try Activity.request(attributes: attributes, content: content, pushType: nil)
   }
 
-  static func update<T: ActivityAttributes>(_ activity: Activity<T>, content: ActivityContent<T.ContentState>) {
+  static func update<T: ActivityAttributes>(_ activity: Activity<T>, content: ActivityContent<T.ContentState>,
+                                            alert: AlertConfiguration? = nil) {
     Task {
-      await activity.update(content)
+      await activity.update(content, alertConfiguration: alert)
     }
   }
 
