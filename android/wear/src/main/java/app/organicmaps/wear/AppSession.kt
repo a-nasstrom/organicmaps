@@ -34,6 +34,7 @@ import app.organicmaps.wear.ui.DirectionState
 import app.organicmaps.wear.ui.MapsState
 import app.organicmaps.wear.ui.TrailsState
 import app.organicmaps.wear.ui.buildAwaitedDraft
+import app.organicmaps.wear.ui.isPhoneGuiding
 import app.organicmaps.wear.ui.otherWaysFound
 import app.organicmaps.wear.ui.reopenDraft
 import java.io.File
@@ -63,6 +64,9 @@ internal class AppSession private constructor(private val app: Context, platform
 
     /** A navigation or a workout began: the screen asks for the sensors and the notification that leads back to it. */
     var onNavigationStarted: (() -> Unit)? = null
+
+    /** The phone guides along its route shown here: the screen asks for the notification that keeps it there. */
+    var onPhoneTask: (() -> Unit)? = null
 
     init {
         val density = app.resources.displayMetrics.density
@@ -175,6 +179,8 @@ internal class AppSession private constructor(private val app: Context, platform
         model.picking.stops = { if (navigator.canRemoveStop) navigator.stops else emptyList() }
         phoneRoute.onChanged = state::phoneRouteChanged
         phoneRoute.onArrived = state::phoneRouteArrived
+        phoneRoute.onRead = ::updatePhoneTask
+        state.onPhoneGuiding = ::updatePhoneTask
         model.onEarlierLocations = navigator.workout::addEarlier
         model.locationListeners += { direction.onPosition(it.latitude, it.longitude) }
         model.locationListeners += { draft.userMoved() }
@@ -203,6 +209,7 @@ internal class AppSession private constructor(private val app: Context, platform
             } else {
                 task.stop()
             }
+            updatePhoneTask()
             glances.update()
         }
         navigator.countdown.isNeeded = { isOutingRunning ->
@@ -265,6 +272,22 @@ internal class AppSession private constructor(private val app: Context, platform
         if (navigator.isActive) return
         model.setTracking(type != null)
         if (type != null) task.start() else task.stop()
+        updatePhoneTask()
+    }
+
+    /** The phone's navigation shown here is a task of the system too, never beside the watch's own. */
+    val isPhoneTaskDue: Boolean
+        get() = PhoneTask.isDue(
+            isPhoneGuiding = state.isPhoneGuiding,
+            hasOwnOuting = navigator.isActive || navigator.countdown.isRunning,
+            seenAtMillis = phoneRoute.seenAt,
+            nowMillis = System.currentTimeMillis(),
+        )
+
+    fun updatePhoneTask() {
+        if (!isPhoneTaskDue) return PhoneTask.cancel(app)
+        PhoneTask.show(app, phoneRoute.navigationId, phoneRoute.type, phoneRoute.seenAt)
+        onPhoneTask?.invoke()
     }
 
     /** Also as the app comes to the front: the access may be given in the settings. */
@@ -389,6 +412,7 @@ internal class AppSession private constructor(private val app: Context, platform
             val session = current ?: return
             session.askLocation = null
             session.onNavigationStarted = null
+            session.onPhoneTask = null
             session.state.askSensors = null
             session.state.onSensorsAnswer = null
             if (session.navigator.isActive) return

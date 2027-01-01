@@ -79,8 +79,6 @@ internal class PhoneRoute(context: Context) :
     /** What the phone's side of the link knows (WearNavigationData.KEY_PHONE_LINK); 1 from an older phone. */
     private var phoneLink = 1
 
-    // The phone's last word on what it sent: the item's time, or its packets since (WearNavigationData.sentRoute).
-    private var seenAt = 0L
     private val sentRoute get() = WearNavigationData.sentRoute(seenAt, System.currentTimeMillis())
 
     /** The phone navigates what it sent, and ends it on the watch's word. */
@@ -140,6 +138,13 @@ internal class PhoneRoute(context: Context) :
 
     /** The route or the navigation changed. */
     var onChanged: (() -> Unit)? = null
+
+    /** The phone's state was read, changed or not. */
+    var onRead: (() -> Unit)? = null
+
+    /** The phone's last word on what it sent: its state item's time, or its packets since. */
+    var seenAt = 0L
+        private set
 
     /**
      * The wrist is down: the screen tells nothing of the phone's guidance, so the phone sends none, and its silence is
@@ -311,6 +316,7 @@ internal class PhoneRoute(context: Context) :
         }
         // The phone's state read: it is there.
         if (state != null) heard()
+        onRead?.invoke()
         if (memory.arrived(navigationKey, newRoute != null)) {
             asksAboutSend = WearNavigationData.isRecentSend(newId, System.currentTimeMillis())
             ++arrivals

@@ -2963,6 +2963,15 @@ Rules (the owner's decision B3, changed 2026-12-20: nothing automatic):
   user hid or put off is not shown again by itself until the phone ends it, also after a relaunch of the watch app.
 - While the phone navigates the map follows the position, whether its route came so or was shown whole before the
   start.
+- On Wear OS the watch stays with the map while the phone guides what it shows, as in an outing of its own: after the
+  wrist was down it is back at the map, not at the watch face (without it the face comes after about a minute), and
+  from the face its icon leads back. An Ongoing Activity from Wear OS 5 on, with no service and no location of its own;
+  before, the icon only. It is there while the phone guides and the watch has no outing of its own, never beside that
+  one's. Hidden, stopped, taken over by the watch or ended on the phone, it goes at once, also with the app behind the
+  face or not running: the system starts `PhoneStateService` for the phone's state alone. It lasts an hour from the
+  phone's last word (`SEND_CURRENT_MS`), each word of it (at least every 10 min) makes it last again, so a phone that
+  is switched off ends it. It tells no turn: behind the face the phone's guidance is not listened to. The access to
+  notifications is asked as for an outing, once; refused, the face comes back.
 - With the wrist down the screen tells the time only, so on Wear OS the phone is asked for no guidance then, and its
   silence is not a lost phone. Raised, the panel has a dash until the phone's next word, never an old distance.
 - The phone's route goes when the phone closes it; a route of the watch's own is drawn instead, the phone's back
@@ -2984,15 +2993,16 @@ watchOS: `PhoneLink.swift` (routeState, details, listMaps, sendMaps, stopNavigat
 in `RootScreen`, `PhoneMapsScreen`; the iPhone's `WatchService.swift` (`sendRoute`) and the route preview's watch
 button (`NavigationDashboardViewController`).
 
-Wear OS: `PhoneRoute.kt`, `PhoneRouteMemory.kt`, `ui/PhoneRouteBars.kt` (the stop question, the arrival
+Wear OS: `PhoneTask.kt` (the Ongoing Activity), `PhoneStateService.kt`, `PhoneRoute.kt` (`isDimmed`),
+`PhoneRouteMemory.kt`, `ui/PhoneRouteBars.kt` (the stop question, the arrival
 question), `maps/PhoneMaps.kt`, `PhoneMapsScreen`; the protocol's `WearRoute`, `KEY_NAVIGATION_ID` and
 `PATH_STOP_NAVIGATION`, the details' `turn` and meters, `WearMaps` with `WearMapsCodec`. On the phone the SDK's
 `RoutingController.RouteListener`, `WearBridge` (the send and its gating), the app's `WatchRoute`, the route
 preview's watch button (`RoutingBottomMenuController`) and `WatchMapsSource`, `WatchMaps` and `WatchRequestService`
 in `sdk/wear/gms`.
 
-Tests: `PhoneRouteDimmedTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`, `PhoneListsCodecTest.kt`,
-`WatchRouteTest.kt`,
+Tests: `PhoneTaskTest.kt`, `PhoneRouteDimmedTest.kt`, `PhoneRouteTest.kt`, `PhoneRouteMemoryTest.kt`,
+`PhoneListsCodecTest.kt`, `WatchRouteTest.kt`,
 `WearNavigationDataMapCodecTest.kt`, `WearNavigationDetailsDataMapCodecTest.kt`, `WearBridgeTest.kt` (no send,
 nothing; a send, published until the route closes), `GmsWearNavigationPublisherRobolectricTest.kt`,
 `WatchRequestServiceTest.kt`. No Swift tests (no watch test target).
@@ -3003,6 +3013,8 @@ it: the turn's sign and what is left come on the watch. Send while the watch rec
 keeps the walk and the menu entry; Accept ends the walk with its summary and shows the phone's route. Hide it, kill
 and reopen the watch app: still hidden. The cross while the phone navigates: Stop on phone ends it there. The green
 button follows it on the watch. Remove a map on the watch, then Maps > From phone: it comes and is checked.
+On Wear OS, guided by the phone, lower the wrist for two minutes: the map is there again; go to the face: our icon, a
+touch leads to the map; end it on the phone: the icon goes.
 
 History: W5.2.
 
