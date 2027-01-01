@@ -8,10 +8,10 @@
 
 /* Button which deletes downloaded country */
 "delete" = "Sil";
-"download_maps" = "Xəritəni yüklə";
+"download_maps" = "Xəritələri yüklə";
 
 /* Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on */
-"downloading" = "Endirilir…";
+"downloading" = "Yüklənir…";
 
 /* Choose measurement on first launch alert - choose metric system button */
 "kilometres" = "Kilometr";
@@ -20,14 +20,14 @@
 "miles" = "Mil";
 
 /* Update maps later button text */
-"later" = "Daha sonra";
+"later" = "Sonra";
 
 /* View and button titles for accessibility. Also used in iPhone home screen quick actions. */
 "search" = "Axtar";
 
 /* Button text for the button under the country_status_download_failed message; on the watches, under "no way back to the route found". */
 "try_again" = "Yenidən cəhd et";
-"close" = "Yaxın";
+"close" = "Bağla";
 "download" = "Yüklə";
 
 /* REMOVE THIS STRING AFTER REFACTORING */
@@ -37,10 +37,10 @@
 "bookmarks" = "Əlfəcinlər";
 
 /* "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. */
-"bookmarks_and_tracks" = "Əlfəcinlər və Qeydlər";
+"bookmarks_and_tracks" = "Əlfəcinlər və treklər";
 
 /* Settings button in system menu */
-"settings" = "Parametrlər";
+"settings" = "Tənzimləmələr";
 
 /* Measurement units title in settings activity */
 "measurement_units" = "Ölçü vahidləri";
@@ -53,16 +53,16 @@
 
 
 /* Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! */
-"category_eat" = "Harada yemək";
+"category_eat" = "Harada yemək olar?";
 
 /* Search category for grocery stores; any changes should be duplicated in categories.txt @category_food! */
-"category_food" = "Ərzaq mağazası";
+"category_food" = "Ərzaq məhsulları";
 
 /* Search category for public transport; any changes should be duplicated in categories.txt @category_transport! */
 "category_transport" = "Nəqliyyat";
 
 /* Search category for fuel stations; any changes should be duplicated in categories.txt @category_fuel! */
-"category_fuel" = "Yanacaq doldurma məntəqəsi";
+"category_fuel" = "Yanacaq";
 
 /* Search category for parking lots; any changes should be duplicated in categories.txt @category_parking! */
 "category_parking" = "Avtomobil dayanacağı";
@@ -101,7 +101,7 @@
 "category_hospital" = "Xəstəxana";
 
 /* Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! */
-"category_toilet" = "Ayaqyolu";
+"category_toilet" = "Tualet";
 
 /* Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! */
 "category_shelter" = "Sığınacaq";
@@ -122,7 +122,7 @@
 "category_water" = "Su";
 
 /* Search category for RV facilities; any changes should be duplicated in categories.txt @category_rv! */
-"category_rv" = "Karvan qurğuları";
+"category_rv" = "Avtokarvan xidmətləri";
 
 
 /********** Other translations **********/
@@ -132,59 +132,59 @@
 "unknown_current_position" = "Məkanınız hələ müəyyən edilməyib";
 
 /* Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. */
-"share" = "Paylaşın";
+"share" = "Paylaş";
 
 /* Text shown before a shared "my position" link, and the email subject when sharing the current location. */
 "share_my_position" = "Mən Organic Maps-də buradayam";
 
 /* Email subject when sharing a place. %1$@ is the place name or address. */
-"share_place_subject" = "%1$@ Organic Maps-də";
+"share_place_subject" = "Organic Maps-də %1$@";
 
 /* Email subject when sharing a place that has no name or address. */
-"share_place_subject_default" = "Organic Maps-də məkan";
+"share_place_subject_default" = "Organic Maps-də bir yer";
 
 /* Used for bookmark editing */
 "done" = "Bitdi";
 
 /* Title for tracks category in bookmarks manager */
-"tracks_title" = "Marşrutlari";
+"tracks_title" = "Treklər";
 
 /* Length of track in cell that describes route */
 "length" = "Uzunluq";
-"share_my_location" = "Məkanımı Paylaşın";
+"share_my_location" = "Məkanımı paylaş";
 "prefs_group_network" = "Şəbəkə";
 "prefs_group_route" = "Naviqasiya";
 
 /* Setting name which enables or disables zoom buttons on the map screen. */
-"pref_zoom_title" = "+ və - düymələri xəritədə";
+"pref_zoom_title" = "Xəritədə “+” və “-” düymələri";
 
 /* Generic «Auto» string */
 "auto" = "Avtomatik";
 
 /* Settings «Route» category: «Tts enabled» title */
-"pref_tts_enable_title" = "Səsli təlimatlar";
-"pref_map_auto_zoom" = "Avtomatik böyütmə";
+"pref_tts_enable_title" = "Səsli göstərişlər";
+"pref_map_auto_zoom" = "Avtomatik miqyaslama";
 "placepage_distance" = "Məsafə";
-"search_show_on_map" = "Xəritədə baxın";
+"search_show_on_map" = "Xəritədə bax";
 
 /* Menu button */
 "menu" = "Menyu";
 
 /* Update all button text */
-"downloader_update_all_button" = "Hamısını yeniləyin";
-"downloader_near_me_subtitle" = "Mənə yaxın";
-"downloader_download_all_button" = "Hamısını Yükləyin";
-"downloader_downloading" = "Endirilir:";
+"downloader_update_all_button" = "Hamısını yenilə";
+"downloader_near_me_subtitle" = "Yaxınlığımda";
+"downloader_download_all_button" = "Hamısını yüklə";
+"downloader_downloading" = "Yüklənir:";
 
 /* Context menu item for downloader. */
-"downloader_download_map" = "Xəritəni yükləyin";
+"downloader_download_map" = "Xəritəni yüklə";
 
 /* Item status in downloader. */
 "downloader_retry" = "Yenidən cəhd et";
 
 /* Text for routing error dialog */
-"routing_requires_all_map" = "Marşrut yaratmaq üçün yerinizdən təyinat yerinə qədər bütün xəritələri endirməli və güncəlləşdirməliyik.";
-"save" = "Yadda saxla";
+"routing_requires_all_map" = "Marşrut yaratmaq üçün cari məkanınızdan təyinat yerinizə qədər bütün xəritələri yükləməli və yeniləməliyik.";
+"save" = "Saxla";
 
 /* Prints version number in About dialog */
 "version" = "Organic Maps versiyası: %@";
@@ -193,13 +193,13 @@
 "pref_appearance_title" = "Görünüş";
 
 /* Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. */
-"pref_appearance_light" = "Parlaq";
+"pref_appearance_light" = "Açıq";
 
 /* Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. */
 "pref_appearance_dark" = "Tünd";
 
 /* Status of outdated country in the list */
-"downloader_status_outdated" = "Yeniləyin";
+"downloader_status_outdated" = "Yenilə";
 
 /* Status of failed country in the list */
 "downloader_status_failed" = "Uğursuz";
@@ -207,7 +207,7 @@
 
 /********** Routing dialogs strings **********/
 
-"dialog_routing_unable_locate_route" = "Marşrut müəyyənləşdirmək mümkün deyil";
+"dialog_routing_unable_locate_route" = "Marşrutu tapmaq mümkün deyil";
 "dialog_routing_start_not_determined" = "Marşrut yaratmaq mümkün olmadı. Başlanğıc nöqtəsini təyin etmək mümkün deyil.";
 "dialog_routing_end_not_determined" = "Marşrut yaradılmadı. Təyinatı tapmaq mümkün deyil.";
 "dialog_routing_system_error" = "Sistem xətası";
@@ -222,28 +222,28 @@
 /* «Hide» context menu */
 "hide" = "Gizlət";
 "categories" = "Kateqoriyalar";
-"history" = "Keçmiş";
-"search_not_found" = "Üzr istəyirik, heç bir nəticə tapılmadı.";
+"history" = "Tarixçə";
+"search_not_found" = "Axtarış nəticəsi tapılmadı.";
 "p2p_your_location" = "Məkanınız";
 "p2p_start" = "Başla";
-"p2p_from_here" = "Başlanğıc";
-"p2p_to_here" = "Son dayanacaq";
+"p2p_from_here" = "Buradan marşrut";
+"p2p_to_here" = "Bura marşrut";
 
 /* Text for allday switch. */
 "editor_time_allday" = "Bütün gün (24 saat)";
-"editor_time_open" = "Açıq";
-"twentyfour_seven" = "7/24";
+"editor_time_open" = "Açıqdır";
+"twentyfour_seven" = "24/7";
 "opens_in" = "%@ sonra açılır";
 "closes_in" = "%@ sonra bağlanır";
-"closed" = "Bağlı";
+"closed" = "Bağlıdır";
 "details" = "Təfərrüatlar";
-"downloader_update_maps" = "Xəritələri yeniləyin";
-"downloader_search_field_hint" = "Xəritəni tapın";
+"downloader_update_maps" = "Xəritələri yenilə";
+"downloader_search_field_hint" = "Xəritə tap";
 
 /* To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… */
 "operator" = "Operator: %@";
-"downloader_no_downloaded_maps_title" = "Siz heç bir xəritə endirməmisiniz";
-"current_location_unknown_error_title" = "Cari yer məlum deyil.";
+"downloader_no_downloaded_maps_title" = "Heç bir xəritə yükləməmisiniz";
+"current_location_unknown_error_title" = "Cari məkan naməlumdur.";
 
 /* abbreviation for kilometers per hour */
 "kilometers_per_hour" = "km/saat";
@@ -252,20 +252,20 @@
 "miles_per_hour" = "mil/saat";
 
 /* Short label for hours (time unit), placed after a number */
-"hour" = "saat";
+"hour" = "s";
 
 /* Short label for minutes (time unit), placed after a number */
 "minute" = "dəq";
-"navigation_stop_button" = "Dayan";
+"navigation_stop_button" = "Dayandır";
 
 /* For the first routing */
 "accept" = "Qəbul et";
-"mobile_data" = "Mobil Internet";
-"big_font" = "Xəritədə şrift ölçüsünü artırın";
-"placepage_remove_stop" = "Kəsmə nöqtəsini silin";
+"mobile_data" = "Mobil internet";
+"big_font" = "Xəritədəki yazıları böyüt";
+"placepage_remove_stop" = "Dayanacağı sil";
 
 /* Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. */
-"route_add_destination" = "Təyinat əlavə et";
+"route_add_destination" = "Təyinat yeri əlavə et";
 
 /* Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. */
 "placepage_add_stop" = "Dayanacaq əlavə et";
@@ -276,18 +276,18 @@
 "bookmark_lists_show_all" = "Hamısını göstər";
 
 /* Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files */
-"bookmarks_import" = "Əlfəcinləri və fraqmentləri idxal edin";
+"bookmarks_import" = "Əlfəcinləri və trekləri idxal et";
 
 /* Hiking routes layer name in the Styles and Layers dialog */
-"button_layer_hiking" = "Piyada gəzinti";
+"button_layer_hiking" = "Piyada yürüş";
 
 /* Cycling routes layer name in the Styles and Layers dialog */
-"button_layer_cycling" = "Velosiped gəzintisi";
-"layers_title" = "Xəritə Üslubları və Qatları";
-"delete_list" = "Siyahını silin";
+"button_layer_cycling" = "Velosiped";
+"layers_title" = "Xəritə üslubları və qatlar";
+"delete_list" = "Siyahını sil";
 
 /* Settings/Bookmark Text Placement */
-"bookmarks_text_placement_title" = "Xəritədə nişan adları";
+"bookmarks_text_placement_title" = "Xəritədə əlfəcin adları";
 "show_to_the_right" = "Sağda göstər";
 "show_at_the_bottom" = "Aşağıda göstər";
 
@@ -296,61 +296,61 @@
 
 /* Walking profile in routing options settings; also the label of a walking leg in transit route details. */
 "routing_options_walking" = "Piyada";
-"driving_options_title" = "Marşrutlaşdırma seçimləri";
+"driving_options_title" = "Marşrut tənzimləmələri";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_unpaved" = "Asfaltsız yollardan çəkinin";
+"avoid_unpaved" = "Örtüksüz yollardan yayın";
 
 /* Recommended length for CarPlay and Android Auto is around 25-27 characters */
-"avoid_ferry" = "Bərə keçidlərindən çəkinin";
+"avoid_ferry" = "Bərələrdən yayın";
 
 /* Walking routing option to avoid paths mapped as difficult, expert, or hard to see. */
-"avoid_difficult_trails" = "Çətin cığırlardan çəkinin";
+"avoid_difficult_trails" = "Çətin cığırlardan yayın";
 
 /* Routing option to avoid stairs on walking and cycling routes */
-"avoid_steps" = "Pilləkənlərdən çəkinin";
+"avoid_steps" = "Pilləkənlərdən yayın";
 
 /* E.g. "WiFi:Yes" */
-"yes_available" = "Var";
+"yes_available" = "Bəli";
 
 /* E.g. "WiFi:No" */
-"no_available" = "Yox";
-"trip_finished" = "Sən gəldin!";
-"ok" = "Yaxşı";
+"no_available" = "Xeyr";
+"trip_finished" = "Çatdınız!";
+"ok" = "Oldu";
 
 /* Place Page opening hours text */
 "closed_now" = "İndi bağlıdır";
-"opens_tomorrow_at" = "Sabah açılır %@";
-"opens_dayoftheweek_at" = "%1$@ %2$@ açılır";
-"opens_at" = "Açılır %@";
-"closes_at" = "Bağlanır %@";
-"general_settings" = "Ümumi Parametrlər";
+"opens_tomorrow_at" = "Sabah açılış vaxtı: %@";
+"opens_dayoftheweek_at" = "Açılış vaxtı: %1$@, %2$@";
+"opens_at" = "Açılış vaxtı: %@";
+"closes_at" = "Bağlanma vaxtı: %@";
+"general_settings" = "Ümumi tənzimləmələr";
 
 
 /********** Bookmark types used for sorting **********/
 
-"elevation_profile_ascent" = "Qalxmaq";
+"elevation_profile_ascent" = "Yüksəliş";
 "elevation_profile_descent" = "Eniş";
 "elevation_profile_min_elevation" = "Min. hündürlük";
 "elevation_profile_max_elevation" = "Maks. hündürlük";
 "elevation_profile_difficulty" = "Çətinlik";
 
 /* Outdoors/hiking map style (activity) name in the Styles and Layers dialog */
-"button_layer_outdoor" = "Yürüyüş";
+"button_layer_outdoor" = "Açıq hava";
 
 /* Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. */
-"zoom_in" = "Yaxınlaşdırma";
+"zoom_in" = "Yaxınlaşdır";
 
 /* Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. */
-"zoom_out" = "Küçült";
+"zoom_out" = "Uzaqlaşdır";
 
 /* Prompt to start recording a track. */
-"start_track_recording" = "Marşrut qeydi";
+"start_track_recording" = "Trek yaz";
 
 /* Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. */
-"track_recording_title" = "Marşrut yazısı";
+"track_recording_title" = "Trekin yazılması";
 
-/* Main screen title "Map" displayed in the navigation back button's menu. */
+/* Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. */
 "map" = "Xəritə";
 
 
@@ -358,7 +358,7 @@
 
 
 /* A text for current gps location point/arrow selected on the map */
-"core_my_position" = "Ünvanım";
+"core_my_position" = "Məkanım";
 
 /* Default bookmark list name */
 "core_my_places" = "Yerlərim";
@@ -367,7 +367,7 @@
 "category_wifi" = "WiFi";
 
 /* Place Page title for long tap */
-"core_placepage_unknown_place" = "Xəritə Nöqtəsi";
+"core_placepage_unknown_place" = "Xəritə nöqtəsi";
 
 /* abbreviation for meters */
 "m" = "m";
@@ -1048,16 +1048,16 @@
 "watch_stop_on_iphone" = "iPhone-da dayandır";
 
 /* Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair */
-"choose_on_map" = "Xəritədə seçin";
+"choose_on_map" = "Xəritədə seç";
 
 /* Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field */
-"choose_start_location" = "Başlanğıc";
+"choose_start_location" = "Başlanğıc nöqtəsi";
 
 /* Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field */
-"choose_destination" = "Təyinat";
+"choose_destination" = "Təyinat yeri";
 
 /* Accessibility label for the button that reverses the complete planned route, including intermediate stops. */
 "reverse_route" = "Marşrutu tərsinə çevir";
 
 /* Start navigation along the selected track. */
-"navigate_track" = "Naviqasiya";
+"navigate_track" = "Naviqasiyaya başla";

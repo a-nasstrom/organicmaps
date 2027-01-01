@@ -6,27 +6,27 @@
     <string name="cancel">Ləğv et</string>
     <!-- Button which deletes downloaded country -->
     <string name="delete">Sil</string>
-    <string name="download_maps">Xəritəni yüklə</string>
+    <string name="download_maps">Xəritələri yüklə</string>
     <!-- Settings/Downloader - info for country which started downloading; watch apps: "Update All" or "Download All" while their downloads go on -->
-    <string name="downloading">Endirilir…</string>
+    <string name="downloading">Yüklənir…</string>
     <!-- Choose measurement on first launch alert - choose metric system button -->
     <string name="kilometres">Kilometr</string>
     <!-- Imperial measurement option: 1 mile = 1609.344 m; Swedish/Norwegian "mil" = 10 km -->
     <string name="miles">Mil</string>
     <!-- Update maps later button text -->
-    <string name="later">Daha sonra</string>
+    <string name="later">Sonra</string>
     <!-- View and button titles for accessibility. Also used in iPhone home screen quick actions. -->
     <string name="search">Axtar</string>
-    <string name="close">Yaxın</string>
+    <string name="close">Bağla</string>
     <string name="download">Yüklə</string>
     <!-- REMOVE THIS STRING AFTER REFACTORING -->
     <string name="continue_button">Davam et</string>
     <!-- Should be used in the bookmarks-only context, see bookmarks_and_tracks if tracks are also implied. -->
     <string name="bookmarks">Əlfəcinlər</string>
     <!-- "Bookmarks and Tracks" dialog title. Also used in iPhone home screen quick actions. -->
-    <string name="bookmarks_and_tracks">Əlfəcinlər və Qeydlər</string>
+    <string name="bookmarks_and_tracks">Əlfəcinlər və treklər</string>
     <!-- Settings button in system menu -->
-    <string name="settings">Parametrlər</string>
+    <string name="settings">Tənzimləmələr</string>
     <!-- Measurement units title in settings activity -->
     <string name="measurement_units">Ölçü vahidləri</string>
     <!-- Button which interrupts country download -->
@@ -34,13 +34,13 @@
 
     <!-- SECTION: Search categories -->
     <!-- Search category for cafes, bars, restaurants; any changes should be duplicated in categories.txt @category_eat! -->
-    <string name="category_eat">Harada yemək</string>
+    <string name="category_eat">Harada yemək olar?</string>
     <!-- Search category for grocery stores; any changes should be duplicated in categories.txt @category_food! -->
-    <string name="category_food">Ərzaq mağazası</string>
+    <string name="category_food">Ərzaq məhsulları</string>
     <!-- Search category for public transport; any changes should be duplicated in categories.txt @category_transport! -->
     <string name="category_transport">Nəqliyyat</string>
     <!-- Search category for fuel stations; any changes should be duplicated in categories.txt @category_fuel! -->
-    <string name="category_fuel">Yanacaq doldurma məntəqəsi</string>
+    <string name="category_fuel">Yanacaq</string>
     <!-- Search category for parking lots; any changes should be duplicated in categories.txt @category_parking! -->
     <string name="category_parking">Avtomobil dayanacağı</string>
     <!-- Search category for malls/clothes/shoes/gifts/jewellery/sport shops; any changes should be duplicated in categories.txt @category_shopping! -->
@@ -66,7 +66,7 @@
     <!-- Search category for hospitals; any changes should be duplicated in categories.txt @category_hospital! -->
     <string name="category_hospital">Xəstəxana</string>
     <!-- Search category for toilets; any changes should be duplicated in categories.txt @category_toilet! -->
-    <string name="category_toilet">Ayaqyolu</string>
+    <string name="category_toilet">Tualet</string>
     <!-- Search category for shelters and huts on the way (mountain and wilderness huts, bivouacs, lean-tos); any changes should be duplicated in categories.txt @category_shelter! -->
     <string name="category_shelter">Sığınacaq</string>
     <!-- Search category for all a cyclist needs: bicycle shops, repair stations, rental and parking; any changes should be duplicated in categories.txt @category_bicycle! -->
@@ -80,68 +80,68 @@
     <!-- Search category for water; any changes should be duplicated in categories.txt @category_water! Also a bookmarks list group header when sorting by type. -->
     <string name="category_water">Su</string>
     <!-- Search category for RV facilities; any changes should be duplicated in categories.txt @category_rv! -->
-    <string name="category_rv">Karvan qurğuları</string>
+    <string name="category_rv">Avtokarvan xidmətləri</string>
 
     <!-- SECTION: Other translations -->
     <!-- Warning message when doing search around current position -->
     <string name="unknown_current_position">Məkanınız hələ müəyyən edilməyib</string>
     <!-- Share button text which opens menu with more buttons, like Message, EMail, Facebook etc. -->
-    <string name="share">Paylaşın</string>
+    <string name="share">Paylaş</string>
     <!-- Text shown before a shared "my position" link, and the email subject when sharing the current location. -->
     <string name="share_my_position">Mən Organic Maps-də buradayam</string>
     <!-- Email subject when sharing a place. %1$@ is the place name or address. -->
-    <string name="share_place_subject">%1$s Organic Maps-də</string>
+    <string name="share_place_subject">Organic Maps-də %1$s</string>
     <!-- Email subject when sharing a place that has no name or address. -->
-    <string name="share_place_subject_default">Organic Maps-də məkan</string>
+    <string name="share_place_subject_default">Organic Maps-də bir yer</string>
     <!-- Used for bookmark editing -->
     <string name="done">Bitdi</string>
     <!-- Title for tracks category in bookmarks manager -->
-    <string name="tracks_title">Marşrutlari</string>
+    <string name="tracks_title">Treklər</string>
     <!-- Length of track in cell that describes route -->
     <string name="length">Uzunluq</string>
-    <string name="share_my_location">Məkanımı Paylaşın</string>
+    <string name="share_my_location">Məkanımı paylaş</string>
     <string name="prefs_group_network">Şəbəkə</string>
     <string name="prefs_group_route">Naviqasiya</string>
     <!-- Setting name which enables or disables zoom buttons on the map screen. -->
-    <string name="pref_zoom_title">+ və - düymələri xəritədə</string>
+    <string name="pref_zoom_title">Xəritədə “+” və “-” düymələri</string>
     <!-- Generic «Auto» string -->
     <string name="auto">Avtomatik</string>
     <!-- Settings «Route» category: «Tts enabled» title -->
-    <string name="pref_tts_enable_title">Səsli təlimatlar</string>
-    <string name="pref_map_auto_zoom">Avtomatik böyütmə</string>
+    <string name="pref_tts_enable_title">Səsli göstərişlər</string>
+    <string name="pref_map_auto_zoom">Avtomatik miqyaslama</string>
     <string name="placepage_distance">Məsafə</string>
-    <string name="search_show_on_map">Xəritədə baxın</string>
+    <string name="search_show_on_map">Xəritədə bax</string>
     <!-- Menu button -->
     <string name="menu">Menyu</string>
     <!-- Update all button text -->
-    <string name="downloader_update_all_button">Hamısını yeniləyin</string>
-    <string name="downloader_near_me_subtitle">Mənə yaxın</string>
-    <string name="downloader_download_all_button">Hamısını Yükləyin</string>
-    <string name="downloader_downloading">Endirilir:</string>
+    <string name="downloader_update_all_button">Hamısını yenilə</string>
+    <string name="downloader_near_me_subtitle">Yaxınlığımda</string>
+    <string name="downloader_download_all_button">Hamısını yüklə</string>
+    <string name="downloader_downloading">Yüklənir:</string>
     <!-- Context menu item for downloader. -->
-    <string name="downloader_download_map">Xəritəni yükləyin</string>
+    <string name="downloader_download_map">Xəritəni yüklə</string>
     <!-- Item status in downloader. -->
     <string name="downloader_retry">Yenidən cəhd et</string>
     <!-- Item in context menu. -->
-    <string name="downloader_delete_map">Xəritəni silin</string>
+    <string name="downloader_delete_map">Xəritəni sil</string>
     <!-- Text for routing error dialog -->
-    <string name="routing_requires_all_map">Marşrut yaratmaq üçün yerinizdən təyinat yerinə qədər bütün xəritələri endirməli və güncəlləşdirməliyik.</string>
-    <string name="save">Yadda saxla</string>
+    <string name="routing_requires_all_map">Marşrut yaratmaq üçün cari məkanınızdan təyinat yerinizə qədər bütün xəritələri yükləməli və yeniləməliyik.</string>
+    <string name="save">Saxla</string>
     <!-- Prints version number in About dialog -->
     <string name="version">Organic Maps versiyası: %s</string>
     <!-- Settings «Map» category: «Appearance» title -->
     <string name="pref_appearance_title">Görünüş</string>
     <!-- Settings "Appearance" category: "Light" title, should be consistent with the pref_appearance_title translation. -->
-    <string name="pref_appearance_light">Parlaq</string>
+    <string name="pref_appearance_light">Açıq</string>
     <!-- Settings "Appearance" category: "Dark" title, should be consistent with the pref_appearance_title translation. -->
     <string name="pref_appearance_dark">Tünd</string>
     <!-- Status of outdated country in the list -->
-    <string name="downloader_status_outdated">Yeniləyin</string>
+    <string name="downloader_status_outdated">Yenilə</string>
     <!-- Status of failed country in the list -->
     <string name="downloader_status_failed">Uğursuz</string>
 
     <!-- SECTION: Routing dialogs strings -->
-    <string name="dialog_routing_unable_locate_route">Marşrut müəyyənləşdirmək mümkün deyil</string>
+    <string name="dialog_routing_unable_locate_route">Marşrutu tapmaq mümkün deyil</string>
     <string name="dialog_routing_start_not_determined">Marşrut yaratmaq mümkün olmadı. Başlanğıc nöqtəsini təyin etmək mümkün deyil.</string>
     <string name="dialog_routing_end_not_determined">Marşrut yaradılmadı. Təyinatı tapmaq mümkün deyil.</string>
     <string name="dialog_routing_system_error">Sistem xətası</string>
@@ -152,42 +152,42 @@
     <!-- «Hide» context menu -->
     <string name="hide">Gizlət</string>
     <string name="categories">Kateqoriyalar</string>
-    <string name="history">Keçmiş</string>
-    <string name="search_not_found">Üzr istəyirik, heç bir nəticə tapılmadı.</string>
+    <string name="history">Tarixçə</string>
+    <string name="search_not_found">Axtarış nəticəsi tapılmadı.</string>
     <string name="p2p_your_location">Məkanınız</string>
     <string name="p2p_start">Başla</string>
-    <string name="p2p_from_here">Başlanğıc</string>
-    <string name="p2p_to_here">Son dayanacaq</string>
+    <string name="p2p_from_here">Buradan marşrut</string>
+    <string name="p2p_to_here">Bura marşrut</string>
     <!-- Text for allday switch. -->
     <string name="editor_time_allday">Bütün gün (24 saat)</string>
-    <string name="editor_time_open">Açıq</string>
-    <string name="twentyfour_seven">7/24</string>
+    <string name="editor_time_open">Açıqdır</string>
+    <string name="twentyfour_seven">24/7</string>
     <string name="opens_in">%s sonra açılır</string>
     <string name="closes_in">%s sonra bağlanır</string>
-    <string name="closed">Bağlı</string>
+    <string name="closed">Bağlıdır</string>
     <string name="details">Təfərrüatlar</string>
-    <string name="downloader_update_maps">Xəritələri yeniləyin</string>
-    <string name="downloader_search_field_hint">Xəritəni tapın</string>
+    <string name="downloader_update_maps">Xəritələri yenilə</string>
+    <string name="downloader_search_field_hint">Xəritə tap</string>
     <!-- To indicate the operator of ATMs, bicycle rentals, electric vehicle charging stations… -->
     <string name="operator">Operator: %s</string>
-    <string name="downloader_no_downloaded_maps_title">Siz heç bir xəritə endirməmisiniz</string>
-    <string name="current_location_unknown_error_title">Cari yer məlum deyil.</string>
+    <string name="downloader_no_downloaded_maps_title">Heç bir xəritə yükləməmisiniz</string>
+    <string name="current_location_unknown_error_title">Cari məkan naməlumdur.</string>
     <!-- abbreviation for kilometers per hour -->
     <string name="kilometers_per_hour">km/saat</string>
     <!-- Short label for miles per hour (1 mile = 1609.344 m), placed after a number; e.g. mph or mi/h -->
     <string name="miles_per_hour">mil/saat</string>
     <!-- Short label for hours (time unit), placed after a number -->
-    <string name="hour">saat</string>
+    <string name="hour">s</string>
     <!-- Short label for minutes (time unit), placed after a number -->
     <string name="minute">dəq</string>
-    <string name="navigation_stop_button">Dayan</string>
+    <string name="navigation_stop_button">Dayandır</string>
     <!-- For the first routing -->
     <string name="accept">Qəbul et</string>
-    <string name="mobile_data">Mobil Internet</string>
-    <string name="big_font">Xəritədə şrift ölçüsünü artırın</string>
-    <string name="placepage_remove_stop">Kəsmə nöqtəsini silin</string>
+    <string name="mobile_data">Mobil internet</string>
+    <string name="big_font">Xəritədəki yazıları böyüt</string>
+    <string name="placepage_remove_stop">Dayanacağı sil</string>
     <!-- Keep it short: route planner button below the destination, PlacePage button, search field hint and full-screen map point picker title shown while choosing another destination. The picked place becomes the new destination, the previous one becomes a stop. -->
-    <string name="route_add_destination">Təyinat əlavə et</string>
+    <string name="route_add_destination">Təyinat yeri əlavə et</string>
     <!-- Keep it short: PlacePage button, search field hint and full-screen map point picker title shown while choosing a new intermediate stop of a route. -->
     <string name="placepage_add_stop">Dayanacaq əlavə et</string>
     <string name="bookmark_lists">Siyahılar</string>
@@ -195,74 +195,74 @@
     <string name="bookmark_lists_hide_all">Hamısını gizlət</string>
     <string name="bookmark_lists_show_all">Hamısını göstər</string>
     <!-- Bookmark categories screen, button that opens folder selection dialog to import KML/KMZ/GPX/KMB files -->
-    <string name="bookmarks_import">Əlfəcinləri və fraqmentləri idxal edin</string>
+    <string name="bookmarks_import">Əlfəcinləri və trekləri idxal et</string>
     <!-- Hiking routes layer name in the Styles and Layers dialog -->
-    <string name="button_layer_hiking">Piyada gəzinti</string>
+    <string name="button_layer_hiking">Piyada yürüş</string>
     <!-- Cycling routes layer name in the Styles and Layers dialog -->
-    <string name="button_layer_cycling">Velosiped gəzintisi</string>
-    <string name="layers_title">Xəritə Üslubları və Qatları</string>
-    <string name="delete_list">Siyahını silin</string>
+    <string name="button_layer_cycling">Velosiped</string>
+    <string name="layers_title">Xəritə üslubları və qatlar</string>
+    <string name="delete_list">Siyahını sil</string>
     <!-- Settings/Bookmark Text Placement -->
-    <string name="bookmarks_text_placement_title">Xəritədə nişan adları</string>
+    <string name="bookmarks_text_placement_title">Xəritədə əlfəcin adları</string>
     <string name="show_to_the_right">Sağda göstər</string>
     <string name="show_at_the_bottom">Aşağıda göstər</string>
     <!-- Cycling profile in routing options settings. -->
     <string name="routing_options_cycling">Velosipedlə</string>
     <!-- Walking profile in routing options settings; also the label of a walking leg in transit route details. -->
     <string name="routing_options_walking">Piyada</string>
-    <string name="driving_options_title">Marşrutlaşdırma seçimləri</string>
+    <string name="driving_options_title">Marşrut tənzimləmələri</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_unpaved">Asfaltsız yollardan çəkinin</string>
+    <string name="avoid_unpaved">Örtüksüz yollardan yayın</string>
     <!-- Recommended length for CarPlay and Android Auto is around 25-27 characters -->
-    <string name="avoid_ferry">Bərə keçidlərindən çəkinin</string>
+    <string name="avoid_ferry">Bərələrdən yayın</string>
     <!-- Walking routing option to avoid paths mapped as difficult, expert, or hard to see. -->
-    <string name="avoid_difficult_trails">Çətin cığırlardan çəkinin</string>
+    <string name="avoid_difficult_trails">Çətin cığırlardan yayın</string>
     <!-- Routing option to avoid stairs on walking and cycling routes -->
-    <string name="avoid_steps">Pilləkənlərdən çəkinin</string>
+    <string name="avoid_steps">Pilləkənlərdən yayın</string>
     <!-- E.g. "WiFi:Yes" -->
-    <string name="yes_available">Var</string>
+    <string name="yes_available">Bəli</string>
     <!-- E.g. "WiFi:No" -->
-    <string name="no_available">Yox</string>
-    <string name="trip_finished">Sən gəldin!</string>
-    <string name="ok">Yaxşı</string>
+    <string name="no_available">Xeyr</string>
+    <string name="trip_finished">Çatdınız!</string>
+    <string name="ok">Oldu</string>
     <!-- Place Page opening hours text -->
     <string name="closed_now">İndi bağlıdır</string>
-    <string name="opens_tomorrow_at">Sabah açılır %s</string>
-    <string name="opens_dayoftheweek_at">%1$s %2$s açılır</string>
-    <string name="opens_at">Açılır %s</string>
-    <string name="closes_at">Bağlanır %s</string>
-    <string name="general_settings">Ümumi Parametrlər</string>
+    <string name="opens_tomorrow_at">Sabah açılış vaxtı: %s</string>
+    <string name="opens_dayoftheweek_at">Açılış vaxtı: %1$s, %2$s</string>
+    <string name="opens_at">Açılış vaxtı: %s</string>
+    <string name="closes_at">Bağlanma vaxtı: %s</string>
+    <string name="general_settings">Ümumi tənzimləmələr</string>
 
     <!-- SECTION: Bookmark types used for sorting -->
-    <string name="elevation_profile_ascent">Qalxmaq</string>
+    <string name="elevation_profile_ascent">Yüksəliş</string>
     <string name="elevation_profile_descent">Eniş</string>
     <string name="elevation_profile_min_elevation">Min. hündürlük</string>
     <string name="elevation_profile_max_elevation">Maks. hündürlük</string>
     <string name="elevation_profile_difficulty">Çətinlik</string>
     <!-- Displayed on the phone screen. Button to display maps on the phone screen instead of a car -->
-    <string name="car_continue_on_the_phone">Telefonda davam edin</string>
+    <string name="car_continue_on_the_phone">Telefonda davam et</string>
     <!-- Outdoors/hiking map style (activity) name in the Styles and Layers dialog -->
-    <string name="button_layer_outdoor">Yürüyüş</string>
+    <string name="button_layer_outdoor">Açıq hava</string>
     <!-- Accessibility text for the zoom-in button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
-    <string name="zoom_in">Yaxınlaşdırma</string>
+    <string name="zoom_in">Yaxınlaşdır</string>
     <!-- Accessibility text for the zoom-out button on the map and visible title for the CarPlay dashboard button. Keep it short. -->
-    <string name="zoom_out">Küçült</string>
+    <string name="zoom_out">Uzaqlaşdır</string>
     <!-- Prompt to start recording a track. -->
-    <string name="start_track_recording">Marşrut qeydi</string>
+    <string name="start_track_recording">Trek yaz</string>
     <!-- Subtitle of the place page of the track being recorded, and the name and title of the home screen widget. -->
-    <string name="track_recording_title">Marşrut yazısı</string>
-    <!-- Main screen title "Map" displayed in the navigation back button's menu. -->
+    <string name="track_recording_title">Trekin yazılması</string>
+    <!-- Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. -->
     <string name="map">Xəritə</string>
 
     <!-- SECTION: Uncategorized -->
     <!-- A text for current gps location point/arrow selected on the map -->
-    <string name="core_my_position">Ünvanım</string>
+    <string name="core_my_position">Məkanım</string>
     <!-- Default bookmark list name -->
     <string name="core_my_places">Yerlərim</string>
     <!-- Search category for WiFi access; any changes should be duplicated in categories.txt @category_wifi! -->
     <string name="category_wifi">WiFi</string>
     <!-- Place Page title for long tap -->
-    <string name="core_placepage_unknown_place">Xəritə Nöqtəsi</string>
+    <string name="core_placepage_unknown_place">Xəritə nöqtəsi</string>
     <!-- abbreviation for meters -->
     <string name="m">m</string>
     <!-- abbreviation for kilometers -->
@@ -699,13 +699,13 @@
     <!-- Wear OS app: a choice when Stop is tapped in the menu while the phone navigates: the phone stops navigating. -->
     <string name="watch_stop_on_phone">Telefonda dayandır</string>
     <!-- Accessibility label of the icon-only button beside the search field, shown while choosing or replacing a route point; it opens a full-screen map picker with a crosshair -->
-    <string name="choose_on_map">Xəritədə seçin</string>
+    <string name="choose_on_map">Xəritədə seç</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the starting point of a route. Kept short because shortcut and voice-search buttons narrow the field -->
-    <string name="choose_start_location">Başlanğıc</string>
+    <string name="choose_start_location">Başlanğıc nöqtəsi</string>
     <!-- Search field hint and full-screen map point picker title shown while choosing the destination of a route. Kept short because shortcut and voice-search buttons narrow the field -->
-    <string name="choose_destination">Təyinat</string>
+    <string name="choose_destination">Təyinat yeri</string>
     <!-- Accessibility label for the button that reverses the complete planned route, including intermediate stops. -->
     <string name="reverse_route">Marşrutu tərsinə çevir</string>
     <!-- Start navigation along the selected track. -->
-    <string name="navigate_track">Naviqasiya</string>
+    <string name="navigate_track">Naviqasiyaya başla</string>
 </resources>

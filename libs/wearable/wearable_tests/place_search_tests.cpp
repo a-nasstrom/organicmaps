@@ -145,6 +145,8 @@ UNIT_TEST(PlaceSearch_ShelterAndBicycleTypes)
     std::set<std::string> names;
     for (auto const type : found)
       names.insert(classif().GetReadableObjectName(type));
+    // Has the word among its own in some languages. The category leaves it out (IsMeantByCategory).
+    names.erase("amenity-shelter-bomb_shelter");
     return names;
   };
   std::set<std::string> const shelters = {"amenity-shelter", "amenity-shelter-basic_hut", "amenity-shelter-lean_to",
@@ -207,6 +209,7 @@ UNIT_TEST(PlaceSearch_MeantByCategory)
   TEST(isMeant("category_shelter", {{"amenity", "shelter", "lean_to"}}), ());
   TEST(isMeant("category_shelter", {{"tourism", "alpine_hut"}, {"amenity", "restaurant"}}), ());
   TEST(!isMeant("category_shelter", {{"amenity", "shelter", "public_transport"}}), ());
+  TEST(!isMeant("category_shelter", {{"amenity", "shelter", "bomb_shelter"}}), ());
   TEST(!isMeant("category_shelter", {{"amenity", "shelter"}, {"highway", "bus_stop"}}), ());
   TEST(!isMeant("category_shelter", {{"amenity", "shelter"}, {"railway", "platform"}}), ());
   TEST(!isMeant("category_shelter", {{"amenity", "shelter"}, {"amenity", "hunting_stand"}}), ());

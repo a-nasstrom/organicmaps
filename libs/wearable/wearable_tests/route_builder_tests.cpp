@@ -154,6 +154,14 @@ UNIT_TEST(RouteBuilder_CompositionRealMap)
     surfaces += meters;
   TEST_ALMOST_EQUAL_ABS(surfaces, composition.GetTotalMeters(), 1e-6, ());
 }
+
+UNIT_TEST(RouteBuilder_AvoidableRoads)
+{
+  using enum routing::RoutingOptions::Road;
+  TEST_EQUAL(GetAvoidableRoads(routing::VehicleType::Pedestrian), Ferry | Steps | DifficultTrail, ());
+  TEST_EQUAL(GetAvoidableRoads(routing::VehicleType::Bicycle), Ferry | Dirty | Steps, ());
+}
+
 // The roads to avoid, as the watch's settings save them, change the route: here difficult trails on a walk up to
 // the Dobratsch from the south.
 UNIT_TEST(RouteBuilder_AvoidRealMap)

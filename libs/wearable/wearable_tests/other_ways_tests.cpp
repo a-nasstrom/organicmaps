@@ -6,6 +6,8 @@
 #include "wearable/route_builder.hpp"
 #include "wearable/wearable_framework.hpp"
 
+#include "routing/routing_helpers.hpp"
+
 #include "geometry/mercator.hpp"
 
 #include <atomic>

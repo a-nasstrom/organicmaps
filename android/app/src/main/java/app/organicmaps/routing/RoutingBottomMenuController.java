@@ -272,14 +272,14 @@ final class RoutingBottomMenuController
 
   void updateSaveButton()
   {
+    final RoutingController controller = RoutingController.get();
     // The watch gets the route only from here, on foot or by bicycle; the variants without the Wear link have no watch.
     UiUtils.showIf(WatchRoute.INSTANCE.canSend(), mSendToWatchButton);
-    mSendToWatchButton.setEnabled(RoutingController.get().isBuilt());
-    mSendToWatchButton.setAlpha(RoutingController.get().isBuilt() ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
-    // A followed track is already a saved track: don't offer saving it as another one (the core
-    // guards SaveRoute anyway).
-    UiUtils.showIf(!RoutingController.get().isFollowingTrack(), mSaveButton);
-    setSaveButtonEnabled(RoutingController.get().isBuilt() && !RoutingController.get().isRouteSaved());
+    mSendToWatchButton.setEnabled(controller.isBuilt());
+    mSendToWatchButton.setAlpha(controller.isBuilt() ? 1.0f : SAVE_BUTTON_DISABLED_ALPHA);
+    // A followed track has no editable route points for SaveRoute().
+    UiUtils.showIf(!controller.isFollowingTrack(), mSaveButton);
+    setSaveButtonEnabled(controller.isBuilt() && !controller.isRouteSaved());
   }
 
   // Keeps the enabled flag and the dimming in sync so a saved (disabled) button is always restored on rebuild.

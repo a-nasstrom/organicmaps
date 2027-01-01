@@ -86,6 +86,7 @@ CategoryRule const * GetRule(std::string const & key)
        {.m_meant = GetTypes({{"amenity", "shelter"}, {"tourism", "alpine_hut"}, {"tourism", "wilderness_hut"}}),
         .m_meantIfDrinkable = {},
         .m_excluded = GetTypes({{"amenity", "shelter", "public_transport"},
+                                {"amenity", "shelter", "bomb_shelter"},
                                 {"highway"},
                                 {"public_transport"},
                                 {"railway"},

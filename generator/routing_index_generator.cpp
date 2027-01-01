@@ -44,6 +44,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -193,7 +194,7 @@ public:
   RouteWeight GetCrossBorderPenalty(NumMwmId mwmId1, NumMwmId mwmId2) { return RouteWeight(0); }
   /// @}
 
-  ms::LatLon const & GetPoint(Segment const & s, bool forward) { return m_graph.GetPoint(s, forward); }
+  ms::LatLon GetPoint(Segment const & s, bool forward) { return m_graph.GetPoint(s, forward); }
 
   using SegmentEdgeListT = IndexGraph::SegmentEdgeListT;
   using EdgeListT = SegmentEdgeListT;
@@ -420,14 +421,17 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
   auto const & connector = builder.PrepareConnector(vhType);
   std::unordered_set<uint32_t> leapRoads;
   {
-    FeaturesVectorTest const features((FilesContainerR(mwmFile)));
-    auto const addRoad = [&](uint32_t, Segment const & segment)
-    {
-      if (IsLeapRoad(*features.GetVector().GetByIndex(segment.GetFeatureId())))
-        leapRoads.insert(segment.GetFeatureId());
-    };
+    std::unordered_set<uint32_t> roads;
+    auto const addRoad = [&roads](uint32_t, Segment const & segment) { roads.insert(segment.GetFeatureId()); };
     connector.ForEachEnter(addRoad);
     connector.ForEachExit(addRoad);
+
+    FeaturesVectorTest const features((FilesContainerR(mwmFile)));
+    std::ranges::copy_if(roads, std::inserter(leapRoads, leapRoads.end()),
+                         [&](uint32_t id) { return IsLeapRoad(*features.GetVector().GetByIndex(id)); });
+    // A map with small roads only at its borders is crossed by them.
+    if (leapRoads.empty())
+      leapRoads = std::move(roads);
   }
 
   std::map<Segment, std::map<Segment, RouteWeight>> weights;
@@ -485,11 +489,10 @@ void FillWeights(string const & path, string const & mwmFile, string const & cou
         {
           RouteWeight weight;
           Segment parentSegment;
-          if (context.HasParent(jointSegment))
+          if (auto const * parent = context.FindParent(jointSegment))
           {
-            JointSegment const & parent = context.GetParent(jointSegment);
-            parentSegment = wrapper.GetSegmentFromJoint(parent, false /* start */);
-            weight = context.GetDistance(parent);
+            parentSegment = wrapper.GetSegmentFromJoint(*parent, false /* start */);
+            weight = context.GetDistance(*parent);
           }
           else
           {

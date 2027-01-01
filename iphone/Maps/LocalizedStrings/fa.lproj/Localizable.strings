@@ -45,9 +45,6 @@
 "close" = "بستن";
 "download" = "دانلود";
 
-/* REMOVE THIS STRING AFTER REFACTORING */
-"continue_button" = "ادامه";
-
 /* "Add new bookmark list" dialog title */
 "add_new_set" = "افزودن فهرست جدید";
 
@@ -886,11 +883,6 @@
 "editor_edits_sent_message" = "یادداشت شما به OpenStreetMap ارسال خواهد شد";
 "text_more_button" = "…بیشتر";
 "refresh" = "به‌روزرسانی";
-
-/* iOS dialog for the case when recent track recording is on and the app comes back from background */
-"recent_track_background_dialog_title" = "ضبط مسیر طی‌شده اخیر، غیرفعال شود؟";
-"off_recent_track_background_button" = "غیرفعال";
-"recent_track_background_dialog_message" = "Organic Maps از اطلاعات موقعیت مکانی شما در پس ضمینه برای ذخیره مسیر‌هایی که اخیرا سفر کرده اید استفاده می کند.";
 "general_settings" = "تنظیمات عمومی";
 
 /* "traffic" as in road congestion */
@@ -1123,7 +1115,7 @@
 /* Button or menu item that shows a hidden imported polygon area (zone or region) of a bookmark list on the map */
 "show_area" = "نمایش ناحیه";
 
-/* Main screen title "Map" displayed in the navigation back button's menu. */
+/* Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. */
 "map" = "نقشه";
 
 /* Message for the bug report alert. */

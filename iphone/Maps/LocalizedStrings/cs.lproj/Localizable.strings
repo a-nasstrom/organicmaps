@@ -45,9 +45,6 @@
 "close" = "Zavřít";
 "download" = "Stáhnout";
 
-/* REMOVE THIS STRING AFTER REFACTORING */
-"continue_button" = "Pokračovat";
-
 /* "Add new bookmark list" dialog title */
 "add_new_set" = "Přidat novou skupinu záložek";
 
@@ -886,11 +883,6 @@
 "editor_edits_sent_message" = "Vaše poznámka bude odeslána do OpenStreetMap";
 "text_more_button" = "…dále";
 "refresh" = "Aktualizovat";
-
-/* iOS dialog for the case when recent track recording is on and the app comes back from background */
-"recent_track_background_dialog_title" = "Zakázat zaznamenávání vaší nedávno ujeté trasy?";
-"off_recent_track_background_button" = "Zakázat";
-"recent_track_background_dialog_message" = "Organic Maps používají geopozici na pozadí, aby se zaznamenala vaše nedávno ujetá trasa.";
 "general_settings" = "Obecná nastavení";
 
 /* "traffic" as in road congestion */
@@ -1123,7 +1115,7 @@
 /* Button or menu item that shows a hidden imported polygon area (zone or region) of a bookmark list on the map */
 "show_area" = "Zobrazit oblast";
 
-/* Main screen title "Map" displayed in the navigation back button's menu. */
+/* Title "Map" of the main screen in the navigation back button's menu and of the map section in settings. */
 "map" = "Mapa";
 
 /* Message for the bug report alert. */
