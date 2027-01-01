@@ -1,0 +1,79 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6'>
+  <node id='10' visible='true' version='1' lat='46.62000' lon='14.30000' />
+  <node id='11' visible='true' version='1' lat='46.62000' lon='14.30200' />
+  <node id='12' visible='true' version='1' lat='46.62200' lon='14.30200' />
+  <node id='13' visible='true' version='1' lat='46.62200' lon='14.30000' />
+  <node id='20' visible='true' version='1' lat='46.62050' lon='14.30050' />
+  <node id='21' visible='true' version='1' lat='46.62050' lon='14.30100' />
+  <node id='22' visible='true' version='1' lat='46.62100' lon='14.30100' />
+  <node id='23' visible='true' version='1' lat='46.62100' lon='14.30050' />
+  <node id='30' visible='true' version='1' lat='46.63000' lon='14.30000' />
+  <node id='31' visible='true' version='1' lat='46.63000' lon='14.30200' />
+  <node id='32' visible='true' version='1' lat='46.63200' lon='14.30200' />
+  <node id='33' visible='true' version='1' lat='46.63200' lon='14.30000' />
+  <node id='40' visible='true' version='1' lat='46.64000' lon='14.30000' />
+  <node id='41' visible='true' version='1' lat='46.64000' lon='14.30200' />
+  <node id='42' visible='true' version='1' lat='46.64200' lon='14.30200' />
+  <node id='43' visible='true' version='1' lat='46.64200' lon='14.30000' />
+  <way id='101' visible='true' version='1'>
+    <nd ref='10' />
+    <nd ref='11' />
+    <nd ref='12' />
+  </way>
+  <way id='102' visible='true' version='1'>
+    <nd ref='12' />
+    <nd ref='13' />
+    <nd ref='10' />
+  </way>
+  <way id='301' visible='true' version='1'>
+    <nd ref='30' />
+    <nd ref='31' />
+    <nd ref='32' />
+  </way>
+  <way id='302' visible='true' version='1'>
+    <nd ref='32' />
+    <nd ref='33' />
+    <nd ref='30' />
+  </way>
+  <way id='401' visible='true' version='1'>
+    <nd ref='40' />
+    <nd ref='41' />
+    <nd ref='42' />
+  </way>
+  <way id='402' visible='true' version='1'>
+    <nd ref='42' />
+    <nd ref='43' />
+    <nd ref='40' />
+  </way>
+  <way id='201' visible='true' version='1'>
+    <nd ref='20' />
+    <nd ref='21' />
+    <nd ref='22' />
+    <nd ref='23' />
+    <nd ref='20' />
+  </way>
+  <relation id='1' visible='true' version='1'>
+    <member type='way' ref='101' role='outer' />
+    <member type='way' ref='102' role='outer' />
+    <member type='way' ref='201' role='inner' />
+    <tag k='type' v='multipolygon' />
+    <tag k='highway' v='pedestrian' />
+    <tag k='area' v='yes' />
+    <tag k='name' v='Square' />
+  </relation>
+  <relation id='3' visible='true' version='1'>
+    <member type='way' ref='301' role='outer' />
+    <member type='way' ref='302' role='outer' />
+    <tag k='type' v='multipolygon' />
+    <tag k='landuse' v='forest' />
+    <tag k='name' v='Forest' />
+  </relation>
+  <relation id='4' visible='true' version='1'>
+    <member type='way' ref='401' role='outer' />
+    <member type='way' ref='402' role='outer' />
+    <tag k='type' v='multipolygon' />
+    <tag k='boundary' v='national_park' />
+    <tag k='name' v='Park' />
+  </relation>
+</osm>

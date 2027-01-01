@@ -14,9 +14,8 @@ namespace generator
 {
 struct RoundaboutUnit
 {
-  uint64_t m_roadId = 0;
   m2::PointD m_location;
-  FeatureParams::Types m_roadTypes;
+  feature::FeatureBuilder const & m_road;
 };
 
 class MiniRoundaboutTransformer

@@ -62,6 +62,9 @@ void TransformToLine(FeatureBuilder & feature)
     return;
 
   CHECK(feature.IsArea(), (feature));
+  // Only the outer edge is the line, without the holes.
+  if (feature.GetPolygonsCount() > 1)
+    feature.AssignPoints(FeatureBuilder::PointSeq(feature.GetOuterGeometry()));
   feature.SetLinear(feature.GetParams().GetReversedGeometry());
 }
 

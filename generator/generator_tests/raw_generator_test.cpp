@@ -296,17 +296,19 @@ UNIT_CLASS_TEST(TestRawGenerator, AreaHighway)
   uint32_t const waterType = classif().GetTypeByPath({"natural", "water", "tunnel"});
   uint32_t const pedestrianType = classif().GetTypeByPath({"highway", "pedestrian", "area"});
 
-  size_t waters = 0, pedestrians = 0;
+  size_t waters = 0, pedestrians = 0, edges = 0;
   ForEachFB(mwmName, [&](feature::FeatureBuilder const & fb)
   {
     if (fb.HasType(waterType))
       ++waters;
     if (fb.HasType(pedestrianType))
-      ++pedestrians;
+      ++(fb.IsArea() ? pedestrians : edges);
   });
 
   TEST_EQUAL(waters, 0, ());
   TEST_EQUAL(pedestrians, 4, ());
+  // One can walk along the edge of each area.
+  TEST_EQUAL(edges, 4, ());
 }
 
 // place=region doesn't have drawing rules, but we keep it in
@@ -366,14 +368,21 @@ UNIT_CLASS_TEST(TestRawGenerator, MiniRoundabout)
   BuildFB("./data/test_data/osm/mini_roundabout.osm", mwmName, false /* makeWorld */);
 
   size_t roadsCount = 0;
+  size_t namedCount = 0;
   ForEachFB(mwmName, [&](feature::FeatureBuilder const & fb)
   {
     if (fb.HasType(roadType))
+    {
       ++roadsCount;
+      if (fb.GetName() == "Road1")
+        ++namedCount;
+    }
   });
 
   // Splitted on 3 parts + 4 created roundabouts.
   TEST_EQUAL(roadsCount, 4 + 3, ());
+  // All parts of the road keep its name.
+  TEST_EQUAL(namedCount, 3, ());
 
   // Prepare features data source.
   BuildFeatures(mwmName);
@@ -911,6 +920,56 @@ UNIT_CLASS_TEST(TestRawGenerator, Relation_Fence)
     }
   });
   TEST_EQUAL(count, 2, ());
+}
+
+// A square with a fountain in it, a forest and a park; each is a multipolygon, the edge of each is made of two ways.
+UNIT_CLASS_TEST(TestRawGenerator, Relation_Edges)
+{
+  using namespace feature;
+  std::string const mwmName = "Edges";
+  BuildFB("./data/test_data/osm/relation_edges.osm", mwmName);
+
+  auto const & cl = classif();
+  uint32_t const squareType = cl.GetTypeByPath({"highway", "pedestrian", "area"});
+  uint32_t const forestType = cl.GetTypeByPath({"landuse", "forest"});
+  uint32_t const parkType = cl.GetTypeByPath({"boundary", "national_park"});
+
+  size_t squares = 0, parks = 0, areas = 0;
+  ForEachFB(mwmName, [&](FeatureBuilder const & fb)
+  {
+    if (!fb.IsLine())
+    {
+      TEST_EQUAL(fb.GetGeomType(), GeomType::Area, (fb));
+      ++areas;
+      return;
+    }
+
+    TEST(!fb.HasType(forestType), (fb));
+    if (fb.HasType(squareType))
+    {
+      // One closed line around, with the name and without the hole.
+      ++squares;
+      TEST_EQUAL(fb.GetName(), "Square", ());
+      TEST_EQUAL(fb.GetGeometry().size(), 1, (fb));
+      TEST(fb.IsGeometryClosed(), (fb));
+    }
+    else
+    {
+      // A line for each way.
+      ++parks;
+      TEST(fb.HasType(parkType), (fb));
+      TEST(fb.GetName().empty(), (fb));
+      TEST_EQUAL(fb.GetMostGenericOsmId().GetType(), base::GeoObjectId::Type::ObsoleteOsmWay, (fb));
+    }
+  });
+  TEST_EQUAL(squares, 1, ());
+  TEST_EQUAL(parks, 2, ());
+  TEST_EQUAL(areas, 3, ());
+
+  // There is no way for the edge of the square, the sections for routing are built all the same.
+  BuildFeatures(mwmName);
+  BuildRouting(mwmName, "Austria");
+  BuildCrossMwm(mwmName, "Austria");
 }
 
 // https://www.openstreetmap.org/changeset/133837637
