@@ -2,6 +2,7 @@
 #include "generator/feature_maker_base.hpp"
 #include "generator/feature_merger.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/feature_visibility.hpp"
 #include "indexer/ftypes_matcher.hpp"
 
@@ -109,7 +110,20 @@ void RepresentationLayer::Handle(FeatureBuilder & fb)
   {
     switch (geomType)
     {
-    case GeomType::Area: HandleArea(fb, params); break;
+    case GeomType::Area:
+      HandleArea(fb, params);
+      // The edge of a square, a pier or a fence, as for the closed ways above.
+      // https://github.com/organicmaps/organicmaps/issues/4051
+      if (CanBeLine(params))
+      {
+        auto featureLine = MakeLine(fb);
+        // Boundaries are drawn by their ways, see RelationTagsWay.
+        static uint32_t const boundaryType = classif().GetTypeByPath({"boundary"});
+        featureLine.RemoveTypesIf([](uint32_t type) { return ftype::Trunc(type, 1) == boundaryType; });
+        if (CanBeLine(featureLine.GetParams()))
+          LayerBase::Handle(featureLine);
+      }
+      break;
     // We transform place relations into points (see BuildFromRelation).
     case GeomType::Point: LayerBase::Handle(fb); break;
     default: UNREACHABLE(); break;

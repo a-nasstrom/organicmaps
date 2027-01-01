@@ -364,4 +364,42 @@ UNIT_TEST(RelationTags_BadBoundary)
   TEST(outerWay7.GetTag("wikidata").empty(), ());
 }
 
+UNIT_TEST(RelationTags_MultipolygonBoundary)
+{
+  classificator::Load();
+
+  auto const makeRelation = [](std::string const & boundary)
+  {
+    RelationElement e;
+    e.m_ways = {{1, "outer"}, {2, "inner"}};
+    e.m_tags = {{"type", "multipolygon"}, {"name", "Hohe Tauern"}, {"leisure", "nature_reserve"}};
+    if (!boundary.empty())
+      e.m_tags.emplace("boundary", boundary);
+    return e;
+  };
+
+  std::unordered_map<Key, RelationElement> relations = {
+      {1, makeRelation("national_park")}, {2, makeRelation("land_area")}, {3, makeRelation("")}};
+  TestOSMElementCacheReader reader(relations);
+
+  auto const getTags = [&reader](uint64_t way, uint64_t relation)
+  {
+    auto element = MakeOsmElement(way, {}, OsmElement::EntityType::Way);
+    RelationTagsWay rtw;
+    rtw.Reset(way, &element);
+    rtw(relation, reader);
+    return element.Tags();
+  };
+
+  // Only the boundary goes to the ways, not the name or the other types of the area.
+  auto const outer = getTags(1, 1);
+  TEST_EQUAL(outer.size(), 1, (outer));
+  TEST_EQUAL(outer[0].m_key, "boundary", ());
+  TEST_EQUAL(outer[0].m_value, "national_park", ());
+
+  TEST(getTags(2, 1).empty(), ());
+  TEST(getTags(1, 2).empty(), ());
+  TEST(getTags(1, 3).empty(), ());
+}
+
 }  // namespace relation_tags_tests

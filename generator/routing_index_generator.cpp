@@ -269,7 +269,9 @@ void CalcCrossMwmTransitions(string const & mwmFile, string const & intermediate
       return;
 
     auto const it = featureIdToOsmId.find(featureId);
-    CHECK(it != featureIdToOsmId.end(), ("Can't find osm id for feature id", featureId));
+    // The edge of a square is made of a relation, see RepresentationLayer. Only ways are collected for transitions.
+    if (it == featureIdToOsmId.end())
+      return;
     auto const osmId = it->second;
     CHECK(osmId.GetType() == base::GeoObjectId::Type::ObsoleteOsmWay, ());
 

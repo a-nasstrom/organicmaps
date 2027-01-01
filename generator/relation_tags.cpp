@@ -91,15 +91,10 @@ bool RelationTagsWay::IsAcceptBoundary(RelationElement const & e) const
 
 void RelationTagsWay::Process(RelationElement const & e)
 {
-  // https://github.com/organicmaps/organicmaps/issues/4051
-  /// @todo We skip useful Linear tags. Put workaround now and review *all* this logic in future!
-  /// Should parse classifier types for Relations separately and combine classifier types
-  /// with Nodes and Ways, according to the drule's geometry type.
-  auto const barrier = e.GetTagValue("barrier");
-  if (!barrier.empty())
-    Base::AddCustomTag("barrier", barrier);
-
   auto const type = e.GetType();
+  // Borders of parks are mapped as multipolygons too: https://www.openstreetmap.org/relation/1766290
+  if (type == "multipolygon" && IsAcceptBoundary(e))
+    Base::AddCustomTag("boundary", e.GetTagValue("boundary"));
   if (Base::IsSkipRelation(type))
     return;
 
