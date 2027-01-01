@@ -152,7 +152,7 @@
     <!-- «Hide» context menu -->
     <string name="hide">Skryť</string>
     <string name="categories">Kategórie</string>
-    <string name="history">Archív</string>
+    <string name="history">História</string>
     <string name="search_not_found">Ľutujeme, ale nič sme nenašli.</string>
     <string name="p2p_your_location">Vaša poloha</string>
     <string name="p2p_start">Štart</string>
