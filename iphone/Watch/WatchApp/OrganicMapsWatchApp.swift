@@ -788,6 +788,12 @@ final class AppModel: ObservableObject {
     var isEmpty: Bool { maps.isEmpty && terrain.isEmpty }
   }
 
+  /// What mapUpdates() looks at, to ask again when it changes. Not their counts: a map updated leaves as many maps and
+  /// versions as there were.
+  var mapUpdatesKey: [AnyHashable] {
+    [Set(downloader.states.keys), library.maps.map(\.id), map.terrainChanges, mapVersions, brokenMaps, catalogVersion]
+  }
+
   func mapUpdates() async -> MapUpdates {
     var updates = MapUpdates()
     var ids = library.maps.filter { isOutdated($0.id) && downloader.states[$0.id] == nil }.map(\.id)

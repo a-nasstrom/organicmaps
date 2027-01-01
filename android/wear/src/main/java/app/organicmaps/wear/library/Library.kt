@@ -93,6 +93,7 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         myPlaces.let { places ->
             places.copy(bookmarks = places.bookmarks.filterNot { it.isAt(lat, lon) })
         },
+        shows = false,
     )
 
     /**
@@ -112,15 +113,16 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
 
     fun removeBookmark(id: Long, index: Int) {
         val collection = find(id)?.collection ?: return
-        store(collection.copy(bookmarks = collection.bookmarks.filterIndexed { i, _ -> i != index }))
+        store(collection.copy(bookmarks = collection.bookmarks.filterIndexed { i, _ -> i != index }), shows = false)
     }
 
     fun removeTrack(id: Long, index: Int) {
         val collection = find(id)?.collection ?: return
-        store(collection.copy(tracks = collection.tracks.filterIndexed { i, _ -> i != index }))
+        store(collection.copy(tracks = collection.tracks.filterIndexed { i, _ -> i != index }), shows = false)
     }
 
-    private fun store(collection: Collection) {
+    /** What came to a list `shows` it on the map; one that lost something stays as it was. */
+    private fun store(collection: Collection, shows: Boolean = true) {
         try {
             dir.mkdirs()
             val file = AtomicFile(File(dir, "${collection.id}$EXTENSION"))
@@ -137,7 +139,8 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         }
         val shown = find(collection.id)?.isVisible ?: true
         entries = sorted(entries.filter { it.collection.id != collection.id } + Entry(collection, shown))
-        if (!shown) setVisible(collection.id, true) else onChanged?.invoke()
+        // Also of a list not here: My places deleted while hidden is still kept as hidden.
+        if (shows) setVisible(collection.id, true) else onChanged?.invoke()
     }
 
     private fun load() {
@@ -195,8 +198,9 @@ internal class Library(private val dir: File, private val prefs: SharedPreferenc
         return id
     }
 
-    private fun sorted(list: List<Entry>) =
-        list.sortedWith(compareBy({ it.collection.id != MY_PLACES_ID }, { it.collection.name.lowercase() }))
+    private fun sorted(list: List<Entry>) = list.sortedWith(
+        compareBy<Entry> { it.collection.id != MY_PLACES_ID }.thenBy(nameOrder()) { it.collection.name },
+    )
 
     companion object {
         private const val TAG = "Library"

@@ -91,6 +91,61 @@ class LibraryTest {
         assertTrue(library.shownBookmarks.isEmpty())
     }
 
+    @Test
+    fun aHiddenListIsShownByWhatCameNotByWhatWent() {
+        val library = library()
+        library.save("Spring", 1.0, 2.0)
+        library.save("Peak", 3.0, 4.0)
+        library.saveTrack(listOf(floatArrayOf(1f, 2f, 1.1f, 2f)), "Walk")
+        val id = Library.MY_PLACES_ID
+        val removals = listOf<() -> Unit>(
+            { library.unsave(1.0, 2.0) },
+            { library.removeBookmark(id, 0) },
+            { library.removeTrack(id, 0) },
+        )
+        for (remove in removals) {
+            library.setVisible(id, false)
+            remove()
+            assertFalse(library.find(id)!!.isVisible)
+            assertFalse(library().find(id)!!.isVisible)
+        }
+        assertTrue(library.myPlaces.bookmarks.isEmpty() && library.myPlaces.tracks.isEmpty())
+        library.save("Spring", 1.0, 2.0)
+        assertTrue(library.find(id)!!.isVisible)
+        library.unsave(1.0, 2.0)
+        assertTrue(library().find(id)!!.isVisible)
+    }
+
+    @Test
+    fun myPlacesDeletedWhileHiddenAreShownWhenMadeAgain() {
+        val library = library()
+        library.save("Spring", 1.0, 2.0)
+        library.setVisible(Library.MY_PLACES_ID, false)
+        library.remove(Library.MY_PLACES_ID)
+        library.save("Peak", 3.0, 4.0)
+        assertTrue(library.find(Library.MY_PLACES_ID)!!.isVisible)
+        assertTrue(library().find(Library.MY_PLACES_ID)!!.isVisible)
+    }
+
+    @Test
+    fun listsGoByNumbersAndTheLettersOfTheLanguage() {
+        val names = listOf("day 1", "Day 2", "Day 10", "Étape 3", "Etape 10", "Oslo", "Zeltweg", "Ёлка", "Жук")
+        val library = library()
+        for (name in names.reversed()) library.add(hike.copy(name = name))
+        library.save("Spring", 1.0, 2.0)
+        assertEquals(listOf("My places") + names, library.entries.map { it.collection.name })
+        assertEquals(listOf("My places") + names, library().entries.map { it.collection.name })
+    }
+
+    /** Ö is an O with a mark in German and a letter after Z in Swedish. */
+    @Test
+    @Config(qualifiers = "sv")
+    fun theOrderIsOfTheAppsLanguage() {
+        val library = library()
+        for (name in listOf("Öland", "Oslo", "Zeltweg")) library.add(hike.copy(name = name))
+        assertEquals(listOf("Oslo", "Zeltweg", "Öland"), library.entries.map { it.collection.name })
+    }
+
     /** Read from the tracks kept, their rounding too: not after a deletion, nor for another line. */
     @Test
     fun aRouteIsSavedWhileATrackOfItsLineIsThere() {

@@ -40,8 +40,11 @@ struct MenuScreen: View {
       }
     }
     .screenTitle("Organic Maps")
-    .task(id: [downloader.states.count, library.maps.count, model.terrainChanges]) {
-      hasUpdates = await !app.mapUpdates().isEmpty
+    .task(id: app.mapUpdatesKey) {
+      let updates = await app.mapUpdates()
+      // A later look has started: this one is older.
+      guard !Task.isCancelled else { return }
+      hasUpdates = !updates.isEmpty
     }
   }
 
@@ -191,8 +194,10 @@ struct LayersScreen: View {
       }
     }
     .screenTitle(L("layers_title"))
-    .task(id: [model.showsTerrain ? 1 : 0, downloader.states.count, library.maps.count, model.terrainChanges]) {
-      updates = model.showsTerrain ? await app.mapUpdates() : AppModel.MapUpdates()
+    .task(id: [model.showsTerrain] + app.mapUpdatesKey) {
+      let updates = model.showsTerrain ? await app.mapUpdates() : AppModel.MapUpdates()
+      guard !Task.isCancelled else { return }
+      self.updates = updates
     }
   }
 }
@@ -316,13 +321,13 @@ struct MapsScreen: View {
       }
     }
     .screenTitle(L("watch_maps"))
-    .task(id: [downloader.states.count, library.maps.count, model.terrainChanges, app.mapVersions.count]) {
+    .task(id: app.mapUpdatesKey) {
       let updates = await app.mapUpdates()
       // A later look has started: this one is older.
       guard !Task.isCancelled else { return }
       self.updates = updates
     }
-    .task(id: [library.maps.count, app.mapVersions.count]) {
+    .task(id: library.countryMaps.map(\.id)) {
       let ids = library.countryMaps.map(\.id)
       let known = await downloader.knownMaps(ids)
       let names = await downloader.names(of: ids)
