@@ -510,8 +510,10 @@ struct MapScreen: View {
       // the system moves the clock from the middle to over the panel.
       ToolbarItem(placement: isRightToLeft ? .topBarTrailing : .topBarLeading) {
         if panel != nil {
-          // It takes the taps over the panel's top or the mark, not over the map.
+          // It takes the taps over the panel's top or the mark, not over the map. After a return to the map the bar lays
+          // it out by its own width, 10 points for a color alone: it is of the bar's largest circle, the Ultra's.
           Color.clear
+            .frame(idealWidth: 37, maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onTapGesture(perform: openFromPanel)
             .accessibilityHidden(true)
@@ -649,7 +651,8 @@ struct MapScreen: View {
           .transition(.asymmetric(insertion: .opacity, removal: .identity))
       }
       if let usual, minimal == nil, !isLuminanceReduced {
-        SidePanel(panel: usual, details: app.navigationDetails, width: Self.width(ofShare: usual.share),
+        SidePanel(panel: usual, details: app.navigationDetails, toStartTitle: navigator.toStartTitle,
+                  width: Self.width(ofShare: usual.share),
                   hasCards: navigator.activity != nil, isMain: isPanelMain, onOpen: openFromPanel)
           .overMap()
           .transition(.move(edge: .leading))

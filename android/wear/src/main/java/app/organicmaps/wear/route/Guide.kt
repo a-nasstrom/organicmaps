@@ -151,6 +151,7 @@ internal class Guide(
 
     // The clock of the rebuilds' pauses, seconds.
     private fun monoNow() = SystemClock.elapsedRealtime() / MS_PER_S
+
     private var lastMinute = 0L
 
     // The worst light told on this way: at its start, then only a worse one.
@@ -276,7 +277,8 @@ internal class Guide(
         }
         if (newState.isRouteStarted) {
             navigator.didReachRouteStart()
-            show(Passing.ROUTE_START, PASSING_MS)
+            // One under way was started long ago.
+            if (!navigator.isUnderWay) show(Passing.ROUTE_START, PASSING_MS)
         }
         state = newState
         newState.arrivalSeconds?.let { navigator.arrivalSeconds = it }

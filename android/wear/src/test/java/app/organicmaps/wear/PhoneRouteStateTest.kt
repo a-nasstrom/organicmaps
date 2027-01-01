@@ -236,6 +236,19 @@ class PhoneRouteStateTest {
         assertFalse(isAsked)
     }
 
+    /** For the watch that goes on by itself when the phone is lost; of that line only. */
+    @Test
+    fun whatWasLeftStaysWithoutTheGuidance() {
+        assertNull(route.metersLeft)
+        tell()
+        idle(Duration.ofMillis(WearNavigationData.PHONE_LOST_MS + 1))
+        assertTrue(route.isPhoneLost)
+        assertNull(route.details)
+        assertEquals(900.0, route.metersLeft)
+        phoneChanges(WearNavigationMode.NAVIGATION, WearRoute(floatArrayOf(46.6f, 14.3f, 46.7f, 14.3f), line!!.router))
+        assertNull(route.metersLeft)
+    }
+
     @Test
     fun noOldDistanceAfterTheWristWasDown() {
         tell()

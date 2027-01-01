@@ -146,7 +146,7 @@ internal fun AppState.sidePanelInput(isRound: Boolean): SidePanelInput {
         averageSpeed = values?.averageSpeed,
         isPositionLost = isRunning && workout.isPositionLost,
         isPauseProvisional = isRunning && workout.isPauseProvisional,
-        isWaitingToResume = isRunning && navigator.isWaitingToResume,
+        isWaitingToResume = isRunning && navigator.recovery.isWaiting,
         isPausedByUser = workout.pause == Workout.WorkoutPause.BY_USER,
         isAutoPaused = workout.pause == Workout.WorkoutPause.BY_ITSELF,
         isRecording = isRunning,

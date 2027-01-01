@@ -154,13 +154,13 @@ internal fun BackAtStartDialog(navigator: Navigator) {
 @Composable
 internal fun RecoveryDialog(state: AppState) {
     val navigator = state.navigator
-    val recovered = navigator.recovered
+    val recovered = navigator.recovery.asked
     var isAskingDelete by remember { mutableStateOf(false) }
     DeleteRecoveredDialog(
         visible = recovered != null && isAskingDelete,
         onDelete = {
             isAskingDelete = false
-            navigator.deleteRecovered()
+            navigator.recovery.delete()
         },
         onDismiss = { isAskingDelete = false },
     )
@@ -172,7 +172,7 @@ internal fun RecoveryDialog(state: AppState) {
         question = { QuestionText(stringResource(it)) },
         // Only an answer ends it: the workout stays paused until then.
         onDismiss = {},
-        answer = { MainAnswer(R.string.continue_button, navigator::resumeRecovered, colors = colors) },
+        answer = { MainAnswer(R.string.continue_button, navigator.recovery::resume, colors = colors) },
     ) {
         // Beside each other: all the answers are seen at once.
         plain {
@@ -180,7 +180,7 @@ internal fun RecoveryDialog(state: AppState) {
                 HalfAnswer(R.string.save, ButtonDefaults.filledTonalButtonColors(), Modifier.weight(1f)) {
                     // Kept by the user's choice: its summary does not ask again whether to keep a short one.
                     state.isRecoverySaved = true
-                    navigator.saveRecovered()
+                    navigator.recovery.save()
                     if (navigator.arrival == null) state.isRecoverySaved = false
                 }
                 HalfAnswer(R.string.delete, removalButtonColors(), Modifier.weight(1f)) { isAskingDelete = true }

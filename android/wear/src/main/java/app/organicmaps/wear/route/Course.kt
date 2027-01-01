@@ -19,9 +19,16 @@ internal sealed interface Course {
     /**
      * Latitude and longitude pairs in the direction to go; without an approach, entered straight from the user at
      * its first point (a recovered navigation's line, C0-1); [fromStart]: from its first point, even when its
-     * nearest point is much closer (run G3).
+     * nearest point is much closer (run G3). Not [isNamed], a line taken over from the phone or recovered: its name is
+     * not that of the way. [isUnderWay]: its first point is where the user comes back to it, not its start.
      */
-    class OfTrack(val latLons: FloatArray, val hasApproach: Boolean = true, val fromStart: Boolean = false) : Course
+    class OfTrack(
+        val latLons: FloatArray,
+        val hasApproach: Boolean = true,
+        val fromStart: Boolean = false,
+        val isNamed: Boolean = true,
+        val isUnderWay: Boolean = false,
+    ) : Course
 
     /** Back along the walked track, always from its first point. */
     class OfWayBack(val back: WayBack) : Course
@@ -31,9 +38,9 @@ internal sealed interface Course {
 internal fun reversed(latLons: FloatArray) =
     FloatArray(latLons.size) { i -> latLons[latLons.size - 2 - i / 2 * 2 + i % 2] }
 
-/** A trail's or a track's name, for the map; not that of a line taken over from the phone or recovered. */
+/** A trail's or a track's name, for the map. */
 internal fun Course.routeName(destination: Navigator.Point?): String = when (this) {
     is Course.OfTrail -> trail.name
-    is Course.OfTrack -> destination?.name.orEmpty().takeIf { hasApproach }.orEmpty()
+    is Course.OfTrack -> destination?.name.orEmpty().takeIf { isNamed }.orEmpty()
     is Course.OfLoop, is Course.OfWayBack, Course.Roads -> ""
 }

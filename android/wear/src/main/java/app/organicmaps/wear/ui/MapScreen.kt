@@ -305,8 +305,8 @@ private fun rememberRouteNotRestored(navigator: Navigator): Boolean {
     var isTelling by remember { mutableStateOf(false) }
     LaunchedEffect(navigator) {
         tellOnce(
-            isSet = { navigator.recoveredWithoutRoute },
-            take = navigator::takeRecoveredWithoutRoute,
+            isSet = { navigator.recovery.wentOnWithoutRoute },
+            take = navigator.recovery::takeWithoutRoute,
             millis = (WearMapNative.nativeOnceNoticeSeconds() * MS_PER_S).toLong(),
         ) { isTelling = it }
     }

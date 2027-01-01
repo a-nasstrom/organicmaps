@@ -238,7 +238,7 @@ internal class AppSession private constructor(private val app: Context, platform
         state.updateMarks()
         maps.refresh()
         // A workout the killed app left: asked about once the screen shows (RecoveryDialog).
-        navigator.checkRecovery()
+        navigator.recovery.check()
     }
 
     private fun directionState(): DirectionState {
