@@ -62,6 +62,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (BOOL)isRouteFinished;
 + (BOOL)isRouteRebuildingOnly;
 + (BOOL)isOnRoute;
+/// The points are edited during the navigation: it goes on by itself once the route is built.
++ (BOOL)isResumingNavigation;
 
 + (BOOL)isSpeedCamLimitExceeded;
 
