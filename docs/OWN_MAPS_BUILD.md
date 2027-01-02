@@ -15,15 +15,15 @@
 | Море всей планеты | [osmdata](https://osmdata.openstreetmap.de/data/coastlines.html), [coastlines-split-4326.zip](https://osmdata.openstreetmap.de/download/coastlines-split-4326.zip), 932 МБ | ODbL | раз в полгода или год |
 | Высоты, Европа | [Sonny](https://sonny.4lima.de/), `DTM Europe 1"` | CC BY 4.0, указать автора | с новой версией (сейчас v25) |
 | Высоты, вне Европы | [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/) или [GEDTM30](https://codeberg.org/openlandmap/GEDTM30) | свободная с указанием авторства; CC BY 4.0 | один раз, только квадраты нужной страны |
-| Глубины моря, **ещё не добавлены** | [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), как в готовых картах; для Европы подробнее [EMODnet](https://emodnet.ec.europa.eu/en/bathymetry) | общественное достояние; у EMODnet проверить для выпуска 2024 | один раз |
+| Глубины моря | [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), как в готовых картах; для Европы подробнее [EMODnet](https://emodnet.ec.europa.eu/en/bathymetry) | общественное достояние; у EMODnet проверить для выпуска 2024 | один раз |
 | Границы карт | `data/borders/*.poly` в репозитории | | |
 | Карта мира для мелких масштабов | `data/World.mwm`, `data/WorldCoasts.mwm` в репозитории, готовые | | |
 
 Копии береговой линии и Sonny лежат на общем диске Google. Ссылки и путь к ключу в файле `own_maps/DRIVE.md`; он только на
 этом компьютере, в git его нет.
 
-Описаний мест, популярности и общественного транспорта в своих картах нет, это решение владельца. Глубин моря пока тоже
-нет, море ровное; их добавим, это шаг G4a [плана](MAPS_GENERATOR_PLAN.md).
+В своих картах должно быть всё, что есть в готовых (решение владельца, 2 января 2027). Описаний мест, популярности и
+общественного транспорта пока нет, их добавляем.
 
 ## Папка `own_maps/`
 
@@ -38,6 +38,7 @@
 | `sources/osm` | выгрузки OSM | да, скачиваются заново |
 | `sources/heights/sonny_raw` | архивы Sonny как скачаны | да, есть на диске Google |
 | `sources/heights/sonny` | они же в виде, который читает генератор | да, `fetch_heights.py` сделает заново |
+| `sources/heights/etopo_raw`, `sources/heights/etopo` | глубины моря: как скачаны и по квадратам | да, `fetch_heights.py` скачает снова |
 | `ready/maps/<версия>`, `ready/terrain/<версия>` | готовые карты Organic Maps, образец для сравнения | да, `mirror_maps.py fetch` |
 | `build/coasts` | море всей планеты, одно на все страны | да, но сборка занимает 2,5 минуты |
 | `build/maps/<дата>/<версия>` | свои карты | нет |
@@ -98,6 +99,15 @@ own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source glo30 
 Квадрат Котора лучше брать у Sonny: с ним с готовой картой до 3% совпали 15 веломаршрутов Черногории из 18 и все 17
 пеших, а с `glo30` 10 и 12. На крутой тропе над Котором из-за других высот велосипед уходит в объезд на 14 км.
 
+**Глубины моря** для рельефа скачиваются сами, по файлу 25–36 МБ на 15 × 15 градусов, ключ не нужен:
+
+```bash
+own_maps/.venv/bin/python tools/python/own_maps/fetch_heights.py --source etopo --maps Slovenia_West Montenegro
+```
+
+Папку `etopo` давать только рельефу (`--depths`) и не смешивать с высотами: по высотам генератор ставит дороги, и мосты
+с паромами окажутся под водой.
+
 ## 2. Море
 
 Нужно один раз на все страны. Архив читается прямо с диска Google, на компьютер не сохраняется; вместо ссылки можно дать
@@ -152,10 +162,11 @@ own_maps/.venv/bin/python tools/python/own_maps/build_coasts.py --tool build-own
 
 ## 4. Рельеф
 
-Тени склонов и горизонтали. Блок задаётся юго-западным углом и размером в градусах, для Словении их два, 5 секунд:
+Тени склонов и горизонтали. Блок задаётся юго-западным углом и размером в градусах, для Словении их два, 5 секунд.
+Глубина подставляется только там, где высота ровно ноль; без `--depths` море плоское:
 
 ```bash
-own_maps/.venv/bin/python tools/python/own_maps/build_terrain.py --tool build-own-maps/terrain_generator_tool --heights own_maps/sources/heights/sonny --output own_maps/build/terrain --maps Slovenia_West Slovenia_East --blocks N45E013:3x2 N46E016:1x1
+own_maps/.venv/bin/python tools/python/own_maps/build_terrain.py --tool build-own-maps/terrain_generator_tool --heights own_maps/sources/heights/sonny --depths own_maps/sources/heights/etopo --output own_maps/build/terrain --maps Slovenia_West Slovenia_East --blocks N45E013:3x2 N46E016:1x1
 ```
 
 ## 5. Сверка с готовой картой

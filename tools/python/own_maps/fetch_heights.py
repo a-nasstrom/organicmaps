@@ -3,11 +3,14 @@
 
   fetch_heights.py --source glo30 --maps Slovenia_East Slovenia_West
   fetch_heights.py --source sonny --maps Slovenia_East Slovenia_West
+  fetch_heights.py --source etopo --maps Slovenia_West
 
 Sources:
   sonny    the ground from laser scans, Europe, CC BY 4.0, https://sonny.4lima.de. Google gives the 1" archives only to
            a signed in person: download them by a browser to own_maps/sources/heights/sonny_raw, they are repacked
   glo30    Copernicus DEM, the surface with forests and buildings, https://registry.opendata.aws/copernicus-dem/
+  etopo    the depths of the sea, zero on the land, public domain, https://www.ncei.noaa.gov/products/etopo-global-relief-model.
+           Only for build_terrain.py --depths: roads, bridges and ferries have to be at the heights of the other sources
   gedtm30  the ground without forests and buildings, CC BY 4.0, https://codeberg.org/openlandmap/GEDTM30, a slow server
 
 Sonny has no tiles of an open sea: with --maps the absent ones are listed, make the ones of the sea by --sea.
@@ -20,6 +23,7 @@ import argparse
 import io
 import math
 import os
+import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -29,6 +33,7 @@ import rasterio
 from mirror_maps import REPO, limit_rects
 from rasterio.enums import Resampling
 from rasterio.merge import merge
+from rasterio.warp import reproject
 
 SAMPLES = 3601
 STEP = 1 / 3600
@@ -36,6 +41,10 @@ VOID = -32768
 MARGIN = 0.1  # Degrees around a map: a road which crosses its border needs heights at all its points.
 GEDTM30 = "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"
 GLO30 = "https://copernicus-dem-30m.s3.amazonaws.com/{0}/{0}.tif"
+
+ETOPO = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/{}"
+ETOPO_SIDE = 15  # Degrees.
+ETOPO_STEP = 1 / 240
 
 
 def tile_name(lat, lon):
@@ -78,6 +87,39 @@ def make_tile(source, lat, lon, folder):
     known = heights > -999 * units
     # The models have no data only over the sea.
     return write_tile(folder, tile_name(lat, lon), np.where(known, np.rint(heights / units), 0))
+
+
+def etopo_path(raw, lat, lon):
+    """The file of 15 x 15 degrees, named by its north-west corner, which has the point. It is downloaded once."""
+    top = math.floor(lat / ETOPO_SIDE) * ETOPO_SIDE + ETOPO_SIDE
+    left = math.floor(lon / ETOPO_SIDE) * ETOPO_SIDE
+    path = raw / f"ETOPO_2022_v1_15s_{tile_name(top, left)}_surface.tif"
+    if not path.exists():
+        part = path.with_suffix(".part")
+        urllib.request.urlretrieve(ETOPO.format(path.name), part)
+        part.rename(path)
+    return path
+
+
+def make_depths(lat, lon, raw, folder):
+    name = tile_name(lat, lon)
+    path = folder / f"{name}.SRTMGL1.hgt.zip"
+    if path.exists():
+        return f"{path.name}: present"
+    # The samples of the model are between the degrees, so a tile needs a few of them from around.
+    margin = 4 * ETOPO_STEP
+    bounds = (lon - margin, lat - margin, lon + 1 + margin, lat + 1 + margin)
+    corners = [(y, (x + 180) % 360 - 180) for y in (bounds[1], bounds[3]) for x in (bounds[0], bounds[2])]
+    datasets = [rasterio.open(p) for p in sorted({etopo_path(raw, *c) for c in corners if -90 <= c[0] < 90})]
+    source, transform = merge(datasets, bounds=bounds, nodata=0)
+    crs = datasets[0].crs
+    for d in datasets:
+        d.close()
+    heights = np.zeros((SAMPLES, SAMPLES), "float32")
+    target = rasterio.transform.from_origin(lon - STEP / 2, lat + 1 + STEP / 2, STEP, STEP)
+    reproject(source[0], heights, src_transform=transform, src_crs=crs, dst_transform=target, dst_crs=crs,
+              resampling=Resampling.bilinear)  # fmt: skip
+    return write_tile(folder, name, np.rint(np.minimum(heights, 0)))
 
 
 def hgt_files(archive):
@@ -125,7 +167,7 @@ def tiles_of(map_ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", choices=("sonny", "glo30", "gedtm30"), required=True)
+    parser.add_argument("--source", choices=("sonny", "glo30", "gedtm30", "etopo"), required=True)
     parser.add_argument("--maps", nargs="+", help="ids of data/countries.json, not groups")
     parser.add_argument("--sea", nargs="+", default=[], help="tiles to make of zeros, like N44E012")
     parser.add_argument("--dir", type=Path, default=REPO / "own_maps/sources/heights")
@@ -144,6 +186,13 @@ def main():
         return
     if not args.maps:
         parser.error("--maps is needed for this source")
+
+    if args.source == "etopo":
+        raw = args.dir / "etopo_raw"
+        raw.mkdir(exist_ok=True)
+        for tile in tiles_of(args.maps):
+            print(make_depths(*tile, raw, folder), flush=True)
+        return
 
     os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
     with ThreadPoolExecutor(4) as pool:

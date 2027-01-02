@@ -28,4 +28,9 @@ struct BlockHeights
 // Reads the 1 arc second tiles named like N46E014.SRTMGL1.hgt.zip. All the tiles of the block should exist. A node
 // between tiles is read from the northern and eastern one if it exists, so the neighbor blocks agree on it.
 BlockHeights LoadHeights(std::string const & dir, terrain::GridBlock const & block);
+
+// Puts the depths, which are below zero, in place of the sea, which is zero in |heights|. |dir| has the same tiles,
+// a tile without the sea may be absent. The depths are apart from the heights because the heights of roads are
+// read from the latter: a ferry or a bridge should not get under water.
+void AddDepths(std::string const & dir, terrain::GridBlock const & block, BlockHeights & heights);
 }  // namespace terrain_generator
