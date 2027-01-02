@@ -174,7 +174,6 @@
 		F41A5EBE1BB1EFC736B55ED0 /* MWMWatchPlaceInfo.mm in Sources */ = {isa = PBXBuildFile; fileRef = 43B5BE7CCD480D93FB6E80D2 /* MWMWatchPlaceInfo.mm */; };
 		7B01D23C74FAF6B8904EF5F6 /* PlaceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB19ECFE721A89E4133AE4CF /* PlaceScreen.swift */; };
 		4E76BD513720EACAE8F2464B /* LocalizableTypes.strings in Resources */ = {isa = PBXBuildFile; fileRef = B2AE625911FC3A3DF3B85463 /* LocalizableTypes.strings */; };
-		50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 292754263EABDA1F8BED1DBE /* workout_energy.cpp */; };
 		BC1881F8187A6DA3C99DC489 /* workout_route.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3048BF2664C546C2821A3A9C /* workout_route.cpp */; };
 		5C0D32300000000000000012 /* WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32300000000000000011 /* WidgetState.swift */; };
 		5C0D32300000000000000013 /* WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32300000000000000011 /* WidgetState.swift */; };
@@ -958,8 +957,6 @@
 		8230CD6DDE83D2B331AF294D /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = "LocalizedStrings/vi.lproj/LocalizableTypes.strings"; sourceTree = "<group>"; };
 		87897C13590D350B491035EB /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "LocalizedStrings/zh-Hans.lproj/LocalizableTypes.strings"; sourceTree = "<group>"; };
 		AA6ED39CECAF8E9C25E0737E /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "LocalizedStrings/zh-Hant.lproj/LocalizableTypes.strings"; sourceTree = "<group>"; };
-		FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_energy.hpp; path = ../../libs/wearable/workout_energy.hpp; sourceTree = "<group>"; };
-		292754263EABDA1F8BED1DBE /* workout_energy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = workout_energy.cpp; path = ../../libs/wearable/workout_energy.cpp; sourceTree = "<group>"; };
 		9EFEEB01D1E54F95ABF7142A /* workout_route.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; name = workout_route.hpp; path = ../../libs/wearable/workout_route.hpp; sourceTree = "<group>"; };
 		3048BF2664C546C2821A3A9C /* workout_route.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = workout_route.cpp; path = ../../libs/wearable/workout_route.cpp; sourceTree = "<group>"; };
 		5C0D32300000000000000011 /* WidgetState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetState.swift; sourceTree = "<group>"; };
@@ -1215,7 +1212,6 @@
 				51C4901A8000000000000002 /* point_direction.cpp */,
 				715FB8A51EE9CE058D717DFD /* navigation_screen.hpp */,
 				0366F6C51867F999DF85DB5F /* navigation_screen.cpp */,
-				292754263EABDA1F8BED1DBE /* workout_energy.cpp */,
 				50E01111E1A673F9EF144003 /* workout_analysis.cpp */,
 				A4CC0ACB7F713CA8CE761C01 /* route_ahead.cpp */,
 				D4AF70000000000000000012 /* route_draft.cpp */,
@@ -1236,7 +1232,6 @@
 				C1A0FE0000000000000002F1 /* route_rebuild.cpp */,
 				C1A0FE0000000000000009F1 /* missed_stop.cpp */,
 				1ED43055BDEC6834B3882E87 /* workout_metrics.cpp */,
-				FA3F6E69BE125C092FC3A1E3 /* workout_energy.hpp */,
 				3048BF2664C546C2821A3A9C /* workout_route.cpp */,
 				9EFEEB01D1E54F95ABF7142A /* workout_route.hpp */,
 				4AE5B69B152B91DA0BC72B24 /* workout_analysis.hpp */,
@@ -2075,7 +2070,6 @@
 				51C4901A8000000000000001 /* point_direction.cpp in Sources */,
 				D0D0EAD1A1F0C0DE00000001 /* position_heading.cpp in Sources */,
 				B4C240C4D2ED2C2395F1FA48 /* navigation_screen.cpp in Sources */,
-				50ECE37C7D19B8A1979BA2CD /* workout_energy.cpp in Sources */,
 				BC1881F8187A6DA3C99DC489 /* workout_route.cpp in Sources */,
 				8C724DEF7AC06F2572649879 /* workout_analysis.cpp in Sources */,
 				91C2493B4A3F2D80A7412E34 /* route_ahead.cpp in Sources */,

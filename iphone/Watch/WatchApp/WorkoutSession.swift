@@ -9,18 +9,8 @@ struct WorkoutMetrics: Equatable {
   var heartRate: Double?
   var averageHeartRate: Double?
   var maxHeartRate: Double?
-  var distanceMeters: Double?
   var steps: Int?
   var energyKcal: Double?
-}
-
-/// The user's body as Health keeps it, for the energy the watch does not measure; nothing when unknown.
-struct BodyProfile: Equatable {
-  var weightKg: Double?
-  var ageYears: Double?
-  var sex = WatchSex.unknown
-  /// The latest the watch estimated on outdoor walks and runs, in ml/(kg·min).
-  var vo2Max: Double?
 }
 
 /// An outing as a workout of Health, when the user allows it: the heart rate, steps and energy are measured and saved
@@ -32,7 +22,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   @Published private(set) var metrics = WorkoutMetrics()
   /// Health allowed the workout to measure the heart rate, steps and energy.
   @Published private(set) var isMeasuring = false
-  @Published private(set) var profile = BodyProfile()
+  /// Of the user, as Health knows it.
+  @Published private var ageYears: Double?
   /// The maximum heart rate the user set, beats a minute; 0 for the one of the age in Health.
   @Published var maxHeartRateSetting: Int {
     didSet { UserDefaults.standard.set(maxHeartRateSetting, forKey: Self.maxHeartRateKey) }
@@ -47,7 +38,7 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// By the age in Health, nil without it.
   var ageMaxHeartRate: Double? {
-    profile.ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) }
+    ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) }
   }
 
   /// A heart rate in its zone's color, as the summaries' zones; nil without a maximum.
@@ -78,12 +69,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "workout")
 
   private static let readTypes: Set<HKObjectType> = [
-    HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
-    HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
-    // The body, for the energy estimated when it is not measured.
-    HKQuantityType(.bodyMass), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
-    // The cardio fitness shown in the summaries.
-    HKQuantityType(.vo2Max),
+    HKQuantityType(.heartRate), HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+    // The heart rate zones by the age.
+    HKCharacteristicType(.dateOfBirth),
   ]
 
   /// Health may be written to: only then an outing is a workout.
@@ -212,7 +200,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { _, _ in
       Task { @MainActor in
         self.canAskHealth = false
-        self.loadProfile()
+        self.loadAge()
         // The outing may be over by the answer.
         guard self.kind != nil else { return }
         self.onAccessAnswered?()
@@ -670,43 +658,19 @@ final class WorkoutSession: NSObject, ObservableObject {
     builder?.discardWorkout()
   }
 
-  /// What Health allows to read of the user's body.
   override init() {
     maxHeartRateSetting = UserDefaults.standard.integer(forKey: Self.maxHeartRateKey)
     super.init()
-    // The summaries tell the zones by the age and the cardio fitness also without a workout running; nothing
-    // is read before Health allows it.
+    // The summaries tell the zones by the age also without an outing under way; nothing is read before Health allows
+    // it.
     if HKHealthStore.isHealthDataAvailable() {
-      loadProfile()
+      loadAge()
     }
   }
 
-  private func loadProfile() {
-    var profile = BodyProfile()
-    if let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth) {
-      profile.ageYears = Date.now.timeIntervalSince(date) / (365.25 * 24 * 3600)
-    }
-    switch (try? store.biologicalSex())?.biologicalSex {
-    case .female: profile.sex = .female
-    case .male: profile.sex = .male
-    default: break
-    }
-    self.profile = profile
-    let query = HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: nil, limit: 1,
-                              sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate,
-                                                                 ascending: false)]) { _, samples, _ in
-      let kilograms = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: .gramUnit(with: .kilo))
-      Task { @MainActor in self.profile.weightKg = kilograms }
-    }
-    store.execute(query)
-    let vo2Max = HKSampleQuery(sampleType: HKQuantityType(.vo2Max), predicate: nil, limit: 1,
-                               sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate,
-                                                                  ascending: false)]) { _, samples, _ in
-      let unit = HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
-      let value = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: unit)
-      Task { @MainActor in self.profile.vo2Max = value }
-    }
-    store.execute(vo2Max)
+  private func loadAge() {
+    guard let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth) else { return }
+    ageYears = Date.now.timeIntervalSince(date) / (365.25 * 24 * 3600)
   }
 
   /// Ended as the app asked: saved now. Ended, or failed and ended, without `stop()`: let go of, or `start()` would do
@@ -745,8 +709,6 @@ final class WorkoutSession: NSObject, ObservableObject {
         }
         metrics.averageHeartRate = statistics.averageQuantity()?.doubleValue(for: bpm)
         metrics.maxHeartRate = statistics.maximumQuantity()?.doubleValue(for: bpm)
-      case HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling):
-        metrics.distanceMeters = statistics.sumQuantity()?.doubleValue(for: .meter())
       case HKQuantityType(.stepCount):
         metrics.steps = statistics.sumQuantity().map { Int($0.doubleValue(for: .count())) }
       case HKQuantityType(.activeEnergyBurned):

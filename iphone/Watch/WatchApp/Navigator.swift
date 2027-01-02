@@ -1150,13 +1150,6 @@ final class Navigator: ObservableObject {
     return min(max(routeMeters - routeLeftMeters, 0), routeMeters)
   }
 
-  /// The active energy so far: measured by the watch, otherwise estimated from the way done.
-  var energyKcal: Double? {
-    workout.metrics.energyKcal ?? samples.estimatedEnergyKcal(
-      type: activity?.type ?? destination?.type ?? .pedestrian, profile: workout.profile
-    )
-  }
-
   /// The start, moved on by the time paused: the time since it is the moving time. On the approach the workout does
   /// not take in, its start.
   @Published private(set) var startTime: Date?
@@ -2059,10 +2052,7 @@ final class Navigator: ObservableObject {
                                  distanceMeters: traveledMeters,
                                  ascentMeters: ascent, descentMeters: core?.descent.map { Int($0.doubleValue.rounded()) },
                                  steps: metrics.steps,
-                                 energyKcal: metrics.energyKcal ?? samples.estimatedEnergyKcal(
-                                   type: activity?.type ?? destination?.type ?? .pedestrian,
-                                   profile: workout.profile
-                                 ),
+                                 energyKcal: metrics.energyKcal,
                                  averageHeartRate: metrics.averageHeartRate ?? core?.averageHeartRate?.doubleValue
                                    ?? (heartRates.isEmpty ? nil : heartRates.reduce(0, +) / Double(heartRates.count)),
                                  maxHeartRate: metrics.maxHeartRate ?? core?.maxHeartRate?.doubleValue ?? heartRates.max(),

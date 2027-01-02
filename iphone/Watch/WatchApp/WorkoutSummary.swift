@@ -14,19 +14,6 @@ struct WorkoutSample: Codable {
   var heartRate: Double?
 }
 
-extension [WorkoutSample] {
-  /// The active energy from published equations by the body and the way done, when the watch does not
-  /// measure it; nil without the user's weight.
-  func estimatedEnergyKcal(type: WatchRouteType, profile: BodyProfile) -> Double? {
-    guard let weight = profile.weightKg, count > 1 else { return nil }
-    return WatchEnergy.activeKcal(type: type, weightKg: weight, ageYears: profile.ageYears ?? 0, sex: profile.sex,
-                                  times: map { NSNumber(value: $0.time) },
-                                  distances: map { NSNumber(value: $0.distance) },
-                                  altitudes: map { NSNumber(value: $0.altitude ?? .nan) },
-                                  heartRates: map { NSNumber(value: $0.heartRate ?? 0) })?.doubleValue
-  }
-}
-
 /// What a navigation did, as the watch's Fitness app sums a workout up: its totals, charts and splits. The
 /// last one is kept to look at later.
 /// A lap of a workout: its length and moving time.
@@ -493,11 +480,6 @@ struct WorkoutSummaryScreen: View {
                 ? Self.pace(distance: analysis.maxSpeed * 60, duration: 60) ?? "–" : "–")
             } else {
               value(L("watch_max_speed"), .cyan, analysis.maxSpeed > 0 ? Measurement.speed(analysis.maxSpeed) : "–")
-            }
-          }
-          if let vo2Max = workout.profile.vo2Max {
-            GridRow {
-              value(L("watch_vo2max"), .mint, vo2Max.formatted(.number.precision(.fractionLength(1))))
             }
           }
         }

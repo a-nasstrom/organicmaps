@@ -27,7 +27,6 @@
 #include "wearable/route_follower.hpp"
 #include "wearable/route_generator.hpp"
 #include "wearable/workout_analysis.hpp"
-#include "wearable/workout_energy.hpp"
 #include "wearable/workout_metrics.hpp"
 #include "wearable/workout_route.hpp"
 #include "wearable/workout_session.hpp"
@@ -1359,40 +1358,6 @@ struct PlannedRoute
   _voice.SetUnits(measurement_utils::GetMeasurementUnits());
   result.voiceText = @(_voice.GetText(state, _followsTrack).c_str());
   return result;
-}
-
-@end
-
-@implementation MWMWatchEnergy
-
-+ (nullable NSNumber *)activeKcalForType:(MWMWatchRouteType)type
-                                weightKg:(double)weightKg
-                                ageYears:(double)ageYears
-                                     sex:(MWMWatchSex)sex
-                                   times:(NSArray<NSNumber *> *)times
-                               distances:(NSArray<NSNumber *> *)distances
-                               altitudes:(NSArray<NSNumber *> *)altitudes
-                              heartRates:(NSArray<NSNumber *> *)heartRates
-{
-  using wearable::WorkoutEnergy;
-  WorkoutEnergy::Activity activity = WorkoutEnergy::Activity::OnFoot;
-  if (type == MWMWatchRouteTypeBicycle)
-    activity = WorkoutEnergy::Activity::Cycling;
-  WorkoutEnergy::Sex const coreSex = sex == MWMWatchSexMale   ? WorkoutEnergy::Sex::Male
-                                   : sex == MWMWatchSexFemale ? WorkoutEnergy::Sex::Female
-                                                              : WorkoutEnergy::Sex::Unknown;
-
-  NSUInteger const count = std::min({times.count, distances.count, altitudes.count, heartRates.count});
-  std::vector<WorkoutEnergy::Segment> segments;
-  for (NSUInteger i = 1; i < count; ++i)
-  {
-    double const from = altitudes[i - 1].doubleValue, to = altitudes[i].doubleValue;
-    segments.push_back({times[i].doubleValue - times[i - 1].doubleValue,
-                        distances[i].doubleValue - distances[i - 1].doubleValue,
-                        std::isnan(from) || std::isnan(to) ? 0 : to - from, heartRates[i].doubleValue});
-  }
-  auto const kcal = WorkoutEnergy::GetActiveKcal(activity, {weightKg, ageYears, coreSex}, segments);
-  return kcal ? @(*kcal) : nil;
 }
 
 @end
