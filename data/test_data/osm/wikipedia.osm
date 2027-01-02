@@ -14,4 +14,12 @@
     <nd ref='1' /><nd ref='3' />
     <tag k='highway' v='primary' /><tag k='name' v='Road' /><tag k='wikipedia' v='en:Some Road' />
   </way>
+  <way id='11' version='1'>
+    <nd ref='2' /><nd ref='4' />
+    <tag k='waterway' v='canal' /><tag k='name' v='River' />
+  </way>
+  <relation id='20' version='1'>
+    <member type='way' ref='11' role='main_stream' />
+    <tag k='type' v='waterway' /><tag k='waterway' v='river' /><tag k='name' v='The Whole River' /><tag k='wikipedia' v='en:Some River' />
+  </relation>
 </osm>

@@ -607,6 +607,8 @@ UNIT_CLASS_TEST(TestRawGenerator, Descriptions_AndPopularity)
   addText("en.wikipedia.org/wiki/Some_Town", 10000);
   addText("en.wikipedia.org/wiki/Some_Airport", 5000);
   addText("en.wikipedia.org/wiki/Some_Road", 2000);
+  // It is in the relation of the river.
+  addText("en.wikipedia.org/wiki/Some_River", 3000);
   // The article of the village has another title now.
   addText("wikidata/Q2", 1000);
   auto const idToWikidata = base::JoinPath(wikiDir, "id_to_wikidata.csv");
@@ -628,9 +630,14 @@ UNIT_CLASS_TEST(TestRawGenerator, Descriptions_AndPopularity)
     auto const index = ft->GetID().m_index;
     auto const text = deserializer.Deserialize(*reader.GetPtr(), index, {StringUtf8Multilang::kEnglishCode});
     places.emplace(ft->GetReadableName(), SizeAndRank(text.size(), popularity->Get(index)));
+    if (ft->GetReadableName() == "River")
+      TEST(feature::TypesHolder(*ft).Has(classif().GetTypeByPath({"waterway", "canal"})), ());
   });
-  std::map<std::string, SizeAndRank> const expected = {
-      {"Town", {10000, 25}}, {"Airport", {5000, 12}}, {"Road", {2000, 5}}, {"Village", {1000, 2}}};
+  std::map<std::string, SizeAndRank> const expected = {{"Town", {10000, 25}},
+                                                       {"Airport", {5000, 12}},
+                                                       {"Road", {2000, 5}},
+                                                       {"River", {3000, 0}},
+                                                       {"Village", {1000, 2}}};
   TEST_EQUAL(places, expected, ());
 }
 }  // namespace generator_tests
