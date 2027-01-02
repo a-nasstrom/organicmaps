@@ -1,11 +1,13 @@
 #include "generator/altitude_generator.hpp"
 #include "generator/srtm_parser.hpp"
+#include "generator/tunnel_bridge_altitudes.hpp"
 
 #include "routing/routing_helpers.hpp"
 
 #include "indexer/feature.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/feature_processor.hpp"
+#include "indexer/ftypes_matcher.hpp"
 
 #include "coding/elias_fano_select.hpp"
 #include "coding/files_container.hpp"
@@ -61,16 +63,20 @@ public:
 
   using TFeatureAltitudes = std::vector<FeatureAltitude>;
 
-  explicit Processor(AltitudeGetter & altitudeGetter)
-    : m_altitudeGetter(altitudeGetter)
-    , m_minAltitude(geometry::kInvalidAltitude)
-  {}
+  explicit Processor(AltitudeGetter & altitudeGetter) : m_altitudeGetter(altitudeGetter) {}
 
   TFeatureAltitudes const & GetFeatureAltitudes() const { return m_featureAltitudes; }
 
   succinct::bit_vector_builder & GetAltitudeAvailabilityBuilder() { return m_altitudeAvailabilityBuilder; }
 
-  geometry::Altitude GetMinAltitude() const { return m_minAltitude; }
+  geometry::Altitude GetMinAltitude() const
+  {
+    geometry::Altitude result = geometry::kInvalidAltitude;
+    for (auto const & feature : m_featureAltitudes)
+      for (auto const a : feature.m_altitudes.m_altitudes)
+        result = (result == geometry::kInvalidAltitude) ? a : std::min(result, a);
+    return result;
+  }
 
   void operator()(FeatureType & f, uint32_t const & id)
   {
@@ -83,7 +89,8 @@ public:
     bool hasAltitude = false;
     SCOPE_GUARD(altitudeAvailabilityBuilding, [&]() { m_altitudeAvailabilityBuilder.push_back(hasAltitude); });
 
-    if (!routing::IsRoad(feature::TypesHolder(f)))
+    feature::TypesHolder const types(f);
+    if (!routing::IsRoad(types))
       return;
 
     f.ParseGeometry(FeatureType::BEST_GEOMETRY);
@@ -92,31 +99,54 @@ public:
       return;
 
     geometry::Altitudes altitudes;
-    geometry::Altitude minFeatureAltitude = geometry::kInvalidAltitude;
+    std::vector<m2::PointD> points;
     for (size_t i = 0; i < pointsCount; ++i)
     {
-      geometry::Altitude const a = m_altitudeGetter.GetAltitude(f.GetPoint(i));
+      points.push_back(f.GetPoint(i));
+      geometry::Altitude const a = m_altitudeGetter.GetAltitude(points.back());
       if (a == geometry::kInvalidAltitude)
       {
         // One invalid point invalidates the whole feature.
         return;
       }
 
-      if (minFeatureAltitude == geometry::kInvalidAltitude)
-        minFeatureAltitude = a;
-      else
-        minFeatureAltitude = std::min(minFeatureAltitude, a);
-
       altitudes.push_back(a);
     }
 
     hasAltitude = true;
+    if (m_isBridgeOrTunnel(types))
+    {
+      m_tunnelsAndBridges.push_back({std::move(points), altitudes});
+      m_tunnelOrBridgeIndices.push_back(m_featureAltitudes.size());
+    }
     m_featureAltitudes.emplace_back(id, Altitudes(std::move(altitudes)));
+  }
 
-    if (m_minAltitude == geometry::kInvalidAltitude)
-      m_minAltitude = minFeatureAltitude;
-    else
-      m_minAltitude = std::min(minFeatureAltitude, m_minAltitude);
+  void LevelTunnelsAndBridges(std::string const & mwmPath)
+  {
+    generator::GroundPoints tunnelAndBridgePoints;
+    for (auto const & road : m_tunnelsAndBridges)
+      tunnelAndBridgePoints.insert(road.m_points.begin(), road.m_points.end());
+
+    generator::GroundPoints groundPoints;
+    feature::ForEachFeature(mwmPath, [&](FeatureType & f, uint32_t)
+    {
+      feature::TypesHolder const types(f);
+      if (!routing::IsRoad(types) || m_isBridgeOrTunnel(types))
+        return;
+
+      f.ParseGeometry(FeatureType::BEST_GEOMETRY);
+      for (size_t i = 0; i < f.GetPointsCount(); ++i)
+        if (auto const p = f.GetPoint(i); tunnelAndBridgePoints.contains(p))
+          groundPoints.insert(p);
+    });
+
+    generator::LevelTunnelsAndBridges(m_tunnelsAndBridges, groundPoints);
+    for (size_t i = 0; i < m_tunnelsAndBridges.size(); ++i)
+    {
+      m_featureAltitudes[m_tunnelOrBridgeIndices[i]].m_altitudes =
+          Altitudes(std::move(m_tunnelsAndBridges[i].m_altitudes));
+    }
   }
 
   bool HasAltitudeInfo() const { return !m_featureAltitudes.empty(); }
@@ -131,7 +161,10 @@ private:
   AltitudeGetter & m_altitudeGetter;
   TFeatureAltitudes m_featureAltitudes;
   succinct::bit_vector_builder m_altitudeAvailabilityBuilder;
-  geometry::Altitude m_minAltitude;
+  ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
+  std::vector<generator::TunnelOrBridge> m_tunnelsAndBridges;
+  // Positions of |m_tunnelsAndBridges| in |m_featureAltitudes|.
+  std::vector<size_t> m_tunnelOrBridgeIndices;
 };
 }  // namespace
 
@@ -152,6 +185,7 @@ void BuildRoadAltitudes(std::string const & mwmPath, AltitudeGetter & altitudeGe
     }
 
     CHECK(processor.IsFeatureAltitudesSorted(), ());
+    processor.LevelTunnelsAndBridges(mwmPath);
 
     FilesContainerW cont(mwmPath, FileWriter::OP_WRITE_EXISTING);
     auto w = cont.GetWriter(ALTITUDES_FILE_TAG);
