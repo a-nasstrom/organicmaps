@@ -250,4 +250,44 @@ UNIT_TEST(AltitudeGenerationTest_FourRoadsWithoutAltitude)
   std::vector<TPoint3DList> const roads = {kRoad1, kRoad2, kRoad3, kRoad4};
   TestBuildingNoFeatureHasAltitude(roads, false /* hasAltitudeExpected */);
 }
+
+UNIT_TEST(AltitudeGenerationTest_TunnelAndBridge)
+{
+  classificator::Load();
+
+  std::string const testDirFullPath = base::JoinPath(GetPlatform().WritableDir(), kTestDir);
+  ScopedDirCleanup testScopedDir(testDirFullPath);
+  LocalCountryFile country(testDirFullPath, CountryFile(kTestMwm), 1);
+
+  // A road goes through a mountain and then over a canyon.
+  TPoint3DList const before = {{-1, 0, 100}, {0, 0, 100}};
+  TPoint3DList const tunnel = {{0, 0, 100}, {1, 0, 900}, {2, 0, 120}};
+  TPoint3DList const between = {{2, 0, 120}, {3, 0, 130}};
+  TPoint3DList const bridge = {{3, 0, 130}, {4, 0, -50}, {5, 0, 130}};
+  {
+    generator::tests_support::TestMwmBuilder builder(country, feature::DataHeader::MapType::Country);
+    auto const add = [&builder](TPoint3DList const & road, base::StringIL const & type)
+    {
+      generator::tests_support::TestStreet street(ExtractPoints(road), std::string(), std::string());
+      street.SetType(type);
+      builder.Add(street);
+    };
+    add(before, {"highway", "primary"});
+    add(tunnel, {"highway", "primary", "tunnel"});
+    add(between, {"highway", "primary"});
+    add(bridge, {"highway", "primary", "bridge"});
+  }
+
+  MockAltitudeGetter ground({before, tunnel, between, bridge});
+  BuildRoadAltitudes(base::JoinPath(testDirFullPath, kTestMwm + DATA_FILE_EXTENSION), ground);
+
+  FrozenDataSource dataSource;
+  auto const regResult = dataSource.RegisterMap(country);
+  TEST_EQUAL(regResult.second, MwmSet::RegResult::Success, ());
+
+  MockAltitudeGetter expected(
+      {{{-1, 0, 100}, {0, 0, 100}, {1, 0, 110}, {2, 0, 120}, {3, 0, 130}, {4, 0, 130}, {5, 0, 130}}});
+  TestAltitudes(dataSource, regResult.first, country.GetPath(MapFileType::Map), true /* hasAltitudeExpected */,
+                expected);
+}
 }  // namespace altitude_test
