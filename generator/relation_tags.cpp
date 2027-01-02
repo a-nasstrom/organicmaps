@@ -212,6 +212,10 @@ void RelationTagsWay::Process(RelationElement const & e)
     if (p.first == "population")
       continue;
 
+    // The hours of a part of a toll road can differ from the ones of the whole road.
+    if (p.first == "opening_hours" && Base::IsKeyTagExists(p.first))
+      continue;
+
     // Do not pass "ref" tags from boundaries and other, non-route relations to highways.
     if (p.first == "ref" && isHighway)
       continue;

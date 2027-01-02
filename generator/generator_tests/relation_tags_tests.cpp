@@ -402,4 +402,28 @@ UNIT_TEST(RelationTags_MultipolygonBoundary)
   TEST(getTags(1, 3).empty(), ());
 }
 
+UNIT_TEST(RelationTags_OpeningHours)
+{
+  RelationElement road;
+  road.m_ways = {{1, ""}, {2, ""}};
+  road.m_tags = {{"type", "route"}, {"route", "road"}, {"opening_hours", "May-Oct"}};
+  std::unordered_map<Key, RelationElement> relations = {{1, road}};
+  TestOSMElementCacheReader reader(relations);
+
+  auto const getHours = [&reader](uint64_t way, Tags const & tags)
+  {
+    auto element = MakeOsmElement(way, tags, OsmElement::EntityType::Way);
+    RelationTagsWay rtw;
+    rtw.Reset(way, &element);
+    rtw(1, reader);
+    std::vector<std::string> hours;
+    for (auto const & tag : element.Tags())
+      if (tag.m_key == "opening_hours")
+        hours.push_back(tag.m_value);
+    return hours;
+  };
+
+  TEST_EQUAL(getHours(1, {{"highway", "tertiary"}}), std::vector<std::string>{"May-Oct"}, ());
+  TEST_EQUAL(getHours(2, {{"highway", "tertiary"}, {"opening_hours", "Jun"}}), std::vector<std::string>{"Jun"}, ());
+}
 }  // namespace relation_tags_tests
