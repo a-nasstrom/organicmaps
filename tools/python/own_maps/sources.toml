@@ -62,6 +62,20 @@ attribution = "GEDTM30, OpenLandMap"
 changed = true
 
 [[depths]]
+name = "emodnet"
+access = "wcs"
+address = "https://ows.emodnet-bathymetry.eu/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=emodnet__mean&format=image/tiff&subset=Lat({south},{north})&subset=Long({west},{east})"
+boxes = [[-36, 15, 43, 90]]
+step = 0.0010416666666666667  # 1/16 of a minute, about 115 m.
+about = "the seas of Europe; has heights of the land, too"
+url = "https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1"
+license = "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+attribution = """\
+EMODnet Digital Bathymetry (DTM 2024), EMODnet Bathymetry Consortium, \
+https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1, owned by the European Union; not for navigation"""
+changed = true
+
+[[depths]]
 name = "etopo"
 access = "sheets"  # Files of 15 x 15 degrees, named by the north-west corner.
 address = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_{top:N}{left:E}_surface.tif"

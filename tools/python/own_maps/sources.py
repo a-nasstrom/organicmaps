@@ -132,7 +132,7 @@ class Source:
         """Depths at the nodes of a tile with MARGIN around, 0 is the land, and the trust in them from 0 to 1."""
         margin = MARGIN * STEP
         bounds = (lon - margin, lat - margin, lon + 1 + margin, lat + 1 + margin)
-        paths = {"sheets": self._sheets}[self.row["access"]](lat, lon, bounds)
+        paths = {"wcs": self._box, "sheets": self._sheets}[self.row["access"]](lat, lon, bounds)
         side = NODES + 1 + 2 * MARGIN
         if not paths:
             return None, np.zeros((side, side), "float32")
@@ -154,6 +154,22 @@ class Source:
         y = bounds[3] - np.arange(side) * STEP
         to_edge = np.minimum.outer(np.minimum(y - south, north - y), np.minimum(x - west, east - x))
         return depths, np.clip(to_edge / BLEND, 0, 1).astype("float32")
+
+    def _box(self, lat, lon, bounds):
+        """One file that has the most of the bounds, downloaded if none has the whole tile."""
+        box = next(intersection(bounds, box) for box in self.row["boxes"] if overlap(bounds, box))
+        files = []
+        for path in sorted(self.raw.glob("*.tif")):
+            with rasterio.open(path) as dataset:
+                files.append((overlap(dataset.bounds, box), path))
+        best, path = max(files, default=(0, None))
+        if best > 0.999 or (self.offline and best > 0):
+            return [path]
+        if self.offline:
+            return []
+        west, south, east, north = box
+        address = self.row["address"].format(west=west, south=south, east=east, north=north)
+        return [download(address, self.raw / f"{self.name}_{tile_name(lat, lon)}.tif")]
 
     def _sheets(self, lat, lon, bounds):
         corners = {(y, (x + 180) % 360 - 180) for y in (bounds[1], bounds[3]) for x in (bounds[0], bounds[2])}
