@@ -2462,6 +2462,36 @@ UNIT_TEST(WorkoutSession_BatchAfterSilentStop)
   }
 }
 
+// An app the system lets sleep between the positions has no ticks: a rest of 4 min is the same pause by the next
+// position.
+UNIT_TEST(WorkoutSession_RestWithoutTicks)
+{
+  auto const walk = [](bool hasTicks)
+  {
+    auto session = std::make_unique<WorkoutSession>(WalkConfig(), "", kMonoStart, kWallStart);
+    double east = 0;
+    for (int t = 0; t <= 840; ++t)
+    {
+      if (hasTicks)
+        session->Tick(kMonoStart + t, kWallStart + t * 1000);
+      bool const isStanding = t > 300 && t < 540;
+      // The coarse plan of a rest: 20 m from it the user is seen to go on.
+      if (isStanding || t % 4 != 0)
+        continue;
+      if (t > 0)
+        east += t == 540 ? 20 : 1.4 * 4;
+      session->OnFix(kMonoStart + t, At(east, 0, 1.4));
+    }
+    return session;
+  };
+  auto const ticking = walk(true);
+  auto const sleeping = walk(false);
+  TEST_EQUAL(ticking->GetPauses().size(), 1, ());
+  TEST(sleeping->GetPauses() == ticking->GetPauses(), ());
+  TEST(sleeping->GetTrack() == ticking->GetTrack(), ());
+  TEST_EQUAL(sleeping->GetSnapshot(kMonoStart + 840), ticking->GetSnapshot(kMonoStart + 840), ());
+}
+
 // A position again or older adds nothing; of a batch, nor does one from before the start or from a pause by hand.
 UNIT_TEST(WorkoutSession_BatchFromBefore)
 {

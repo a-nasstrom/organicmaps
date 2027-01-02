@@ -335,6 +335,11 @@ final class Navigator: ObservableObject {
     workout.onHeartRate = { [weak self] bpm in self?.core?.add(heartRate: bpm) }
     workout.onAccessAnswered = { [weak self] in self?.restartCoreIfUnmoved() }
     workout.workoutStart = { [weak self] in self?.core?.startDate }
+    // Without the positions still held: they go to Health later or never.
+    workout.workoutWay = { [weak self] in
+      guard let self, let core else { return [] }
+      return core.track(from: 0).dropLast(heldRoute.count)
+    }
     // Paused or resumed from outside the app: the user's, as a pause by hand (the core's), not undone.
     workout.onPausedOutside = { [weak self] paused in
       guard let self, let core else { return }
@@ -1612,7 +1617,7 @@ final class Navigator: ObservableObject {
       startCore(type: type, kind: kind, isFree: isFree, name: destination?.name ?? "")
       addToCore(lastLocation)
     }
-    // The session keeps the guidance going with the wrist down; the measuring waits for the route's start.
+    // The measuring waits for the route's start.
     workout.start(for: kind, collecting: !waitsForRoute)
   }
 
@@ -1876,7 +1881,7 @@ final class Navigator: ObservableObject {
     guard let core else {
       // Killed on the approach: led on to the route's start, the workout begins there.
       recovered = nil
-      workout.continueRecovered(kind: activity.kind)
+      workout.continueRecovered(kind: activity.kind, collecting: false)
       pendingRoute = FollowedRoute.load(from: Self.followedURL).flatMap { $0.type.isNavigable ? $0 : nil }
       recoveredWithoutRoute = wasRecovered.isNavigation && pendingRoute == nil
       recoveredLine = pendingRoute?.line
@@ -1897,7 +1902,7 @@ final class Navigator: ObservableObject {
     if !wasPausedByUser {
       core.setPaused(false)
     }
-    workout.continueRecovered(kind: activity.kind)
+    workout.continueRecovered(kind: activity.kind, collecting: true)
     // Health's session as the core's state, from the next refresh: a user's pause stays one.
     isHealthPaused = false
     startCoreTicker()

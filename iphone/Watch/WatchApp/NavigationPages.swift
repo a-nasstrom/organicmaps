@@ -229,7 +229,7 @@ struct NavigationStatsScreen: View {
 
   /// Not measured: asked again while the system can ask.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
+    if !workout.isMeasuring, workout.canAskHealth {
       Button(action: workout.askHealth) {
         row("watch_health_allow", "heart.fill")
       }

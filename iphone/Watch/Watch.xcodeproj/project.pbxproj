@@ -93,6 +93,7 @@
 		314A15A0E100000000000011 /* MinimalPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 314A15A0E100000000000012 /* MinimalPanelView.swift */; };
 		5C0D32100000000000000011 /* StartCountdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0D32100000000000000012 /* StartCountdown.swift */; };
 		7A9500200000000000000011 /* WristTaps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9500200000000000000012 /* WristTaps.swift */; };
+		7A9500200000000000000C11 /* WorkoutRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9500200000000000000C12 /* WorkoutRules.swift */; };
 		15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84C2CB333F82FE11198E3180 /* NavigationControls.swift */; };
 		A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */; };
 		613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */; };
@@ -737,6 +738,7 @@
 		314A15A0E100000000000012 /* MinimalPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimalPanelView.swift; sourceTree = "<group>"; };
 		5C0D32100000000000000012 /* StartCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartCountdown.swift; sourceTree = "<group>"; };
 		7A9500200000000000000012 /* WristTaps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WristTaps.swift; sourceTree = "<group>"; };
+		7A9500200000000000000C12 /* WorkoutRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRules.swift; sourceTree = "<group>"; };
 		84C2CB333F82FE11198E3180 /* NavigationControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationControls.swift; sourceTree = "<group>"; };
 		81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationNotices.swift; sourceTree = "<group>"; };
 		32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationAlwaysOn.swift; sourceTree = "<group>"; };
@@ -1089,6 +1091,7 @@
 				5C0D32100000000000000012 /* StartCountdown.swift */,
 				5C0D32300000000000000041 /* WidgetUpdates.swift */,
 				7A9500200000000000000012 /* WristTaps.swift */,
+				7A9500200000000000000C12 /* WorkoutRules.swift */,
 				84C2CB333F82FE11198E3180 /* NavigationControls.swift */,
 				81B0DC3D7DE58FB1CCE03B79 /* NavigationNotices.swift */,
 				32B5A29A5DE88ACDF6A40D4E /* NavigationAlwaysOn.swift */,
@@ -2013,6 +2016,7 @@
 				5C0D32300000000000000042 /* WidgetUpdates.swift in Sources */,
 				5C0D32300000000000000012 /* WidgetState.swift in Sources */,
 				7A9500200000000000000011 /* WristTaps.swift in Sources */,
+				7A9500200000000000000C11 /* WorkoutRules.swift in Sources */,
 				15884253CA1366F4846F0A24 /* NavigationControls.swift in Sources */,
 				A69E0C6C49E4A66A0182F835 /* NavigationNotices.swift in Sources */,
 				613564A8FB417F62365CF1C6 /* NavigationAlwaysOn.swift in Sources */,
