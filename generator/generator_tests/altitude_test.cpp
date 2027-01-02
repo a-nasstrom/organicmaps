@@ -251,7 +251,7 @@ UNIT_TEST(AltitudeGenerationTest_FourRoadsWithoutAltitude)
   TestBuildingNoFeatureHasAltitude(roads, false /* hasAltitudeExpected */);
 }
 
-UNIT_TEST(AltitudeGenerationTest_TunnelAndBridge)
+UNIT_TEST(AltitudeGenerationTest_TunnelBridgeAndFerry)
 {
   classificator::Load();
 
@@ -264,6 +264,8 @@ UNIT_TEST(AltitudeGenerationTest_TunnelAndBridge)
   TPoint3DList const tunnel = {{0, 0, 100}, {1, 0, 900}, {2, 0, 120}};
   TPoint3DList const between = {{2, 0, 120}, {3, 0, 130}};
   TPoint3DList const bridge = {{3, 0, 130}, {4, 0, -50}, {5, 0, 130}};
+  // Heights of the open sea are unknown.
+  TPoint3DList const ferry = {{0, 5, 1}, {1, 5, geometry::kInvalidAltitude}, {2, 5, 2}};
   {
     generator::tests_support::TestMwmBuilder builder(country, feature::DataHeader::MapType::Country);
     auto const add = [&builder](TPoint3DList const & road, base::StringIL const & type)
@@ -276,9 +278,10 @@ UNIT_TEST(AltitudeGenerationTest_TunnelAndBridge)
     add(tunnel, {"highway", "primary", "tunnel"});
     add(between, {"highway", "primary"});
     add(bridge, {"highway", "primary", "bridge"});
+    add(ferry, {"route", "ferry"});
   }
 
-  MockAltitudeGetter ground({before, tunnel, between, bridge});
+  MockAltitudeGetter ground({before, tunnel, between, bridge, ferry});
   BuildRoadAltitudes(base::JoinPath(testDirFullPath, kTestMwm + DATA_FILE_EXTENSION), ground);
 
   FrozenDataSource dataSource;
@@ -286,7 +289,8 @@ UNIT_TEST(AltitudeGenerationTest_TunnelAndBridge)
   TEST_EQUAL(regResult.second, MwmSet::RegResult::Success, ());
 
   MockAltitudeGetter expected(
-      {{{-1, 0, 100}, {0, 0, 100}, {1, 0, 110}, {2, 0, 120}, {3, 0, 130}, {4, 0, 130}, {5, 0, 130}}});
+      {{{-1, 0, 100}, {0, 0, 100}, {1, 0, 110}, {2, 0, 120}, {3, 0, 130}, {4, 0, 130}, {5, 0, 130}},
+       {{0, 5, 1}, {1, 5, 0}, {2, 5, 2}}});
   TestAltitudes(dataSource, regResult.first, country.GetPath(MapFileType::Map), true /* hasAltitudeExpected */,
                 expected);
 }
