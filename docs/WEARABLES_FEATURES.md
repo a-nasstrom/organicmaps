@@ -948,8 +948,8 @@ Rules (the user's decisions, December 2026):
   line, the next turn still a turn), entered from the user with no approach to a start behind.
 - Off the approach for sure, a new approach from the position (the same pauses as rebuilding a route); the
   route is kept.
-- The workout: by default measured from the route's start (the session runs from the start of the guidance,
-  to keep it going with the wrist down, its measuring waits); with "Approach in the workout" from the user's
+- The workout: by default measured from the route's start (the session, when Health allows one, runs from the
+  start of the guidance, its measuring waits); with "Approach in the workout" from the user's
   start. The choice is kept.
 - The phone's route taken over far from it has the approach too: to its start, or back to it when the phone was on the
   way along it ([The phone's route](#the-phones-route)).
@@ -1398,8 +1398,8 @@ History: after step 2 of the plan; then the frames moved by the compositor and t
 
 ## Always On
 
-What the user sees: with the wrist down during navigation or a recording (a workout keeps the app on screen,
-dimmed) no map and no workout metrics, only what to do next, light text on black:
+What the user sees: with the wrist down during navigation or a recording (a workout, or the background location
+without one, keeps the app on screen, dimmed) no map and no workout metrics, only what to do next, light text on black:
 - navigating, the next turn (its sign, the distance, the street after it), or the guidance's state instead:
   rerouting, route start, stop reached, turn around, off the route with the distance back (no arrow back: the
   compass is off with the wrist down); below, what is left in minutes and its distance ("To the start" on
@@ -1469,7 +1469,7 @@ Rules: the core's, one for both watches.
 - With the wrist down it goes on: the taps come, the outing begins. The dimmed screen of Wear OS shows no numbers.
 - From its beginning the positions are asked for precisely, and the heart rate is looked for, to have both by zero.
   Without a position by then the start waits for one as without the countdown ("Waiting for GPS…").
-- The access to the location is asked for before it; Health's as the workout begins.
+- The access to the location is asked for before it; Health's as the outing begins.
 - The watch's extra buttons and the Action button, pressed during it, start at once.
 - A recording begun [from the watch face or a tile](#from-the-watch-face-and-a-tile) always has it, switched off in the
   settings too: a touch by accident is called off by it. The extra buttons go by the setting.
@@ -1485,8 +1485,8 @@ Wear OS: `StartCountdown.kt` (the timer, a wake lock while it runs), started by 
 `MapSettings.startCountdown`.
 
 watchOS: `StartCountdown.swift` (the timer and the screen), over any screen by `RootScreen`; started by `Navigator.start`
-and `AppModel.startRecording`, the Action button's too. `WorkoutSession.prepare` prepares the workout session, which
-warms the sensors up and keeps the app running with the wrist down; the start goes on with it. Taps `click` and `start`.
+and `AppModel.startRecording`, the Action button's too. With Health allowed `WorkoutSession.prepare` prepares the
+workout session, which warms the sensors up; the start goes on with it. Taps `click` and `start`.
 Kept as "WatchStartCountdown".
 
 Tests: `start_countdown_tests.cpp`, `screen_lists_tests.cpp`.
@@ -3131,9 +3131,20 @@ History: W5.2.
 
 ## Workout route
 
-What the user sees: every workout (a navigation or a recording) is saved to Health with its way, so
+What the user sees: with Health allowed every workout (a navigation or a recording) is saved there with its way, so
 Fitness, Health and the apps reading Health (Strava) show it on a map; the distance done is counted
 along the same positions.
+
+Without the access, on the Apple Watch:
+- No session of HealthKit is begun: it would measure for nothing and end the workout of another app. The background
+  location alone keeps the app running, and navigation, the recording, pauses, laps, the summary and "Continue" are the
+  same; no heart rate, steps and calories ("–").
+- Allowed in the middle of an outing, the session begins there and then, the workout from the outing's start.
+- In the background the system plays only the three taps of a navigation then: left and right stay themselves, every
+  other tap becomes the maneuver's. With the app on the screen all are as asked for. Whether they reach the wrist with
+  the screen off only a real watch tells ([the check](wearables_research/navigation_without_health.md)).
+- Health is asked only for what is shown: heart rate, steps, calories and the age for the zones; the distance too, or
+  the workout would be saved without its length.
 
 Rules:
 - A position is kept when its accuracy is 30 m or better (our choice: less accurate ones add their
@@ -3163,9 +3174,10 @@ Rules:
 Core: `libs/wearable/workout_route.*`: `WorkoutRouteFilter::Add`, `GetDistanceMeters`,
 `GetLastAddedMeters`; `WorkoutSession::OnFix` (`isEarlier`).
 
-watchOS: `MWMWatchWorkoutRoute` (`MWMWatchRouter.h`); `Navigator.update` (the distance, the positions
-passed on), `WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRoute(with:)` after
-`finishWorkout`, `HKSeriesType.workoutRoute()` in the shared types).
+watchOS: `WorkoutRules.swift` (when a session begins, which tap is played; `WorkoutRulesTests.swift`);
+`MWMWatchWorkoutRoute` (`MWMWatchRouter.h`); `Navigator.update` (the distance, the positions passed on),
+`WorkoutSession` (`HKWorkoutRouteBuilder.insertRouteData`, `finishRoute(with:)` after `finishWorkout`,
+`HKSeriesType.workoutRoute()` in the shared types).
 
 Wear OS: the same filter through JNI (`WayDone`); saved to Health Connect by the phone when the user turns it on in
 the watch's settings (`HealthLink`, `WearWorkout`; on the phone `sdk/wear/gms`: `WatchWorkoutService`,

@@ -131,9 +131,6 @@ From the study of the dimmed screens of watch navigation and workout apps (Decem
 
 ## Formulas and grades
 
-- Active energy: Keytel L.R. et al., J Sports Sci 23(3), 2005 (by heart rate); ACSM's Guidelines for
-  Exercise Testing and Prescription, 11th ed., 2021 (walking, running); Ainsworth B.E. et al., Compendium
-  of Physical Activities, Med Sci Sports Exerc 43(8), 2011 (cycling): `workout_energy.*`.
 - Maximum heart rate by age: Tanaka H. et al., J Am Coll Cardiol 37(1), 2001 (208 − 0.7 × age): the heart
   rate zones.
 - Hike difficulty: U.S. National Park Service hiking difficulty rating (Shenandoah National Park, length

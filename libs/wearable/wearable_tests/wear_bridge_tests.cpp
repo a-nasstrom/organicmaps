@@ -420,8 +420,7 @@ Line Raw(std::string const & key, std::vector<double> const & values, std::optio
 
 // What the Wear OS bridge does not tell: the header's way of travel, auto-pause and distance filter, and the pauses'
 // session seconds (it tells their wall times).
-// Nor an estimated energy: the app shows Health Services' own (WorkoutSensors.kt).
-Untold const kUntold = {{"energy"}, {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
+Untold const kUntold = {.m_values = {{"header", {1, 2, 6}}, {"pause", {0, 1}}}};
 
 // Read by SessionNative.WayBack's layout: the target 0 and 1, the breaks' count 2, their indices, the line.
 std::optional<wearable::WayBack> ReadWayBack(std::vector<float> const & values)
