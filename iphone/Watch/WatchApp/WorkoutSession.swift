@@ -70,6 +70,8 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   private static let readTypes: Set<HKObjectType> = [
     HKQuantityType(.heartRate), HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+    // Not shown, ours is by GPS: without them Health saves the workout with no length.
+    HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
     // The heart rate zones by the age.
     HKCharacteristicType(.dateOfBirth),
   ]
