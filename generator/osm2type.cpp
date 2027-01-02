@@ -269,6 +269,11 @@ public:
     SubwayStation,
     WheelchairAny,
     WheelchairYes,
+    CuisineAny,
+    DrinkingWaterAny,
+    FeeAny,
+    OrganicAny,
+    ToiletsAny,
     BarrierGate,
     Toll,
     BicycleOnedir,
@@ -307,6 +312,11 @@ public:
         {RailwayStation, {"railway", "station"}},
         {SubwayStation, {"railway", "station", "subway"}},
         {WheelchairAny, {"wheelchair"}},
+        {CuisineAny, {"cuisine"}},
+        {DrinkingWaterAny, {"drinking_water"}},
+        {FeeAny, {"fee"}},
+        {OrganicAny, {"organic"}},
+        {ToiletsAny, {"toilets"}},
         {WheelchairYes, {"wheelchair", "yes"}},
         {BarrierGate, {"barrier", "gate"}},
         {Toll, {"hwtag", "toll"}},
@@ -1052,7 +1062,14 @@ void PostprocessElement(OsmElement * p, FeatureBuilderParams & params)
     {
       /// @todo Make a function like HaveAddressLikeType ?
       ftype::TruncValue(t, 1);
-      if (t != types.Get(CachedTypes::WheelchairAny) && t != types.Get(CachedTypes::InternetAny))
+      // These say something about a place, but are not a place. A closed cafe can have only them.
+      bool const isAttribute = base::IsExist(
+          std::initializer_list<uint32_t>{types.Get(CachedTypes::WheelchairAny), types.Get(CachedTypes::InternetAny),
+                                          types.Get(CachedTypes::CuisineAny), types.Get(CachedTypes::DrinkingWaterAny),
+                                          types.Get(CachedTypes::FeeAny), types.Get(CachedTypes::OrganicAny),
+                                          types.Get(CachedTypes::ToiletsAny)},
+          t);
+      if (!isAttribute)
       {
         hasSuitableType = true;
         break;

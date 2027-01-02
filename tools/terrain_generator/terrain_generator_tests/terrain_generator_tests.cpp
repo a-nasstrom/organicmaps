@@ -1,14 +1,29 @@
 #include "testing/testing.hpp"
 
 #include "tools/terrain_generator/geometry_encoder.hpp"
+#include "tools/terrain_generator/heights.hpp"
 #include "tools/terrain_generator/raster_encoder.hpp"
+#include "tools/terrain_generator/sea_mask.hpp"
 #include "tools/terrain_generator/tin_builder.hpp"
 #include "tools/terrain_generator/twm_builder.hpp"
 
+#include "generator/feature_builder.hpp"
+
+#include "indexer/classificator.hpp"
+#include "indexer/classificator_loader.hpp"
+
+#include "platform/platform.hpp"
+#include "platform/platform_tests_support/scoped_dir.hpp"
 #include "platform/platform_tests_support/scoped_file.hpp"
 
+#include "coding/file_writer.hpp"
 #include "coding/reader.hpp"
 #include "coding/writer.hpp"
+#include "coding/zip_creator.hpp"
+
+#include "geometry/mercator.hpp"
+
+#include "base/file_name_utils.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -298,5 +313,106 @@ UNIT_TEST(TerrainGenerator_Block)
                                                  platform::tests_support::ScopedFile::Mode::DoNotCreate);
   BuildTwm(heights, block, 3, file.GetFullPath());
   TEST(CheckTwm(heights, block, file.GetFullPath()), ());
+}
+
+UNIT_TEST(TerrainGenerator_Depths)
+{
+  using namespace platform::tests_support;
+  terrain::GridBlock const block{13, 45, 1, 1};
+  uint32_t constexpr kSide = kSamplesPerDegree + 1;
+  auto const writeTile = [](std::string const & dir, auto && getHeight)
+  {
+    std::string data;
+    for (uint32_t y = kSide; y-- > 0;)
+    {
+      for (uint32_t x = 0; x < kSide; ++x)
+      {
+        auto const height = static_cast<uint16_t>(static_cast<int16_t>(getHeight(x, y)));
+        data.push_back(static_cast<char>(height >> 8));
+        data.push_back(static_cast<char>(height & 0xFF));
+      }
+    }
+    std::string const file = base::JoinPath(dir, "N45E013.hgt");
+    FileWriter(file).Write(data.data(), data.size());
+    TEST(CreateZipFromFiles({file}, {"N45E013.hgt"}, base::JoinPath(dir, "N45E013.SRTMGL1.hgt.zip")), ());
+  };
+
+  std::string const root = base::JoinPath(GetPlatform().WritableDir(), "terrain_generator_depths");
+  ScopedDirCleanup const cleanup(root);
+  TEST(Platform::MkDirChecked(root), ());
+  auto const heightsDir = base::JoinPath(root, "heights"), depthsDir = base::JoinPath(root, "depths");
+  TEST(Platform::MkDirChecked(heightsDir) && Platform::MkDirChecked(depthsDir), ());
+  // The sea with a cliff of the land over it, a land at zero and below it, a hill.
+  writeTile(heightsDir, [](uint32_t x, uint32_t) {
+    return x < 990 ? 0 : x < 1000 ? 9 : x < 1050 ? 0 : x < 1100 ? -2 : 50;
+  });
+  writeTile(depthsDir, [](uint32_t x, uint32_t) {
+    return x == 5 ? 0 : x < 1000 ? -30 : int{geometry::kInvalidAltitude};
+  });
+
+  auto heights = LoadHeights(heightsDir, block);
+  AddDepths(depthsDir, block, heights);
+  for (uint32_t const y : {0u, 1800u, kSide - 1})
+  {
+    TEST_EQUAL(heights.View().Get(0, y), -30, (y));
+    TEST_EQUAL(heights.View().Get(5, y), 0, (y));
+    TEST_EQUAL(heights.View().Get(999, y), -30, (y));
+    TEST_EQUAL(heights.View().Get(1000, y), 0, (y));
+    TEST_EQUAL(heights.View().Get(1050, y), -2, (y));
+    TEST_EQUAL(heights.View().Get(1100, y), 50, (y));
+    TEST_EQUAL(heights.View().Get(kSide - 1, y), 50, (y));
+  }
+
+  // A block without depths does not change.
+  auto const before = heights.m_data;
+  AddDepths(heightsDir + "_absent", block, heights);
+  TEST(heights.m_data == before, ());
+}
+
+UNIT_TEST(TerrainGenerator_SeaMask)
+{
+  classificator::Load();
+  platform::tests_support::ScopedFile const file("terrain_generator_sea.geom",
+                                                 platform::tests_support::ScopedFile::Mode::DoNotCreate);
+  {
+    feature::FeatureBuilderWriter<feature::serialization_policy::MaxAccuracy> writer(file.GetFullPath());
+    auto const addSea = [&writer](std::vector<ms::LatLon> const & ring)
+    {
+      std::vector<m2::PointD> points;
+      for (auto const & p : ring)
+        points.push_back(mercator::FromLatLon(p));
+      feature::FeatureBuilder fb;
+      fb.AddPolygon(std::move(points));
+      fb.AddType(classif().GetTypeByPath({"natural", "coastline"}));
+      fb.SetArea();
+      writer.Write(fb);
+    };
+    // Two pieces of one sea with a common side in the middle of the tile, and one far away.
+    double constexpr kHalf = 0.5 / kSamplesPerDegree;
+    addSea({{44, 12}, {46.5, 12}, {46.5, 13.5 + kHalf}, {44, 13.5 + kHalf}, {44, 12}});
+    addSea({{45.25 + kHalf, 13.5 + kHalf},
+            {46.5, 13.5 + kHalf},
+            {46.5, 15},
+            {45.25 + kHalf, 15},
+            {45.25 + kHalf, 13.5 + kHalf}});
+    addSea({{10, 10}, {11, 10}, {11, 11}, {10, 10}});
+  }
+
+  uint32_t constexpr kMargin = 10;
+  auto const masks = BuildSeaMasks(file.GetFullPath(), {{13, 45, 1, 1}, {20, 45, 1, 1}}, kMargin);
+  TEST_EQUAL(masks.size(), 2, ());
+  auto const & sea = masks[0];
+  TEST_EQUAL(sea.Side(), kSamplesPerDegree + 1 + 2 * kMargin, ());
+  TEST_EQUAL(sea.m_data.size(), size_t{sea.Side()} * sea.Side(), ());
+  // The land is the south-eastern quarter of a degree high.
+  for (uint32_t row = 0; row < sea.Side(); ++row)
+  {
+    for (uint32_t col = 0; col < sea.Side(); ++col)
+    {
+      bool const isLand = row >= kMargin + kSamplesPerDegree * 3 / 4 && col > kMargin + kSamplesPerDegree / 2;
+      TEST_EQUAL(sea.m_data[size_t{row} * sea.Side() + col], isLand ? 0 : 1, (row, col));
+    }
+  }
+  TEST(std::ranges::all_of(masks[1].m_data, [](uint8_t isSea) { return isSea == 0; }), ());
 }
 }  // namespace terrain_generator_tests

@@ -3,7 +3,6 @@
 
 #include "indexer/feature.hpp"
 #include "indexer/feature_processor.hpp"
-#include "indexer/ftypes_matcher.hpp"
 
 #include "platform/platform.hpp"
 
@@ -87,10 +86,6 @@ std::string DescriptionsCollectionBuilderStat::LangStatisticsToString() const
 
 void DescriptionsCollector::operator()(FeatureType & ft, uint32_t featureId)
 {
-  auto const & attractionsChecker = ftypes::AttractionsChecker::Instance();
-  if (!attractionsChecker(ft))
-    return;
-
   (*this)(ft.GetMetadata().GetWikiURL(), featureId);
 }
 
@@ -99,12 +94,12 @@ void DescriptionsCollector::operator()(std::string const & wikiUrl, uint32_t fea
   std::string path;
 
   // First try to get wikipedia url.
-  bool const isWikiUrl = !wikiUrl.empty();
-  if (isWikiUrl)
-  {
+  if (!wikiUrl.empty())
     path = MakePathForWikipedia(m_wikipediaDir, wikiUrl);
-  }
-  else
+
+  // The url may be out of date.
+  bool const isWikiUrl = !path.empty() && IsValidDir(path);
+  if (!isWikiUrl)
   {
     // Second try to get wikidata id.
     auto const wikidataId = m_wikidataHelper.GetWikidataId(featureId);

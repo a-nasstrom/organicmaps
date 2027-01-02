@@ -4,6 +4,7 @@
 
 #include "routing/routing_helpers.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_data.hpp"
 #include "indexer/feature_processor.hpp"
@@ -103,7 +104,10 @@ public:
     for (size_t i = 0; i < pointsCount; ++i)
     {
       points.push_back(f.GetPoint(i));
-      geometry::Altitude const a = m_altitudeGetter.GetAltitude(points.back());
+      geometry::Altitude a = m_altitudeGetter.GetAltitude(points.back());
+      // There may be no heights of the open sea.
+      if (a == geometry::kInvalidAltitude && types.HasWithSubclass(m_ferryType))
+        a = 0;
       if (a == geometry::kInvalidAltitude)
       {
         // One invalid point invalidates the whole feature.
@@ -162,6 +166,7 @@ private:
   TFeatureAltitudes m_featureAltitudes;
   succinct::bit_vector_builder m_altitudeAvailabilityBuilder;
   ftypes::IsBridgeOrTunnelChecker const m_isBridgeOrTunnel;
+  uint32_t const m_ferryType = classif().GetTypeByPath({"route", "ferry"});
   std::vector<generator::TunnelOrBridge> m_tunnelsAndBridges;
   // Positions of |m_tunnelsAndBridges| in |m_featureAltitudes|.
   std::vector<size_t> m_tunnelOrBridgeIndices;

@@ -215,7 +215,7 @@ private:
   /// \details After a call of the method the following stop ids in |m_lines| are left:
   /// * stops inside |borders|
   /// * stops which are connected with an edge from |m_edges| with stops inside |borders|
-  /// \note Lines without stops are removed from |m_lines|.
+  /// \note Lines without stops inside |borders| are removed from |m_lines|.
   /// \note Before call of the method every line in |m_lines| should contain |m_stopIds|
   /// with only one stop range.
   void ClipLines(std::vector<m2::RegionD> const & borders);

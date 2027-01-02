@@ -67,6 +67,7 @@ void BuildPopularPlacesImpl(std::string const & mwmFile, RankGetterT && getter)
   auto const & placeChecker = ftypes::IsPlaceChecker::Instance();
   auto const & poiChecker = ftypes::IsPoiChecker::Instance();
   auto const & streetChecker = ftypes::IsWayChecker::Instance();
+  auto const & airportChecker = ftypes::IsAirportChecker::Instance();
 
   std::vector<PopularityIndex> content;
   feature::ForEachFeature(mwmFile, [&](FeatureType & ft, uint32_t featureId)
@@ -74,7 +75,7 @@ void BuildPopularPlacesImpl(std::string const & mwmFile, RankGetterT && getter)
     ASSERT_EQUAL(content.size(), featureId, ());
     PopularityIndex rank = 0;
 
-    if (placeChecker(ft) || poiChecker(ft) || streetChecker(ft))
+    if (placeChecker(ft) || poiChecker(ft) || streetChecker(ft) || airportChecker(ft))
     {
       rank = getter(ft, featureId);
       if (rank > 0)

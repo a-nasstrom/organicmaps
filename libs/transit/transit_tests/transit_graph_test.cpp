@@ -772,5 +772,31 @@ UNIT_TEST(ClipGraph_TwoLinesTest)
   SerializeAndDeserializeGraph(*graph, readedGraph);
   TestGraph(*graph, *expectedGraph);
 }
+
+// The border is between s0 and s1. Line 1 goes s0 - s1 - s2, line 2 goes s1 - s2 and is outside.
+UNIT_TEST(ClipGraph_LineOutsideTest)
+{
+  std::string_view constexpr json = R"({
+    "stops": [
+      {"id": 0, "osm_id": "0", "point": {"x": 0, "y": 0}, "line_ids": [1]},
+      {"id": 1, "osm_id": "1", "point": {"x": 2, "y": 0}, "line_ids": [1, 2]},
+      {"id": 2, "osm_id": "2", "point": {"x": 3, "y": 0}, "line_ids": [1, 2]}],
+    "edges": [
+      {"stop1_id": 0, "stop2_id": 1, "weight": 10, "transfer": false, "line_id": 1},
+      {"stop1_id": 1, "stop2_id": 2, "weight": 10, "transfer": false, "line_id": 1},
+      {"stop1_id": 1, "stop2_id": 2, "weight": 10, "transfer": false, "line_id": 2}],
+    "lines": [
+      {"id": 1, "number": "1", "title": "", "type": "bus", "color": "", "network_id": 1, "stop_ids": [0, 1, 2], "interval": 60},
+      {"id": 2, "number": "2", "title": "", "type": "bus", "color": "", "network_id": 1, "stop_ids": [1, 2], "interval": 60}],
+    "networks": [{"id": 1, "title": ""}]})";
+
+  GraphData graph;
+  graph.DeserializeFromJson(json, OsmIdToFeatureIdsMap());
+  graph.ClipGraph({m2::RegionD(vector<m2::PointD>{{1, 1}, {1, -1}, {-1, -1}, {-1, 1}, {1, 1}})});
+
+  TEST_EQUAL(graph.GetLines().size(), 1, ());
+  TEST_EQUAL(graph.GetLines()[0].GetStopIds(), Ranges({{0, 1}}), ("With the neighbor stop"));
+  TEST_EQUAL(graph.GetStops().size(), 2, ());
+}
 }  // namespace
 }  // namespace transit_graph_test

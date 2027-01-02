@@ -428,8 +428,8 @@ IntermediateDataWriter::IntermediateDataWriter(PointStorageWriterInterface & nod
 
 void IntermediateDataWriter::AddRelation(Key id, RelationElement const & e)
 {
-  static std::set<std::string_view> const types = {"multipolygon",     "route",    "boundary",
-                                                   "associatedStreet", "building", "restriction"};
+  static std::set<std::string_view> const types = {"multipolygon", "route",       "boundary", "associatedStreet",
+                                                   "building",     "restriction", "waterway"};
   auto const relationType = e.GetType();
   if (!types.count(relationType))
     return;
