@@ -24,8 +24,9 @@ struct BodyProfile: Equatable {
 }
 
 /// An outing as a workout of Health, when the user allows it: the heart rate, steps and energy are measured and saved
-/// there. Without the access there is no session: it would measure for nothing and end the workout of another app. The
-/// background location (MapModel) keeps the app running either way.
+/// there, and every tap reaches the wrist with the screen off. Without the access there is no session: it would
+/// measure for nothing and end the workout of another app. The background location (MapModel) keeps the app running
+/// either way.
 @MainActor
 final class WorkoutSession: NSObject, ObservableObject {
   @Published private(set) var metrics = WorkoutMetrics()
@@ -65,7 +66,10 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var kind: WatchWorkoutKind?
 
   private let store = HKHealthStore()
-  private var session: HKWorkoutSession?
+  private var session: HKWorkoutSession? {
+    didSet { WristTaps.hasSession = session != nil || prepared != nil }
+  }
+
   private var builder: HKLiveWorkoutBuilder?
   /// The way of the workout, saved with it so that Fitness, Health and the apps reading Health show it.
   private var routeBuilder: HKWorkoutRouteBuilder?
@@ -110,7 +114,9 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var waitsToCollect = false
 
   /// Counted down to: the sensors warm up.
-  private var prepared: HKWorkoutSession?
+  private var prepared: HKWorkoutSession? {
+    didSet { WristTaps.hasSession = session != nil || prepared != nil }
+  }
 
   /// Before the start: the session `start` goes on with.
   func prepare(for kind: WatchWorkoutKind) {
