@@ -5,35 +5,25 @@ import SwiftUI
 
 /// What the workout of a navigation measured so far, as the watch's workouts show it.
 struct WorkoutMetrics: Equatable {
-  var start: Date?
   /// Beats per minute, the latest.
   var heartRate: Double?
   var averageHeartRate: Double?
   var maxHeartRate: Double?
-  var distanceMeters: Double?
   var steps: Int?
   var energyKcal: Double?
 }
 
-/// The user's body as Health keeps it, for the energy the watch does not measure; nothing when unknown.
-struct BodyProfile: Equatable {
-  var weightKg: Double?
-  var ageYears: Double?
-  var sex = WatchSex.unknown
-  /// The latest the watch estimated on outdoor walks and runs, in ml/(kg·min).
-  var vo2Max: Double?
-}
-
-/// Navigation on the watch runs as a workout, as the watch's own navigation apps do: watchOS keeps the
-/// app running with the wrist down and the screen off, so positions keep coming and the taps before
-/// turns reach the wrist. When Health allows it, the workout measures the heart rate, distance, steps
-/// and energy and is saved there; the session runs without that.
+/// An outing as a workout of Health, when the user allows it: the heart rate, steps and energy are measured and saved
+/// there, and every tap reaches the wrist with the screen off. Without the access there is no session: it would
+/// measure for nothing and end the workout of another app. The background location (MapModel) keeps the app running
+/// either way.
 @MainActor
 final class WorkoutSession: NSObject, ObservableObject {
   @Published private(set) var metrics = WorkoutMetrics()
   /// Health allowed the workout to measure the heart rate, steps and energy.
   @Published private(set) var isMeasuring = false
-  @Published private(set) var profile = BodyProfile()
+  /// Of the user, as Health knows it.
+  @Published private var ageYears: Double?
   /// The maximum heart rate the user set, beats a minute; 0 for the one of the age in Health.
   @Published var maxHeartRateSetting: Int {
     didSet { UserDefaults.standard.set(maxHeartRateSetting, forKey: Self.maxHeartRateKey) }
@@ -48,7 +38,7 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// By the age in Health, nil without it.
   var ageMaxHeartRate: Double? {
-    profile.ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) }
+    ageYears.map { WatchWorkoutAnalysis.maxHeartRate(age: $0) }
   }
 
   /// A heart rate in its zone's color, as the summaries' zones; nil without a maximum.
@@ -63,11 +53,14 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// Once answered, the system does not ask again: the access is changed in Health on the iPhone.
   @Published private(set) var canAskHealth = false
   private var hasAskedHealth = false
-  /// The workout waiting for the user's answer.
-  private var pendingCollection: (session: HKWorkoutSession, start: Date)?
+  /// The outing under way, with a session or without; nil between outings.
+  private var kind: WatchWorkoutKind?
 
   private let store = HKHealthStore()
-  private var session: HKWorkoutSession?
+  private var session: HKWorkoutSession? {
+    didSet { WristTaps.hasSession = session != nil || prepared != nil }
+  }
+
   private var builder: HKLiveWorkoutBuilder?
   /// The way of the workout, saved with it so that Fitness, Health and the apps reading Health show it.
   private var routeBuilder: HKWorkoutRouteBuilder?
@@ -76,15 +69,19 @@ final class WorkoutSession: NSObject, ObservableObject {
   private let logger = Logger(subsystem: "app.organicmaps.watch", category: "workout")
 
   private static let readTypes: Set<HKObjectType> = [
-    HKQuantityType(.heartRate), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
-    HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
-    // The body, for the energy estimated when it is not measured.
-    HKQuantityType(.bodyMass), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
-    // The cardio fitness shown in the summaries.
-    HKQuantityType(.vo2Max),
+    HKQuantityType(.heartRate), HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+    // Not shown, ours is by GPS: without them Health saves the workout with no length.
+    HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
+    // The heart rate zones by the age.
+    HKCharacteristicType(.dateOfBirth),
   ]
 
-  var isRunning: Bool { session != nil }
+  /// Health may be written to: only then an outing is a workout.
+  private var isAllowed: Bool {
+    HKHealthStore.isHealthDataAvailable() &&
+      store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+  }
+
   /// The workout's id, its summary's and the one it is saved to Health with: it is deleted there by it.
   private(set) var workoutId = UUID()
   /// Each heart rate measured, beats per minute: the app's workout journals it.
@@ -103,18 +100,19 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// the end the core gave it.
   private enum RecoveredOutcome { case save(Date, UUID), discard }
   private var recoveredOutcome: RecoveredOutcome?
-  /// The system ended the workout (another app's began, or it failed): what was measured is saved to Health,
-  /// the navigation goes on, its metrics along the GPS as without Health.
-  @Published private(set) var isEndedBySystem = false
-  /// The session runs, the workout is not measured yet: on the approach to a route's start.
+  /// Not measured yet: on the approach to a route's start.
   private var waitsToCollect = false
 
-  /// Counted down to: the sensors warm up, and the app runs on with the wrist down.
-  private var prepared: HKWorkoutSession?
+  /// Counted down to: the sensors warm up.
+  private var prepared: HKWorkoutSession? {
+    didSet { WristTaps.hasSession = session != nil || prepared != nil }
+  }
 
   /// Before the start: the session `start` goes on with.
   func prepare(for kind: WatchWorkoutKind) {
-    guard session == nil, prepared == nil, HKHealthStore.isHealthDataAvailable() else { return }
+    guard WorkoutRules.beginsSession(isAllowed: isAllowed, isRunning: session != nil || prepared != nil) else {
+      return
+    }
     prepared = try? makeSession(for: kind)
     prepared?.prepare()
   }
@@ -132,38 +130,45 @@ final class WorkoutSession: NSObject, ObservableObject {
     return try HKWorkoutSession(healthStore: store, configuration: configuration)
   }
 
-  /// With `collecting` false the session only keeps the app running, as on the approach to a route's start:
-  /// the workout is measured from `beginCollecting()`.
+  /// With `collecting` false nothing is measured yet, as on the approach to a route's start: from
+  /// `beginCollecting()`.
   func start(for kind: WatchWorkoutKind, collecting: Bool = true) {
-    isEndedBySystem = false
-    guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
+    guard self.kind == nil else { return }
+    self.kind = kind
+    wantsPaused = false
+    untoldPauses = []
+    waitsToCollect = !collecting
+    canAskHealth = false
+    metrics = WorkoutMetrics()
+    beginSession(from: Date(), way: [])
+    guard HKHealthStore.isHealthDataAvailable() else { return }
+    store.getRequestStatusForAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { status, _ in
+      Task { @MainActor in
+        guard self.kind != nil else { return }
+        self.canAskHealth = status == .shouldRequest
+        if self.canAskHealth, !self.hasAskedHealth {
+          self.isAskingHealth = true
+        }
+      }
+    }
+  }
+
+  /// Health's session for the outing under way, when it may be: its workout is counted from `start`, with the way and
+  /// the pauses until now.
+  private func beginSession(from start: Date, way: [CLLocation]) {
+    guard let kind, WorkoutRules.beginsSession(isAllowed: isAllowed, isRunning: session != nil) else { return }
     if prepared?.workoutConfiguration.activityType != Self.activityType(of: kind) {
       endPrepared()
     }
     do {
       let session = try prepared ?? makeSession(for: kind)
-      prepared = nil
       session.delegate = self
       self.session = session
-      wantsPaused = false
+      prepared = nil
       requestedState = nil
-      waitsToCollect = !collecting
-      canAskHealth = false
-      let start = Date()
-      metrics = WorkoutMetrics(start: start)
-      session.startActivity(with: start)
-      // The session alone keeps the app running; the workout is measured only when Health allows it.
-      store.getRequestStatusForAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { status, _ in
-        Task { @MainActor in
-          guard self.session === session else { return }
-          self.canAskHealth = status == .shouldRequest
-          if status == .shouldRequest, !self.hasAskedHealth {
-            self.pendingCollection = (session, start)
-            self.isAskingHealth = true
-          } else if !self.waitsToCollect {
-            self.beginCollection(session: session, start: start)
-          }
-        }
+      session.startActivity(with: Date())
+      if !waitsToCollect {
+        beginCollection(session: session, start: start, way: way)
       }
     } catch {
       logger.error("Cannot start a workout: \(error.localizedDescription)")
@@ -181,15 +186,15 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// The start's access question is answered, the system's too (run report W7): the app's workout begins anew if it
   /// went nowhere yet.
   var onAccessAnswered: (() -> Void)?
-  /// When the app's workout began, for Health's collection to begin with it.
+  /// When the app's workout began and its way until now, for Health's allowed on the way to take them in.
   var workoutStart: (() -> Date?)?
+  var workoutWay: (() -> [CLLocation])?
 
-  /// The user read the note: the system asks for Health access, then the workout is measured if allowed.
+  /// The user read the note: the system asks for Health access, then the outing is a workout if allowed.
   func answerHealth(allow: Bool) {
     isAskingHealth = false
     hasAskedHealth = true
-    guard let pending = pendingCollection else { return }
-    pendingCollection = nil
+    guard kind != nil else { return }
     guard allow else {
       onAccessAnswered?()
       return
@@ -197,39 +202,47 @@ final class WorkoutSession: NSObject, ObservableObject {
     store.requestAuthorization(toShare: Self.shareTypes, read: Self.readTypes) { _, _ in
       Task { @MainActor in
         self.canAskHealth = false
+        self.loadAge()
+        // The outing may be over by the answer.
+        guard self.kind != nil else { return }
         self.onAccessAnswered?()
-        if !self.waitsToCollect {
-          self.beginCollection(session: pending.session, start: self.workoutStart?() ?? pending.start)
-        }
-        self.loadProfile()
+        self.beginSession(from: self.workoutStart?() ?? Date(), way: self.workoutWay?() ?? [])
       }
     }
   }
 
-  /// Asks for Health again, by the app's note and the system's request, while the workout runs.
+  /// Asks for Health again, by the app's note and the system's request, during the outing.
   func askHealth() {
-    guard canAskHealth, let session, !isAskingHealth else { return }
-    pendingCollection = (session, Date())
+    guard canAskHealth, kind != nil else { return }
     isAskingHealth = true
   }
 
   /// The workout measured from now on, after the approach to the route's start.
   func beginCollecting() {
-    guard waitsToCollect, let session else { return }
+    guard waitsToCollect else { return }
     waitsToCollect = false
-    let start = Date()
-    metrics = WorkoutMetrics(start: start)
-    // Still asking Health: the answer begins it.
-    if isAskingHealth {
-      pendingCollection = (session, start)
-      return
+    metrics = WorkoutMetrics()
+    if let session {
+      beginCollection(session: session, start: Date(), way: [])
     }
-    beginCollection(session: session, start: start)
   }
 
-  private func beginCollection(session: HKWorkoutSession, start: Date) {
-    guard self.session === session,
-          store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { return }
+  private func beginCollection(session: HKWorkoutSession, start: Date, way: [CLLocation]) {
+    let builder = measure(session, way: way)
+    // A pause that goes on is the session's own from now.
+    let pauses = untoldPauses.filter { $0.1 >= start } + (wantsPaused ? [(.resume, Date())] : [])
+    untoldPauses = []
+    builder.beginCollection(withStart: start) { [logger] _, error in
+      if let error {
+        logger.warning("Workout collection did not start: \(error.localizedDescription)")
+      }
+      guard !pauses.isEmpty else { return }
+      Task { @MainActor in self.tell(pauses, to: builder) }
+    }
+  }
+
+  /// The sensors' data go to the session's builder, the way to a route's, with what was walked before.
+  private func measure(_ session: HKWorkoutSession, way: [CLLocation]) -> HKLiveWorkoutBuilder {
     let builder = session.associatedWorkoutBuilder()
     let dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
     // Steps, as the walk's pages show them, whatever the activity collects by default.
@@ -237,22 +250,24 @@ final class WorkoutSession: NSObject, ObservableObject {
     builder.dataSource = dataSource
     builder.delegate = self
     self.builder = builder
+    isMeasuring = true
     if store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
       routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+      addRoute(way)
     }
-    isMeasuring = true
-    builder.beginCollection(withStart: start) { [logger] _, error in
-      if let error {
-        logger.warning("Workout collection did not start: \(error.localizedDescription)")
-      }
-    }
+    return builder
   }
 
   /// A position of the way (one kept by the core's WorkoutRouteFilter), for the route saved with the workout.
   func addRoute(_ location: CLLocation) {
-    routeBuilder?.insertRouteData([location]) { [logger] _, error in
+    addRoute([location])
+  }
+
+  private func addRoute(_ way: [CLLocation]) {
+    guard !way.isEmpty else { return }
+    routeBuilder?.insertRouteData(way) { [logger] _, error in
       if let error {
-        logger.warning("Route position not added: \(error.localizedDescription)")
+        logger.warning("Route positions not added: \(error.localizedDescription)")
       }
     }
   }
@@ -265,6 +280,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   private var pausedAt: Date?
   /// The state the app last asked Health's session for: a change to another is not the app's.
   private var requestedState: HKWorkoutSessionState?
+  /// The pauses and resumes in turn while nothing was measured, for a session allowed on the way.
+  private var untoldPauses: [(HKWorkoutEventType, Date)] = []
 
   /// Auto-pause: the workout's time and Health's stop while the user stands. `since`: the pause began earlier, as the
   /// app's workout dates it (a stop settled late): its time until now is told to Health's builder as a pause and a
@@ -274,8 +291,12 @@ final class WorkoutSession: NSObject, ObservableObject {
     if let start {
       addPause(from: start, to: Date())
     }
-    pausedAt = Date()
+    let now = Date()
+    pausedAt = now
     wantsPaused = true
+    if builder == nil {
+      untoldPauses.append((.pause, now))
+    }
     reconcilePause()
   }
 
@@ -287,13 +308,21 @@ final class WorkoutSession: NSObject, ObservableObject {
 
   /// A pair of Health's events, the first more than a second before the second.
   private func addEvents(_ pair: [(HKWorkoutEventType, Date)]) {
-    guard pair.count == 2, pair[0].1 < pair[1].1.addingTimeInterval(-1), let builder else { return }
-    let events = pair.map { type, date in
+    guard pair.count == 2, pair[0].1 < pair[1].1.addingTimeInterval(-1) else { return }
+    if let builder {
+      tell(pair, to: builder)
+    } else {
+      untoldPauses += pair
+    }
+  }
+
+  private func tell(_ pauses: [(HKWorkoutEventType, Date)], to builder: HKLiveWorkoutBuilder) {
+    let events = pauses.map { type, date in
       HKWorkoutEvent(type: type, dateInterval: DateInterval(start: date, duration: 0), metadata: nil)
     }
     builder.addWorkoutEvents(events) { [logger] _, error in
       if let error {
-        logger.warning("Pause not dated back: \(error.localizedDescription)")
+        logger.warning("Pauses not dated back: \(error.localizedDescription)")
       }
     }
   }
@@ -307,6 +336,9 @@ final class WorkoutSession: NSObject, ObservableObject {
       addEvents([(.resume, max(start, pausedAt?.addingTimeInterval(1) ?? start)), (.pause, Date())])
     }
     wantsPaused = false
+    if builder == nil {
+      untoldPauses.append((.resume, Date()))
+    }
     reconcilePause()
   }
 
@@ -344,6 +376,7 @@ final class WorkoutSession: NSObject, ObservableObject {
   func stop(at end: Date) {
     let id = workoutId
     workoutId = UUID()
+    endOuting()
     guard let session else {
       // A recovered workout saved before Health's session came back: saved when it comes.
       if isRecovering {
@@ -352,6 +385,13 @@ final class WorkoutSession: NSObject, ObservableObject {
       return
     }
     finish(session, id: id, at: end)
+  }
+
+  private func endOuting() {
+    kind = nil
+    waitsToCollect = false
+    isAskingHealth = false
+    untoldPauses = []
   }
 
   /// A workout being ended, from the app's stop until it is in Health. It holds the session: the builder's reference to
@@ -386,13 +426,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   /// collection ends at `end`, then the workout and its route are saved, or thrown away when deleted meanwhile. Not
   /// saved before 2: "Unable to finish a workout that is not currently ended" (run report W5).
   private func finish(_ session: HKWorkoutSession, id: UUID, at end: Date) {
-    if pendingCollection != nil {
-      pendingCollection = nil
-      isAskingHealth = false
-    }
     let builder = builder
     let routeBuilder = routeBuilder
-    waitsToCollect = false
     self.session = nil
     self.builder = nil
     self.routeBuilder = nil
@@ -422,7 +457,7 @@ final class WorkoutSession: NSObject, ObservableObject {
     }
   }
 
-  /// The session kept the app running with the wrist down; once it has ended, this does until the workout is saved.
+  /// The outing kept the app running with the wrist down; once it has ended, this does until the workout is saved.
   private func stayAwake(for ending: Ending) {
     let done = ending.done
     let timeout = 2 * Self.endTimeout
@@ -544,8 +579,8 @@ final class WorkoutSession: NSObject, ObservableObject {
   }
 
   private func adopt(_ session: HKWorkoutSession) {
-    // A new one began before the answer came: the old one only ends.
-    guard self.session == nil else {
+    // A new one began before the answer came, or Health is not allowed any more: the old one only ends.
+    guard self.session == nil, isAllowed else {
       endUnsaved(session)
       return
     }
@@ -554,29 +589,9 @@ final class WorkoutSession: NSObject, ObservableObject {
     self.session = session
     wantsPaused = false
     requestedState = nil
-    waitsToCollect = false
-    metrics = WorkoutMetrics(start: session.startDate)
-    if store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized {
-      let builder = session.associatedWorkoutBuilder()
-      let dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
-      dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
-      builder.dataSource = dataSource
-      builder.delegate = self
-      self.builder = builder
-      isMeasuring = true
-      // The route of the killed process is gone with it: anew from the journal's positions.
-      if store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
-        let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
-        self.routeBuilder = routeBuilder
-        if !recoveredRoute.isEmpty {
-          routeBuilder.insertRouteData(recoveredRoute) { [logger] _, error in
-            if let error {
-              logger.warning("Recovered route not added: \(error.localizedDescription)")
-            }
-          }
-        }
-      }
-    }
+    metrics = WorkoutMetrics()
+    // The route of the killed process is gone with it: anew from the journal's positions.
+    _ = measure(session, way: recoveredRoute)
     switch recoveredOutcome {
     case .save(let end, let id):
       finish(session, id: id, at: end)
@@ -611,16 +626,18 @@ final class WorkoutSession: NSObject, ObservableObject {
   }
 
   /// The recovered workout goes on: Health's session taken back, or a new one after a reboot.
-  func continueRecovered(kind: WatchWorkoutKind) {
+  func continueRecovered(kind: WatchWorkoutKind, collecting: Bool) {
     if session != nil {
+      self.kind = kind
       resume()
     } else {
-      start(for: kind)
+      start(for: kind, collecting: collecting)
     }
   }
 
   /// The recovered workout is deleted: Health's session ends without saving.
   func discard() {
+    endOuting()
     guard let session else {
       if isRecovering {
         recoveredOutcome = .discard
@@ -643,43 +660,19 @@ final class WorkoutSession: NSObject, ObservableObject {
     builder?.discardWorkout()
   }
 
-  /// What Health allows to read of the user's body.
   override init() {
     maxHeartRateSetting = UserDefaults.standard.integer(forKey: Self.maxHeartRateKey)
     super.init()
-    // The summaries tell the zones by the age and the cardio fitness also without a workout running; nothing
-    // is read before Health allows it.
+    // The summaries tell the zones by the age also without an outing under way; nothing is read before Health allows
+    // it.
     if HKHealthStore.isHealthDataAvailable() {
-      loadProfile()
+      loadAge()
     }
   }
 
-  private func loadProfile() {
-    var profile = BodyProfile()
-    if let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth) {
-      profile.ageYears = Date.now.timeIntervalSince(date) / (365.25 * 24 * 3600)
-    }
-    switch (try? store.biologicalSex())?.biologicalSex {
-    case .female: profile.sex = .female
-    case .male: profile.sex = .male
-    default: break
-    }
-    self.profile = profile
-    let query = HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: nil, limit: 1,
-                              sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate,
-                                                                 ascending: false)]) { _, samples, _ in
-      let kilograms = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: .gramUnit(with: .kilo))
-      Task { @MainActor in self.profile.weightKg = kilograms }
-    }
-    store.execute(query)
-    let vo2Max = HKSampleQuery(sampleType: HKQuantityType(.vo2Max), predicate: nil, limit: 1,
-                               sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate,
-                                                                  ascending: false)]) { _, samples, _ in
-      let unit = HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
-      let value = (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: unit)
-      Task { @MainActor in self.profile.vo2Max = value }
-    }
-    store.execute(vo2Max)
+  private func loadAge() {
+    guard let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth) else { return }
+    ageYears = Date.now.timeIntervalSince(date) / (365.25 * 24 * 3600)
   }
 
   /// Ended as the app asked: saved now. Ended, or failed and ended, without `stop()`: let go of, or `start()` would do
@@ -695,18 +688,14 @@ final class WorkoutSession: NSObject, ObservableObject {
     guard session === self.session else { return }
     if let error {
       logger.error("Workout failed: \(error.localizedDescription)")
-      // Still running: kept, it keeps the guidance going with the wrist down.
+      // Still running: kept.
       guard session.state == .ended || session.state == .stopped else { return }
     } else {
       logger.warning("Workout ended by the system")
     }
     finish(session, id: workoutId, at: date)
-    // No longer measured: the live values fall back to the GPS's for the whole way rather than stand still; the
-    // steps and heart rates measured until now stay for the summary.
+    // From now on as without the access. What was measured stays for the summary.
     metrics.heartRate = nil
-    metrics.distanceMeters = nil
-    metrics.energyKcal = nil
-    isEndedBySystem = true
   }
 
   private func update(from builder: HKLiveWorkoutBuilder, types: Set<HKSampleType>) {
@@ -722,8 +711,6 @@ final class WorkoutSession: NSObject, ObservableObject {
         }
         metrics.averageHeartRate = statistics.averageQuantity()?.doubleValue(for: bpm)
         metrics.maxHeartRate = statistics.maximumQuantity()?.doubleValue(for: bpm)
-      case HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling):
-        metrics.distanceMeters = statistics.sumQuantity()?.doubleValue(for: .meter())
       case HKQuantityType(.stepCount):
         metrics.steps = statistics.sumQuantity().map { Int($0.doubleValue(for: .count())) }
       case HKQuantityType(.activeEnergyBurned):

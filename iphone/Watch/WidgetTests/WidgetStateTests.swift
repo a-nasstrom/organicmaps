@@ -30,6 +30,7 @@ enum WidgetStateTests {
     words()
     links()
     codable()
+    WorkoutRulesTests.run { expect($0, $1) }
     print(failures == 0 ? "WidgetStateTests passed" : "\(failures) failed")
     exit(failures == 0 ? 0 : 1)
   }

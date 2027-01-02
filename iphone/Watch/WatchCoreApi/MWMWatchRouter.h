@@ -501,12 +501,6 @@ NS_SWIFT_SENDABLE
 
 @end
 
-typedef NS_ENUM(NSInteger, MWMWatchSex) {
-  MWMWatchSexUnknown,
-  MWMWatchSexFemale,
-  MWMWatchSexMale,
-} NS_SWIFT_NAME(WatchSex);
-
 /// What wearable::RouteRebuild tells about a position.
 typedef NS_ENUM(NSInteger, MWMWatchRebuildAction) {
   MWMWatchRebuildActionNone,
@@ -555,25 +549,6 @@ NS_SWIFT_NAME(WatchMissedStop)
 - (BOOL)mutes:(MWMWatchTurnNotice)notice NS_SWIFT_NAME(mutes(_:));
 @end
 
-/// Active energy of a workout the watch does not measure, from the user's body and the way done, by
-/// published equations (wearable::WorkoutEnergy): the heart rate (Keytel et al. 2005), walking and
-/// running (ACSM), cycling (the Compendium of Physical Activities).
-NS_SWIFT_NAME(WatchEnergy)
-@interface MWMWatchEnergy : NSObject
-/// Kilocalories from the samples of the workout: seconds since the start, meters done, heights (NaN when
-/// not known) and heart rates (0 when not measured). Nil without the weight, by public transport or without a way.
-+ (nullable NSNumber *)activeKcalForType:(MWMWatchRouteType)type
-                                weightKg:(double)weightKg
-                                ageYears:(double)ageYears
-                                     sex:(MWMWatchSex)sex
-                                   times:(NSArray<NSNumber *> *)times
-                               distances:(NSArray<NSNumber *> *)distances
-                               altitudes:(NSArray<NSNumber *> *)altitudes
-                              heartRates:(NSArray<NSNumber *> *)heartRates
-    NS_SWIFT_NAME(activeKcal(type:weightKg:ageYears:sex:times:distances:altitudes:heartRates:));
-- (instancetype)init NS_UNAVAILABLE;
-@end
-
 /// A kilometer or a mile of a workout, or the rest of it.
 /// The surfaces and kinds of ways of a route in meters (wearable::RouteComposition), in the order of its
 /// enums: paved good and bad, unpaved good and bad; roads, streets, footways, cycleways, tracks, paths, other.
@@ -605,8 +580,8 @@ NS_SWIFT_NAME(WatchWorkoutAnalysis)
 /// The lower bound of each of the five zones and the maximum, as shares of the maximum heart rate.
 @property(class, nonatomic, readonly) NSArray<NSNumber *> * zoneBounds;
 
-/// From the samples as for MWMWatchEnergy; the splits of `unitMeters`, the zones by `maxHeartRate` (0 for
-/// none).
+/// From the samples of the workout: seconds since the start, meters done, heights (NaN when not known) and heart
+/// rates (0 when not measured); the splits of `unitMeters`, the zones by `maxHeartRate` (0 for none).
 - (instancetype)initWithTimes:(NSArray<NSNumber *> *)times
                     distances:(NSArray<NSNumber *> *)distances
                     altitudes:(NSArray<NSNumber *> *)altitudes

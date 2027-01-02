@@ -64,7 +64,6 @@ set(SRC
   workout_analysis_tests.cpp
   workout_metrics_tests.cpp
   workout_pace_tests.cpp
-  workout_energy_tests.cpp
   workout_events_tests.cpp
   workout_route_tests.cpp
   workout_session_tests.cpp

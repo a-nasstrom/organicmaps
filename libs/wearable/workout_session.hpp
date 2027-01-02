@@ -290,7 +290,7 @@ public:
   static double constexpr kAliveSeconds = 5;
   double GetTickDelay(double monoNow) const;
   Summary GetSummary() const;
-  // So far, for the live charts and the energy estimate.
+  // So far, for the live charts.
   std::vector<WorkoutPoint> const & GetSamples() const { return m_samples; }
   std::vector<TrackPoint> const & GetTrack() const { return m_track; }
   // Since a jump of the position that the next ones have not confirmed yet: what the track goes on with once they do.

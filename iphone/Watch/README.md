@@ -92,9 +92,9 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     the route, off the route for sure (some 10 s and some way, not GPS drift) a tap and the distance and an
     arrow to the point of the route ahead to rejoin it, repeated after a minute and longer pauses, a tap
     back on it, and the route rebuilt then, less often after failed rebuilds;
-    tracks and trails get turn hints where they bend. Navigation runs as a workout
-    (`WorkoutSession.swift`), so it goes on with the wrist down: the screen stays on dimmed (Always
-    On) without the map, which would only spend the battery: the next turn (or off the route, turn around,
+    tracks and trails get turn hints where they bend. Navigation runs as a workout when Health allows
+    it (`WorkoutSession.swift`), else by the background location, so it goes on with the wrist down: the
+    screen stays on dimmed (Always On) without the map, which would only spend the battery: the next turn (or off the route, turn around,
     rerouting) and the minutes left, drawn each second near a turn, else every 10 s; taps only wake it. A swipe over the side panel opens the workout's
     metrics: time, heart rate, distance, average speed, steps and active energy, with the position
     on the elevation chart, what lies ahead (the next water, toilets and sights that fit the screen, with
@@ -114,11 +114,9 @@ It runs without the phone once maps are on the watch. Where the work stands and 
     saved as a track to My Places or deleted. The heart rate, steps and energy are measured and the workout saved to
     Health (asked again from the metrics while the system can ask, else the metrics say where on the
     iPhone to allow it) with its route (shown in Fitness and the apps reading Health) only when the user allows it;
-    the distance then comes from the GPS positions, the accurate ones without jumps. Without the
-    measured energy it is estimated from the user's weight, age and sex in Health by published
-    equations (`libs/wearable/workout_energy.*`: the heart rate by Keytel et al. 2005, walking and
-    running by the ACSM metabolic equations, cycling by the Compendium of Physical Activities), and
-    shown as not known without the weight. A way shown on the map from a summary gets the card of a
+    the distance comes from the GPS positions, the accurate ones without jumps. Without the access an
+    outing is no workout: it goes on by the background location, without the heart rate, steps and energy.
+    A way shown on the map from a summary gets the card of a
     tapped trail: its way of travel, name, length and climbing (a tap opens the summary), a cross to
     hide it and a start along it the same way of travel; the summary offers to save a recording after
     the rest. The lists, bookmarks and tracks on the watch are deleted by a swipe. The iPhone's route

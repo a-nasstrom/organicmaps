@@ -229,7 +229,7 @@ struct NavigationStatsScreen: View {
 
   /// Not measured: asked again while the system can ask.
   @ViewBuilder private var healthAccess: some View {
-    if !workout.isMeasuring, !workout.isEndedBySystem, workout.canAskHealth {
+    if !workout.isMeasuring, workout.canAskHealth {
       Button(action: workout.askHealth) {
         row("watch_health_allow", "heart.fill")
       }
@@ -298,7 +298,7 @@ struct NavigationStatsScreen: View {
       return MetricValue(metric.title, "mountain.2.fill", palette.accent,
                          navigator.currentAltitude.map { Measurement.altitude(Int($0.rounded())) } ?? "–")
     case .energy:
-      return MetricValue(metric.title, "flame.fill", .pink, navigator.energyKcal.map(Measurement.energy) ?? "–")
+      return MetricValue(metric.title, "flame.fill", .pink, metrics.energyKcal.map(Measurement.energy) ?? "–")
     case .steps:
       return MetricValue(metric.title, "shoeprints.fill", palette.accent, metrics.steps.map { $0.formatted() } ?? "–")
     // On the approach both count the way to the route's start, and say so (G7); the arrival is the whole way's.

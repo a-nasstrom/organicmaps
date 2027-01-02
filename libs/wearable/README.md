@@ -26,9 +26,6 @@ the Wikipedia texts of `descriptions`. Never on `map` or `drape`.
   coordinates or a category.
 - `place_info.*`: what the phone's place page tells about a map object (no editing, no address),
   whether it is open now and its week, and its coordinates in the phone's formats.
-- `workout_energy.*`: the active energy of a workout the watch does not measure, by published
-  equations (Keytel et al. 2005 by the heart rate, ACSM for walking and running, the Compendium of
-  Physical Activities for cycling).
 - `workout_route.*`: which positions make a workout's way, for its route in Health and its distance.
 - `workout_metrics.*`: the metric pages of a workout: the fields, their presets by kind of workout, the
   choices of a field, large type, the pages kept as text, and the live current speed, heart rate zone and
