@@ -22,8 +22,8 @@
 Копии береговой линии и Sonny лежат на общем диске Google. Ссылки и путь к ключу в файле `own_maps/DRIVE.md`; он только на
 этом компьютере, в git его нет.
 
-В своих картах должно быть всё, что есть в готовых (решение владельца, 2 января 2027). Описаний мест, популярности и
-общественного транспорта пока нет, их добавляем.
+В своих картах должно быть всё, что есть в готовых (решение владельца, 2 января 2027). Автобусы, трамваи и троллейбусы
+сборщик берёт из той же выгрузки OSM, отдельных файлов не нужно. Описаний мест и популярности пока нет, их добавляем.
 
 ## Папка `own_maps/`
 
@@ -237,6 +237,7 @@ adb push own_maps/build/maps/<дата>/<версия>/Slovenia_West.mwm /sdcard
 | Высоты дорог | `generator/srtm_parser.*`, `generator/altitude_generator.*` |
 | Точность и размер рельефа | `tools/terrain_generator` |
 | Привязка адресов к улицам, поиск | `generator/search_index_builder.cpp` |
+| Общественный транспорт | `generator/transit_routes.*`, `libs/transit/transit_graph_data.*` |
 | Море | `tools/coastline_generator`, `generator/coastlines_generator.cpp`, `SeaAffiliation` в `generator/affiliation.*` |
 | Переходы между картами, скорость сборки | `generator/routing_index_generator.*` |
 | Какие метки OSM становятся какими объектами | `data/mapcss-mapping.csv`, `data/replaced_tags.txt` |
