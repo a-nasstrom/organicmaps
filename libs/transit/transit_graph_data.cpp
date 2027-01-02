@@ -419,6 +419,10 @@ void GraphData::ClipLines(std::vector<m2::RegionD> const & borders)
       hasNeighborInside.insert(edge.GetStop1Id());
   }
 
+  // Captured without the neighbors.
+  auto const isLineInside = [stopIdInside](std::vector<StopId> const & stopIds)
+  { return std::ranges::any_of(stopIds, [&](StopId id) { return stopIdInside.contains(id); }); };
+
   stopIdInside.insert(hasNeighborInside.cbegin(), hasNeighborInside.cend());
 
   // Filling |lines| with stops inside |borders|.
@@ -435,6 +439,9 @@ void GraphData::ClipLines(std::vector<m2::RegionD> const & borders)
     Ranges const & ranges = line.GetStopIds();
     CHECK_EQUAL(ranges.size(), 1, ());
     std::vector<StopId> const & stopIds = ranges[0];
+    if (!isLineInside(stopIds))
+      continue;
+
     auto it = stopIds.begin();
     while (it != stopIds.end())
     {

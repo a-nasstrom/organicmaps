@@ -1,12 +1,16 @@
 #include "testing/testing.hpp"
 
 #include "generator/descriptions_section_builder.hpp"
+#include "generator/generator_tests_support/test_generator.hpp"
+#include "generator/popular_places_section_builder.hpp"
 
 #include "descriptions/serdes.hpp"
 
 #include "indexer/classificator_loader.hpp"
+#include "indexer/rank_table.hpp"
 
 #include "platform/platform.hpp"
+#include "platform/platform_tests_support/scoped_dir.hpp"
 #include "platform/platform_tests_support/scoped_mwm.hpp"
 
 #include "coding/files_container.hpp"
@@ -14,6 +18,7 @@
 #include "base/assert.hpp"
 #include "base/checked_cast.hpp"
 #include "base/file_name_utils.hpp"
+#include "base/geo_object_id.hpp"
 #include "base/stl_helpers.hpp"
 
 #include "defines.hpp"
@@ -583,4 +588,56 @@ std::vector<TestDescriptionSectionBuilder::WikiData> const TestDescriptionSectio
         <li> На Викискладе есть медиафайлы по теме Абосский собор</li></ul>
         <p><br></p>
         )"}}}};
+using TestRawGenerator = generator::tests_support::TestRawGenerator;
+
+UNIT_CLASS_TEST(TestRawGenerator, Descriptions_AndPopularity)
+{
+  std::string const mwmName = "Descriptions";
+  BuildFB("./data/test_data/osm/wikipedia.osm", mwmName);
+  BuildFeatures(mwmName);
+
+  auto const wikiDir = base::JoinPath(GetPlatform().WritableDir(), "wiki_dump_objects");
+  platform::tests_support::ScopedDirCleanup const cleanup(wikiDir);
+  auto const addText = [&wikiDir](std::string const & path, size_t size)
+  {
+    auto const dir = base::JoinPath(wikiDir, path);
+    CHECK(Platform::MkDirRecursively(dir), ());
+    std::ofstream(base::JoinPath(dir, "en.html")) << std::string(size, 'a');
+  };
+  addText("en.wikipedia.org/wiki/Some_Town", 10000);
+  addText("en.wikipedia.org/wiki/Some_Airport", 5000);
+  addText("en.wikipedia.org/wiki/Some_Road", 2000);
+  // It is in the relation of the river.
+  addText("en.wikipedia.org/wiki/Some_River", 3000);
+  // The article of the village has another title now.
+  addText("wikidata/Q2", 1000);
+  auto const idToWikidata = base::JoinPath(wikiDir, "id_to_wikidata.csv");
+  std::ofstream(idToWikidata) << base::MakeOsmNode(2).GetEncodedId() << "\tQ2\n";
+
+  auto const mwmPath = GetMwmPath(mwmName);
+  DescriptionsSectionBuilder::CollectAndBuild(wikiDir, mwmPath, idToWikidata);
+  BuildPopularPlacesFromDescriptions(mwmPath);
+
+  FilesContainerR container(mwmPath);
+  auto reader = container.GetReader(DESCRIPTIONS_FILE_TAG);
+  auto const popularity = search::RankTable::Load(container, POPULARITY_RANKS_FILE_TAG);
+  TEST(popularity, ());
+  descriptions::Deserializer deserializer;
+  using SizeAndRank = std::pair<size_t, int>;
+  std::map<std::string, SizeAndRank> places;
+  ForEachFeature(mwmName, [&](std::unique_ptr<FeatureType> ft)
+  {
+    auto const index = ft->GetID().m_index;
+    auto const text = deserializer.Deserialize(*reader.GetPtr(), index, {StringUtf8Multilang::kEnglishCode});
+    places.emplace(ft->GetReadableName(), SizeAndRank(text.size(), popularity->Get(index)));
+    if (ft->GetReadableName() == "River")
+      TEST(feature::TypesHolder(*ft).Has(classif().GetTypeByPath({"waterway", "canal"})), ());
+  });
+  std::map<std::string, SizeAndRank> const expected = {{"Town", {10000, 25}},
+                                                       {"Airport", {5000, 12}},
+                                                       {"Road", {2000, 5}},
+                                                       {"River", {3000, 0}},
+                                                       {"Village", {1000, 2}}};
+  TEST_EQUAL(places, expected, ());
+}
 }  // namespace generator_tests

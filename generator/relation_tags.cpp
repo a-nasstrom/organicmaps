@@ -45,7 +45,7 @@ void RelationTagsBase::AddTagIfNotExist(std::string_view key, std::string_view v
 void RelationTagsNode::Process(RelationElement const & e)
 {
   auto const type = e.GetType();
-  if (Base::IsSkipRelation(type))
+  if (Base::IsSkipRelation(type) || type == "waterway")
     return;
 
   bool const isBoundary = (type == "boundary");
@@ -97,6 +97,16 @@ void RelationTagsWay::Process(RelationElement const & e)
     Base::AddCustomTag("boundary", e.GetTagValue("boundary"));
   if (Base::IsSkipRelation(type))
     return;
+
+  if (type == "waterway")
+  {
+    // The article is about the whole river, the rest is not true for every way: a part of a river can be a canal.
+    if (Base::IsKeyTagExists("waterway") && !Base::IsKeyTagExists("wikipedia") && !Base::IsKeyTagExists("wikidata"))
+      for (auto const & p : e.m_tags)
+        if (p.first == "wikipedia" || p.first == "wikidata")
+          Base::AddCustomTag(p);
+    return;
+  }
 
   bool const isHighway = Base::IsKeyTagExists("highway");
 
@@ -200,6 +210,10 @@ void RelationTagsWay::Process(RelationElement const & e)
 
     // Otherwise we have a bunch of minor islands (and other stuff) inside a country with a huge search rank.
     if (p.first == "population")
+      continue;
+
+    // The hours of a part of a toll road can differ from the ones of the whole road.
+    if (p.first == "opening_hours" && Base::IsKeyTagExists(p.first))
       continue;
 
     // Do not pass "ref" tags from boundaries and other, non-route relations to highways.

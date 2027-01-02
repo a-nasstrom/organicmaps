@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6'>
+  <!-- Stop A, B, C: a platform and a node on the road, 1 km between the stops. C has two platforms. -->
+  <node id='1' version='1' lat='46.0001' lon='14.000' ><tag k='highway' v='bus_stop' /><tag k='public_transport' v='platform' /></node>
+  <node id='2' version='1' lat='46.0000' lon='14.000' ><tag k='public_transport' v='stop_position' /><tag k='bus' v='yes' /></node>
+  <node id='3' version='1' lat='46.0091' lon='14.000' ><tag k='highway' v='bus_stop' /></node>
+  <node id='4' version='1' lat='46.0090' lon='14.000' ><tag k='public_transport' v='stop_position' /><tag k='bus' v='yes' /></node>
+  <node id='5' version='1' lat='46.0181' lon='14.000' ><tag k='highway' v='bus_stop' /></node>
+  <node id='6' version='1' lat='46.0179' lon='14.000' ><tag k='highway' v='bus_stop' /></node>
+  <node id='7' version='1' lat='46.0180' lon='14.000' ><tag k='public_transport' v='stop_position' /><tag k='bus' v='yes' /></node>
+  <node id='8' version='1' lat='46.0200' lon='14.000' ><tag k='public_transport' v='station' /></node>
+  <node id='9' version='1' lat='46.0090' lon='14.010' />
+  <way id='10' version='1'>
+    <nd ref='2' /><nd ref='9' /><nd ref='7' />
+    <tag k='highway' v='residential' />
+  </way>
+  <relation id='100' version='1'>
+    <member type='node' ref='2' role='stop' />
+    <member type='node' ref='1' role='platform' />
+    <member type='node' ref='4' role='stop' />
+    <member type='node' ref='3' role='platform_exit_only' />
+    <member type='node' ref='7' role='stop_exit_only' />
+    <member type='node' ref='5' role='platform' />
+    <member type='way' ref='10' role='' />
+    <tag k='type' v='route' /><tag k='route' v='bus' /><tag k='ref' v='1' /><tag k='name' v='Bus 1: A - C' /><tag k='network' v='City' />
+    <tag k='operator' v='Carrier' /><tag k='colour' v='#00ab0f' /><tag k='interval' v='00:20' />
+  </relation>
+  <relation id='200' version='1'>
+    <member type='node' ref='7' role='stop' />
+    <member type='node' ref='6' role='platform' />
+    <member type='node' ref='3' role='' />
+    <member type='node' ref='2' role='stop' />
+    <member type='node' ref='3' role='' />
+    <member type='node' ref='8' role='' />
+    <member type='node' ref='7' role='stop' />
+    <member type='node' ref='777' role='stop' />
+    <tag k='type' v='route' /><tag k='route' v='tram' /><tag k='name' v='C - A - C' /><tag k='operator' v='Carrier' /><tag k='interval' v='often' />
+  </relation>
+  <relation id='300' version='1'>
+    <member type='node' ref='1' role='platform' />
+    <member type='node' ref='777' role='platform' />
+    <tag k='type' v='route' /><tag k='route' v='bus' /><tag k='ref' v='One stop is known' />
+  </relation>
+  <relation id='400' version='1'>
+    <member type='node' ref='1' role='platform' />
+    <member type='node' ref='3' role='platform' />
+    <tag k='type' v='route' /><tag k='route' v='hiking' />
+  </relation>
+</osm>

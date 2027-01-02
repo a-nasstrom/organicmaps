@@ -289,6 +289,22 @@ UNIT_CLASS_TEST(TestWithClassificator, OsmType_Address)
     TEST(params.name.IsEmpty(), ());
     TEST(!params.GetMetadata().Has(feature::Metadata::FMD_OPERATOR), ());
   }
+
+  {
+    // https://www.openstreetmap.org/node/11932826021
+    Tags const tags = {
+        {"addr:housenumber", "1"}, {"addr:street", "Renngasse"},           {"cuisine", "italian"}, {"fee", "no"},
+        {"name", "Story"},         {"opening_hours", "Tu-Sa 11:00-21:45"}, {"organic", "only"},    {"toilets", "yes"},
+        {"drinking_water", "yes"}};
+
+    auto const params = GetFeatureBuilderParams(tags);
+    TEST(params.IsTypeExist(addrType), (params));
+    TEST_EQUAL(params.GetMetadata().Get(feature::Metadata::FMD_OPEN_HOURS), "Tu-Sa 11:00-21:45", ());
+
+    std::string_view name;
+    TEST(params.name.GetString(0, name), ());
+    TEST_EQUAL(name, "Story", ());
+  }
 }
 
 UNIT_CLASS_TEST(TestWithClassificator, OsmType_AlabamaRiver)

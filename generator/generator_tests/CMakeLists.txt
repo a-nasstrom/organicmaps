@@ -51,6 +51,7 @@ set(SRC
   srtm_parser_test.cpp
   tag_admixer_test.cpp
   tesselator_test.cpp
+  transit_routes_tests.cpp
   triangles_tree_coding_test.cpp
   tunnel_bridge_altitudes_test.cpp
   turn_restrictions_tests.cpp

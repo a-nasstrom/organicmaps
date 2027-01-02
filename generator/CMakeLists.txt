@@ -211,6 +211,8 @@ set(SRC
   traffic_generator.hpp
   transit_generator.cpp
   transit_generator.hpp
+  transit_routes.cpp
+  transit_routes.hpp
   translator.cpp
   translator.hpp
   translator_coastline.cpp

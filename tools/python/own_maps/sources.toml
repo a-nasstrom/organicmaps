@@ -1,0 +1,107 @@
+# Where the builder takes the data from, for every region by itself. Read by sources.py.
+#
+# The sources of a kind go in the order of choice: a square is taken from the first one that has it, its holes are filled
+# from the next ones. To prefer another source for some squares, name them in `except` of the first one, with the reason.
+#
+#   squares    one degree each, named by the south-west corner; the source must have them, without one the build stops
+#   boxes      west, south, east, north in degrees; a square may be absent there, the next source is tried then
+#   access     how sources.py reads it
+#   units      how many units of the file are in a meter, 1 by default
+#   changed    what we do with the data, the licences ask to tell it
+#
+# `attribution` and `license` are for the page with the sources in the apps, word for word.
+
+[[heights]]
+name = "sonny"
+access = "archive"  # N46E014.zip in sonny_raw/. Google gives them only to a signed in person, or by a key from own drive.
+squares = [
+  "N42E018", "N45E013", "N45E014", "N45E015", "N45E016", "N46E012", "N46E013", "N46E014", "N46E015", "N46E016",
+  "N47E012", "N47E013", "N47E014", "N47E015",
+]
+about = "the ground by laser scans, Europe; only the squares that were needed so far are listed"
+url = "https://sonny.4lima.de/"
+license = "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+attribution = "Sonny's LiDAR digital terrain models of Europe, © 2016-2024 Sonny"
+changed = true
+
+[[heights]]
+name = "3dep"
+access = "cog"
+address = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/{top:n}{left:w}/USGS_1_{top:n}{left:w}.tif"
+boxes = [[-180, 51, -129, 72], [-125, 24, -66, 50], [-161, 18, -154, 23], [-68, 17, -64, 19]]
+about = "the ground, USA; not tried yet"
+url = "https://www.usgs.gov/3d-elevation-program"
+license = "public domain"
+attribution = "USGS 3D Elevation Program"
+changed = true
+
+[[heights]]
+name = "glo30"
+access = "cog"
+address = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_{bottom:N}_00_{left:E}_00_DEM/Copernicus_DSM_COG_10_{bottom:N}_00_{left:E}_00_DEM.tif"
+boxes = [[-180, -90, 180, 90]]
+about = "the surface with forests and buildings, all the world"
+url = "https://registry.opendata.aws/copernicus-dem/"
+license = "free with attribution"
+attribution = """\
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under \
+COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by \
+law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."""
+changed = true
+
+[[heights]]
+name = "gedtm30"
+access = "cog"
+address = "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"
+boxes = [[-180, -90, 180, 90]]
+units = 10
+about = "the ground without forests and buildings, all the world in one file, a slow server"
+url = "https://codeberg.org/openlandmap/GEDTM30"
+license = "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+attribution = "GEDTM30, OpenLandMap"
+changed = true
+
+[[depths]]
+name = "emodnet"
+access = "wcs"
+address = "https://ows.emodnet-bathymetry.eu/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=emodnet__mean&format=image/tiff&subset=Lat({south},{north})&subset=Long({west},{east})"
+boxes = [[-36, 15, 43, 90]]
+step = 0.0010416666666666667  # 1/16 of a minute, about 115 m.
+about = "the seas of Europe; has heights of the land, too"
+url = "https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1"
+license = "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/"
+attribution = """\
+EMODnet Digital Bathymetry (DTM 2024), EMODnet Bathymetry Consortium, \
+https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1, owned by the European Union; not for navigation"""
+changed = true
+
+[[depths]]
+name = "etopo"
+access = "sheets"  # Files of 15 x 15 degrees, named by the north-west corner.
+address = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_{top:N}{left:E}_surface.tif"
+sheet = 15
+boxes = [[-180, -90, 180, 90]]
+step = 0.004166666666666667  # 15 seconds, about 450 m.
+about = "all the world, the ready maps have these depths"
+url = "https://doi.org/10.25921/fd45-gt74"
+license = "public domain"
+attribution = "ETOPO 2022 15 Arc-Second Global Relief Model, NOAA National Centers for Environmental Information, https://doi.org/10.25921/fd45-gt74"
+changed = true
+
+# The rest is not chosen by a square, it is here for the attributions.
+
+[[map]]
+name = "osm"
+about = "roads, trails, buildings, places, public transport"
+url = "https://www.openstreetmap.org/copyright"
+license = "ODbL, https://opendatacommons.org/licenses/odbl/"
+attribution = "© OpenStreetMap contributors"
+changed = true
+
+[[popularity]]
+name = "qrank"
+about = "how often a place is read about; not used yet"
+url = "https://qrank.toolforge.org/"
+license = "CC0"
+attribution = "QRank, Sascha Brawer"
+changed = true

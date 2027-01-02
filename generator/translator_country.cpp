@@ -22,6 +22,7 @@
 #include "generator/restriction_writer.hpp"
 #include "generator/road_access_generator.hpp"
 #include "generator/route_relations.hpp"
+#include "generator/transit_routes.hpp"
 
 #include "platform/platform.hpp"
 
@@ -116,6 +117,8 @@ TranslatorCountry::TranslatorCountry(std::shared_ptr<FeatureProcessorInterface> 
   collectors->Append(std::make_shared<AddressesCollector>(info.GetIntermediateFileName(ADDR_INTERPOL_FILENAME)));
 
   collectors->Append(std::make_shared<RouteRelationsCollector>(info.GetIntermediateFileName(ROUTE_RELATIONS_FILENAME)));
+  collectors->Append(std::make_shared<TransitRoutesCollector>(info.GetIntermediateFileName(TRANSIT_ROUTES_FILENAME),
+                                                              cache->GetCache()));
 
   if (affiliation)
     collectors->Append(std::make_shared<CrossMwmOsmWaysCollector>(info.m_intermediateDir, affiliation));
