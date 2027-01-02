@@ -7,6 +7,8 @@ set(SRC
   heights.hpp
   raster_encoder.cpp
   raster_encoder.hpp
+  sea_mask.cpp
+  sea_mask.hpp
   tin_builder.cpp
   tin_builder.hpp
   twm_builder.cpp

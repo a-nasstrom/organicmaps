@@ -6,8 +6,6 @@
 
 #include "base/assert.hpp"
 
-#include <algorithm>
-
 namespace terrain_generator
 {
 namespace
@@ -37,7 +35,6 @@ void ForEachNode(std::string const & dir, terrain::GridBlock const & block, bool
         for (uint32_t x = 0; x < (lon < block.m_width ? kSide : 1); ++x)
         {
           auto const height = tile.GetHeightByIndex(x, y);
-          CHECK_NOT_EQUAL(height, geometry::kInvalidAltitude, (corner, x, y));
           fn((size_t{kSamplesPerDegree} * lat + y) * cols + kSamplesPerDegree * lon + x, height);
         }
       }
@@ -52,18 +49,22 @@ BlockHeights LoadHeights(std::string const & dir, terrain::GridBlock const & blo
   heights.m_cols = block.m_width * kSamplesPerDegree + 1;
   heights.m_rows = block.m_height * kSamplesPerDegree + 1;
   heights.m_data.assign(size_t{heights.m_cols} * heights.m_rows, geometry::kInvalidAltitude);
-  ForEachNode(dir, block, false /* allowAbsent */, [&](size_t i, Altitude height) { heights.m_data[i] = height; });
+  ForEachNode(dir, block, false /* allowAbsent */, [&](size_t i, Altitude height)
+  {
+    CHECK_NOT_EQUAL(height, geometry::kInvalidAltitude, (i));
+    heights.m_data[i] = height;
+  });
   return heights;
 }
 
 void AddDepths(std::string const & dir, terrain::GridBlock const & block, BlockHeights & heights)
 {
-  // The nodes of the sides come twice, a changed node is not zero the second time.
-  auto const land = heights.m_data;
   ForEachNode(dir, block, true /* allowAbsent */, [&](size_t i, Altitude depth)
   {
-    if (land[i] == 0)
-      heights.m_data[i] = std::min<Altitude>(depth, 0);
+    if (depth == geometry::kInvalidAltitude)
+      return;
+    CHECK_LESS_OR_EQUAL(depth, 0, (i));
+    heights.m_data[i] = depth;
   });
 }
 }  // namespace terrain_generator

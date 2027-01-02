@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds the terrain files with terrain_generator_tool, and their catalog in the format of data/twm_grid.json.
 
-  build_terrain.py --tool build/terrain_generator_tool --heights own_maps/sources/heights/sonny \\
-    --depths own_maps/sources/heights/etopo --output own_maps/build/terrain --maps Slovenia_West Slovenia_East --blocks N45E013:3x2 N46E016:1x1
+  build_terrain.py --tool build/terrain_generator_tool --heights own_maps/sources/heights/land \\
+    --depths own_maps/sources/heights/depths --output own_maps/build/terrain --maps Slovenia_West Slovenia_East --blocks N45E013:3x2 N46E016:1x1
 
 A block is its south-west corner and its size in degrees, west to east first. Every degree of it needs a height tile,
 see fetch_heights.py. The depths are in tiles of their own, a tile without the sea is not needed. Needs `blake3`.
